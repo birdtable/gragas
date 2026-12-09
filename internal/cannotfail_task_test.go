@@ -60,7 +60,7 @@ func TestCannotFailAgreesWithTheGoTaskThatRunsTheMember(t *testing.T) {
 }
 
 // TestAProgramNotBuiltFromTheToolsLockIsRefused: a source-built tool is held by
-// its build info against tools/go.sum, never by a release sha (gragas#1288).
+// its build info against tools/go.sum, never by a release sha.
 // Each row is its own plant, and the pinned program passes: a file with no build
 // info, and a Go program that is not the tools module's (this test's own binary,
 // whose main module has no sum), are refused, so the reader cannot be satisfied

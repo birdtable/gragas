@@ -10,7 +10,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// TestLandingRunHandsItsBaseToTheTask (gragas#2391): landing run takes --base and hands it to task landing as a task
+// TestLandingRunHandsItsBaseToTheTask: landing run takes --base and hands it to task landing as a task
 // variable, never an environment one, so the Taskfile's landing begin names the base of a release-1 landing; a run on
 // main hands none, and a base that is no branch name is refused before task is called. Planted failure: run ignoring
 // --base, and every release-1 landing demands main.
@@ -34,7 +34,7 @@ func TestLandingRunHandsItsBaseToTheTask(t *testing.T) {
 	}
 }
 
-// TestTheTaskfileLandingBeginNamesTheBaseOfTheRun (gragas#2391): the first step of task landing passes landing begin
+// TestTheTaskfileLandingBeginNamesTheBaseOfTheRun: the first step of task landing passes landing begin
 // the LANDING_BASE that landing run hands it, main by default. Planted failure: the step with no --base.
 func TestTheTaskfileLandingBeginNamesTheBaseOfTheRun(t *testing.T) {
 	t.Parallel()
@@ -47,7 +47,7 @@ func TestTheTaskfileLandingBeginNamesTheBaseOfTheRun(t *testing.T) {
 	}
 }
 
-// TestLandingBeginOnAReleaseTreeNeedsItsBase (gragas#2391): a tree merged with origin/release-1, which lacks a newer
+// TestLandingBeginOnAReleaseTreeNeedsItsBase: a tree merged with origin/release-1, which lacks a newer
 // origin/main, passes begin --base release-1, and is refused by begin with no base, naming main. Planted failure: a
 // begin that reads no base.
 func TestLandingBeginOnAReleaseTreeNeedsItsBase(t *testing.T) {

@@ -1,6 +1,6 @@
 package internal
 
-// The canary of the secret scan (gragas#1314, from #1241's point 2). The
+// The canary of the secret scan. The
 // plants of secrets_test.go are private keys, and the second pass,
 // .gitleaks-key.toml, finds a private key alone: a first pass that
 // found nothing would leave every one of them red. The canary is a secret only
@@ -178,8 +178,8 @@ func TestASilencedSecretScanFailsTheCanary(t *testing.T) {
 	if !strings.Contains(own, extend) {
 		t.Fatalf(".gitleaks.toml no longer holds %q, which the plant that drops the default rules removes", extend)
 	}
-	// With the default rules out, the allow-list of a default rule goes too
-	// (gragas#2340): gitleaks refuses a config whose allow-list names a rule it
+	// With the default rules out, the allow-list of a default rule goes too:
+	// gitleaks refuses a config whose allow-list names a rule it
 	// does not hold, and that red is not the silence the plant is.
 	noDefaults := strings.Replace(own, extend, "", 1)
 	if i := strings.Index(noDefaults, "\n[[allowlists]]"); i >= 0 {

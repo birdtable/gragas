@@ -18,7 +18,7 @@ var errBlockedUsage = errors.New("usage: " + exit.BlockedWord + " -- <program by
 // runBlocked is gragas-dev started as the blocked child: args are what
 // follows exit.BlockedWord, "--", the member's absolute path and its
 // arguments. It sets go-proc's block on this process and execs the member
-// (sandbox.Run, gragas#1455), so it returns only when the member was not run.
+// (sandbox.Run), so it returns only when the member was not run.
 func runBlocked(args, environ []string, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	if len(args) < 2 || args[0] != "--" || !filepath.IsAbs(args[1]) {

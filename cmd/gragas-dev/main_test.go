@@ -36,7 +36,7 @@ func TestMain(m *testing.M) {
 // repoFiles are what the layers command reads and writes, from the module
 // root, which is two folders up from here, and every decision: the why of an
 // also row of layers.yaml names one, and a row added with a decision of its
-// own must not turn the control red (gragas#920).
+// own must not turn the control red.
 func repoFiles(t *testing.T) []string {
 	t.Helper()
 	decisions, err := filepath.Glob(filepath.Join("..", "..", "docs", "reasons", "*.md"))

@@ -158,7 +158,7 @@ func TestConflictsJSONCarriesTheOpenConflictWithItsSidesAndTheResolutions(t *tes
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 	}
-	if r.code != 1 || d.Contract != "1.4" || d.Schema != 1 || d.Command != "conflicts" || d.Word != "findings" || d.Open != 1 || d.Resolved != 0 ||
+	if r.code != 1 || d.Contract != "1.5" || d.Schema != 1 || d.Command != "conflicts" || d.Word != "findings" || d.Open != 1 || d.Resolved != 0 ||
 		len(d.Conflicts) != 1 || len(d.Resolutions) != 3 {
 		t.Fatalf("exit %d, doc %+v", r.code, d)
 	}

@@ -229,8 +229,8 @@ func issuedIDs(t *testing.T) []string {
 // TestEveryRuleIDTheLintFileCitesWasIssued: each rule id a ban, a deny or an
 // exclusion of .golangci.yml opens with is in rulebook/ids.lock. On the
 // tree's own file, a real id passes and a made-up one in the os.Exit ban is
-// refused, naming the ban's pattern and the id (gragas#1861). Risk: a ban
-// that cites a rule that does not exist, which a probe on #1842
+// refused, naming the ban's pattern and the id. Risk: a ban
+// that cites a rule that does not exist, which a probe
 // showed passing the shared-registry check.
 func TestEveryRuleIDTheLintFileCitesWasIssued(t *testing.T) {
 	t.Parallel()

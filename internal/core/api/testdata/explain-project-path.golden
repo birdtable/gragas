@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "1.4",
+  "contract": "1.5",
   "command": "explain",
   "word": "done",
   "asked": "internal/a/x.go",

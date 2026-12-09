@@ -35,7 +35,7 @@ const fixtureDir = "../../internal/host/assets/fixture/base"
 const repo = "repo"
 
 // home is a folder absolute on every host (a rooted "/home/test" has no volume
-// on Windows, so config refuses it there: gragas#1625's Windows leg). Nothing is
+// on Windows, so config refuses it there). Nothing is
 // written under it: the settings file and the lists are planted by path.
 func home(elem ...string) string {
 	return filepath.Join(append([]string{os.TempDir(), "gragas-names-test"}, elem...)...)
@@ -43,7 +43,7 @@ func home(elem ...string) string {
 
 // settingsPath is where the settings file is planted: the owner's own, the
 // config folder's settings.yaml as config resolves it from the home alone, the
-// one the member reads (gragas#1629). It is config's answer, never a shape
+// one the member reads. It is config's answer, never a shape
 // written here.
 func settingsPath() string {
 	return config.FromEnv(func(k string) string {
@@ -151,7 +151,7 @@ func (m machine) run(t *testing.T) (code int, out, errs string) {
 	env := Env{
 		AccountHome: account,
 		Getenv: func(k string) string {
-			// The folders come from the home (gragas#1234): a run with none is
+			// The folders come from the home: a run with none is
 			// not ready, so the test names one, a folder it never writes under,
 			// by the one variable this system reads the home from.
 			if k == config.HomeVar && m.env[k] == "" {
@@ -200,7 +200,7 @@ func saysNoName(t *testing.T, out, errs string) {
 // TestAListedNameAnywhereTheLoadReadsIsFoundAtItsPlaceAndNeverSaid plants the
 // name in each kind of place the old check never read, and a statement, which
 // it did: each run is red with one finding at the planted file and line (the
-// path, for a path), and nothing it prints holds the name (gragas#1741).
+// path, for a path), and nothing it prints holds the name.
 func TestAListedNameAnywhereTheLoadReadsIsFoundAtItsPlaceAndNeverSaid(t *testing.T) {
 	t.Parallel()
 	const rules = "core/base/rules/errors.yaml"
@@ -253,7 +253,7 @@ func TestACleanRulebookWithAListPassesAndSaysWhatItRead(t *testing.T) {
 	}
 }
 
-// TestAListAnotherAccountCanWriteIsRefusedAndTheScanIsRed (#1741 line 5): the
+// TestAListAnotherAccountCanWriteIsRefusedAndTheScanIsRed: the
 // list is read by the owned read alone, so a list it refuses is never read.
 // The list holds the plant the text carries, so a run that read it anyway
 // would end on a finding (exit 1), not on not ready; and the refusal's line
@@ -310,7 +310,7 @@ func TestAScanThatReadNothingIsNotClean(t *testing.T) {
 	}
 }
 
-// TestTheVariableIsNotReadAndTheKeysListIs (gragas#1625): with the variable
+// TestTheVariableIsNotReadAndTheKeysListIs: with the variable
 // set to one planted list and the key naming another, the run reads the key's
 // list only, says on stderr that the variable is not read, and never prints
 // what the variable holds. The variable's list holds a word of the clean text,
@@ -360,9 +360,9 @@ func TestTheVariableIsNotReadAndTheKeysListIs(t *testing.T) {
 	})
 }
 
-// TestNotAskedIsRefusedWhereTheListIsNamed (gragas#1566): -not-asked says the check was not asked on a machine whose
+// TestNotAskedIsRefusedWhereTheListIsNamed: -not-asked says the check was not asked on a machine whose
 // settings name no list, and is refused, red, on the machine that owes the check: the key names a list, or the
-// settings cannot be read. The variable is not read (gragas#1625): set alone it is said and changes nothing, and set
+// settings cannot be read. The variable is not read: set alone it is said and changes nothing, and set
 // beside the key it does not lift the refusal. The list holds a planted name the text carries, and it is never opened: a
 // read would end in a finding (exit 1, a line on stdout), not the refusal.
 func TestNotAskedIsRefusedWhereTheListIsNamed(t *testing.T) {
@@ -390,14 +390,14 @@ func TestNotAskedIsRefusedWhereTheListIsNamed(t *testing.T) {
 	}
 }
 
-// TestTheHomeIsTheAccountsAndNeverTheVariables (gragas#1958): the home the
+// TestTheHomeIsTheAccountsAndNeverTheVariables: the home the
 // settings file is found under is the system's record of the account, so a home
 // variable a repository's environment sets cannot move the file. Both plants end
 // not ready, naming the variable and unset it,
 // never a path or a list; the control at the account's own home reads its file.
 // The first case plants a list that matches nothing in a repository that holds
 // the name: the old code, which followed the variable, read it and ended 0, so
-// the case tells old from new by its exit code and not only by the words (gragas#2104).
+// the case tells old from new by its exit code and not only by the words.
 func TestTheHomeIsTheAccountsAndNeverTheVariables(t *testing.T) {
 	t.Parallel()
 	other := home("planted")
@@ -433,7 +433,7 @@ func TestTheHomeIsTheAccountsAndNeverTheVariables(t *testing.T) {
 	}
 }
 
-// TestMainWiresTheSystemsHomeAndTheOwnedRead (gragas#2104): wiring, which main
+// TestMainWiresTheSystemsHomeAndTheOwnedRead: wiring, which main
 // hands the run, holds the system's record of the home and the owned read, each
 // compared by the function it is. Planted failure: either field set to another
 // function or to nil.

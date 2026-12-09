@@ -22,7 +22,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The run mode (gragas#340): one writing command of the tree, wired as
+// The run mode: one writing command of the tree, wired as
 // cmd/gragas wires it, with the writer and the journal counted, so the
 // command is killed in its own code at a numbered boundary and not in a
 // script of it. The clock, History's one account and the stamped commit (prove

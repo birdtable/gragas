@@ -49,7 +49,7 @@ func treeCommands(doc string) []string {
 
 // smokeProblems holds the smoke list to the commands in the tree and to the journey tests: a
 // command with no line, a line with no command, a test that is not defined, a command twice, and an
-// empty list (gragas#1733, class 5: a gate list not updated).
+// empty list (class 5: a gate list not updated).
 func smokeProblems(smoke, commands, journeys string) []string {
 	pairs, out := smokeLines(smoke)
 	cmds := treeCommands(commands)

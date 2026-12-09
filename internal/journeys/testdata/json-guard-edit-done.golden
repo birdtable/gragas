@@ -3,7 +3,7 @@ $ gragas guard edit --json
 --- stdout
 {
   "schema": 1,
-  "contract": "1.4",
+  "contract": "1.5",
   "command": "gragas guard edit",
   "word": "done",
   "path": "language/go/rules/errors.yaml",

@@ -196,12 +196,12 @@ async function notReadyForMajor(version: string): Promise<void> {
     cause: {
       kind: "not-ready",
       documentVersion: version,
-      readerVersion: "1.4",
+      readerVersion: "1.5",
     },
   });
-  const frame = notReadyFrame("bundle.json", version, "1.4");
+  const frame = notReadyFrame("bundle.json", version, "1.5");
   expect(frame).toContain(version);
-  expect(frame).toContain("1.4");
+  expect(frame).toContain("1.5");
 }
 
 // The named cases ---------------------------------------------------------

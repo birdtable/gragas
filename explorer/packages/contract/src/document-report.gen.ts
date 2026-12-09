@@ -12,7 +12,8 @@ export const ReportDocumentPin = z.strictObject({
 });
 export type ReportDocumentPin = z.infer<typeof ReportDocumentPin>;
 
-export const ReportDocumentSectionsPerRuleObservation = z.enum(["held", "not held", "not observed"]);
+/** how the project's config stands for the rule. as-set (the project runs the entry as the preset ships it) and excluded (an overlay dropped the rule, so the config does not hold it) are values of 1.5; a reader of an earlier minor, or one that meets a value it does not know, reads the entry as not observed and ignores the value, never as held. */
+export const ReportDocumentSectionsPerRuleObservation = z.enum(["held", "not held", "not observed", "as-set", "excluded"]);
 export type ReportDocumentSectionsPerRuleObservation = z.infer<typeof ReportDocumentSectionsPerRuleObservation>;
 
 export const ReportDocumentSectionsPerRuleProvenance = z.strictObject({

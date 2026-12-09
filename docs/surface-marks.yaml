@@ -461,6 +461,8 @@ changes:
     reason: "model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships."
   - step: "a6eb81b8287cfbb1aa05efe52092a824846df611bf56592e9079c71e5d69f78b"
     reason: "model.CountBaseline, the request of gragas baseline: the id of one baseline and the rule, tool, count, owner and zero-by it records or changes; experimental"
+  - step: "79f9e03d0a45ba72d14362e887dfeda75a76748e2301b64176d03fd9efd59223"
+    reason: "The contract goes 1.4 to 1.5, a minor: the report schema's per_rule observation gains the values as-set and excluded, the two observations a project sees beside held, not held and not observed; a reader that does not know a value reads the entry as not observed, never as held."
   - step: "ec074141b5549c7483ae2c702991a02bb19967eddbea2daf25d1749d0b5fea87"
     reason: "the parts picker of the project form of init: model gains PartChoice, LayerChoice and Counts, the picker's rows and the summary's counts of the rules that apply, and coreapi gains ReadProjectChoices, ProjectChoices, TickedParts and PickParts, experimental"
   - step: "e304fd811ec1a09775708c53cdbb2d16dddc1efd55d5f1d31c2127a1a417fb5a"

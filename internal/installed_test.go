@@ -156,7 +156,7 @@ func explorerScripts(t *testing.T) map[string]string {
 
 // vitestFlagProblems: a package that holds a vitest.config.ts runs its tests
 // bare, so it fails when they go missing; only one without a config may pass
-// with none (gragas#1219). dirs maps a directory to its test script, and has
+// with none. dirs maps a directory to its test script, and has
 // lists the directories that hold the config.
 func vitestFlagProblems(dirs map[string]string, has map[string]bool) []string {
 	var out []string
@@ -240,8 +240,8 @@ func TestACoverageFlagInABlockingMemberIsSeen(t *testing.T) {
 }
 
 // explorerMemberProblems is what is wrong with the explorer's push tasks: the
-// type check and the tests are two tasks of the pre-push tier (ts.cycle.5,
-// gragas#1219). Neither goes through `pnpm run`: the pinned node runs tsc and
+// type check and the tests are two tasks of the pre-push tier (ts.cycle.5).
+// Neither goes through `pnpm run`: the pinned node runs tsc and
 // vitest. The type check writes its build info under .tools/cache, which git
 // ignores. The tests run whole, never vitest --changed: conformance.test.ts
 // reads the Go contract fixtures outside vitest's module graph, so a
@@ -283,7 +283,7 @@ func explorerMemberProblems(pushTasks []string, text func(string) string, script
 }
 
 // TestTheExplorersTypeCheckAndTestsAreTheirOwnFullMembers: ts.cycle.5's type
-// check half, and the lint member beside them (#283); they left the push for full (gragas#1619).
+// check half, and the lint member beside them; they left the push for full.
 func TestTheExplorersTypeCheckAndTestsAreTheirOwnFullMembers(t *testing.T) {
 	t.Parallel()
 	text := func(name string) string { return taskSection(t, name) }

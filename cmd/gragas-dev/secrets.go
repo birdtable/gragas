@@ -20,7 +20,7 @@ import (
 )
 
 // runSecrets is `secrets --scan staged|tree|<revisions> --gitleaks file --config file...`: one pass of the
-// secret scan, the Taskfile's secrets-scan, in one process (gragas#1655, X171). It was a sh script of
+// secret scan, the Taskfile's secrets-scan, in one process (X171). It was a sh script of
 // mktemp, awk, grep and cat, which Windows ran through go-task's own copies of them; this is the same
 // judgement in Go, and it reads git's log as a stream, so no temp file is made.
 //
@@ -37,7 +37,7 @@ import (
 // repository's own config cannot colour or replace the patch; --ignore-gitleaks-allow, so an allow comment
 // hides nothing. A .gitleaksignore at the root, which gitleaks always reads (cmd/root.go:317), is refused,
 // and so is any path the revisions add or change whose name holds gitleaks.toml, but the root .gitleaks.toml
-// (skippedPath, gragas#2334), and so are a shallow clone and a grafts file, whose history is not the one a push sends. git runs with
+// (skippedPath), and so are a shallow clone and a grafts file, whose history is not the one a push sends. git runs with
 // no system or global config and no replace objects (gitScanEnv). gitleaks logs each line its git writes
 // to stderr at ERR and then stops judging, still exiting 0 (sources/git.go:262), so such a line fails the
 // pass. A finding names its rule, file and line; --redact keeps the value out of the report.
@@ -86,7 +86,7 @@ type secretsJob struct {
 // gitScanEnv is what every git the pass runs, gitleaks's too, adds to its environment: no system or global
 // config (go-gitrun's gitenv.NoGlobalConfig), no replace objects, and the scan's own name on the commits staged
 // and tree make. It is not gitenv.Env: the staged pass reads the index git handed pre-commit, which
-// GIT_INDEX_FILE names, and Env drops every GIT_ name (gragas#2262).
+// GIT_INDEX_FILE names, and Env drops every GIT_ name.
 func gitScanEnv() []string {
 	return append(gitenv.NoGlobalConfig(),
 		"GIT_CONFIG_NOSYSTEM=1",

@@ -137,8 +137,7 @@ func fetchTool(ctx context.Context, j fetchJob, out *say.Speaker) error {
 }
 
 // programName is the name id is placed under in .tools/bin for platform, a
-// goos/goarch pair: the program's file name on that system, proc.FileName's
-// (gragas#1088).
+// goos/goarch pair: the program's file name on that system, proc.FileName's.
 func programName(id, platform string) string {
 	goos, _, _ := strings.Cut(platform, "/")
 	return proc.FileName(goos, id)
@@ -236,7 +235,7 @@ func httpsRedirect(req *http.Request, via []*http.Request) error {
 
 // unpackMember is the one regular file named member in the archive fetched
 // from url: a .tar.gz, or a .zip, the form every windows release and ast-grep
-// ship in (gragas#1088). member may sit in a folder, as node's and
+// ship in. member may sit in a folder, as node's and
 // golangci-lint's do; an archive of any other form is refused.
 func unpackMember(archive []byte, url, member string) ([]byte, error) {
 	switch {
