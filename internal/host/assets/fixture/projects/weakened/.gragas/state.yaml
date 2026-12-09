@@ -3,4 +3,4 @@ tools:
   - {name: golangci-lint, version: 2.1.0, tested: true}
   - {name: stylelint, version: 16.0.0, tested: true}
 last_fetch: "2026-11-05"
-withdrawn: []
+withdrawn: [1.2.0]

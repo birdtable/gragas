@@ -1,0 +1,8 @@
+finding expired-waiver	waiver w-old-b	.gragas/waivers.yaml:0	waiver w-old-b for go.errors.1 is written as expired
+finding withdrawn	release 1.2.0	.gragas/state.yaml:0	warning: release 1.2.0 is withdrawn, as the list read on 2026-11-05 says
+not checked	golangci-lint	golangci-lint: the tool configs were not checked: the conformance suite holds no plugin
+not checked		the tier contract was not checked: no tier table is held
+not checked		names: no list named, so the names check did not run
+not checked		gragas names rules were not checked: no rule of the rulebook binds the names key, so the names check did not run
+not checked		gragas counts rules were not checked: no rule of the rulebook binds a count key, so the counts did not run
+not checked		archived: not checked on this machine: no later release of the rulebook is read here
