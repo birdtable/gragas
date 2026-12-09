@@ -42,7 +42,7 @@ func TestABaselineIsRecordedThenOnlyShrinks(t *testing.T) {
 	}
 	args := baselineArgs("12")
 	plan := run(t, dir, env, args...)
-	ends(t, "baseline without --apply", plan, 6, "baseline:legacy-errors", "the count may only shrink", ".gragas/baselines.yaml")
+	ends(t, "baseline without --apply", plan, 6, "baseline legacy-errors: go.errors.1 counted for linter at 12", "the count may only shrink", ".gragas/baselines.yaml")
 	unwritten("a dry run")
 	goldenShown(t, "baseline-plan-80", createdOn.ReplaceAllString(scrub(transcript(args, plan), dir), "<today>"))
 
