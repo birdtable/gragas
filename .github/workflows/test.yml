@@ -27,6 +27,23 @@ permissions:
   contents: read
 
 jobs:
+  # The shared checks, birdtable/ci's go-lib.yml, beside this repository's own jobs: gofmt, go vet and
+  # golangci-lint, the workflow files, the module graph, the exported API and the leak scan. It runs no
+  # test (unit, os-pr, os-label, macos and race are all off): the jobs below are this repository's
+  # tests, and the verdict needs them all. What each job does and every setting: birdtable/ci
+  # docs/go-lib.md.
+  ci:
+    uses: birdtable/ci/.github/workflows/go-lib.yml@4f6de2c0f067b54f6ef9bcc3a201a9a2973192b8 # main
+    with:
+      unit: false
+      os-pr: '[]'
+      os-label: '[]'
+      macos: never
+      race: off
+      fetch-depth: 0
+      cache: off
+      draft: full
+
   # One proof per tree. A drain's run tests on Linux, race and landing included, the tree main gets
   # when it lands, so main's push need not run its ubuntu leg on that tree again. This job names the tree the run tests (a pull request's
   # merge ref, main's commit), and on a push to main gragas-dev proved asks GitHub whether a drain's
@@ -541,7 +558,7 @@ jobs:
   # proved-tree-<tree>, kept 7 days, which decide reads on main's push.
   verdict:
     if: ${{ always() }}
-    needs: [decide, test, cross-tools, static, landing]
+    needs: [ci, decide, test, cross-tools, static, landing]
     runs-on: ubuntu-latest
     timeout-minutes: 1 # gate/budgets.yaml job-verdict: 6 s
     permissions:
@@ -561,10 +578,18 @@ jobs:
           DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
           PROVED: ${{ needs.decide.outputs.proved }}
           PROVED_RUN: ${{ needs.decide.outputs.run }}
+          CI_RESULT: ${{ needs.ci.result }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
+            --jq '.jobs[] | select(.name != "verdict" and .name != "ci" and (.name | startswith("ci / ") | not)) | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
           red=
+          # go-lib.yml skips the jobs it was told not to run, so its jobs are left out of the list above
+          # and its own gate's word is read instead: the call's result.
+          echo "ci: $CI_RESULT"
+          echo "- ci: $CI_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$CI_RESULT" != success ]; then
+            red="ci: $CI_RESULT"
+          fi
           ubuntu_ran=0
           legs_ran=0
           other_ran=
