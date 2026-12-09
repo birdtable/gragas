@@ -17,6 +17,10 @@
 # repository's contents alone, but in the report job (issues: write) and the keeper (actions: write).
 name: long-runs
 
+# The run's title names the commit its jobs read: a dispatch's sha input when it has one, a pull
+# request's head, else the run's own head. The release workflow's record job accepts a dispatched run
+# only when this title names the run's head_sha, so a dispatch at another commit never stands for a tag.
+run-name: long runs at ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}
 on:
   schedule:
     - cron: '17 2 * * *'
