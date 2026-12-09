@@ -38,6 +38,8 @@ func projectText(k model.GateKind) string {
 		return "A baseline's count is above the one the merge base holds"
 	case model.GateEditedCopy:
 		return "A copied preset no longer has the digest the lock holds for it as shipped, or is gone"
+	case model.GateWiringMissing:
+		return "A line of the printed wiring is not in the file it goes in"
 	default:
 		return ""
 	}

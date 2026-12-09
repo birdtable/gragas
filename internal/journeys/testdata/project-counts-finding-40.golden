@@ -20,7 +20,10 @@ Not checked
   task: a member's timeout holds only
   from go-task 3.53.1; this check cannot
   see the go-task version
+  wiring not checked: the pre-commit
+  hook, the pre-push hook, the CI line,
+  as the wiring names no file for them
 
-  findings   1 finding, 0 exempt, 2 not
+  findings   1 finding, 0 exempt, 3 not
   checked
 --- stderr

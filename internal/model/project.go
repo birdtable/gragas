@@ -61,6 +61,15 @@ func (l *ProjectLock) CopiedPresets() []Digested {
 	return l.Copied
 }
 
+// AgentOptIn is the lock's agent opt-in: the folders allowed, the reviewer
+// format and the hook files, or none when there is no lock.
+func (l *ProjectLock) AgentOptIn() LockAgents {
+	if l == nil {
+		return LockAgents{}
+	}
+	return l.Agents
+}
+
 // LockRelease is the release a lock resolved.
 type LockRelease struct {
 	// Rulebook is the rulebook's short name.
@@ -101,6 +110,18 @@ type LockAgents struct {
 	Folders []string
 	// Reviewer is the reviewer format chosen, "" when none is.
 	Reviewer string
+	// Hooks name, for an allowed folder, the file its agent's hook line goes
+	// in: at most one for each folder, none when the lock names none.
+	Hooks []LockAgentHook
+}
+
+// LockAgentHook is the file an allowed agent folder's hook line goes in, the
+// one file a check of the project reads for that line.
+type LockAgentHook struct {
+	// Folder is the allowed agent folder the row is for, as Folders writes it.
+	Folder string
+	// File is the file, relative to the project root and inside Folder.
+	File string
 }
 
 // LockYes is one plan accepted.
