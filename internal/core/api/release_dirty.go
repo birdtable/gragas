@@ -62,8 +62,10 @@ func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []st
 	return out, nil
 }
 
-// inGit is whether a path passes through a .git folder, by every spelling a
-// file system opens it by.
+// inGit is whether a path is in the repository's own folder: its first step is
+// .git, by every spelling a file system opens it by. A .git folder deeper in
+// the tree is never tracked and the bundle reads it, so it is not skipped.
 func inGit(path string) bool {
-	return slices.ContainsFunc(strings.Split(path, "/"), func(step string) bool { return model.SameName(step, ".git") })
+	first, _, _ := strings.Cut(path, "/")
+	return model.SameName(first, ".git")
 }
