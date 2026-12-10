@@ -325,25 +325,31 @@ budgets:
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
 
   # The timeout of each task the caller's extra-checks names (kind: task), in seconds, which internal/ci_callers_test.go holds
-  # every entry's timeout to. Each is the limit the check had as a job or a landing member before it became a task: the shards
-  # and ci-test-race the old test job's 28 minutes (their steps shared it), the members their landing timeouts.
-  # A row above go-lib's 10 minutes says so here: those are the shards, whose journeys run the built program, and the
-  # members that build or start browsers.
-  - {id: ci-test-base, kind: task, unit: seconds, limit: 1680}
-  - {id: ci-test-crash, kind: task, unit: seconds, limit: 1680}
-  - {id: ci-test-journeys, kind: task, unit: seconds, limit: 1680}
-  - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 1680}
-  - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 1680}
-  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 1680}
-  - {id: ci-test-race, kind: task, unit: seconds, limit: 1680}
-  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 720}
-  - {id: ci-os-code, kind: task, unit: seconds, limit: 900}
-  - {id: ci-gate-lists, kind: task, unit: seconds, limit: 600}
-  - {id: ci-standin, kind: task, unit: seconds, limit: 600}
-  - {id: ci-gate-registry, kind: task, unit: seconds, limit: 600}
-  - {id: ci-self-check, kind: task, unit: seconds, limit: 900}
-  - {id: ci-wide-packages, kind: task, unit: seconds, limit: 1200}
-  - {id: ci-explorer-test, kind: task, unit: seconds, limit: 1800}
-  - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 600}
-  - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 600}
-  - {id: ci-generated-files, kind: task, unit: seconds, limit: 900}
+  # every entry's timeout to. Each row is the measured time of the job that ran it, times 1.5, rounded up to a whole
+  # minute, and never over 600 s. The times are from the push run to main 48434631120 (the shards: race 6m, journeys 5m,
+  # internal-b 4m, journeys-b 3m, base 3m, internal-a 2m, crash 1m; cross-tools 6m) and the drain run 48316148887 (the
+  # members: checks 3m, lint 4m, vet 2m, explorer-a 3m, explorer-b 2m). A cold build without the build cache may add a minute.
+  # Raise a row only on the evidence of a first run, with that run's url.
+  # ci-test-internal-a and ci-test-crash take 5 m, the floor: a job of 2 m or 1 m is mostly its setup, which makes a
+  # budget of that size fragile. ci-test-journeys-b, base and internal-a measured 3m, 3m and 2m; the first two round up to 5m.
+  - {id: ci-test-race, kind: task, unit: seconds, limit: 540}
+  - {id: ci-test-journeys, kind: task, unit: seconds, limit: 480}
+  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 360}
+  - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 300}
+  - {id: ci-test-base, kind: task, unit: seconds, limit: 300}
+  - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 300}
+  - {id: ci-test-crash, kind: task, unit: seconds, limit: 300}
+  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 540}
+  # explorer-test is the two halves, which measured 3m and 2m on the drain run: the sum is 5m, so 8m.
+  - {id: ci-explorer-test, kind: task, unit: seconds, limit: 480}
+  # The members rest on the drain run's group times: checks 3m (os-code, gate-lists, standin, gate-registry, self-check,
+  # generated-files) and lint 4m (the two explorer checks), wide-packages on its vet group of 2m, with the 5 m floor.
+  - {id: ci-os-code, kind: task, unit: seconds, limit: 300}
+  - {id: ci-gate-lists, kind: task, unit: seconds, limit: 300}
+  - {id: ci-standin, kind: task, unit: seconds, limit: 300}
+  - {id: ci-gate-registry, kind: task, unit: seconds, limit: 300}
+  - {id: ci-self-check, kind: task, unit: seconds, limit: 300}
+  - {id: ci-wide-packages, kind: task, unit: seconds, limit: 300}
+  - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 360}
+  - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 360}
+  - {id: ci-generated-files, kind: task, unit: seconds, limit: 300}

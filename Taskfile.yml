@@ -1563,7 +1563,8 @@ tasks:
   # shard targets run one job of the old test workflow's ubuntu leg through ci-test; the rest are the member of the same name. The
   # caller sets SHORT=-short for a builder's pull request, and RACE=false where the race job is not wanted;
   # without them a run is main's push: no -short, race on. The user namespace sysctl is gate/ci-prepare.sh's, which
-  # the shared workflow runs before any extra check.
+  # the shared workflow runs before any extra check. Each shard target sets TEST_TIMEOUT for its run to its budget less a minute
+  # (gate/budgets.yaml), so a hung shard ends with go test's stacks before the caller's timeout; the task's own timeout stays above the gate's.
   ci-test:
     internal: true
     desc: One shard of the tests (SHARD), its mount-namespace rerun where the shard has one, the race run on the race shard, and gate/ci-test-counts.sh, which is red on a failure and on a skip nothing excuses
@@ -1618,43 +1619,43 @@ tasks:
     desc: The base shard of the tests (every package but the root internal, the journeys and the race package), with its mount namespace rerun
     cmds:
       - task: ci-test
-        vars: {SHARD: base}
+        vars: {SHARD: base, TEST_TIMEOUT: 4m}
 
   ci-test-crash:
     desc: The crash journeys shard of the tests
     cmds:
       - task: ci-test
-        vars: {SHARD: crash}
+        vars: {SHARD: crash, TEST_TIMEOUT: 4m}
 
   ci-test-journeys:
     desc: The journeys shard of the tests
     cmds:
       - task: ci-test
-        vars: {SHARD: journeys}
+        vars: {SHARD: journeys, TEST_TIMEOUT: 7m}
 
   ci-test-journeys-b:
     desc: The journeys-b shard of the tests
     cmds:
       - task: ci-test
-        vars: {SHARD: journeys-b}
+        vars: {SHARD: journeys-b, TEST_TIMEOUT: 4m}
 
   ci-test-internal-a:
     desc: The internal-a shard of the tests (the listed tests of the root internal)
     cmds:
       - task: ci-test
-        vars: {SHARD: internal-a}
+        vars: {SHARD: internal-a, TEST_TIMEOUT: 4m}
 
   ci-test-internal-b:
     desc: The internal-b shard of the tests (the rest of the root internal), with its mount namespace rerun
     cmds:
       - task: ci-test
-        vars: {SHARD: internal-b}
+        vars: {SHARD: internal-b, TEST_TIMEOUT: 5m}
 
   ci-test-race:
     desc: The race shard of the tests and the packages of race-packages under -race
     cmds:
       - task: ci-test
-        vars: {SHARD: race}
+        vars: {SHARD: race, TEST_TIMEOUT: 8m}
 
   ci-cross-tools:
     desc: cross-tools, as the caller's extra check
