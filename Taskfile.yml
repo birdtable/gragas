@@ -1561,8 +1561,9 @@ tasks:
 
   # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>. The
   # shard targets run one job of the old test workflow's ubuntu leg through gragas-dev ci-shard; the rest are the member of the same name. The
-  # caller sets SHORT=-short for a builder's pull request, and RACE=false where the race job is not wanted;
-  # without them a run is main's push: no -short, race on. The user namespace sysctl is gate/ci-prepare.sh's, which
+  # shards read the run's own event, which the runner sets for every step: a pull request runs -short, and the race shard
+  # runs without -race unless the branch is a drain's (drain-*), as the old test workflow did; any other run (main's
+  # push, the nightly, a tag) is full, race on. The user namespace sysctl is gate/ci-prepare.sh's, which
   # the shared workflow runs before any extra check. Each shard target sets TEST_TIMEOUT for its run to its budget less a minute
   # (gate/budgets.yaml), so a hung shard ends with go test's stacks before the caller's timeout; the task's own timeout stays above the gate's.
   ci-test-base:
@@ -1571,7 +1572,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 4m
     cmds:
-      - cmd: '{{.GATE}} ci-shard --shard base --out .tools/shard-out/base --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard base --out .tools/shard-out/base --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-test-crash:
@@ -1580,7 +1581,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 4m
     cmds:
-      - cmd: '{{.GATE}} ci-shard --shard crash --out .tools/shard-out/crash --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard crash --out .tools/shard-out/crash --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-test-journeys:
@@ -1589,7 +1590,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 7m
     cmds:
-      - cmd: '{{.GATE}} ci-shard --shard journeys --out .tools/shard-out/journeys --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard journeys --out .tools/shard-out/journeys --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-test-journeys-b:
@@ -1598,7 +1599,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 4m
     cmds:
-      - cmd: '{{.GATE}} ci-shard --shard journeys-b --out .tools/shard-out/journeys-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard journeys-b --out .tools/shard-out/journeys-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-test-internal-a:
@@ -1607,7 +1608,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 4m
     cmds:
-      - cmd: '{{.GATE}} ci-shard --shard internal-a --out .tools/shard-out/internal-a --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard internal-a --out .tools/shard-out/internal-a --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-test-internal-b:
@@ -1616,7 +1617,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 5m
     cmds:
-      - cmd: '{{.GATE}} ci-shard --shard internal-b --out .tools/shard-out/internal-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard internal-b --out .tools/shard-out/internal-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-test-race:
@@ -1625,7 +1626,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 8m
     cmds:
-      - cmd: '{{.GATE}} ci-shard --shard race --out .tools/shard-out/race --system {{OS}} --timeout {{.TEST_TIMEOUT}} --race={{default "true" .RACE}} {{if .SHORT}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard race --out .tools/shard-out/race --system {{OS}} --timeout {{.TEST_TIMEOUT}} --race={{if and (eq (default "" .GITHUB_EVENT_NAME) "pull_request") (not (hasPrefix "drain-" (default "" .GITHUB_HEAD_REF)))}}false{{else}}true{{end}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-os-code:
