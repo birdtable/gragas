@@ -77,8 +77,12 @@ keep: 14d
   below it, and that one even where the gragas folder is not there. So run the line the refusal
   prints, and the next one if a second run names another folder; that is usually one or two
   lines. The tools file and the names file get the same check. The tools file gets it whether
-  or not a settings file exists. On a system with no owner or mode bits (Windows), a settings
-  file that exists ends the run not ready, so the check fails closed.
+  or not a settings file exists. On Windows the owner and the access list of the open file are
+  read: an entry that lets this account write is its own, and an entry that lets another
+  account or any group write, Users and Everyone among them, is refused. So a file made from an
+  elevated shell in this account's own folders is read, and this account may also change it
+  unelevated. On a system that gives no owner to read, a settings file that exists ends the
+  run not ready, so the check fails closed.
 - **A setting with several implementations names one, and takes its options in a table named
   after it** (cli.config.11): `sandbox: container` with a `container:` table. A table for an
   implementation that is not the one named is refused. This build has no options for any of
