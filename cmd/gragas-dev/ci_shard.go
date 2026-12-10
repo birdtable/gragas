@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -273,35 +272,6 @@ func shardPrinted(ctx context.Context, environ []string, dir string, sub func(co
 	return strings.Fields(b.String()), nil
 }
 
-// appendLine adds line to the file at path.
-func appendLine(path, line string) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
-	if err != nil {
-		return fmt.Errorf("open %s: %w", path, err)
-	}
-	_, err = f.WriteString(line)
-	return errors.Join(err, f.Close())
-}
-
-// lastLine is the last line of s, with its newline.
-func lastLine(s string) string {
-	s = strings.TrimRight(s, "\n")
-	if i := strings.LastIndex(s, "\n"); i >= 0 {
-		s = s[i+1:]
-	}
-	return s + "\n"
-}
-
-// envValue is the value of name in environ, empty when it holds none.
-func envValue(environ []string, name string) string {
-	for _, kv := range environ {
-		if v, ok := strings.CutPrefix(kv, name+"="); ok {
-			return v
-		}
-	}
-	return ""
-}
-
 // shardRunner is the name of o's system as a skip's reason writes it.
 func shardRunner(o shardOptions) (string, error) {
 	for _, s := range shardSystems() {
@@ -314,8 +284,8 @@ func shardRunner(o shardOptions) (string, error) {
 
 // runCIShard is the ci-shard command: one shard of the tests, the go test the shard's list of
 // gate/test-shards.txt names (and, on the race shard, the race packages' under -race), its events
-// written under --out (made when it is not there), and the verdict of shardVerdict, with its line
-// added to the step summary when the environment names one. It serves the Taskfile's ci-test-*
+// written under --out (made when it is not there), and the verdict of shardVerdict,
+// It serves the Taskfile's ci-test-*
 // targets, interim, until the shared workflow's unit and race jobs hold them.
 func runCIShard(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
 	o, ok := parseShardOptions(args, stderr)
@@ -356,11 +326,6 @@ func runCIShard(ctx context.Context, environ, args []string, stdout, stderr io.W
 	}
 	report, red := shardVerdict(o.shard, runner, plain, raced)
 	(&say.Speaker{W: stdout}).Text(report)
-	if path := envValue(environ, "GITHUB_STEP_SUMMARY"); path != "" {
-		if err := appendLine(path, lastLine(report)); err != nil {
-			return fail(err)
-		}
-	}
 	if red {
 		return exitFailed
 	}

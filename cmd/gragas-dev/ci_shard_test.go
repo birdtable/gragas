@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 )
@@ -110,6 +111,23 @@ func TestCIShardReadsOnlyGoTestEvents(t *testing.T) {
 	if len(got) != 2 || got[0].Test != "TestA" || got[1].Action != "fail" {
 		t.Errorf("read %+v; want the two events", got)
 	}
+}
+
+// FuzzReadShardEvents holds readShardEvents to any input: it never panics, and each event it keeps
+// has an action.
+func FuzzReadShardEvents(f *testing.F) {
+	for _, seed := range []string{
+		"{\"Action\":\"pass\",\"Package\":\"p\",\"Test\":\"T\"}\n", "building\n{}\n", "{\"Action\":3}", "{", "", "\n\n",
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		for _, e := range readShardEvents(bytes.NewReader(data)) {
+			if e.Action == "" {
+				t.Fatalf("readShardEvents(%q) kept an event with no action", data)
+			}
+		}
+	})
 }
 
 func slicesClone(e []shardEvent) []shardEvent { return append([]shardEvent(nil), e...) }
