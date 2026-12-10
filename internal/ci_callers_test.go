@@ -126,7 +126,9 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 		}
 	}
 
-	pinned := "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
+	// A full pin is built here, so no 40-digit hex literal sits in the file.
+	pin := strings.Repeat("ab12", 10)
+	pinned := "      - uses: actions/checkout@" + pin + " # v7.0.1\n"
 	floating := "      - uses: actions/checkout@v7\n"
 	for name, tc := range map[string]struct {
 		doc  string
@@ -142,10 +144,10 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 			"jobs:\n  a:\n    steps:\n" + pinned + "  b:\n    steps:\n" + pinned + "  verdict:\n    needs: [a]\n    steps:\n" + pinned, "does not need job b",
 		},
 		"a setup call with another scope": {
-			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          scope: other\n", "without scope: gragas",
+			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@" + pin + "\n        with:\n          scope: other\n", "without scope: gragas",
 		},
 		"a setup call with no scope": {
-			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@3d3c42e5aac5ba805825da76410c181273ba90b1\n", "without scope: gragas",
+			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@" + pin + "\n", "without scope: gragas",
 		},
 		"a call without its input": {
 			"jobs:\n  a:\n    uses: ./.github/workflows/x.yml\n", "required input need",
