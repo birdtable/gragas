@@ -291,7 +291,8 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 }
 
 // noGit ends a run that needs the history of the repository when the settings
-// name no git: programs.git is where the path to it comes from.
+// name no git: programs.git, or GRAGAS_GIT over it, is where the path to it
+// comes from.
 func (s *session) noGit() int {
-	return s.end(ending{word: model.NotReady, what: "this needs git to name who made the change, and the settings name none: set programs.git to git's absolute path (docs/settings.md)", next: "gragas help rule"})
+	return s.end(ending{word: model.NotReady, what: "this needs git to name who made the change, and the settings name none: set programs.git to git's absolute path, or GRAGAS_GIT (docs/settings.md)", next: "gragas help rule"})
 }
