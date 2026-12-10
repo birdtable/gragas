@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // callerFile is the part of a workflow that the caller contract reads: its jobs, each with the
@@ -167,7 +166,7 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 }
 
 // extraCheck is one entry of the go-lib call's extra-checks: the Taskfile target it runs and, where it
-// gives one, the most time it may take, a Go duration or a number of minutes.
+// gives one, the most time it may take, a whole number of minutes from 1 to 10, as GitHub's timeout-minutes.
 type extraCheck struct {
 	Task    string          `json:"task"`
 	Timeout json.RawMessage `json:"timeout"`
@@ -175,7 +174,7 @@ type extraCheck struct {
 
 // extraChecksProblems is what is wrong with the extra-checks of each call of the shared go-lib workflow in the
 // workflow doc called name: a call with none, an entry naming no target of the Taskfile (targets), an entry whose
-// timeout is over its target's budget (budgets, in seconds, by task), and a ci-* target that no entry runs or an
+// timeout is not a whole number of minutes from 1 to 10 or its seconds are over its target's budget (budgets, in seconds, by task), and a ci-* target that no entry runs or an
 // entry that runs a target that is not ci-*, so the caller and the Taskfile hold the same set. calls is the number
 // of go-lib calls the doc holds.
 func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool, budgets map[string]int) (out []string, calls int) {
@@ -224,24 +223,17 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 				out = append(out, name+": job "+job+": "+e.Task+" has no row in gate/budgets.yaml to hold its timeout to")
 				continue
 			}
-			var d time.Duration
-			var s string
-			var minutes float64
-			switch {
-			case json.Unmarshal(e.Timeout, &s) == nil:
-				var err error
-				if d, err = time.ParseDuration(s); err != nil {
-					out = append(out, name+": job "+job+": the timeout of "+e.Task+" is not a duration: "+s)
-					continue
-				}
-			case json.Unmarshal(e.Timeout, &minutes) == nil:
-				d = time.Duration(minutes * float64(time.Minute))
-			default:
-				out = append(out, name+": job "+job+": the timeout of "+e.Task+" is neither a duration nor a number of minutes")
+			var minutes int
+			if json.Unmarshal(e.Timeout, &minutes) != nil || strings.ContainsAny(string(e.Timeout), ".eE") {
+				out = append(out, name+" job "+job+": the timeout of "+e.Task+" is "+string(e.Timeout)+", which is not a whole number of minutes")
 				continue
 			}
-			if d > time.Duration(limit)*time.Second {
-				out = append(out, name+": job "+job+": the timeout of "+e.Task+" is "+d.String()+", over its budget of "+(time.Duration(limit)*time.Second).String())
+			if minutes < 1 || minutes > 10 {
+				out = append(out, name+" job "+job+": the timeout of "+e.Task+" is "+strconv.Itoa(minutes)+" minutes, outside 1 to 10")
+				continue
+			}
+			if minutes*60 > limit {
+				out = append(out, name+" job "+job+": the timeout of "+e.Task+" is "+strconv.Itoa(minutes)+" minutes, over its budget of "+strconv.Itoa(limit)+" seconds")
 			}
 		}
 		for target := range targets {
@@ -328,9 +320,12 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		"a task naming no target":            {all("", `{"task": "ci-nowhere"}`), "no target of the Taskfile"},
 		"an entry that is no ci target":      {all("", `{"task": "build"}`), "not a ci-* target"},
 		"a ci target no entry runs":          {all(someTarget, ""), "does not run " + someTarget},
-		"a timeout over the budget":          {all(someTarget, `{"task": "`+someTarget+`", "timeout": "999h"}`), "over its budget"},
-		"a timeout in minutes over budget":   {all(someTarget, `{"task": "`+someTarget+`", "timeout": 100000}`), "over its budget"},
-		"a timeout that is no duration":      {all(someTarget, `{"task": "`+someTarget+`", "timeout": "soon"}`), "is not a duration"},
+		"a timeout over the budget":          {all(someTarget, `{"task": "`+someTarget+`", "timeout": 10}`), "over its budget"},
+		"a Go duration":                      {all(someTarget, `{"task": "`+someTarget+`", "timeout": "5m"}`), "not a whole number of minutes"},
+		"a zero timeout":                     {all(someTarget, `{"task": "`+someTarget+`", "timeout": 0}`), "outside 1 to 10"},
+		"a fraction":                         {all(someTarget, `{"task": "`+someTarget+`", "timeout": 1.5}`), "not a whole number of minutes"},
+		"a negative timeout":                 {all(someTarget, `{"task": "`+someTarget+`", "timeout": -3}`), "outside 1 to 10"},
+		"a timeout over ten minutes":         {all(someTarget, `{"task": "`+someTarget+`", "timeout": 11}`), "outside 1 to 10"},
 		"a go-lib call with no extra-checks": {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
 	} {
 		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets)
@@ -339,7 +334,7 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		}
 	}
 	// A timeout within the budget is sound.
-	within := all(someTarget, `{"task": "`+someTarget+`", "timeout": "1m"}`)
+	within := all(someTarget, `{"task": "`+someTarget+`", "timeout": 1}`)
 	if got, _ := extraChecksProblems(t, "within", within, fixtureTargets, budgets); len(got) != 0 {
 		t.Errorf("a timeout within its budget is judged over: %v", got)
 	}
