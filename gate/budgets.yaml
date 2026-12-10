@@ -327,9 +327,9 @@ budgets:
   # minutes, and never over ten minutes. The shards that measured least take the floor of five minutes before that.
   - {id: ci-test-race, kind: task, unit: seconds, limit: 600}
   - {id: ci-test-journeys, kind: task, unit: seconds, limit: 600}
-  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 600}
+  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 540}
   - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 480}
-  - {id: ci-test-base, kind: task, unit: seconds, limit: 600}
+  - {id: ci-test-base, kind: task, unit: seconds, limit: 480}
   - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 480}
   - {id: ci-test-crash, kind: task, unit: seconds, limit: 480}
   - {id: ci-cross-tools, kind: task, unit: seconds, limit: 600}

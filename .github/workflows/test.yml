@@ -48,9 +48,9 @@ jobs:
       extra-checks: |
         [{"task": "ci-test-race", "timeout": 10, "paths": ["**"]},
          {"task": "ci-test-journeys", "timeout": 10, "paths": ["**"]},
-         {"task": "ci-test-internal-b", "timeout": 10, "paths": ["**"]},
+         {"task": "ci-test-internal-b", "timeout": 9, "paths": ["**"]},
          {"task": "ci-test-journeys-b", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-test-base", "timeout": 10, "paths": ["**"]},
+         {"task": "ci-test-base", "timeout": 8, "paths": ["**"]},
          {"task": "ci-test-internal-a", "timeout": 8, "paths": ["**"]},
          {"task": "ci-test-crash", "timeout": 8, "paths": ["**"]},
          {"task": "ci-cross-tools", "timeout": 10, "paths": ["**"]},
