@@ -169,6 +169,8 @@ func shardOutput(events []shardEvent, suffix string) string {
 type shardRun struct {
 	events []shardEvent
 	ok     bool
+	// mounts is the rerun of the tests that mount a disk, in mount namespaces, when the shard has one.
+	mounts *shardRun
 }
 
 // failures is how many failed tests run holds, one when go test failed with none of its own.
@@ -188,8 +190,12 @@ func shardVerdict(shard, runner string, plain shardRun, race *shardRun) (report 
 	failed := plain.failures(c)
 	var b strings.Builder
 	b.WriteString(shardOutput(plain.events, ""))
+	excused, mountFailed := mountRerun(plain.events, plain.mounts)
 	line := fmt.Sprintf("tests (%s): %d passed, %d failed, %d skipped, %d of them for another system", shard, c.passed, failed, c.skipped, c.elsewhere)
-	red = failed != 0 || c.skipped != c.elsewhere || c.passed == 0
+	if plain.mounts != nil {
+		line += fmt.Sprintf(", %d of them run in a mount namespace", excused)
+	}
+	red = failed != 0 || mountFailed != 0 || c.skipped != c.elsewhere+excused || c.passed == 0
 	if race != nil {
 		rc := countShard(race.events, runner)
 		rfailed := race.failures(rc)
@@ -312,6 +318,11 @@ func runCIShard(ctx context.Context, environ, args []string, stdout, stderr io.W
 	if err != nil {
 		return fail(err)
 	}
+	mounts, err := shardMounts(ctx, environ, o, stderr)
+	if err != nil {
+		return fail(err)
+	}
+	plain.mounts = mounts
 	var raced *shardRun
 	if o.shard == shardRace && o.race {
 		pkgs, err := shardPrinted(ctx, environ, o.dir, runRacePackages, stderr)

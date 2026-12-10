@@ -1576,7 +1576,7 @@ tasks:
     vars:
       TEST_TIMEOUT: 4m
     cmds:
-      - cmd: 'unshare --user --map-current-user --keep-caps --mount {{.GATE}} ci-shard --shard base --out .tools/shard-out/base --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+      - cmd: '{{.GATE}} ci-shard --shard base --out .tools/shard-out/base --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
         timeout: 90m
 
   ci-test-crash:
