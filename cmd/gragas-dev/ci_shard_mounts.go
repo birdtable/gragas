@@ -8,9 +8,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/dev/say"
 )
 
 // The tests that mount a disk of their own skip in the first user namespace, so on Linux the
@@ -51,7 +52,7 @@ func mountPackages(shard string, found []string) []string {
 func mountDirs(grepOut string) []string {
 	seen := map[string]bool{}
 	var dirs []string
-	for _, f := range strings.Fields(grepOut) {
+	for f := range strings.FieldsSeq(grepOut) {
 		d := filepath.ToSlash(filepath.Dir(f))
 		if !seen[d] {
 			seen[d] = true
@@ -66,7 +67,7 @@ func mountDirs(grepOut string) []string {
 // which it also leaves under o.out. A shard that reruns none, or a system that is not Linux,
 // answers no run.
 func shardMounts(ctx context.Context, environ []string, o shardOptions, stderr io.Writer) (*shardRun, error) {
-	if runtime.GOOS != "linux" || (o.shard != shardBase && o.shard != shardInternalB) {
+	if !strings.EqualFold(o.system, "linux") || (o.shard != shardBase && o.shard != shardInternalB) {
 		return nil, nil
 	}
 	var found bytes.Buffer
@@ -81,7 +82,7 @@ func shardMounts(ctx context.Context, environ []string, o shardOptions, stderr i
 	var all bytes.Buffer
 	ok := true
 	for _, dir := range mountPackages(o.shard, dirs) {
-		fmt.Fprintf(stderr, "mount namespace: ./%s\n", dir)
+		(&say.Speaker{W: stderr}).Text("mount namespace: ./" + dir + "\n")
 		args := []string{"--user", "--map-current-user", "--keep-caps", "--mount", "go", "test", "-json"}
 		if o.short {
 			args = append(args, "-short")
