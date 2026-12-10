@@ -1,9 +1,9 @@
 # Runs go vet and go test on GitHub's hosted runners, on Linux alone: seven shards of go test for
-# every push to main of a tree no drain proved, every pull request and every red/** push; with
+# every push to main, every pull request and every red/** push; with
 # landing, for a pull request from a drain-* branch (DRAIN); and, for any other pull request, a
-# builder's, a static job in place of landing. A push to main of a tree a drain proved runs no test
-# leg. The long fuzz run and the heavy race run are long-runs.yml's. It holds no secret; its token
-# reads the repository's contents and, in the decide and verdict jobs alone, the run's own jobs.
+# builder's, a static job in place of landing. The long fuzz run and the heavy race run are
+# long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
+# job alone, the run's own jobs.
 # Every module is fetched through the public Go module proxy, and no job restores or saves a cache.
 # Windows and macOS are not run here: they are tested in long-runs.yml's os job (the nightly, on
 # Windows and both macOS pools) and, for a tag's archives, in release.yml's install job.
@@ -44,60 +44,7 @@ jobs:
       cache: off
       draft: full
 
-  # One proof per tree. A drain's run tests on Linux, race and landing included, the tree main gets
-  # when it lands, so main's push need not run its ubuntu leg on that tree again. This job names the tree the run tests (a pull request's
-  # merge ref, main's commit), and on a push to main gragas-dev proved asks GitHub whether a drain's
-  # run of this workflow already proved that tree: an artifact proved-tree-<tree> the verdict
-  # uploads, counted only when GitHub's record of its run says this repository's test.yml, a pull
-  # request from a drain- branch here, completed with success, whose head holds this very tree. The
-  # name alone counts for nothing, and any doubt is proved=false, so every leg runs. A tree proved
-  # runs no test leg on main's push: the drain's run is its proof. It alone with the verdict reads the run records (actions: read), and only the test
-  # legs and the verdict read what it decides.
-  decide:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2 # gate/budgets.yaml job-decide: 65 s
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      tree: ${{ steps.tree.outputs.tree }}
-      proved: ${{ steps.proved.outputs.proved }}
-      run: ${{ steps.proved.outputs.run }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tree
-        id: tree
-        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        if: github.event_name == 'push'
-        with:
-          go-version-file: go.mod
-          cache: false
-      # Built in a step that holds no token.
-      - name: build gragas-dev
-        if: github.event_name == 'push'
-        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
-      - name: proved
-        id: proved
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TREE: ${{ steps.tree.outputs.tree }}
-        run: |
-          "$RUNNER_TEMP/gragas-dev" proved --on push --repo "$REPO" --tree "$TREE" >> "$GITHUB_OUTPUT"
-
-  # Never on a push whose tree decide found a drain proved, whose proof is that drain's run: the
-  # verdict names every leg "not run: tree proved by run <id>". A decide that failed proves nothing,
-  # so every leg runs.
   test:
-    needs: [decide]
-    if: ${{ !cancelled() && needs.decide.outputs.proved != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -360,12 +307,9 @@ jobs:
   # (task cross-tools), where task tools proves its own runner's: the darwin and arm64 pins no job of
   # a pull request is on. It was a step of the test job's base shard (and of a builder's one test job),
   # where it added about 210 s to the longest job of a drain; a job of its own runs beside the
-  # shards and ends before them. It runs where the test legs' ubuntu leg runs, on the same word of
-  # decide, so a push of a tree a drain proved runs it no more than it runs a test leg, and the
-  # verdict waits on it as on any job.
+  # shards and ends before them. It runs on every run, as the test legs do, and the verdict waits on
+  # it as on any job.
   cross-tools:
-    needs: [decide]
-    if: ${{ !cancelled() && needs.decide.outputs.proved != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     defaults:
@@ -551,14 +495,9 @@ jobs:
   # static job must pass. On a drain head (DRAIN) the ubuntu legs and landing must pass. The static
   # job, left out whenever landing runs or there is no pull request, is named "not run: landing
   # holds its members".
-  # On a push whose tree decide found a drain proved (PROVED) no leg runs: each is named "not run:
-  # tree proved by run <id>", the run is red if any ran, and the run is green on the drain's proof
-  # and every other job passing. On a drain head that is green, the
-  # verdict records the tree it proved as an artifact,
-  # proved-tree-<tree>, kept 7 days, which decide reads on main's push.
   verdict:
     if: ${{ always() }}
-    needs: [ci, decide, test, cross-tools, static, landing]
+    needs: [ci, test, cross-tools, static, landing]
     runs-on: ubuntu-latest
     timeout-minutes: 1 # gate/budgets.yaml job-verdict: 6 s
     permissions:
@@ -576,8 +515,6 @@ jobs:
           EVENT: ${{ github.event_name }}
           FULL: ${{ github.event_name != 'pull_request' }}
           DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
-          PROVED: ${{ needs.decide.outputs.proved }}
-          PROVED_RUN: ${{ needs.decide.outputs.run }}
           CI_RESULT: ${{ needs.ci.result }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
@@ -590,7 +527,6 @@ jobs:
           if [ "$CI_RESULT" != success ]; then
             red="ci: $CI_RESULT"
           fi
-          legs_ran=0
           other_ran=
           while IFS=$'\t' read -r name end runner; do
             state=$end
@@ -598,16 +534,13 @@ jobs:
               state="not acquired"
             fi
             if [[ $name == "test ("* ]] && [ -n "$runner" ]; then
-              legs_ran=$((legs_ran + 1))
               if [[ $name != "test (ubuntu-latest, "* ]]; then
                 other_ran="${other_ran:+$other_ran, }$name"
               fi
             fi
             skip=''
             # landing skipped is one job, landing or its name unfilled; run, it is a job a group, landing (<group>).
-            if [ "$PROVED" = true ] && [ "$end" = skipped ] && [[ $name == test || $name == "test ("* || $name == cross-tools ]]; then
-              skip="not run: tree proved by run $PROVED_RUN"
-            elif [ "$FULL" != true ] && [ "$DRAIN" != true ] && [[ $name == landing || $name == "landing ("* ]] && [ "$end" = skipped ]; then
+            if [ "$FULL" != true ] && [ "$DRAIN" != true ] && [[ $name == landing || $name == "landing ("* ]] && [ "$end" = skipped ]; then
               skip="not run: builder branch"
             elif { [ "$FULL" = true ] || [ "$DRAIN" = true ]; } && [[ $name == static || $name == "static ("* ]] && [ "$end" = skipped ]; then
               skip="not run: landing holds its members"
@@ -635,20 +568,6 @@ jobs:
           if [ -n "$other_ran" ]; then
             red="${red:+$red; }a test leg ran on a system this workflow does not run: $other_ran"
           fi
-          if [ "$PROVED" = true ]; then
-            if [ "$EVENT" = pull_request ]; then
-              red="${red:+$red; }decide found a pull request's tree proved, which it never asks"
-            fi
-            if [ "$legs_ran" -ne 0 ]; then
-              red="${red:+$red; }a test leg ran on a tree a drain proved, which runs none"
-            fi
-            if [ -n "$red" ]; then
-              echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
-            echo "the tree was proved by run $PROVED_RUN, a drain's, so no test leg ran; Linux is that run's, and Windows and macOS are the nightly's" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           if [ -n "$red" ]; then
             echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
@@ -660,24 +579,3 @@ jobs:
             kind="builder branch"
           fi
           echo "every job of a $kind ran and passed: Linux was proved by this run; Windows and macOS are not run here, and are the nightly's and a tag's install" | tee -a "$GITHUB_STEP_SUMMARY"
-      # The record decide reads on main's push, from a drain head alone: a builder's run has no race
-      # on its ubuntu leg, so no builder's run counts. A step above that was red ends the job before it.
-      - name: the tree this drain's run proved
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
-        env:
-          TREE: ${{ needs.decide.outputs.tree }}
-        run: |
-          if ! [[ $TREE =~ ^[0-9a-f]{40}$ ]]; then
-            echo "red: decide named no tree, so none is recorded" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          printf '%s\n' "$TREE" > "$RUNNER_TEMP/proved-tree"
-          echo "proved tree $TREE" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
-        with:
-          name: proved-tree-${{ needs.decide.outputs.tree }}
-          path: ${{ runner.temp }}/proved-tree
-          retention-days: 7
-          if-no-files-found: error
-          overwrite: true

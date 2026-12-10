@@ -64,8 +64,8 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 	case !strings.HasSuffix(step[2], "/task cross-tools"):
 		out = append(out, "the step go tools on every system runs "+step[2]+", not task cross-tools")
 	}
-	if !strings.Contains(job[1], "needs: [decide]") || !strings.Contains(job[1], "needs.decide.outputs.proved != 'true'") {
-		out = append(out, "the cross-tools job does not run where the test legs run: it must need decide and skip a tree decide found proved")
+	if strings.Contains(job[1], "\n    if: ") || strings.HasPrefix(job[1], "    if: ") {
+		out = append(out, "the cross-tools job is conditional, so a run can skip it")
 	}
 	if strings.Contains(workflowTestJob(workflow), "task cross-tools") {
 		out = append(out, "the test job runs task cross-tools too, which doubles its base shard")
@@ -103,7 +103,7 @@ func TestEveryPlatformsGoToolSumIsProvedOnCI(t *testing.T) {
 		{"the step left out", "workflow", "      - name: go tools on every system\n", "      - name: go tools somewhere\n"},
 		{"the step conditional", "workflow", "      - name: go tools on every system\n", "      - name: go tools on every system\n        if: runner.os == 'Linux'\n"},
 		{"the job left out", "workflow", "  cross-tools:\n", "  cross-tools-x:\n"},
-		{"the job past decide's word", "workflow", " && needs.decide.outputs.proved != 'true' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 12", " }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 12"},
+		{"the job conditional", "workflow", "  cross-tools:\n", "  cross-tools:\n    if: github.event_name == 'pull_request'\n"},
 		{"the step back in the test job", "workflow", "      # REPO-SPECIFIC STEP 2 of 2.", "      - name: go tools on every system\n        run: ./.tools/bin/task cross-tools\n      # REPO-SPECIFIC STEP 2 of 2."},
 		{"the step run and ignored", "workflow", "cross-tools\n", "cross-tools || true\n"},
 	} {

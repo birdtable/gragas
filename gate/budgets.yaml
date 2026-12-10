@@ -104,13 +104,6 @@ budgets:
     limit: 1676
     floor: 968
     floor_by: the three push runs above
-  - id: job-decide
-    kind: job
-    scope: "decide"
-    unit: seconds
-    limit: 65
-    floor: 43
-    floor_by: the three push runs above
   - id: job-verdict
     kind: job
     scope: "verdict"
