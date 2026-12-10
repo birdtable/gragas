@@ -202,8 +202,8 @@ func sayOf(j *journalProcess) string {
 }
 
 // TestInitWithoutAGitInTheSettingsIsNotReady: the settings name no git, so
-// nobody can say who made the rulebook; the sentence names the key, and nothing
-// is written.
+// nobody can say who made the rulebook; the sentence names the key and
+// GRAGAS_GIT, and not PATH, and nothing is written.
 func TestInitWithoutAGitInTheSettingsIsNotReady(t *testing.T) {
 	t.Parallel()
 	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "rulebook", "--name", "demo", "--owner", "team-a", "--apply")
@@ -211,8 +211,8 @@ func TestInitWithoutAGitInTheSettingsIsNotReady(t *testing.T) {
 	if code := j.run(); code != exit.NotReady || j.has("rulebook.yaml") {
 		t.Fatalf("exit %d; want not ready and no file", code)
 	}
-	if got := sayOf(j); !strings.Contains(got, "programs.git") {
-		t.Errorf("the ending does not name programs.git: %q", got)
+	if got := sayOf(j); !strings.Contains(got, "programs.git") || !strings.Contains(got, "GRAGAS_GIT") || strings.Contains(got, "PATH") {
+		t.Errorf("the ending does not name programs.git and GRAGAS_GIT alone: %q", got)
 	}
 }
 
