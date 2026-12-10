@@ -230,20 +230,27 @@ func parseShardOptions(args []string, stderr io.Writer) (o shardOptions, ok bool
 	return o, true
 }
 
-// shardGoTest runs go test -json over pkgs as o says, with flags before them, writing its events
-// to file under o.out, and reads them back.
-func shardGoTest(ctx context.Context, environ []string, o shardOptions, file string, flags, pkgs []string, stderr io.Writer) (shardRun, error) {
-	path := filepath.Join(o.out, file)
+// shardCall is one go test run: the file under --out its events go to, the flags before the
+// packages, and the packages.
+type shardCall struct {
+	file        string
+	flags, pkgs []string
+}
+
+// shardGoTest runs go test -json as o and call say, writing its events to call.file under o.out,
+// and reads them back.
+func shardGoTest(ctx context.Context, environ []string, o shardOptions, call shardCall, stderr io.Writer) (shardRun, error) {
+	path := filepath.Join(o.out, call.file)
 	f, err := os.Create(path)
 	if err != nil {
 		return shardRun{}, fmt.Errorf("create %s: %w", path, err)
 	}
-	args := append([]string{"test", "-json"}, flags...)
+	args := append([]string{"test", "-json"}, call.flags...)
 	if o.short {
 		args = append(args, "-short")
 	}
 	args = append(args, "-shuffle=on", "-count=1", "-timeout", o.timeout.String())
-	res, err := progRun{name: "go", dir: o.dir, args: append(args, pkgs...), env: environ, timeout: shardRunLimit, stdout: f, stderr: stderr}.do(ctx)
+	res, err := progRun{name: "go", dir: o.dir, args: append(args, call.pkgs...), env: environ, timeout: shardRunLimit, stdout: f, stderr: stderr}.do(ctx)
 	if cerr := f.Close(); err == nil && cerr != nil {
 		err = fmt.Errorf("close %s: %w", path, cerr)
 	}
@@ -331,7 +338,7 @@ func runCIShard(ctx context.Context, environ, args []string, stdout, stderr io.W
 	if err != nil {
 		return fail(fmt.Errorf("test-shard %s: %w", o.shard, err))
 	}
-	plain, err := shardGoTest(ctx, environ, o, "go-test.json", nil, list, stderr)
+	plain, err := shardGoTest(ctx, environ, o, shardCall{file: "go-test.json", pkgs: list}, stderr)
 	if err != nil {
 		return fail(err)
 	}
@@ -341,7 +348,7 @@ func runCIShard(ctx context.Context, environ, args []string, stdout, stderr io.W
 		if err != nil {
 			return fail(fmt.Errorf("race-packages: %w", err))
 		}
-		r, err := shardGoTest(ctx, environ, o, "go-test-race.json", []string{"-race"}, pkgs, stderr)
+		r, err := shardGoTest(ctx, environ, o, shardCall{file: "go-test-race.json", flags: []string{"-race"}, pkgs: pkgs}, stderr)
 		if err != nil {
 			return fail(err)
 		}
