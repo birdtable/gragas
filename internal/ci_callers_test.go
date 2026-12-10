@@ -2,6 +2,9 @@ package internal
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -181,7 +184,59 @@ type extraCheck struct {
 const pathGated = "ci-cross-tools"
 
 func gatedInputs() []string {
-	return []string{"tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"}
+	return []string{"tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"}
+}
+
+// gatedCommands is each command the check runs and the function that implements it, in the gate program's own folder.
+func gatedCommands() map[string]string {
+	return map[string]string{
+		"cmd/gragas-dev/toolscross.go": "runToolsCross",
+		"cmd/gragas-dev/toolsgo.go":    "runToolsGo",
+		"cmd/gragas-dev/toolscheck.go": "runToolsCheck",
+	}
+}
+
+// gatedProblems is what is wrong with the paths of the path-gated entry, as a list of what the check reads: a command whose
+// function is gone from its file, an internal package a command is built from (its imports, but the one that only writes
+// output) that the paths do not name, and an internal path that names no package. A change to the checker itself, which the
+// paths cannot name, is still caught on main's push, in the nightly and on a tag.
+func gatedProblems(t *testing.T, paths []string) (out []string) {
+	t.Helper()
+	const module, output = "github.com/birdtable/gragas/", "internal/dev/say"
+	for file, fn := range gatedCommands() {
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, read(t, file), 0)
+		if err != nil {
+			out = append(out, file+": "+err.Error())
+			continue
+		}
+		declared := false
+		for _, d := range parsed.Decls {
+			if decl, ok := d.(*ast.FuncDecl); ok && decl.Recv == nil && decl.Name.Name == fn {
+				declared = true
+			}
+		}
+		if !declared {
+			out = append(out, file+" no longer declares "+fn+", the command the check runs")
+		}
+		for _, imp := range parsed.Imports {
+			path, _ := strconv.Unquote(imp.Path.Value)
+			dir, ok := strings.CutPrefix(path, module)
+			if ok && strings.HasPrefix(dir, "internal/") && dir != output && !slices.Contains(paths, dir+"/**") {
+				out = append(out, "the paths do not name "+dir+", which "+fn+" is built from")
+			}
+		}
+	}
+	for _, p := range paths {
+		dir, ok := strings.CutSuffix(p, "/**")
+		if !ok || !strings.HasPrefix(dir, "internal/") {
+			continue
+		}
+		if files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(dir), "*.go")); err != nil || len(files) == 0 {
+			out = append(out, "the paths name "+dir+", which holds no package")
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // extraChecksProblems is what is wrong with the extra-checks of each call of the shared go-lib workflow in the
@@ -376,5 +431,28 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 	}
 	for _, p := range got {
 		t.Error(p)
+	}
+}
+
+// TestThePathsOfTheCrossToolsCheckAreWhatItsCommandsAreBuiltFrom holds the internal packages in the paths of the path-gated
+// entry to the imports of the three commands that do the check, and each of them to a package that exists. The plants are a
+// package that does not exist and a command whose package is not named. Risk: a change to the pin compare or the lock read
+// that skips the one check that holds the pins.
+func TestThePathsOfTheCrossToolsCheckAreWhatItsCommandsAreBuiltFrom(t *testing.T) {
+	if got := gatedProblems(t, gatedInputs()); len(got) != 0 {
+		t.Errorf("the paths of %s are not what its commands are built from: %v", pathGated, got)
+	}
+	var without []string
+	for _, p := range gatedInputs() {
+		if p != "internal/digest/**" {
+			without = append(without, p)
+		}
+	}
+	if got := gatedProblems(t, without); !strings.Contains(strings.Join(got, "\n"), "do not name internal/digest") {
+		t.Errorf("paths that leave out the package of the pin compare are judged sound: %v", got)
+	}
+	nowhere := append(slices.Clone(gatedInputs()), "internal/nowhere/**")
+	if got := gatedProblems(t, nowhere); !strings.Contains(strings.Join(got, "\n"), "holds no package") {
+		t.Errorf("paths naming a package that does not exist are judged sound: %v", got)
 	}
 }
