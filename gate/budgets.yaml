@@ -322,25 +322,26 @@ budgets:
   # minute, and never over ten minutes. The times are from the push run to main 48434631120 (the shards and the cross-tools
   # check) and the drain run 48316148887 (the members), both in the run record. A cold build without the build cache may add
   # a minute. Raise a row only on the evidence of a first run, with that run's url.
-  # The two shards that measured least, internal-a and crash, take the floor of five minutes: a job that short is mostly
-  # its setup, which makes a budget of that size fragile. The journeys-b and base shards round up to it.
-  - {id: ci-test-race, kind: task, unit: seconds, limit: 540}
-  - {id: ci-test-journeys, kind: task, unit: seconds, limit: 480}
-  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 360}
-  - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 300}
-  - {id: ci-test-base, kind: task, unit: seconds, limit: 300}
-  - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 300}
-  - {id: ci-test-crash, kind: task, unit: seconds, limit: 300}
-  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 540}
+  # Every row also holds the setup each extra check does before its task, about three minutes with no cache (prepare builds
+  # the task runner and the tools), so a row is the measured time, times 1.5, rounded up to a whole minute, plus three
+  # minutes, and never over ten minutes. The shards that measured least take the floor of five minutes before that.
+  - {id: ci-test-race, kind: task, unit: seconds, limit: 600}
+  - {id: ci-test-journeys, kind: task, unit: seconds, limit: 600}
+  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 540}
+  - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 480}
+  - {id: ci-test-base, kind: task, unit: seconds, limit: 480}
+  - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 480}
+  - {id: ci-test-crash, kind: task, unit: seconds, limit: 480}
+  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 600}
   # explorer-test is the sum of its two halves on the drain run, rounded up to a whole minute.
-  - {id: ci-explorer-test, kind: task, unit: seconds, limit: 480}
+  - {id: ci-explorer-test, kind: task, unit: seconds, limit: 600}
   # The members rest on the drain run's group times, each with the floor of five minutes, the lint group a minute over it.
-  - {id: ci-os-code, kind: task, unit: seconds, limit: 300}
-  - {id: ci-gate-lists, kind: task, unit: seconds, limit: 300}
-  - {id: ci-standin, kind: task, unit: seconds, limit: 300}
-  - {id: ci-gate-registry, kind: task, unit: seconds, limit: 300}
-  - {id: ci-self-check, kind: task, unit: seconds, limit: 300}
-  - {id: ci-wide-packages, kind: task, unit: seconds, limit: 300}
-  - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 360}
-  - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 360}
-  - {id: ci-generated-files, kind: task, unit: seconds, limit: 300}
+  - {id: ci-os-code, kind: task, unit: seconds, limit: 480}
+  - {id: ci-gate-lists, kind: task, unit: seconds, limit: 480}
+  - {id: ci-standin, kind: task, unit: seconds, limit: 480}
+  - {id: ci-gate-registry, kind: task, unit: seconds, limit: 480}
+  - {id: ci-self-check, kind: task, unit: seconds, limit: 480}
+  - {id: ci-wide-packages, kind: task, unit: seconds, limit: 480}
+  - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
+  - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
+  - {id: ci-generated-files, kind: task, unit: seconds, limit: 480}

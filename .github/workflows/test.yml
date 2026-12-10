@@ -31,7 +31,8 @@ jobs:
   # and golangci-lint, the workflow files, the module graph, the exported API and the leak scan, and the tests, which
   # are extra-checks: the Taskfile's ci-* targets, a job each (the seven test shards, the cross-tools check and the
   # members). The unit, os and race legs of go-lib are off. Every entry runs on every pull request ("**") but the
-  # cross-tools check, which runs when a change touches what it reads. gate/ci-prepare.sh is run before each of them. What each
+  # cross-tools check, which runs when a change touches what it reads. The race shard runs -race on every run but a
+  # pull request that is not a drain's, so the full-matrix label adds nothing to it and a red/ push runs it. gate/ci-prepare.sh is run before each of them. What each
   # job does and every setting: birdtable/ci docs/go-lib.md.
   ci:
     uses: birdtable/ci/.github/workflows/go-lib.yml@7cdf144875f8465b2e891dfa0898b90b08fae51b # main
@@ -46,24 +47,24 @@ jobs:
       draft: full
       prepare: gate/ci-prepare.sh
       extra-checks: |
-        [{"task": "ci-test-race", "timeout": 9, "paths": ["**"]},
-         {"task": "ci-test-journeys", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-test-internal-b", "timeout": 6, "paths": ["**"]},
-         {"task": "ci-test-journeys-b", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-test-base", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-test-internal-a", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-test-crash", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-cross-tools", "timeout": 9, "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
-         {"task": "ci-explorer-test", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-os-code", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-gate-lists", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-standin", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-gate-registry", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-self-check", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-wide-packages", "timeout": 5, "paths": ["**"]},
-         {"task": "ci-explorer-typecheck", "timeout": 6, "paths": ["**"]},
-         {"task": "ci-explorer-lint", "timeout": 6, "paths": ["**"]},
-         {"task": "ci-generated-files", "timeout": 5, "paths": ["**"]}]
+        [{"task": "ci-test-race", "timeout": 10, "paths": ["**"]},
+         {"task": "ci-test-journeys", "timeout": 10, "paths": ["**"]},
+         {"task": "ci-test-internal-b", "timeout": 9, "paths": ["**"]},
+         {"task": "ci-test-journeys-b", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-test-base", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-test-internal-a", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-test-crash", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-cross-tools", "timeout": 10, "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
+         {"task": "ci-explorer-test", "timeout": 10, "paths": ["**"]},
+         {"task": "ci-os-code", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-gate-lists", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-standin", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-gate-registry", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-self-check", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-wide-packages", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["**"]},
+         {"task": "ci-explorer-lint", "timeout": 9, "paths": ["**"]},
+         {"task": "ci-generated-files", "timeout": 8, "paths": ["**"]}]
 
   # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
   # full but test, journeys-smoke and journeys-goldens, which this run's extra checks prove: the

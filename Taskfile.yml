@@ -1665,7 +1665,9 @@ tasks:
       - task: wide-packages
 
   ci-explorer-test:
-    desc: explorer-test, as the caller's extra check until the shared web input holds it
+    desc: explorer-test in Chromium alone, as the caller's extra check until the shared web input holds it (WebKit runs in release-tier.yml)
+    env:
+      GRAGAS_BROWSER_ENGINES: chromium
     cmds:
       - task: explorer-test
 
