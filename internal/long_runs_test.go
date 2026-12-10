@@ -272,35 +272,34 @@ func TestTheNightlyScriptsRunOnMacOSBash(t *testing.T) {
 	}
 }
 
-// testGoTestStep is the text of test.yml's "go test" step, the one every leg runs, macOS's among
-// them: from its name to the next step's. The steps after it that use mapfile run on Linux alone.
-func testGoTestStep(text string) string {
-	_, rest, ok := strings.Cut(text, "      - name: go test\n")
-	if !ok {
-		return ""
+// ciTargetsText is the text of the Taskfile's ci-* targets, the caller's extra checks that run the tests: from each
+// name to the next task's.
+func ciTargetsText(t *testing.T) string {
+	t.Helper()
+	var b strings.Builder
+	for _, name := range taskNames(t) {
+		if strings.HasPrefix(name, "ci-") {
+			b.WriteString(taskSection(t, name))
+		}
 	}
-	step, _, _ := strings.Cut(rest, "\n      - name:")
-	return step
+	return b.String()
 }
 
-// TestTheGoTestStepRunsOnMacOSBash: the go test step of test.yml uses no mapfile or readarray, since
-// its macOS legs run bash 3.2. Plant: the step's own line that read the arguments with mapfile.
-func TestTheGoTestStepRunsOnMacOSBash(t *testing.T) {
+// TestTheCITargetsRunOnMacOSBash: the Taskfile's ci-* targets, which run the tests of test.yml's extra checks
+// (and on a Mac, a person's own run of the same), use no mapfile or readarray, since a macOS shell is bash 3.2 and
+// go-task's interpreter has neither. Plant: the base shard's own line, with a mapfile read in front of it.
+func TestTheCITargetsRunOnMacOSBash(t *testing.T) {
 	t.Parallel()
-	text := read(t, ".github/workflows/test.yml")
-	step := testGoTestStep(text)
-	if !strings.Contains(step, "test-shard") {
-		t.Fatal("test.yml holds no go test step that runs gragas-dev test-shard")
+	text := ciTargetsText(t)
+	if !strings.Contains(text, "ci-shard --shard base") {
+		t.Fatal("the Taskfile holds no ci target that runs gragas-dev ci-shard on the base shard")
 	}
-	for _, p := range longRunsBashProblems(step) {
+	for _, p := range longRunsBashProblems(text) {
 		t.Error(p)
 	}
-	planted := testGoTestStep(strings.Replace(text, "args=()\n", "mapfile -t args <<< \"$list\"\n", 1))
-	if planted == step {
-		t.Fatal("test.yml's go test step holds no args=()")
-	}
+	planted := strings.Replace(text, "ci-shard --shard base", "ci-shard --shard base\n        mapfile -t args <<< \"$list\"", 1)
 	if len(longRunsBashProblems(planted)) == 0 {
-		t.Error("a go test step that uses mapfile is judged sound")
+		t.Error("a ci target that uses mapfile is judged sound")
 	}
 }
 
@@ -361,10 +360,16 @@ func releasesFolderProblems(text string) []string {
 			out = append(out, "its releases folder step is not followed by the tools step, which places the release")
 		}
 	}
+	return append(out, ownerProblems(text)...)
+}
+
+// ownerProblems is what is wrong with how the workflow text treats the runner's disk: a step that hands it to
+// another owner, icacls /setowner.
+func ownerProblems(text string) []string {
 	if strings.Contains(text, "/setowner") {
-		out = append(out, "it changes an owner on the runner's disk with icacls /setowner")
+		return []string{"it changes an owner on the runner's disk with icacls /setowner"}
 	}
-	return out
+	return nil
 }
 
 // TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: test.yml, release-tier.yml and
@@ -376,24 +381,33 @@ func releasesFolderProblems(text string) []string {
 func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 	t.Parallel()
 	texts := map[string]string{}
-	for _, name := range []string{".github/workflows/test.yml", ".github/workflows/release-tier.yml", longRunsFile} {
+	for _, name := range []string{".github/workflows/release-tier.yml", longRunsFile} {
 		texts[name] = read(t, name)
 		for _, p := range releasesFolderProblems(texts[name]) {
 			t.Errorf("%s: %s", name, p)
 		}
 	}
-	rel, test := texts[".github/workflows/release-tier.yml"], texts[".github/workflows/test.yml"]
-	plants := []struct{ name, text, from, to string }{
-		{"release-tier.yml with no releases folder step", rel, "      - name: releases folder\n", "      - name: releases\n"},
-		{"test.yml with a step between it and its tools step", test, "      # REPO-SPECIFIC STEP 1 of 2", "      - name: go vet\n        run: go vet ./...\n      # REPO-SPECIFIC STEP 1 of 2"},
-		{"test.yml with the volume owner back", test, "      - name: releases folder\n", "      - name: volume owner\n        run: icacls . /setowner $env:USERNAME\n      - name: releases folder\n"},
+	// test.yml runs on Linux alone, through the shared workflow, and places no release of its own: it has no
+	// releases folder step to hold, and only the owner change is still refused in it.
+	test := read(t, ".github/workflows/test.yml")
+	for _, p := range ownerProblems(test) {
+		t.Errorf(".github/workflows/test.yml: %s", p)
+	}
+	rel := texts[".github/workflows/release-tier.yml"]
+	plants := []struct {
+		name, text, from, to string
+		problems             func(string) []string
+	}{
+		{"release-tier.yml with no releases folder step", rel, "      - name: releases folder\n", "      - name: releases\n", releasesFolderProblems},
+		{"release-tier.yml with a step between it and its tools step", rel, "      - name: tools\n", "      - name: go vet\n        run: go vet ./...\n      - name: tools\n", releasesFolderProblems},
+		{"test.yml with the volume owner back", test, "  verdict:\n", "  owner:\n    runs-on: windows-latest\n    steps:\n      - run: icacls . /setowner $env:USERNAME\n  verdict:\n", ownerProblems},
 	}
 	for _, p := range plants {
 		planted := strings.Replace(p.text, p.from, p.to, 1)
 		if planted == p.text {
 			t.Fatalf("plant %q changes nothing", p.name)
 		}
-		if len(releasesFolderProblems(planted)) == 0 {
+		if len(p.problems(planted)) == 0 {
 			t.Errorf("plant %q is judged sound: the test reads nothing", p.name)
 		}
 	}

@@ -100,6 +100,10 @@ vars:
   # and no other caller passes one, so this default decides nothing and the environment (the test job's own SHARD
   # among it) cannot make a tier run part of the explorer's vitest files.
   SHARD: ""
+  # explorer-test runs every engine unless a caller names one: ci-explorer-test passes chromium down, the one engine whose
+  # libraries the caller's runner installs, and no other caller passes one, so this default decides nothing and the
+  # environment cannot narrow a tier's explorer-test.
+  BROWSER_ENGINES: ""
   # The commit needs no network (supply.install.10): pre-commit passes NO_NETWORK "1" down every call to the members, and the
   # file's env: reads it for GOPROXY. go-task 3.54.0 gives a called task the file's env:, never the calling task's, so the
   # setting is a var each caller forwards (a test holds that every commit member does) and the file env: turns it into off.
@@ -1668,8 +1672,7 @@ tasks:
     desc: explorer-test in Chromium alone, as the caller's extra check until the shared web input holds it (WebKit runs in release-tier.yml)
     cmds:
       - task: explorer-test
-        vars:
-          BROWSER_ENGINES: chromium
+        vars: {BROWSER_ENGINES: chromium}
 
   ci-explorer-typecheck:
     desc: explorer-typecheck, as the caller's extra check until the shared web input holds it

@@ -247,14 +247,14 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 	for _, p := range redRunProblems(text) {
 		t.Error(p)
 	}
-	const short = "          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}\n"
+	const never = "      macos: never\n"
 	const verdictStep = "      - name: every job ran and passed, on Linux\n"
 	for _, plant := range []struct{ name, old, new string }{
 		{"a push to red/** runs nothing", "branches: [main, 'red/**']", "branches: [main]"},
 		{"a push to any branch runs it", "branches: [main, 'red/**']", "branches: [main, '**']"},
 		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
 		{"a job's token writes", "    permissions:\n      actions: read\n", "    permissions:\n      actions: write\n"},
-		{"a step reads a secret", short, short + "          TOKEN: ${{ secrets.RELEASE_TOKEN }}\n"},
+		{"the shared call reads a secret", never, never + "      token: ${{ secrets.RELEASE_TOKEN }}\n"},
 		{"setup-go saves its cache", "          cache: false\n", "          cache: true\n"},
 		{"a step saves a cache", verdictStep, "      - uses: actions/cache/save@v4\n        with:\n          path: .tools\n          key: tools\n" + verdictStep},
 	} {

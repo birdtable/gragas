@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -282,12 +283,16 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 			if !strings.HasPrefix(e.Task, "ci-") {
 				out = append(out, name+": job "+job+": extra-checks runs "+e.Task+", which is not a ci-* target")
 			}
-			if e.Task != pathGated && len(e.Paths) > 0 {
+			narrow := e.Paths
+			if len(narrow) == 1 && narrow[0] == "**" {
+				narrow = nil // every file: the same as no paths
+			}
+			if e.Task != pathGated && len(narrow) > 0 {
 				out = append(out, name+": job "+job+": the entry of "+e.Task+" has paths, which only "+pathGated+" may carry")
 			}
-			if e.Task == pathGated && len(e.Paths) > 0 {
+			if e.Task == pathGated && len(narrow) > 0 {
 				for _, want := range gatedInputs() {
-					if !slices.Contains(e.Paths, want) {
+					if !slices.Contains(narrow, want) {
 						out = append(out, name+": job "+job+": the paths of "+e.Task+" miss "+want+", which the check reads")
 					}
 				}
@@ -382,29 +387,34 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		t.Errorf("a sound caller is judged unsound: %v (%d calls)", got, n)
 	}
 	var someTarget string
-	for target := range targets {
-		if strings.HasPrefix(target, "ci-") {
+	// A target whose budget is under the ten minutes a timeout may be, so that ten is over it.
+	for _, target := range slices.Sorted(maps.Keys(targets)) {
+		if strings.HasPrefix(target, "ci-") && budgets[target] > 0 && budgets[target] < 600 {
 			someTarget = target
 			break
 		}
+	}
+	if someTarget == "" {
+		t.Fatal("no ci target has a budget under ten minutes: the plant of a timeout over its budget has none to plant on")
 	}
 	for name, tc := range map[string]struct {
 		doc  string
 		want string
 	}{
-		"a task naming no target":            {all("", `{"task": "ci-nowhere"}`), "no target of the Taskfile"},
-		"an entry that is no ci target":      {all("", `{"task": "build"}`), "not a ci-* target"},
-		"a ci target no entry runs":          {all(someTarget, ""), "does not run " + someTarget},
-		"a timeout over the budget":          {all(someTarget, `{"task": "`+someTarget+`", "timeout": 10}`), "over its budget"},
-		"a Go duration":                      {all(someTarget, `{"task": "`+someTarget+`", "timeout": "5m"}`), "not a whole number of minutes"},
-		"a zero timeout":                     {all(someTarget, `{"task": "`+someTarget+`", "timeout": 0}`), "outside 1 to 10"},
-		"a fraction":                         {all(someTarget, `{"task": "`+someTarget+`", "timeout": 1.5}`), "not a whole number of minutes"},
-		"a negative timeout":                 {all(someTarget, `{"task": "`+someTarget+`", "timeout": -3}`), "outside 1 to 10"},
-		"a timeout over ten minutes":         {all(someTarget, `{"task": "`+someTarget+`", "timeout": 11}`), "outside 1 to 10"},
-		"paths missing tools.yaml":           {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"]}`), "miss tools.yaml"},
-		"paths missing the gate program":     {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "internal/**"]}`), "miss cmd/gragas-dev/**"},
-		"paths on another target":            {all(someTarget, `{"task": "`+someTarget+`", "paths": ["tools/**"]}`), "which only " + pathGated + " may carry"},
-		"a go-lib call with no extra-checks": {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
+		"a task naming no target":                {all("", `{"task": "ci-nowhere"}`), "no target of the Taskfile"},
+		"an entry that is no ci target":          {all("", `{"task": "build"}`), "not a ci-* target"},
+		"a ci target no entry runs":              {all(someTarget, ""), "does not run " + someTarget},
+		"a timeout over the budget":              {all(someTarget, `{"task": "`+someTarget+`", "timeout": 10}`), "over its budget"},
+		"a Go duration":                          {all(someTarget, `{"task": "`+someTarget+`", "timeout": "5m"}`), "not a whole number of minutes"},
+		"a zero timeout":                         {all(someTarget, `{"task": "`+someTarget+`", "timeout": 0}`), "outside 1 to 10"},
+		"a fraction":                             {all(someTarget, `{"task": "`+someTarget+`", "timeout": 1.5}`), "not a whole number of minutes"},
+		"a negative timeout":                     {all(someTarget, `{"task": "`+someTarget+`", "timeout": -3}`), "outside 1 to 10"},
+		"a timeout over ten minutes":             {all(someTarget, `{"task": "`+someTarget+`", "timeout": 11}`), "outside 1 to 10"},
+		"paths missing tools.yaml":               {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"]}`), "miss tools.yaml"},
+		"paths missing the gate program":         {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "internal/**"]}`), "miss cmd/gragas-dev/**"},
+		"paths on another target":                {all(someTarget, `{"task": "`+someTarget+`", "paths": ["tools/**"]}`), "which only " + pathGated + " may carry"},
+		"a narrow list on another target of two": {all(someTarget, `{"task": "`+someTarget+`", "paths": ["**", "tools/**"]}`), "which only " + pathGated + " may carry"},
+		"a go-lib call with no extra-checks":     {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
 	} {
 		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets)
 		if !strings.Contains(strings.Join(got, "\n"), tc.want) {
@@ -415,6 +425,13 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 	gated := all(pathGated, `{"task": "`+pathGated+`", "timeout": 1, "paths": ["`+strings.Join(gatedInputs(), `", "`)+`"]}`)
 	if got, _ := extraChecksProblems(t, "gated", gated, fixtureTargets, budgets); len(got) != 0 {
 		t.Errorf("a path-gated entry with every input is judged unsound: %v", got)
+	}
+	// Every file, "**", is the same as no paths, on any entry.
+	for _, target := range []string{someTarget, pathGated} {
+		everything := all(target, `{"task": "`+target+`", "timeout": 1, "paths": ["**"]}`)
+		if got, _ := extraChecksProblems(t, "everything", everything, fixtureTargets, budgets); len(got) != 0 {
+			t.Errorf("paths of every file on %s are judged unsound: %v", target, got)
+		}
 	}
 	// A timeout within the budget is sound.
 	within := all(someTarget, `{"task": "`+someTarget+`", "timeout": 1}`)
