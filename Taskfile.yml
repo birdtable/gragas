@@ -60,7 +60,6 @@ vars:
   # other members and never beside a test, and removes the state file its fetch wrote. Here full's vet is its two halves, vet-linux and vet-other, so
   # no one job vets every system, and full's explorer-test is its two halves, explorer-test-a and explorer-test-b,
   # each a shard of the explorer's own vitest run.
-  # internal/ci_landing_test.go holds this list to full's members and to test.yml's landing groups and test job.
   LANDING_FULL: >-
     commit-checks generated-files os-code build secrets vet-linux vet-other gate-lists workflows standin
     wide-packages gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test-a explorer-test-b
@@ -101,6 +100,10 @@ vars:
   # and no other caller passes one, so this default decides nothing and the environment (the test job's own SHARD
   # among it) cannot make a tier run part of the explorer's vitest files.
   SHARD: ""
+  # explorer-test runs every engine unless a caller names one: ci-explorer-test passes chromium down, the one engine whose
+  # libraries the caller's runner installs, and no other caller passes one, so this default decides nothing and the
+  # environment cannot narrow a tier's explorer-test.
+  BROWSER_ENGINES: ""
   # The commit needs no network (supply.install.10): pre-commit passes NO_NETWORK "1" down every call to the members, and the
   # file's env: reads it for GOPROXY. go-task 3.54.0 gives a called task the file's env:, never the calling task's, so the
   # setting is a var each caller forwards (a test holds that every commit member does) and the file env: turns it into off.
@@ -1397,7 +1400,7 @@ tasks:
     cmds:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
-      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
 
   # explorer-test in two halves, CI's landing's members in its place: the explorer's own vitest run, its browser files
@@ -1559,3 +1562,129 @@ tasks:
           esac
           go test -count=1 -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys
         timeout: 30m
+
+  # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>. The
+  # shard targets run one job of the old test workflow's ubuntu leg through gragas-dev ci-shard; the rest are the member of the same name. The
+  # shards read the run's own event, which the runner sets for every step: a pull request runs -short, and the race shard
+  # runs without -race unless the branch is a drain's (drain-*), as the old test workflow did; any other run (main's
+  # push, the nightly, a tag) is full, race on. The user namespace sysctl is gate/ci-prepare.sh's, which
+  # the shared workflow runs before any extra check. Each shard target sets TEST_TIMEOUT for its run to its budget less a minute
+  # (gate/budgets.yaml), so a hung shard ends with go test's stacks before the caller's timeout; the task's own timeout stays above the gate's.
+  ci-test-base:
+    desc: The base shard of the tests (every package but the root internal, the journeys and the race package), by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
+    cmds:
+      - cmd: '{{.GATE}} ci-shard --shard base --out .tools/shard-out/base --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+        timeout: 90m
+
+  ci-test-crash:
+    desc: The crash journeys shard of the tests, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
+    cmds:
+      - cmd: '{{.GATE}} ci-shard --shard crash --out .tools/shard-out/crash --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+        timeout: 90m
+
+  ci-test-journeys:
+    desc: The journeys shard of the tests, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 7m
+    cmds:
+      - cmd: '{{.GATE}} ci-shard --shard journeys --out .tools/shard-out/journeys --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+        timeout: 90m
+
+  ci-test-journeys-b:
+    desc: The journeys-b shard of the tests, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
+    cmds:
+      - cmd: '{{.GATE}} ci-shard --shard journeys-b --out .tools/shard-out/journeys-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+        timeout: 90m
+
+  ci-test-internal-a:
+    desc: The internal-a shard of the tests (the listed tests of the root internal), by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
+    cmds:
+      - cmd: '{{.GATE}} ci-shard --shard internal-a --out .tools/shard-out/internal-a --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+        timeout: 90m
+
+  ci-test-internal-b:
+    desc: The internal-b shard of the tests (the rest of the root internal), by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 5m
+    cmds:
+      - cmd: '{{.GATE}} ci-shard --shard internal-b --out .tools/shard-out/internal-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+        timeout: 90m
+
+  ci-test-race:
+    desc: The race shard of the tests and the packages of race-packages under -race, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 8m
+    cmds:
+      - cmd: '{{.GATE}} ci-shard --shard race --out .tools/shard-out/race --system {{OS}} --timeout {{.TEST_TIMEOUT}} --race={{if and (eq (default "" .GITHUB_EVENT_NAME) "pull_request") (not (hasPrefix "drain-" (default "" .GITHUB_HEAD_REF)))}}false{{else}}true{{end}} {{if eq (default "" .GITHUB_EVENT_NAME) "pull_request"}}--short{{end}}'
+        timeout: 90m
+
+  ci-os-code:
+    desc: os-code, as the caller's extra check
+    cmds:
+      - task: os-code
+
+  ci-cross-tools:
+    desc: cross-tools, as the caller's extra check, which the caller runs only when a change touches what it reads
+    cmds:
+      - task: cross-tools
+
+  ci-gate-lists:
+    desc: gate-lists, as the caller's extra check
+    cmds:
+      - task: gate-lists
+
+  ci-standin:
+    desc: standin, as the caller's extra check
+    cmds:
+      - task: standin
+
+  ci-gate-registry:
+    desc: gate-registry, as the caller's extra check
+    cmds:
+      - task: gate-registry
+
+  ci-self-check:
+    desc: self-check, as the caller's extra check
+    cmds:
+      - task: self-check
+
+  ci-wide-packages:
+    desc: wide-packages, as the caller's extra check
+    cmds:
+      - task: wide-packages
+
+  ci-explorer-test:
+    desc: explorer-test in Chromium alone, as the caller's extra check until the shared web input holds it (WebKit runs in release-tier.yml)
+    cmds:
+      - task: explorer-test
+        vars: {BROWSER_ENGINES: chromium}
+
+  ci-explorer-typecheck:
+    desc: explorer-typecheck, as the caller's extra check until the shared web input holds it
+    cmds:
+      - task: explorer-typecheck
+
+  ci-explorer-lint:
+    desc: explorer-lint, as the caller's extra check until the shared web input holds it
+    cmds:
+      - task: explorer-lint
+
+  ci-generated-files:
+    desc: generated-files, as the caller's extra check until the shared generated input holds it
+    cmds:
+      - task: generated-files

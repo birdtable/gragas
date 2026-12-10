@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 # A newer push or edit to a builder's pull request cancels the check it supersedes; a drain-* head's
-# check is never cancelled. internal/ci_matrix_test.go holds the condition.
+# check is never cancelled.
 concurrency:
   group: public-text-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
@@ -11,4 +11,4 @@ permissions:
   contents: read
 jobs:
   public-text:
-    uses: birdtable/.github/.github/workflows/public-text.yml@f9c34d10f9a720f8a2f5434712a67e752bc39940
+    uses: birdtable/ci/.github/workflows/public-text.yml@8766d2a1e56eefced55a96866dad6d7cddcb1095 # main

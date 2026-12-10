@@ -16,9 +16,8 @@ cmd/gragas-dev/taskrun.go	parseGoPrivate	FuzzParseGoPrivate
 cmd/gragas-dev/affected.go	affectedPackages	FuzzAffectedPackages
 cmd/gragas-dev/presetplugins.go	readPresetCheck	FuzzReadPresetCheck
 cmd/gragas-dev/testtimes.go	testTimes	FuzzTestTimes
+cmd/gragas-dev/ci_shard.go	readShardEvents	FuzzReadShardEvents
 cmd/gragas-dev/selfcheck.go	judgeSelfCheck	FuzzJudgeSelfCheck
-cmd/gragas-dev/baseline.go	redsOf	FuzzRedsOf
-cmd/gragas-dev/baseline.go	testRedsExcused	FuzzTestRedsExcused
 cmd/gragas-dev/proved.go	provedLines	FuzzProvedRecord
 cmd/gragas-dev/proved.go	provedRecordCounts	FuzzProvedRecord
 cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the export list gragas-generate writes in the tree

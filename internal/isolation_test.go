@@ -122,8 +122,7 @@ const vacuousCheckVar = configtest.VacuousCheckVar
 // took the root internal past go test's 15 minutes, so the
 // workflow runs it on the ubuntu leg alone. Any value but elsewhere runs it,
 // a local go test included. Where it does not run, the test passes and logs
-// why, since a skip needs an allow-list entry (tests.admission.5);
-// internal/ci_matrix_test.go holds the flag to here on every ubuntu job.
+// why, since a skip needs an allow-list entry (tests.admission.5).
 func vacuousElsewhere(v string) string {
 	if v == "elsewhere" {
 		return "an emptied package is the same on every system, so the test workflow runs this check on Linux alone"

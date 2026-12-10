@@ -40,8 +40,7 @@ const provedName = "proved-tree-"
 
 // provedDrainBranch begins the head branch of every run whose record counts: a drain's pull request runs the
 // ubuntu leg as main's push runs it, race and all, and landing, while a builder's runs the ubuntu leg with no
-// race and the static job unless it is labelled full-matrix. GitHub's record of a run holds its branch but not the
-// labels the pull request had when it ran, so a label counts for nothing, and no builder's run counts.
+// race and the static job. GitHub's record of a run holds its branch, so no builder's run counts.
 const provedDrainBranch = "drain-"
 
 // provedRepo is a repository's owner/name as GitHub's API takes it in a path.

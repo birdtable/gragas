@@ -104,23 +104,6 @@ budgets:
     limit: 1676
     floor: 968
     floor_by: the three push runs above
-  - id: job-decide
-    kind: job
-    scope: "decide"
-    unit: seconds
-    limit: 65
-    floor: 43
-    floor_by: the three push runs above
-  # The limit is raised because the job also runs the static members' five-system go vet and lint cold, to warm
-  # Go's build cache. It is an estimate from the static job's step times, to be set to the first main push's
-  # measured time, with that run's id.
-  - id: job-cache
-    kind: job
-    scope: "cache"
-    unit: seconds
-    limit: 720
-    floor: 158
-    floor_by: the three push runs above
   - id: job-verdict
     kind: job
     scope: "verdict"
@@ -333,3 +316,32 @@ budgets:
     limit: 12358
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
+
+  # The timeout of each task the caller's extra-checks names (kind: task), in seconds, which internal/ci_callers_test.go holds
+  # every entry's timeout to. Each row is the measured time of the job that ran it, times 1.5, rounded up to a whole
+  # minute, and never over ten minutes. The times are from the push run to main 48434631120 (the shards and the cross-tools
+  # check) and the drain run 48316148887 (the members), both in the run record. A cold build without the build cache may add
+  # a minute. Raise a row only on the evidence of a first run, with that run's url.
+  # Every row also holds the setup each extra check does before its task, about three minutes with no cache (prepare builds
+  # the task runner and the tools), so a row is the measured time, times 1.5, rounded up to a whole minute, plus three
+  # minutes, and never over ten minutes. The shards that measured least take the floor of five minutes before that.
+  - {id: ci-test-race, kind: task, unit: seconds, limit: 600}
+  - {id: ci-test-journeys, kind: task, unit: seconds, limit: 600}
+  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 540}
+  - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 480}
+  - {id: ci-test-base, kind: task, unit: seconds, limit: 480}
+  - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 480}
+  - {id: ci-test-crash, kind: task, unit: seconds, limit: 480}
+  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 600}
+  # explorer-test is the sum of its two halves on the drain run, rounded up to a whole minute.
+  - {id: ci-explorer-test, kind: task, unit: seconds, limit: 600}
+  # The members rest on the drain run's group times, each with the floor of five minutes, the lint group a minute over it.
+  - {id: ci-os-code, kind: task, unit: seconds, limit: 480}
+  - {id: ci-gate-lists, kind: task, unit: seconds, limit: 480}
+  - {id: ci-standin, kind: task, unit: seconds, limit: 480}
+  - {id: ci-gate-registry, kind: task, unit: seconds, limit: 480}
+  - {id: ci-self-check, kind: task, unit: seconds, limit: 480}
+  - {id: ci-wide-packages, kind: task, unit: seconds, limit: 480}
+  - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
+  - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
+  - {id: ci-generated-files, kind: task, unit: seconds, limit: 480}
