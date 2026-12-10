@@ -30,8 +30,7 @@ jobs:
   # The shared checks and the tests, birdtable/ci's go-lib.yml, beside this repository's own jobs below: gofmt, go vet
   # and golangci-lint, the workflow files, the module graph, the exported API and the leak scan, and the tests, which
   # are extra-checks: the Taskfile's ci-* targets, a job each (the seven test shards, the cross-tools check and the
-  # members). The unit, os and race legs of go-lib are off. Every entry runs on every pull request ("**") but the
-  # cross-tools check, which runs when a change touches what it reads. The race shard runs -race on every run but a
+  # members). The unit, os and race legs of go-lib are off. Every entry runs on every pull request ("**"), as the jobs they replace did. The race shard runs -race on every run but a
   # pull request that is not a drain's, so the full-matrix label adds nothing to it and a red/ push runs it. gate/ci-prepare.sh is run before each of them. What each
   # job does and every setting: birdtable/ci docs/go-lib.md.
   ci:
@@ -54,7 +53,7 @@ jobs:
          {"task": "ci-test-base", "timeout": 8, "paths": ["**"]},
          {"task": "ci-test-internal-a", "timeout": 8, "paths": ["**"]},
          {"task": "ci-test-crash", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-cross-tools", "timeout": 10, "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
+         {"task": "ci-cross-tools", "timeout": 10, "paths": ["**"]},
          {"task": "ci-explorer-test", "timeout": 10, "paths": ["**"]},
          {"task": "ci-os-code", "timeout": 8, "paths": ["**"]},
          {"task": "ci-gate-lists", "timeout": 8, "paths": ["**"]},

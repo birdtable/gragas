@@ -1396,7 +1396,7 @@ tasks:
     cmds:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
-      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
 
   # explorer-test in two halves, CI's landing's members in its place: the explorer's own vitest run, its browser files
@@ -1666,10 +1666,10 @@ tasks:
 
   ci-explorer-test:
     desc: explorer-test in Chromium alone, as the caller's extra check until the shared web input holds it (WebKit runs in release-tier.yml)
-    env:
-      GRAGAS_BROWSER_ENGINES: chromium
     cmds:
       - task: explorer-test
+        vars:
+          BROWSER_ENGINES: chromium
 
   ci-explorer-typecheck:
     desc: explorer-typecheck, as the caller's extra check until the shared web input holds it
