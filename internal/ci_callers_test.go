@@ -170,7 +170,17 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 type extraCheck struct {
 	Task    string          `json:"task"`
 	Timeout json.RawMessage `json:"timeout"`
+	Paths   []string        `json:"paths"`
 }
+
+// pathGated is the one target whose entry may carry paths, the files a change must touch for it to run on a pull request, and
+// gatedInputs is every file or folder that check reads, which its paths must name: the tools module and the file that pins
+// its builds, the Taskfile that names the tools, the systems and the flags, and the gate program that does the build and
+// holds each file to its pin, with the module files and the internal packages it is built from. A check that skips a
+// change to any of them would go green on a change that moves what it reads.
+const pathGated = "ci-cross-tools"
+
+var gatedInputs = []string{"tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"}
 
 // extraChecksProblems is what is wrong with the extra-checks of each call of the shared go-lib workflow in the
 // workflow doc called name: a call with none, an entry naming no target of the Taskfile (targets), an entry whose
@@ -214,6 +224,16 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 			}
 			if !strings.HasPrefix(e.Task, "ci-") {
 				out = append(out, name+": job "+job+": extra-checks runs "+e.Task+", which is not a ci-* target")
+			}
+			if e.Task != pathGated && len(e.Paths) > 0 {
+				out = append(out, name+": job "+job+": the entry of "+e.Task+" has paths, which only "+pathGated+" may carry")
+			}
+			if e.Task == pathGated && len(e.Paths) > 0 {
+				for _, want := range gatedInputs {
+					if !slices.Contains(e.Paths, want) {
+						out = append(out, name+": job "+job+": the paths of "+e.Task+" miss "+want+", which the check reads")
+					}
+				}
 			}
 			if len(e.Timeout) == 0 {
 				continue
@@ -326,12 +346,20 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		"a fraction":                         {all(someTarget, `{"task": "`+someTarget+`", "timeout": 1.5}`), "not a whole number of minutes"},
 		"a negative timeout":                 {all(someTarget, `{"task": "`+someTarget+`", "timeout": -3}`), "outside 1 to 10"},
 		"a timeout over ten minutes":         {all(someTarget, `{"task": "`+someTarget+`", "timeout": 11}`), "outside 1 to 10"},
+		"paths missing tools.yaml":           {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"]}`), "miss tools.yaml"},
+		"paths missing the gate program":     {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "internal/**"]}`), "miss cmd/gragas-dev/**"},
+		"paths on another target":            {all(someTarget, `{"task": "`+someTarget+`", "paths": ["tools/**"]}`), "which only " + pathGated + " may carry"},
 		"a go-lib call with no extra-checks": {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
 	} {
 		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets)
 		if !strings.Contains(strings.Join(got, "\n"), tc.want) {
 			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
 		}
+	}
+	// The path-gated entry with every input is sound.
+	gated := all(pathGated, `{"task": "`+pathGated+`", "timeout": 1, "paths": ["`+strings.Join(gatedInputs, `", "`)+`"]}`)
+	if got, _ := extraChecksProblems(t, "gated", gated, fixtureTargets, budgets); len(got) != 0 {
+		t.Errorf("a path-gated entry with every input is judged unsound: %v", got)
 	}
 	// A timeout within the budget is sound.
 	within := all(someTarget, `{"task": "`+someTarget+`", "timeout": 1}`)
