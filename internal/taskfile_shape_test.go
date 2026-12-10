@@ -42,6 +42,11 @@ func builtTools() []string { return []string{"gragas-dev"} }
 // shapeExceptions are the tasks that name a program outside the list, each with its reason.
 func shapeExceptions() map[string]map[string]string {
 	return map[string]map[string]string{
+		// ci-test-base runs under unshare until go-files' trusttest.Bind enters its own namespace: the row and
+		// the wrapper go in the pull request that pins the go-files tag carrying that change.
+		"ci-test-base": {
+			"unshare": "the base shard's tests that bind a disk skip outside a user namespace, so the shard runs in one until the library enters it itself",
+		},
 		// release-build needs none: it is gragas-release build.
 		"release-undraft": {
 			"gh": "the release recipe publishes with the GitHub CLI of the machine that releases (not Windows)",
