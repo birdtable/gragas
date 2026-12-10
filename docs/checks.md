@@ -136,7 +136,7 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `tasks.*.vars` | `SKIP_UNCHANGED` | `*` | the push and `full` pass the skip down their calls; the tiers audit holds what each call may pass |
 | `tasks.*.vars` | `STAGED_ONLY` | `*` | the commit's skip, passed down to its members |
 | `tasks.*.vars` | `SHARD` | `*` | the shard of the explorer's own Vitest run that `explorer-test-a` and `explorer-test-b` pass down to `explorer-test`; the file's vars set it empty, so the environment cannot shard a tier's `explorer-test` |
-| `tasks.*.vars` | `TEST_TIMEOUT` | `*` | the time go test is held to, which a shard target of the shared caller sets below its budget when it calls `ci-test`; the global value is the default |
+| `tasks.*.vars` | `TEST_TIMEOUT` | `*` | the time go test is held to, which a shard target of the shared caller sets below its budget and hands to `gragas-dev ci-shard`; the global value is the default |
 | `tasks.*.vars` | `SCAN` | `*` | the range `secrets-scan` reads: the staged changes or the push's commits |
 | `tasks.*.vars` | `PLATFORM` | `*` | the system a cross member runs for, one call for each |
 | `tasks.*.vars` | `PUBLISH` | `*` | the release's build publishes; the release tier's call alone passes it |

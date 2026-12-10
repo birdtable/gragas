@@ -341,7 +341,7 @@ func ciTargetsAndBudgets(t *testing.T) (map[string]bool, map[string]int) {
 		budgets[m[1]] = n
 	}
 	for target := range targets {
-		if _, ok := budgets[target]; strings.HasPrefix(target, "ci-") && !ok && target != "ci-test" {
+		if _, ok := budgets[target]; strings.HasPrefix(target, "ci-") && !ok {
 			t.Errorf("gate/budgets.yaml has no row of kind: task for %s", target)
 		}
 	}
@@ -360,8 +360,6 @@ func ciTargetsAndBudgets(t *testing.T) (map[string]bool, map[string]int) {
 // a Taskfile target added and the caller never runs.
 func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *testing.T) {
 	targets, budgets := ciTargetsAndBudgets(t)
-	// ci-test is the shards' own, called by their targets and not by a caller.
-	delete(targets, "ci-test")
 
 	call := func(entries string) string {
 		return "jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      extra-checks: |\n        " + entries + "\n"

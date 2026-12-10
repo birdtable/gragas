@@ -1560,102 +1560,73 @@ tasks:
         timeout: 30m
 
   # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>. The
-  # shard targets run one job of the old test workflow's ubuntu leg through ci-test; the rest are the member of the same name. The
+  # shard targets run one job of the old test workflow's ubuntu leg through gragas-dev ci-shard; the rest are the member of the same name. The
   # caller sets SHORT=-short for a builder's pull request, and RACE=false where the race job is not wanted;
   # without them a run is main's push: no -short, race on. The user namespace sysctl is gate/ci-prepare.sh's, which
   # the shared workflow runs before any extra check. Each shard target sets TEST_TIMEOUT for its run to its budget less a minute
   # (gate/budgets.yaml), so a hung shard ends with go test's stacks before the caller's timeout; the task's own timeout stays above the gate's.
-  ci-test:
-    internal: true
-    desc: One shard of the tests (SHARD), its mount-namespace rerun where the shard has one, the race run on the race shard, and gate/ci-test-counts.sh, which is red on a failure and on a skip nothing excuses
-    requires:
-      vars: [SHARD]
-    env:
-      SHARD: "{{.SHARD}}"
-      SHORT: '{{default "" .SHORT}}'
-      RACE: '{{default "true" .RACE}}'
+  ci-test-base:
+    desc: The base shard of the tests (every package but the root internal, the journeys and the race package), by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
     deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
     cmds:
-      - cmd: |
-          set -f
-          out=$(mktemp -d)
-          list=$('{{.GATE}}' test-shard "$SHARD") || exit 1
-          TEST_OUTCOME=success
-          go test -json $SHORT -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} $list > "$out/go-test.json" || TEST_OUTCOME=failure
-          MOUNTS_OUTCOME=
-          RACE_OUTCOME=
-          case "$SHARD" in
-            base|internal-b)
-              # The tests that mount a disk of their own skip in the first user namespace, so they run again in a user and mount
-              # namespace that maps this account and keeps its capabilities, one package a namespace (Bind has one entry, and a mount
-              # another package left holds it). The counts read this run in place of those skips. It fails closed: no unshare,
-              # no user namespace or no package found is red, never a skip.
-              command -v unshare > /dev/null || { echo "ci-test: unshare is not here, so the mount namespace rerun cannot run" >&2; exit 1; }
-              found=$(git grep -l -F 'trusttest.Bind(' -- '*_test.go' | sed 's,/[^/]*$,,' | sort -u)
-              [ -n "$found" ] || { echo "ci-test: no test file calls trusttest.Bind, so no test runs in a mount namespace: the search is stale" >&2; exit 1; }
-              unshare --user --map-current-user --keep-caps --mount true || { echo "ci-test: the user namespace is not allowed here (gate/ci-prepare.sh sets it)" >&2; exit 1; }
-              mounts="$out/go-test-mounts.json"
-              MOUNTS_OUTCOME=success
-              : > "$mounts"
-              for dir in $found; do
-                if [ "$SHARD" = base ] && { [ "$dir" = internal ] || [ "$dir" = internal/journeys ]; }; then continue; fi
-                if [ "$SHARD" = internal-b ] && [ "$dir" != internal ]; then continue; fi
-                echo "mount namespace: ./$dir" >&2
-                unshare --user --map-current-user --keep-caps --mount \
-                  go test -json $SHORT -count=1 -timeout {{.TEST_TIMEOUT}} -run 'DiskIs' "./$dir" >> "$mounts" || MOUNTS_OUTCOME=failure
-              done
-              ;;
-          esac
-          if [ "$SHARD" = race ] && [ "$RACE" = true ]; then
-            pkgs=$('{{.GATE}}' race-packages) || exit 1
-            RACE_OUTCOME=success
-            go test -json -race $SHORT -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} $pkgs > "$out/go-test-race.json" || RACE_OUTCOME=failure
-          fi
-          export TEST_OUTCOME MOUNTS_OUTCOME RACE_OUTCOME
-          bash gate/ci-test-counts.sh "$out" "$SHARD"
+      - cmd: '{{.GATE}} ci-shard --shard base --out .tools/shard-out/base --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
         timeout: 90m
 
-  ci-test-base:
-    desc: The base shard of the tests (every package but the root internal, the journeys and the race package), with its mount namespace rerun
-    cmds:
-      - task: ci-test
-        vars: {SHARD: base, TEST_TIMEOUT: 4m}
-
   ci-test-crash:
-    desc: The crash journeys shard of the tests
+    desc: The crash journeys shard of the tests, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
     cmds:
-      - task: ci-test
-        vars: {SHARD: crash, TEST_TIMEOUT: 4m}
+      - cmd: '{{.GATE}} ci-shard --shard crash --out .tools/shard-out/crash --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+        timeout: 90m
 
   ci-test-journeys:
-    desc: The journeys shard of the tests
+    desc: The journeys shard of the tests, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 7m
     cmds:
-      - task: ci-test
-        vars: {SHARD: journeys, TEST_TIMEOUT: 7m}
+      - cmd: '{{.GATE}} ci-shard --shard journeys --out .tools/shard-out/journeys --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+        timeout: 90m
 
   ci-test-journeys-b:
-    desc: The journeys-b shard of the tests
+    desc: The journeys-b shard of the tests, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
     cmds:
-      - task: ci-test
-        vars: {SHARD: journeys-b, TEST_TIMEOUT: 4m}
+      - cmd: '{{.GATE}} ci-shard --shard journeys-b --out .tools/shard-out/journeys-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+        timeout: 90m
 
   ci-test-internal-a:
-    desc: The internal-a shard of the tests (the listed tests of the root internal)
+    desc: The internal-a shard of the tests (the listed tests of the root internal), by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 4m
     cmds:
-      - task: ci-test
-        vars: {SHARD: internal-a, TEST_TIMEOUT: 4m}
+      - cmd: '{{.GATE}} ci-shard --shard internal-a --out .tools/shard-out/internal-a --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+        timeout: 90m
 
   ci-test-internal-b:
-    desc: The internal-b shard of the tests (the rest of the root internal), with its mount namespace rerun
+    desc: The internal-b shard of the tests (the rest of the root internal), by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 5m
     cmds:
-      - task: ci-test
-        vars: {SHARD: internal-b, TEST_TIMEOUT: 5m}
+      - cmd: '{{.GATE}} ci-shard --shard internal-b --out .tools/shard-out/internal-b --system {{OS}} --timeout {{.TEST_TIMEOUT}} {{if .SHORT}}--short{{end}}'
+        timeout: 90m
 
   ci-test-race:
-    desc: The race shard of the tests and the packages of race-packages under -race
+    desc: The race shard of the tests and the packages of race-packages under -race, by gragas-dev ci-shard, which is red on a failure and on a skip nothing excuses
+    deps: [gate-build]
+    vars:
+      TEST_TIMEOUT: 8m
     cmds:
-      - task: ci-test
-        vars: {SHARD: race, TEST_TIMEOUT: 8m}
+      - cmd: '{{.GATE}} ci-shard --shard race --out .tools/shard-out/race --system {{OS}} --timeout {{.TEST_TIMEOUT}} --race={{default "true" .RACE}} {{if .SHORT}}--short{{end}}'
+        timeout: 90m
 
   ci-os-code:
     desc: os-code, as the caller's extra check
