@@ -323,3 +323,27 @@ budgets:
     limit: 12358
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
+
+  # The timeout of each task the caller's extra-checks names (kind: task), in seconds, which internal/ci_callers_test.go holds
+  # every entry's timeout to. Each is the limit the check had as a job or a landing member before it became a task: the shards
+  # and ci-test-race the old test job's 28 minutes (their steps shared it), the members their landing timeouts.
+  # A row above go-lib's 10 minutes says so here: those are the shards, whose journeys run the built program, and the
+  # members that build or start browsers.
+  - {id: ci-test-base, kind: task, unit: seconds, limit: 1680}
+  - {id: ci-test-crash, kind: task, unit: seconds, limit: 1680}
+  - {id: ci-test-journeys, kind: task, unit: seconds, limit: 1680}
+  - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 1680}
+  - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 1680}
+  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 1680}
+  - {id: ci-test-race, kind: task, unit: seconds, limit: 1680}
+  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 720}
+  - {id: ci-os-code, kind: task, unit: seconds, limit: 900}
+  - {id: ci-gate-lists, kind: task, unit: seconds, limit: 600}
+  - {id: ci-standin, kind: task, unit: seconds, limit: 600}
+  - {id: ci-gate-registry, kind: task, unit: seconds, limit: 600}
+  - {id: ci-self-check, kind: task, unit: seconds, limit: 900}
+  - {id: ci-wide-packages, kind: task, unit: seconds, limit: 1200}
+  - {id: ci-explorer-test, kind: task, unit: seconds, limit: 1800}
+  - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 600}
+  - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 600}
+  - {id: ci-generated-files, kind: task, unit: seconds, limit: 900}

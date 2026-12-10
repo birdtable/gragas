@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // callerFile is the part of a workflow that the caller contract reads: its jobs, each with the
@@ -161,5 +163,193 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 	sound := "jobs:\n  a:\n    steps:\n" + pinned + "  verdict:\n    needs: [a]\n    steps:\n" + pinned
 	if got := callerProblems(t, "sound", sound, nil); len(got) != 0 {
 		t.Errorf("a sound workflow is judged unsound: %v", got)
+	}
+}
+
+// extraCheck is one entry of the go-lib call's extra-checks: the Taskfile target it runs and, where it
+// gives one, the most time it may take, a Go duration or a number of minutes.
+type extraCheck struct {
+	Task    string          `json:"task"`
+	Timeout json.RawMessage `json:"timeout"`
+}
+
+// extraChecksProblems is what is wrong with the extra-checks of each call of the shared go-lib workflow in the
+// workflow doc called name: a call with none, an entry naming no target of the Taskfile (targets), an entry whose
+// timeout is over its target's budget (budgets, in seconds, by task), and a ci-* target that no entry runs or an
+// entry that runs a target that is not ci-*, so the caller and the Taskfile hold the same set. calls is the number
+// of go-lib calls the doc holds.
+func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool, budgets map[string]int) (out []string, calls int) {
+	t.Helper()
+	var f struct {
+		Jobs map[string]struct {
+			Uses string                     `json:"uses"`
+			With map[string]json.RawMessage `json:"with"`
+		} `json:"jobs"`
+	}
+	ciDocInto(t, doc, &f)
+	for job, j := range f.Jobs {
+		if !strings.Contains(j.Uses, "/go-lib.yml@") {
+			continue
+		}
+		calls++
+		raw, ok := j.With["extra-checks"]
+		if !ok {
+			out = append(out, name+": job "+job+" calls go-lib without extra-checks, so the tests and checks of this repository run nowhere")
+			continue
+		}
+		// An input is a string at the workflow's edge, so a list may arrive as its JSON text.
+		var text string
+		if json.Unmarshal(raw, &text) == nil {
+			raw = json.RawMessage(text)
+		}
+		var entries []extraCheck
+		if err := json.Unmarshal(raw, &entries); err != nil {
+			out = append(out, name+": job "+job+": extra-checks is not a list of {task, timeout}: "+err.Error())
+			continue
+		}
+		named := map[string]bool{}
+		for _, e := range entries {
+			named[e.Task] = true
+			if !targets[e.Task] {
+				out = append(out, name+": job "+job+": extra-checks runs "+e.Task+", which is no target of the Taskfile")
+			}
+			if !strings.HasPrefix(e.Task, "ci-") {
+				out = append(out, name+": job "+job+": extra-checks runs "+e.Task+", which is not a ci-* target")
+			}
+			if len(e.Timeout) == 0 {
+				continue
+			}
+			limit, ok := budgets[e.Task]
+			if !ok {
+				out = append(out, name+": job "+job+": "+e.Task+" has no row in gate/budgets.yaml to hold its timeout to")
+				continue
+			}
+			var d time.Duration
+			var s string
+			var minutes float64
+			switch {
+			case json.Unmarshal(e.Timeout, &s) == nil:
+				var err error
+				if d, err = time.ParseDuration(s); err != nil {
+					out = append(out, name+": job "+job+": the timeout of "+e.Task+" is not a duration: "+s)
+					continue
+				}
+			case json.Unmarshal(e.Timeout, &minutes) == nil:
+				d = time.Duration(minutes * float64(time.Minute))
+			default:
+				out = append(out, name+": job "+job+": the timeout of "+e.Task+" is neither a duration nor a number of minutes")
+				continue
+			}
+			if d > time.Duration(limit)*time.Second {
+				out = append(out, name+": job "+job+": the timeout of "+e.Task+" is "+d.String()+", over its budget of "+(time.Duration(limit)*time.Second).String())
+			}
+		}
+		for target := range targets {
+			if strings.HasPrefix(target, "ci-") && !named[target] {
+				out = append(out, name+": job "+job+": extra-checks does not run "+target)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out, calls
+}
+
+// ciTargetsAndBudgets reads the Taskfile's targets and the budget rows of kind: task, and holds the two to one set of ci-*.
+func ciTargetsAndBudgets(t *testing.T) (map[string]bool, map[string]int) {
+	t.Helper()
+	var tf struct {
+		Tasks map[string]json.RawMessage `json:"tasks"`
+	}
+	ciDocInto(t, read(t, "Taskfile.yml"), &tf)
+	targets := map[string]bool{}
+	for name := range tf.Tasks {
+		targets[name] = true
+	}
+	budgets := map[string]int{}
+	row := regexp.MustCompile(`(?m)^  - \{id: (\S+), kind: task, unit: seconds, limit: ([0-9]+)\}$`)
+	for _, m := range row.FindAllStringSubmatch(read(t, "gate/budgets.yaml"), -1) {
+		n, _ := strconv.Atoi(m[2])
+		budgets[m[1]] = n
+	}
+	for target := range targets {
+		if _, ok := budgets[target]; strings.HasPrefix(target, "ci-") && !ok && target != "ci-test" {
+			t.Errorf("gate/budgets.yaml has no row of kind: task for %s", target)
+		}
+	}
+	for id := range budgets {
+		if !targets[id] {
+			t.Errorf("gate/budgets.yaml has a row of kind: task for %s, which is no target of the Taskfile", id)
+		}
+	}
+	return targets, budgets
+}
+
+// TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets holds the go-lib call of test.yml to the Taskfile: every
+// extra-checks entry names a target, no timeout is over its target's budget, and the entries are the ci-* targets,
+// none missing and none extra. The fixture callers plant each fault, so the check is red on each, and a go-lib call
+// with no extra-checks. Risk: a check that runs nowhere because the caller names a target that is gone, or one that
+// a Taskfile target added and the caller never runs.
+func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *testing.T) {
+	targets, budgets := ciTargetsAndBudgets(t)
+	// ci-test is the shards' own, called by their targets and not by a caller.
+	delete(targets, "ci-test")
+
+	call := func(entries string) string {
+		return "jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      extra-checks: |\n        " + entries + "\n"
+	}
+	all := func(skip, extra string) string {
+		var e []string
+		for target := range targets {
+			if strings.HasPrefix(target, "ci-") && target != skip {
+				e = append(e, `{"task": "`+target+`"}`)
+			}
+		}
+		slices.Sort(e)
+		if extra != "" {
+			e = append(e, extra)
+		}
+		return call("[" + strings.Join(e, ", ") + "]")
+	}
+	fixtureTargets := targets
+	if got, n := extraChecksProblems(t, "sound", all("", ""), fixtureTargets, budgets); len(got) != 0 || n != 1 {
+		t.Errorf("a sound caller is judged unsound: %v (%d calls)", got, n)
+	}
+	var someTarget string
+	for target := range targets {
+		if strings.HasPrefix(target, "ci-") {
+			someTarget = target
+			break
+		}
+	}
+	for name, tc := range map[string]struct {
+		doc  string
+		want string
+	}{
+		"a task naming no target":            {all("", `{"task": "ci-nowhere"}`), "no target of the Taskfile"},
+		"an entry that is no ci target":      {all("", `{"task": "build"}`), "not a ci-* target"},
+		"a ci target no entry runs":          {all(someTarget, ""), "does not run " + someTarget},
+		"a timeout over the budget":          {all(someTarget, `{"task": "`+someTarget+`", "timeout": "999h"}`), "over its budget"},
+		"a timeout in minutes over budget":   {all(someTarget, `{"task": "`+someTarget+`", "timeout": 100000}`), "over its budget"},
+		"a timeout that is no duration":      {all(someTarget, `{"task": "`+someTarget+`", "timeout": "soon"}`), "is not a duration"},
+		"a go-lib call with no extra-checks": {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
+	} {
+		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets)
+		if !strings.Contains(strings.Join(got, "\n"), tc.want) {
+			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
+		}
+	}
+	// A timeout within the budget is sound.
+	within := all(someTarget, `{"task": "`+someTarget+`", "timeout": "1m"}`)
+	if got, _ := extraChecksProblems(t, "within", within, fixtureTargets, budgets); len(got) != 0 {
+		t.Errorf("a timeout within its budget is judged over: %v", got)
+	}
+
+	// The real caller. A workflow with no go-lib call has nothing to hold yet, and says so once.
+	got, calls := extraChecksProblems(t, ".github/workflows/test.yml", read(t, ".github/workflows/test.yml"), targets, budgets)
+	if calls == 0 {
+		t.Log("test.yml has no go-lib call yet, so its extra-checks are not held to the Taskfile; this binds as soon as the call exists")
+	}
+	for _, p := range got {
+		t.Error(p)
 	}
 }
