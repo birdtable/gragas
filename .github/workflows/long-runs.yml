@@ -98,7 +98,7 @@ jobs:
               sha=$HEAD_SHA
               case "$LABEL" in
                 ci:os) set_name=os ;;
-                ci:race-all) set_name=race-all ;;
+                ci:race-all) set_name='race-all' ;;
                 ci:full) set_name=all ;;
                 *) set_name=none ;;
               esac ;;

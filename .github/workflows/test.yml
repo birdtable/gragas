@@ -590,16 +590,12 @@ jobs:
           if [ "$CI_RESULT" != success ]; then
             red="ci: $CI_RESULT"
           fi
-          ubuntu_ran=0
           legs_ran=0
           other_ran=
           while IFS=$'\t' read -r name end runner; do
             state=$end
             if [ -z "$runner" ] && [ "$end" != skipped ]; then
               state="not acquired"
-            fi
-            if [[ $name == "test (ubuntu-latest, "* ]] && [ -n "$runner" ]; then
-              ubuntu_ran=1
             fi
             if [[ $name == "test ("* ]] && [ -n "$runner" ]; then
               legs_ran=$((legs_ran + 1))
