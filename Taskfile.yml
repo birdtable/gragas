@@ -1558,3 +1558,155 @@ tasks:
           esac
           go test -count=1 -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys
         timeout: 30m
+
+  # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>. The
+  # shard targets run one job of the old test workflow's ubuntu leg through ci-test; the rest are the member of the same name. The
+  # caller sets SHORT=-short for a builder's pull request, and RACE=false where the race job is not wanted;
+  # without them a run is main's push: no -short, race on. The user namespace sysctl is gate/ci-prepare.sh's, which
+  # the shared workflow runs before any extra check.
+  ci-test:
+    internal: true
+    desc: One shard of go test (SHARD), its mount-namespace rerun where the shard has one, the race run on the race shard, and gate/ci-test-counts.sh, which is red on a failure and on a skip nothing excuses
+    requires:
+      vars: [SHARD]
+    env:
+      SHARD: "{{.SHARD}}"
+      SHORT: '{{default "" .SHORT}}'
+      RACE: '{{default "true" .RACE}}'
+    cmds:
+      - task: gate-build
+      - cmd: |
+          set -f
+          out=$(mktemp -d)
+          list=$('{{.GATE}}' test-shard "$SHARD") || exit 1
+          TEST_OUTCOME=success
+          go test -json $SHORT -shuffle=on -count=1 -timeout 30m $list > "$out/go-test.json" || TEST_OUTCOME=failure
+          MOUNTS_OUTCOME=
+          RACE_OUTCOME=
+          case "$SHARD" in
+            base|internal-b)
+              # The tests that mount a disk of their own skip in the first user namespace, so they run again in a user and mount
+              # namespace that maps this account and keeps its capabilities, one package a namespace (Bind has one entry, and a mount
+              # another package left holds it). The counts read this run in place of those skips. It fails closed: no unshare,
+              # no user namespace or no package found is red, never a skip.
+              command -v unshare > /dev/null || { echo "ci-test: unshare is not here, so the mount namespace rerun cannot run" >&2; exit 1; }
+              found=$(git grep -l -F 'trusttest.Bind(' -- '*_test.go' | sed 's,/[^/]*$,,' | sort -u)
+              [ -n "$found" ] || { echo "ci-test: no test file calls trusttest.Bind, so no test runs in a mount namespace: the search is stale" >&2; exit 1; }
+              unshare --user --map-current-user --keep-caps --mount true || { echo "ci-test: the user namespace is not allowed here (gate/ci-prepare.sh sets it)" >&2; exit 1; }
+              mounts="$out/go-test-mounts.json"
+              MOUNTS_OUTCOME=success
+              : > "$mounts"
+              for dir in $found; do
+                if [ "$SHARD" = base ] && { [ "$dir" = internal ] || [ "$dir" = internal/journeys ]; }; then continue; fi
+                if [ "$SHARD" = internal-b ] && [ "$dir" != internal ]; then continue; fi
+                echo "mount namespace: ./$dir" >&2
+                unshare --user --map-current-user --keep-caps --mount \
+                  go test -json $SHORT -count=1 -timeout 10m -run 'DiskIs' "./$dir" >> "$mounts" || MOUNTS_OUTCOME=failure
+              done
+              ;;
+          esac
+          if [ "$SHARD" = race ] && [ "$RACE" = true ]; then
+            pkgs=$('{{.GATE}}' race-packages) || exit 1
+            RACE_OUTCOME=success
+            go test -json -race $SHORT -shuffle=on -count=1 -timeout 15m $pkgs > "$out/go-test-race.json" || RACE_OUTCOME=failure
+          fi
+          export TEST_OUTCOME MOUNTS_OUTCOME RACE_OUTCOME
+          bash gate/ci-test-counts.sh "$out" "$SHARD"
+        timeout: 90m
+
+  ci-test-base:
+    desc: The base shard of go test (every package but the root internal, the journeys and the race package), with its mount namespace rerun
+    cmds:
+      - task: ci-test
+        vars: {SHARD: base}
+
+  ci-test-crash:
+    desc: The crash journeys shard of go test
+    cmds:
+      - task: ci-test
+        vars: {SHARD: crash}
+
+  ci-test-journeys:
+    desc: The journeys shard of go test
+    cmds:
+      - task: ci-test
+        vars: {SHARD: journeys}
+
+  ci-test-journeys-b:
+    desc: The journeys-b shard of go test
+    cmds:
+      - task: ci-test
+        vars: {SHARD: journeys-b}
+
+  ci-test-internal-a:
+    desc: The internal-a shard of go test (the listed tests of the root internal)
+    cmds:
+      - task: ci-test
+        vars: {SHARD: internal-a}
+
+  ci-test-internal-b:
+    desc: The internal-b shard of go test (the rest of the root internal), with its mount namespace rerun
+    cmds:
+      - task: ci-test
+        vars: {SHARD: internal-b}
+
+  ci-test-race:
+    desc: The race shard of go test and the packages of race-packages under -race
+    cmds:
+      - task: ci-test
+        vars: {SHARD: race}
+
+  ci-cross-tools:
+    desc: cross-tools, as the caller's extra check
+    cmds:
+      - task: cross-tools
+
+  ci-os-code:
+    desc: os-code, as the caller's extra check
+    cmds:
+      - task: os-code
+
+  ci-gate-lists:
+    desc: gate-lists, as the caller's extra check
+    cmds:
+      - task: gate-lists
+
+  ci-standin:
+    desc: standin, as the caller's extra check
+    cmds:
+      - task: standin
+
+  ci-gate-registry:
+    desc: gate-registry, as the caller's extra check
+    cmds:
+      - task: gate-registry
+
+  ci-self-check:
+    desc: self-check, as the caller's extra check
+    cmds:
+      - task: self-check
+
+  ci-wide-packages:
+    desc: wide-packages, as the caller's extra check
+    cmds:
+      - task: wide-packages
+
+  ci-explorer-test:
+    desc: explorer-test, as the caller's extra check until the shared web input holds it
+    cmds:
+      - task: explorer-test
+
+  ci-explorer-typecheck:
+    desc: explorer-typecheck, as the caller's extra check until the shared web input holds it
+    cmds:
+      - task: explorer-typecheck
+
+  ci-explorer-lint:
+    desc: explorer-lint, as the caller's extra check until the shared web input holds it
+    cmds:
+      - task: explorer-lint
+
+  ci-generated-files:
+    desc: generated-files, as the caller's extra check until the shared generated input holds it
+    cmds:
+      - task: generated-files
