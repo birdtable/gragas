@@ -174,13 +174,15 @@ type extraCheck struct {
 }
 
 // pathGated is the one target whose entry may carry paths, the files a change must touch for it to run on a pull request, and
-// gatedInputs is every file or folder that check reads, which its paths must name: the tools module and the file that pins
+// gatedInputs() is every file or folder that check reads, which its paths must name: the tools module and the file that pins
 // its builds, the Taskfile that names the tools, the systems and the flags, and the gate program that does the build and
 // holds each file to its pin, with the module files and the internal packages it is built from. A check that skips a
 // change to any of them would go green on a change that moves what it reads.
 const pathGated = "ci-cross-tools"
 
-var gatedInputs = []string{"tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"}
+func gatedInputs() []string {
+	return []string{"tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"}
+}
 
 // extraChecksProblems is what is wrong with the extra-checks of each call of the shared go-lib workflow in the
 // workflow doc called name: a call with none, an entry naming no target of the Taskfile (targets), an entry whose
@@ -229,7 +231,7 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 				out = append(out, name+": job "+job+": the entry of "+e.Task+" has paths, which only "+pathGated+" may carry")
 			}
 			if e.Task == pathGated && len(e.Paths) > 0 {
-				for _, want := range gatedInputs {
+				for _, want := range gatedInputs() {
 					if !slices.Contains(e.Paths, want) {
 						out = append(out, name+": job "+job+": the paths of "+e.Task+" miss "+want+", which the check reads")
 					}
@@ -357,7 +359,7 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		}
 	}
 	// The path-gated entry with every input is sound.
-	gated := all(pathGated, `{"task": "`+pathGated+`", "timeout": 1, "paths": ["`+strings.Join(gatedInputs, `", "`)+`"]}`)
+	gated := all(pathGated, `{"task": "`+pathGated+`", "timeout": 1, "paths": ["`+strings.Join(gatedInputs(), `", "`)+`"]}`)
 	if got, _ := extraChecksProblems(t, "gated", gated, fixtureTargets, budgets); len(got) != 0 {
 		t.Errorf("a path-gated entry with every input is judged unsound: %v", got)
 	}
