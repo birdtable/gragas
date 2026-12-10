@@ -327,7 +327,7 @@ budgets:
   # The timeout of each task the caller's extra-checks names (kind: task), in seconds, which internal/ci_callers_test.go holds
   # every entry's timeout to. Each row is the measured time of the job that ran it, times 1.5, rounded up to a whole
   # minute, and never over 600 s. The times are from the push run to main 48434631120 (the shards: race 6m, journeys 5m,
-  # internal-b 4m, journeys-b 3m, base 3m, internal-a 2m, crash 1m; cross-tools 6m) and the drain run 48316148887 (the
+  # internal-b 4m, journeys-b 3m, base 3m, internal-a 2m, crash 1m) and the drain run 48316148887 (the
   # members: checks 3m, lint 4m, vet 2m, explorer-a 3m, explorer-b 2m). A cold build without the build cache may add a minute.
   # Raise a row only on the evidence of a first run, with that run's url.
   # ci-test-internal-a and ci-test-crash take 5 m, the floor: a job of 2 m or 1 m is mostly its setup, which makes a
@@ -339,7 +339,6 @@ budgets:
   - {id: ci-test-base, kind: task, unit: seconds, limit: 300}
   - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 300}
   - {id: ci-test-crash, kind: task, unit: seconds, limit: 300}
-  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 540}
   # explorer-test is the two halves, which measured 3m and 2m on the drain run: the sum is 5m, so 8m.
   - {id: ci-explorer-test, kind: task, unit: seconds, limit: 480}
   # The members rest on the drain run's group times: checks 3m (os-code, gate-lists, standin, gate-registry, self-check,

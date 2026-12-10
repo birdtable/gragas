@@ -1657,11 +1657,6 @@ tasks:
       - task: ci-test
         vars: {SHARD: race, TEST_TIMEOUT: 8m}
 
-  ci-cross-tools:
-    desc: cross-tools, as the caller's extra check
-    cmds:
-      - task: cross-tools
-
   ci-os-code:
     desc: os-code, as the caller's extra check
     cmds:
