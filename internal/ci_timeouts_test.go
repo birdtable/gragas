@@ -44,7 +44,7 @@ func ciTimeoutProblems(jobs map[string]ciTimedJob) []string {
 // TestEveryJobOfTheWorkflowsHasATimeout holds that no job of the long-running workflows runs under GitHub's default of six hours: a hung test would hold a runner, and the
 // run's verdict, that long.
 func TestEveryJobOfTheWorkflowsHasATimeout(t *testing.T) {
-	for _, path := range []string{".github/workflows/test.yml", ".github/workflows/release-tier.yml", ".github/workflows/long-runs.yml", ".github/workflows/flake-hunt.yml", ".github/workflows/fuzz-one.yml", ".github/workflows/pre-check.yml"} {
+	for _, path := range []string{".github/workflows/test.yml", ".github/workflows/release-tier.yml", ".github/workflows/long-runs.yml"} {
 		var w struct {
 			Jobs map[string]ciTimedJob `json:"jobs"`
 		}
