@@ -185,8 +185,8 @@ func nosuidProblems(r *Unsafe, dir string) []string {
 }
 
 // TestTheWalksNosuidRefusalNamesTheMountAndItsFix: go-files
-// gives ErrMount only on Linux, where trusttest.Bind can mount a nosuid disk
-// and skips elsewhere, so the walk's words for it are proved here on every
+// gives ErrMount only on Linux, where trusttest.BindRun mounts a nosuid disk
+// and the plants skip elsewhere, so the walk's words for it are proved here on every
 // system from an error that wraps go-files' refusal beside ErrMount, as a
 // subject that says its path and one that is bare. The refusal names the
 // folder and the mount, and its fix is MountFix. Planted: the mount cut from
