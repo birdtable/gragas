@@ -1,14 +1,10 @@
-# Runs go vet and go test on GitHub's hosted runners, on Linux alone: seven shards of go test for
-# every push to main, every pull request and every red/** push; with
-# landing, for a pull request from a drain-* branch (DRAIN); and, for any other pull request, a
-# builder's, a static job in place of landing. The long fuzz run and the heavy race run are
-# long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
-# job alone, the run's own jobs.
-# Every module is fetched through the public Go module proxy, and no job restores or saves a cache.
-# Windows and macOS are not run here: they are tested in long-runs.yml's os job (the nightly, on
-# Windows and both macOS pools) and, for a tag's archives, in release.yml's install job.
-# A tag runs none of it: release.yml alone judges a tag, from the green run of main's push at the
-# tagged commit, so there is one verdict on a tag. internal/release_workflow_test.go holds that.
+# gragas's tests and checks: birdtable/ci's go-lib.yml and its verdict, and nothing else. A job here has no steps
+# of its own. The tests are go-lib's unit job over the domains of gate/domains.txt (the journeys and the root
+# internal cut into parts) and its race job over the packages of gate/race.txt; a skip is red unless a row of
+# allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
+# setting and every job: birdtable/ci docs/go-lib.md. Linux alone: Windows and macOS are tested in long-runs.yml's
+# os job and, for a tag's archives, in release.yml's install job. A tag runs none of it: release.yml's proof job
+# judges a tag, from the green whole-tree run of the tag's tree.
 name: test
 
 on:
@@ -16,9 +12,8 @@ on:
   push:
     branches: [main, 'red/**']
 
-# A newer push to a builder's pull request cancels the run it supersedes. A drain-* head is never
-# cancelled: its run is the drain's proof. Nor is a push to main or a red branch: its group is its
-# ref and it never cancels.
+# A newer push to a builder's pull request cancels the run it supersedes. A drain-* head is never cancelled: its
+# run is the drain's proof. Nor is a push to main or a red branch.
 concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
@@ -27,282 +22,46 @@ permissions:
   contents: read
 
 jobs:
-  # The shared checks and the tests, birdtable/ci's go-lib.yml, beside this repository's own jobs below: gofmt, go vet
-  # and golangci-lint, the workflow files, the module graph, the exported API and the leak scan, and the tests, which
-  # are extra-checks: the Taskfile's ci-* targets, a job each (the seven test shards, the cross-tools check and the
-  # members). The unit, os and race legs of go-lib are off. Every entry runs on every pull request ("**"), as the jobs they replace did. The race shard runs -race on every run but a
-  # pull request that is not a drain's, so the full-matrix label adds nothing to it and a red/ push runs it. gate/ci-prepare.sh is run before each of them. What each
-  # job does and every setting: birdtable/ci docs/go-lib.md.
   ci:
-    uses: birdtable/ci/.github/workflows/go-lib.yml@7cdf144875f8465b2e891dfa0898b90b08fae51b # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main
     with:
-      unit: false
+      select: domain
+      domains-file: gate/domains.txt
+      race-file: gate/race.txt
+      batch-branch: drain-*
       os-pr: '[]'
       os-label: '[]'
       macos: never
-      race: off
       fetch-depth: 0
       cache: off
       draft: full
+      test-timeout: 20m
       prepare: gate/ci-prepare.sh
+      # gragas's own checks of itself, a job each (the Taskfile's ci-<name>). ci-diskis, the DiskIs tests in a
+      # mount namespace, joins them when gate adds its target.
       extra-checks: |
-        [{"task": "ci-test-race", "timeout": 10, "paths": ["**"]},
-         {"task": "ci-test-journeys", "timeout": 10, "paths": ["**"]},
-         {"task": "ci-test-internal-b", "timeout": 9, "paths": ["**"]},
-         {"task": "ci-test-journeys-b", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-test-base", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-test-internal-a", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-test-crash", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-cross-tools", "timeout": 10, "paths": ["**"]},
-         {"task": "ci-explorer-test", "timeout": 10, "paths": ["**"]},
-         {"task": "ci-os-code", "timeout": 8, "paths": ["**"]},
+        [{"task": "ci-os-code", "timeout": 8, "paths": ["**"]},
          {"task": "ci-gate-lists", "timeout": 8, "paths": ["**"]},
          {"task": "ci-standin", "timeout": 8, "paths": ["**"]},
          {"task": "ci-gate-registry", "timeout": 8, "paths": ["**"]},
          {"task": "ci-self-check", "timeout": 8, "paths": ["**"]},
          {"task": "ci-wide-packages", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["**"]},
-         {"task": "ci-explorer-lint", "timeout": 9, "paths": ["**"]},
-         {"task": "ci-generated-files", "timeout": 8, "paths": ["**"]}]
+         {"task": "ci-generated-files", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-cross-tools", "timeout": 10, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go"]},
+         {"task": "ci-explorer-test", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
+         {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
+         {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 
-  # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
-  # full but test, journeys-smoke and journeys-goldens, which this run's extra checks prove: the
-  # test shards run every package, the journeys' goldens among them, afresh. It runs in six
-  # groups, a runner a group, each by task landing-group, which refuses a tree that does not hold its
-  # base and a member LANDING_FULL does not hold, and runs every member of its group whatever the one
-  # before it ended, each plugin call held to CI's call limit. Each word is task:timeout, as gragas-dev
-  # landing members reads it. full's vet is its two halves here, vet-linux and vet-other (Taskfile.yml's
-  # VET_LINUX and VET_OTHER), each leading a group of its own: all five systems vetted side by side on one
-  # runner were the landing's longest group. full's explorer-test is its two halves too, explorer-test-a
-  # and explorer-test-b, each one shard of the explorer's own vitest run, a group each: the whole run went
-  # over five minutes on some drains. On a drain's pull request; a builder's is landed in its drain.
-  landing:
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
-    name: landing (${{ matrix.group }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - group: checks
-            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m self-check:15m
-          - group: explorer-a
-            members: explorer-test-a:30m
-          - group: explorer-b
-            members: explorer-test-b:30m
-          - group: lint
-            members: lint:30m explorer-typecheck:10m explorer-lint:10m
-          - group: vet-linux
-            members: vet-linux:20m vuln:15m
-          - group: vet-other
-            members: vet-other:20m build:20m subset-build:20m wide-packages:20m
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # The whole history and its tags, not one commit: tests that compare the tree with its last tag
-      # refuse a shallow clone.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: tools
-        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
-      - name: user namespaces and tini
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends tini
-      # The landing runs the explorer's tests in Chromium alone (explorer/test/engines.ts).
-      # WebKit's system libraries were most of what apt fetched (128 of 149 MB on Ubuntu 26.04,
-      # 33 minutes from a slow mirror); WebKit runs in release-tier.yml, which keeps both engines.
-      # The libraries the pinned headless shell loads, which tools.yaml does not pin, come from the
-      # list the pinned Playwright holds for this system: each try has 3 minutes, and a slow mirror
-      # gets one more try before the step fails.
-      - name: browser system libraries
-        timeout-minutes: 7
-        run: |
-          for try in 1 2; do
-            if timeout 180 ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell; then
-              exit 0
-            fi
-            echo "::warning::browser system libraries: try $try did not finish in 3 minutes"
-          done
-          exit 1
-      # gragas starts git only as it is named, and a runner names none, so GRAGAS_GIT names the runner's.
-      - name: git
-        run: echo "GRAGAS_GIT=$(command -v git)" >> "$GITHUB_ENV"
-      - name: task landing-group, the group's members
-        env:
-          BASE: ${{ github.base_ref }}
-          GRAGAS_BROWSER_ENGINES: chromium
-          MEMBERS: ${{ matrix.members }}
-        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=4m0s
-
-  # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
-  # the landing members most reds that only landing caught came from, through gragas-dev landing
-  # members as landing does: vet, lint and the generated files always; explorer's checks when the
-  # change touches what they read; vuln and licences when it touches a module graph, a package
-  # manifest, the tools or the pnpm lock. gragas-dev static-members reads the change from the merged tree against its first
-  # parent and fails closed: every member when it cannot. cmd/gragas-dev/static.go holds the path
-  # rules the condition.
-  # It is one job, group all, which runs every member the change names, one after another, so a
-  # builder's pull request holds two runners and not twelve.
-  static:
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [all]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: tools
-        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
-      # The members are picked first, so the browsers' system libraries are installed only when
-      # explorer-test, which starts the pinned browsers, is one of them.
-      - name: pick the members
-        id: pick
-        env:
-          GROUP: ${{ matrix.group }}
-        run: |
-          go run ./cmd/gragas-dev static-members > "$RUNNER_TEMP/static-members"
-          if { [ "$GROUP" = explorer-test ] || [ "$GROUP" = all ]; } && grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
-            echo "explorer=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "explorer=false" >> "$GITHUB_OUTPUT"
-          fi
-      # The same libraries landing installs, the headless shell's alone, since the members run the
-      # explorer's tests in Chromium alone as landing does (GRAGAS_BROWSER_ENGINES below).
-      - name: browser system libraries
-        if: steps.pick.outputs.explorer == 'true'
-        timeout-minutes: 7
-        run: |
-          for try in 1 2; do
-            if timeout 180 ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell; then
-              exit 0
-            fi
-            echo "::warning::browser system libraries: try $try did not finish in 3 minutes"
-          done
-          exit 1
-      - name: members
-        env:
-          GRAGAS_BROWSER_ENGINES: chromium
-          GROUP: ${{ matrix.group }}
-        run: |
-          # No mapfile: bash 3.2, macOS's, has none, and the test that runs this step as the runner
-          # does (TestTheStaticGroupsRunEveryMemberExactlyOnce) runs on every OS.
-          picked=$(cat "$RUNNER_TEMP/static-members")
-          members=()
-          while IFS= read -r m; do
-            if [ -n "$m" ]; then members+=("$m"); fi
-          done <<< "$picked"
-          if [ "${#members[@]}" -eq 0 ]; then
-            echo "no member of the $GROUP group for this change"
-            exit 0
-          fi
-          go run ./cmd/gragas-dev landing members -call-limit 4m0s "${members[@]}"
-
-  # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
-  # never failed, so a pull request's checks could read as passed by its absence. This job runs
-  # whatever the others ended and reads each job's conclusion and runner through the run's jobs. It
-  # names a job that never got a runner "not acquired", its own state, and is red unless every job
-  # passed (landing may be skipped off a pull request), a job not acquired included. The tests and
-  # the checks are the shared workflow's, whose own gate the call's result carries. This workflow
-  # runs Linux alone, and the run never says Windows or macOS passed: those are tested in
-  # long-runs.yml's os job and release.yml's install job. On a builder's pull request (neither FULL
-  # nor DRAIN) landing is left out by the conditions above and is named "not run: builder branch",
-  # and the static job must pass. On a drain head (DRAIN) landing must pass. The static
-  # job, left out whenever landing runs or there is no pull request, is named "not run: landing
-  # holds its members".
+  # The run's one verdict, the check a ruleset requires: red unless the call passed, and a call skipped is red.
   verdict:
     if: ${{ always() }}
-    needs: [ci, static, landing]
+    needs: [ci]
     runs-on: ubuntu-latest
-    timeout-minutes: 1 # gate/budgets.yaml job-verdict: 6 s
+    timeout-minutes: 5
     permissions:
-      actions: read
-    defaults:
-      run:
-        shell: bash
+      contents: read
     steps:
-      - name: every job ran and passed, on Linux
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          ATTEMPT: ${{ github.run_attempt }}
-          EVENT: ${{ github.event_name }}
-          FULL: ${{ github.event_name != 'pull_request' }}
-          DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
-          CI_RESULT: ${{ needs.ci.result }}
-        run: |
-          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.name != "verdict" and .name != "ci" and (.name | startswith("ci / ") | not)) | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
-          red=
-          # go-lib.yml skips the jobs it was told not to run, so its jobs are left out of the list above
-          # and its own gate's word is read instead: the call's result.
-          echo "ci: $CI_RESULT"
-          echo "- ci: $CI_RESULT" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$CI_RESULT" != success ]; then
-            red="ci: $CI_RESULT"
-          fi
-          while IFS=$'\t' read -r name end runner; do
-            state=$end
-            if [ -z "$runner" ] && [ "$end" != skipped ]; then
-              state="not acquired"
-            fi
-            skip=''
-            # landing skipped is one job, landing or its name unfilled; run, it is a job a group, landing (<group>).
-            if [ "$FULL" != true ] && [ "$DRAIN" != true ] && [[ $name == landing || $name == "landing ("* ]] && [ "$end" = skipped ]; then
-              skip="not run: builder branch"
-            elif { [ "$FULL" = true ] || [ "$DRAIN" = true ]; } && [[ $name == static || $name == "static ("* ]] && [ "$end" = skipped ]; then
-              skip="not run: landing holds its members"
-            fi
-            if [ -n "$skip" ]; then
-              echo "$name: $skip"
-              echo "- $name: $skip" >> "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            echo "$name: $state"
-            echo "- $name: $state" >> "$GITHUB_STEP_SUMMARY"
-            case "$name" in
-              landing | "landing ("*)
-                if [ "$end" != success ] && { [ "$EVENT" = pull_request ] || [ "$end" != skipped ]; }; then
-                  red="${red:+$red; }$name: $state"
-                fi
-                ;;
-              *)
-                if [ "$state" != success ]; then
-                  red="${red:+$red; }$name: $state"
-                fi
-                ;;
-            esac
-          done <<< "$jobs"
-          if [ -n "$red" ]; then
-            echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          kind="run"
-          if [ "$DRAIN" = true ]; then
-            kind="drain head"
-          elif [ "$FULL" != true ]; then
-            kind="builder branch"
-          fi
-          echo "every job of a $kind ran and passed: Linux was proved by this run; Windows and macOS are not run here, and are the nightly's and a tag's install" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: birdtable/ci/actions/verdict@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          proof: true
