@@ -536,7 +536,7 @@ const nightlyScript = ".github/scripts/nightly-vuln.sh"
 type nightlyFixture struct {
 	schedule, dispatch string            // the runs list of the event, as gh's API gives it ("" is none)
 	title, head        string            // the run's display_title and head_sha
-	vuln               string            // the conclusion of the job named vuln, "" for no such job
+	vuln               string            // the conclusion of the job named nightly / deps, "" for no such job
 	blobs              map[string]string // "<file>@<ref>" to its blob sha; absent is a 404
 }
 
@@ -564,7 +564,7 @@ func nightlyRun(t *testing.T, fx nightlyFixture, now string) (bool, string) {
 	write("run.json", `{"head_sha":"`+fx.head+`","display_title":"`+fx.title+`"}`)
 	jobs := `{"jobs":[]}`
 	if fx.vuln != "" {
-		jobs = `{"jobs":[{"name":"fuzz","conclusion":"success"},{"name":"vuln","conclusion":"` + fx.vuln + `"}]}`
+		jobs = `{"jobs":[{"name":"nightly / fuzz","conclusion":"success"},{"name":"nightly / deps","conclusion":"` + fx.vuln + `"}]}`
 	}
 	write("jobs.json", jobs)
 	for k, v := range fx.blobs {
@@ -644,7 +644,7 @@ func TestTheNightlyReadJudgesEachRunItMightTake(t *testing.T) {
 		}), false, "more than two days ago"},
 		"a vuln job that failed":                 {with(func(f *nightlyFixture) { f.vuln = "failure" }), false, "ended failure"},
 		"a vuln job that was skipped":            {with(func(f *nightlyFixture) { f.vuln = "skipped" }), false, "ended skipped"},
-		"no vuln job":                            {with(func(f *nightlyFixture) { f.vuln = "" }), false, "no job named vuln"},
+		"no vuln job":                            {with(func(f *nightlyFixture) { f.vuln = "" }), false, "no job named nightly / deps"},
 		"a go.sum that differs":                  {with(func(f *nightlyFixture) { f.blobs["go.sum@"+nightlyTag] = "another" }), false, "go.sum at the nightly's commit"},
 		"a tools module file missing at the tag": {with(func(f *nightlyFixture) { delete(f.blobs, "tools/go.sum@"+nightlyTag) }), false, "tools/go.sum at the nightly's commit"},
 		"no completed run":                       {with(func(f *nightlyFixture) { f.dispatch = "" }), false, "has completed"},
@@ -662,11 +662,12 @@ func TestTheNightlyReadJudgesEachRunItMightTake(t *testing.T) {
 
 // TestTheLongRunsTitleNamesTheCommitItRead: the nightly read accepts a dispatched long-runs run only when
 // its title is "long runs at <head_sha>", so long-runs.yml's run-name must carry the commit the jobs
-// check out: a dispatch's sha input first, a pull request's head, else the run's own sha.
+// check out: a pull request's head, else the run's own sha (go-nightly has no sha input, so a dispatch runs the
+// branch's head).
 func TestTheLongRunsTitleNamesTheCommitItRead(t *testing.T) {
 	t.Parallel()
 	text := read(t, longRunsFile)
-	const want = "run-name: long runs at ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}"
+	const want = "run-name: long runs at ${{ github.event.pull_request.head.sha || github.sha }}"
 	if !strings.Contains(text, want) {
 		t.Errorf("%s lacks %q, so a dispatch at another commit could stand for a tag", longRunsFile, want)
 	}

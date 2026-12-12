@@ -12,10 +12,11 @@
 #   outputs, never a job name. A tree no run proved is red for the tag. test.yml runs Linux alone, so the
 #   verdict proves Linux, and the step summary names the nightly's Windows and macOS legs and how they
 #   ended (os-proof), for information alone and never as a condition of the tag.
-# - the known vulnerabilities: the nightly's vuln job, in one step of the record job. It reads the newest
+# - the known vulnerabilities: the nightly's job "nightly / deps" (go-nightly's deps, called by long-runs.yml's job
+#   nightly), in one step of the record job. It reads the newest
 #   completed run of long-runs.yml on main that a schedule or a dispatch started, which ran in the last two
 #   days. Its head commit's go.mod and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run
-#   with no vuln job, or at a different graph, is red: the tag fails closed.
+#   with no such job, or at a different graph, is red: the tag fails closed.
 # Beside it, goreleaser builds the tag twice, a and b, on two runners at once, each from its own clean
 # checkout with the module proxy off, b with a cold build cache. The compare job then holds the two
 # checksum files to each other (supply.release.11), holds a's folder to its checksum file both ways with
@@ -59,7 +60,8 @@ defaults:
 jobs:
   # The release proof, birdtable/ci's, pinned by commit: it refuses a tag not on main and finds the green
   # whole-tree run of the tag's tree among test.yml's runs, a drain's (batch-branch). It runs no test.
-  # os-proof is off: it reads jobs named as the shared nightly's, which long-runs.yml's are not. api and
+  # os-proof is off: the Windows and macOS legs are go-nightly's, called by long-runs.yml's job nightly, and not
+  # a condition of the tag. api and
   # build-targets are off: the release builds every system itself, twice.
   proof:
     uses: birdtable/ci/.github/workflows/go-release-proof.yml@263a346b2a84742756b03e2d749325d4c9e834b2 # main

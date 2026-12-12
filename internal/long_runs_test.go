@@ -1,14 +1,12 @@
 package internal
 
 import (
-	"encoding/json"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 const longRunsFile = ".github/workflows/long-runs.yml"
@@ -23,13 +21,17 @@ type longRuns struct {
 	Permissions map[string]string `json:"permissions"`
 	Jobs        map[string]struct {
 		If          string            `json:"if"`
+		Uses        string            `json:"uses"`
 		Needs       []string          `json:"needs"`
 		Permissions map[string]string `json:"permissions"`
 	} `json:"jobs"`
 }
 
-// longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a job
-// the report does not read, a token with more than its job needs, or a keeper that is gone.
+var fullShaCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@[0-9a-f]{40}$`)
+
+// longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
+// not go-nightly at a full commit or whose job is not named nightly (the name the release's vulnerability read
+// takes, "nightly / deps"), a job the report does not read, or a token with more than its job needs.
 func longRunsProblems(w longRuns) []string {
 	var out []string
 	if len(w.On.Schedule) != 1 {
@@ -40,44 +42,45 @@ func longRunsProblems(w longRuns) []string {
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		out = append(out, "the workflow's permissions are not contents: read alone")
 	}
+	if nightly, ok := w.Jobs["nightly"]; !ok {
+		out = append(out, "it has no job named nightly, so the release's vulnerability read finds no job \"nightly / deps\"")
+	} else if !fullShaCall.MatchString(nightly.Uses) {
+		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at a full commit: "+nightly.Uses)
+	}
+	if tier, ok := w.Jobs["release-tier"]; !ok || tier.Uses != "./.github/workflows/release-tier.yml" {
+		out = append(out, "it has no release-tier job that calls release-tier.yml")
+	}
 	report, ok := w.Jobs["report"]
 	if !ok {
 		out = append(out, "it has no report job, so no red reaches the standing issue")
 	}
-	if _, ok := w.Jobs["keeper"]; !ok {
-		out = append(out, "it has no keeper job, so GitHub stops the schedule after 60 days without activity")
-	}
 	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
 		job := w.Jobs[name]
-		want := map[string]string(nil)
+		want := map[string]string{"contents": "read", "actions": "read"}
 		switch name {
 		case "report":
-			want = map[string]string{"issues": "write"}
-		case "keeper":
-			want = map[string]string{"actions": "write"}
+			want = map[string]string{"issues": "write", "actions": "write"}
+		case "release-tier":
+			want = nil
 		}
 		if !maps.Equal(job.Permissions, want) {
-			out = append(out, "job "+name+" has permissions "+strings.TrimSpace(strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ","))+", not the ones it needs")
+			out = append(out, "job "+name+" has permissions "+strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ",")+", not the ones it needs")
 		}
-		if name != "plan" && name != "keeper" && !slices.Contains(job.Needs, "plan") {
-			out = append(out, "job "+name+" does not wait for plan, so a dispatch's set and a label's set do not reach it")
-		}
-		if name != "report" && name != "keeper" && !slices.Contains(report.Needs, name) {
+		if name != "report" && !slices.Contains(report.Needs, name) {
 			out = append(out, "the report does not read job "+name+", so its red is never reported")
 		}
 	}
-	for _, name := range []string{"report", "keeper"} {
-		if job, ok := w.Jobs[name]; ok && !strings.Contains(job.If, "github.event_name == 'schedule'") {
-			out = append(out, "job "+name+" runs off the nightly: a dispatch or a label run comments on the standing issue")
-		}
+	if ok && !strings.Contains(report.If, "github.event_name == 'schedule'") {
+		out = append(out, "job report runs off the nightly: a dispatch or a label run comments on the standing issue")
 	}
 	return out
 }
 
-// TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it
-// runs off the hour, every job's result reaches the report, only the report may write issues and
-// only the keeper may write actions. Plants: a schedule on the hour, a job the report leaves out, a
-// write token on a long run, and no keeper.
+// TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it runs off
+// the hour, its call is go-nightly at a full commit in a job named nightly, every job's result reaches the
+// report, and only the report may write issues and actions (its keeper enables the workflow each night).
+// Plants: a schedule on the hour, a call at main, the job renamed, a job the report leaves out, a write token
+// on the call, and a report that runs on a dispatch.
 func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	t.Parallel()
 	var w longRuns
@@ -88,10 +91,11 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	text := read(t, longRunsFile)
 	for _, plant := range []struct{ name, from, to string }{
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
-		{"a job the report leaves out", " heavy, explorer,", " explorer,"},
-		{"a write token on a long run", "  heavy:\n    needs: [plan]\n", "  heavy:\n    needs: [plan]\n    permissions:\n      contents: write\n"},
-		{"no keeper", "  keeper:\n", "  keeperx:\n"},
-		{"a job that ignores the plan", "  heavy:\n    needs: [plan]\n", "  heavy:\n"},
+		{"a call at main", "go-nightly.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f", "go-nightly.yml@main"},
+		{"the job renamed", "  nightly:\n", "  night:\n"},
+		{"a job the report leaves out", "needs: [nightly, release-tier]", "needs: [nightly]"},
+		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
+		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
 		if planted == text {
@@ -99,146 +103,15 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 			continue
 		}
 		var pw longRuns
-		doc, err := ordered.ParseTextKeys([]byte(planted))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal([]byte(ordered.JSON(doc, 0)), &pw); err != nil {
-			t.Fatal(err)
-		}
+		ciDocInto(t, planted, &pw)
 		if len(longRunsProblems(pw)) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
 		}
 	}
 }
 
-// nightlyWorkflow reads only the steps of each job: the shared testWorkflow reads a job's matrix
-// os as a string, and the os job's matrix holds a list.
-type nightlyWorkflow struct {
-	Jobs map[string]nightlyJob `json:"jobs"`
-}
-
-type nightlyJob struct {
-	Steps []ciStep `json:"steps"`
-}
-
-// nightlyExplorerProblems are the findings on long-runs.yml's explorer job: it installs the system
-// libraries of both engines, WebKit's among them, then runs explorer-test through the landing's
-// members, with GRAGAS_BROWSER_ENGINES unset or naming webkit, so WebKit runs.
-func nightlyExplorerProblems(w nightlyWorkflow) []string {
-	job, ok := w.Jobs["explorer"]
-	if !ok {
-		return []string{"long-runs.yml has no explorer job, so no nightly run starts the explorer's browsers"}
-	}
-	var out []string
-	deps := slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
-	if deps < 0 || !strings.Contains(job.Steps[deps].Run, "install-deps") || !strings.Contains(job.Steps[deps].Run, "webkit") {
-		out = append(out, "the explorer job does not install WebKit's system libraries")
-	}
-	run := slices.IndexFunc(job.Steps, func(s ciStep) bool {
-		return strings.Contains(s.Run, "gragas-dev landing members") && strings.Contains(s.Run, "explorer-test:")
-	})
-	if run < 0 {
-		return append(out, "the explorer job does not run explorer-test through gragas-dev landing members")
-	}
-	if engines, set := job.Steps[run].Env["GRAGAS_BROWSER_ENGINES"]; set && !strings.Contains(engines, "webkit") {
-		out = append(out, "the explorer job runs explorer-test with GRAGAS_BROWSER_ENGINES="+engines+", which leaves WebKit out")
-	}
-	if deps >= 0 && deps > run {
-		out = append(out, "the explorer job runs explorer-test before it installs the browsers' system libraries")
-	}
-	return out
-}
-
-// TestTheNightlyRunsTheExplorerInBothEngines holds the nightly explorer run (docs/checks.md, On
-// demand). Plants: the engines set to chromium, webkit dropped from the libraries, the libraries
-// installed after the tests, and no job.
-func TestTheNightlyRunsTheExplorerInBothEngines(t *testing.T) {
-	t.Parallel()
-	var w nightlyWorkflow
-	workflowInto(t, longRunsFile, &w)
-	for _, p := range nightlyExplorerProblems(w) {
-		t.Error(p)
-	}
-	plant := func(change func(job *nightlyJob)) nightlyWorkflow {
-		job := w.Jobs["explorer"]
-		job.Steps = slices.Clone(job.Steps)
-		for i := range job.Steps {
-			job.Steps[i].Env = maps.Clone(job.Steps[i].Env)
-		}
-		change(&job)
-		return nightlyWorkflow{Jobs: map[string]nightlyJob{"explorer": job}}
-	}
-	librariesAt := func(job *nightlyJob) int {
-		return slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
-	}
-	plants := map[string]nightlyWorkflow{
-		"chromium": plant(func(job *nightlyJob) {
-			i := slices.IndexFunc(job.Steps, func(s ciStep) bool { return strings.Contains(s.Run, "landing members") })
-			if i >= 0 {
-				if job.Steps[i].Env == nil {
-					job.Steps[i].Env = ciTexts{}
-				}
-				job.Steps[i].Env["GRAGAS_BROWSER_ENGINES"] = "chromium"
-			}
-		}),
-		"webkit dropped from the libraries": plant(func(job *nightlyJob) {
-			if i := librariesAt(job); i >= 0 {
-				job.Steps[i].Run = strings.ReplaceAll(job.Steps[i].Run, "webkit", "")
-			}
-		}),
-		"libraries last": plant(func(job *nightlyJob) {
-			if i := librariesAt(job); i >= 0 {
-				s := job.Steps[i]
-				job.Steps = append(slices.Delete(job.Steps, i, i+1), s)
-			}
-		}),
-		"no job": {Jobs: map[string]nightlyJob{}},
-	}
-	for name, planted := range plants {
-		if len(nightlyExplorerProblems(planted)) == 0 {
-			t.Errorf("plant %q: the check found nothing", name)
-		}
-	}
-}
-
-// longRunsShaProblems is what is wrong with how long-runs.yml names a commit: a job checks out the
-// plan's sha, which on a dispatch or a label is not the run's own, so no script may print
-// GITHUB_SHA as the commit it ran. The report alone names the run's, in its comment, which only
-// the nightly writes.
-func longRunsShaProblems(text string) []string {
-	var out []string
-	for i, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "#") {
-			continue
-		}
-		if strings.Contains(line, "GITHUB_SHA") {
-			out = append(out, "line "+strconv.Itoa(i+1)+" names GITHUB_SHA, not the commit the job checked out: "+strings.TrimSpace(line))
-		}
-	}
-	return out
-}
-
-// TestTheNightlySummariesNameTheCommitThatRan: a summary says "at $(git rev-parse HEAD)". Plant: a
-// summary that prints GITHUB_SHA again.
-func TestTheNightlySummariesNameTheCommitThatRan(t *testing.T) {
-	t.Parallel()
-	text := read(t, longRunsFile)
-	for _, p := range longRunsShaProblems(text) {
-		t.Error(p)
-	}
-	planted := strings.Replace(text, "at $(git rev-parse HEAD)", "at $GITHUB_SHA", 1)
-	if planted == text {
-		t.Fatalf("%s holds no summary that names git rev-parse HEAD", longRunsFile)
-	}
-	if len(longRunsShaProblems(planted)) == 0 {
-		t.Error("a summary that prints GITHUB_SHA is judged sound")
-	}
-}
-
-// longRunsBashProblems is what is wrong with the shell long-runs.yml's scripts assume: a job on a
-// macOS runner runs /bin/bash, which is 3.2, so no script may use a builtin it lacks, mapfile or
-// readarray; race-macos died on mapfile there with exit 127.
+// longRunsBashProblems is what is wrong with the shell the Taskfile's ci-* targets assume: a macOS runner's
+// /bin/bash is 3.2, so no script may use a builtin it lacks, mapfile or readarray.
 func longRunsBashProblems(text string) []string {
 	var out []string
 	for i, line := range strings.Split(text, "\n") {
@@ -253,23 +126,6 @@ func longRunsBashProblems(text string) []string {
 		}
 	}
 	return out
-}
-
-// TestTheNightlyScriptsRunOnMacOSBash: no script uses mapfile or readarray. Plant: race-macos's own
-// line that read the packages with mapfile.
-func TestTheNightlyScriptsRunOnMacOSBash(t *testing.T) {
-	t.Parallel()
-	text := read(t, longRunsFile)
-	for _, p := range longRunsBashProblems(text) {
-		t.Error(p)
-	}
-	planted := strings.Replace(text, "pkgs=()\n", "mapfile -t pkgs < <(go run ./cmd/gragas-dev race-packages)\n", 1)
-	if planted == text {
-		t.Fatalf("%s holds no pkgs=() for race-macos", longRunsFile)
-	}
-	if len(longRunsBashProblems(planted)) == 0 {
-		t.Error("a script that uses mapfile is judged sound")
-	}
 }
 
 // ciTargetsText is the text of the Taskfile's ci-* targets, the caller's extra checks that run the tests: from each
@@ -303,7 +159,7 @@ func TestTheCITargetsRunOnMacOSBash(t *testing.T) {
 	}
 }
 
-// releasesFolderLine is the line by which a workflow names the rulebook release's folder,
+// releasesFolderLine is the line by which a workflow, or the prepare script, names the rulebook release's folder,
 // GRAGAS_DEV_RELEASES (docs/checks.md), under the runner account's Go path.
 const releasesFolderLine = `echo "GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases" >> "$GITHUB_ENV"`
 
@@ -328,6 +184,19 @@ func releasesFolderProblems(text string) []string {
 	return append(out, ownerProblems(text)...)
 }
 
+// preparedReleasesFolderProblems is what is wrong with the prepare script's naming of the releases folder: it
+// does not write releasesFolderLine, which the Windows legs of go-nightly's os-leg and go-lib's need, since the
+// shared workflows run it before any test and hold no step of the repository's own.
+func preparedReleasesFolderProblems(script string) []string {
+	var out []string
+	if !strings.Contains(script, releasesFolderLine) {
+		out = append(out, "it does not write "+releasesFolderLine)
+	} else if i, j := strings.Index(script, releasesFolderLine), strings.Index(script, "task tools"); j >= 0 && i > j {
+		out = append(out, "it names the releases folder after the tools task, which places the release there")
+	}
+	return append(out, ownerProblems(script)...)
+}
+
 // ownerProblems is what is wrong with how the workflow text treats the runner's disk: a step that hands it to
 // another owner, icacls /setowner.
 func ownerProblems(text string) []string {
@@ -337,34 +206,40 @@ func ownerProblems(text string) []string {
 	return nil
 }
 
-// TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: test.yml, release-tier.yml and
-// long-runs.yml, each with a Windows leg whose checkout's volume root another account owns, name the
-// releases folder by GRAGAS_DEV_RELEASES before their tools step, and none changes an owner on the
-// runner's disk. Plants: release-tier.yml with no releases folder step, test.yml with a step between
-// it and its tools step, and test.yml with an icacls /setowner step back. Risk: pin-place refused on
-// the Windows leg, or the trust walk's refusal answered by loosening the disk it walks.
+// TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: release-tier.yml, with a Windows leg whose checkout's
+// volume root another account owns, names the releases folder by GRAGAS_DEV_RELEASES before its tools step, and
+// gate/ci-prepare.sh, which test.yml's and long-runs.yml's shared calls run before the tests on every system,
+// names it before its tools task; none changes an owner on the runner's disk. Plants: release-tier.yml with no
+// releases folder step, one with a step between it and its tools step, the prepare script without the line or
+// with it after the tools task, and test.yml with an icacls /setowner step back. Risk: pin-place refused on the
+// Windows leg, or the trust walk's refusal answered by loosening the disk it walks.
 func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 	t.Parallel()
-	texts := map[string]string{}
-	for _, name := range []string{".github/workflows/release-tier.yml", longRunsFile} {
-		texts[name] = read(t, name)
-		for _, p := range releasesFolderProblems(texts[name]) {
+	rel := read(t, ".github/workflows/release-tier.yml")
+	for _, p := range releasesFolderProblems(rel) {
+		t.Errorf(".github/workflows/release-tier.yml: %s", p)
+	}
+	prepare := read(t, "gate/ci-prepare.sh")
+	for _, p := range preparedReleasesFolderProblems(prepare) {
+		t.Errorf("gate/ci-prepare.sh: %s", p)
+	}
+	test := read(t, ".github/workflows/test.yml")
+	for _, name := range []string{".github/workflows/test.yml", longRunsFile} {
+		for _, p := range ownerProblems(read(t, name)) {
 			t.Errorf("%s: %s", name, p)
 		}
 	}
-	// test.yml runs on Linux alone, through the shared workflow, and places no release of its own: it has no
-	// releases folder step to hold, and only the owner change is still refused in it.
-	test := read(t, ".github/workflows/test.yml")
-	for _, p := range ownerProblems(test) {
-		t.Errorf(".github/workflows/test.yml: %s", p)
-	}
-	rel := texts[".github/workflows/release-tier.yml"]
 	plants := []struct {
 		name, text, from, to string
 		problems             func(string) []string
 	}{
 		{"release-tier.yml with no releases folder step", rel, "      - name: releases folder\n", "      - name: releases\n", releasesFolderProblems},
 		{"release-tier.yml with a step between it and its tools step", rel, "      - name: tools\n", "      - name: go vet\n        run: go vet ./...\n      - name: tools\n", releasesFolderProblems},
+		{"the prepare script without the line", prepare, "gragas-releases", "releases", preparedReleasesFolderProblems},
+		{"the prepare script with the line after the tools task", prepare, "./.tools/bin/task tools\n", "./.tools/bin/task tools\n" + releasesFolderLine + "\n", func(s string) []string {
+			// the real line moved below the task: drop the first copy, keep the planted one
+			return preparedReleasesFolderProblems(strings.Replace(s, releasesFolderLine, "", 1))
+		}},
 		{"test.yml with the volume owner back", test, "  verdict:\n", "  owner:\n    runs-on: windows-latest\n    steps:\n      - run: icacls . /setowner $env:USERNAME\n  verdict:\n", ownerProblems},
 	}
 	for _, p := range plants {

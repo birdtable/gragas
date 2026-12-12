@@ -166,9 +166,6 @@ func callLimitWorkflowProblems(workflows map[string]string) []string {
 			}
 		}
 	}
-	if calls == 0 {
-		out = append(out, "no workflow calls gragas-dev landing members, task landing or landing-group: the test reads nothing")
-	}
 	return out
 }
 
@@ -233,21 +230,21 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 		t.Errorf("with no preset check built through gragas-dev, the test does not say it reads nothing: %q", got)
 	}
 
-	long := workflows["long-runs.yml"]
-	for _, p := range []struct{ name, from, to string }{
-		{"the explorer step's limit dropped", "landing members -call-limit " + ciCallLimit + " ", "landing members "},
-		{"the explorer step at another limit", "landing members -call-limit " + ciCallLimit + " ", "landing members -call-limit 1m0s "},
-	} {
-		planted := strings.Replace(long, p.from, p.to, 1)
-		if planted == long {
-			t.Errorf("plant %q changes nothing: its text is gone from long-runs.yml", p.name)
-			continue
-		}
-		if len(callLimitWorkflowProblems(map[string]string{"long-runs.yml": planted})) == 0 {
-			t.Errorf("with %s, the workflows are not red", p.name)
-		}
+	// No workflow calls the landing now (the explorer's tests are the Taskfile's ci-explorer-test, run by go-lib's
+	// extra check), so the workflow half is held on a step it would read: sound with CI's limit, red without it or at
+	// another.
+	const step = "          go run ./cmd/gragas-dev landing members -call-limit " + ciCallLimit + " explorer-test:20m\n"
+	if got := callLimitWorkflowProblems(map[string]string{"x.yml": step}); len(got) != 0 {
+		t.Errorf("a landing members call at CI's limit is judged red: %q", got)
 	}
-	if got := callLimitWorkflowProblems(map[string]string{"long-runs.yml": strings.ReplaceAll(long, "landing members", "landing other")}); !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "reads nothing") }) {
-		t.Errorf("with no call of gragas-dev landing members, task landing or landing-group, the test does not say it reads nothing: %q", got)
+	for name, planted := range map[string]string{
+		"the limit dropped":    strings.Replace(step, "-call-limit "+ciCallLimit+" ", "", 1),
+		"at another limit":     strings.Replace(step, "-call-limit "+ciCallLimit+" ", "-call-limit 1m0s ", 1),
+		"a task landing call":  "          ./.tools/bin/task landing\n",
+		"a task landing-group": "          ./.tools/bin/task.exe landing-group CALL_LIMIT=1m0s\n",
+	} {
+		if len(callLimitWorkflowProblems(map[string]string{"x.yml": planted})) == 0 {
+			t.Errorf("with %s, the workflows are not red", name)
+		}
 	}
 }

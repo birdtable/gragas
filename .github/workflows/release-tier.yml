@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS on the arm64 pool alone. Intel is tested by long-runs.yml's os job, the nightly's.
+        # macOS on the arm64 pool alone. Intel is tested by long-runs.yml's go-nightly call, report-only.
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     # The slowest measured leg and half again, never a guess: gate/budgets.yaml, tier-release.
