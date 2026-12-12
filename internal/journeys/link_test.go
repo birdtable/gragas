@@ -56,7 +56,7 @@ func linkMasked(dir string, args []string, r result) string {
 	return runMasked(day.ReplaceAllString(scrub(recordMasked(args, r), dir), "<day>"))
 }
 
-// TestTheLinkJourney (M3-18) is the enforcement link's one longest path, on
+// TestTheLinkJourney is the enforcement link's one longest path, on
 // the built binary with its own home, state and settings: rule new writes a
 // must; rule promote takes the must with a pair to trial; bind's plan shows the
 // preset's diff and the standing before and after, and bind --apply writes the

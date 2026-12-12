@@ -12,7 +12,7 @@ import (
 )
 
 // UpstreamVersion is the version of the flattened upstream set this engine
-// reads. M9's upgrade writes the same shape (the architecture page's file
+// reads. The upgrade command writes the same shape (the architecture page's file
 // list), so the two read one document.
 const UpstreamVersion = 1
 

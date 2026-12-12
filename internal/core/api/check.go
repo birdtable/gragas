@@ -38,7 +38,7 @@ type CheckAsk struct {
 	// grid, and reads one that holds none as the empty grid.
 	Contracts port.Schema
 	// Cache is the releases cache folder the parent and the imports are read
-	// from, "" for none. check fetches nothing (M5-13): a release the cache
+	// from, "" for none. check fetches nothing: a release the cache
 	// does not hold keeps its not-fetched notice.
 	Cache string
 }

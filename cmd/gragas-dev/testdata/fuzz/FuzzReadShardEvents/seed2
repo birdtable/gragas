@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("building...\n{}\n{\"Action\":3}\n{")

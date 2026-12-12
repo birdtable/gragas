@@ -35,7 +35,7 @@ type Reporter interface {
 // content, a lock's time from the seeded clock. Every method is safe to call
 // from several goroutines; the exported fields are read after the run.
 //
-// The five ports of the engine's first form are filled by Fake, until M6.
+// The five ports of the engine's first form are filled by Fake.
 type World struct {
 	t  Reporter
 	mu sync.Mutex

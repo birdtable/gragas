@@ -196,9 +196,18 @@ func TestFetchOfAFolderHasNothingToFetch(t *testing.T) {
 	}
 }
 
+// noPath fails when err names PATH: gragas looks up no program there, so a
+// line that says how to name git never sends a person to it.
+func noPath(t *testing.T, err error) {
+	t.Helper()
+	if err != nil && strings.Contains(err.Error(), "PATH") {
+		t.Errorf("%q names PATH, where gragas looks up no program", err)
+	}
+}
+
 // TestFetchWithNoGitIsNotReady: with a Remote that answers ErrUnavailable,
-// a release is not ready, naming programs.git, in both runs, and a first
-// pin's fetch is too.
+// a release is not ready, naming programs.git and GRAGAS_GIT and not PATH, in
+// both runs, and a first pin's fetch is too.
 func TestFetchWithNoGitIsNotReady(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
@@ -206,10 +215,13 @@ func TestFetchWithNoGitIsNotReady(t *testing.T) {
 	w.RemoteMissing()
 	p := w.Ports()
 	_, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
-	notReady(t, err, pinName+":5:", "programs.git")
+	notReady(t, err, pinName+":5:", "programs.git", "GRAGAS_GIT")
+	noPath(t, err)
 	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
-	notReady(t, err, pinName+":5:", "programs.git")
+	notReady(t, err, pinName+":5:", "programs.git", "GRAGAS_GIT")
+	noPath(t, err)
 	w.Seed(repoDir, git(map[string]string{pinName: firstPin}))
 	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
-	notReady(t, err, pinName+":5:", "programs.git")
+	notReady(t, err, pinName+":5:", "programs.git", "GRAGAS_GIT")
+	noPath(t, err)
 }

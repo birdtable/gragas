@@ -12,7 +12,7 @@ import (
 )
 
 // The format spec of docs/format is prose beside the schemas of format v3
-// (S25, M1-22). Two checks hold it to them. Every field a schema declares has
+// (S25). Two checks hold it to them. Every field a schema declares has
 // a row in the table that follows the line "Schema: [name](...)" in a document
 // of docs/format, and every row of such a table names a field of that schema
 // (docs.freshness.4: a current fact is stated only where a check holds it);

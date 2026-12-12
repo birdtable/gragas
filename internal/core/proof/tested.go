@@ -57,7 +57,7 @@ type Proposal struct {
 // a claimed version no cell ran, and a run version the claim does not hold,
 // are findings; with no claimed set there is nothing to compare, and none
 // is. The identity is never written here: its set changes only by
-// release's yes (M5-10).
+// release's yes.
 //
 // The same cells and claim are always the same proposal: names and versions
 // are in text order, findings in the order of their kind's list above, then

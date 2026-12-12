@@ -50,7 +50,7 @@ func (k kitSession) Build() kit.Build {
 // rulebook in it, with the names file the settings name, and the parent and
 // the imports it pins read from the releases cache alone, so the overlay and
 // import contracts are checked against those it holds. validate has no
-// --apply, and fetches nothing (M5-13).
+// --apply, and fetches nothing.
 func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
@@ -413,7 +413,7 @@ func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.E
 
 // Resolve lists the effective rulebook of the working folder's chain, the
 // parent read from the releases cache alone: resolve writes nothing, so it
-// fetches nothing (A10, M5-13).
+// fetches nothing (A10).
 func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
 	rs := k.s.releases(false, "")
 	ask := coreapi.ChainAsk(rs)

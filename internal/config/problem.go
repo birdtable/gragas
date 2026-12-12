@@ -60,8 +60,8 @@ type refusal interface {
 
 // readProblem is how a run ends when read failed on the file what (such as
 // "the settings file") at path. An error that matches errors.ErrUnsupported
-// says this system gives no owner or mode to check (Windows), so the file is
-// not read and the run is not ready: the check fails closed.
+// says this system gives no owner or mode to check, so the file is not read
+// and the run is not ready: the check fails closed.
 func readProblem(what, path string, err error) *Problem {
 	var u refusal
 	switch {

@@ -116,7 +116,7 @@ func TestAScreenOfEveryBlockHasGoldens(t *testing.T) {
 
 // TestTheNoteOfDroppedColumnsWrapsToTheScreen: a table at 30 columns that
 // leaves out three columns says so on lines no wider than the screen, every
-// title still named, in order (M2-17: at 40 columns the guard's
+// title still named, in order: at 40 columns the guard's
 // fields table drew "3 columns not shown: the command, before, after" past
 // the edge). Planted failure: the note written as one line, as before, is 47
 // columns wide here.

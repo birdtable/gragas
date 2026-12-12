@@ -176,7 +176,7 @@ func (f fetching) discard(ctx context.Context, book model.Root) error {
 
 // noGit is the release pin names, read by r, with no git to read the cache
 // through, a Remote that answered err, port.ErrUnavailable: not ready,
-// naming the setting.
+// naming the setting and GRAGAS_GIT.
 func noGit(r pinReader, pin model.Pin, err error) error {
-	return &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file to the absolute path of git", r.file, r.line("version"), pin.Version, pin.Rulebook), Err: err}
+	return &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", r.file, r.line("version"), pin.Version, pin.Rulebook), Err: err}
 }

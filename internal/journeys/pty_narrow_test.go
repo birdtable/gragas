@@ -126,7 +126,7 @@ var droppedNote = regexp.MustCompile(`^\s*\S+ columns? not shown: (.+)$`)
 
 // droppedOf is the titles the note of a narrow part names, and the lines,
 // counted from one, the note takes. term wraps the note to the width as it
-// wraps cells (M2-17), so the note runs from its first line to
+// wraps cells, so the note runs from its first line to
 // the empty line that ends the table, or the part's end.
 func droppedOf(lines []string) (titles []string, at map[int]bool) {
 	at = map[int]bool{}

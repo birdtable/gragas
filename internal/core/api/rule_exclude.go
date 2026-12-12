@@ -27,7 +27,7 @@ type OverlayAsk struct {
 	Contracts port.Schema
 	// Fetch says the parent is fetched when the cache does not hold it: a
 	// run with --apply. Without it the plan names the fetch as its first
-	// step and ends not ready (M5-13).
+	// step and ends not ready.
 	Fetch bool
 }
 

@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The format schemas of v3 (M1-01, docs/architecture.md section 7.1) against
+// The format schemas of v3 (docs/architecture.md section 7.1) against
 // their hand-written examples, through the real adapter. The schemas are read
 // where they stand beside host/assets, which embeds them; cmd/gragas holds the
 // embedded copy to these files and to the valid examples.

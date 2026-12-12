@@ -730,8 +730,8 @@ func everyBlock(t *testing.T) model.Screen {
 	return s
 }
 
-// Identifier is the identity method of History, the part of the port M1
-// builds; the rest of History has its suite when its adapter does (M2-01).
+// Identifier is the identity method of History, the part of the port that is
+// built first; the rest of History has its suite when its adapter does.
 type Identifier interface {
 	Who(ctx context.Context, root model.Root) (model.Identity, error)
 }

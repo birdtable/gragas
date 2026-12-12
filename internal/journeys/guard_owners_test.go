@@ -25,7 +25,7 @@ func addOwner(t *testing.T) func(string, map[string]string) {
 // init and migrate, and the guard leaves the identity to a file edit
 // (lifecycle.UnguardedParts). So a hand edit of them is allowed in a plain
 // commit (K1), in a merge over a base with one book (K2), and in a merge
-// whose base holds two books, made in the merge itself (M4).
+// whose base holds two books, made in the merge itself.
 // Each row is red against a guard that holds the owners as a lifecycle value.
 // Risk: owners become frozen, refused in the one way they can change, or a
 // later change to the guard holds them unseen.

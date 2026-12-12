@@ -55,8 +55,8 @@ func journalWorldOf(set func(w *journalWorld)) func(t *testing.T) ptyWorld {
 // ptyCases are the eight journeys: first run in neither context, help, the menu
 // in each context, one happy path, one refusal, one decision prompt, a proof
 // run to its end with its progress, the owner's flow in a rulebook under
-// git (M2-17), and the enforcement link's explain of a rule bound and not yet
-// proved (M3-18).
+// git, and the enforcement link's explain of a rule bound and not yet
+// proved.
 func ptyCases() []ptyCase {
 	rulebook := inFolder(func(t *testing.T) string {
 		t.Helper()

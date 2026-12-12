@@ -11,7 +11,7 @@ import (
 	"testing/fstest"
 )
 
-// The four tools M3 brings adapters for, as a person writes them. Each is a
+// The four tools the adapters folder holds, as a person writes them. Each is a
 // document under adapters/, so neither the enforcement link's reader nor the
 // command tree names one, in any file: code, test, comment or test data.
 func adapterTools() []string { return []string{"golangci-lint", "ESLint", "tsc", "ast-grep"} }

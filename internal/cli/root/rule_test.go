@@ -75,7 +75,8 @@ func TestARuleWordOffATerminalWithoutAFlagEndsUsageNamingIt(t *testing.T) {
 }
 
 // TestARuleWordWhenTheSettingsNameNoGitEndsNotReadyNamingTheKey: no git means
-// no name for the history line; the sentence names programs.git (exit 4).
+// no name for the history line; the sentence names programs.git and GRAGAS_GIT,
+// the two ways to name git, and not PATH, where gragas looks up nothing (exit 4).
 func TestARuleWordWhenTheSettingsNameNoGitEndsNotReadyNamingTheKey(t *testing.T) {
 	t.Parallel()
 	p, _ := process(t, world(t), "rule", "retire", "go.errors.1", "--decision", "taken")
@@ -84,7 +85,8 @@ func TestARuleWordWhenTheSettingsNameNoGitEndsNotReadyNamingTheKey(t *testing.T)
 	p.World = sc.out.Ports()
 	p.History = func(string) (port.History, error) { return nil, ErrNoGit }
 	code := Execute(context.Background(), p)
-	if code != exit.NotReady || !strings.Contains(sc.output(), "programs.git") {
-		t.Errorf("exit %d, said %q, diag %q; want not ready naming programs.git", code, sc.output(), sc.diag.Said)
+	out := sc.output()
+	if code != exit.NotReady || !strings.Contains(out, "programs.git") || !strings.Contains(out, "GRAGAS_GIT") || strings.Contains(out, "PATH") {
+		t.Errorf("exit %d, said %q, diag %q; want not ready naming programs.git and GRAGAS_GIT, and not PATH", code, out, sc.diag.Said)
 	}
 }

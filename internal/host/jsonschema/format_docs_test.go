@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// The code fences of the format spec (docs/format, M1-22) held to the
+// The code fences of the format spec (docs/format) held to the
 // schemas, through the real adapter (docs.samples.1): a fence is either text,
 // which is not code, or a YAML or JSON document that the schema it names
 // accepts. The field tables of the same documents are held to the schemas in

@@ -130,6 +130,17 @@ func (o *Owned) Refusal() (why, fix string) { return o.Why, o.Fix }
 // the mount. In a test binary it asks with Who.Overflow
 // first, as walk does, since in a user namespace the names above an entry
 // are root's as the overflow account.
+//
+// On Windows go-files takes an entry for this account's own user SID as no
+// other account's, so a file an elevated shell made in this account's
+// profile, the Administrators group's with that entry inherited, is read.
+// The cost: the same account unelevated may write that file too, so a read
+// for the Administrators group does not show that only elevated code wrote
+// it. Every caller needs only that no account but this one or root can
+// write the file: the settings, tools and names files, the texts an audit
+// is given, the index cache and the plugin approvals. A caller that needs
+// elevated code alone to have written a file judges it with Held or Walk
+// and Who.RootOnly instead.
 func ReadOwned(path string, mounts []string) ([]byte, error) {
 	me, err := gotrust.Account()
 	if err != nil {
