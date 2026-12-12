@@ -52,8 +52,7 @@ jobs:
       draft: full
       test-timeout: 20m
       prepare: gate/ci-prepare.sh
-      # gragas's own checks of itself, a job each (the Taskfile's ci-<name>). ci-diskis, the DiskIs tests in a
-      # mount namespace, joins them when gate adds its target.
+      # gragas's own checks of itself, a job each (the Taskfile's ci-<name>).
       extra-checks: |
         [{"task": "ci-os-code", "timeout": 8, "paths": ["**"]},
          {"task": "ci-gate-lists", "timeout": 8, "paths": ["**"]},
