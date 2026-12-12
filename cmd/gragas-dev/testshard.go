@@ -34,12 +34,8 @@ const shardList = "gate/test-shards.txt"
 // which is the job's work (race-packages); internal-a runs the listed tests of the root internal, and
 // internal-b the rest of it; rest runs every package less the crash journeys. So a test the list
 // does not name, a new one included, runs in base, journeys or internal-b on ubuntu and in rest
-// on Windows. light-a and light-b are the two jobs of a builder's pull request's ubuntu leg
-// (LIGHT): light-b runs the packages of lightBPackages, light-a every other package, a new
-// one included, and neither runs -race.
+// on Windows.
 const (
-	shardLightA      = "light-a"
-	shardLightB      = "light-b"
 	shardAll         = "all"
 	shardBase        = "base"
 	shardCrash       = "crash"
@@ -54,19 +50,6 @@ const (
 // shardParts is the ubuntu leg's shards, in the workflow matrix's order.
 func shardParts() []string {
 	return []string{shardBase, shardCrash, shardJourneyJobs, shardJourneysB, shardInternalA, shardInternalB, shardRace}
-}
-
-// lightParts is the shards of a builder's pull request's ubuntu leg, in the workflow matrix's order.
-func lightParts() []string {
-	return []string{shardLightA, shardLightB}
-}
-
-// lightBPackages is the packages, by folder below the module, that light-b runs, cut by one ubuntu
-// all job's go test -json times (8 Dec, seconds of each package's run): the journeys 248, cmd/gragas-new 98,
-// with no go vet, about 346 of the 860 the tree's packages took. light-a runs the rest, vet, the
-// root internal's 280 among them, so the two jobs end together; recut it from a run's events when they drift.
-func lightBPackages() []string {
-	return []string{shardJourneys, "cmd/gragas-new"}
 }
 
 // windowsParts is the Windows leg's shards: rest, its base job's, and crash. The crash journeys
@@ -174,10 +157,6 @@ func (l shardTests) of(part string) (shardSelection, error) {
 	switch part {
 	case shardAll:
 		return shardSelection{every: true}, nil
-	case shardLightA:
-		return shardSelection{every: true, not: lightBPackages()}, nil
-	case shardLightB:
-		return shardSelection{dirs: lightBPackages()}, nil
 	case shardBase:
 		return shardSelection{every: true, not: []string{shardInternal, shardJourneys, shardRacePackage}}, nil
 	case shardRace:
@@ -195,7 +174,7 @@ func (l shardTests) of(part string) (shardSelection, error) {
 	case shardRest:
 		return shardSelection{every: true, skip: exactly(l.crash)}, nil
 	}
-	return shardSelection{}, fmt.Errorf("%q is not a shard (%s, %s, %s, or %s)", part, strings.Join(shardParts(), ", "), strings.Join(lightParts(), ", "), shardRest, shardAll)
+	return shardSelection{}, fmt.Errorf("%q is not a shard (%s, %s, or %s)", part, strings.Join(shardParts(), ", "), shardRest, shardAll)
 }
 
 // runs says whether s runs the top-level test name of the package in folder dir, as go test reads
@@ -338,7 +317,7 @@ func goTestFunc(fn *ast.FuncDecl) bool {
 // name) listed in internal-a, whose job has no such rerun.
 func shardProblems(tests map[string][]string, l shardTests) []string {
 	var out []string
-	for _, parts := range [][]string{shardParts(), lightParts(), windowsParts()} {
+	for _, parts := range [][]string{shardParts(), windowsParts()} {
 		var sels []shardSelection
 		for _, part := range parts {
 			s, err := l.of(part)

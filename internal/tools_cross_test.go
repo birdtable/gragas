@@ -9,8 +9,9 @@ import (
 
 // toolsCrossProblems is what is wrong with the proof of every system's go tool sums: the Taskfile's
 // cross-tools builds each go tool for every system of TOOL_PLATFORMS and holds it to its pin, TOOL_PLATFORMS names every
-// system tools.yaml pins a go tool's sha256 on, and test.yml's cross-tools job runs it on Linux, a job of its own beside the test legs.
-func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
+// system tools.yaml pins a go tool's sha256 on, and test.yml's extra-checks names the ci-cross-tools entry, which runs cross-tools
+// on Linux in a job of its own beside the test shards (ciMember is the Taskfile's ci-cross-tools).
+func toolsCrossProblems(taskfile, member, ciMember, pins, workflow string) []string {
 	var out []string
 	listed := regexp.MustCompile(`(?m)^  TOOL_PLATFORMS: \[([^\]]*)\]\s*$`).FindStringSubmatch(taskfile)
 	if listed == nil {
@@ -50,37 +51,16 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 	if strings.Contains(member, "--bin {{.TOOLS}}") || strings.Contains(member, "--bin '{{.TOOLS}}'") {
 		out = append(out, "cross-tools writes into .tools/bin, where the tools in use are")
 	}
-	job := regexp.MustCompile(`(?ms)^  cross-tools:\n(.*?)(?:^  [a-z-]+:\n|\z)`).FindStringSubmatch(workflow)
-	if job == nil {
-		out = append(out, "test.yml has no cross-tools job")
-		return out
+	if !regexp.MustCompile(`\{"task": "ci-cross-tools"[^}]*\}`).MatchString(workflow) {
+		out = append(out, "test.yml's extra-checks has no entry for ci-cross-tools, so no run proves the sums")
 	}
-	step := regexp.MustCompile(`(?m)^      - name: go tools on every system\n(        if: .*\n)?        run: (.*)\n`).FindStringSubmatch(job[1])
 	switch {
-	case step == nil:
-		out = append(out, "test.yml's cross-tools job has no step go tools on every system")
-	case step[1] != "":
-		out = append(out, "the step go tools on every system is conditional ("+strings.TrimSpace(step[1])+"), so a run can skip it")
-	case !strings.HasSuffix(step[2], "/task cross-tools"):
-		out = append(out, "the step go tools on every system runs "+step[2]+", not task cross-tools")
-	}
-	if !strings.Contains(job[1], "needs: [decide, buildcache]") || !strings.Contains(job[1], "needs.decide.outputs.proved != 'true'") {
-		out = append(out, "the cross-tools job does not run where the test legs run: it must need decide and buildcache and skip a tree decide found proved")
-	}
-	if strings.Contains(workflowTestJob(workflow), "task cross-tools") {
-		out = append(out, "the test job runs task cross-tools too, which doubles its base shard")
+	case !strings.Contains(ciMember, "- task: cross-tools\n"):
+		out = append(out, "the Taskfile's ci-cross-tools does not call cross-tools")
+	case strings.Contains(ciMember, "ignore_error"):
+		out = append(out, "the Taskfile's ci-cross-tools ignores the error of cross-tools, so a run can pass on a wrong sum")
 	}
 	return out
-}
-
-// workflowTestJob is the text of test.yml's test job, from its line to the blank line before the next
-// line at the jobs' own indent, which is the next job's comment or its key.
-func workflowTestJob(workflow string) string {
-	m := regexp.MustCompile(`(?ms)^  test:\n(.*?)\n\n  [^ ]`).FindStringSubmatch(workflow)
-	if m == nil {
-		return ""
-	}
-	return m[1]
 }
 
 // TestEveryPlatformsGoToolSumIsProvedOnCI: a go tool's sha256 on a system no runner of a pull request is on
@@ -90,8 +70,8 @@ func workflowTestJob(workflow string) string {
 // unsound.
 func TestEveryPlatformsGoToolSumIsProvedOnCI(t *testing.T) {
 	t.Parallel()
-	taskfile, member, pins, workflow := read(t, "Taskfile.yml"), taskSection(t, "cross-tools"), read(t, "tools.yaml"), read(t, ".github/workflows/test.yml")
-	for _, p := range toolsCrossProblems(taskfile, member, pins, workflow) {
+	taskfile, member, ciMember, pins, workflow := read(t, "Taskfile.yml"), taskSection(t, "cross-tools"), taskSection(t, "ci-cross-tools"), read(t, "tools.yaml"), read(t, ".github/workflows/test.yml")
+	for _, p := range toolsCrossProblems(taskfile, member, ciMember, pins, workflow) {
 		t.Error(p)
 	}
 	for _, plant := range []struct{ name, file, old, new string }{
@@ -100,20 +80,17 @@ func TestEveryPlatformsGoToolSumIsProvedOnCI(t *testing.T) {
 		{"the build not for every system", "member", "{{join \",\" .TOOL_PLATFORMS}}", "linux/amd64"},
 		{"the files not checked or built", "member", "{{.GATE}} tools-cross", "{{.GATE}} tools-go"},
 		{"the files built into the tools in use", "member", "--bin .tools/cross ", "--bin {{.TOOLS}} "},
-		{"the step left out", "workflow", "      - name: go tools on every system\n", "      - name: go tools somewhere\n"},
-		{"the step conditional", "workflow", "      - name: go tools on every system\n", "      - name: go tools on every system\n        if: runner.os == 'Linux'\n"},
-		{"the job left out", "workflow", "  cross-tools:\n", "  cross-tools-x:\n"},
-		{"the job past decide's word", "workflow", " && needs.decide.outputs.proved != 'true' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 12", " }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 12"},
-		{"the step back in the test job", "workflow", "      # REPO-SPECIFIC STEP 2 of 2.", "      - name: go tools on every system\n        run: ./.tools/bin/task cross-tools\n      # REPO-SPECIFIC STEP 2 of 2."},
-		{"the step run and ignored", "workflow", "cross-tools\n", "cross-tools || true\n"},
+		{"the entry left out", "workflow", `{"task": "ci-cross-tools"`, `{"task": "ci-cross-tool"`},
+		{"the ci target calls another member", "ci", "- task: cross-tools\n", "- task: gate-lists\n"},
+		{"the ci target's call ignores its error", "ci", "- task: cross-tools\n", "- task: cross-tools\n        ignore_error: true\n"},
 	} {
-		args := map[string]string{"taskfile": taskfile, "member": member, "workflow": workflow}
+		args := map[string]string{"taskfile": taskfile, "member": member, "ci": ciMember, "workflow": workflow}
 		if !strings.Contains(args[plant.file], plant.old) {
 			t.Errorf("plant %q: %s holds no %q", plant.name, plant.file, plant.old)
 			continue
 		}
 		args[plant.file] = strings.Replace(args[plant.file], plant.old, plant.new, 1)
-		if len(toolsCrossProblems(args["taskfile"], args["member"], pins, args["workflow"])) == 0 {
+		if len(toolsCrossProblems(args["taskfile"], args["member"], args["ci"], pins, args["workflow"])) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
 		}
 	}

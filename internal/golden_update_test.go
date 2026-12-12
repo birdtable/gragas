@@ -237,9 +237,7 @@ type redRunWorkflow struct {
 // TestARedBranchRunsTheTestsAndKeepsNothing: a push to red/** runs test.yml, so a red branch's run is
 // the red line of the guards it breaks; the push branches are main and red/** alone. The run can keep
 // nothing past itself: the workflow's token reads contents and no job's token writes, the file names
-// no secret, and no step saves a cache (no actions/cache, and setup-go's cache is off) but in a job
-// whose condition is main's push word for word, mainPushOnly: the cache job, which writes the caches
-// a later run restores. With no write and no secret, a red run records nothing and pushes nothing,
+// no secret, and no step saves a cache (no actions/cache, and setup-go's cache is off). With no write and no secret, a red run records nothing and pushes nothing,
 // and red/** is not main. Risk: a red
 // branch whose run never starts, so a guard is called proved on no run, or a run of planted breaks
 // that writes the repository, reads a secret or leaves a cache that a run on main restores.
@@ -249,17 +247,16 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 	for _, p := range redRunProblems(text) {
 		t.Error(p)
 	}
-	const short = "          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}\n"
+	const never = "      macos: never\n"
 	const verdictStep = "      - name: every job ran and passed, on Linux\n"
 	for _, plant := range []struct{ name, old, new string }{
 		{"a push to red/** runs nothing", "branches: [main, 'red/**']", "branches: [main]"},
 		{"a push to any branch runs it", "branches: [main, 'red/**']", "branches: [main, '**']"},
 		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
 		{"a job's token writes", "    permissions:\n      actions: read\n", "    permissions:\n      actions: write\n"},
-		{"a step reads a secret", short, short + "          TOKEN: ${{ secrets.RELEASE_TOKEN }}\n"},
+		{"the shared call reads a secret", never, never + "      token: ${{ secrets.RELEASE_TOKEN }}\n"},
 		{"setup-go saves its cache", "          cache: false\n", "          cache: true\n"},
 		{"a step saves a cache", verdictStep, "      - uses: actions/cache/save@v4\n        with:\n          path: .tools\n          key: tools\n" + verdictStep},
-		{"the cache job runs on any push", "    if: " + mainPushOnly + "\n", "    if: github.event_name == 'push'\n"},
 	} {
 		planted := strings.Replace(text, plant.old, plant.new, 1)
 		if planted == text {
@@ -271,9 +268,6 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 		}
 	}
 }
-
-// mainPushOnly is the condition of a job that runs on main's push alone, so on no red run.
-const mainPushOnly = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 
 // redRunProblems is what is wrong with the text of test.yml for a run of a red/** branch.
 func redRunProblems(text string) []string {
@@ -300,9 +294,6 @@ func redRunProblems(text string) []string {
 			if level != "read" && level != "none" {
 				out = append(out, "job "+name+"'s token may "+level+" "+scope)
 			}
-		}
-		if job.If == mainPushOnly {
-			continue // a red push is not main's: the job does not run
 		}
 		for _, s := range job.Steps {
 			if strings.HasPrefix(s.Uses, "actions/cache") {

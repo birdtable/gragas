@@ -7,12 +7,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { renderInto, renderMarkdown } from "../packages/core/markup/index.ts";
 
-const hostile = import.meta.glob("./markup/hostile/*.md", {
+const hostile = import.meta.glob("./markup/testdata/hostile/*.md", {
   query: "?raw",
   import: "default",
   eager: true,
 });
-const seeds = import.meta.glob("./markup/seeds/*.md", {
+const seeds = import.meta.glob("./markup/testdata/seeds/*.md", {
   query: "?raw",
   import: "default",
   eager: true,
@@ -98,7 +98,7 @@ afterEach(() => {
 
 describe("the hostile corpus renders inert", () => {
   test("the corpus is there", () => {
-    expect(names(hostile).length).toBeGreaterThanOrEqual(40);
+    expect(names(hostile).length).toBeGreaterThanOrEqual(43);
   });
 
   test.each(names(hostile))("%s", async (name) => {
@@ -199,7 +199,7 @@ describe("what the allow list keeps", () => {
 
 describe("the seed list", () => {
   test("the seeds are there", () => {
-    expect(names(seeds).length).toBeGreaterThanOrEqual(25);
+    expect(names(seeds).length).toBeGreaterThanOrEqual(27);
   });
 
   test.each(names(seeds))("%s renders under every invariant", async (name) => {

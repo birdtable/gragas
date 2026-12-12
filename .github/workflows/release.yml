@@ -326,6 +326,7 @@ jobs:
             want+=("gragas_${v}_${s%/*}_${s#*/}.tar.gz")
           done
           # The folder is the expected files and no other, each archive its line of the checksum file.
+          # shellcheck disable=SC2012 # the names are this release's own
           have=$(cd "$DIR" && ls -1 | LC_ALL=C sort | tr '\n' ' ')
           need=$(printf '%s\n' "${want[@]}" | LC_ALL=C sort | tr '\n' ' ')
           [ "$have" = "$need" ] || fail "the release artifact holds '$have', not '$need'"
