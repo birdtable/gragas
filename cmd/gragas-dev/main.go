@@ -68,7 +68,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev ci-shard --shard name --out dir --system os --timeout duration [--short] [--race=false] [-C dir]
        gragas-dev static-members [-C dir]
        gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
-       gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
+       gragas-dev proved --repo owner/name --tree sha --workflow .github/workflows/<file>.yml --batch-branch glob
        gragas-dev pseudo-versions [-C dir]
 
   layers   render docs/layers.md, the ESLint boundary golden and the
@@ -168,11 +168,11 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   test-times  print the slowest top-level tests of go test -json files, 20 unless --top,
            and warn (::warning, never red) for each over its row of kind test in
            gate/budgets.yaml; --summary writes the same as markdown to that file
-  proved   push: say whether a drain's green run of test.yml already proved the tree on Linux,
-           read from GitHub's record of that run and never from what the run wrote, so main's
-           push runs no test leg, Windows and macOS being the nightly's; any doubt runs every leg.
-           tag: say whether a green run of test.yml on a push to main is at the tagged commit;
-           red when none is, since a tag runs no tests
+  proved   say whether a batch's run of the caller's workflow (--workflow) already proved on Linux the tree a
+           push to main carries, read from GitHub's record of that run and never from what the run wrote,
+           counted only from a branch matching --batch-branch; a push then runs no test leg, Windows
+           and macOS being the nightly's; any doubt runs every leg. A tag is never decided here: a tag's
+           proof is go-release-proof's outputs, read by the release's record job
   pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version or a prerelease
            directly, or replaces a module by one (supply.health.2); a require marked // indirect is left out;
            a file missing or not parsed is red; it reads the files alone, with no network
