@@ -1,0 +1,6 @@
+# <domain> <path> [parts=N], slowest domain first (go-lib's domains-file; birdtable/ci docs/selection.md).
+# The longest matching path wins; every package is in exactly one domain. parts=N runs a domain's tests as N jobs,
+# cut by go test -list, so it replaces the hand-cut lists of gate/test-shards.txt.
+journeys internal/journeys parts=3
+internal internal parts=2
+core ...
