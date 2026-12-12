@@ -91,26 +91,15 @@ budgets:
     unit: seconds
     limit: 60
 
-  # A CI job's row (kind: job): the job of .github/workflows/test.yml named in its scope, from the push runs to main of
-  # 4 Dec 2026, CI runs 47328249949, 47302216239 and 47285695540, the job's wall time from its own start to its end
-  # (a leg that ended red ran to its end, so its time counts). Only Linux's job is listed: test.yml runs Linux alone. The limit is the worst of the three with a margin of half
-  # again; the floor is the best. The workflow's timeout-minutes of the job is that limit rounded up to whole minutes
-  # (internal/ci_timeouts_test.go holds that a job has one). landing, static, release-tier and long-runs have no
-  # measured run, so their timeouts are set by hand.
-  - id: job-test-ubuntu
+  # A CI job's row (kind: job): a job the shared go-lib workflow runs for .github/workflows/test.yml. job-go-lib-unit is the
+  # deadline go test is given per package in a unit or race job of that workflow (internal/ci_callers_test.go holds the
+  # test-timeout input to it), in seconds. The unit jobs of run 49037469227 were read for it; race core was not, so the limit
+  # stays the value the old test workflow ran its tests under, until the race job is read and the row is lowered to it.
+  - id: job-go-lib-unit
     kind: job
-    scope: "test (ubuntu-latest)"
+    scope: "ci / unit <domain> (go-lib test-timeout)"
     unit: seconds
-    limit: 1676
-    floor: 968
-    floor_by: the three push runs above
-  - id: job-verdict
-    kind: job
-    scope: "verdict"
-    unit: seconds
-    limit: 6
-    floor: 3
-    floor_by: the three push runs above
+    limit: 1200
 
   # A test's row (kind: test): the ten slowest top-level tests of the release-tier workflow's ubuntu run of 3 Dec 2026
   # (CI run 47218798453), its id the test and package its folder below the module. The limit is the measured seconds,
@@ -319,19 +308,12 @@ budgets:
 
   # The timeout of each task the caller's extra-checks names (kind: task), in seconds, which internal/ci_callers_test.go holds
   # every entry's timeout to. Each row is the measured time of the job that ran it, times 1.5, rounded up to a whole
-  # minute, and never over ten minutes. The times are from the push run to main 48434631120 (the shards and the cross-tools
+  # minute, and never over ten minutes. The times are from the push run to main 48434631120 (the cross-tools
   # check) and the drain run 48316148887 (the members), both in the run record. A cold build without the build cache may add
   # a minute. Raise a row only on the evidence of a first run, with that run's url.
   # Every row also holds the setup each extra check does before its task, about three minutes with no cache (prepare builds
   # the task runner and the tools), so a row is the measured time, times 1.5, rounded up to a whole minute, plus three
-  # minutes, and never over ten minutes. The shards that measured least take the floor of five minutes before that.
-  - {id: ci-test-race, kind: task, unit: seconds, limit: 600}
-  - {id: ci-test-journeys, kind: task, unit: seconds, limit: 600}
-  - {id: ci-test-internal-b, kind: task, unit: seconds, limit: 540}
-  - {id: ci-test-journeys-b, kind: task, unit: seconds, limit: 480}
-  - {id: ci-test-base, kind: task, unit: seconds, limit: 480}
-  - {id: ci-test-internal-a, kind: task, unit: seconds, limit: 480}
-  - {id: ci-test-crash, kind: task, unit: seconds, limit: 480}
+  # minutes, and never over ten minutes. The members that measured least take the floor of five minutes before that.
   - {id: ci-cross-tools, kind: task, unit: seconds, limit: 600}
   # explorer-test is the sum of its two halves on the drain run, rounded up to a whole minute.
   - {id: ci-explorer-test, kind: task, unit: seconds, limit: 600}
