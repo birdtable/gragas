@@ -213,7 +213,7 @@ vars:
   GOFLAGS_GUARD: |
     guard() { [ "$2" = "$3" ] || [ "$2" = "${4:-$3}" ] || { echo "$1 is '$2', not the Taskfile's '$3': a caller's go environment would reach every member and can empty the run; unset it" >&2; exit 1; }; }
     guard GOFLAGS "${GOFLAGS:-}" -mod=readonly
-    guard GOTOOLCHAIN "${GOTOOLCHAIN:-}" go1.27.4
+    guard GOTOOLCHAIN "${GOTOOLCHAIN:-}" go1.27.5
     guard GOWORK "${GOWORK:-}" off
     guard GOPROXY "${GOPROXY:-}" "https://proxy.golang.org,direct" off
   # A test member writes no file: hatch tests holds the run's stream in memory. None may go under .tools/bin:
@@ -232,7 +232,7 @@ vars:
 env:
   GIT_OPTIONAL_LOCKS: "0"
   GOFLAGS: -mod=readonly
-  GOTOOLCHAIN: go1.27.4
+  GOTOOLCHAIN: go1.27.5
   GOWORK: "off"
   GOPROXY: '{{if eq .NO_NETWORK "1"}}off{{else}}https://proxy.golang.org,direct{{end}}'
 
