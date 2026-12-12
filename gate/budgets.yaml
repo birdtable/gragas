@@ -92,10 +92,9 @@ budgets:
     limit: 60
 
   # A CI job's row (kind: job): a job the shared go-lib workflow runs for .github/workflows/test.yml. job-go-lib-unit is the
-  # time a unit job of its test-timeout input is held to (internal/ci_callers_test.go holds that input to it), in seconds.
-  # Measured on run 49037469227 (the first of this caller): the unit jobs took 258 to 408 seconds each, worst unit core at 408;
-  # race core had not ended when this was written, so the 20m stays, the value the old test workflow ran its tests under. Lower it
-  # to the worst of unit and race, times 1.5, when the race job is read.
+  # deadline go test is given per package in a unit or race job of that workflow (internal/ci_callers_test.go holds the
+  # test-timeout input to it), in seconds. The unit jobs of run 49037469227 were read for it; race core was not, so the limit
+  # stays the value the old test workflow ran its tests under, until the race job is read and the row is lowered to it.
   - id: job-go-lib-unit
     kind: job
     scope: "ci / unit <domain> (go-lib test-timeout)"
