@@ -94,6 +94,7 @@ func TestTheDomainsFileHoldsEveryPackageOnce(t *testing.T) {
 		"a path that names nothing":  text + "core internal/nowhere\n",
 		"a path given twice":         text + "core ...\n",
 		"a line that is not a line":  text + "core\n",
+		"the catch-all line missing": strings.ReplaceAll(text, "core ...\n", ""),
 		"a package no line holds":    strings.ReplaceAll(text, "core ...", "core internal/journeys/..."),
 		"a moved journeys directory": strings.ReplaceAll(text, "internal/journeys", "internal/journeys2"),
 	} {

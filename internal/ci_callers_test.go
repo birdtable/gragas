@@ -27,6 +27,7 @@ type callerFile struct {
 	} `json:"on"`
 	Jobs map[string]struct {
 		Uses  string      `json:"uses"`
+		If    string      `json:"if"`
 		With  ciTexts     `json:"with"`
 		Needs callerNeeds `json:"needs"`
 		Steps []ciStep    `json:"steps"`
@@ -515,6 +516,9 @@ func thinCallerProblems(t *testing.T, name, doc string) []string {
 			if s.With["proof"] != "true" {
 				out = append(out, name+": the verdict of job "+job+" does not set proof: true")
 			}
+			if !strings.Contains(j.If, "always()") {
+				out = append(out, name+": the verdict of job "+job+" does not run if: always(), so a red or skipped ci skips it and the required check goes green")
+			}
 		default:
 			out = append(out, name+": job "+job+" is neither a call of birdtable/ci's go-lib.yml nor its verdict action alone")
 		}
@@ -542,7 +546,7 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 
 	pin := strings.Repeat("ab12", 10)
 	lib := "  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@" + pin + "\n    with:\n      extra-checks: '[]'\n"
-	ver := "  verdict:\n    needs: [ci]\n    steps:\n      - uses: birdtable/ci/actions/verdict@" + pin + "\n        with:\n          proof: true\n"
+	ver := "  verdict:\n    if: ${{ always() }}\n    needs: [ci]\n    steps:\n      - uses: birdtable/ci/actions/verdict@" + pin + "\n        with:\n          proof: true\n"
 	sound := "jobs:\n" + lib + ver
 	if got := thinCallerProblems(t, "sound", sound); len(got) != 0 {
 		t.Errorf("a sound thin caller is judged unsound: %v", got)
@@ -551,17 +555,55 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 		doc  string
 		want string
 	}{
-		"a floating go-lib":       {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@main\n    with:\n      extra-checks: '[]'\n" + ver, "not pinned"},
-		"a floating verdict":      {"jobs:\n" + lib + "  verdict:\n    steps:\n      - uses: birdtable/ci/actions/verdict@v1\n        with:\n          proof: true\n", "not pinned"},
-		"a run step":              {"jobs:\n" + lib + ver + "  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go test ./...\n", "has a run step"},
-		"a run beside verdict":    {"jobs:\n" + lib + ver + "      - run: echo hi\n", "has a run step"},
-		"another job's action":    {"jobs:\n" + lib + ver + "  other:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@" + pin + "\n", "neither a call"},
-		"a verdict without proof": {"jobs:\n" + lib + "  verdict:\n    steps:\n      - uses: birdtable/ci/actions/verdict@" + pin + "\n", "does not set proof: true"},
-		"a call with no checks":   {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@" + pin + "\n" + ver, "without extra-checks"},
-		"no job":                  {"name: x\n", "holds no job"},
+		"a floating go-lib":        {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@main\n    with:\n      extra-checks: '[]'\n" + ver, "not pinned"},
+		"a floating verdict":       {"jobs:\n" + lib + "  verdict:\n    steps:\n      - uses: birdtable/ci/actions/verdict@v1\n        with:\n          proof: true\n", "not pinned"},
+		"a run step":               {"jobs:\n" + lib + ver + "  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go test ./...\n", "has a run step"},
+		"a run beside verdict":     {"jobs:\n" + lib + ver + "      - run: echo hi\n", "has a run step"},
+		"another job's action":     {"jobs:\n" + lib + ver + "  other:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@" + pin + "\n", "neither a call"},
+		"a verdict not always run": {"jobs:\n" + lib + strings.Replace(ver, "    if: ${{ always() }}\n", "", 1), "does not run if: always()"},
+		"a verdict without proof":  {"jobs:\n" + lib + "  verdict:\n    steps:\n      - uses: birdtable/ci/actions/verdict@" + pin + "\n", "does not set proof: true"},
+		"a call with no checks":    {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@" + pin + "\n" + ver, "without extra-checks"},
+		"no job":                   {"name: x\n", "holds no job"},
 	} {
 		if got := strings.Join(thinCallerProblems(t, "plant", tc.doc), "\n"); !strings.Contains(got, tc.want) {
 			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
+		}
+	}
+}
+
+// goLibTimeoutProblem is what is wrong with the test-timeout a go-lib call gives, a Go duration, against the limit of the
+// budget row job-go-lib-unit, in seconds: none given, one that is no whole number of minutes, or one that is not the row.
+func goLibTimeoutProblem(given string, rowSeconds int) string {
+	m := regexp.MustCompile(`^([0-9]+)m$`).FindStringSubmatch(given)
+	if m == nil {
+		return "test-timeout " + strconv.Quote(given) + " is not a whole number of minutes such as 20m"
+	}
+	n, _ := strconv.Atoi(m[1])
+	if n*60 != rowSeconds {
+		return "test-timeout " + given + " is " + strconv.Itoa(n*60) + " seconds, and the row job-go-lib-unit of gate/budgets.yaml says " + strconv.Itoa(rowSeconds)
+	}
+	return ""
+}
+
+// TestTheGoLibTestTimeoutIsItsBudgetRow holds the test-timeout of test.yml's go-lib call, the time each unit and race job
+// of the shared workflow runs its tests under, to the row job-go-lib-unit of gate/budgets.yaml: the unit jobs were the
+// ci-test-* targets, each held to a row, and this input is where their timeouts went. Planted failure: the input
+// deleted, changed to 60m, or given as a bare number. Risk: a hung test holding a runner for an hour, or a row that no job obeys.
+func TestTheGoLibTestTimeoutIsItsBudgetRow(t *testing.T) {
+	var f callerFile
+	workflowInto(t, ".github/workflows/test.yml", &f)
+	given := f.Jobs["ci"].With["test-timeout"]
+	m := regexp.MustCompile(`(?m)^  - id: job-go-lib-unit\n    kind: job\n.*\n    unit: seconds\n    limit: ([0-9]+)$`).FindStringSubmatch(read(t, "gate/budgets.yaml"))
+	if m == nil {
+		t.Fatal("gate/budgets.yaml has no row job-go-lib-unit of kind: job, in seconds")
+	}
+	row, _ := strconv.Atoi(m[1])
+	if p := goLibTimeoutProblem(given, row); p != "" {
+		t.Error(p)
+	}
+	for name, planted := range map[string]string{"deleted": "", "changed to 60m": "60m", "a bare number": "20"} {
+		if goLibTimeoutProblem(planted, row) == "" {
+			t.Errorf("a test-timeout %s is judged sound", name)
 		}
 	}
 }

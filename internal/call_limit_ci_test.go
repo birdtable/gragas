@@ -133,6 +133,10 @@ func callLimitTaskfileProblems(taskfile string) []string {
 			out = append(out, "task "+name+" reaches a preset check without setting CALL_LIMIT: "+ciCallLimit+" on its call")
 		}
 	}
+	// generated-files hands the limit down to generated-presets, the member that makes the plugin calls: without it a ci-* target's limit stops at generated-files.
+	if lines, ok := tasks["generated-files"]; ok && !slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, `CALL_LIMIT: "{{.CALL_LIMIT}}"`) }) {
+		out = append(out, "task generated-files does not pass CALL_LIMIT down to generated-presets: a ci-* target's limit never reaches the preset check")
+	}
 	slices.Sort(out)
 	return out
 }
@@ -213,6 +217,7 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 		{"the push tier given a preset check, its re-entry passing no limit", "\n  pre-push-members:\n    internal: true\n    deps:\n", "\n  pre-push-members:\n    internal: true\n    deps:\n      - task: generated-files\n"},
 		{"release-body's forward dropped", `default ""}}` + callLimitForward, `default ""}}`},
 		{"ci-generated-files's limit dropped", "      - task: generated-files\n        vars: {CALL_LIMIT: " + ciCallLimit + "}\n", "      - task: generated-files\n"},
+		{"generated-files's forward to generated-presets dropped", `NO_NETWORK: "{{.NO_NETWORK}}", CALL_LIMIT: "{{.CALL_LIMIT}}"}`, `NO_NETWORK: "{{.NO_NETWORK}}"}`},
 	} {
 		planted := strings.Replace(taskfile, p.from, p.to, 1)
 		if planted == taskfile {
