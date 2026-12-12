@@ -198,7 +198,7 @@ func cacheNosuidProblems(err error, dir string) []string {
 
 // TestACacheFolderOnANosuidDiskIsRefusedByTheDiskOnEverySystem:
 // the refusal TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed sees
-// where trusttest.Bind can mount a nosuid disk, worded on every system from
+// on Linux, where trusttest.BindRun mounts a nosuid disk, worded on every system from
 // the walk's refusal of such a disk (host/trust's words for an error that
 // wraps trust.ErrMount, TestTheWalksNosuidRefusalNamesTheMountAndItsFix):
 // it names the cache folder and the mount, gives MountFix, and matches
