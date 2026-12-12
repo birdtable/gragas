@@ -72,7 +72,7 @@ func domainsPathHolds(path string, packages []string) bool {
 func TestTheDomainsFileHoldsEveryPackageOnce(t *testing.T) {
 	t.Parallel()
 	root := ".."
-	cmd := exec.CommandContext(t.Context(), "go", "list", "-f", "{{.ImportPath}}", "./...") //nolint:gosec // go list of this module, read only
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-f", "{{.ImportPath}}", "./...")
 	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {
