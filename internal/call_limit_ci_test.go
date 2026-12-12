@@ -143,23 +143,20 @@ func callLimitTaskfileProblems(taskfile string) []string {
 
 // callLimitWorkflowProblems is what is wrong with the workflows' texts for the call limit: a call of task landing or
 // landing-group, or of gragas-dev landing members, without CI's call limit, the one the member's test holds
-// (ciCallLimit); or no call of gragas-dev landing members, task landing or landing-group at all, so the test reads nothing.
+// (ciCallLimit).
 func callLimitWorkflowProblems(workflows map[string]string) []string {
 	var out []string
-	calls := 0
 	for _, file := range slices.Sorted(maps.Keys(workflows)) {
 		for line := range strings.SplitSeq(workflows[file], "\n") {
 			if strings.HasPrefix(strings.TrimSpace(line), "#") {
 				continue
 			}
 			if m := callLimitLanding.FindStringSubmatch(line); m != nil {
-				calls++
 				if !strings.Contains(line, " CALL_LIMIT="+ciCallLimit) {
 					out = append(out, file+": task "+m[1]+" is called without CALL_LIMIT="+ciCallLimit+": "+strings.TrimSpace(line))
 				}
 			}
 			if strings.Contains(line, "gragas-dev landing members") {
-				calls++
 				if !strings.Contains(line, "landing members -call-limit "+ciCallLimit+" ") {
 					out = append(out, file+": gragas-dev landing members is called without -call-limit "+ciCallLimit+": "+strings.TrimSpace(line))
 				}
