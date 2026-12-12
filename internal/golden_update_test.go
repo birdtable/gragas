@@ -225,6 +225,8 @@ type redRunWorkflow struct {
 	Permissions map[string]string `json:"permissions"`
 	Jobs        map[string]struct {
 		If          string            `json:"if"`
+		Uses        string            `json:"uses"`
+		With        map[string]any    `json:"with"`
 		Permissions map[string]string `json:"permissions"`
 		Steps       []struct {
 			Name string         `json:"name"`
@@ -248,15 +250,15 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 		t.Error(p)
 	}
 	const never = "      macos: never\n"
-	const verdictStep = "      - name: every job ran and passed, on Linux\n"
+	const verdictStep = "    steps:\n      - uses: birdtable/ci/actions/verdict@"
 	for _, plant := range []struct{ name, old, new string }{
 		{"a push to red/** runs nothing", "branches: [main, 'red/**']", "branches: [main]"},
 		{"a push to any branch runs it", "branches: [main, 'red/**']", "branches: [main, '**']"},
 		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
-		{"a job's token writes", "    permissions:\n      actions: read\n", "    permissions:\n      actions: write\n"},
+		{"a job's token writes", "    permissions:\n      contents: read\n", "    permissions:\n      contents: write\n"},
 		{"the shared call reads a secret", never, never + "      token: ${{ secrets.RELEASE_TOKEN }}\n"},
-		{"setup-go saves its cache", "          cache: false\n", "          cache: true\n"},
-		{"a step saves a cache", verdictStep, "      - uses: actions/cache/save@v4\n        with:\n          path: .tools\n          key: tools\n" + verdictStep},
+		{"the shared call saves its cache", "      cache: off\n", "      cache: on\n"},
+		{"a step saves a cache", verdictStep, "    steps:\n      - uses: actions/cache/save@v4\n        with:\n          path: .tools\n          key: tools\n      - uses: birdtable/ci/actions/verdict@"},
 	} {
 		planted := strings.Replace(text, plant.old, plant.new, 1)
 		if planted == text {
@@ -290,6 +292,9 @@ func redRunProblems(text string) []string {
 		out = append(out, "it names a secret")
 	}
 	for name, job := range w.Jobs {
+		if cache := fmt.Sprint(job.With["cache"]); job.Uses != "" && cache != "off" && cache != "false" {
+			out = append(out, "job "+name+"'s call of "+job.Uses+" does not set cache: off, so a red run may save a cache")
+		}
 		for scope, level := range job.Permissions {
 			if level != "read" && level != "none" {
 				out = append(out, "job "+name+"'s token may "+level+" "+scope)

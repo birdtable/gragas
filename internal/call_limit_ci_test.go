@@ -18,7 +18,7 @@ const callLimitClause = "{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT
 // command line reaches a child only when the line passes it on.
 const callLimitForward = " CALL_LIMIT={{shellQuote .CALL_LIMIT}}"
 
-// ciCallLimit is the call limit CI's landing calls set: the one the generated-presets member test holds its own run
+// ciCallLimit is the call limit CI's runs set, on a ci-* target of the Taskfile or on a call of gragas-dev landing members: the one the generated-presets member test holds its own run
 // to, internal/repo/tools's memberCallLimit, which TestEveryRealPresetCheckCarriesTheCallLimit holds equal to it.
 const ciCallLimit = "4m0s"
 
@@ -46,7 +46,7 @@ var (
 	callLimitTaskKey = regexp.MustCompile(`^  ([a-z][a-z-]*):$`)
 	callLimitCall    = regexp.MustCompile(`(?:task: |\{\{\.TASK_EXE\}\} )([a-z][a-z-]*)`)
 	callLimitDeps    = regexp.MustCompile(`deps: \[([^\]]*)\]`)
-	// callLimitLanding is a workflow's call of task landing or task landing-group.
+	// callLimitLanding is a workflow's call of task landing or landing-group (none now: test.yml's checks are birdtable/ci's go-lib call and its extra-checks).
 	callLimitLanding = regexp.MustCompile(`\.tools/bin/task(?:\.exe)?\s(?:.*\s)?(landing|landing-group)(?:\s|$)`)
 )
 
@@ -127,34 +127,43 @@ func callLimitTaskfileProblems(taskfile string) []string {
 			}
 		}
 	}
+	// A ci-* target is what CI runs of the Taskfile (test.yml's extra-checks): one that reaches a preset check sets the call limit CI holds.
+	for _, name := range slices.Sorted(maps.Keys(tasks)) {
+		if strings.HasPrefix(name, "ci-") && reach(name, map[string]bool{}) && !slices.ContainsFunc(tasks[name], func(l string) bool { return strings.Contains(l, "CALL_LIMIT: "+ciCallLimit) }) {
+			out = append(out, "task "+name+" reaches a preset check without setting CALL_LIMIT: "+ciCallLimit+" on its call")
+		}
+	}
 	slices.Sort(out)
 	return out
 }
 
 // callLimitWorkflowProblems is what is wrong with the workflows' texts for the call limit: a call of task landing or
 // landing-group, or of gragas-dev landing members, without CI's call limit, the one the member's test holds
-// (ciCallLimit); or no call of task landing or landing-group at all, so the test reads nothing.
+// (ciCallLimit); or no call of gragas-dev landing members, task landing or landing-group at all, so the test reads nothing.
 func callLimitWorkflowProblems(workflows map[string]string) []string {
 	var out []string
-	landings := 0
+	calls := 0
 	for _, file := range slices.Sorted(maps.Keys(workflows)) {
 		for line := range strings.SplitSeq(workflows[file], "\n") {
 			if strings.HasPrefix(strings.TrimSpace(line), "#") {
 				continue
 			}
 			if m := callLimitLanding.FindStringSubmatch(line); m != nil {
-				landings++
+				calls++
 				if !strings.Contains(line, " CALL_LIMIT="+ciCallLimit) {
 					out = append(out, file+": task "+m[1]+" is called without CALL_LIMIT="+ciCallLimit+": "+strings.TrimSpace(line))
 				}
 			}
-			if strings.Contains(line, "gragas-dev landing members") && !strings.Contains(line, "landing members -call-limit "+ciCallLimit+" ") {
-				out = append(out, file+": gragas-dev landing members is called without -call-limit "+ciCallLimit+": "+strings.TrimSpace(line))
+			if strings.Contains(line, "gragas-dev landing members") {
+				calls++
+				if !strings.Contains(line, "landing members -call-limit "+ciCallLimit+" ") {
+					out = append(out, file+": gragas-dev landing members is called without -call-limit "+ciCallLimit+": "+strings.TrimSpace(line))
+				}
 			}
 		}
 	}
-	if landings == 0 {
-		out = append(out, "no workflow calls task landing or landing-group: the test reads nothing")
+	if calls == 0 {
+		out = append(out, "no workflow calls gragas-dev landing members, task landing or landing-group: the test reads nothing")
 	}
 	return out
 }
@@ -203,6 +212,7 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 		{"full-run's forward dropped", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}" + callLimitForward + "'\n        timeout: 56m", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'\n        timeout: 56m"},
 		{"the push tier given a preset check, its re-entry passing no limit", "\n  pre-push-members:\n    internal: true\n    deps:\n", "\n  pre-push-members:\n    internal: true\n    deps:\n      - task: generated-files\n"},
 		{"release-body's forward dropped", `default ""}}` + callLimitForward, `default ""}}`},
+		{"ci-generated-files's limit dropped", "      - task: generated-files\n        vars: {CALL_LIMIT: " + ciCallLimit + "}\n", "      - task: generated-files\n"},
 	} {
 		planted := strings.Replace(taskfile, p.from, p.to, 1)
 		if planted == taskfile {
@@ -218,23 +228,21 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 		t.Errorf("with no preset check built through gragas-dev, the test does not say it reads nothing: %q", got)
 	}
 
-	test := workflows["test.yml"]
+	long := workflows["long-runs.yml"]
 	for _, p := range []struct{ name, from, to string }{
-		{"task landing-group's limit dropped", ` CALL_LIMIT=` + ciCallLimit, ""},
-		{"task landing-group at another limit", ` CALL_LIMIT=` + ciCallLimit, " CALL_LIMIT=1m0s"},
-		{"a task landing call without it", "      - name: task landing-group, the group's members\n", "      - name: a whole landing\n        run: ./.tools/bin/task landing LANDING_BASE=main\n      - name: task landing-group, the group's members\n"},
-		{"the static job's limit dropped", "landing members -call-limit " + ciCallLimit + " ", "landing members "},
+		{"the explorer step's limit dropped", "landing members -call-limit " + ciCallLimit + " ", "landing members "},
+		{"the explorer step at another limit", "landing members -call-limit " + ciCallLimit + " ", "landing members -call-limit 1m0s "},
 	} {
-		planted := strings.Replace(test, p.from, p.to, 1)
-		if planted == test {
-			t.Errorf("plant %q changes nothing: its text is gone from test.yml", p.name)
+		planted := strings.Replace(long, p.from, p.to, 1)
+		if planted == long {
+			t.Errorf("plant %q changes nothing: its text is gone from long-runs.yml", p.name)
 			continue
 		}
-		if len(callLimitWorkflowProblems(map[string]string{"test.yml": planted})) == 0 {
+		if len(callLimitWorkflowProblems(map[string]string{"long-runs.yml": planted})) == 0 {
 			t.Errorf("with %s, the workflows are not red", p.name)
 		}
 	}
-	if got := callLimitWorkflowProblems(map[string]string{"test.yml": strings.ReplaceAll(test, ".tools/bin/task", ".tools/bin/other")}); !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "reads nothing") }) {
-		t.Errorf("with no call of task landing or landing-group, the test does not say it reads nothing: %q", got)
+	if got := callLimitWorkflowProblems(map[string]string{"long-runs.yml": strings.ReplaceAll(long, "landing members", "landing other")}); !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "reads nothing") }) {
+		t.Errorf("with no call of gragas-dev landing members, task landing or landing-group, the test does not say it reads nothing: %q", got)
 	}
 }

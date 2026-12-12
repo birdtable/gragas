@@ -184,6 +184,12 @@ type extraCheck struct {
 // change to any of them would go green on a change that moves what it reads.
 const pathGated = "ci-cross-tools"
 
+// mayCarryPaths says whether a target's entry may carry paths: the path-gated one, whose paths are held to what it reads, and
+// the explorer's targets, which run only when a change touches the explorer or what builds it.
+func mayCarryPaths(task string) bool {
+	return task == pathGated || strings.HasPrefix(task, "ci-explorer-")
+}
+
 func gatedInputs() []string {
 	return []string{"tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"}
 }
@@ -287,8 +293,8 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 			if len(narrow) == 1 && narrow[0] == "**" {
 				narrow = nil // every file: the same as no paths
 			}
-			if e.Task != pathGated && len(narrow) > 0 {
-				out = append(out, name+": job "+job+": the entry of "+e.Task+" has paths, which only "+pathGated+" may carry")
+			if !mayCarryPaths(e.Task) && len(narrow) > 0 {
+				out = append(out, name+": job "+job+": the entry of "+e.Task+" has paths, which only "+pathGated+" and the explorer targets may carry")
 			}
 			if e.Task == pathGated && len(narrow) > 0 {
 				for _, want := range gatedInputs() {
@@ -389,7 +395,7 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 	var someTarget string
 	// A target whose budget is under the ten minutes a timeout may be, so that ten is over it.
 	for _, target := range slices.Sorted(maps.Keys(targets)) {
-		if strings.HasPrefix(target, "ci-") && budgets[target] > 0 && budgets[target] < 600 {
+		if strings.HasPrefix(target, "ci-") && budgets[target] > 0 && budgets[target] < 600 && !mayCarryPaths(target) {
 			someTarget = target
 			break
 		}
@@ -412,8 +418,8 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		"a timeout over ten minutes":             {all(someTarget, `{"task": "`+someTarget+`", "timeout": 11}`), "outside 1 to 10"},
 		"paths missing tools.yaml":               {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"]}`), "miss tools.yaml"},
 		"paths missing the gate program":         {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "internal/**"]}`), "miss cmd/gragas-dev/**"},
-		"paths on another target":                {all(someTarget, `{"task": "`+someTarget+`", "paths": ["tools/**"]}`), "which only " + pathGated + " may carry"},
-		"a narrow list on another target of two": {all(someTarget, `{"task": "`+someTarget+`", "paths": ["**", "tools/**"]}`), "which only " + pathGated + " may carry"},
+		"paths on another target":                {all(someTarget, `{"task": "`+someTarget+`", "paths": ["tools/**"]}`), "which only " + pathGated + " and the explorer targets may carry"},
+		"a narrow list on another target of two": {all(someTarget, `{"task": "`+someTarget+`", "paths": ["**", "tools/**"]}`), "which only " + pathGated + " and the explorer targets may carry"},
 		"a go-lib call with no extra-checks":     {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
 	} {
 		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets)
@@ -439,10 +445,10 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		t.Errorf("a timeout within its budget is judged over: %v", got)
 	}
 
-	// The real caller. A workflow with no go-lib call has nothing to hold yet, and says so once.
+	// The real caller.
 	got, calls := extraChecksProblems(t, ".github/workflows/test.yml", read(t, ".github/workflows/test.yml"), targets, budgets)
-	if calls == 0 {
-		t.Log("test.yml has no go-lib call yet, so its extra-checks are not held to the Taskfile; this binds as soon as the call exists")
+	if calls != 1 {
+		t.Errorf("test.yml holds %d go-lib calls, want the one", calls)
 	}
 	for _, p := range got {
 		t.Error(p)
@@ -469,5 +475,93 @@ func TestThePathsOfTheCrossToolsCheckAreWhatItsCommandsAreBuiltFrom(t *testing.T
 	nowhere := append(slices.Clone(gatedInputs()), "internal/nowhere/**")
 	if got := gatedProblems(t, nowhere); !strings.Contains(strings.Join(got, "\n"), "holds no package") {
 		t.Errorf("paths naming a package that does not exist are judged sound: %v", got)
+	}
+}
+
+// thinCallerProblems is what is wrong with the shape of the thin caller workflow doc called name: a job that is neither
+// a call of birdtable/ci's go-lib.yml nor a verdict, a call or action not pinned to a full commit, a job with a run
+// step of its own, a go-lib call that gives no extra-checks, and a verdict that does not ask for proof: true.
+func thinCallerProblems(t *testing.T, name, doc string) []string {
+	t.Helper()
+	const goLib, verdict = "birdtable/ci/.github/workflows/go-lib.yml@", "birdtable/ci/actions/verdict@"
+	var f callerFile
+	ciDocInto(t, doc, &f)
+	var out []string
+	if len(f.Jobs) == 0 {
+		return []string{name + " holds no job"}
+	}
+	for job, j := range f.Jobs {
+		for _, s := range j.Steps {
+			if s.Run != "" {
+				out = append(out, name+": job "+job+" has a run step, and a job here has none of its own")
+			}
+		}
+		switch {
+		case strings.HasPrefix(j.Uses, goLib):
+			if !fortyHex.MatchString(j.Uses) {
+				out = append(out, name+": job "+job+" calls "+j.Uses+", which is not pinned to a 40-hex commit")
+			}
+			if len(j.Steps) > 0 {
+				out = append(out, name+": job "+job+" calls go-lib and has steps of its own")
+			}
+			if _, ok := j.With["extra-checks"]; !ok {
+				out = append(out, name+": job "+job+" calls go-lib without extra-checks")
+			}
+		case j.Uses == "" && len(j.Steps) == 1 && strings.HasPrefix(j.Steps[0].Uses, verdict):
+			s := j.Steps[0]
+			if !fortyHex.MatchString(s.Uses) {
+				out = append(out, name+": job "+job+" uses "+s.Uses+", which is not pinned to a 40-hex commit")
+			}
+			if s.With["proof"] != "true" {
+				out = append(out, name+": the verdict of job "+job+" does not set proof: true")
+			}
+		default:
+			out = append(out, name+": job "+job+" is neither a call of birdtable/ci's go-lib.yml nor its verdict action alone")
+		}
+	}
+	return out
+}
+
+// TestTestYmlIsTheThinGoLibCaller holds test.yml to its shape: every job is the go-lib call or the verdict action,
+// each pinned by full commit, none with a run step, and the verdict asks for proof. The plants are each fault. Risk: a
+// step of its own growing back in the caller, so a check runs that birdtable/ci does not own or judge, or a floating
+// pin changing what runs under the one required check, or a verdict that lets a tree go unproved.
+func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
+	const path = ".github/workflows/test.yml"
+	if got := thinCallerProblems(t, path, read(t, path)); len(got) != 0 {
+		t.Error(strings.Join(got, "\n"))
+	}
+	var f callerFile
+	workflowInto(t, path, &f)
+	if _, ok := f.Jobs["ci"]; !ok {
+		t.Errorf("%s has no ci job, the go-lib call", path)
+	}
+	if _, ok := f.Jobs["verdict"]; !ok {
+		t.Errorf("%s has no verdict job", path)
+	}
+
+	pin := strings.Repeat("ab12", 10)
+	lib := "  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@" + pin + "\n    with:\n      extra-checks: '[]'\n"
+	ver := "  verdict:\n    needs: [ci]\n    steps:\n      - uses: birdtable/ci/actions/verdict@" + pin + "\n        with:\n          proof: true\n"
+	sound := "jobs:\n" + lib + ver
+	if got := thinCallerProblems(t, "sound", sound); len(got) != 0 {
+		t.Errorf("a sound thin caller is judged unsound: %v", got)
+	}
+	for name, tc := range map[string]struct {
+		doc  string
+		want string
+	}{
+		"a floating go-lib":       {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@main\n    with:\n      extra-checks: '[]'\n" + ver, "not pinned"},
+		"a floating verdict":      {"jobs:\n" + lib + "  verdict:\n    steps:\n      - uses: birdtable/ci/actions/verdict@v1\n        with:\n          proof: true\n", "not pinned"},
+		"a run step":              {"jobs:\n" + lib + ver + "  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go test ./...\n", "has a run step"},
+		"a run beside verdict":    {"jobs:\n" + lib + ver + "      - run: echo hi\n", "has a run step"},
+		"another job's action":    {"jobs:\n" + lib + ver + "  other:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@" + pin + "\n", "neither a call"},
+		"a verdict without proof": {"jobs:\n" + lib + "  verdict:\n    steps:\n      - uses: birdtable/ci/actions/verdict@" + pin + "\n", "does not set proof: true"},
+		"a call with no checks":   {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@" + pin + "\n" + ver, "without extra-checks"},
+		"no job":                  {"name: x\n", "holds no job"},
+	} {
+		if got := strings.Join(thinCallerProblems(t, "plant", tc.doc), "\n"); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
+		}
 	}
 }

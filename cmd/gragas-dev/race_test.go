@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -73,5 +75,71 @@ func TestRacePackagesOverTheTreeNamesEveryPatternAndKeepsMost(t *testing.T) {
 	}
 	if !slices.Contains(keep, module+"/internal/host/sandbox") {
 		t.Errorf("internal/host/sandbox, which starts goroutines of its own, is not in the race list:\n%s", out.String())
+	}
+}
+
+// raceFileProblem is what is wrong when the lines of gate/race.txt (comment lines and blanks left out) are not the
+// packages the race-packages command prints, with the module prefix taken off, in the same order.
+func raceFileProblem(file string, printed []string) string {
+	var want, got []string
+	for _, p := range printed {
+		want = append(want, strings.TrimPrefix(p, module+"/"))
+	}
+	for line := range strings.SplitSeq(file, "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			got = append(got, line)
+		}
+	}
+	if slices.Equal(got, want) {
+		return ""
+	}
+	for i := range max(len(got), len(want)) {
+		g, w := "(end)", "(end)"
+		if i < len(got) {
+			g = got[i]
+		}
+		if i < len(want) {
+			w = want[i]
+		}
+		if g != w {
+			return "gate/race.txt has " + g + " where gragas-dev race-packages has " + w + ", at entry " + strconv.Itoa(i+1)
+		}
+	}
+	return "gate/race.txt differs from gragas-dev race-packages"
+}
+
+// TestTheRaceFileIsWhatRacePackagesPrints holds gate/race.txt, the list the shared race job reads, equal to what
+// gragas-dev race-packages prints over this tree: a package in one and not the other would run under -race in one
+// place only. Planted failure: one line changed, or one dropped. Risk: a race job that skips a package, or races
+// one the command leaves out.
+func TestTheRaceFileIsWhatRacePackagesPrints(t *testing.T) {
+	t.Parallel()
+	var out, errs bytes.Buffer
+	if code := runRacePackages(t.Context(), configtest.Inherited(), []string{"-C", filepath.Join("..", "..")}, &out, &errs); code != exitDone {
+		t.Fatalf("race-packages over the tree: exit %d\n%s", code, errs.String())
+	}
+	printed := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	file, err := os.ReadFile(filepath.Join("..", "..", "gate", "race.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := raceFileProblem(string(file), printed); p != "" {
+		t.Error(p)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(file), "\n"), "\n")
+	first := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) != "" && !strings.HasPrefix(l, "#") })
+	if first < 0 {
+		t.Fatal("gate/race.txt holds no package")
+	}
+	changed := slices.Clone(lines)
+	changed[first] += "x"
+	dropped := slices.Delete(slices.Clone(lines), first, first+1)
+	for name, planted := range map[string][]string{"one line differs": changed, "one line dropped": dropped} {
+		if raceFileProblem(strings.Join(planted, "\n")+"\n", printed) == "" {
+			t.Errorf("%s: gate/race.txt is judged equal to the command's list", name)
+		}
+	}
+	if p := raceFileProblem("# a comment\n\n"+string(file)+"\n# another\n", printed); p != "" {
+		t.Errorf("comment lines and blanks are not ignored: %s", p)
 	}
 }
