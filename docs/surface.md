@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f03d63ca290c7265073264d685c369fff4399297b8cec342156490924ef57baf`
+Listing digest: `sha256:cd59817b552f8463bc0b31decf069a268f0f8fb661bc705e9d68625f85ea7b24`
 
-Listing sum: `080c69b3cc0071b2691addf3915df7031d0eed8bfab8290975efaf021f369f3a`
+Listing sum: `64ebd8af301ae1af00b8f2ae566eee28f0d0677feb43184a8a1907558f075020`
 
 ## internal/port
 
@@ -843,7 +843,7 @@ Listing sum: `080c69b3cc0071b2691addf3915df7031d0eed8bfab8290975efaf021f369f3a`
 - `SupersedeDecision` (type) **experimental**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
 - `Table` (type) **experimental**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
 - `Tag` (type) **experimental**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
-- `TagInfo` (type) **experimental**: `struct{Commit string; Message string; Annotated bool}` - TagInfo is what a fetched release's tag says: the commit it names and, for an annotated tag, its message.
+- `TagInfo` (type) **experimental**: `struct{Commit string; Message string; Annotated bool; Folder bool}` - TagInfo is what a fetched release's tag says: the commit it names and, for an annotated tag, its message.
 - `Target` (type) **experimental**: `struct{Path string; Before Digest; Data []byte; Append bool; Delete bool}` - A Target is one file a plan writes, as format.Render makes it.
 - `TargetAPISpec` (const) **experimental**: `TargetType = "api-spec"` - The twelve target types.
 - `TargetCommit` (const) **experimental**: `TargetType = "commit"` - The twelve target types.
@@ -1904,3 +1904,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ec12b63090991d30e1aa737fa31396fc273284d0a0c5f3de342799284a36ed1c` the release folder: release plans read the previous release from its folder and state the folder's fingerprint, the release command writes it, and the digest list writer goes; coreapi gains OwnerInputs, OwnerFile, OwnerFolder, ReleaseInput, WriteRelease and the folder's file names, ReleaseAsk gains Previous and Inputs and loses Named, ReleasePlan gains Inputs, Files and Fingerprint and loses Tag and Digest, BundleAsk gains Shipped, release.Derived gains Maps, contract gains ReadChangelog and EncodeHealth, model gains ReleaseRequest, and kit.Session gains Release; experimental
 - step `ca1d95daca37f2bdb29f255c2fbc220271ad5cf743f43781ce455dddf7808af0` model.ContractVersion is 2.0: the bundle and the report carry format at the top level, versions loses format, and the engine reads its own major only; experimental
 - step `895005e850413d99c262de80cce0be0c4c6a89d66dfc1b63f23173e79d3c9c6b` release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental.
+- step `5cdf6efb641a6ffc979e14bac510f725d3c179f3f08aef41142958536fd0b0e6` the versions folder source: model.TagInfo gains Folder, true for a release fetched from a folder that holds no git dir, which states no commit and no fingerprint; experimental
