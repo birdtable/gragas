@@ -262,7 +262,7 @@ func readList(tree port.Tree, book model.Root) ([]byte, error) {
 	case e.Size > MaxList:
 		return nil, refuse(ListMalformed, "%s holds %d bytes, over the %d a digest list may", ListPath, e.Size, MaxList)
 	}
-	data, err := tree.ReadSoleWithin(book, ListPath, MaxList)
+	data, err := tree.ReadWithin(book, ListPath, MaxList, port.SoleName)
 	if err != nil {
 		return nil, readFault(ListPath, err, ListMissing)
 	}
@@ -349,7 +349,7 @@ func holds(tree port.Tree, book model.Root, l List) error {
 		if there[f.Path].Size > MaxFile {
 			return refuse(FileNotPlain, "the release's %s holds %d bytes, over the %d a release file may, and is not read", f.Path, there[f.Path].Size, MaxFile)
 		}
-		data, err := tree.ReadSoleWithin(book, f.Path, MaxFile)
+		data, err := tree.ReadWithin(book, f.Path, MaxFile, port.SoleName)
 		if err != nil {
 			return readFault(f.Path, err, FileMissing)
 		}

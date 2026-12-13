@@ -18,7 +18,7 @@ import (
 // held to the list, so a write through the other name cannot change what
 // was checked. Fetch seeds its own copy, so the plants are made in a copy
 // seeded by hand where the Remote would put one. Planted failure: Read in
-// place of ReadSoleWithin in holds, or a link followed.
+// place of ReadWithin of SoleName in holds, or a link followed.
 func TestAFileWithASecondNameOrBehindALinkIsRefused(t *testing.T) {
 	t.Parallel()
 	const cache = "/cache/releases"

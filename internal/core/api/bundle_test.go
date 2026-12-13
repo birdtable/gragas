@@ -155,8 +155,8 @@ type swapped struct {
 	reads atomic.Int32
 }
 
-func (s *swapped) ReadSoleWithin(root model.Root, p string, limit int64) ([]byte, error) {
-	data, err := s.Tree.ReadSoleWithin(root, p, limit)
+func (s *swapped) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
+	data, err := s.Tree.ReadWithin(root, p, limit, names)
 	if p == coreapi.BundlePath && s.reads.Add(1) > 1 && err == nil {
 		data = append(data, '\n')
 	}
