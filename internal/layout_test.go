@@ -463,7 +463,7 @@ func TestTheStoreMembersAreExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 	fires(t, got, "CGO_ENABLED=1 go build ./cmd/gragas: a build with cgo on")
 	// a plant: a member right after a waived one, whose head has a comment, or a name of _ . : or capitals, is no waived member
 	for _, head := range []string{"  next: # note", "  next_x:", "  Next.x:", "  \"next:y\":", "  next:y:"} {
-		for _, store := range []string{"vuln-store", "licences-store"} {
+		for _, store := range []string{"vuln-store", "licences-store", "lint-store"} {
 			at := strings.Index(files["Taskfile.yml"], "\n  "+store+":\n")
 			end := at + strings.Index(files["Taskfile.yml"][at+1:], "\n\n")
 			planted := files["Taskfile.yml"][:end+1] + "\n" + head + "\n    cmds:\n      - cmd: CGO_ENABLED=1 go build ./cmd/gragas\n" + files["Taskfile.yml"][end+1:]
