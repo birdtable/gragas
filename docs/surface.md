@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:73bf4338f75577b7254a1ce447cd2e7ac2cb7f3dee4206d3adbffee94198a7c4`
+Listing digest: `sha256:67533584593a4ec9251fcfe102dd8d02889b6a8b014cd042ba03736b1083f6ac`
 
-Listing sum: `950d2d81aab4916859dc9ab145a3eba1959aa685c8a772400c882a94fdf20f85`
+Listing sum: `bf6bc0d650c37e268382924f5535a5d5929aff2d102374d496bbaa0a3ff605aa`
 
 ## internal/port
 
-173 exported names.
+171 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -114,8 +114,6 @@ Listing sum: `950d2d81aab4916859dc9ab145a3eba1959aa685c8a772400c882a94fdf20f85`
 - `Medium.Versions` (method) **experimental**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
 - `Medium.Withdrawn` (method) **experimental**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
 - `Names` (type) **experimental**: `uint8` - Names says by which names Tree.ReadWithin reads a file.
-- `Names.Known` (method) **experimental**: `func() bool` - Known is whether n is SoleName or AnyName.
-- `Names.String` (method) **experimental**: `func() string` - String is the names as the port's methods are written, for a message.
 - `Owned` (type) **experimental**: `interface{}` - Owned reads the one kind of file that lies outside every root: a file the settings name by an absolute path, read whole, only when this account or root owns it and no one else can write it.
 - `Owned.ReadOwned` (method) **experimental**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it, and no folder on the way to it is one another account can change.
 - `Plugin` (type) **experimental**: `interface{}` - Plugin is one opened plugin.
@@ -1927,3 +1925,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350` port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental.
 - step `42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f` Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental.
 - step `1e76c50eee63a6de6b3f58e74099a6ba2dd36ed48894a08de71a57a840fcd4a1` one bounded read: port.Tree's ReadSoleWithin becomes ReadWithin(root, path, max, names), and port gains Names (SoleName, AnyName) with String and Known. Of SoleName it refuses a file of more than one name, as ReadSoleWithin did; of AnyName it reads one by any name, so plugin locate reads a package manager's hard-linked manifest within its bound, never Stat then a whole Read; a names that is neither is refused with no bytes. Tree keeps ten methods.
+- step `2a5e9354a60eecbe29a5f79e0f91ba33fd0058a7477c02948a337f754203f625` port.Names loses String and Known: the port package holds no function or method (arch.ports.10), so each adapter compares a names to SoleName and AnyName itself. Experimental.

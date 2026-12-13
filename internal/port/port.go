@@ -242,7 +242,8 @@ type Tree interface {
 }
 
 // Names says by which names Tree.ReadWithin reads a file. The zero value is
-// SoleName, the stricter.
+// SoleName, the stricter. A value that is neither is refused by every adapter,
+// which compares it to the two itself: the port holds no method.
 type Names uint8
 
 const (
@@ -251,29 +252,6 @@ const (
 	// AnyName reads a file by any of its names.
 	AnyName
 )
-
-// String is the names as the port's methods are written, for a message.
-func (n Names) String() string {
-	switch n {
-	case SoleName:
-		return "SoleName"
-	case AnyName:
-		return "AnyName"
-	}
-	// The port imports no fmt or strconv (pure-port), so the at most three
-	// digits of a uint8 are written here.
-	digits := []byte{}
-	for v := uint8(n); ; v /= 10 {
-		digits = append([]byte{'0' + v%10}, digits...)
-		if v < 10 {
-			break
-		}
-	}
-	return "Names(" + string(digits) + ")"
-}
-
-// Known is whether n is SoleName or AnyName.
-func (n Names) Known() bool { return n == SoleName || n == AnyName }
 
 // Owned reads the one kind of file that lies outside every root: a file the
 // settings name by an absolute path, read whole, only when this account or

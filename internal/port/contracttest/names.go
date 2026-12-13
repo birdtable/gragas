@@ -2,6 +2,7 @@ package contracttest
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"math"
 	"testing"
@@ -62,15 +63,15 @@ func Names(t *testing.T, build NamesMaker) {
 	}
 	for _, n := range []port.Names{port.SoleName, port.AnyName} {
 		cases = append(cases,
-			namesCase{"the control: a file with one name reads by ReadWithin of " + n.String() + " as by Read", func(t *testing.T, tr port.Tree, root model.Root) {
+			namesCase{"the control: a file with one name reads by ReadWithin of " + namesWord(n) + " as by Read", func(t *testing.T, tr port.Tree, root model.Root) {
 				t.Helper()
 				soleNameRead(t, tr, root, n)
 			}},
-			namesCase{"ReadWithin of " + n.String() + " reads a file of max bytes and refuses one of max+1 with ErrOverBound and no bytes", func(t *testing.T, tr port.Tree, root model.Root) {
+			namesCase{"ReadWithin of " + namesWord(n) + " reads a file of max bytes and refuses one of max+1 with ErrOverBound and no bytes", func(t *testing.T, tr port.Tree, root model.Root) {
 				t.Helper()
 				withinBound(t, tr, root, n)
 			}},
-			namesCase{"ReadWithin of " + n.String() + " answers a missing file, a folder and a path that leaves the root as Read answers them", func(t *testing.T, tr port.Tree, root model.Root) {
+			namesCase{"ReadWithin of " + namesWord(n) + " answers a missing file, a folder and a path that leaves the root as Read answers them", func(t *testing.T, tr port.Tree, root model.Root) {
 				t.Helper()
 				asRead(t, tr, root, n)
 			}},
@@ -126,7 +127,7 @@ func unknownNames(t *testing.T, tr port.Tree, root model.Root) {
 	t.Helper()
 	for _, n := range []port.Names{port.AnyName + 1, 255} {
 		if data, err := tr.ReadWithin(root, "rules/b.yaml", ample, n); err == nil || data != nil {
-			t.Errorf("ReadWithin(rules/b.yaml, %s) = %q, %v, want no bytes and an error", n, data, err)
+			t.Errorf("ReadWithin(rules/b.yaml, %s) = %q, %v, want no bytes and an error", namesWord(n), data, err)
 		}
 	}
 }
@@ -135,7 +136,7 @@ func unknownNames(t *testing.T, tr port.Tree, root model.Root) {
 func soleNameRead(t *testing.T, tr port.Tree, root model.Root, names port.Names) {
 	t.Helper()
 	if data, err := tr.ReadWithin(root, "rules/b.yaml", ample, names); err != nil || string(data) != "b\n" {
-		t.Errorf("ReadWithin(rules/b.yaml, %s) = %q, %v, want %q", names, data, err, "b\n")
+		t.Errorf("ReadWithin(rules/b.yaml, %s) = %q, %v, want %q", namesWord(names), data, err, "b\n")
 	}
 }
 
@@ -145,19 +146,19 @@ func withinBound(t *testing.T, tr port.Tree, root model.Root, names port.Names) 
 	t.Helper()
 	for _, max := range []int64{2, 3} {
 		if data, err := tr.ReadWithin(root, "rules/b.yaml", max, names); err != nil || string(data) != "b\n" {
-			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want %q", max, names, data, err, "b\n")
+			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want %q", max, namesWord(names), data, err, "b\n")
 		}
 	}
 	for _, max := range []int64{1, 0} {
 		if data, err := tr.ReadWithin(root, "rules/b.yaml", max, names); !errors.Is(err, pluginbundle.ErrOverBound) || data != nil {
-			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want no bytes and ErrOverBound", max, names, data, err)
+			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want no bytes and ErrOverBound", max, namesWord(names), data, err)
 		}
 	}
 	// A bound outside [0, MaxInt64) is no bound: it is refused, with no bytes,
 	// never read as unbounded or as an empty read.
 	for _, max := range []int64{-1, math.MinInt64, math.MaxInt64} {
 		if data, err := tr.ReadWithin(root, "rules/b.yaml", max, names); err == nil || data != nil {
-			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want no bytes and an error", max, names, data, err)
+			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want no bytes and an error", max, namesWord(names), data, err)
 		}
 	}
 }
@@ -167,12 +168,23 @@ func withinBound(t *testing.T, tr port.Tree, root model.Root, names port.Names) 
 func asRead(t *testing.T, tr port.Tree, root model.Root, names port.Names) {
 	t.Helper()
 	if _, err := tr.ReadWithin(root, "rules/gone.yaml", ample, names); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("ReadWithin(rules/gone.yaml, %s) = %v, want fs.ErrNotExist", names, err)
+		t.Errorf("ReadWithin(rules/gone.yaml, %s) = %v, want fs.ErrNotExist", namesWord(names), err)
 	}
 	if data, err := tr.ReadWithin(root, "rules", ample, names); err == nil {
-		t.Errorf("ReadWithin(rules, %s) = %q, want an error, since it is a folder", names, data)
+		t.Errorf("ReadWithin(rules, %s) = %q, want an error, since it is a folder", namesWord(names), data)
 	}
 	if _, err := tr.ReadWithin(root, "../away.yaml", ample, names); !errors.Is(err, port.ErrOutside) {
 		t.Errorf("ReadWithin(../away.yaml, %s) = %v, want ErrOutside", namesWord(names), err)
 	}
+}
+
+// namesWord is n as the port's constants are written, for a case's name.
+func namesWord(n port.Names) string {
+	switch n {
+	case port.SoleName:
+		return "SoleName"
+	case port.AnyName:
+		return "AnyName"
+	}
+	return fmt.Sprintf("Names(%d)", uint8(n))
 }
