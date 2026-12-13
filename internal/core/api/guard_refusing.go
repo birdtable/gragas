@@ -51,8 +51,8 @@ func (noRemote) Discard(context.Context, model.Root) error       { return reache
 func (noRemote) Commit(context.Context, model.Root, []string, string) (string, error) {
 	return "", reached("Remote")
 }
-func (noRemote) Tag(context.Context, model.Root, string, string, string) error {
-	return reached("Remote")
+func (noRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
+	return model.FolderTag{}, reached("Remote")
 }
 
 func (noMedium) Versions(context.Context, string) ([]string, []string, error) {

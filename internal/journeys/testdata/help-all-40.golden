@@ -288,7 +288,8 @@ $ gragas --help --all
                          binding to
                          another tool
                          setting
-    release [--flags]    Write the
+    release [command] [--flags]
+                         Write the
                          rulebook's
                          release folder
                          and print its
