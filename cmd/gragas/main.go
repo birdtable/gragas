@@ -101,6 +101,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Lock:      lock,
 		Journal:   hostfs.Journal{Tree: tree, Writer: writer, Clock: clock.Clock{}, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: age, Lock: lock, Roots: judged},
 		Sandbox:   sandboxFor(cfg),
+		Medium:    root.NoMedium{},
 		Remote:    root.NoRemote{},  // a run's own is made by remoteFor
 		History:   root.NoHistory{}, // a command that weighs the tracked files opens its own
 		Clock:     clock.Clock{},
@@ -350,6 +351,7 @@ func main() {
 		Diagnostics: diag,
 		History:     historyFor(cfg),
 		Remote:      remoteFor(cfg),
+		Medium:      mediumFor(cfg),
 		Draw:        out.Execute,
 		Stopped:     term.Stopped,
 		Dialect:     d,
@@ -402,10 +404,27 @@ func accountHome(h string) string {
 // over the releases cache, releases in the cache folder.
 func remoteFor(cfg config.Config) func(run string) (port.Remote, error) {
 	return func(run string) (port.Remote, error) {
-		if cfg.Settings.Programs.Git == "" {
-			return nil, root.ErrNoGit
-		}
-		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
+		return gitFor(cfg, run)
+	}
+}
+
+// gitFor is the git adapter of a run, root.ErrNoGit when the settings name none.
+func gitFor(cfg config.Config, run string) (*git.Git, error) {
+	if cfg.Settings.Programs.Git == "" {
+		return nil, root.ErrNoGit
+	}
+	g, err := git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
+	if err != nil {
+		return nil, fmt.Errorf("make the git adapter: %w", err)
+	}
+	return g, nil
+}
+
+// mediumFor makes the Medium port for a run: the adapter remoteFor makes,
+// which answers both, over the same releases cache.
+func mediumFor(cfg config.Config) func(run string) (port.Medium, error) {
+	return func(run string) (port.Medium, error) {
+		return gitFor(cfg, run)
 	}
 }
 

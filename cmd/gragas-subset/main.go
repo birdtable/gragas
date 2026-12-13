@@ -27,6 +27,7 @@ func world(out port.Terminal) port.Ports {
 		Clock:    clock.Clock{},
 		Assets:   unavailable{},
 		Remote:   root.NoRemote{},
+		Medium:   root.NoMedium{},
 		History:  root.NoHistory{},
 		Terminal: out,
 	}
@@ -49,5 +50,6 @@ func main() {
 		World:       world(noTerminal{}),
 		Diagnostics: noTerminal{},
 		Remote:      root.NoGitRemote,
+		Medium:      root.NoGitMedium,
 	}))
 }

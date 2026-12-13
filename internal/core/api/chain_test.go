@@ -35,7 +35,7 @@ func chainWorld(t *testing.T, bundle, pin string) (*porttest.World, model.Root) 
 	})
 	w.Seed(releasesCache, nil)
 	w.SeedRelease(parentSource, parentTag, tag)
-	if _, err := release.Fetch(t.Context(), w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil); err != nil {
+	if _, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return w, root

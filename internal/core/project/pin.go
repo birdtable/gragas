@@ -319,7 +319,7 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 }
 
 // releaseSource is whether source has one of the three forms a release is
-// fetched from, the forms the Remote adapter takes (port.Remote.Fetch): an
+// fetched from, the forms the Remote adapter takes (port.Medium.Release): an
 // https:// or ssh:// URL, or a path that is absolute on this system, as the
 // FileNames port answers (port.FileNames.Absolute), whose rest past its first slash is a
 // clean slash path (fs.ValidPath: no empty, . or .. step, no slash at the
