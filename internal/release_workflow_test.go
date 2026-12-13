@@ -314,7 +314,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	}{
 		"a snapshot build":      {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
 		"the proxy on":          {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
-		"a system dropped":      {plant(script, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
+		"a system dropped":      {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"a warm rebuild":        {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
 		"verify ahead of check": {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
 		"no verify":             {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},

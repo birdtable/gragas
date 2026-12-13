@@ -20,7 +20,7 @@ import (
 // gate.ShippedPlatforms() moves gate/closure.txt, and the union this reads no
 // longer matching it fails this test until the list is brought back in step.
 func closurePlatforms() []string {
-	return []string{"darwin/amd64", "darwin/arm64", "freebsd/amd64", "freebsd/arm64", "linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64"}
+	return []string{"darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64"}
 }
 
 // The shipped binary has a declared closure, and the engine's own generators

@@ -1,6 +1,6 @@
 Third-party notices for gragas-subset (cmd/gragas-subset)
 
-Each library below is linked into gragas-subset on at least one of linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64.
+Each library below is linked into gragas-subset on at least one of linux/amd64, linux/arm64, darwin/arm64, windows/amd64.
 make notices writes this file from go-licenses' report, and the licences member of make check fails a hand edit.
 
 ========================================================================
