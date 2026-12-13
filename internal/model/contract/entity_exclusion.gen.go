@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/entity-exclusion.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-exclusion.schema.json; edits are lost, so edit the source and run task gen.
 
 package contract
 

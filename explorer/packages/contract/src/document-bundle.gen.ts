@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/document-bundle.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/document-bundle.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { Contract, Id, Text, Versions } from "./common.gen.js";
@@ -38,6 +38,7 @@ export type BundleDocumentCoverage = z.infer<typeof BundleDocumentCoverage>;
 /** The rulebook bundle (document, spec 16.9). */
 export const BundleDocument = z.strictObject({
   contract: Contract,
+  format: z.number().int().min(1),
   versions: Versions,
   release: Release,
   released: z.boolean(),

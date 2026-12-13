@@ -21,7 +21,7 @@ func proofCheckWorld(t *testing.T, rules string, cell func(text string, rung int
 	more := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
 	seed := func() (*porttest.World, model.Root) {
 		w, root := presetWorldFiles(t, rules, more)
-		w.SeedSchemas("v1/document-grid.schema.json")
+		w.SeedSchemas("v2/document-grid.schema.json")
 		w.SeedAssets(realContractSchemas(t))
 		return w, root
 	}

@@ -54,7 +54,8 @@ func readCurrent(k Kind, data []byte, s Schemas) (canon.Object, error) {
 // size cap, canon's decode, the contract version it names, the schema of that
 // version, and the deprecation windows. It answers the value and the version
 // with every finding; a value with a finding is not to be used. A document in
-// a newer major is *NotReady, and a port that fails is an error.
+// another major, newer or older, is *NotReady, and a port that fails is an
+// error.
 func read(k Kind, data []byte, s Schemas) (canon.Object, Version, []model.Finding, error) {
 	if !k.known() {
 		return nil, Version{}, nil, fmt.Errorf("%q is not a document of the contract", clip(string(k)))
@@ -87,15 +88,10 @@ func read(k Kind, data []byte, s Schemas) (canon.Object, Version, []model.Findin
 		return nil, Version{}, []model.Finding{*bad}, nil
 	}
 	cur := Current()
-	if ver.Major > cur.Major {
+	if ver.Major != cur.Major {
+		// the engine reads its own major only: a document of another is
+		// never checked against a schema nor decoded
 		return nil, ver, nil, &NotReady{Kind: k, Found: ver, Reads: cur}
-	}
-	if oldest := max(1, cur.Major-1); ver.Major < oldest {
-		return nil, ver, []model.Finding{{
-			Entity: string(k),
-			Msg:    fmt.Sprintf("the %s names contract %s, older than %d.0, the oldest major this engine reads", k, ver, oldest),
-			Fix:    "write it again with an engine that reads it, in the current contract",
-		}}, nil
 	}
 	body, err := canon.Encode(obj, canon.Document)
 	if err != nil {

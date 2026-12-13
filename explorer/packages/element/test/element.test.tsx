@@ -2,14 +2,11 @@
 // element defined through its public entry, the bundle read from `src` over the
 // network (MSW's worker answers it), each view chosen by attribute, and the host
 // page's own styles and tokens held against the shadow root.
-import { CONTRACT_VERSION } from "@gragas/contract";
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
-import { createRoot } from "react-dom/client";
-import { Explorer } from "../src/explorer.tsx";
 import {
   define,
   navigateEvent,
@@ -153,46 +150,6 @@ describe("the view attribute", () => {
     await expect
       .poll(() => text(element))
       .toContain(missingFrame("bundle.json"));
-  });
-
-  test("shows the previous-major notice inside the element", async () => {
-    // The contract's schema holds a bundle to major 1, so the reader here is
-    // a major-2 one: the notice must draw in the shadow root, not the page.
-    // The fixture is written at the contract's version, which the notice names.
-    serve(bundleText);
-    const host = document.createElement("div");
-    document.body.append(host);
-    added.push(host);
-    const inside = host.attachShadow({ mode: "open" });
-    const holder = document.createElement("div");
-    inside.append(holder);
-    const root = createRoot(holder);
-    root.render(
-      <Explorer
-        src={src}
-        view="health"
-        container={holder}
-        reader={{ major: 2, version: "2.0" }}
-      />,
-    );
-    try {
-      await expect
-        .poll(
-          () =>
-            inside.querySelector('[data-notice="previous-major"]')?.textContent,
-        )
-        .toBe(
-          say("shell.previous-major", {
-            contract: CONTRACT_VERSION,
-            reader: "2.0",
-          }),
-        );
-      expect(
-        document.querySelector('[data-notice="previous-major"]'),
-      ).toBeNull();
-    } finally {
-      root.unmount();
-    }
   });
 });
 

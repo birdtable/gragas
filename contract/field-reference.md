@@ -1,6 +1,6 @@
 # The contract's field reference, v1
 
-A skeleton written from the schemas under `internal/host/assets/contract/schema/v1/` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `make gen`; a hand edit is lost.
+A skeleton written from the schemas under `internal/host/assets/contract/schema/v2/` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `make gen`; a hand edit is lost.
 
 ## document-bundle
 
@@ -20,6 +20,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | coverage.rules_to_bindings | array | 1.0 | `[]` | to be written |
 | decisions | array | 1.0 | required | to be written |
 | exclusions | array | 1.0 | `[]` | to be written |
+| format | integer | 2.0 | required | to be written |
 | health | entity-health | 1.0 | required | the release's seven health numbers: `entity-health`, computed by the engine at the release and never edited (S29) |
 | history | array | 1.0 | required | to be written |
 | identity | entity-rulebook | 1.0 | required | to be written |
@@ -80,6 +81,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | drift | array | 1.0 | `[]` | to be written |
 | drift[].entry | text | 1.0 | required | to be written |
 | drift[].kind | enum | 1.0 | required | to be written |
+| format | integer | 2.0 | required | to be written |
 | last_change |  | 1.0 | `null` | to be written |
 | lock_digest | digest | 1.0 | required | to be written |
 | mismatches | array | 1.0 | `[]` | to be written |
