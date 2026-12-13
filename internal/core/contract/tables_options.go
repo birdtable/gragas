@@ -6,8 +6,9 @@ import "github.com/birdtable/go-sql/ddl"
 // row for each option: what it is called, the type of its value, whether the
 // entry must set it, the key the tool's own config calls it, and which way of
 // the option's values is the stricter. A binding's `options` column holds the
-// values; this table holds what they may be, so `gragas validate` can refuse
-// an option that is not declared, or one that is declared and left out.
+// values; this table holds what they may be, so `gragas validate` refuses an
+// option that is not declared, or one that is declared, required and left out,
+// by the two table checks of contract.TableChecks.
 func bindingOptions() ddl.Table {
 	n := required("n")
 	n.Type, n.Check = ddl.Integer, "n >= 1"

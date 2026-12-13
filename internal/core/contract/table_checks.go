@@ -41,5 +41,12 @@ func TableChecks() []port.TableCheck {
 				`WHERE o.is_required AND (b.options IS NULL OR json_extract_string(b.options, '$."' || o.name || '"') IS NULL) ` +
 				`ORDER BY o.rule_id, o.n, o.name;`,
 		},
+		{
+			Name:    "a binding sets only the options it declares",
+			Comment: "A binding's options column may name only the options binding_options declares for that binding, so a misspelt or invented option is refused and not passed to the tool.",
+			Query: `SELECT b.rule_id, b.n, k.name FROM bindings AS b, unnest(json_keys(b.options)) AS k(name) ` +
+				`WHERE b.options IS NOT NULL AND NOT EXISTS (SELECT 1 FROM binding_options AS o ` +
+				`WHERE o.rule_id = b.rule_id AND o.n = b.n AND o.name = k.name) ORDER BY b.rule_id, b.n, k.name;`,
+		},
 	}
 }

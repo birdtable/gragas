@@ -61,3 +61,24 @@ func TestTheRequiredOptionCheckReadsBothTables(t *testing.T) {
 	}
 	t.Fatal("no check named \"a binding sets every option it requires\"")
 }
+
+// TestTheUndeclaredOptionCheckReadsTheKeysOfTheOptions: the check that a
+// binding sets only the options it declares reads the keys of the options
+// column against binding_options, by rule and position.
+// Risk: the check is dropped or reads no keys, so an invented option reaches
+// the tool.
+func TestTheUndeclaredOptionCheckReadsTheKeysOfTheOptions(t *testing.T) {
+	t.Parallel()
+	for _, c := range TableChecks() {
+		if c.Name != "a binding sets only the options it declares" {
+			continue
+		}
+		for _, want := range []string{"json_keys(b.options)", "NOT EXISTS", "FROM binding_options", "o.n = b.n"} {
+			if !strings.Contains(c.Query, want) {
+				t.Errorf("the check's query lacks %q: %s", want, c.Query)
+			}
+		}
+		return
+	}
+	t.Fatal("no check named \"a binding sets only the options it declares\"")
+}
