@@ -339,6 +339,14 @@ func (w *world) walk() error {
 			if rel == "bin" || d.Name() == "dist" || d.Name() == "dist-embed" {
 				return filepath.SkipDir
 			}
+			// A folder with a go.mod of its own is another module, which go list over this one never reads: the
+			// store (store/, linked through cgo) is one, and a walk that counted it would find files go list did
+			// not.
+			if rel != "." {
+				if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
+					return filepath.SkipDir
+				}
+			}
 			return nil
 		}
 		w.files = append(w.files, rel)
