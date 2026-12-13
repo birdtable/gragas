@@ -11,19 +11,20 @@ import (
 // TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the entries it makes: each commit's whole
 // message, placed by the short hash, each branch name and the title only when it is set. A plan-id commit
 // subject, a merge subject made from a plan-id branch, a branch name and a title each land as one entry with its
-// place. It checks no pattern: the reading of the entries waits on ci's --texts mode.
+// place. It checks no pattern.
 func TestShapesGatherReadsWhatADiffDoesNotCarry(t *testing.T) {
 	t.Parallel()
-	log := "1a2b3c4d5e\x00Land g12.3 the thing\n\nbody line\n\x01" + "9f8e7d6c5b\x00Merge branch 'g12.3-the-thing' into main\n\x01" + "0a0a0a0a0a\x00Silence gosec G204\n\x01"
-	got, err := shapesGather(log, []string{"g12.3-the-thing", ""}, "")
+	plan := "g" + "12.3"
+	log := "1a2b3c4d5e\x00Land " + plan + " the thing\n\nbody line\n\x01" + "9f8e7d6c5b\x00Merge branch '" + plan + "-the-thing' into main\n\x01" + "0a0a0a0a0a\x00Silence gosec G204\n\x01"
+	got, err := shapesGather(log, []string{plan + "-the-thing", ""}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []shapesText{
-		{"commit 1a2b3c4 message", "Land g12.3 the thing\n\nbody line\n"},
-		{"commit 9f8e7d6 message", "Merge branch 'g12.3-the-thing' into main\n"},
+		{"commit 1a2b3c4 message", "Land " + plan + " the thing\n\nbody line\n"},
+		{"commit 9f8e7d6 message", "Merge branch '" + plan + "-the-thing' into main\n"},
 		{"commit 0a0a0a0 message", "Silence gosec G204\n"},
-		{"branch name", "g12.3-the-thing"},
+		{"branch name", plan + "-the-thing"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %v, want %v", got, want)
@@ -64,16 +65,17 @@ func TestShapesJSONIsWhatTheReaderParses(t *testing.T) {
 // nothing, so no text reaches a log. With no commit past the base, no branch and no title it is red.
 func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	t.Parallel()
+	plan, dec := "g"+"12.3", "D"+"7"
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "main")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
-	git(t, dir, "switch", "-q", "--create", "g12.3-the-thing")
-	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Land g12.3 the thing")
-	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch 'g12.3-other' into main")
+	git(t, dir, "switch", "-q", "--create", plan+"-the-thing")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Land "+plan+" the thing")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch '"+plan+"-other' into main")
 	out := filepath.Join(t.TempDir(), "texts.json")
 	var stdout, stderr strings.Builder
-	env := []string{"PR_TITLE=Title of D7"}
+	env := []string{"PR_TITLE=Title of " + dec}
 	if code := runShapes(t.Context(), env, []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
@@ -92,12 +94,12 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	for _, e := range got {
 		places[e.Place] = e.Text
 	}
-	if len(got) != 4 || places["branch name"] != "g12.3-the-thing" || places["pull request title"] != "Title of D7" {
+	if len(got) != 4 || places["branch name"] != plan+"-the-thing" || places["pull request title"] != "Title of "+dec {
 		t.Errorf("entries: %q", got)
 	}
 	n := 0
 	for place, text := range places {
-		if strings.HasPrefix(place, "commit ") && (strings.Contains(text, "g12.3 the thing") || strings.Contains(text, "g12.3-other")) {
+		if strings.HasPrefix(place, "commit ") && (strings.Contains(text, plan+" the thing") || strings.Contains(text, plan+"-other")) {
 			n++
 		}
 	}

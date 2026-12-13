@@ -2,10 +2,10 @@ package internal
 
 import (
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/digest"
 )
 
@@ -16,8 +16,8 @@ import (
 // names another commit are each red, naming the file.
 func publicTextPinProblems(workflow, pin string, copies map[string][]byte) []string {
 	var bad []string
-	called := regexp.MustCompile(`uses: birdtable/ci/\.github/workflows/public-text\.yml@([0-9a-f]{40})\b`).FindStringSubmatch(workflow)
-	if called == nil {
+	called, ok := pinned.PublicTextCall([]byte(workflow))
+	if !ok {
 		return []string{"public-text.yml calls no birdtable/ci public-text.yml at a full commit"}
 	}
 	have := map[string]string{}
@@ -27,7 +27,7 @@ func publicTextPinProblems(workflow, pin string, copies map[string][]byte) []str
 			have[f[0]] = f[1]
 		}
 	}
-	if have["sha"] != called[1] {
+	if have["sha"] != called {
 		bad = append(bad, "gate/public-text/pin names a ci commit other than the one public-text.yml calls: run task public-text-patterns")
 	}
 	for _, name := range []string{"patterns.json", "check.mjs"} {

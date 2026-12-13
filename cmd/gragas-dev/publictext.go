@@ -8,9 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/digest"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -18,11 +18,6 @@ import (
 
 // publicTextFiles are the files of birdtable/ci's public-text/ folder kept as byte copies under gate/public-text.
 func publicTextFiles() []string { return []string{"patterns.json", "check.mjs"} }
-
-// publicTextCall is the ci commit .github/workflows/public-text.yml calls.
-func publicTextCall() *regexp.Regexp {
-	return regexp.MustCompile(`birdtable/ci/\.github/workflows/public-text\.yml@([0-9a-f]{40})\b`)
-}
 
 // publicTextFetch answers the bytes of one file of ci's public-text/ folder at sha.
 type publicTextFetch func(ctx context.Context, sha, name string) ([]byte, error)
@@ -77,12 +72,11 @@ func publicTextRun(ctx context.Context, fetch publicTextFetch, args []string, st
 		talk.Text(fmt.Sprintf("public-text-patterns: %v\n", err))
 		return exitFailed
 	}
-	called := publicTextCall().FindSubmatch(workflow)
-	if called == nil {
+	sha, ok := pinned.PublicTextCall(workflow)
+	if !ok {
 		talk.Text("public-text-patterns: public-text.yml calls no ci commit\n")
 		return exitFailed
 	}
-	sha := string(called[1])
 	copies := map[string][]byte{}
 	for _, name := range publicTextFiles() {
 		b, err := fetch(ctx, sha, name)

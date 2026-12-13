@@ -49,8 +49,7 @@ func shapesGather(log string, branches []string, title string) ([]shapesText, er
 
 // runShapes is `shapes --out file [--base ref] [--branch name]... [-C dir]`: it writes what the diff does not carry
 // as JSON, a list of {place, text}: the commit messages past the base, the pushed branch names (the checked-out one
-// and each --branch) and the pull request title (PR_TITLE). It judges nothing and prints no text. Reading the file
-// with ci's check.mjs comes with the follow-up, once ci ships its --texts mode.
+// and each --branch) and the pull request title (PR_TITLE). It judges nothing and prints no text.
 func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("shapes", flag.ContinueOnError)
@@ -64,20 +63,20 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return nil
 	})
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
-		return 2
+		return exitUsage
 	}
 	if *base == "" {
 		talk.Text("shapes: --base is empty: the commits of the push cannot be told" + "\n")
-		return 2
+		return exitUsage
 	}
 	if _, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", *base+"^{commit}"); err != nil {
 		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
-		return 1
+		return exitFailed
 	}
 	log, err := secretsGit(ctx, environ, *dir, "log", "--format=%H%x00%B%x01", *base+"..HEAD")
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: git log of the push failed, so no message was read: %v\n", err))
-		return 1
+		return exitFailed
 	}
 	if head, err := secretsGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
 		branches = append([]string{head}, branches...)
@@ -91,21 +90,21 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	texts, err := shapesGather(log, branches, title)
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
-		return 1
+		return exitFailed
 	}
 	if len(texts) == 0 {
 		talk.Text("shapes: the push holds no commit, branch or title to read: this check is red, since nothing was read" + "\n")
-		return 1
+		return exitFailed
 	}
 	if *outFile == "" {
 		talk.Text("shapes: --out is needed: the file the texts are written to\n")
-		return 2
+		return exitUsage
 	}
 	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
-		return 1
+		return exitFailed
 	}
-	return 0
+	return exitDone
 }
 
 // shapesJSON writes texts as a JSON list of {place, text}: quotes, backslashes and controls escaped, bytes that
