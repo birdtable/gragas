@@ -8,10 +8,9 @@ import (
 )
 
 // A hint names a command the tree has built. No command changes a rulebook's
-// files by hand now that the authoring commands are gone, so a change names
-// none and the guard says no command changes it, until the commands that come
-// back (rule new, edit and retire) give theirs. A test of the root walks
-// GuardCommands, which is built from the same functions the guard prints
+// files by hand now that the authoring commands are gone, so every hint is
+// empty and the guard says no command changes a rule file. A test of the root
+// walks GuardCommands, which is built from the same functions the guard prints
 // from, and fails on a hint that names a command the root lacks.
 
 // The commands of the two files no field belongs to.
