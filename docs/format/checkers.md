@@ -46,7 +46,7 @@ The release lists each artifact by the digest of its files: the rulebook's own d
 
 The release lists checker code in two places:
 
-- **`release/digests.txt`**, the digest list of [the architecture](../architecture.md), lists every file of the tag by the sha256 of its bytes, so each file of the rulebook's own artifact is there under `checkers/<name>/`. A parent's or an import's artifact is not a file of the tag, so it has no line there.
+- **The release's tree**, whose fingerprint the tag states, holds every file of the rulebook's own artifact under `checkers/<name>/`, so the fingerprint covers each. A parent's or an import's artifact is not a file of the tag, so the fingerprint does not cover it.
 - **The bundle's `checker_code`** lists each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests, who reviewed it and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives.
 
 The list holds each path as the tag holds it and no time, so the same release is the same bytes on any machine. The writer refuses, naming each, what a consumer's fetch would refuse, so a release never writes a list its consumers cannot read: a path that leaves the tag, is not clean or is not UTF-8, the list's own path or anything of `.git`, two files of one path, and a file, a count of files or a list past its bound.
