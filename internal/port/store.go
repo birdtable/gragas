@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -15,19 +16,30 @@ var ErrNotSelect = errors.New("the query is not one SELECT")
 // ErrClosed is what a method of a Rulebook answers after Close.
 var ErrClosed = errors.New("the store is closed")
 
-// Store makes a store the core asks questions of from table definitions and
-// the bytes of files, both handed over by the caller: the port reads no folder,
+// A TableCheck is a rule of the tables that a CHECK cannot hold, because it
+// reads a row of another table. It has the shape of ddl.Reference: a name, a
+// comment and a SELECT that returns the offending rows, none when the rule
+// holds, so adopting go-sql's own check later is a change of type.
+type TableCheck struct {
+	Name    string // what the rule is, as a short phrase
+	Comment string // why the rule holds
+	Query   string // the rows that break it, each the id of the one that does
+}
+
+// Store makes a store the core asks questions of from table values and the
+// bytes of files, both handed over by the caller: the port reads no folder,
 // takes no path and holds no table, view or rule of the product (D15, D30). The
 // files are the truth and what Load makes is a copy of them, kept as long as
 // the Rulebook is open (D16, D19).
 type Store interface {
-	// Load makes the store from definitions, the tables as the contract context
-	// renders them to JSON, and files, the bytes of the files the Tree adapter
-	// listed and judged. Definitions that are empty or are not the
-	// rendering of tables are refused, and so is a file that is not in the form
-	// the definitions name, naming the file and the line; nothing is answered
-	// then. No files is an empty rulebook, not an error.
-	Load(ctx context.Context, definitions []byte, files []model.StoreFile) (Rulebook, error)
+	// Load makes the store from tables, the ddl values the contract context
+	// declares, checks, the rules over them that a table cannot hold, and files,
+	// the bytes of the files the Tree adapter listed and judged. No tables is
+	// refused, and so is a file that is not in the form the tables name,
+	// naming the file and the line; nothing is answered then. A check that
+	// returns a row refuses the load. No files is an empty rulebook, not an
+	// error.
+	Load(ctx context.Context, tables []ddl.Table, checks []TableCheck, files []model.StoreFile) (Rulebook, error)
 }
 
 // Rulebook is one store, loaded and read only: nothing a caller sends changes

@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8dc5f2d1e3115707c26f7c4dafa7ba5db63281730a0247b0d54eea9e4f134e05`
+Listing digest: `sha256:6f570d8f6e4e613db47e15f6709c02edbe9c7afc66cd00ae4e0a8cdd1d2f1e5b`
 
-Listing sum: `9d1a10687e201f658eec9fd3799d1b86cbf074d72a58ef9d8d4c9658f558d04e`
+Listing sum: `ac192b9226d9b0f3f5ff498db3a3ea4dff291876d63cc93b8b5c926be62678ea`
 
 ## internal/port
 
-173 exported names.
+174 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -159,10 +159,11 @@ Listing sum: `9d1a10687e201f658eec9fd3799d1b86cbf074d72a58ef9d8d4c9658f558d04e`
 - `Steps.Bind` (method) **experimental**: `func(ctx context.Context, s plugin.Scope) (StepRunner, error)` - Bind answers the runner of one read's steps under s: its manifest, the root the grants' programs are found for, the prepared scratch folder and the level it reached, the engine's floor, and the note each step is journalled by before it starts.
 - `Steps.CachesLeft` (method) **experimental**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
 - `Steps.SweepCaches` (method) **experimental**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
-- `Store` (type) **experimental**: `interface{}` - Store makes a store the core asks questions of from table definitions and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product (D15, D30).
-- `Store.Load` (method) **experimental**: `func(ctx context.Context, definitions []byte, files []model.StoreFile) (Rulebook, error)` - Load makes the store from definitions, the tables as the contract context renders them to JSON, and files, the bytes of the files the Tree adapter listed and judged.
+- `Store` (type) **experimental**: `interface{}` - Store makes a store the core asks questions of from table values and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product (D15, D30).
+- `Store.Load` (method) **experimental**: `func(ctx context.Context, tables []ddl.Table, checks []TableCheck, files []model.StoreFile) (Rulebook, error)` - Load makes the store from tables, the ddl values the contract context declares, checks, the rules over them that a table cannot hold, and files, the bytes of the files the Tree adapter listed and judged.
 - `TOML` (type) **experimental**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
 - `TOML.Read` (method) **experimental**: `func(data []byte) (map[string]any, error)`
+- `TableCheck` (type) **experimental**: `struct{Name string; Comment string; Query string}` - A TableCheck is a rule of the tables that a CHECK cannot hold, because it reads a row of another table.
 - `Terminal` (type) **experimental**: `interface{}` - Terminal is the person's terminal, and the guard's standard input.
 - `Terminal.Ask` (method) **experimental**: `func(ctx context.Context, question string) (string, error)` - Ask writes question and reads one line of answer, without its newline; an empty line is an empty answer, not an error.
 - `Terminal.Banner` (method) **experimental**: `func(version string) error` - Banner writes the wordmark and the version, or one plain line where there is no room, no colour or no one to see it.
@@ -1929,3 +1930,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7409848374ed091906eb2272a57ae7bba1bb94fcfa9f2cc997a35f9bee0b66f8` the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental
 - step `96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430` port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental
 - step `7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b` the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental.
+- step `0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c` Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental.

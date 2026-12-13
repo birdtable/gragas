@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -480,7 +481,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			const q = "SELECT ? AS value"
 			rows := model.StoreRows{Columns: []string{"value"}, Rows: [][]any{{"r1"}, {"r2"}}}
 			w.SeedStore(porttest.StoreSeed{Selects: map[string]model.StoreRows{q: rows}})
-			return contracttest.StoreSetup{S: w.Ports().Store, Definitions: []byte(`{"tables":[]}`),
+			return contracttest.StoreSetup{S: w.Ports().Store, Tables: []ddl.Table{{Name: "t"}},
 				Files: []model.StoreFile{{Name: "a.jsonl", Data: []byte("{}\n")}}, Query: q, Params: []any{"go"}, Rows: rows}
 		})
 	})

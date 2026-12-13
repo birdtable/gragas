@@ -1080,10 +1080,15 @@ external:
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The store adapter that renders them is not
-  # in the tree yet; it takes the render and the reference queries when it is.
+  # in the tree yet; it takes the render and the reference queries when it is. The
+# Store port takes the values as they are, so the port and its fake import ddl too.
   - path: github.com/birdtable/go-sql/ddl
     owner: internal/core/contract
     pure: true
+    also:
+      - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
+      - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
+      - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main

@@ -1,7 +1,6 @@
 package porttest
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -21,10 +21,11 @@ type StoreSeed struct {
 	Selects map[string]model.StoreRows
 }
 
-// StoreLoad is one Load the fake took: the definitions and the files as given.
+// StoreLoad is one Load the fake took: the tables, the checks and the files as given.
 type StoreLoad struct {
-	Definitions []byte
-	Files       []model.StoreFile
+	Tables []ddl.Table
+	Checks []port.TableCheck
+	Files  []model.StoreFile
 }
 
 // StoreAsk is one Select the fake took: the query as given and its params.
@@ -64,22 +65,22 @@ func (w *World) StoreAsked() []StoreAsk {
 
 type storePort struct{ w *World }
 
-// Load answers the seeded rulebook, once the definitions are not empty; an
+// Load answers the seeded rulebook, once there are tables; an
 // unseeded store is an unseeded call.
-func (p storePort) Load(ctx context.Context, definitions []byte, files []model.StoreFile) (port.Rulebook, error) {
+func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (port.Rulebook, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("Store.Load: %w", err)
 	}
 	w := p.w
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if len(bytes.TrimSpace(definitions)) == 0 {
-		return nil, errors.New("Store.Load: no definitions")
+	if len(tables) == 0 {
+		return nil, errors.New("Store.Load: no tables")
 	}
 	if w.store == nil {
 		return nil, w.unseeded("Store.Load", "no store is seeded")
 	}
-	kept := StoreLoad{Definitions: slices.Clone(definitions), Files: make([]model.StoreFile, len(files))}
+	kept := StoreLoad{Tables: slices.Clone(tables), Checks: slices.Clone(checks), Files: make([]model.StoreFile, len(files))}
 	for i, f := range files {
 		kept.Files[i] = model.StoreFile{Name: f.Name, Data: slices.Clone(f.Data)}
 	}

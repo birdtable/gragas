@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -83,7 +84,7 @@ func unseededTable() []unseededCase {
 		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},
 		{method: "FileJournal.Forget", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Forget(root, "r") }},
 		{method: "Store.Load", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Store.Load(ctx, []byte("{}"), nil)
+			_, err := p.Store.Load(ctx, []ddl.Table{{Name: "t"}}, nil, nil)
 			return err
 		}},
 		{method: "History.Base", call: func(ctx context.Context, p port.Ports) error {

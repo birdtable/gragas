@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
@@ -17,10 +18,11 @@ func storeRowsOf() model.StoreRows {
 	return model.StoreRows{Columns: []string{"value"}, Rows: [][]any{{"r1"}, {int64(2)}, {nil}, {1.5}, {true}}}
 }
 
-// storeBytes are the definitions and the files a test hands the store: bytes
+// storeInputs are the tables, checks and files a test hands the store: values
 // the fake never reads, so none of them is a table of the product.
-func storeBytes() ([]byte, []model.StoreFile) {
-	return []byte(`{"tables":[]}`), []model.StoreFile{{Name: "a.jsonl", Data: []byte("{}\n")}}
+func storeInputs() ([]ddl.Table, []port.TableCheck, []model.StoreFile) {
+	return []ddl.Table{{Name: "t"}}, []port.TableCheck{{Name: "c", Query: "SELECT 1 WHERE false"}},
+		[]model.StoreFile{{Name: "a.jsonl", Data: []byte("{}\n")}}
 }
 
 // storeBuild is the Store suite's maker over the fake, with plant wrapping
@@ -38,8 +40,8 @@ func storeBuild(plant func(port.Rulebook) port.Rulebook, loose func(port.Store) 
 		if loose != nil {
 			s = loose(s)
 		}
-		defs, files := storeBytes()
-		return contracttest.StoreSetup{S: s, Definitions: defs, Files: files, Query: storeQuery, Params: []any{"go"}, Rows: storeRowsOf()}
+		tables, checks, files := storeInputs()
+		return contracttest.StoreSetup{S: s, Tables: tables, Checks: checks, Files: files, Query: storeQuery, Params: []any{"go"}, Rows: storeRowsOf()}
 	}
 }
 
@@ -48,20 +50,20 @@ type plantedStore struct {
 	plant func(port.Rulebook) port.Rulebook
 }
 
-func (p plantedStore) Load(ctx context.Context, definitions []byte, files []model.StoreFile) (port.Rulebook, error) {
-	rb, err := p.Store.Load(ctx, definitions, files)
+func (p plantedStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (port.Rulebook, error) {
+	rb, err := p.Store.Load(ctx, tables, checks, files)
 	if err != nil {
 		return nil, err
 	}
 	return p.plant(rb), nil
 }
 
-// takesNone: a store that makes itself from no definitions, by handing its own.
+// takesNone: a store that makes itself from no tables, by handing its own.
 type takesNone struct{ port.Store }
 
-func (t takesNone) Load(ctx context.Context, _ []byte, files []model.StoreFile) (port.Rulebook, error) {
-	defs, _ := storeBytes()
-	return t.Store.Load(ctx, defs, files)
+func (t takesNone) Load(ctx context.Context, _ []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (port.Rulebook, error) {
+	tables, _, _ := storeInputs()
+	return t.Store.Load(ctx, tables, checks, files)
 }
 
 // passesAny: any query is the good query, so a write is answered with rows.
@@ -122,7 +124,7 @@ func TestAStoreThatBreaksAPromiseFailsTheStoreSuite(t *testing.T) {
 		{"a []byte cell", "answered a cell of a type that is not the port's: row 0, cell 0 is a []uint8", func(r port.Rulebook) port.Rulebook { return oddCell{r, []byte("x")} }, nil},
 		{"a time.Time cell", "row 0, cell 0 is a time.Time", func(r port.Rulebook) port.Rulebook { return oddCell{r, time.Unix(0, 0)} }, nil},
 		{"shares its answer", "after a change", func(r port.Rulebook) port.Rulebook { return sharesItsAnswer{r, map[string]model.StoreRows{}} }, nil},
-		{"loads with no definitions", "Load(no definitions) error = <nil>", nil, func(s port.Store) port.Store { return takesNone{s} }},
+		{"loads with no tables", "Load(no tables) error = <nil>", nil, func(s port.Store) port.Store { return takesNone{s} }},
 	}
 	for _, p := range plants {
 		t.Run(p.label, func(t *testing.T) {
