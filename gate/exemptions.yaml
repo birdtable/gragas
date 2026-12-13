@@ -132,3 +132,10 @@ exemptions:
     exit: Taskfile.yml
     owner: gate
     expires: "2027-03-31"
+  - id: go-layout-4-cgo-release
+    rule: go.layout.4
+    path: .goreleaser.yaml
+    reason: "the store's DuckDB engine links through cgo, so the release builds with CGO_ENABLED=1 for the four targets, each built on a runner of its own system; the row waives only the cgo findings of .goreleaser.yaml, and its build tags are still judged; retired when the rule's source allows cgo for a declared native dependency, or when the store leaves cgo; the exit is .goreleaser.yaml, whose CGO_ENABLED=1 goes then"
+    exit: .goreleaser.yaml
+    owner: engine-gate
+    expires: "2027-06-30"

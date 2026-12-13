@@ -1648,7 +1648,7 @@ tasks:
         timeout: 2m
 
   release-build:
-    desc: "goreleaser twice, from two clean clones of HEAD, each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
+    desc: "goreleaser twice, from two clean clones of HEAD, joining the engine's cgo builds of each system (.tools/engine, built on a runner of each system by release-build.sh engine; there is no local cgo cross build), each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
     env:
       GOPROXY: "off"
       GOFLAGS: -mod=readonly
@@ -1656,7 +1656,7 @@ tasks:
       # gragas-release build (cmd/gragas-release/build.go) empties the folder,
       # clones, runs sources, goreleaser twice and compare; it was a sh script
       # of rm, mkdir and a clone loop
-      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
+      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -prebuilt '{{.ROOT_DIR}}/.tools/engine'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
         timeout: 20m
       # the first folder against its checksum file, both ways, and every entry a
       # plain file or a folder with a safe name under its archive's one folder:
@@ -1671,7 +1671,7 @@ tasks:
       - cmd: |
           set -eu
           tag={{if .PUBLISH}}$('{{.TOOLS}}/changie{{exeExt}}' latest){{else}}v0.0.0-snapshot{{end}}
-          go run -trimpath ./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -record '{{.RELEASE_DIR}}/unpack.json'
+          go run -trimpath ./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -engine '{{.ROOT_DIR}}/.tools/engine' -record '{{.RELEASE_DIR}}/unpack.json'
         timeout: 10m
 
   release-undraft:
