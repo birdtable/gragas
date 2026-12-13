@@ -51,7 +51,7 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@2017b215fae659cfeaa3931371fd1ede05745ee6 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
     with:
       select: domain
       domains-file: gate/domains.txt
@@ -78,12 +78,16 @@ jobs:
       os-label: '[]'
       macos: never
       fetch-depth: 0
-      cache: off
       draft: full
       test-timeout: 20m
       prepare: gate/ci-prepare.sh
       # The release binaries of tools.lock (task) in .tools/bin, from the nightly's cache; gate/ci-prepare.sh builds task only where it is not there.
       tools-bin: .tools/bin
+      # The files the folder is held to: a change to one misses the entry, and the nightly writes it again after prepare.
+      tools-key-files: |
+        tools.yaml
+        tools/go.sum
+        tools.lock
       # gragas's own checks of itself, a job each (the Taskfile's ci-<name>).
       extra-checks: |
         [{"task": "ci-os-code", "timeout": 8, "paths": ["**"]},
