@@ -1,0 +1,6 @@
+[
+  {"name": "an unknown key", "patch": [{"op": "add", "path": "/0/surprise", "value": 1}], "problem": "Additional properties are not allowed"},
+  {"name": "no digest", "patch": [{"op": "remove", "path": "/0/plugins/0/digest"}], "problem": "'digest' is a required property"},
+  {"name": "a digest that is not sha256", "patch": [{"op": "replace", "path": "/0/plugins/0/digest", "value": "md5:00"}], "problem": "does not match"},
+  {"name": "a version with a leading zero", "patch": [{"op": "replace", "path": "/0/plugins/0/version", "value": "03.0.0"}], "problem": "does not match"}
+]
