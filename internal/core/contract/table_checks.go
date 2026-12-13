@@ -33,5 +33,13 @@ func TableChecks() []port.TableCheck {
 			Query: `SELECT rule_id, scope_id, source_id FROM exemption_sources WHERE location IS NULL ` +
 				`GROUP BY rule_id, scope_id, source_id HAVING COUNT(*) > 1 ORDER BY rule_id, scope_id, source_id;`,
 		},
+		{
+			Name:    "a binding sets every option it requires",
+			Comment: "A binding's options column holds the values and binding_options what they may be; a required option the binding leaves out, or sets to null, is a binding the tool cannot be configured from.",
+			Query: `SELECT o.rule_id, o.n, o.name FROM binding_options AS o ` +
+				`JOIN bindings AS b ON b.rule_id = o.rule_id AND b.n = o.n ` +
+				`WHERE o.is_required AND (b.options IS NULL OR json_extract_string(b.options, '$."' || o.name || '"') IS NULL) ` +
+				`ORDER BY o.rule_id, o.n, o.name;`,
+		},
 	}
 }
