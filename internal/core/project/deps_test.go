@@ -1,15 +1,19 @@
 package project_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
 )
 
+// over is one byte past what a manifest is read to.
+const over = 8<<20 + 1
+
 func TestReadGoModGivesEachRequire(t *testing.T) {
 	t.Parallel()
-	data := "module example.com/x\n\ngo 1.22\n\nrequire (\n\tgithub.com/spf13/cobra v1.10.2\n\tgolang.org/x/text v0.44.0 // indirect\n)\n\nreplace golang.org/x/text => ../text\n"
+	data := "module example.com/x\n\ngo 1.22\n\nrequire (\n\tgithub.com/spf13/cobra v1.10.2\n\tgolang.org/x/text v0.44.0 // indirect\n\tgithub.com/a/b v0.1.0\n)\n\nreplace golang.org/x/text => ../text\n"
 	rows, finds := project.ReadGoMod("go.mod", []byte(data))
 	if len(finds) != 0 {
 		t.Fatalf("findings: %v", finds)
@@ -17,31 +21,32 @@ func TestReadGoModGivesEachRequire(t *testing.T) {
 	want := []project.Dependency{
 		{Name: "github.com/spf13/cobra", Version: "v1.10.2", Ecosystem: "go"},
 		{Name: "golang.org/x/text", Version: "v0.44.0", Ecosystem: "go"},
+		{Name: "github.com/a/b", Version: "v0.1.0", Ecosystem: "go"},
 	}
-	if len(rows) != len(want) || rows[0] != want[0] || rows[1] != want[1] {
+	if !slices.Equal(rows, want) {
 		t.Fatalf("rows = %v, want %v", rows, want)
 	}
 }
 
-func TestReadGoModMalformedIsAFindingNotAPanic(t *testing.T) {
+func TestReadGoModMalformedIsAFinding(t *testing.T) {
 	t.Parallel()
 	for name, data := range map[string]string{
 		"no version": "module x\nrequire github.com/a/b\n",
 		"binary":     "\x00\x01\x02",
 		"open block": "module x\nrequire (\n\tgithub.com/a/b v1.0.0\n",
-		"empty":      "",
-		"oversize":   strings.Repeat("// c\n", 3<<20),
 	} {
 		rows, finds := project.ReadGoMod("go.mod", []byte(data))
-		if name == "empty" {
-			if len(rows) != 0 {
-				t.Errorf("%s: rows %v", name, rows)
-			}
-			continue
-		}
 		if len(rows) != 0 || len(finds) != 1 || finds[0].Path != "go.mod" {
 			t.Errorf("%s: rows %v findings %v", name, rows, finds)
 		}
+	}
+}
+
+func TestReadGoModRefusesAFileOverTheCap(t *testing.T) {
+	t.Parallel()
+	rows, finds := project.ReadGoMod("go.mod", []byte(strings.Repeat("/", over)))
+	if len(rows) != 0 || len(finds) != 1 || !strings.Contains(finds[0].Msg, "too large") {
+		t.Fatalf("rows %v findings %v", rows, finds)
 	}
 }
 
@@ -57,13 +62,8 @@ func TestReadPackageJSONGivesDependenciesThenDev(t *testing.T) {
 		{Name: "zod", Version: "^3.0.0", Ecosystem: "npm"},
 		{Name: "vitest", Version: "~2.1.0", Ecosystem: "npm"},
 	}
-	if len(rows) != len(want) {
-		t.Fatalf("rows = %v", rows)
-	}
-	for i := range want {
-		if rows[i] != want[i] {
-			t.Errorf("row %d = %v, want %v", i, rows[i], want[i])
-		}
+	if !slices.Equal(rows, want) {
+		t.Fatalf("rows = %v, want %v", rows, want)
 	}
 }
 
@@ -75,20 +75,47 @@ func TestReadPackageJSONNoTablesIsNoRows(t *testing.T) {
 	}
 }
 
-func TestReadPackageJSONMalformedIsAFindingNotAPanic(t *testing.T) {
+func TestReadPackageJSONMalformedIsAFinding(t *testing.T) {
 	t.Parallel()
 	for name, data := range map[string]string{
-		"not json":      "{nope",
-		"empty":         "",
-		"array":         "[]",
-		"table array":   `{"dependencies":[]}`,
-		"version num":   `{"dependencies":{"a":1}}`,
-		"dev version":   `{"devDependencies":{"a":null}}`,
-		"duplicate key": `{"dependencies":{"a":"1","a":"2"}}`,
+		"not json": "{nope",
+		"empty":    "",
+		"array":    "[]",
 	} {
 		rows, finds := project.ReadPackageJSON("package.json", []byte(data))
-		if len(rows) != 0 || len(finds) == 0 || finds[0].Path != "package.json" {
+		if len(rows) != 0 || len(finds) != 1 || finds[0].Path != "package.json" {
 			t.Errorf("%s: rows %v findings %v", name, rows, finds)
 		}
+	}
+}
+
+func TestReadPackageJSONRefusesARepeatedKey(t *testing.T) {
+	t.Parallel()
+	rows, finds := project.ReadPackageJSON("package.json", []byte(`{"dependencies":{"a":"1","a":"2"}}`))
+	if len(rows) != 0 || len(finds) != 1 || !strings.Contains(finds[0].Msg, "not JSON") {
+		t.Fatalf("rows %v findings %v", rows, finds)
+	}
+}
+
+func TestReadPackageJSONRefusesATableThatIsNotAnObjectOfStrings(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string]string{
+		"table array":  `{"dependencies":[]}`,
+		"version num":  `{"dependencies":{"a":1}}`,
+		"dev null":     `{"devDependencies":{"a":null}}`,
+		"one bad of 2": `{"dependencies":{"a":"1","b":2}}`,
+	} {
+		rows, finds := project.ReadPackageJSON("package.json", []byte(data))
+		if len(rows) != 0 || len(finds) != 1 || finds[0].Path != "package.json" {
+			t.Errorf("%s: rows %v findings %v", name, rows, finds)
+		}
+	}
+}
+
+func TestReadPackageJSONRefusesAFileOverTheCap(t *testing.T) {
+	t.Parallel()
+	rows, finds := project.ReadPackageJSON("package.json", []byte("{}"+strings.Repeat(" ", over)))
+	if len(rows) != 0 || len(finds) != 1 || !strings.Contains(finds[0].Msg, "too large") {
+		t.Fatalf("rows %v findings %v", rows, finds)
 	}
 }
