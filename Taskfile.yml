@@ -1243,7 +1243,7 @@ tasks:
 
   # The store module (store/, G15) links DuckDB through cgo, so its run is the host's own with CGO_ENABLED=1 and no cross build. It runs
   # where the driver has prebuilt libraries and a hosted runner has a C toolchain, linux/amd64 and darwin/arm64; the other systems wait
-  # on the cgo release builds and the member says so and passes, since the tiers name no other machine in a platforms key.
+  # on the cgo release builds and the member says so and is red, since a pass would say the store was scanned, and the tiers name no other machine in a platforms key.
   vuln-store:
     internal: true
     dir: store
@@ -1251,7 +1251,7 @@ tasks:
       - cmd: |
           case "$(go env GOOS)/$(go env GOARCH)" in
             linux/amd64|darwin/arm64) ;;
-            *) echo "vuln: store is not run on $(go env GOOS)/$(go env GOARCH): the driver's cgo build waits on the release builds"; exit 0 ;;
+            *) echo "vuln: store is not scanned on $(go env GOOS)/$(go env GOARCH): the driver has no cgo build there, and a pass would say it was" >&2; exit 1 ;;
           esac
           CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: store is red" >&2; exit 1; }
         timeout: 5m
@@ -1280,7 +1280,7 @@ tasks:
       - cmd: |
           case "$(go env GOOS)/$(go env GOARCH)" in
             linux/amd64|darwin/arm64) ;;
-            *) echo "licences: store is not run on $(go env GOOS)/$(go env GOARCH): the driver's cgo build waits on the release builds"; exit 0 ;;
+            *) echo "licences: store is not scanned on $(go env GOOS)/$(go env GOARCH): the driver has no cgo build there, and a pass would say it was" >&2; exit 1 ;;
           esac
           ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
