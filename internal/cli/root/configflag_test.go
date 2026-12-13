@@ -36,7 +36,7 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 		{"the last of two, as the tree takes it", []string{"check", "--config", a, "--config", b}, b},
 		{"none", []string{"check"}, ""},
 		{"none at all", nil, ""},
-		{"the value of another flag", []string{"rule", "demote", "go.errors.2", "--reason", "--config"}, ""},
+		{"the value of another flag", []string{"init", "--kind", "--config"}, ""},
 		{"after --", []string{"check", "--", "--config", a}, ""},
 		{"a line the tree cannot parse", []string{"check", "--aply", "--config", a}, ""},
 		{"with no value", []string{"check", "--config"}, ""},

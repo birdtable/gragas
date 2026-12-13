@@ -52,11 +52,7 @@ type Options struct {
 }
 
 // MaxLineBytes is the most one line of input holds, its newline left out
-// (cli.process.1, held to input). The largest real input is the guard's
-// hook input, one JSON line that guard edit refuses past
-// coreapi.MaxHookInput, 16 MiB: the cap is that, so every line the guard
-// would take is read and no longer one is held (TestTheLineCapHoldsTheHooksInput
-// in cmd/gragas keeps the two in step).
+// (cli.process.1, held to input): 16 MiB.
 const MaxLineBytes = 16 << 20
 
 // LineTooLong is the refusal of a line of input longer than Cap bytes.

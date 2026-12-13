@@ -214,42 +214,6 @@ func TestALineThatIsNotAnEntryIsListedByItsLine(t *testing.T) {
 	}
 }
 
-// TestAFieldTheEntriesDoNotMakeIsListed (agents.guards.1):a lifecycle
-// field now otherwise than the entries since the base leave it is listed by
-// its entity, with the command that changes it; a definition, which is no
-// lifecycle field, is not. Risk: a hand edit pushed with the hooks bypassed
-// lands.
-func TestAFieldTheEntriesDoNotMakeIsListed(t *testing.T) {
-	t.Parallel()
-	before, after := gateBook(), gateBook()
-	after.Sources[0].Locator = "https://example.org/go"
-	after.Terms[0].Definition = "Say what was being done."
-	got := lifecycle.Unrecorded("1a2b3c4", lifecycle.GuardEdit(before, after, show))
-	if len(got) != 1 || got[0].Kind != model.GateUnrecorded || got[0].Entity != "source:effective-go" ||
-		got[0].Fix != "gragas source edit effective-go --locator" ||
-		!strings.Contains(got[0].Msg, "commit 1a2b3c4") || !strings.Contains(got[0].Msg, "https://example.org/go") {
-		t.Errorf("a locator changed by hand: %+v, want it alone listed, naming the commit, with its command", got)
-	}
-	if got := lifecycle.Unrecorded("1a2b3c4", []model.Guarded{{Entity: "history.jsonl", Field: "entries"}}); len(got) != 0 {
-		t.Errorf("history.jsonl: %+v, want nothing: its lines are held apart", got)
-	}
-}
-
-// TestACommitThatCannotBeHeldIsListedInItsKindsPlace:what the
-// caller found judging each commit is listed under its kind, after the
-// chain's findings and before a pin's, whatever order it comes in.
-func TestACommitThatCannotBeHeldIsListedInItsKindsPlace(t *testing.T) {
-	t.Parallel()
-	in := cleanGate(t)
-	in.Book.Identity.Extends.Version = "1.1.0"
-	in.Unrecorded = []model.GateFinding{lifecycle.UnrecordedCommit("1a2b3c4", "history.jsonl", "line 4 names no command", "make the change through its command")}
-	got := lifecycle.Gate(in)
-	if !slices.Equal(kindsOf(got), []model.GateKind{model.GateUnrecorded, model.GatePin}) || got[0].Entity != "commit:1a2b3c4" ||
-		got[0].Msg != "commit 1a2b3c4 cannot be held to its own entries: line 4 names no command" {
-		t.Errorf("a commit that cannot be held: %+v, want it listed before the pin", got)
-	}
-}
-
 // TestAPinChangedWithoutItsUpgradeEntryIsListed (S64):a parent or
 // import pin that changed, came or went since the base is a finding naming
 // the pin, unless an upgrade entry of the branch names it; a rulebook the
@@ -424,12 +388,11 @@ func TestTheFindingsAreInTheOrderOfTheKinds(t *testing.T) {
 	_, ds := historyOf(t, baseEntries()...)
 	in := cleanGate(t)
 	in.Book.Identity.Extends.Version = "1.1.0"
-	in.Unrecorded = []model.GateFinding{lifecycle.UnrecordedCommit("1a2b3c4", "history.jsonl", "line 4 names no command", "")}
 	in.History, _ = historyOf(t, append(baseEntries(),
 		entry{kind: "new", entity: "rule:go.errors.2", status: model.Proposed, number: 5, previous: string(ds[2])},
 		entry{kind: "new", entity: "rule:go.errors.3", status: model.Proposed, number: 6, previous: "sha256:" + strings.Repeat("0", 64)})...)
 	got := kindsOf(lifecycle.Gate(in))
-	want := []model.GateKind{model.GateBroken, model.GateGap, model.GateUnrecorded, model.GatePin}
+	want := []model.GateKind{model.GateBroken, model.GateGap, model.GatePin}
 	if !slices.Equal(got, want) {
 		t.Errorf("the kinds found: %v, want %v", got, want)
 	}
@@ -439,7 +402,7 @@ func TestTheFindingsAreInTheOrderOfTheKinds(t *testing.T) {
 // leaves the trial judged by the merge base's window, and the change is
 // listed as the governance's.
 // Risk: a branch switches the trial finding off by editing the identity,
-// which guard edit leaves to the gate.
+// which the gate reads.
 func TestTheBranchDoesNotSetItsOwnTrialWindow(t *testing.T) {
 	t.Parallel()
 	es := append(baseEntries(), entry{kind: "trial", entity: "rule:go.errors.1", status: model.Trial})

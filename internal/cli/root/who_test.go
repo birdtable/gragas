@@ -42,27 +42,3 @@ func TestInitRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne(t *testing.T) {
 		t.Errorf("init records %q as who, want %q", who, "gragas init")
 	}
 }
-
-// TestARuleWordRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne: the rule
-// family hands in its command's path, rule promote, and not the leaf's name,
-// and the plan reads no identity. Planted break: the leaf's name (promote), no
-// who, or git's identity.
-func TestARuleWordRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne(t *testing.T) {
-	t.Parallel()
-	j := newJournal(t, map[string]string{
-		"rulebook.yaml":                 "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
-		"structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.2\n    statement: Log an error once.\n    strength: may\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: statement\n",
-		"sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n",
-	}, "rule", "promote", "go.errors.2", "--decision-title", "Decide it", "--decision-text", "Because.", "--apply")
-	j.sc.out.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/common.schema.json")
-	j.sc.out.SeedRepo(j.root, porttest.Repo{})
-	j.p.History = func(string) (port.History, error) { return j.p.World.History, nil }
-	if code := j.run(); code != exit.Done {
-		t.Fatalf("exit %d, word %q, said %q; want done", code, j.sc.closing(), sayOf(j)+strings.Join(j.sc.out.Said, "\n"))
-	}
-	h, _ := j.sc.out.File(j.root, "history.jsonl")
-	if who := whoOf(t, h); who != "gragas rule promote" {
-		t.Errorf("rule promote records %q as who, want %q", who, "gragas rule promote")
-	}
-}

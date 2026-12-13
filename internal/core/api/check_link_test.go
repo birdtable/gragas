@@ -114,7 +114,7 @@ func TestAPluginRefusedEndsCheckOnTheError(t *testing.T) {
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	seedBookRepo(w, root, presetRulesActive())
 	ports := w.Ports()
-	ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+	ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
 		OpenHistory: func() (port.History, error) { return ports.History, nil }}
 	_, ref, err := coreapi.CheckRulebook(context.Background(), ports, ask)
 	if ref != nil || err == nil || !strings.Contains(err.Error(), "could not be opened") {
@@ -196,7 +196,7 @@ func TestAPluginWhoseRankFailsEndsCheckOnTheError(t *testing.T) {
 			return plugin.RankResponse{Words: []plugin.Word{plugin.WordSame}}, nil
 		}
 		ports := w.Ports()
-		ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+		ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
 			OpenHistory: func() (port.History, error) { return ports.History, nil }}
 		out, ref, err := coreapi.CheckRulebook(context.Background(), ports, ask)
 		if broken {

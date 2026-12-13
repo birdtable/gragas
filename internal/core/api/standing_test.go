@@ -11,19 +11,11 @@ import (
 )
 
 // readers are the reading commands' compositions that ask the root's
-// standing before they read it: validate's, attention's and history's.
+// standing before they read it: validate's.
 func readers() map[string]func(context.Context, *journalWorld) error {
 	return map[string]func(context.Context, *journalWorld) error{
 		"validate": func(ctx context.Context, j *journalWorld) error {
 			_, err := coreapi.Validate(ctx, j.ports, j.root, "")
-			return err
-		},
-		"attention": func(ctx context.Context, j *journalWorld) error {
-			_, err := coreapi.Attention(ctx, j.ports, j.root, j.ports.Schema)
-			return err
-		},
-		"history": func(ctx context.Context, j *journalWorld) error {
-			_, err := coreapi.History(ctx, j.ports, coreapi.HistoryAsk{Root: j.root})
 			return err
 		},
 	}

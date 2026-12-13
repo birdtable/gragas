@@ -86,21 +86,21 @@ func TestAHandChangeOfASourceOrATermIsALifecycleChange(t *testing.T) {
 		edit                   func(*model.Book)
 		entity, field, command string
 	}{
-		{"locator", func(b *model.Book) { b.Sources[0].Locator = "https://example.org/go" }, "source:effective-go", "locator", "gragas source edit effective-go --locator"},
-		{"title", func(b *model.Book) { b.Sources[1].Title = "The Go FAQ" }, "source:go-faq", "title", "gragas source edit go-faq --title"},
-		{"attribution", func(b *model.Book) { b.Sources[0].Attribution = "The Go Authors" }, "source:effective-go", "attribution", "gragas source edit effective-go --attribution"},
+		{"locator", func(b *model.Book) { b.Sources[0].Locator = "https://example.org/go" }, "source:effective-go", "locator", ""},
+		{"title", func(b *model.Book) { b.Sources[1].Title = "The Go FAQ" }, "source:go-faq", "title", ""},
+		{"attribution", func(b *model.Book) { b.Sources[0].Attribution = "The Go Authors" }, "source:effective-go", "attribution", ""},
 		{"kind", func(b *model.Book) { b.Sources[0].Kind = model.SourceStandard }, "source:effective-go", "kind", ""},
-		{"a source renamed is one gone", func(b *model.Book) { b.Sources[1].Slug = "faq" }, "source:go-faq", "slug", "gragas source remove go-faq"},
-		{"a source renamed is one added", func(b *model.Book) { b.Sources[1].Slug = "faq" }, "source:faq", "slug", "gragas source new"},
+		{"a source renamed is one gone", func(b *model.Book) { b.Sources[1].Slug = "faq" }, "source:go-faq", "slug", ""},
+		{"a source renamed is one added", func(b *model.Book) { b.Sources[1].Slug = "faq" }, "source:faq", "slug", ""},
 		{"a new source", func(b *model.Book) {
 			b.Sources = append(b.Sources, model.Source{Slug: "rfc-9110", Kind: model.SourceStandard, Title: "HTTP", Locator: "RFC 9110"})
-		}, "source:rfc-9110", "slug", "gragas source new"},
-		{"a source held twice", func(b *model.Book) { b.Sources = append(b.Sources, b.Sources[0]) }, "source:effective-go", "slug", "gragas source new"},
-		{"a source gone", func(b *model.Book) { b.Sources = b.Sources[:1] }, "source:go-faq", "slug", "gragas source remove go-faq"},
-		{"literal", func(b *model.Book) { b.Terms[1].Literal = "spare-tyre" }, "term:spare", "literal", "gragas term edit spare --literal"},
-		{"retired by hand", func(b *model.Book) { b.Terms[1].Status = model.Retired }, "term:spare", "status", "gragas term retire spare"},
-		{"a new term", func(b *model.Book) { b.Terms = append(b.Terms, model.Term{Slug: "span", Definition: "A timed step."}) }, "term:span", "slug", "gragas term new"},
-		{"a term gone", func(b *model.Book) { b.Terms = b.Terms[1:] }, "term:wrap", "slug", "gragas term retire wrap"},
+		}, "source:rfc-9110", "slug", ""},
+		{"a source held twice", func(b *model.Book) { b.Sources = append(b.Sources, b.Sources[0]) }, "source:effective-go", "slug", ""},
+		{"a source gone", func(b *model.Book) { b.Sources = b.Sources[:1] }, "source:go-faq", "slug", ""},
+		{"literal", func(b *model.Book) { b.Terms[1].Literal = "spare-tyre" }, "term:spare", "literal", ""},
+		{"retired by hand", func(b *model.Book) { b.Terms[1].Status = model.Retired }, "term:spare", "status", ""},
+		{"a new term", func(b *model.Book) { b.Terms = append(b.Terms, model.Term{Slug: "span", Definition: "A timed step."}) }, "term:span", "slug", ""},
+		{"a term gone", func(b *model.Book) { b.Terms = b.Terms[1:] }, "term:wrap", "slug", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -170,15 +170,15 @@ func TestAHandChangeOfADecisionIsALifecycleChange(t *testing.T) {
 	}{
 		{"a new decision", func(b *model.Book) {
 			b.Decisions = append(b.Decisions, model.Decision{Slug: "flat", Title: "Flat", Text: "Keep it flat.", Who: "w", Date: "2026-04-01"})
-		}, "decision:flat", "slug", "gragas decision new or gragas decision supersede"},
-		{"a decision held twice", func(b *model.Book) { b.Decisions = append(b.Decisions, b.Decisions[2]) }, "decision:small", "slug", "gragas decision new or gragas decision supersede"},
+		}, "decision:flat", "slug", ""},
+		{"a decision held twice", func(b *model.Book) { b.Decisions = append(b.Decisions, b.Decisions[2]) }, "decision:small", "slug", ""},
 		{"a decision gone", func(b *model.Book) { b.Decisions = b.Decisions[:2] }, "decision:small", "slug", ""},
-		{"superseded by hand", func(b *model.Book) { b.Decisions[2].SupersededBy = "wrap-context" }, "decision:small", "superseded_by", "gragas decision supersede small"},
-		{"the chain cut by hand", func(b *model.Book) { b.Decisions[0].SupersededBy = "" }, "decision:wrap", "superseded_by", "gragas decision supersede wrap"},
-		{"supersedes another by hand", func(b *model.Book) { b.Decisions[1].Supersedes = "small" }, "decision:wrap-context", "supersedes", "gragas decision supersede small"},
+		{"superseded by hand", func(b *model.Book) { b.Decisions[2].SupersededBy = "wrap-context" }, "decision:small", "superseded_by", ""},
+		{"the chain cut by hand", func(b *model.Book) { b.Decisions[0].SupersededBy = "" }, "decision:wrap", "superseded_by", ""},
+		{"supersedes another by hand", func(b *model.Book) { b.Decisions[1].Supersedes = "small" }, "decision:wrap-context", "supersedes", ""},
 		{"a citation added by hand", func(b *model.Book) {
 			b.Decisions[2].Cites = &model.Cites{Sources: []string{"effective-go"}}
-		}, "decision:small", "cites", "gragas decision supersede small"},
+		}, "decision:small", "cites", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

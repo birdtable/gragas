@@ -3,7 +3,6 @@ package coreapi_test
 import (
 	"errors"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -56,7 +55,6 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 	want := []model.WiringLine{
 		{Kind: model.WiringImport, Tool: "eslint", Text: "presets/eslint.json", Where: "the config of eslint at /extends, as a list"},
 		{Kind: model.WiringInstall, Tool: "eslint", Text: "line<npm install --save-dev eslint>", Where: "a shell, run once, to get eslint"},
-		{Kind: model.WiringHook, Tier: model.TierAgent, Text: coreapi.GuardEditLine, Where: "the agent's settings, as the hook that reads each edit"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
 		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI"},
@@ -112,7 +110,7 @@ func TestAnAdapterWithNoWiringGetsNoLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Without) != 0 || len(got.Lines) != 6 {
+	if len(got.Without) != 0 || len(got.Lines) != 5 {
 		t.Errorf("value = %+v", got)
 	}
 }
@@ -134,7 +132,7 @@ func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.yaml", Line: onlyGragas,
 	})
-	if err != nil || len(got.Lines) != 8 {
+	if err != nil || len(got.Lines) != 7 {
 		t.Fatalf("got %+v, err %v; want the whole wiring", got, err)
 	}
 	want := `run the program "npm" "install" "--save-dev" "eslint" (the program, then its words), by hand`
@@ -160,8 +158,8 @@ func TestAFormThatNamesNoToolReadsNoPlugin(t *testing.T) {
 	}())
 	ask := coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.yaml", Line: markedLine}
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
-	if err != nil || len(got.Lines) != 6 || len(got.Without) != 0 {
-		t.Fatalf("no tool named: %+v, %v; want the six own lines and no error", got, err)
+	if err != nil || len(got.Lines) != 5 || len(got.Without) != 0 {
+		t.Fatalf("no tool named: %+v, %v; want the five own lines and no error", got, err)
 	}
 	ask.Tools = []string{"eslint"}
 	if _, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask); !errors.Is(err, port.ErrNotApproved) {
@@ -207,64 +205,6 @@ func TestTheDryRunPlanNamesTheToolsWithNoAdapterInOneRow(t *testing.T) {
 	}
 	if rows != 1 {
 		t.Errorf("rows = %d, sections %+v", rows, pl.Plan.Sections)
-	}
-}
-
-// TestTheAgentHookLineNamesTheFileTheLockNamesForAnAllowedFolder: the
-// agent's hook line names, once each in the order the folders are allowed,
-// the file the lock's hooks row names for an allowed folder, and no other
-// line names a file. gragas names no file of its own: a folder with no row
-// names none. The folder only chooses a row; a row for a folder not allowed,
-// and a row whose file is not a clean path inside its folder (one that
-// climbs out, is absolute, or lies beside the folder), name none, though the
-// lock's reader refuses them first. Risk: a check reads a file a lock points
-// it out of the project at, or guesses where a person keeps the line.
-// Planted failure: the row's file taken unchecked, a row taken for a folder
-// not allowed, or a file named for a folder with no row.
-func TestTheAgentHookLineNamesTheFileTheLockNamesForAnAllowedFolder(t *testing.T) {
-	t.Parallel()
-	w, root := wiringWorld(t)
-	hook := func(folder, file string) model.LockAgentHook { return model.LockAgentHook{Folder: folder, File: file} }
-	allow := func(folders []string, hooks ...model.LockAgentHook) model.LockAgents {
-		return model.LockAgents{Folders: folders, Hooks: hooks}
-	}
-	claude := []string{".claude"}
-	for _, c := range []struct {
-		name   string
-		agents model.LockAgents
-		want   []string
-	}{
-		{"no agent folder", model.LockAgents{}, nil},
-		{".claude with its row", allow(claude, hook(".claude", ".claude/settings.json")), []string{".claude/settings.json"}},
-		{"another agent's folder with its row", allow([]string{".cursor"}, hook(".cursor", ".cursor/hooks.json")), []string{".cursor/hooks.json"}},
-		{"two folders, in the order allowed", allow([]string{".cursor", ".claude"}, hook(".claude", ".claude/settings.json"), hook(".cursor", ".cursor/hooks.json")),
-			[]string{".cursor/hooks.json", ".claude/settings.json"}},
-		{".claude with no row", allow(claude), nil},
-		{"a row for a folder not allowed", allow(claude, hook(".cursor", ".cursor/hooks.json")), nil},
-		{"a row with no folder allowed", allow(nil, hook(".claude", ".claude/settings.json")), nil},
-		{"a file that climbs out", allow(claude, hook(".claude", ".claude/../../etc/passwd")), nil},
-		{"a file that climbs out and back", allow(claude, hook(".claude", ".claude/../outside.json")), nil},
-		{"a file above the project", allow(claude, hook(".claude", "../.claude/settings.json")), nil},
-		{"an absolute file", allow(claude, hook(".claude", "/.claude/settings.json")), nil},
-		{"a file beside the folder", allow(claude, hook(".claude", ".claudex/settings.json")), nil},
-		{"a file with a backslash", allow(claude, hook(".claude", ".claude/.."+`\`+"settings.json")), nil},
-		{"a file with a colon", allow(claude, hook(".claude", ".claude/x:settings.json")), nil},
-	} {
-		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-			Root: root, Ignore: ".gragas/state.yaml", Line: markedLine, Agents: c.agents,
-		})
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		for _, l := range got.Lines {
-			want := []string(nil)
-			if l.Kind == model.WiringHook && l.Tier == model.TierAgent {
-				want = c.want
-			}
-			if !slices.Equal(l.Files, want) {
-				t.Errorf("%s: the %s %s line names %q, want %q", c.name, l.Kind, l.Tier, l.Files, want)
-			}
-		}
 	}
 }
 

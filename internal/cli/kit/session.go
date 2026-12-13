@@ -29,7 +29,7 @@ type Build struct {
 type Session interface {
 	Screen
 	// Aside writes line on standard error, whatever the answer's form: the
-	// hook hands it to the agent whose edit guard edit refuses.
+	// a hook hands it to the agent.
 	Aside(line string)
 	// End draws how the run ended and returns the code it ends with.
 	End(e Ending) int
@@ -61,8 +61,6 @@ type Operations interface {
 	// the error is a folder with no one rulebook, or one not ready to read.
 	CheckRulebook(ctx context.Context) (model.RulebookCheck, *model.Refusal, error)
 	Plans
-	// Sources are the plans of the sources a rule cites.
-	Sources
 	// Projects are the operations of check below a pin.
 	Projects
 	// Releases are the operations of fetch.
@@ -75,27 +73,6 @@ type Operations interface {
 	// Listings are what the folder holds, listed, and the contract commands'
 	// operations beside them.
 	Listings
-	// Guarding is what guard reaches.
-	Guarding
-}
-
-// Guarding is what the guard reaches of a run: the core's judgement of the
-// edit on standard input.
-type Guarding interface {
-	// GuardEdit reads the proposed edit from standard input, as the agent's
-	// hook gives it, and judges it in the working folder: allowed with no
-	// lifecycle field changed, refused otherwise, and refused whenever it
-	// cannot be read or judged. The one error is a folder that holds no
-	// rulebook or one not ready to read.
-	GuardEdit(ctx context.Context) (model.Guard, *model.Refusal, error)
-	// GuardStaged judges the change staged in the working folder's
-	// repository, HEAD against the index: allowed when every lifecycle field
-	// it changes is recorded by a history line it appends, and every line it
-	// appends replays to its own plan digest and to the staged bytes; refused
-	// otherwise, and whenever it cannot be read or replayed. The one error is
-	// a folder that holds no rulebook or one not ready to read. mergeHook is
-	// a run as git's pre-merge-commit hook, before git records the merge.
-	GuardStaged(ctx context.Context, mergeHook bool) (model.Guard, *model.Refusal, error)
 }
 
 // Cmd is the cobra command of a run, which only the root knows the type of.
@@ -128,14 +105,6 @@ type Listings interface {
 	// entries and the rules that hold them. An error is a folder that cannot be
 	// listed (no rulebook, findings, not ready).
 	Tools(ctx context.Context) (model.ToolsListing, error)
-	// Attention lists what needs the maintainer of the rulebook, as of the day the
-	// run's clock gives. An error is a folder that cannot be listed (no
-	// rulebook, not ready).
-	Attention(ctx context.Context) (model.AttentionListing, error)
-	// Conflicts lists the entry conflicts of the rulebook of the folder: each
-	// tool entry two rules bind to different values, options or severity. An
-	// error is a folder that cannot be listed (no rulebook, findings, not ready).
-	Conflicts(ctx context.Context) (model.ConflictsListing, error)
 	// Coverage lists the rulebook's coverage both ways: the rules a binding
 	// holds, the entries they explain and the upstream entries nothing
 	// explains. An error is a folder that cannot be listed (no rulebook,
@@ -174,33 +143,6 @@ type Screen interface {
 // Plans are the writes a session plans, each through the one form every plan
 // command ends in.
 type Plans interface {
-	// Import plans the rules of a guide and the entries of the configs the
-	// request names: a rule whose name is an entry enters active, the rest
-	// proposed. A field the request leaves empty is asked at a terminal and,
-	// off one, ends the run on usage naming its flag; an import with no guide
-	// and no entries ends "done, nothing to import".
-	Import(ctx context.Context, cmd Cmd, in model.ImportInput) int
-	// DecisionNew plans the record of a decision. A field the request leaves
-	// empty is asked at a terminal and, off one, ends the run on usage naming
-	// its flag.
-	DecisionNew(ctx context.Context, cmd Cmd, req model.NewDecisionRecord) int
-	// DecisionSupersede plans a new decision that replaces the one the request
-	// names: the old is marked, and each rule standing on it moves to the new.
-	DecisionSupersede(ctx context.Context, cmd Cmd, req model.SupersedeDecision) int
-	// Undo plans the entry that takes back the last change the history records.
-	Undo(ctx context.Context, cmd Cmd) int
-	// Bind plans the addition of a binding to a rule.
-	Bind(ctx context.Context, cmd Cmd, req model.BindRule) int
-	// Rebind plans the change of a binding of a rule.
-	Rebind(ctx context.Context, cmd Cmd, req model.RebindRule) int
-	// Unbind plans the removal of a binding of a rule.
-	Unbind(ctx context.Context, cmd Cmd, req model.UnbindRule) int
-	// Fix plans the corrections picked over the rulebook's findings, as one
-	// plan with one history entry for each. picks are the --pick values; with
-	// none, a person at a terminal picks from the menu, and off one the help is
-	// printed and the run ends on usage. The decision flags of cmd are asked
-	// for when a renumber is picked.
-	Fix(ctx context.Context, cmd Cmd, picks []string) int
 	// Upgrade shows the plan of moving the project's lock from the release
 	// it holds to the one its pin names, both from the releases cache. This
 	// build writes nothing: the plan is shown and the run ends declined.
@@ -223,20 +165,6 @@ type Ledgers interface {
 	// is refused with the growth named, and a request that changes nothing
 	// ends done, with nothing to do.
 	Baseline(ctx context.Context, cmd Cmd, req model.CountBaseline) int
-}
-
-// Sources are the plans of the sources a rule cites, each through the one
-// form every plan command ends in.
-type Sources interface {
-	// SourceNew plans the record of a source. A field the request leaves empty
-	// is asked at a terminal and, off one, ends the run on usage naming its flag.
-	SourceNew(ctx context.Context, cmd Cmd, req model.NewSource) int
-	// SourceEdit plans a change of a source's title, locator or attribution, and
-	// a note on each rule that cites it.
-	SourceEdit(ctx context.Context, cmd Cmd, req model.EditSource) int
-	// SourceRemove plans taking out a source no rule cites; one that a rule cites
-	// is refused, naming each such rule.
-	SourceRemove(ctx context.Context, cmd Cmd, req model.RemoveSource) int
 }
 
 // Presets are the write of the tools' presets and the proof run of the

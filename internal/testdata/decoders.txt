@@ -20,8 +20,6 @@ cmd/gragas-dev/selfcheck.go	judgeSelfCheck	FuzzJudgeSelfCheck
 cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the export list gragas-generate writes in the tree
 cmd/gragas-release/built.go	readBuilt	FuzzReadBuilt
 cmd/gragas-release/draft.go	readReleases	FuzzReadReleases
-internal/core/api/guard_hook.go	ParseHookEdit	FuzzParseHookEdit
-internal/core/api/guard_hook.go	oneKeyEach	FuzzParseHookEdit
 internal/core/api/journal.go	groups	FuzzJournalDetails
 internal/core/api/journal.go	outcomeOf	FuzzJournalDetails
 internal/core/api/journal_restore.go	JournalRestore	FuzzJournalDetails

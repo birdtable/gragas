@@ -44,7 +44,7 @@ func proofCheckWorld(t *testing.T, rules string, cell func(text string, rung int
 func proofCheck(t *testing.T, w *porttest.World, root model.Root, contracts bool) model.RulebookCheck {
 	t.Helper()
 	p := w.Ports()
-	ask := coreapi.CheckAsk{Root: root, Replay: noReplay(t), OpenHistory: func() (port.History, error) { return p.History, nil }}
+	ask := coreapi.CheckAsk{Root: root, OpenHistory: func() (port.History, error) { return p.History, nil }}
 	if contracts {
 		ask.Contracts = p.Schema
 	}
@@ -132,7 +132,7 @@ func TestCheckRefusesAGridItCannotRead(t *testing.T) {
 		return model.Cell{Binding: text, ToolVersion: "2.5.0", Result: model.TruthPass, Rung: rung, Level: model.RunPair}
 	})
 	p := w.Ports()
-	ask := coreapi.CheckAsk{Root: root, Replay: noReplay(t), OpenHistory: func() (port.History, error) { return p.History, nil }}
+	ask := coreapi.CheckAsk{Root: root, OpenHistory: func() (port.History, error) { return p.History, nil }}
 	if _, _, err := coreapi.CheckRulebook(context.Background(), p, ask); err == nil || !strings.Contains(err.Error(), "proof grid") {
 		t.Errorf("CheckRulebook with no contracts = %v, want the grid refused", err)
 	}

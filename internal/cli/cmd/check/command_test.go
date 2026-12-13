@@ -142,8 +142,8 @@ func dashCIsRefused(c *cobra.Command) error {
 func TestAGateFindingEndsOnFindingsAndIsListedWithWhatIsNotAvailable(t *testing.T) {
 	t.Parallel()
 	s := newInBook()
-	s.res = model.RulebookCheck{BaseRef: "origin/main", Commits: 1,
-		Gate:        []model.GateFinding{{Kind: model.GateUnrecorded, Entity: "rule:go.errors.1", Msg: "commit 2222 makes status active", Fix: "gragas rule promote go.errors.1"}},
+	s.res = model.RulebookCheck{BaseRef: "origin/main",
+		Gate:        []model.GateFinding{{Kind: model.GateRewritten, Entity: "history.jsonl", Msg: "line 3 was rewritten", Fix: "put line 3 back as it was"}},
 		Unavailable: []model.Unavailable{{Name: "proof marks", Reason: "check takes them in a later release"}}}
 	runCheck(t, s)
 	e := *s.ended
@@ -151,7 +151,7 @@ func TestAGateFindingEndsOnFindingsAndIsListedWithWhatIsNotAvailable(t *testing.
 		t.Fatalf("ended %+v; want findings naming the gate finding and the base ref", e)
 	}
 	text := fmt.Sprint(e.Lead)
-	for _, want := range []string{"Gate", string(model.GateUnrecorded), "commit 2222", "Fix: gragas rule promote", "Not available yet", "a later release"} {
+	for _, want := range []string{"Gate", string(model.GateRewritten), "line 3 was rewritten", "Fix: put line 3 back", "Not available yet", "a later release"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the listing does not say %q: %s", want, text)
 		}

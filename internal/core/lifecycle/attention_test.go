@@ -184,7 +184,7 @@ func mustAdd(t *testing.T, day string, days int) string {
 // can move.
 func TestTheAttentionListingReadsNoClock(t *testing.T) {
 	t.Parallel()
-	for _, f := range []string{"attention.go", "../../model/attention.go", "../../cli/cmd/attention/command.go"} {
+	for _, f := range []string{"attention.go", "../../model/attention.go"} {
 		src, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

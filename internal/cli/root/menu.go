@@ -85,7 +85,7 @@ type group struct {
 // the rulebook group first and the project group second, and upgrade in each:
 // the two groups ask for their subject.
 func lead(p Place) []group {
-	rulebook := group{"rulebook", []string{"validate", "rule", "bind", "prove", "attention"}}
+	rulebook := group{"rulebook", []string{"validate", "rule", "prove"}}
 	project := group{"project", []string{"status", "explain", "check", "waive", "upgrade"}}
 	switch p {
 	case PlaceRulebook:
