@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -79,7 +80,9 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 			t.Fatal(err)
 		}
 	}
-	env := map[string]string{"COLUMNS": "80"}
+	// The fingerprint is a tree sum taken through git, so the settings name it.
+	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	env := map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}
 	plan := []string{"release", "--out", out,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
 		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),
