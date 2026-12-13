@@ -33,13 +33,7 @@ func gitEnv(t *testing.T) []string {
 // test when it fails.
 func repoGit(t *testing.T, env []string, dir string, args ...string) {
 	t.Helper()
-	cmd := configtest.GitCommand(t.Context(), "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Env = env
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
+	configtest.MustGit(t, dir, env, append([]string{"-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}, args...)...)
 }
 
 // releaseCall is one start of goreleaser, as build asked for it.

@@ -50,15 +50,11 @@ func gitEnv(env map[string]string) []string {
 // gitIn runs git in dir as the binary runs it, in gitEnv.
 func gitIn(t *testing.T, dir string, env map[string]string, args ...string) string {
 	t.Helper()
-	c := configtest.GitCommand(t.Context(), "-c", "commit.gpgsign=false")
-	c.Args = append(c.Args, args...)
-	c.Dir = dir
-	c.Env = gitEnv(env)
-	out, err := c.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
+	stdout, stderr, code, err := configtest.GitRun(t, dir, gitEnv(env), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
+	if err != nil || code != 0 {
+		t.Fatalf("git %v: exit %d, %v\n%s", args, code, err, append(stdout, stderr...))
 	}
-	return string(out)
+	return string(append(stdout, stderr...))
 }
 
 // commitAll stages every file and commits it.

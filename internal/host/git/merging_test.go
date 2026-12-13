@@ -63,10 +63,8 @@ func TestAMergeThatStoppedOnAConflictIsMerging(t *testing.T) {
 	story(t, home, dir, "checkout", "-q", "-f", "side")
 	write(t, dir, map[string]string{"rules/a.yaml": "side\n", "side.txt": "side\n"})
 	story(t, home, dir, "commit", "-q", "-a", "-m", "side two")
-	cmd := configtest.GitCommand(t.Context(), "merge", "-q", "main")
-	cmd.Dir = dir
-	cmd.Env = append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
-	if err := cmd.Run(); err == nil {
+	env := append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
+	if _, _, code, err := configtest.GitRun(t, dir, env, "merge", "-q", "main"); err == nil && code == 0 {
 		t.Fatal("the fixture's merge had no conflict")
 	}
 	if got, err := adapter(t, configtest.Git(t), home).Merging(t.Context(), root); err != nil || !slices.Equal(got, []string{commitOf(t, "two")}) {

@@ -1038,11 +1038,9 @@ func rawTreeOf(t *testing.T, home, dir string, entries ...[2]string) string {
 		}
 		body = append(append(body, "100644 "+e[0]+"\x00"...), oid...)
 	}
-	cmd := configtest.GitCommand(t.Context(), "hash-object", "-t", "tree", "-w", "--literally", "--stdin")
-	cmd.Dir, cmd.Env, cmd.Stdin = dir, fixtureEnv(home), bytes.NewReader(body)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("hash-object: %v", err)
+	out, errOut, code, err := configtest.GitPiped(t, dir, fixtureEnv(home), configtest.Pipes{Stdin: bytes.NewReader(body)}, "hash-object", "-t", "tree", "-w", "--literally", "--stdin")
+	if err != nil || code != 0 {
+		t.Fatalf("hash-object: exit %d, %v: %s", code, err, errOut)
 	}
 	return strings.TrimSpace(string(out))
 }

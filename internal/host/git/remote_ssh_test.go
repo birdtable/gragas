@@ -5,7 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
-	"io"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -163,23 +163,11 @@ func serveSession(t *testing.T, ch ssh.Channel, requests <-chan *ssh.Request, re
 			continue
 		}
 		_ = r.Reply(true, nil)
-		cmd := configtest.GitCommand(t.Context())
-		cmd.Args = append(cmd.Args, "upload-pack", repo)
-		cmd.Env = []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
-		cmd.Stdout, cmd.Stderr = ch, ch.Stderr()
-		in, err := cmd.StdinPipe()
-		if err != nil {
-			logs.write("stdin: " + err.Error() + "\n")
-			return
-		}
-		go func() {
-			_, _ = io.Copy(in, ch)
-			_ = in.Close()
-		}()
+		env := []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
 		code := uint32(0)
-		if err := cmd.Run(); err != nil {
+		if _, _, exit, err := configtest.GitPiped(t, "", env, configtest.Pipes{Stdin: ch, Stdout: ch, Stderr: ch.Stderr()}, "upload-pack", repo); err != nil || exit != 0 {
 			code = 1
-			logs.write("upload-pack: " + err.Error() + "\n")
+			logs.write(fmt.Sprintf("upload-pack: %v (exit %d)\n", err, exit))
 		}
 		_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{code}))
 		return

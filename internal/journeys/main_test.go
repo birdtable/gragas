@@ -214,13 +214,21 @@ func commandOf(t *testing.T, bin, dir string, env map[string]string, args ...str
 	t.Helper()
 	c := exec.CommandContext(t.Context(), bin, args...) //nolint:gosec // the binary this suite built
 	c.Dir = dir
+	c.Env = suiteEnv(t, env)
+	return c
+}
+
+// suiteEnv is the environment of every program of the suite: the isolated
+// one, then COLUMNS, the state home and GRAGAS_SHELL, then env over them.
+func suiteEnv(t *testing.T, env map[string]string) []string {
+	t.Helper()
 	set := map[string]string{"COLUMNS": "80", stateKey: stateHome(t), "GRAGAS_SHELL": "posix"}
 	maps.Copy(set, env)
-	c.Env = configtest.Inherited()
+	out := configtest.Inherited()
 	for _, k := range slices.Sorted(maps.Keys(placed(set))) {
-		c.Env = append(c.Env, k+"="+placed(set)[k])
+		out = append(out, k+"="+placed(set)[k])
 	}
-	return c
+	return out
 }
 
 // gitSettings names git's own settings for a test's home, for a test that runs

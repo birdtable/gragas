@@ -8,7 +8,6 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -49,17 +48,16 @@ func storyIn(t *testing.T, home, dir, stdin string, args ...string) string {
 func storyTry(t *testing.T, home, dir, stdin string, args ...string) (out, stderr string, err error) {
 	t.Helper()
 	who := contracttest.FixtureWho()
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Stdin = strings.NewReader(stdin)
-	cmd.Env = append(fixtureEnv(home), "LC_ALL=C",
+	env := append(fixtureEnv(home), "LC_ALL=C",
 		"GIT_AUTHOR_NAME="+who.Name, "GIT_AUTHOR_EMAIL="+who.Email, "GIT_AUTHOR_DATE="+contracttest.FixtureDate,
 		"GIT_COMMITTER_NAME="+who.Name, "GIT_COMMITTER_EMAIL="+who.Email, "GIT_COMMITTER_DATE="+contracttest.FixtureDate,
 	)
-	b, err := cmd.Output()
-	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
-		stderr = string(ee.Stderr)
+	b, errOut, code, err := configtest.GitPiped(t, dir, env, configtest.Pipes{Stdin: strings.NewReader(stdin)}, args...)
+	if err == nil && code != 0 {
+		err = fmt.Errorf("exit status %d", code)
+	}
+	if err != nil {
+		stderr = string(errOut)
 	}
 	return strings.TrimSpace(string(b)), stderr, err
 }
@@ -640,10 +638,8 @@ func TestAMergeInProgressIsNotReady(t *testing.T) {
 	story(t, home, dir, "checkout", "-q", "-f", "side")
 	write(t, dir, map[string]string{"rules/a.yaml": "side\n", "side.txt": "side\n"})
 	story(t, home, dir, "commit", "-q", "-a", "-m", "side two")
-	cmd := configtest.GitCommand(t.Context(), "merge", "-q", "main")
-	cmd.Dir = dir
-	cmd.Env = append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
-	if err := cmd.Run(); err == nil {
+	env := append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
+	if _, _, code, err := configtest.GitRun(t, dir, env, "merge", "-q", "main"); err == nil && code == 0 {
 		t.Fatal("the fixture's merge had no conflict")
 	}
 	_, err := adapter(t, configtest.Git(t), home).Files(t.Context(), root, "")
@@ -706,11 +702,7 @@ func TestAPartialCloneFetchesNothing(t *testing.T) {
 		t.Errorf("Blob of a blob the clone lacks: %v, want failed with the run id", err)
 	}
 	blob := story(t, home, string(src), "rev-parse", "v1:rules/a.yaml")
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, "--no-lazy-fetch", "cat-file", "-e", blob)
-	cmd.Dir = dir
-	cmd.Env = fixtureEnv(home)
-	if cmd.Run() == nil {
+	if _, _, code, err := configtest.GitRun(t, dir, fixtureEnv(home), "--no-lazy-fetch", "cat-file", "-e", blob); err == nil && code == 0 {
 		t.Error("the blob is in the clone after the read: it was fetched")
 	}
 }

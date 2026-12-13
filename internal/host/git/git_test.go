@@ -76,13 +76,7 @@ func fixtureEnv(home string) []string {
 // config of home and nothing else of this process's git.
 func gitIn(t *testing.T, home, dir string, args ...string) {
 	t.Helper()
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Env = fixtureEnv(home)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
+	configtest.MustGit(t, dir, fixtureEnv(home), args...)
 }
 
 // fixture is a home of its own and a repository in it, with who as the

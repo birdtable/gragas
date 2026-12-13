@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"fmt"
 	"github.com/birdtable/go-files/filestest"
 	"net/url"
 	"os"
@@ -19,15 +20,15 @@ import (
 // printed.
 func hooksGit(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Env = append(configtest.Inherited(),
+	env := append(configtest.Inherited(),
 		"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=Alex", "GIT_AUTHOR_EMAIL=alex@example.com",
 		"GIT_COMMITTER_NAME=Alex", "GIT_COMMITTER_EMAIL=alex@example.com")
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	stdout, stderr, code, err := configtest.GitRun(t, dir, env, args...)
+	if err == nil && code != 0 {
+		err = fmt.Errorf("exit status %d", code)
+	}
+	return string(append(stdout, stderr...)), err
 }
 
 // mustGit is hooksGit that ends the test on a failure.

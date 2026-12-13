@@ -48,10 +48,8 @@ func failingHooks(t *testing.T, repo, mark string, env map[string]string) {
 	for _, h := range hooks {
 		fake.Program(t, folder, h, fake.AppendFile(mark, h+"\n"), fake.Exit(1))
 	}
-	c := configtest.GitCommand(t.Context(), "tag", "-a", "-m", "a tag the hooks refuse", "hooked")
-	c.Dir, c.Env = repo, gitEnv(env)
-	if out, err := c.CombinedOutput(); err == nil {
-		t.Fatalf("a plain git tag through the failing hooks was made: %s", out)
+	if out, errOut, code, err := configtest.GitRun(t, repo, gitEnv(env), "tag", "-a", "-m", "a tag the hooks refuse", "hooked"); err == nil && code == 0 {
+		t.Fatalf("a plain git tag through the failing hooks was made: %s", append(out, errOut...))
 	}
 	if _, err := os.Stat(mark); err != nil {
 		t.Fatalf("a plain git tag left no hook's mark, so the hooks are not live: %v", err)

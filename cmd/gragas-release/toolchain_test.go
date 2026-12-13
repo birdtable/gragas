@@ -50,12 +50,7 @@ func TestTheToolchainsGitReadsTheFolderItIsGiven(t *testing.T) {
 		write(t, filepath.Join(dir, "f.txt"), dir+"\n")
 		repoGit(t, env, dir, "add", ".")
 		repoGit(t, env, dir, "commit", "-q", "-m", "base")
-		cmd := configtest.GitCommand(t.Context(), "rev-parse", "HEAD")
-		cmd.Dir, cmd.Env = dir, env
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
+		out := configtest.MustGit(t, dir, env, "rev-parse", "HEAD")
 		heads[i] = strings.TrimSpace(string(out))
 	}
 	gitDir := filepath.Join(other, ".git")

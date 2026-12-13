@@ -360,13 +360,13 @@ func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	}
 }
 
-// gitIn runs c, a git command, in dir with no config of the account or the
+// gitIn runs git with args in dir with no config of the account or the
 // system, and fails the test with its output if it does not succeed.
-func gitIn(t *testing.T, dir string, c *exec.Cmd) {
+func gitIn(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	c.Env = gittest.Git(dir)
-	if out, ok := inCopy(dir, c); !ok {
-		t.Fatalf("%s in %s:\n%s", strings.Join(c.Args, " "), dir, out)
+	stdout, stderr, code, err := configtest.GitRun(t, dir, gittest.Git(dir), args...)
+	if err != nil || code != 0 {
+		t.Fatalf("git %s in %s:\n%s", strings.Join(args, " "), dir, configtest.GoSaid(string(append(stdout, stderr...))))
 	}
 }
 
@@ -380,13 +380,13 @@ func snapshotOf(t *testing.T, repo string) string {
 	if err := copyTree(t.Context(), repo, snap); err != nil {
 		t.Fatal(err)
 	}
-	gitIn(t, snap, configtest.GitCommand(t.Context(), "init", "--quiet"))
+	gitIn(t, snap, "init", "--quiet")
 	gittest.SetConfig(t, snap, "gc.auto", "0")
 	gittest.SetConfig(t, snap, "maintenance.auto", "false")
 	// The pinned tools' link is left out of the index, as the copy leaves it
 	// out: git reads a junction as a folder and would walk the whole of
 	// .tools, past git's longest path.
-	gitIn(t, snap, configtest.GitCommand(t.Context(), "add", "--force", "--", ".", ":(exclude).tools"))
+	gitIn(t, snap, "add", "--force", "--", ".", ":(exclude).tools")
 	return snap
 }
 
@@ -410,10 +410,10 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	}
 	put("a.go", "package a\n")
 	put("pkg/b.go", "package b\n")
-	gitIn(t, repo, configtest.GitCommand(t.Context(), "init", "--quiet"))
+	gitIn(t, repo, "init", "--quiet")
 	gittest.SetConfig(t, repo, "gc.auto", "0")
 	gittest.SetConfig(t, repo, "maintenance.auto", "false")
-	gitIn(t, repo, configtest.GitCommand(t.Context(), "add", "."))
+	gitIn(t, repo, "add", ".")
 	put("explorer/node_modules/.pnpm-task-run-state-v1/run.jsonl", "{}\n")
 	put("dist/out.js", "x\n")
 	put(".plant-1/f", "x\n")

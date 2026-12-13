@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,11 +22,11 @@ import (
 // stops on a conflict the journey then resolves by hand.
 func gitTry(t *testing.T, dir string, env map[string]string, args ...string) error {
 	t.Helper()
-	c := configtest.GitCommand(t.Context(), "-c", "commit.gpgsign=false")
-	c.Args = append(c.Args, args...)
-	c.Dir = dir
-	c.Env = gitEnv(env)
-	return c.Run()
+	_, _, code, err := configtest.GitRun(t, dir, gitEnv(env), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
+	if err == nil && code != 0 {
+		return fmt.Errorf("exit status %d", code)
+	}
+	return err
 }
 
 // branched is the promote rulebook on main and a branch side from it, made

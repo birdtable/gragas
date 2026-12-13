@@ -67,22 +67,19 @@ func (w remoteWorld) hostAdapter(t *testing.T, set func(*git.Config)) *git.Git {
 // which gosec blocklists, so suppressions.txt does not grow.
 func backend(t *testing.T, root string) nettest.Handler {
 	t.Helper()
-	ctx := t.Context()
 	return nettest.HandlerFunc(func(rw nettest.ResponseWriter, r *nettest.Request) {
-		cmd := configtest.GitCommand(ctx, "http-backend")
-		cmd.Dir, cmd.Stdin = root, r.Body
-		cmd.Env = []string{
+		env := []string{
 			"GIT_PROJECT_ROOT=" + root, "GIT_HTTP_EXPORT_ALL=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
 			"GATEWAY_INTERFACE=CGI/1.1", "REMOTE_ADDR=127.0.0.1", "REQUEST_METHOD=" + r.Method, "PATH_INFO=" + r.URL.Path,
 			"QUERY_STRING=" + r.URL.RawQuery, "CONTENT_TYPE=" + r.Header.Get("Content-Type"),
 			"HTTP_CONTENT_ENCODING=" + r.Header.Get("Content-Encoding"), "GIT_PROTOCOL=" + r.Header.Get("Git-Protocol"),
 		}
 		if r.ContentLength >= 0 {
-			cmd.Env = append(cmd.Env, "CONTENT_LENGTH="+strconv.FormatInt(r.ContentLength, 10))
+			env = append(env, "CONTENT_LENGTH="+strconv.FormatInt(r.ContentLength, 10))
 		}
-		out, err := cmd.Output()
+		out, _, exit, err := configtest.GitPiped(t, root, env, configtest.Pipes{Stdin: r.Body}, "http-backend")
 		head, body, found := bytes.Cut(out, []byte("\r\n\r\n"))
-		if err != nil || !found {
+		if err != nil || exit != 0 || !found {
 			nettest.Error(rw, "http-backend failed", nettest.StatusInternalServerError)
 			return
 		}
