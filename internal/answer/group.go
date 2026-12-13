@@ -65,42 +65,57 @@ func ByScope(rows []FileRule, asked, known []string) (Grouped, error) {
 	}
 	slices.Sort(out.Unknown)
 
-	groups := map[string]*Group{}
-	inGroup := map[string]map[string]bool{}
-	rules := map[string]Row{}
+	gr := grouper{groups: map[string]*Group{}, inGroup: map[string]map[string]bool{}, rules: map[string]Row{}}
 	for i, r := range rows {
 		if err := checkRow(r, askedSet, knownSet); err != nil {
 			return Grouped{}, fmt.Errorf("%w: row %d: %w", ErrBadRow, i+1, err)
 		}
-		row := Row{ID: r.Rule, Text: r.Text, Extra: slices.Clone(r.Extra)}
-		if err := checkColumns(row); err != nil {
+		if err := gr.add(r); err != nil {
 			return Grouped{}, fmt.Errorf("%w: row %d: %w", ErrBadRow, i+1, err)
 		}
-		if seen, ok := rules[r.Rule]; ok && (seen.Text != row.Text || !slices.Equal(seen.Extra, row.Extra)) {
-			return Grouped{}, fmt.Errorf("%w: row %d: the rule %q has a second text or a second value of a column", ErrBadRow, i+1, r.Rule)
-		}
-		rules[r.Rule] = row
-		tags := slices.Clone(r.Tags)
-		slices.Sort(tags)
-		g, ok := groups[r.Scope]
-		if !ok {
-			g = &Group{ID: r.Scope, Description: r.Description, Level: r.Level, Tags: tags}
-			groups[r.Scope] = g
-			inGroup[r.Scope] = map[string]bool{}
-		} else if g.Description != r.Description || g.Level != r.Level || !slices.Equal(g.Tags, tags) {
-			return Grouped{}, fmt.Errorf("%w: row %d: the scope %q has a second description, level or tags", ErrBadRow, i+1, r.Scope)
-		}
-		if !inGroup[r.Scope][r.Rule] {
-			inGroup[r.Scope][r.Rule] = true
-			g.Rows = append(g.Rows, row)
-		}
 	}
-	for _, g := range groups {
+	for _, g := range gr.groups {
 		slices.SortFunc(g.Rows, func(a, b Row) int { return strings.Compare(a.ID, b.ID) })
 		out.Groups = append(out.Groups, *g)
 	}
 	slices.SortFunc(out.Groups, func(a, b Group) int { return strings.Compare(a.ID, b.ID) })
 	return out, nil
+}
+
+// grouper is the groups made so far: each scope's group, the rules already in
+// it, and each rule's row as first seen.
+type grouper struct {
+	groups  map[string]*Group
+	inGroup map[string]map[string]bool
+	rules   map[string]Row
+}
+
+// add puts a checked row's rule in its scope's group, refusing a row that
+// contradicts an earlier one on the rule or on the scope.
+func (gr grouper) add(r FileRule) error {
+	row := Row{ID: r.Rule, Text: r.Text, Extra: slices.Clone(r.Extra)}
+	if err := checkColumns(row); err != nil {
+		return err
+	}
+	if seen, ok := gr.rules[r.Rule]; ok && (seen.Text != row.Text || !slices.Equal(seen.Extra, row.Extra)) {
+		return fmt.Errorf("the rule %q has a second text or a second value of a column", r.Rule)
+	}
+	gr.rules[r.Rule] = row
+	tags := slices.Clone(r.Tags)
+	slices.Sort(tags)
+	g, ok := gr.groups[r.Scope]
+	if !ok {
+		g = &Group{ID: r.Scope, Description: r.Description, Level: r.Level, Tags: tags}
+		gr.groups[r.Scope] = g
+		gr.inGroup[r.Scope] = map[string]bool{}
+	} else if g.Description != r.Description || g.Level != r.Level || !slices.Equal(g.Tags, tags) {
+		return fmt.Errorf("the scope %q has a second description, level or tags", r.Scope)
+	}
+	if !gr.inGroup[r.Scope][r.Rule] {
+		gr.inGroup[r.Scope][r.Rule] = true
+		g.Rows = append(g.Rows, row)
+	}
+	return nil
 }
 
 // pathSet is the paths as a set, refusing an empty one and, when within is
