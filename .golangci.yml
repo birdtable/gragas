@@ -4826,6 +4826,12 @@ linters:
         - pattern: '^filepath\.WalkDir$'
           pkg: '^path/filepath$'
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"
+        - pattern: '^ddl\.References$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its Tables"
+        - pattern: '^ddl\.Render$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its Tables"
         - pattern: '^ddl\.CheckGoldens$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
           msg: "arch.shared.8: table-goldens belongs to internal/core/contract; use its Tables"
@@ -5323,6 +5329,10 @@ linters:
       - path: '_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk belongs to "
+      # internal/core/contract owns table-references, so it makes the calls.
+      - path: '(^|/)internal/core/contract/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: table-references belongs to "
       # internal/core/contract owns table-goldens, so it makes the calls.
       - path: '(^|/)internal/core/contract/[^/]+\.go$'
         linters: [forbidigo]
