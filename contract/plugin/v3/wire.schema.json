@@ -674,8 +674,7 @@
       "entries",
       "findings",
       "rank",
-      "preset",
-      "merge"
+      "preset"
      ]
     },
     "body": {

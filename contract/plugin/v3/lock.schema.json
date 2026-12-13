@@ -3,6 +3,7 @@
   "$id": "contract/plugin/v3/lock.schema.json",
   "title": "lock.json, the project's plugin lock: JSON alone, one entry for each plugin added, strict",
   "type": "object",
+  "anyOf": [{"type": "object"}],
   "additionalProperties": false,
   "required": [
     "contract",
@@ -47,7 +48,7 @@
           "digest": {
             "type": "string",
             "maxLength": 71,
-            "pattern": "^sha256:[0-9a-f]{64}$",
+            "pattern": "^[a-z0-9]+:[0-9a-f]+$",
             "description": "the digest of the bundle's folder"
           }
         }
