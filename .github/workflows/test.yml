@@ -3,26 +3,52 @@
 # internal cut into parts) and its race job over the packages of gate/race.txt; a skip is red unless a row of
 # allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
 # setting and every job: birdtable/ci docs/go-lib.md. Linux alone: Windows and macOS are tested in long-runs.yml's
-# os job and, for a tag's archives, in release.yml's go-release install. A tag runs none of it: release.yml's
-# go-release judges a tag, from the green whole-tree run of the tag's tree.
+# os job and, for a tag's archives, in release.yml's go-release install.
+#
+# A builder's head is proved on its own machine, narrowly (its push hook); a drain's tree here, whole; and main's
+# tree is the drain's, so it is not run again.
+#
+# - A builder's pull request, a draft or not, runs nothing here unless it carries the label ci:full, given once
+#   for a change to .github/, packaging or OS-only code; each later push runs it again. A red/** branch, whose
+#   planted breaks prove a guard, is proved the same way: a pull request labelled ci:full.
+# - A drain's pull request (drain-*, go-lib's batch-branch) runs the call when it is marked ready or labelled,
+#   and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole tree.
+# - A push to main runs no job: the caches are the nightly's (long-runs.yml). A tag runs none of this file:
+#   release.yml's go-release alone judges a tag, from the green whole-tree run of the tag's tree.
+#
+# Opening or reopening a pull request starts nothing. A push to a ready drain without ci:full starts a run whose
+# call is skipped, and its verdict is red, since a skipped call would pass as green: set the drain to draft and
+# ready again, or label it. In a private repository no job runs.
 name: test
 
 on:
   pull_request:
+    types: [labeled, ready_for_review, synchronize]
+  merge_group:
   push:
-    branches: [main, 'red/**']
+    branches: [main]
 
-# A newer push to a builder's pull request cancels the run it supersedes. A drain-* head is never cancelled: its
-# run is the drain's proof. Nor is a push to main or a red branch.
+# Each pull request that runs has a group of its own, and a newer run in it cancels the one before it: a drain's is
+# test-<ref>, any other labelled ci:full ci-full-<branch>. So a label added to a running one, or a push to one
+# labelled ci:full, starts its proof again. A run takes its group before a job's if, so a run that will skip every
+# job, a push to a drain without ci:full among them, has a group of its own and cancels nothing, as have main and the
+# merge queue, which nothing cancels.
 concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)
+    || format('test-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 permissions:
   contents: read
 
 jobs:
+  # go-lib, on the events that prove: the merge queue, a pull request labelled ci:full, and a drain marked ready or
+  # labelled.
   ci:
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main
     with:
       select: domain
@@ -66,9 +92,11 @@ jobs:
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 
-  # The run's one verdict, the check a ruleset requires: red unless the call passed, and a call skipped is red.
+  # The run's one verdict, the check a ruleset requires: red unless the call passed. call-skipped is true where the
+  # call is meant to skip (a builder's pull request without ci:full, a draft drain), and there a skipped call is
+  # green; a ready drain pushed to without ci:full is not one, so its skipped call is red. No verdict on a push.
   verdict:
-    if: ${{ always() }}
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -78,4 +106,5 @@ jobs:
       - uses: birdtable/ci/actions/verdict@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main
         with:
           needs: ${{ toJSON(needs) }}
+          call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
           proof: true
