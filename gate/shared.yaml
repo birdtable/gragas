@@ -251,9 +251,20 @@ shared:
     shared: {package: github.com/birdtable/go-sql/ddl, export: References}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.References
+    status: later
+    until: "the store adapter runs the reference queries of the published tables, as its own row below says"
+    since: 0.1.0
+  # The render of the tables for DuckDB: the store adapter makes the tables it
+  # is handed by ddl.Render and holds no CREATE text of its own. The first import
+  # of ddl.Render, held back until the adapter's code existed.
+  - capability: table-render
+    owner: internal/host/store
+    export: Load
+    shared: {package: github.com/birdtable/go-sql/ddl, export: Render}
+    primitives:
       - call: github.com/birdtable/go-sql/ddl.Render
     status: later
-    until: "the store adapter lands and takes the published tables from the contract context to render and to check"
+    until: "the load of the files lands with go-sql's JSON-lines load, and the adapter's tables are all it makes"
     since: 0.1.0
   # The golden files of the tables: ddl.CheckGoldens compares what the tables
   # render to as each database gets them with the files held beside the

@@ -1429,6 +1429,7 @@ ports:
     - FileChange
     - Plugin
     - Plugins
+    - Rulebook
     - Run
     - Runs
     - StepRunner
