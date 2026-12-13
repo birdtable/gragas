@@ -1,10 +1,10 @@
 package audit
 
 import (
-	"regexp"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/sharedrow"
 )
 
 // SharedOwner is a row of the shared registry (gate/shared.yaml) whose ban
@@ -19,14 +19,15 @@ type SharedOwner struct {
 // ownerRepr is the text the count gives the exclusion that lets o's package,
 // and no folder below it, make the calls o's row bans elsewhere: the row's
 // own path, the one linter forbidigo, and the row's own "belongs to" message,
+// all three spelled by sharedrow, the one place the generator spells them too,
 // written as the count writes any exclusion (ordered.Repr). It is the form the
 // layers generator renders, so a different path, linter, message or key order
 // is another text.
 func ownerRepr(o SharedOwner) string {
 	m := ordered.NewMap(0)
-	m.Set("path", "(^|/)"+regexp.QuoteMeta(o.Package)+`/[^/]+\.go$`, 0)
-	m.Set("linters", []any{"forbidigo"}, 0)
-	m.Set("text", regexp.QuoteMeta("arch.shared.8: "+o.Row+" belongs to "), 0)
+	m.Set("path", sharedrow.PackageFiles(o.Package), 0)
+	m.Set("linters", []any{sharedrow.Linter}, 0)
+	m.Set("text", sharedrow.OwnerPattern(o.Row), 0)
 	return ordered.Repr(m)
 }
 
