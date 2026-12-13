@@ -26,6 +26,7 @@ func Tables() []ddl.Table {
 		exemptions(), exemptionSources(), ruleSources(), ruleRelations(),
 		tools(), exampleTargets(), bindings(),
 		sources(), decisions(), terms(), documents(), documentSections(),
+		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(),
 	}
 }
 
@@ -171,6 +172,7 @@ func rules() ddl.Table {
 			oneOf("status", "active", "proposed", "trial", "retired"), // where it is in its life
 			oneOf("origin", "authored", "migrated"),                   // written for this rulebook, or carried from an older one
 			optional("replaced_by_rule_id"),                           // the rule that replaces this one, when it is retired
+			optional("review_by"),                                     // the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding
 		},
 		PrimaryKey:  []string{"rule_id"},
 		ForeignKeys: []ddl.ForeignKey{{Columns: []string{"replaced_by_rule_id"}, Ref: "rules", RefColumns: []string{"rule_id"}}},
@@ -190,19 +192,6 @@ func ruleReasoning() ddl.Table {
 		},
 		PrimaryKey:  []string{"rule_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id")},
-	}
-}
-
-// rulebook is the one row that says how the rulebook is laid out in files.
-func rulebook() ddl.Table {
-	one := "1"
-	return ddl.Table{
-		Name: "rulebook",
-		Columns: []ddl.Column{
-			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1"}, // 1: there is one row
-			{Name: "rule_file_dimensions", Type: ddl.List},                              // the dimensions whose tag names a rule's folder and file, in order
-		},
-		PrimaryKey: []string{"only_row"},
 	}
 }
 

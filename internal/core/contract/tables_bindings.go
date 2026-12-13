@@ -7,8 +7,9 @@ func tools() ddl.Table {
 	return ddl.Table{
 		Name: "tools",
 		Columns: []ddl.Column{
-			required("tool_id"),     // the tool's slug
-			required("description"), // what the tool checks
+			required("tool_id"),                            // the tool's slug
+			required("description"),                        // what the tool checks
+			{Name: "hand_written_presets", Type: ddl.Bool}, // true: the tool's presets are written by hand, not rendered
 		},
 		PrimaryKey: []string{"tool_id"},
 	}
