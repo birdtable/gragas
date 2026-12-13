@@ -2,7 +2,7 @@
 
 Tasks run through go-task (`task --list` lists them; `task tools` builds it into `.tools/bin` first).
 
-Arm a clone once with `task hooks`; `task armed` says whether it is armed, and it is armed again after main changes a hook or the hatch pin. The pre-commit hook runs the commit tier. The pre-push hook runs `task pre-push`, the tier that looks at what leaves the machine. GitHub runs the full test run on a pull request and on a push to main or to a `red/` branch, and on no other push.
+Arm a clone once with `task hooks`; `task armed` says whether it is armed, and it is armed again after main changes a hook or the hatch pin. The pre-commit hook runs the commit tier. The pre-push hook runs `task pre-push`, the tier that looks at what leaves the machine. GitHub runs the full test run on a pull request and on a push to main or to a `red/` branch, and on no other push. Before a push, run the standing by-name set of whole-tree list tests, the one list in `docs/checks.md` under "The standing by-name set".
 
 If your account's umask leaves a folder it makes writable by its group (002 with a group of your own), `gragas` refuses your settings file and prints a `chmod go-w` line for the first folder above it that your group can write, `~/.config` usually. Run that line, then the next one if a second run names another folder (`docs/settings.md`).
 
