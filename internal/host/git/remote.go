@@ -67,11 +67,8 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err != nil {
 		return "", err
 	}
-	if folder, err := versionsFolder(from, src); err != nil || folder {
-		if err != nil {
-			return "", err
-		}
-		return g.fetchFolder(ctx, from, src, t)
+	if root, ok, err := g.fetchedFolderSource(ctx, from, src, t); ok || err != nil {
+		return root, err
 	}
 	fetch, vals, err := g.transport(ctx, src)
 	if err != nil {
@@ -1340,4 +1337,14 @@ func (g *Git) isCommit(ctx context.Context, dir string, c value) error {
 		return fmt.Errorf("%w: %s names no commit of this repository by that name", errBadRev, c.text)
 	}
 	return nil
+}
+
+// copyFolder replaces the folder of the cache named by name, below the
+// cache's own folder, with a copy of the folder at from that follows no link.
+// It is here because confine is imported by this file alone.
+func (g *Git) copyFolder(cache *os.Root, name, folder string, from *os.Root) error {
+	if err := confine.RemoveAll(cache, name+"/"+filepath.Base(folder)); err != nil {
+		return g.failed("the releases cache could not be written", err)
+	}
+	return g.unpack(cache, name, folder, func(made *os.Root) error { return confine.CopyTree(made, from) })
 }

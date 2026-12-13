@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/birdtable/go-files/confine"
-
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -33,10 +31,14 @@ const treePrefix = "tree-"
 
 // versionsFolder says whether the source at src is a versions folder: a path,
 // not a URL, that is a folder holding no .git and no HEAD, so it is no git dir
-// and no work tree. A path that is not there is not one, and Fetch refuses it
+// and no work tree, asked for a tag that names a version. A path that is not there is not one, and Fetch refuses it
 // as a git source is refused.
-func versionsFolder(from string, src value) (bool, error) {
+func versionsFolder(from string, src, tag value) (bool, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
+		return false, nil
+	}
+	if _, err := versionOf(tag); err != nil {
+		// a tag that names no version is a git tag, and git's refusals answer it
 		return false, nil
 	}
 	info, err := os.Lstat(src.text)
@@ -129,11 +131,7 @@ func (g *Git) fetchFolder(_ context.Context, from string, src value, tag value) 
 	}
 	defer func() { err = errors.Join(err, cache.Close()) }()
 	name := filepath.Base(filepath.Dir(folder))
-	if err := confine.RemoveAll(cache, name+"/"+filepath.Base(folder)); err != nil {
-		return "", g.failed("the releases cache could not be written", err)
-	}
-	write := func(made *os.Root) error { return confine.CopyTree(made, from2) }
-	if err := g.unpack(cache, name, folder, write); err != nil {
+	if err := g.copyFolder(cache, name, folder, from2); err != nil {
 		return "", err
 	}
 	return model.Root(folder), nil
@@ -177,7 +175,7 @@ func placedTree(name string) bool {
 // not fetched is port.ErrNotFetched, as a tag that is not fetched is, and a
 // source that is not one is never answered here.
 func (g *Git) cachedFolder(from string, src value, tag value) (model.Root, bool, error) {
-	folder, err := versionsFolder(from, src)
+	folder, err := versionsFolder(from, src, tag)
 	if err != nil || !folder {
 		return "", false, err
 	}
@@ -186,4 +184,15 @@ func (g *Git) cachedFolder(from string, src value, tag value) (model.Root, bool,
 		return "", false, err
 	}
 	return root, true, nil
+}
+
+// fetchedFolderSource is fetchFolder for a source that is a versions folder,
+// and false for any other, which the git transport fetches.
+func (g *Git) fetchedFolderSource(ctx context.Context, from string, src value, tag value) (model.Root, bool, error) {
+	folder, err := versionsFolder(from, src, tag)
+	if err != nil || !folder {
+		return "", false, err
+	}
+	root, err := g.fetchFolder(ctx, from, src, tag)
+	return root, err == nil, err
 }

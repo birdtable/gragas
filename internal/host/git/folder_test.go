@@ -75,7 +75,7 @@ func TestFolderSourceRefusesWhatIsNoVersionsFolder(t *testing.T) {
 	cases := map[string]struct{ from, tag, want string }{
 		"a path that is itself one release": {one, "v1.2.3", "itself one release"},
 		"a version it holds no folder of":   {versions(t, map[string]string{"a": "a"}), "v9.9.9", "holds no folder 9.9.9"},
-		"a tag that is no version":          {versions(t, map[string]string{"a": "a"}), "latest", "major.minor.patch"},
+		"a tag that is no version":          {versions(t, map[string]string{"a": "a"}), "latest", "no git dir"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
