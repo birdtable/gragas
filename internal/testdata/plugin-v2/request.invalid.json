@@ -1,6 +1,6 @@
 [
   {"name":"no contract","patch":[{"op":"remove","path":"/0/contract"}],"problem":"'contract' is a required property"},
-  {"name":"another contract","patch":[{"op":"replace","path":"/0/contract","value":2}],"problem":"value must be 1"},
+  {"name":"another contract","patch":[{"op":"replace","path":"/0/contract","value":1}],"problem":"value must be 2"},
   {"name":"an op that is not one of the five","patch":[{"op":"replace","path":"/0/op","value":"describe"}],"problem":"is not one of"},
   {"name":"no body","patch":[{"op":"remove","path":"/0/body"}],"problem":"'body' is a required property"},
   {"name":"a body that is not an object","patch":[{"op":"replace","path":"/0/body","value":[]}],"problem":"is not of type 'object'"},

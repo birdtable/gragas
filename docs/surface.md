@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:cd59817b552f8463bc0b31decf069a268f0f8fb661bc705e9d68625f85ea7b24`
+Listing digest: `sha256:c6d13d4f02136e1c795f0acb8ee13b54f8d8ac880c891f240ab57f20da8fd164`
 
-Listing sum: `64ebd8af301ae1af00b8f2ae566eee28f0d0677feb43184a8a1907558f075020`
+Listing sum: `0804d82c3f8ec3edcbbdd2f137a9a1bbc4e333e5676da8f08f6fceeaf2305348`
 
 ## internal/port
 
@@ -190,7 +190,7 @@ Listing sum: `64ebd8af301ae1af00b8f2ae566eee28f0d0677feb43184a8a1907558f075020`
 
 ## internal/model
 
-746 exported names.
+747 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -455,6 +455,7 @@ Listing sum: `64ebd8af301ae1af00b8f2ae566eee28f0d0677feb43184a8a1907558f075020`
 - `GateFinding` (type) **experimental**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding} `` - GateFinding is one finding of the gate.
 - `GateGap` (const) **experimental**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **experimental**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
+- `GateInstalledFileDiffers` (const) **experimental**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file init placed below .gragas/presets whose digest is no longer the one the lock holds for it, or that is gone: the project's copy differs from what was installed.
 - `GateKind` (type) **experimental**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **experimental**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
 - `GateNames` (const) **experimental**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
@@ -1899,6 +1900,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `e304fd811ec1a09775708c53cdbb2d16dddc1efd55d5f1d31c2127a1a417fb5a` the state file keeps a rulebook's archive in its source's withdrawn list, still format 2: model gains StateArchive, WithdrawnList gains Archived, ProjectState gains List, and ProjectState.Read takes the archive read. Experimental.
 - step `b23c47284bd4668c58a83048859b406e9b275546a2f7f4de38fdaff949093ccd` the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental
 - step `c24b4e0a8b0b245da0319b03ace03d6a1d3497a26ccc580107783884465b2771` the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental
+- step `a318ff7d0f73e23ecb04e042e13ab392d412cc657c2a90a60556c79563290328` plugin contract 2, a major: a plugin of contract 1 is refused when opened, by a message naming both numbers. The manifest types gain Place, Setting, Locate (LocateNpm, LocateGoTool), Waive and WiringImport.Target; model/plugin gains Holes, Fill and the Hole names of the templates; core/plugins gains LocateNpm, LocateGoTool, Located and ErrNotLocated, the locator of the installed build; model gains GateInstalledFileDiffers; coreapi gains PointerLine, the AGENTS.md line naming help, status and explain; project.Waived gains Bindings, so waive prints each tool's suppression comment. Experimental.
 - step `0f9b0337e0bed56490fd7b7eb9ddbc8c679f9b5d90b508a0beef4524005b5afb` a release is held by its tree's fingerprint, the git source: port.Remote gains TagInfo and model gains TagInfo (a tag's commit, message and whether it is annotated); LockRelease gains Commit and ProjectLock gains Files, the digests of the release's files; the release's digest list is gone, and the contract's content-hash type is the tree sum, t2: and 64 hex digits, as ContentHashOrEmpty; experimental
 - step `ea7390572389ce09c639ef615d0b9eb2a2bce7fa1977c8208dc54d03f6bfef21` explain <path> answers with every rule that applies to the file: model gains PathRule, a rule with its statement, status and the tools that hold it, and HeldBy, a tool with the entry keys that hold the rule; ProjectExplained gains Rules (json rules). Experimental.
 - step `ec12b63090991d30e1aa737fa31396fc273284d0a0c5f3de342799284a36ed1c` the release folder: release plans read the previous release from its folder and state the folder's fingerprint, the release command writes it, and the digest list writer goes; coreapi gains OwnerInputs, OwnerFile, OwnerFolder, ReleaseInput, WriteRelease and the folder's file names, ReleaseAsk gains Previous and Inputs and loses Named, ReleasePlan gains Inputs, Files and Fingerprint and loses Tag and Digest, BundleAsk gains Shipped, release.Derived gains Maps, contract gains ReadChangelog and EncodeHealth, model gains ReleaseRequest, and kit.Session gains Release; experimental

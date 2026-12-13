@@ -1,6 +1,6 @@
 [
   {
-    "contract": 1,
+    "contract": 2,
     "features": [],
     "op": "plan",
     "body": {
@@ -20,7 +20,7 @@
     }
   },
   {
-    "contract": 1,
+    "contract": 2,
     "features": [
       "describe"
     ],

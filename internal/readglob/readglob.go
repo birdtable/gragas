@@ -1,9 +1,9 @@
 // Package readglob is the grammar of the glob a plugin's read step names in
-// plugin contract 1, and the match of a path against it. A plugin writes a
+// plugin contract 2, and the match of a path against it. A plugin writes a
 // read glob in this grammar, the engine's codec refuses what is outside it,
 // the host's read step matches the files of the scratch folder with it, and
 // the plugin test serves a preset's files by it; one matcher holds for all
-// four, and none keeps a copy. It does not stand in contract/plugin/v1, which
+// four, and none keeps a copy. It does not stand in contract/plugin/v2, which
 // holds the contract's two schemas and nothing else.
 //
 // The grammar: a glob is a slash-separated path whose parts are names that may

@@ -41,13 +41,20 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 		talk.Text("gragas-dev self-check: " + err.Error() + "\n")
 		return exitFailed
 	}
-	(&say.Speaker{W: stdout}).Text("self-check: gragas check holds the project to its pinned rulebook, in a state and cache folder of this run: " + said + "\n")
+	(&say.Speaker{W: stdout}).Text(said + "\n")
 	return exitDone
 }
 
+// selfCheckHeld is what self-check leaves undone while the plugin opens are
+// held: the whole of gragas check, since check halts on a plugin it cannot
+// open, so no kind of finding is judged.
+const selfCheckHeld = "gragas check is not run, so the tier contract, exemptions, waivers, baselines, copies, names, tracked files, counts and wiring go unjudged by self-check"
+
 // selfCheck is the member: the run's folders and gragas built from src, the
 // pinned plugins approved, the pinned release fetched, then gragas --json
-// check --fail-on in root. It answers the check's own sentence.
+// check --fail-on in root. It answers the line self-check prints: the
+// check's own sentence, or, while pluginOpensRow stands, the held line alone,
+// for no check is run then.
 func selfCheck(ctx context.Context, environ []string, src, root string) (said string, err error) {
 	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-self-check-", cache: true})
 	if err != nil {
@@ -67,17 +74,30 @@ func selfCheck(ctx context.Context, environ []string, src, root string) (said st
 			}
 		}()
 	}
-	if err := run.approve(ctx, abs); err != nil {
+	held, err := pluginOpensHeld(abs)
+	if err != nil {
 		return "", err
+	}
+	if held == "" {
+		if err := run.approve(ctx, abs); err != nil {
+			return "", err
+		}
 	}
 	if _, err := outputIn(ctx, abs, run.env, run.gragas, "fetch", "--apply"); err != nil {
 		return "", fmt.Errorf("the pinned release was not fetched into the run's cache: %w", err)
+	}
+	if held != "" {
+		return heldLine("self-check", held, selfCheckHeld), nil
 	}
 	res, err := progRun{name: run.gragas, dir: abs, args: selfCheckArgs(), env: run.env, timeout: outputTimeout}.do(ctx)
 	if err != nil {
 		return "", fmt.Errorf("gragas --json check: %w", err)
 	}
-	return judgeSelfCheck(res.Code, res.Stdout, res.Stderr)
+	judged, err := judgeSelfCheck(res.Code, res.Stdout, res.Stderr)
+	if err != nil {
+		return "", err
+	}
+	return "self-check: gragas check holds the project to its pinned rulebook, in a state and cache folder of this run: " + judged, nil
 }
 
 // selfCheckArgs is the check the member runs: gragas --json check with

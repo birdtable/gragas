@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "contract/plugin/v1/manifest.schema.json",
+  "$id": "contract/plugin/v2/manifest.schema.json",
   "title": "plugin.yaml, the manifest of a plugin bundle: read before any code loads, shown at approval, strict",
   "type": "object",
   "additionalProperties": false,
@@ -20,8 +20,8 @@
   ],
   "properties": {
     "contract": {
-      "const": 1,
-      "description": "the plugin contract; the engine speaks exactly one"
+      "const": 2,
+      "description": "the plugin contract; the engine speaks exactly one, and refuses a plugin of another at open, naming both"
     },
     "needs": {
       "type": "array",
@@ -32,7 +32,7 @@
         "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
         "maxLength": 64
       },
-      "description": "features beyond the base; contract 1 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
+      "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
     },
     "name": {
       "type": "string",
@@ -96,7 +96,7 @@
     },
     "extends": {
       "type": "boolean",
-      "description": "false: the preset is copied once"
+      "description": "true: the project's config extends the installed build, by the line wiring.import names; false: the tool cannot, so gragas places the files of place and setting points the tool at one"
     },
     "warning": {
       "type": "boolean",
@@ -175,7 +175,8 @@
           "additionalProperties": false,
           "required": [
             "at",
-            "form"
+            "form",
+            "target"
           ],
           "properties": {
             "at": {
@@ -190,6 +191,13 @@
                 "string",
                 "list"
               ]
+            },
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^([A-Za-z0-9@._/:+-]|\\{build\\})+$",
+              "description": "what the extends line names: the installed build's file or package the project's config extends. {build} is the build's package name, which gragas fills from locate; no other placeholder"
             }
           }
         },
@@ -201,9 +209,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256,
-            "pattern": "^[A-Za-z0-9@._/:,=+-]+$"
+            "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{source\\}|\\{version\\})+$"
           },
-          "description": "the tool's own documented install, literal words; the engine prints it and never runs it"
+          "description": "the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it"
         }
       },
       "description": "how a project wires a preset in; absent where the tool needs neither an import nor an install"
@@ -214,6 +222,153 @@
       "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
       "description": "the folder, relative to the config set, that a run links into the scratch folder so the tool resolves what the config imports. A folder of the project the tool then loads code from: a trust input of its own, shown at approval Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.",
       "$ref": "#/$defs/shown"
+    },
+    "place": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/placeName"
+      },
+      "description": "the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's preset op answers files by; gragas writes them, never the plugin"
+    },
+    "setting": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "at",
+            "form"
+          ],
+          "properties": {
+            "file": {
+              "$ref": "#/$defs/placeName"
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+              "$ref": "#/$defs/ascii"
+            },
+            "form": {
+              "enum": [
+                "string",
+                "list"
+              ]
+            }
+          },
+          "description": "a key of the tool's own config, a JSON pointer, that names the placed file"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "argv"
+          ],
+          "properties": {
+            "file": {
+              "$ref": "#/$defs/placeName"
+            },
+            "argv": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{file\\})+$"
+              },
+              "description": "words of the tool's command line that name the placed file; {file} is its path, which gragas fills"
+            }
+          },
+          "description": "words of the tool's command line that name the placed file"
+        }
+      ],
+      "description": "the setting that points the tool at a placed file; file is one of place. Required where place is held and extends is false, refused where place is not held. gragas prints it and never writes it into the project"
+    },
+    "locate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "manifest",
+            "name",
+            "version"
+          ],
+          "properties": {
+            "manifest": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+              "$ref": "#/$defs/shown"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+              "$ref": "#/$defs/ascii"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+              "$ref": "#/$defs/ascii"
+            }
+          },
+          "description": "a package: gragas reads the build's package name at name in the release's manifest, then the installed build's version at version in that package's manifest below resolve_from, which the plugin must hold. manifest is a relative path in the same form as resolve_from; name and version are JSON pointers into it"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "modfile",
+            "module"
+          ],
+          "properties": {
+            "modfile": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+              "$ref": "#/$defs/shown"
+            },
+            "module": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*$"
+            }
+          },
+          "description": "a Go tool: gragas reads the version of module from its require line in the project's modfile, and its hash from the go.sum beside it"
+        }
+      ],
+      "description": "where the project's installed build of this plugin's release is, and which version it is. gragas reads the project's files; the plugin reads none. A link is followed only where it leads to a file inside the project. Its two forms are told apart by their keys, as a grant's are, never by a value"
+    },
+    "waive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comment"
+      ],
+      "properties": {
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^([^{}]|\\{entry\\}|\\{waiver\\})*\\{waiver\\}([^{}]|\\{entry\\}|\\{waiver\\})*$",
+          "description": "the tool's own suppression comment, which gragas waive prints for the person to write: {entry} is the tool's entry the waived rule binds, {waiver} the waiver's id, which the comment must cite. Printed, never written",
+          "$ref": "#/$defs/shown"
+        }
+      },
+      "description": "what gragas waive prints for this tool; absent where the tool has no suppression comment"
     },
     "counted": {
       "type": "object",
@@ -491,6 +646,13 @@
     }
   },
   "$defs": {
+    "placeName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$",
+      "description": "one file's name below .gragas/presets/<tool>/: one step, no separator, never . or .., starting with a letter, a digit or _ and ending in one or in -, never in a dot, which some systems drop"
+    },
     "shown": {
       "type": "string",
       "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$",
@@ -538,7 +700,7 @@
         "maxLength": 64,
         "pattern": "^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$"
       },
-      "description": "the environment variables through which the program reads where to keep its cache, by name alone (the feature cache-vars). The engine points each name at a folder of its own choosing; a plugin cannot rely on that folder being shared between steps, kept between runs, or empty. Nor can it trust what the folder holds: a step of the same grant over the same project, run over another branch or tree, may have written it, as with any shared build cache, so a program keeps nothing there that a later run takes on trust. A name is capitals, digits and _, starts with a capital and holds CACHE; a name the engine sets itself is the opener's to refuse. Shown at approval, and part of what an approval is a yes to; an empty list is refused, leave the key out. Since 1.0, contract 1 with the feature cache-vars"
+      "description": "the environment variables through which the program reads where to keep its cache, by name alone (the feature cache-vars). The engine points each name at a folder of its own choosing; a plugin cannot rely on that folder being shared between steps, kept between runs, or empty. Nor can it trust what the folder holds: a step of the same grant over the same project, run over another branch or tree, may have written it, as with any shared build cache, so a program keeps nothing there that a later run takes on trust. A name is capitals, digits and _, starts with a capital and holds CACHE; a name the engine sets itself is the opener's to refuse. Shown at approval, and part of what an approval is a yes to; an empty list is refused, leave the key out. Since 1.0, contract 2 with the feature cache-vars"
     },
     "ascii": {
       "type": "string",

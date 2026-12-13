@@ -1,0 +1,62 @@
+package coreapi_test
+
+import (
+	"reflect"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// TestWaivePrintsEachToolsOwnSuppression: for each entry the waived rule
+// binds, once, waive prints the comment the tool's plugin gives, with the
+// entry and the waiver's id filled in and a character the screen does not
+// show as written escaped; a tool whose plugin gives none, or with no plugin
+// here, is told to write it by hand. Nothing is written but the waivers file.
+func TestWaivePrintsEachToolsOwnSuppression(t *testing.T) {
+	t.Parallel()
+	w, root := wiringWorld(t)
+	st := w.PluginsOf()
+	commented := wiringPlugin("lint-a", nil)
+	commented.Facts.Waive = &plugin.Waive{Comment: "// lint-a-disable-next-line {entry} -- gragas waiver {waiver}"}
+	st.Install(string(root), model.PluginRef{Name: "lint-a", Version: "1.0.0"}, commented)
+	g := project.Waived{
+		Waiver: model.Waiver{ID: "w-3", Rule: "go.errors.1"},
+		Bindings: []model.Binding{
+			{Tool: "lint-a", Key: "no-unused\x1b[2J"},
+			{Tool: "lint-a", Key: "no-unused\x1b[2J"},
+			{Tool: "bare", Key: "unused"},
+			{Tool: "absent", Key: "errcheck"},
+		},
+	}
+	got, err := coreapi.SuppressionLines(t.Context(), w.Ports().Plugins, root, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`lint-a: // lint-a-disable-next-line no-unused\x1b[2J -- gragas waiver w-3`,
+		"bare: write its own suppression of unused by hand, citing w-3, so a reader finds the waiver (its plugin gives no suppression comment)",
+		"absent: write its own suppression of errcheck by hand, citing w-3, so a reader finds the waiver (no plugin on this host for absent)",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("SuppressionLines =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestWaiveOfARuleThatBindsNothingOpensNoPlugin: a rule with no tool entry
+// has no suppression, and no plugin is opened for it.
+func TestWaiveOfARuleThatBindsNothingOpensNoPlugin(t *testing.T) {
+	t.Parallel()
+	w, root := wiringWorld(t)
+	watched := wiringPlugin("watched", nil)
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "watched", Version: "1.0.0"}, watched)
+	got, err := coreapi.SuppressionLines(t.Context(), w.Ports().Plugins, root, project.Waived{Waiver: model.Waiver{ID: "w-1", Rule: "review.1"}})
+	if err != nil || len(got) != 1 || got[0] != "review.1 binds no tool entry, so there is no suppression to write; cite w-1 where the exception is" {
+		t.Errorf("SuppressionLines = %q, %v", got, err)
+	}
+	if n, _ := watched.Opened(); n != 0 {
+		t.Errorf("a plugin was opened %d times for a rule that binds nothing", n)
+	}
+}

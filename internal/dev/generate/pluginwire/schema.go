@@ -1,5 +1,5 @@
-// Package pluginwire makes the Go types of plugin contract 1 from its two
-// schemas, contract/plugin/v1/wire.schema.json and manifest.schema.json.
+// Package pluginwire makes the Go types of plugin contract 2 from its two
+// schemas, contract/plugin/v2/wire.schema.json and manifest.schema.json.
 // The types and each type's ToCanon and FromCanon
 // are written into internal/model/plugin, which imports canon alone, so the
 // message a plugin sends and the engine reads is a typed value and never a
@@ -32,7 +32,7 @@ import (
 // The folder of the two schemas, from the repository root, and the folder the
 // Go written from them goes to.
 const (
-	SchemaDir = "contract/plugin/v1/"
+	SchemaDir = "contract/plugin/v2/"
 	GoDir     = "internal/model/plugin/"
 )
 
@@ -158,6 +158,13 @@ func names() map[string]string {
 		"manifest/programs/[]/oneOf1":          "ProgramAt",
 		"manifest/programs/[]/oneOf2":          "ProgramScript",
 		"manifest/wiring/import/form":          "WiringForm",
+		"manifest/setting":                     "Setting",
+		"manifest/setting/oneOf0":              "SettingAt",
+		"manifest/setting/oneOf1":              "SettingArgv",
+		"manifest/locate":                      "Locate",
+		"manifest/locate/oneOf0":               "LocateNpm",
+		"manifest/locate/oneOf1":               "LocateGoTool",
+		"manifest/waive":                       "Waive",
 	}
 }
 

@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v1/wire.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v2/wire.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 
@@ -83,7 +83,7 @@ func (e Level) Valid() bool {
 	return false
 }
 
-// Bytes is a message or part of one of plugin contract 1.
+// Bytes is a message or part of one of plugin contract 2.
 type Bytes struct {
 	Text   *string `json:"text"`
 	Base64 *string `json:"base64"`
@@ -147,7 +147,7 @@ func (x *Bytes) read(v canon.Value, p string) error {
 	return nil
 }
 
-// File is a message or part of one of plugin contract 1.
+// File is a message or part of one of plugin contract 2.
 type File struct {
 	Path string `json:"path"`
 	Data Bytes  `json:"data"`
@@ -200,7 +200,7 @@ func (x *File) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Config is a message or part of one of plugin contract 1.
+// Config is a message or part of one of plugin contract 2.
 type Config struct {
 	Path string `json:"path"`
 	Data *Bytes `json:"data"`
@@ -253,7 +253,7 @@ func (x *Config) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Run is a message or part of one of plugin contract 1.
+// Run is a message or part of one of plugin contract 2.
 type Run struct {
 	Program string   `json:"program"`
 	Argv    []string `json:"argv"`
@@ -398,7 +398,7 @@ func (x *Run) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Read is a message or part of one of plugin contract 1.
+// Read is a message or part of one of plugin contract 2.
 type Read struct {
 	Glob string `json:"glob"`
 }
@@ -469,7 +469,7 @@ func (e Kind) Valid() bool {
 	return false
 }
 
-// Result is a message or part of one of plugin contract 1.
+// Result is a message or part of one of plugin contract 2.
 type Result struct {
 	Round  int    `json:"round"`
 	Step   int    `json:"step"`
@@ -618,7 +618,7 @@ func (x *Result) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Gathered is a message or part of one of plugin contract 1.
+// Gathered is a message or part of one of plugin contract 2.
 type Gathered struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
@@ -728,7 +728,7 @@ func (e For) Valid() bool {
 	return false
 }
 
-// PlanRequest is a message or part of one of plugin contract 1.
+// PlanRequest is a message or part of one of plugin contract 2.
 type PlanRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
@@ -928,7 +928,7 @@ func (x *Step) read(v canon.Value, p string) error {
 	return fault(pointer(p, "kind"), "is not one of run, read")
 }
 
-// PlanResponse is a message or part of one of plugin contract 1.
+// PlanResponse is a message or part of one of plugin contract 2.
 type PlanResponse struct {
 	Steps []Step `json:"steps"`
 	Final bool   `json:"final"`
@@ -988,7 +988,7 @@ func (x *PlanResponse) read(v canon.Value, p string) error {
 	return nil
 }
 
-// EntriesRequest is a message or part of one of plugin contract 1.
+// EntriesRequest is a message or part of one of plugin contract 2.
 type EntriesRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
@@ -1095,7 +1095,7 @@ func (x *EntriesRequest) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Entry is a message or part of one of plugin contract 1.
+// Entry is a message or part of one of plugin contract 2.
 type Entry struct {
 	Key      string      `json:"key"`
 	On       bool        `json:"on"`
@@ -1189,7 +1189,7 @@ func (x *Entry) read(v canon.Value, p string) error {
 	return nil
 }
 
-// EntriesResponse is a message or part of one of plugin contract 1.
+// EntriesResponse is a message or part of one of plugin contract 2.
 type EntriesResponse struct {
 	Entries []Entry `json:"entries"`
 }
@@ -1236,7 +1236,7 @@ func (x *EntriesResponse) read(v canon.Value, p string) error {
 	return nil
 }
 
-// FindingsRequest is a message or part of one of plugin contract 1.
+// FindingsRequest is a message or part of one of plugin contract 2.
 type FindingsRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
@@ -1347,7 +1347,7 @@ func (x *FindingsRequest) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Finding is a message or part of one of plugin contract 1.
+// Finding is a message or part of one of plugin contract 2.
 type Finding struct {
 	Key      string    `json:"key"`
 	Message  string    `json:"message"`
@@ -1485,7 +1485,7 @@ func (x *Finding) read(v canon.Value, p string) error {
 	return nil
 }
 
-// FindingsResponse is a message or part of one of plugin contract 1.
+// FindingsResponse is a message or part of one of plugin contract 2.
 type FindingsResponse struct {
 	Ran      bool      `json:"ran"`
 	Why      *string   `json:"why"`
@@ -1580,7 +1580,7 @@ func (e Aspect) Valid() bool {
 	return false
 }
 
-// Pair is a message or part of one of plugin contract 1.
+// Pair is a message or part of one of plugin contract 2.
 type Pair struct {
 	Key    string      `json:"key"`
 	Aspect Aspect      `json:"aspect"`
@@ -1653,7 +1653,7 @@ func (x *Pair) read(v canon.Value, p string) error {
 	return nil
 }
 
-// RankRequest is a message or part of one of plugin contract 1.
+// RankRequest is a message or part of one of plugin contract 2.
 type RankRequest struct {
 	ToolVersion string `json:"tool_version"`
 	Pairs       []Pair `json:"pairs"`
@@ -1733,7 +1733,7 @@ func (e Word) Valid() bool {
 	return false
 }
 
-// RankResponse is a message or part of one of plugin contract 1.
+// RankResponse is a message or part of one of plugin contract 2.
 type RankResponse struct {
 	Words []Word `json:"words"`
 }
@@ -1785,7 +1785,7 @@ func (x *RankResponse) read(v canon.Value, p string) error {
 	return nil
 }
 
-// PresetEntry is a message or part of one of plugin contract 1.
+// PresetEntry is a message or part of one of plugin contract 2.
 type PresetEntry struct {
 	Key      string    `json:"key"`
 	Target   Target    `json:"target"`
@@ -1929,7 +1929,7 @@ func (x *PresetEntry) read(v canon.Value, p string) error {
 	return nil
 }
 
-// PresetRequest is a message or part of one of plugin contract 1.
+// PresetRequest is a message or part of one of plugin contract 2.
 type PresetRequest struct {
 	ToolVersion string        `json:"tool_version"`
 	Mark        *string       `json:"mark"`
@@ -2020,7 +2020,7 @@ func (x *PresetRequest) read(v canon.Value, p string) error {
 	return nil
 }
 
-// PresetFile is a message or part of one of plugin contract 1.
+// PresetFile is a message or part of one of plugin contract 2.
 type PresetFile struct {
 	Path string `json:"path"`
 	Text string `json:"text"`
@@ -2075,7 +2075,7 @@ func (x *PresetFile) read(v canon.Value, p string) error {
 	return nil
 }
 
-// PresetResponse is a message or part of one of plugin contract 1.
+// PresetResponse is a message or part of one of plugin contract 2.
 type PresetResponse struct {
 	Files []PresetFile `json:"files"`
 	Notes []string     `json:"notes"`
@@ -2166,7 +2166,7 @@ func (e Code) Valid() bool {
 	return false
 }
 
-// Error is a message or part of one of plugin contract 1.
+// Error is a message or part of one of plugin contract 2.
 type Error struct {
 	Code    Code    `json:"code"`
 	Message string  `json:"message"`
@@ -2265,7 +2265,7 @@ func (e Op) Valid() bool {
 	return false
 }
 
-// Request is a message or part of one of plugin contract 1.
+// Request is a message or part of one of plugin contract 2.
 type Request struct {
 	Features []string     `json:"features"`
 	Op       Op           `json:"op"`
@@ -2276,7 +2276,7 @@ type Request struct {
 // left out.
 func (x Request) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = canon.Int(1)
+	o["contract"] = canon.Int(2)
 	o["features"] = listOf(x.Features, func(x0 string) canon.Value { return canon.String(x0) })
 	o["op"] = canon.String(x.Op)
 	o["body"] = x.Body
@@ -2300,8 +2300,8 @@ func (x *Request) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member contract")
 		}
-		if m != canon.Int(1) {
-			return fault(pointer(p, "contract"), "is not 1")
+		if m != canon.Int(2) {
+			return fault(pointer(p, "contract"), "is not 2")
 		}
 	}
 	{
@@ -2350,7 +2350,7 @@ func (x *Request) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Response is a message or part of one of plugin contract 1.
+// Response is a message or part of one of plugin contract 2.
 type Response struct {
 	Ok    canon.Object `json:"ok"`
 	Error *Error       `json:"error"`

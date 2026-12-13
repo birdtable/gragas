@@ -372,6 +372,22 @@ func TestAPureLayerTakesOnlyItsStandardPackages(t *testing.T) {
 	if !tb.PureMay("internal/host/x", "os") {
 		t.Error("an adapter was held to a pure list")
 	}
+	// an also row is an owner too: of a pure library, the other pure
+	// package may import it, and of a library that is not pure, still not
+	also := parse(t, strings.NewReplacer(
+		"{path: example.org/lib/pure, owner: internal/core/a, pure: true}", "{path: example.org/lib/pure, owner: internal/core/a, pure: true, also: [{owner: internal/core/b, files: [b.go], why: w}]}",
+		"{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b, why: w}]}",
+	).Replace(small))
+	if !also.PureMay("internal/core/b", "example.org/lib/pure") || also.PureMay("internal/core/b", "example.org/lib") {
+		t.Error("an also row of a pure library does not let its package import it, or one of a library that is not pure does")
+	}
+	if tb.PureMay("internal/core/b", "example.org/lib/pure") {
+		t.Error("a pure package that neither owns nor is named by an also row may import the library")
+	}
+	tests := parse(t, strings.Replace(small, "{path: example.org/lib/pure, owner: internal/core/a, pure: true}", "{path: example.org/lib/pure, owner: internal/core/a, pure: true, also: [{owner: internal/core/b, files: [tests], why: w}]}", 1))
+	if tests.PureMay("internal/core/b", "example.org/lib/pure") {
+		t.Error("an also row of test files alone lets a non-test file of a pure package import the library")
+	}
 	if _, err := layers.Parse([]byte(strings.Replace(small, " std: [fmt],", "", 1))); err == nil || !strings.Contains(err.Error(), "lists its standard packages in std") {
 		t.Errorf("a pure layer with no std list: %v", err)
 	}

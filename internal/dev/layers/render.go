@@ -144,7 +144,7 @@ func (t *Table) pureRow(w *block, r Row, pkg string) {
 	}
 	w.line("    - " + t.Module)
 	for _, e := range t.External {
-		if e.Pure && e.Owner == pkg {
+		if e.pureFor(pkg) {
 			w.line("    - " + e.Path)
 		}
 	}

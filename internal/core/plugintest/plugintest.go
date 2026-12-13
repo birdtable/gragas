@@ -193,9 +193,13 @@ func readManifest(b Bundle) (canon.Object, model.PluginCheck) {
 	}
 	read := canon.Object{}
 	maps.Copy(read, o)
-	// The schema holds contract at 1, the one number the generated type reads.
+	// The schema holds contract at one number, the one the generated type
+	// reads and writes; check 2 judges the number itself, so check 1 reads
+	// the rest of the manifest at the number the type writes.
 	if _, ok := o["contract"].(canon.Int); ok {
-		read["contract"] = canon.Int(1)
+		if w, ok := (plugin.Manifest{}).ToCanon().(canon.Object); ok {
+			read["contract"] = w["contract"]
+		}
 	}
 	if a, ok := o["provides"].(canon.Array); ok && len(a) == 0 {
 		read["provides"] = canon.Array{canon.String(plugin.OpPlan)}
