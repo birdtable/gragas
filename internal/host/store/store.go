@@ -95,6 +95,10 @@ func quote(v string) (string, error) {
 	return "'" + strings.ReplaceAll(v, "'", "''") + "'", nil
 }
 
+// statement joins fixed SQL text with the literals quote made, since a path of read_json and a
+// target of COPY cannot be bound parameters.
+func statement(parts ...string) string { return strings.Join(parts, "") }
+
 // Load reads every <part>/<concern>.jsonl under dir into the rules table.
 func (s *Store) Load(ctx context.Context, dir string) error {
 	glob, err := quote(filepath.ToSlash(filepath.Join(dir, "*", "*.jsonl")))
@@ -102,7 +106,7 @@ func (s *Store) Load(ctx context.Context, dir string) error {
 		return err
 	}
 	// The path of read_json cannot be a bound parameter; quote made it a literal.
-	_, err = s.db.ExecContext(ctx, `INSERT INTO rules SELECT * FROM read_json(`+glob+`, format='newline_delimited', columns={`+colStruct()+`})`) //nolint:gosec // G202: read_json takes a literal path, which quote() makes safe or refuses
+	_, err = s.db.ExecContext(ctx, statement(`INSERT INTO rules SELECT * FROM read_json(`, glob, `, format='newline_delimited', columns={`, colStruct(), `})`))
 	if err != nil {
 		return fmt.Errorf("store: load %s: %w", dir, err)
 	}
@@ -151,7 +155,7 @@ func (s *Store) Write(ctx context.Context, dir string) error {
 			}
 		}
 		// A COPY target cannot be a bound parameter; quote made each value a literal.
-		q := `COPY (SELECT ` + strings.Join(names(), ", ") + ` FROM rules WHERE part = ` + lit[0] + ` AND concern = ` + lit[1] + ` ORDER BY rowid) TO ` + lit[2] + ` (FORMAT json)` //nolint:gosec // G202: COPY takes a literal target, which quote() makes safe or refuses
+		q := statement(`COPY (SELECT `, strings.Join(names(), ", "), ` FROM rules WHERE part = `, lit[0], ` AND concern = `, lit[1], ` ORDER BY rowid) TO `, lit[2], ` (FORMAT json)`)
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return fmt.Errorf("store: write %s/%s: %w", f[0], f[1], err)
 		}

@@ -336,7 +336,7 @@ budgets:
   - {id: ci-wide-packages, kind: task, unit: seconds, limit: 480}
   - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
   - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
-  # ci-store is a first guess, the floor of five minutes and the three of setup: the module's tests and the 20,000-rule measurement are not yet timed. Set it from its first green drain run, as the other rows are.
+  # ci-store is a first guess, the floor of five minutes and the three of setup: the store's tests and its lint, vuln and licences members are not yet timed. Set it from its first green drain run, as the other rows are.
   - {id: ci-store, kind: task, unit: seconds, limit: 480}
   - {id: ci-generated-files, kind: task, unit: seconds, limit: 480}
   # The night's release-tier rows (long-runs.yml), which go-nightly holds to an hour, not the ten minutes of the pull request's: each starts at the

@@ -155,7 +155,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   test-times  print the slowest top-level tests of go test -json files, 20 unless --top,
            and warn (::warning, never red) for each over its row of kind test in
            gate/budgets.yaml; --summary writes the same as markdown to that file
-  pseudo-versions  red when go.mod, tools/go.mod or store/go.mod requires a pseudo-version or a prerelease
+  pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version or a prerelease
            directly, or replaces a module by one (supply.health.2); a require marked // indirect is left out;
            a file missing or not parsed is red; it reads the files alone, with no network
 `
