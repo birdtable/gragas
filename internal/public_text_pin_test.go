@@ -110,12 +110,12 @@ func TestThePublicTextRefreshLeavesTheCopiesWhenAFetchFails(t *testing.T) {
 			put("gate/public-text/patterns.json", "old patterns")
 			put("gate/public-text/check.mjs", "old reader")
 			put("gate/public-text/pin", "old pin")
-			put("bin/gh", "#!/bin/sh\n"+c.gh)
+			put("bin/gh", c.gh) // no shebang: the shell runs a script without one itself
 			if err := os.Chmod(filepath.Join(dir, "bin", "gh"), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			cmd := exec.CommandContext(t.Context(), "sh", script, dir) //nolint:gosec // the refresh script of this tree, over a throwaway root
-			cmd.Env = []string{"PATH=" + filepath.Join(dir, "bin") + ":/usr/bin:/bin"}
+			cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != c.green {
 				t.Fatalf("green is %v, want %v: %s", err == nil, c.green, out)
