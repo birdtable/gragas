@@ -56,8 +56,6 @@ type Book struct {
 	Exclusions []Exclusion
 	// Proposals are the files of proposals/.
 	Proposals []Proposal
-	// Translations are the entries of every file under translations/.
-	Translations []Translation
 	// RuleMaps are the files of rulemap/, in path order: each the rows this
 	// rulebook declares toward one other.
 	RuleMaps []RuleMapDecl

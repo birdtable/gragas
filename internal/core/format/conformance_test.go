@@ -113,7 +113,7 @@ func coveredTypes() []any {
 		model.Version{}, model.Budgets{}, model.Structure{}, model.Layer{}, model.Part{}, model.Concern{}, model.ProgramKind{},
 		model.Rule{}, model.RuleScope{}, model.Exemption{}, model.Reasoning{}, model.Pair{}, model.Relations{}, model.Citation{},
 		model.Binding{}, model.Term{}, model.Source{}, model.Decision{}, model.Cites{}, model.Exclusion{}, model.Lifted{},
-		model.Translation{}, model.Proposal{}, model.HistoryEntry{}, model.Lifecycle{}, model.RuleMapDecl{}, model.RuleMapRow{},
+		model.Proposal{}, model.HistoryEntry{}, model.Lifecycle{}, model.RuleMapDecl{}, model.RuleMapRow{},
 	}
 }
 

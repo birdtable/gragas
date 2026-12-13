@@ -58,7 +58,6 @@ func TestTheNamesCheckReadsEveryFileTheLoadReads(t *testing.T) {
 		{"a flow mapping", edit("sources.yaml", "sources:", "sources:\n  - {slug: flow-note, kind: guide, title: Notes by "+plant+", locator: flow-note}")},
 		{"an undefined reference", edit(rules, "statement: Wrap an error with", "statement: Ask {"+plant+"}, then wrap an error with")},
 		{"a comment", edit("terms.yaml", "terms:", "# kept by "+plant+"\nterms:")},
-		{"a translation", edit("translations/fr/errors.yaml", "format: 3", "# relu par "+plant+"\nformat: 3")},
 		{"a path", func(files map[string]string) (string, int) {
 			const from, to = "proposals/tighten-wrap.yaml", "proposals/tighten-" + plant + ".yaml"
 			files[to] = files[from]

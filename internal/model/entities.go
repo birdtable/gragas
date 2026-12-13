@@ -117,23 +117,6 @@ type Lifted struct {
 	When string `json:"when"`
 }
 
-// Translation is one field of one entity in another language.
-type Translation struct {
-	// Entity is the entity kind and its key, such as rule:store.schemas.2.
-	// Decides.
-	Entity string `json:"entity"`
-	// Field is the entity's field that was translated. Decides.
-	Field string `json:"field"`
-	// Language is the language tag of the translation. Decides.
-	Language string `json:"language"`
-	// Text is the translated text. Display only.
-	Text string `json:"text"`
-	// Hash is the digest of the authoritative text this translated. Decides:
-	// a translation is stale when it differs from the digest of the text now.
-	// Staleness is derived and is not a field.
-	Hash Digest `json:"hash"`
-}
-
 // ProposalState is where a proposal stands.
 type ProposalState string
 

@@ -215,11 +215,6 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | RuleMapRow.arrived | `base/rulemap/fixture-other.yaml` |
 | RuleMapRow.mark | `base/rulemap/fixture-other.yaml` |
 | RuleMapRow.reason | `base/rulemap/fixture-other.yaml` |
-| Translation.entity | `base/translations/fr/errors.yaml` |
-| Translation.field | `base/translations/fr/errors.yaml` |
-| Translation.language | `base/translations/fr/errors.yaml` |
-| Translation.text | `base/translations/fr/errors.yaml` |
-| Translation.hash | `base/translations/fr/errors.yaml` |
 | Proposal.format | `base/proposals/tighten-open.yaml` |
 | Proposal.slug | `base/proposals/tighten-open.yaml` |
 | Proposal.target | `base/proposals/tighten-open.yaml` |

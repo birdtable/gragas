@@ -138,18 +138,13 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	texts := format.NewTexts(book)
 	return release.AssembleBundle(release.Inputs{
-		Book:     book,
-		Contract: model.ContractVersion,
-		Engine:   ask.Engine,
-		Release:  ask.Release,
-		Released: ask.Released,
-		Held:     held,
-		Stale: func(t model.Translation) bool {
-			x, ok := texts.In(t.Entity, t.Field, t.Language)
-			return ok && x.Stale
-		},
+		Book:      book,
+		Contract:  model.ContractVersion,
+		Engine:    ask.Engine,
+		Release:   ask.Release,
+		Released:  ask.Released,
+		Held:      held,
 		Guides:    guides,
 		Grid:      g,
 		Proof:     cellsByBinding(g.Cells),

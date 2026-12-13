@@ -105,6 +105,8 @@ func withRule(rule string) func(*testing.T, map[string]string) {
 // finding and no notice, though its own part go shares the id go.errors.1
 // with the import's: an import is namespaced by its rulebook's name.
 // Tightening an imported rule passes as tightening the parent's does.
+const errorsFile = "language/go/rules/errors.yaml"
+
 func TestTheFixtureOverlayHoldsItsContractsWithItsParentAndImportHandedIn(t *testing.T) {
 	t.Parallel()
 	for name, plant := range map[string]func(*testing.T, map[string]string){

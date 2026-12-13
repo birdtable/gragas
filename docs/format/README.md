@@ -33,7 +33,6 @@ No schema takes the `bindings/` records, and no page describes the `adapters/` a
 | [sources](sources.md) | `sources.yaml`: what the rules cite |
 | [decisions](decisions.md) | `decisions.yaml`: what was decided and why |
 | [exclusions](exclusions.md) | `exclusions.yaml`: the parent rules an overlay drops |
-| [translations](translations.md) | `translations/<language>/<name>.yaml`: text in another language |
 | [history](history.md) | `history.jsonl`: the append-only history |
 | [proposals](proposals.md) | `proposals/<slug>.yaml`: a proposal an overlay carries to a parent |
 | [checkers](checkers.md) | `checkers/<name>/checker.yaml`: the declaration of an artifact of checker code, by name and publisher |

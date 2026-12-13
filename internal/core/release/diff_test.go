@@ -39,15 +39,11 @@ func rule(id string, status model.Status, bs ...model.Binding) model.Rule {
 	return model.Rule{ID: model.RuleID(id), Status: status, Strength: "must", Statement: "says " + id, Bindings: bs}
 }
 
-func bundle(version string, trans []model.Translation, rules ...model.Rule) model.Bundle {
+func bundle(version string, rules ...model.Rule) model.Bundle {
 	return model.Bundle{
 		Release: model.BundleRelease{Version: version},
-		Book:    model.Book{Rules: rules, Translations: trans},
+		Book:    model.Book{Rules: rules},
 	}
-}
-
-func tr(entity, text, hash string) model.Translation {
-	return model.Translation{Entity: entity, Field: "statement", Language: "nl", Text: text, Hash: model.Digest(hash)}
 }
 
 // ruleOf is the diff of the rule id, which the test requires.
@@ -74,7 +70,6 @@ func bindingChanges(r release.RuleDiff) []release.BindingChange {
 // lists at least once, after the fixture base's three (1.0.0 to 1.2.0).
 func releases() (v100, v110, v120 model.Bundle) {
 	v100 = bundle("1.0.0",
-		[]model.Translation{tr("rule:go.errors.1", "een", "h1"), tr("rule:base.naming.2", "twee", "h2")},
 		withBinding(rule("go.errors.1", model.Trial, bind("golangci", "errcheck", "warning", true, 2)), func(b *model.Binding) { b.Remedy = "fix-a" }),
 		withScope(rule("go.layout.1", model.Active, bind("golangci", "globals", "error", true, 2)), []string{"a/"}),
 		rule("base.naming.2", model.Active, bind("lint", "naming", "error", true, 2)),
@@ -96,7 +91,6 @@ func releases() (v100, v110, v120 model.Bundle) {
 	naming2 := rule("base.naming.2", model.Retired, bind("lint", "naming", "error", true, 2))
 	naming2.ReplacedBy = "base.naming.1"
 	v110 = bundle("1.1.0",
-		[]model.Translation{tr("rule:go.errors.1", "een!", "h3"), tr("rule:base.naming.1", "een", "h4")},
 		errors1,
 		withScope(rule("go.layout.1", model.Active, bind("golangci", "globals", "error", true, 2)), []string{"a/", "b/"}),
 		naming2,
@@ -111,7 +105,6 @@ func releases() (v100, v110, v120 model.Bundle) {
 	layout2.Aliases = []model.RuleID{"go.layout.1"}
 	layout2.Statement = "says go.layout.1"
 	v120 = bundle("1.2.0",
-		[]model.Translation{tr("rule:go.errors.1", "een!", "h3")},
 		errors1,
 		layout2,
 		naming2again,
@@ -140,7 +133,7 @@ func withScope(r model.Rule, paths []string) model.Rule {
 }
 
 // TestDiffNamesEveryKindOfChangeOverTheThreeReleases: each change a rule, a
-// binding, a preset entry and a translation can show is listed at least once
+// binding, and a preset entry can show is listed at least once
 // by the three releases, and a rule's changes are those it should have.
 // Risk: a kind the diff cannot tell is a bump and a changelog that miss it.
 func TestDiffNamesEveryKindOfChangeOverTheThreeReleases(t *testing.T) {
@@ -157,7 +150,7 @@ func TestDiffNamesEveryKindOfChangeOverTheThreeReleases(t *testing.T) {
 func checkRules(t *testing.T, d1, d2, d3 release.Delta) {
 	t.Helper()
 	errs := ruleOf(t, d1, "go.errors.1")
-	for _, c := range []release.RuleChange{release.RuleStrength, release.RuleStatement, release.RuleExplanation, release.RuleTranslation, release.RuleRemedy} {
+	for _, c := range []release.RuleChange{release.RuleStrength, release.RuleStatement, release.RuleExplanation, release.RuleRemedy} {
 		if !errs.Has(c) {
 			t.Errorf("go.errors.1 1.0.0 to 1.1.0 lacks %q: %v", c, errs.Changes)
 		}
@@ -168,7 +161,7 @@ func checkRules(t *testing.T, d1, d2, d3 release.Delta) {
 	if r := ruleOf(t, d1, "go.layout.1"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleScope}) {
 		t.Errorf("go.layout.1 = %v, want only a scope change", r.Changes)
 	}
-	if r := ruleOf(t, d1, "base.naming.2"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleRetired, release.RuleReplaced, release.RuleTranslation}) {
+	if r := ruleOf(t, d1, "base.naming.2"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleRetired, release.RuleReplaced}) {
 		t.Errorf("base.naming.2 = %v", r.Changes)
 	}
 	if r := ruleOf(t, d1, "base.naming.1"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleAdded}) {
@@ -212,7 +205,7 @@ func checkBindings(t *testing.T, d1 release.Delta) {
 
 func checkKindsSeen(t *testing.T, d1, d2, d3 release.Delta) {
 	t.Helper()
-	rules, bindings, presets, trans := map[release.RuleChange]bool{}, map[release.BindingChange]bool{}, map[release.PresetChange]bool{}, map[release.TranslationChange]bool{}
+	rules, bindings, presets := map[release.RuleChange]bool{}, map[release.BindingChange]bool{}, map[release.PresetChange]bool{}
 	for _, d := range []release.Delta{d1, d2, d3} {
 		for _, r := range d.Rules {
 			for _, c := range r.Changes {
@@ -225,12 +218,9 @@ func checkKindsSeen(t *testing.T, d1, d2, d3 release.Delta) {
 		for _, p := range d.Presets {
 			presets[p.Change] = true
 		}
-		for _, x := range d.Translations {
-			trans[x.Change] = true
-		}
 	}
 	for _, c := range []release.RuleChange{release.RuleAdded, release.RuleRemoved, release.RuleRenumbered, release.RuleRetired, release.RuleRestored, release.RuleReplaced,
-		release.RuleStatus, release.RuleStrength, release.RuleScope, release.RuleStatement, release.RuleExplanation, release.RuleTranslation, release.RuleRemedy} {
+		release.RuleStatus, release.RuleStrength, release.RuleScope, release.RuleStatement, release.RuleExplanation, release.RuleRemedy} {
 		if !rules[c] {
 			t.Errorf("no release pair shows the rule change %q", c)
 		}
@@ -243,11 +233,6 @@ func checkKindsSeen(t *testing.T, d1, d2, d3 release.Delta) {
 	for _, c := range []release.PresetChange{release.PresetAdded, release.PresetRemoved} {
 		if !presets[c] {
 			t.Errorf("no release pair shows the preset change %q", c)
-		}
-	}
-	for _, c := range []release.TranslationChange{release.TranslationAdded, release.TranslationRemoved, release.TranslationChanged} {
-		if !trans[c] {
-			t.Errorf("no release pair shows the translation change %q", c)
 		}
 	}
 }
@@ -283,11 +268,11 @@ func TestExplanationAloneIsAnExplanationChange(t *testing.T) {
 	then := was
 	then.Bindings = []model.Binding{was.Bindings[0]}
 	then.Bindings[0].Reason = "now said otherwise"
-	d := release.Diff(bundle("1", nil, was), bundle("2", nil, now), bySeverity)
+	d := release.Diff(bundle("1", was), bundle("2", now), bySeverity)
 	if len(d.Rules) != 1 || !slices.Equal(d.Rules[0].Changes, []release.RuleChange{release.RuleExplanation}) || len(d.Rules[0].Bindings) != 0 {
 		t.Errorf("diff = %+v, want one explanation change", d.Rules)
 	}
-	if got := release.Diff(bundle("1", nil, was), bundle("2", nil, then), bySeverity); !got.Empty() {
+	if got := release.Diff(bundle("1", was), bundle("2", then), bySeverity); !got.Empty() {
 		t.Errorf("a binding's reason is prose and no change: %+v", got)
 	}
 }
@@ -298,7 +283,7 @@ func TestANilComparisonCannotCompare(t *testing.T) {
 	t.Parallel()
 	was := rule("a.b.1", model.Active, bind("t", "k", "error", true, 2))
 	now := rule("a.b.1", model.Active, bind("t", "k", "off", true, 2))
-	d := release.Diff(bundle("1", nil, was), bundle("2", nil, now), nil)
+	d := release.Diff(bundle("1", was), bundle("2", now), nil)
 	if got := bindingChanges(d.Rules[0]); !slices.Equal(got, []release.BindingChange{release.BindingCannotCompare}) {
 		t.Errorf("bindings = %v", got)
 	}
@@ -310,7 +295,7 @@ func TestSeveralBindingsLeftAreNotMoved(t *testing.T) {
 	t.Parallel()
 	was := rule("a.b.1", model.Active, bind("t", "a", "error", true, 2), bind("t", "b", "error", true, 2))
 	now := rule("a.b.1", model.Active, bind("t", "c", "error", true, 2), bind("t", "d", "error", true, 2))
-	d := release.Diff(bundle("1", nil, was), bundle("2", nil, now), bySeverity)
+	d := release.Diff(bundle("1", was), bundle("2", now), bySeverity)
 	want := []release.BindingChange{release.BindingRemoved, release.BindingRemoved, release.BindingAdded, release.BindingAdded}
 	if got := bindingChanges(d.Rules[0]); !slices.Equal(got, want) {
 		t.Errorf("bindings = %v, want %v", got, want)
@@ -330,7 +315,6 @@ func (g *gen) Intn(n int) int {
 
 func generated(r *gen, version string) model.Bundle {
 	var rules []model.Rule
-	var trans []model.Translation
 	sevs := []model.Severity{"off", "info", "warning", "error"}
 	for i := range 5 {
 		if r.Intn(4) == 0 {
@@ -365,11 +349,8 @@ func generated(r *gen, version string) model.Bundle {
 			x.Aliases = []model.RuleID{model.RuleID(base)}
 		}
 		rules = append(rules, x)
-		if r.Intn(2) == 0 {
-			trans = append(trans, tr("rule:"+id, fmt.Sprint("t", r.Intn(2)), fmt.Sprint("h", r.Intn(2))))
-		}
 	}
-	return bundle(version, trans, rules...)
+	return bundle(version, rules...)
 }
 
 // invert is the diff of the reverse pair as the diff of the pair says it:
@@ -397,10 +378,6 @@ func invert(d release.Delta) release.Delta {
 	for _, p := range d.Presets {
 		out.Presets = append(out.Presets, release.PresetDiff{Entry: p.Entry, Change: p.Change.Inverse()})
 	}
-	for _, x := range d.Translations {
-		x.Change = x.Change.Inverse()
-		out.Translations = append(out.Translations, x)
-	}
 	return settled(out)
 }
 
@@ -419,9 +396,6 @@ func settled(d release.Delta) release.Delta {
 	}
 	slices.SortFunc(d.Presets, func(a, b release.PresetDiff) int {
 		return strings.Compare(fmt.Sprintf("%v %v", a.Entry, a.Change), fmt.Sprintf("%v %v", b.Entry, b.Change))
-	})
-	slices.SortFunc(d.Translations, func(a, b release.TranslationDiff) int {
-		return strings.Compare(fmt.Sprintf("%v", a), fmt.Sprintf("%v", b))
 	})
 	return d
 }
@@ -467,7 +441,7 @@ func TestDiffOfABundleWithItselfIsEmptyAndTheReverseIsTheInverse(t *testing.T) {
 
 // TestDiffNeverReadsADisplayOnlyField: arch.ports.19. A binding's reason and a
 // message are prose, and no condition of the diff reads one. The prose the diff
-// does compare, a statement, an explanation and a translation's text, is a
+// does compare, a statement, an explanation, is a
 // fact it lists, and the trust-line test finds no decision in it. Planted: a read of
 // a reason is found; the control, one of the severity, is not.
 func TestDiffNeverReadsADisplayOnlyField(t *testing.T) {
@@ -497,7 +471,7 @@ func TestAnExemptionRegroupedFromAndToOrIsAScopeChange(t *testing.T) {
 	with := func(es ...model.Exemption) model.Bundle {
 		r := rule("a.b.1", model.Active)
 		r.Exemptions = es
-		return bundle("1", nil, r)
+		return bundle("1", r)
 	}
 	and := with(model.Exemption{Paths: []string{"gen/**"}, Kinds: []string{"test"}, Reason: "x"})
 	or := with(model.Exemption{Paths: []string{"gen/**"}, Reason: "x"}, model.Exemption{Kinds: []string{"test"}, Reason: "x"})

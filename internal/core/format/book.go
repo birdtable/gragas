@@ -48,7 +48,6 @@ type reader struct {
 	// decisions.yaml are read.
 	cites *[]citeRef
 	prose *[]proseItem
-	trans *[]transEntry
 	opts  Options
 }
 
@@ -88,13 +87,9 @@ func (r reader) loadRest(st model.Structure) error {
 	if err := r.ruleMaps(); err != nil {
 		return err
 	}
-	if err := r.translations(); err != nil {
-		return err
-	}
 	if err := r.lockedIDs(); err != nil {
 		return err
 	}
-	r.checkTranslations()
 	r.checkRefs()
 	r.lint()
 	return nil

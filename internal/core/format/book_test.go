@@ -37,7 +37,7 @@ func TestTheFixtureLoadsEveryEntityOfTheYAMLFormAndDumpsAsAGolden(t *testing.T) 
 	b := got.Book
 	counts := map[string][2]int{
 		"rules": {len(b.Rules), 3}, "terms": {len(b.Terms), 1}, "sources": {len(b.Sources), 1}, "decisions": {len(b.Decisions), 1},
-		"exclusions": {len(b.Exclusions), 1}, "history": {len(b.History), 2}, "proposals": {len(b.Proposals), 1}, "translations": {len(b.Translations), 2},
+		"exclusions": {len(b.Exclusions), 1}, "history": {len(b.History), 2}, "proposals": {len(b.Proposals), 1},
 	}
 	for name, c := range counts {
 		if c[0] != c[1] {
