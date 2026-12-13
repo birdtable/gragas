@@ -7,9 +7,6 @@ import (
 	"regexp"
 	"strings"
 
-	"golang.org/x/mod/modfile"
-	"golang.org/x/mod/module"
-
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
@@ -118,36 +115,33 @@ func wordAt(t port.Tree, root model.Root, file, pointer, what string) (string, e
 
 // LocateGoTool finds the project's Go tool by the plugin's go-tool locate:
 // the version of l.Module from its require line in the modfile at l.Modfile
-// of project, and its hash from the go.sum beside it. The modfile is parsed
-// by modfile.Parse, as go reads a main module's, so its replace lines are
-// read: a replace of the module is refused by name, since the build would
-// then be other than the version required. Each file is read by Tree.Read,
-// which follows no link. It reads and runs nothing else.
-func LocateGoTool(t port.Tree, project model.Root, l plugin.LocateGoTool) (Located, error) {
-	b, err := readBounded(t, project, l.Modfile, maxLocatedGoFile)
+// of project, as the Dependencies port reads it, and its hash from the go.sum
+// beside it. The port's row says if the modfile replaces the module, and a
+// replace of the module is refused by name, since the build would then be
+// other than the version required. The go.sum is read by Tree.Read, which
+// follows no link. A modfile is a go.mod by name: the port's adapter reads no
+// other name, and the go.sum is looked for as go.sum beside it, so a modfile
+// of another name is refused by that. It reads and runs nothing else.
+func LocateGoTool(t port.Tree, d port.Dependencies, project model.Root, l plugin.LocateGoTool) (Located, error) {
+	if path.Base(l.Modfile) != "go.mod" {
+		return Located{}, fmt.Errorf("%w: the modfile at %s is not named go.mod, the only name read", ErrNotLocated, plugin.Shown(l.Modfile))
+	}
+	rows, err := d.Read(project, l.Modfile)
 	if err != nil {
 		return Located{}, fmt.Errorf("%w: the modfile at %s: %w", ErrNotLocated, plugin.Shown(l.Modfile), err)
 	}
-	f, err := modfile.Parse(l.Modfile, b, nil)
-	if err != nil {
-		return Located{}, fmt.Errorf("%w: the modfile at %s is not one go reads: %s", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(err.Error()))
-	}
-	for _, r := range f.Replace {
-		if r.Old.Path == l.Module {
+	version := ""
+	for _, r := range rows {
+		if r.Ecosystem != model.EcosystemGo || r.Name != l.Module {
+			continue
+		}
+		if r.Replaced {
 			return Located{}, fmt.Errorf("%w: the modfile at %s replaces %s, so its build is not the version it requires", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module))
 		}
-	}
-	version := ""
-	for _, r := range f.Require {
-		if r.Mod.Path == l.Module {
-			version = r.Mod.Version
-		}
+		version = r.Version
 	}
 	if version == "" {
 		return Located{}, fmt.Errorf("%w: the modfile at %s requires no version of %s", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module))
-	}
-	if err := module.Check(l.Module, version); err != nil {
-		return Located{}, fmt.Errorf("%w: the modfile at %s requires %s at %s, which go refuses", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module), plugin.Shown(version))
 	}
 	sum := path.Join(path.Dir(l.Modfile), "go.sum")
 	s, err := readBounded(t, project, sum, maxLocatedGoFile)
