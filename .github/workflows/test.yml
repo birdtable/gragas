@@ -61,7 +61,7 @@ jobs:
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       no-test-packages: >-
-        "github.com/birdtable/gragas/internal/cli/cmd/cache",
+        ["github.com/birdtable/gragas/internal/cli/cmd/cache",
         "github.com/birdtable/gragas/internal/cli/cmd/fetch",
         "github.com/birdtable/gragas/internal/cli/cmd/status",
         "github.com/birdtable/gragas/internal/cli/cmd/upgrade",

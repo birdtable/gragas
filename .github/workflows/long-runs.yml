@@ -84,7 +84,7 @@ jobs:
         {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
         {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"}]
       no-test-packages: >-
-        "github.com/birdtable/gragas/internal/cli/cmd/cache",
+        ["github.com/birdtable/gragas/internal/cli/cmd/cache",
         "github.com/birdtable/gragas/internal/cli/cmd/fetch",
         "github.com/birdtable/gragas/internal/cli/cmd/status",
         "github.com/birdtable/gragas/internal/cli/cmd/upgrade",
