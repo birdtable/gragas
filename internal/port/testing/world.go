@@ -89,10 +89,11 @@ type World struct {
 	plugins Standin
 	// fileJournals is each root's file journal.
 	fileJournals map[model.Root]*fileJournal
-	// stores is what SeedStore said each root's rulebook holds, and storeAsked
-	// every Select a Rulebook took.
-	stores     map[model.Root]StoreSeed
-	storeAsked []StoreAsk
+	// store is what SeedStore said the rulebook holds, storeLoaded every Load
+	// the Store took, and storeAsked every Select a Rulebook took.
+	store       *StoreSeed
+	storeLoaded []StoreLoad
+	storeAsked  []StoreAsk
 
 	// Writes is every Replace, Append and Remove the Writer or a run of the
 	// FileJournal took, in order.

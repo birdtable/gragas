@@ -495,3 +495,5 @@ changes:
     reason: "the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental"
   - step: "96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430"
     reason: "port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental"
+  - step: "7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b"
+    reason: "the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental."

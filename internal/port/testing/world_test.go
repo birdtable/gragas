@@ -477,13 +477,11 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 		contracttest.Store(t, func(t *testing.T) contracttest.StoreSetup {
 			t.Helper()
 			w := porttest.NewWorld(t)
-			root := w.Seed("/work/a", nil)
-			const q = "SELECT rule_id FROM rules WHERE part = ?"
-			rows := model.StoreRows{Columns: []string{"rule_id"}, Rows: [][]any{{"r1"}, {"r2"}}}
-			view := model.StoreRows{Columns: []string{"path", "rule_id", "level"}, Rows: [][]any{{"a.go", "r1", "file"}}}
-			w.SeedStore(root, porttest.StoreSeed{Selects: map[string]model.StoreRows{q: rows}, Views: map[string]model.StoreRows{"file_rules": view}})
-			return contracttest.StoreSetup{S: w.Ports().Store, Root: root, Query: q, Params: []any{"go"}, Rows: rows,
-				View: "file_rules", ViewRows: view}
+			const q = "SELECT ? AS value"
+			rows := model.StoreRows{Columns: []string{"value"}, Rows: [][]any{{"r1"}, {"r2"}}}
+			w.SeedStore(porttest.StoreSeed{Selects: map[string]model.StoreRows{q: rows}})
+			return contracttest.StoreSetup{S: w.Ports().Store, Definitions: []byte(`{"tables":[]}`),
+				Files: []model.StoreFile{{Name: "a.jsonl", Data: []byte("{}\n")}}, Query: q, Params: []any{"go"}, Rows: rows}
 		})
 	})
 	t.Run("Lock", func(t *testing.T) {

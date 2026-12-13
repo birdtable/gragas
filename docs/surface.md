@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:59126ff104b279ecabfe53f47a5860956af8f720fdd114b9ee38269d4bb3fcae`
+Listing digest: `sha256:8dc5f2d1e3115707c26f7c4dafa7ba5db63281730a0247b0d54eea9e4f134e05`
 
-Listing sum: `21056d9eec973df03185c808a1d2e20220889bfdb40a28987ec965949f131c13`
+Listing sum: `9d1a10687e201f658eec9fd3799d1b86cbf074d72a58ef9d8d4c9658f558d04e`
 
 ## internal/port
 
-175 exported names.
+173 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -47,7 +47,6 @@ Listing sum: `21056d9eec973df03185c808a1d2e20220889bfdb40a28987ec965949f131c13`
 - `ErrModule` (var) **experimental** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
 - `ErrNoBase` (var) **experimental** - ErrNoBase is what History.Base's error matches when two revisions have no one merge base: none in common, or more than one, as after a criss-cross merge, where none is picked.
 - `ErrNoRev` (var) **experimental** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
-- `ErrNoView` (var) **experimental** - ErrNoView is what Rulebook.View's error matches when the rulebook has no view of the name asked for.
 - `ErrNotApproved` (var) **experimental** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
 - `ErrNotClean` (var) **experimental** - ErrNotClean is what Tree.Within's and Tree.Written's error matches when the host path it is given is not clean, with a part that is one dot or two, or a separator doubled or at the end.
 - `ErrNotFetched` (var) **experimental** - ErrNotFetched is what Medium.Held's error matches when the releases cache holds no copy of the tag asked for: the release was never fetched.
@@ -138,7 +137,6 @@ Listing sum: `21056d9eec973df03185c808a1d2e20220889bfdb40a28987ec965949f131c13`
 - `Rulebook` (type) **experimental**: `interface{}` - Rulebook is one store, loaded and read only: nothing a caller sends changes a row or a file.
 - `Rulebook.Close` (method) **experimental**: `func() error` - Close releases the store.
 - `Rulebook.Select` (method) **experimental**: `func(ctx context.Context, query string, params ...any) (model.StoreRows, error)` - Select runs query, which must be one SELECT statement, with params bound to its placeholders in order, and answers every row.
-- `Rulebook.View` (method) **experimental**: `func(ctx context.Context, name string) (model.StoreRows, error)` - View answers every row of the view named name, in the order its definition gives.
 - `Run` (type) **experimental**: `interface{}` - Run is one run's record, open until Finish.
 - `Run.Change` (method) **experimental**: `func(line string)` - Change records one change the run really made.
 - `Run.Err` (method) **experimental**: `func() error` - Err is the first error writing the record met, nil when none.
@@ -161,8 +159,8 @@ Listing sum: `21056d9eec973df03185c808a1d2e20220889bfdb40a28987ec965949f131c13`
 - `Steps.Bind` (method) **experimental**: `func(ctx context.Context, s plugin.Scope) (StepRunner, error)` - Bind answers the runner of one read's steps under s: its manifest, the root the grants' programs are found for, the prepared scratch folder and the level it reached, the engine's floor, and the note each step is journalled by before it starts.
 - `Steps.CachesLeft` (method) **experimental**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
 - `Steps.SweepCaches` (method) **experimental**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
-- `Store` (type) **experimental**: `interface{}` - Store reads a rulebook folder into a store the core asks questions of: the rules, their scopes and tags, as tables, and the views built over them.
-- `Store.Load` (method) **experimental**: `func(ctx context.Context, root model.Root) (Rulebook, error)` - Load reads the rulebook folder at root, its rules and its table files, and answers the store made from them.
+- `Store` (type) **experimental**: `interface{}` - Store makes a store the core asks questions of from table definitions and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product (D15, D30).
+- `Store.Load` (method) **experimental**: `func(ctx context.Context, definitions []byte, files []model.StoreFile) (Rulebook, error)` - Load makes the store from definitions, the tables as the contract context renders them to JSON, and files, the bytes of the files the Tree adapter listed and judged.
 - `TOML` (type) **experimental**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
 - `TOML.Read` (method) **experimental**: `func(data []byte) (map[string]any, error)`
 - `Terminal` (type) **experimental**: `interface{}` - Terminal is the person's terminal, and the guard's standard input.
@@ -202,7 +200,7 @@ Listing sum: `21056d9eec973df03185c808a1d2e20220889bfdb40a28987ec965949f131c13`
 
 ## internal/model
 
-752 exported names.
+753 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -850,6 +848,7 @@ Listing sum: `21056d9eec973df03185c808a1d2e20220889bfdb40a28987ec965949f131c13`
 - `StatusWarning` (type) **experimental**: `` struct{Kind StatusWarningKind `json:"kind"`; Msg string `json:"message"`} `` - StatusWarning is one warning, in a sentence.
 - `StatusWarningKind` (type) **experimental**: `string` - StatusWarningKind is what a warning of status is about.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
+- `StoreFile` (type) **experimental**: `struct{Name string; Data []byte}` - StoreFile is one file of a rulebook as the store takes it: its name, only to say which file a refusal is about, and its bytes.
 - `StoreRows` (type) **experimental**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
 - `StoreRows.Check` (method) **experimental**: `func() error` - Check answers nil when every row has a cell for each column and every cell is nil, a string, an int64, a float64 or a bool; otherwise an error naming the first row and cell that is not, and its type.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
@@ -1929,3 +1928,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3df83d588d501aabc72fea1bf98e57d31bc8c8ebd83f83a24ec3abf64a1ab8b5` release tag: Remote.Tag, which made a tag on a commit, gives way to Remote.TagFolder, which stores a release folder as one commit of its tree on HEAD and an annotated tag on it, answering model.FolderTag (the tag, its object, the commit, the tree and the parent); experimental
 - step `7409848374ed091906eb2272a57ae7bba1bb94fcfa9f2cc997a35f9bee0b66f8` the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental
 - step `96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430` port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental
+- step `7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b` the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental.

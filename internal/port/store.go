@@ -12,25 +12,22 @@ import (
 // second statement, a pragma or an attach. Nothing it names ran.
 var ErrNotSelect = errors.New("the query is not one SELECT")
 
-// ErrNoView is what Rulebook.View's error matches when the rulebook has no
-// view of the name asked for.
-var ErrNoView = errors.New("the rulebook has no such view")
-
 // ErrClosed is what a method of a Rulebook answers after Close.
-var ErrClosed = errors.New("the rulebook is closed")
+var ErrClosed = errors.New("the store is closed")
 
-// Store reads a rulebook folder into a store the core asks questions of: the
-// rules, their scopes and tags, as tables, and the views built over them. It
-// is the one port that speaks SQL, so no other package builds a query from
-// data (D15). The files are the truth and what Load makes is a copy of them,
-// kept as long as the Rulebook is open (D16, D19).
+// Store makes a store the core asks questions of from table definitions and
+// the bytes of files, both handed over by the caller: the port reads no folder,
+// takes no path and holds no table, view or rule of the product (D15, D30). The
+// files are the truth and what Load makes is a copy of them, kept as long as
+// the Rulebook is open (D16, D19).
 type Store interface {
-	// Load reads the rulebook folder at root, its rules and its table files,
-	// and answers the store made from them. A file that is not in the form the
-	// rulebook writes is refused, naming the file and the line, and nothing
-	// is answered; a folder with no rules is an empty rulebook, not an error.
-	// A root that does not exist matches fs.ErrNotExist.
-	Load(ctx context.Context, root model.Root) (Rulebook, error)
+	// Load makes the store from definitions, the tables as the contract context
+	// renders them to JSON, and files, the bytes of the files the Tree adapter
+	// listed and judged. Definitions that are empty or are not the
+	// rendering of tables are refused, and so is a file that is not in the form
+	// the definitions name, naming the file and the line; nothing is answered
+	// then. No files is an empty rulebook, not an error.
+	Load(ctx context.Context, definitions []byte, files []model.StoreFile) (Rulebook, error)
 }
 
 // Rulebook is one store, loaded and read only: nothing a caller sends changes
@@ -43,9 +40,6 @@ type Rulebook interface {
 	// ErrNotSelect and runs nothing; a statement the store cannot run is an
 	// error that says why, and answers no rows.
 	Select(ctx context.Context, query string, params ...any) (model.StoreRows, error)
-	// View answers every row of the view named name, in the order its
-	// definition gives. A name that is no view matches ErrNoView.
-	View(ctx context.Context, name string) (model.StoreRows, error)
 	// Close releases the store. A second Close does nothing.
 	Close() error
 }

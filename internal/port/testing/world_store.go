@@ -1,7 +1,9 @@
 package porttest
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,14 +13,18 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// StoreSeed is what a rulebook folder holds, as the fake answers it: the rows
-// each query text gets, and the rows each view has. The fake runs no SQL, so a
-// query it was not seeded for is a call the test did not seed.
+// StoreSeed is what the rulebook holds, as the fake answers it: the rows each
+// query text gets. The fake runs no SQL, so a query it was not seeded for is a
+// call the test did not seed.
 type StoreSeed struct {
 	// Selects is the rows of each query, by its text with white space at both ends trimmed.
 	Selects map[string]model.StoreRows
-	// Views is the rows of each view, by name.
-	Views map[string]model.StoreRows
+}
+
+// StoreLoad is one Load the fake took: the definitions and the files as given.
+type StoreLoad struct {
+	Definitions []byte
+	Files       []model.StoreFile
 }
 
 // StoreAsk is one Select the fake took: the query as given and its params.
@@ -27,21 +33,26 @@ type StoreAsk struct {
 	Params []any
 }
 
-// SeedStore says what the rulebook folder at root holds. The root is a seeded
-// one, and seeding it again replaces what it held.
-func (w *World) SeedStore(root model.Root, s StoreSeed) {
+// SeedStore says what the rulebook holds, and seeding it again replaces what it
+// held.
+func (w *World) SeedStore(s StoreSeed) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.stores == nil {
-		w.stores = map[model.Root]StoreSeed{}
-	}
 	for what, rows := range seedRows(s) {
 		if err := rows.Check(); err != nil {
-			w.t.Errorf("SeedStore(%s): %s: %v", root, what, err)
+			w.t.Errorf("SeedStore: %s: %v", what, err)
 			return
 		}
 	}
-	w.stores[root] = StoreSeed{Selects: maps.Clone(s.Selects), Views: maps.Clone(s.Views)}
+	w.store = &StoreSeed{Selects: maps.Clone(s.Selects)}
+}
+
+// StoreLoaded is every Load the fake took, in order, each with its own copy of
+// the bytes.
+func (w *World) StoreLoaded() []StoreLoad {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.storeLoaded)
 }
 
 // StoreAsked is every Select the fake took, in order.
@@ -53,20 +64,27 @@ func (w *World) StoreAsked() []StoreAsk {
 
 type storePort struct{ w *World }
 
-// Load answers the rulebook of root, a seeded root whose store the test seeded;
-// any other is an unseeded call.
-func (p storePort) Load(ctx context.Context, root model.Root) (port.Rulebook, error) {
+// Load answers the seeded rulebook, once the definitions are not empty; an
+// unseeded store is an unseeded call.
+func (p storePort) Load(ctx context.Context, definitions []byte, files []model.StoreFile) (port.Rulebook, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("Store.Load: %w", err)
 	}
 	w := p.w
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	seed, ok := w.stores[root]
-	if _, seeded := w.roots[root]; !ok || !seeded {
-		return nil, w.unseeded("Store.Load", "%s holds no seeded store", root)
+	if len(bytes.TrimSpace(definitions)) == 0 {
+		return nil, errors.New("Store.Load: no definitions")
 	}
-	return &rulebook{w: w, seed: seed}, nil
+	if w.store == nil {
+		return nil, w.unseeded("Store.Load", "no store is seeded")
+	}
+	kept := StoreLoad{Definitions: slices.Clone(definitions), Files: make([]model.StoreFile, len(files))}
+	for i, f := range files {
+		kept.Files[i] = model.StoreFile{Name: f.Name, Data: slices.Clone(f.Data)}
+	}
+	w.storeLoaded = append(w.storeLoaded, kept)
+	return &rulebook{w: w, seed: *w.store}, nil
 }
 
 type rulebook struct {
@@ -142,22 +160,6 @@ func (r *rulebook) Select(ctx context.Context, query string, params ...any) (mod
 	return cloneRows(rows), nil
 }
 
-func (r *rulebook) View(ctx context.Context, name string) (model.StoreRows, error) {
-	if err := ctx.Err(); err != nil {
-		return model.StoreRows{}, fmt.Errorf("Rulebook.View: %w", err)
-	}
-	r.w.mu.Lock()
-	defer r.w.mu.Unlock()
-	if r.closed {
-		return model.StoreRows{}, fmt.Errorf("Rulebook.View: %w", port.ErrClosed)
-	}
-	rows, ok := r.seed.Views[name]
-	if !ok {
-		return model.StoreRows{}, fmt.Errorf("Rulebook.View %q: %w", name, port.ErrNoView)
-	}
-	return cloneRows(rows), nil
-}
-
 func (r *rulebook) Close() error {
 	r.w.mu.Lock()
 	defer r.w.mu.Unlock()
@@ -180,9 +182,6 @@ func seedRows(s StoreSeed) map[string]model.StoreRows {
 	out := map[string]model.StoreRows{}
 	for q, r := range s.Selects {
 		out["the query "+q] = r
-	}
-	for v, r := range s.Views {
-		out["the view "+v] = r
 	}
 	return out
 }
