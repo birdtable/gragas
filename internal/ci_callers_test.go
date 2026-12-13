@@ -571,6 +571,76 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 	}
 }
 
+// callSkippedProblems is what is wrong with the verdict's call-skipped, skipped, against the ci job's if, ciIf: the if
+// must be the private-repository guard around the events that run the call, with one synchronize term, and call-skipped
+// must be the negation of those events without that term, word for word. So a skip is green only where the call is
+// meant to skip (a builder's pull request without ci:full, a draft drain), and a ready drain pushed to without ci:full,
+// whose call the synchronize term skips, is red.
+func callSkippedProblems(ciIf, skipped string) []string {
+	unwrap := func(s string) string {
+		s = strings.TrimSpace(s)
+		if strings.HasPrefix(s, "${{") && strings.HasSuffix(s, "}}") {
+			s = strings.TrimSpace(s[3 : len(s)-2])
+		}
+		return s
+	}
+	const guard = "!github.event.repository.private && ("
+	const sync = " && github.event.action != 'synchronize'"
+	ciIf, skipped = unwrap(ciIf), unwrap(skipped)
+	if !strings.HasPrefix(ciIf, guard) || !strings.HasSuffix(ciIf, ")") {
+		return []string{"the ci job's if, " + strconv.Quote(ciIf) + ", is not " + strconv.Quote(guard+"<events>)")}
+	}
+	events := ciIf[len(guard) : len(ciIf)-1]
+	if n := strings.Count(events, sync); n != 1 {
+		return []string{"the ci job's if holds the synchronize term " + strconv.Itoa(n) + " times, want once: " + strconv.Quote(events)}
+	}
+	if want := "!(" + strings.Replace(events, sync, "", 1) + ")"; skipped != want {
+		return []string{"the verdict's call-skipped, " + strconv.Quote(skipped) + ", is not the negation of the ci job's events without the synchronize term, " + strconv.Quote(want)}
+	}
+	return nil
+}
+
+// TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip holds test.yml's verdict's call-skipped to the ci job's
+// if: the negation of the events that run the call, without the term that skips a ready drain's synchronize. The
+// plants: call-skipped true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the
+// private guard gone, and the synchronize term gone. Risk: a ready drain pushed to without ci:full, or any run whose
+// call skipped, getting a green verdict with nothing run, which a reader of the check takes for a test.
+func TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip(t *testing.T) {
+	const path = ".github/workflows/test.yml"
+	var f callerFile
+	workflowInto(t, path, &f)
+	ciIf := f.Jobs["ci"].If
+	skipped, found := "", false
+	for _, s := range f.Jobs["verdict"].Steps {
+		if strings.HasPrefix(s.Uses, "birdtable/ci/actions/verdict@") {
+			skipped, found = s.With["call-skipped"], true
+		}
+	}
+	if !found {
+		t.Fatalf("%s's verdict job has no step of birdtable/ci's verdict action", path)
+	}
+	if got := callSkippedProblems(ciIf, skipped); len(got) != 0 {
+		t.Error(strings.Join(got, "\n"))
+	}
+	const sync = " && github.event.action != 'synchronize'"
+	const full = "contains(github.event.pull_request.labels.*.name, 'ci:full') || "
+	events := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(ciIf, "${{"), "}}")), "!github.event.repository.private && ("), ")")
+	for name, tc := range map[string]struct{ ciIf, skipped, want string }{
+		"call-skipped true":                   {ciIf, "${{ true }}", "is not the negation"},
+		"call-skipped keeps synchronize":      {ciIf, "${{ !(" + events + ") }}", "is not the negation"},
+		"the if without ci:full":              {strings.Replace(ciIf, full, "", 1), skipped, "is not the negation"},
+		"the if without the private guard":    {"${{ " + events + " }}", skipped, "is not"},
+		"the if without the synchronize term": {strings.Replace(ciIf, sync, "", 1), skipped, "0 times"},
+	} {
+		if tc.ciIf == ciIf && tc.skipped == skipped {
+			t.Fatalf("%s: the plant changes nothing", name)
+		}
+		if got := strings.Join(callSkippedProblems(tc.ciIf, tc.skipped), "\n"); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
+		}
+	}
+}
+
 // goLibTimeoutProblem is what is wrong with the test-timeout a go-lib call gives, a Go duration, against the limit of the
 // budget row job-go-lib-unit, in seconds: none given, one that is no whole number of minutes, or one that is not the row.
 func goLibTimeoutProblem(given string, rowSeconds int) string {
