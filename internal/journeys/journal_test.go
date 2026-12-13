@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -12,10 +11,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 func sum(s string) string {
@@ -25,21 +24,33 @@ func sum(s string) string {
 
 func digestText(s string) string { return "sha256:" + sum(s) }
 
-// journalWorld is a working folder and the state folder its journal is kept
-// in, written by hand in the journal's own format: the binary reads what the
-// write path writes, and the lines are the ones it would have made. That
-// format is runlog's (go-run v0.8.0): each record an entry line of its run,
-// its value the record, beside the run's record line under its id.
-// A line of the older form, one to a record under its run with
-// no id, is refused by the engine, so no plant here writes one.
+// journalWorld is a working folder and the state folder its file journal is
+// kept in. Its runs are made by gragas-crash plant through the host's own
+// adapter, so the binary reads what the write path writes, and no plant here
+// writes the journal library's form by hand. A file journal holds one open
+// run, and begins none while it does, so an open run is the last.
 type journalWorld struct {
-	t       *testing.T
-	repo    string
-	state   string
-	env     map[string]string
-	root    string   // the digest of the folder, as the journal names it
-	runs    []string // the runs, in the order their first record came
-	entries map[string][]json.RawMessage
+	t     *testing.T
+	repo  string
+	state string
+	env   map[string]string
+	root  string // the digest of the folder, as the state folder names it
+	runs  []plantedRun
+}
+
+// plantedRun is one run as gragas-crash plant reads it: its id, its extra,
+// the files it writes in order, and how it ends.
+type plantedRun struct {
+	Run    string            `json:"run"`
+	Extra  map[string]string `json:"extra"`
+	Writes []plantedWrite    `json:"writes"`
+	End    string            `json:"end"`
+}
+
+// plantedWrite is the whole content a planted run gives the file at path.
+type plantedWrite struct {
+	Path string `json:"path"`
+	Data string `json:"data"`
 }
 
 func newJournalWorld(t *testing.T) *journalWorld {
@@ -53,125 +64,66 @@ func newJournalWorld(t *testing.T) *journalWorld {
 	return &journalWorld{t: t, repo: repo, state: state, env: env, root: sum(filepath.ToSlash(real))}
 }
 
-// line adds one record to run's list: the value of the entry line the
-// engine's append writes, with no run of its own, since the entry line names
-// it.
-func (w *journalWorld) line(run, kind string, at int, detail string) {
-	l := map[string]any{"v": 1, "kind": kind, "at": at, "command": "gragas gen --apply", "plan": digestText("plan " + run), "root": w.root, "engine": "v0-test"}
-	if detail != "" {
-		l["detail"] = json.RawMessage(detail)
+// run adds a run of gragas gen --apply, its plan named by its id, that gives
+// each file of files its content, in the order of their paths, and ends as
+// end says: done, rolled back, or open, as a crash leaves it.
+func (w *journalWorld) run(id, end string, files map[string]string) {
+	r := plantedRun{Run: id, End: end, Extra: map[string]string{"command": "gragas gen --apply", "plan": digestText("plan " + id), "engine": "v0-test"}}
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		r.Writes = append(r.Writes, plantedWrite{Path: p, Data: files[p]})
 	}
-	b, err := json.Marshal(l)
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	if w.entries == nil {
-		w.entries = map[string][]json.RawMessage{}
-	}
-	if _, ok := w.entries[run]; !ok {
-		w.runs = append(w.runs, run)
-	}
-	w.entries[run] = append(w.entries[run], b)
+	w.runs = append(w.runs, r)
 }
 
-// runLine is run's lines in runlog's form.
-func (w *journalWorld) runLine(run string) string {
-	return runlogLine(w.t, run, w.entries[run]...)
-}
-
-// runlogLine is the lines of run in a journal in runlog's form (go-run
-// v0.8.0), as the engine's append leaves them, joined by newlines with no
-// last one: each record an entry line of the run, by runlog's Entry, its
-// value the record; after the first, the run's record line, its id the run,
-// started at that record; and after a close, the record line again, finished
-// at it, as runlog's Finish appends it.
-func runlogLine(t *testing.T, run string, entries ...json.RawMessage) string {
-	t.Helper()
-	var out []string
-	add := func(l map[string]any) {
-		b, err := json.Marshal(l)
-		if err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, string(b))
-	}
-	var started time.Time
-	for i, e := range entries {
-		var head struct {
-			Kind string `json:"kind"`
-			At   int64  `json:"at"`
-		}
-		if err := json.Unmarshal(e, &head); err != nil {
-			t.Fatal(err)
-		}
-		at := time.Unix(head.At, 0).UTC()
-		add(map[string]any{"entry": run, "time": at, "value": e})
-		record := map[string]any{"id": run, "argv": []string{"gragas", "gen", "--apply"}, "started": started, "code": 0, "changes": []string{}}
-		switch {
-		case i == 0:
-			started = at
-			record["started"] = at
-			add(record)
-		case head.Kind == "close":
-			record["finished"] = at
-			add(record)
-		}
-	}
-	return strings.Join(out, "\n")
-}
-
-// copy records the copy of path a run kept, and stores its bytes.
-func (w *journalWorld) copy(run, path, before string, existed bool, at int) {
-	d := ""
-	if existed {
-		d = digestText(before)
-		put(w.t, filepath.Join(w.state, w.root+".copies", run), map[string]string{sum(path): before})
-	}
-	detail, err := json.Marshal(map[string]any{"path": path, "existed": existed, "before": d})
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	w.line(run, "copy", at, string(detail))
-}
-
-func (w *journalWorld) closed(run, outcome, path, before, after string, at int) {
-	files := []map[string]string{}
-	if path != "" {
-		files = append(files, map[string]string{"path": path, "before": digestText(before), "after": digestText(after)})
-	}
-	detail, err := json.Marshal(map[string]any{"outcome": outcome, "file": "", "files": files})
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	w.line(run, "close", at, string(detail))
-}
-
-// write puts the journal in the state folder and the files in the folder.
+// write puts files in the folder, then makes the runs, oldest first, in its
+// file journal.
 func (w *journalWorld) write(files map[string]string) {
-	var lines []string
-	for _, run := range w.runs {
-		lines = append(lines, w.runLine(run))
-	}
-	put(w.t, w.state, map[string]string{w.root + ".journal": strings.Join(lines, "\n") + "\n"})
+	w.t.Helper()
 	put(w.t, w.repo, files)
+	plantRuns(w.t, w.repo, w.state, w.runs)
+	w.runs = nil
 }
 
-// closedAndOpen is r1, closed, that replaced a.txt "old" with "new", r2, rolled
-// back, that made b.txt, and r3, interrupted after it kept a copy of c.txt and
-// wrote c as the content below.
+// plantRuns has gragas-crash plant make runs, oldest first, in the file
+// journal of the folder repo kept in the state folder state.
+func plantRuns(t *testing.T, repo, state string, runs []plantedRun) {
+	t.Helper()
+	if len(runs) == 0 {
+		return
+	}
+	b, err := json.Marshal(runs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := testenv.Build("cmd/gragas-crash").RunInput(string(b), "plant", "-root", repo, "-state", state); r.Code != 0 {
+		t.Fatalf("gragas-crash plant: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+}
+
+// genRun is a run of gragas gen --apply named id that gives path data and
+// ends as end says.
+func genRun(id, end, path, data string) plantedRun {
+	return plantedRun{Run: id, End: end, Extra: map[string]string{"command": "gragas gen --apply", "plan": digestText("plan " + id), "engine": "v0-test"}, Writes: []plantedWrite{{Path: path, Data: data}}}
+}
+
+// closedAndOpen is r1, done, that replaced a.txt "old" with "new"; r2, rolled
+// back, that made b.txt; and r3, left open as a crash leaves it once it kept
+// a copy of c.txt "kept" and wrote c in its place.
 func closedAndOpen(w *journalWorld, c string) {
-	w.line("r1", "intent", 1779000000, "")
-	w.copy("r1", "a.txt", "old", true, 1779000001)
-	w.closed("r1", "done", "a.txt", "old", "new", 1779000010)
-	w.line("r2", "intent", 1779000100, "")
-	w.copy("r2", "b.txt", "", false, 1779000101)
-	w.line("r2", "close", 1779000110, `{"outcome":"rolled back","file":"","files":[]}`)
-	w.line("r3", "intent", 1779000200, "")
-	w.copy("r3", "c.txt", "kept", true, 1779000201)
-	// The roll-back puts a file back only if it holds its before or what a step of
-	// the run left, so the run's one step is the content the tests plant.
-	w.line("r3", "step", 1779000202, fmt.Sprintf(`{"path":"c.txt","op":"write","after":%q}`, digestText(c)))
-	w.write(map[string]string{"a.txt": "new", "c.txt": c})
+	w.run("r1", "done", map[string]string{"a.txt": "new"})
+	w.run("r2", "rolled back", map[string]string{"b.txt": "made"})
+	w.run("r3", "open", map[string]string{"c.txt": c})
+	w.write(map[string]string{"a.txt": "old", "c.txt": "kept"})
+}
+
+// movedAndOpen is closedAndOpen with r4, done before r3 began, that replaced
+// a.txt "new" with "newer", so a.txt no longer holds what r1 left.
+func movedAndOpen(w *journalWorld, c string) {
+	w.run("r1", "done", map[string]string{"a.txt": "new"})
+	w.run("r2", "rolled back", map[string]string{"b.txt": "made"})
+	w.run("r4", "done", map[string]string{"a.txt": "newer"})
+	w.run("r3", "open", map[string]string{"c.txt": c})
+	w.write(map[string]string{"a.txt": "old", "c.txt": "kept"})
 }
 
 // scrubbed hides what moves with the machine: the folder's digest and the
@@ -297,13 +249,7 @@ func TestTheJournalGoldens(t *testing.T) {
 			{"journal-recover-apply", func(w *journalWorld) { closedAndOpen(w, "half") }, []string{"journal", "recover", "--apply"}},
 			{"journal-recover-nothing", func(*journalWorld) {}, []string{"journal", "recover"}},
 			{"journal-restore", func(w *journalWorld) { closedAndOpen(w, "half") }, []string{"journal", "restore", "r1"}},
-			{"journal-restore-refused", func(w *journalWorld) {
-				closedAndOpen(w, "half")
-				w.line("r4", "intent", 1779000300, "")
-				w.copy("r4", "a.txt", "new", true, 1779000301)
-				w.closed("r4", "done", "a.txt", "new", "newer", 1779000310)
-				w.write(map[string]string{"a.txt": "newer"})
-			}, []string{"journal", "restore", "r1"}},
+			{"journal-restore-refused", func(w *journalWorld) { movedAndOpen(w, "half") }, []string{"journal", "restore", "r1"}},
 			{"journal-restore-open", func(w *journalWorld) { closedAndOpen(w, "half") }, []string{"journal", "restore", "r3"}},
 			{"journal-help", func(*journalWorld) {}, []string{"journal", "--help"}},
 			{"journal-recover-help", func(*journalWorld) {}, []string{"journal", "recover", "--help"}},
@@ -325,21 +271,26 @@ func TestTheJournalGoldens(t *testing.T) {
 // that finds nothing open.
 func TestTheJournalJSONDocuments(t *testing.T) {
 	t.Parallel()
-	for name, args := range map[string][]string{
-		"json-journal-list":    {"journal", "list", "--json"},
-		"json-journal-restore": {"journal", "restore", "r1", "--json"},
-		"json-journal-recover": {"journal", "recover", "--apply", "--json"},
+	// list and restore are journal documents, at JournalSchema; recover's is
+	// the write path's ending.
+	for name, c := range map[string]struct {
+		schema float64
+		args   []string
+	}{
+		"json-journal-list":    {2, []string{"journal", "list", "--json"}},
+		"json-journal-restore": {2, []string{"journal", "restore", "r1", "--json"}},
+		"json-journal-recover": {1, []string{"journal", "recover", "--apply", "--json"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newJournalWorld(t)
 			closedAndOpen(w, "half")
-			r := run(t, w.repo, w.env, args...)
+			r := run(t, w.repo, w.env, c.args...)
 			if r.code != 0 {
 				t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 			}
 			var doc map[string]any
-			if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil || doc["schema"] != float64(1) {
-				t.Fatalf("not one document with a schema number: %v\n%s", err, r.stdout)
+			if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil || doc["schema"] != c.schema {
+				t.Fatalf("not one document with the schema number %v: %v\n%s", c.schema, err, r.stdout)
 			}
 			if strings.Contains(r.stdout, w.repo) {
 				t.Errorf("the document names the folder:\n%s", r.stdout)
@@ -425,7 +376,7 @@ func TestARestoreInPowerShellOrCmdSaysEachStepInWords(t *testing.T) {
 			env["GRAGAS_SHELL"] = sh
 			r := run(t, w.repo, env, "journal", "restore", "r1")
 			out := w.scrubbed(r.stdout)
-			step := `copy "$STATE/ROOT.copies/r1/` + sum("a.txt") + `" over "a.txt"`
+			step := `copy "$STATE/ROOT.files/copies/r1/1" over "a.txt"`
 			if r.code != 0 || !strings.Contains(out, step) || strings.Contains(out, "cp ") || !strings.Contains(flat(out), "1 step put run r1 back") {
 				t.Fatalf("exit %d, want 0 and the step %s in words\n%s%s", r.code, step, out, r.stderr)
 			}

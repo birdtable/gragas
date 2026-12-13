@@ -164,13 +164,13 @@ func TestTheCrashCheckerGoesRedWhenItHasNoRunToJudge(t *testing.T) {
 	}
 }
 
-// emptyJournals empties every journal under dir, as a planted blind reader:
-// the file stays, and lists no run.
+// emptyJournals empties every file journal under dir, each root's .files/journal,
+// as a planted blind reader: the file stays, and lists no run.
 func emptyJournals(t *testing.T, dir string) {
 	t.Helper()
 	n := 0
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".journal") {
+		if err != nil || d.IsDir() || d.Name() != "journal" || !strings.HasSuffix(filepath.Dir(p), ".files") {
 			return err
 		}
 		n++
@@ -195,7 +195,7 @@ func TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed(t *test
 	}
 	w := newCrashRoot(t, 3)
 	w.killAt(t, point{files: 3, at: at, stage: "between-files"}, "")
-	copies, err := filepath.Glob(filepath.Join(w.journal, "*.copies", "run-1", "*"))
+	copies, err := filepath.Glob(filepath.Join(w.journal, "*.files", "copies", "run-1", "*"))
 	if err != nil || len(copies) == 0 {
 		t.Fatalf("no kept copy of run-1 to change (%v)", err)
 	}
@@ -365,7 +365,7 @@ func cutsAt(t *testing.T, seed string) {
 		edited := append(slices.Clone(line[:3]), '#')
 		filestest.WriteFile(t, filepath.Join(w.root, crashRecord), edited)
 		res := w.recoverRun(t)
-		if rep := reportOf(t, res); res.code == 0 || rep.Word == "done" || !strings.Contains(res.stderr, crashRecord+" changed since run run-1") {
+		if rep := reportOf(t, res); res.code == 0 || rep.Word == "done" || !strings.Contains(res.stderr, crashRecord+` holds what run "run-1" never wrote`) {
 			t.Errorf("the recovery over a person's edit exited %d with %+v, stderr %q; want it refused, naming %s", res.code, rep, res.stderr, crashRecord)
 		}
 		if got, err := os.ReadFile(filepath.Join(w.root, crashRecord)); err != nil || !bytes.Equal(got, edited) {

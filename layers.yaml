@@ -297,10 +297,9 @@ layers:
     kind: pure
     packages:
       - internal/apply
-    holds: "the write path over the ports: input set, lock, intent, check, write, goal, close, recovery; it takes the plan function and the render function as arguments and runs them under the lock"
+    holds: "the write path over the ports: input set, lock, recovery, check, then a run of the file journal begun with the intent, the writes, the goal and its end; it takes the plan function and the render function as arguments and runs them under the lock"
     template: "`apply`: the write path, which no context owns"
     may:
-      - internal/apply/jwrite
       - internal/canon
       - internal/digest
       - internal/model
@@ -315,22 +314,6 @@ layers:
       - slices
       - strings
     why: "arch.layers.1: the write path imports the port and the leaves, never a context or an adapter"
-
-  - layer: jwrite
-    kind: pure
-    packages:
-      - internal/apply/jwrite
-    holds: "the journalled write of one file in plain types: the old content kept, the copy and the step journalled, the write made and read back; and the roll back of a run from its copies, each record checked and each file held to what the run could have left before the first is put back; it names none of model, canon or port, so it can move to the library that owns files"
-    template: "a leaf package"
-    product: "gragas's until platform rules otherwise: the journalled write of one file, the owner's code in waiting for the library that owns files; no platform home is named in this table"
-    may:
-      - internal/digest
-    std:
-      - errors
-      - fmt
-      - slices
-      - strings
-    why: "arch.layers.1, arch.shared.8: the journalled write is the owner's code in waiting: it imports the digest leaf and nothing of the plan, the canonical form or the ports; shared package of the row: internal/apply/jwrite"
 
   - layer: dev
     kind: pure
@@ -603,7 +586,7 @@ layers:
     kind: host
     patterns:
       - internal/host/...
-    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder)"
+    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or removes one, the Lock that keeps two writers apart, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder)"
     template: "`host/<tool>`: one package per external tool or platform"
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
@@ -1094,7 +1077,7 @@ external:
     also:
       - {owner: internal/cli/root, why: "the plan, apply, way-back and next lines are quoted by shell.Quote, not by hand-written quoters; the root is the one line maker, and contract reaches it through the session"}
       - {owner: internal/core/api, why: "test files only: its journal test reads the quoted line back", files: [tests]}
-      - {owner: cmd/gragas, why: "its restore test hands JournalRestore the command tree's Liner over the host Journal, and main hands the root the dialect its lines are written for"}
+      - {owner: cmd/gragas, why: "its restore test hands JournalRestore the command tree's Liner over the host FileJournal, and main hands the root the dialect its lines are written for"}
       - {owner: internal/host/term, why: "HereDialect hands main go-console/ui's dialect of the shell gragas was started from, for the shell setting's auto"}
       - {owner: internal/host/tool, why: "a version run that exits non-zero is refused with its line to paste quoted by shell.Quote for the dialect main hands tool.Config, or, with none or an argv Quote refuses, the step in words; the hand-joined line it replaces quoted the path alone", files: [tool.go, locate.go, tests]}
       - {owner: internal/host/trust, why: "fixLine and handOver quote go-files' owner-and-mode fix steps for cmd or a POSIX shell with shell.Quote, in place of the hand-written quoters a refusal's fix line used"}
@@ -1423,13 +1406,10 @@ ports:
       subject: "a root's files, read-only: a rulebook's repository, a project, the engine's own state folder"
       adapter: internal/host/fs
     - port: Writer
-      subject: "one file replaced whole, or one line appended, inside a root"
+      subject: "one file replaced whole, or one file removed, inside a root, where no run of the file journal is wanted"
       adapter: internal/host/fs
     - port: Lock
       subject: "one writing run and one writer per root at a time, and one line of the runs log at a time"
-      adapter: internal/host/fs
-    - port: Journal
-      subject: "the record of a run that writes: intent before effect, the plan, the copies, the close"
       adapter: internal/host/fs
     - port: History
       subject: "a repository's own history, read-only"

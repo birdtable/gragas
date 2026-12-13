@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -113,7 +112,7 @@ func (s *staged) replayOne(tree *revTree, e lifecycle.Entry, n int) ([]model.Fil
 	}
 	p := refusing(s.p)
 	p.Tree, p.Clock, p.History = tree, fixed{when}, noWho{s.p.History}
-	p.Journal, p.Writer = noJournal{}, noWriter{}
+	p.FileJournal, p.Writer = noJournal{}, noWriter{}
 	tree.absent = nil
 	ch, ref, err := s.ask.Replay(s.ctx, p, e.Command)
 	switch {
@@ -230,30 +229,20 @@ func (f fixed) Now() time.Time { return f.at }
 // never writes.
 var errReplayWrites = errors.New("a replayed command writes nothing")
 
-// noJournal is the journal of a replay: none, and nothing written to it.
+// noJournal is the file journal of a replay: none, and nothing written to it.
 type noJournal struct{}
 
-func (noJournal) Append(context.Context, model.Root, model.Record) error { return errReplayWrites }
-func (noJournal) Keep(model.Root, string, string, []byte) error          { return errReplayWrites }
-func (noJournal) Kept(model.Root, string, string) ([]byte, error) {
-	return nil, fs.ErrNotExist
+func (noJournal) Begin(model.Root, string, []byte) (port.FileChange, error) {
+	return nil, errReplayWrites
 }
-func (noJournal) KeptAt(model.Root, string, string) (string, error) { return "", fs.ErrNotExist }
-func (noJournal) Records(context.Context, model.Root) ([]model.Record, int, error) {
-	return nil, 0, nil
+func (noJournal) Recover(model.Root) error { return errReplayWrites }
+func (noJournal) Runs(model.Root) ([]model.FileRun, error) {
+	return nil, nil
 }
-func (noJournal) RecordsOf(context.Context, []byte) ([]model.Record, int, error) {
-	return nil, 0, nil
-}
-func (noJournal) Sweep(context.Context, model.Root) (int, error) { return 0, errReplayWrites }
+func (noJournal) Forget(model.Root, string) error { return errReplayWrites }
 
 // noWriter is the writer of a replay, which refuses every write.
 type noWriter struct{}
 
 func (noWriter) Replace(model.Root, string, []byte) error { return errReplayWrites }
-func (noWriter) Append(model.Root, string, []byte) error  { return errReplayWrites }
 func (noWriter) Remove(model.Root, string) error          { return errReplayWrites }
-func (noWriter) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
-	return errReplayWrites
-}
-func (noWriter) RemoveHeld(model.Root, string, model.Digest) error { return errReplayWrites }

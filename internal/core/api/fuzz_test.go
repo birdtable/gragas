@@ -1,60 +1,62 @@
 package coreapi_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// The journal's lines and the details of its records are written by this
-// engine, but read back from a file a person, a crash or another version may
-// have changed, so what reads them is a parser of input the program did not
-// write (tests.generated.1).
+// The journal's runs are made by this engine, but read back from a folder a
+// person, a crash or another version may have changed, so what reads them is
+// a parser of input the program did not write (tests.generated.1).
 
-// journalOfDetails is a world whose run r1 has an intent, a copy of a.txt
-// with copy as its detail and a close with shut as its detail, and ok is
-// false when the journal refuses a detail that is not a JSON value.
-func journalOfDetails(t *testing.T, copyDetail, shutDetail []byte) (*journalWorld, bool) {
+// journalOfDetails is a world whose journal answers one run r1, ended done,
+// with extra as its extra bytes and one kept file named kept, whose digests
+// before and after are the given ones.
+func journalOfDetails(t *testing.T, extra []byte, kept, before, after string) *journalWorld {
 	t.Helper()
-	if !json.Valid(copyDetail) || !json.Valid(shutDetail) {
-		return nil, false
-	}
 	j := newJournalWorld(t, map[string]string{"a.txt": "new"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	j.record("r1", model.KindCopy, now-299, copyDetail)
-	j.record("r1", model.KindClose, now-290, shutDetail)
-	return j, true
+	j.w.Seed("/state/c", map[string]string{"copy": "old"})
+	j.ports.FileJournal = canned{j.ports.FileJournal, []model.FileRun{{
+		ID: "r1", Outcome: "done", Began: now - 300, Extra: extra,
+		Kept: []model.FileKept{{Path: kept, At: "/state/c/copy", Existed: true, Before: before, After: after}},
+	}}}
+	return j
 }
 
 // The seeds of the details: the shapes the engine writes, and the same
-// shapes wrong in each field.
-func detailSeeds() [][2]string {
-	return [][2]string{
-		{`{"path":"a.txt","existed":true,"before":"sha256:00"}`, `{"outcome":"done","files":[{"Path":"a.txt","Before":"sha256:00","After":"sha256:11"}]}`},
-		{`{"path":"a.txt","existed":false,"before":""}`, `{"outcome":"rolled back","files":[]}`},
-		{`{"path":"../a.txt","existed":true,"before":""}`, `{"outcome":"done","files":null}`},
-		{`{"path":"","existed":true}`, `{"outcome":""}`},
-		{`{"path":7,"existed":"yes"}`, `{"outcome":["done"],"files":{}}`},
-		{`[]`, `null`},
-		{`{"path":"a.txt","path":"b.txt"}`, `{"outcome":"done","outcome":"failed"}`},
+// shapes wrong in each field, each named by what it holds.
+func detailSeeds() []struct {
+	claim, extra        string
+	kept, before, after string
+} {
+	old, now := digest.Hex([]byte("old")), digest.Hex([]byte("new"))
+	return []struct {
+		claim, extra        string
+		kept, before, after string
+	}{
+		{"what the engine writes", `{"command":"gragas test","plan":"sha256:p"}`, "a.txt", old, now},
+		{"a file the run made", `{"command":"gragas test"}`, "a.txt", "", now},
+		{"a command that is no text and a path outside", `{"command":7}`, "../a.txt", old, ""},
+		{"no extra and digests that are no digests", ``, "", "zz", "zz"},
+		{"an extra that is no object, kept in the clone's own folder", `[]`, ".git/config", old, now},
+		{"a null extra, a file the run left as it was", `null`, "a.txt", now, now},
+		{"a key twice and a run id that is no text", `{"command":"a","command":"b","recovered":[1]}`, "a.txt", old, now},
 	}
 }
 
-// FuzzJournalDetails (tests.generated.1): whatever the detail of a copy
-// record and of a close record is, listing the runs does not panic and names
-// the run once with a state, and restoring it, which only reads, does not
-// panic and answers files and lines that pair up, or an error.
+// FuzzJournalDetails (tests.generated.1): whatever the extra of a run and the
+// fields of a kept file are, listing the runs does not panic and names the
+// run once with a state, and restoring it, which only reads, does not panic
+// and answers files and lines that pair up, or an error.
 func FuzzJournalDetails(f *testing.F) {
 	for _, s := range detailSeeds() {
-		f.Add([]byte(s[0]), []byte(s[1]))
+		f.Add([]byte(s.extra), s.kept, s.before, s.after)
 	}
-	f.Fuzz(func(t *testing.T, copyDetail, shutDetail []byte) {
-		j, ok := journalOfDetails(t, copyDetail, shutDetail)
-		if !ok {
-			return
-		}
+	f.Fuzz(func(t *testing.T, extra []byte, kept, before, after string) {
+		j := journalOfDetails(t, extra, kept, before, after)
 		list, err := coreapi.JournalList(t.Context(), readOnly(t, j.ports), j.root)
 		if err != nil {
 			t.Fatalf("list: %v", err)
@@ -77,31 +79,24 @@ func FuzzJournalDetails(f *testing.F) {
 
 // TestTheJournalDetailSeedsReachTheReaders is the anti-vacuity check of
 // FuzzJournalDetails: the first seed, which is what the engine writes, lists
-// its file and its outcome and restores to one line; the same seed with the
-// path of the copy changed to another file lists that file instead, and with
-// one byte of the close cut it lists the state as unknown. So the details are
-// read, not skipped.
+// its file and its command; the same seed with the kept path changed lists
+// that file instead; and an extra that is no JSON still lists the run, with
+// no command. So the details are read, not skipped.
 func TestTheJournalDetailSeedsReachTheReaders(t *testing.T) {
 	t.Parallel()
-	seed := detailSeeds()[0]
-	j, ok := journalOfDetails(t, []byte(seed[0]), []byte(seed[1]))
-	if !ok {
-		t.Fatal("the first seed is not JSON")
-	}
+	s := detailSeeds()[0]
+	j := journalOfDetails(t, []byte(s.extra), s.kept, s.before, s.after)
 	list, err := coreapi.JournalList(t.Context(), readOnly(t, j.ports), j.root)
-	if err != nil || len(list.Runs) != 1 || list.Runs[0].State != "done" || len(list.Runs[0].Files) != 1 || list.Runs[0].Files[0] != "a.txt" {
-		t.Fatalf("the seed lists %+v, %v; want r1 done with a.txt", list.Runs, err)
+	if err != nil || len(list.Runs) != 1 || list.Runs[0].State != "done" || list.Runs[0].Command != "gragas test" ||
+		len(list.Runs[0].Files) != 1 || list.Runs[0].Files[0] != "a.txt" {
+		t.Fatalf("the seed lists %+v, %v; want r1 done with its command and a.txt", list.Runs, err)
 	}
-	other, _ := journalOfDetails(t, []byte(`{"path":"b.txt","existed":true,"before":"sha256:00"}`), []byte(seed[1]))
+	other := journalOfDetails(t, []byte(s.extra), "b.txt", s.before, s.after)
 	if l, err := coreapi.JournalList(t.Context(), readOnly(t, other.ports), other.root); err != nil || len(l.Runs[0].Files) != 1 || l.Runs[0].Files[0] != "b.txt" {
-		t.Fatalf("the changed copy lists %+v, %v; want b.txt", l.Runs, err)
+		t.Fatalf("the changed path lists %+v, %v; want b.txt", l.Runs, err)
 	}
-	cut, _ := journalOfDetails(t, []byte(seed[0]), []byte(`{"outcome":"done"`))
-	if cut != nil {
-		t.Fatal("a close cut by one byte is JSON, and the journal would take it")
-	}
-	unknown, _ := journalOfDetails(t, []byte(seed[0]), []byte(`{"outcome":7}`))
-	if l, err := coreapi.JournalList(t.Context(), readOnly(t, unknown.ports), unknown.root); err != nil || l.Runs[0].State != "unknown" {
-		t.Fatalf("a close with an outcome of the wrong type lists %+v, %v; want unknown", l.Runs, err)
+	bad := journalOfDetails(t, []byte(`{"command":7`), s.kept, s.before, s.after)
+	if l, err := coreapi.JournalList(t.Context(), readOnly(t, bad.ports), bad.root); err != nil || l.Runs[0].State != "done" || l.Runs[0].Command != "" {
+		t.Fatalf("an extra cut short lists %+v, %v; want r1 done with no command", l.Runs, err)
 	}
 }

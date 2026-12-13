@@ -50,7 +50,6 @@ type World struct {
 	// freed is closed, and replaced, whenever another process's hold ends, to
 	// wake a Wait.
 	freed    chan struct{}
-	journal  map[model.Root]*journal
 	repos    map[model.Root]Repo
 	releases map[string]map[string]map[string]string
 	// tagInfos are the tags SeedTag made, by source and tag; a tag only
@@ -59,7 +58,7 @@ type World struct {
 	tips     map[string]*tipRepo // each source's default branch, by source
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
 	// unopened are the roots Medium.Release placed and no Tree.Open has opened
-	// since: the Tree, the Writer, the Journal and the Lock refuse them, as
+	// since: the Tree, the Writer, the FileJournal and the Lock refuse them, as
 	// host/fs refuses a root its Tree did not open; Tree.Open, and the git
 	// ports, which reach a folder by its path, do not.
 	unopened map[model.Root]bool
@@ -90,7 +89,7 @@ type World struct {
 	// fileJournals is each root's file journal.
 	fileJournals map[model.Root]*fileJournal
 
-	// Writes is every Replace, Append and Remove the Writer or a run of the
+	// Writes is every Replace and Remove the Writer took, and every write a run of the
 	// FileJournal took, in order.
 	Writes []Write
 	// Commits is every commit Remote made, and Tags every tag.
@@ -112,7 +111,7 @@ type World struct {
 func NewWorld(t Reporter) *World {
 	return &World{
 		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{},
-		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, journal: map[model.Root]*journal{}, fileJournals: map[model.Root]*fileJournal{},
+		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, fileJournals: map[model.Root]*fileJournal{},
 		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, tips: map[string]*tipRepo{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{},
 		commits: map[model.Root]*commitLog{}, tools: map[string]model.Found{},
 		reach: map[model.Level]model.Level{}, missing: map[model.Level]bool{},
@@ -124,7 +123,7 @@ func NewWorld(t Reporter) *World {
 // too, as the port package says.
 func (w *World) Ports() port.Ports {
 	return port.Ports{
-		Tree: treePort{w}, Writer: writerPort{w}, Lock: lockPort{w}, Journal: journalPort{w},
+		Tree: treePort{w}, Writer: writerPort{w}, Lock: lockPort{w},
 		History: historyPort{w}, Remote: remotePort{w}, Medium: mediumPort{w}, Sandbox: sandboxPort{w},
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
@@ -290,9 +289,9 @@ func (w *World) SeedRefused(abs string, r Refused) {
 	w.refused[abs] = r
 }
 
-// KeepCopiesIn makes KeptAt answer paths in dir, this system's absolute path,
-// in place of the world's own /state: for a suite that holds the answer to
-// this system's idea of absolute.
+// KeepCopiesIn makes each FileKept.At of FileJournal.Runs a path in dir, this
+// system's absolute path, in place of the world's own /state: for a suite that
+// holds the answer to this system's idea of absolute.
 func (w *World) KeepCopiesIn(dir string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

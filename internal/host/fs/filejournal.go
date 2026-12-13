@@ -153,6 +153,18 @@ func (f FileJournal) Runs(root model.Root) (out []model.FileRun, err error) {
 	if _, err := f.Tree.folder(root); err != nil {
 		return nil, fail(err)
 	}
+	// A root with no journal has none, and a read makes no folder: the state
+	// folder is judged as every call judges it, and then a journal folder that
+	// is not there is no run, never one made to be read.
+	if f.Dir == "" {
+		return nil, fail(errors.New("the file journal has no state folder"))
+	}
+	if _, err := runApart(f.Dir, f.Roots, string(root)); err != nil {
+		return nil, fail(err)
+	}
+	if _, err := os.Lstat(filepath.Join(f.Dir, filesName(root))); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
 	o, err := f.open(root)
 	if err != nil {
 		return nil, fail(err)

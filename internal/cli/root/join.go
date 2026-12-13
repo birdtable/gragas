@@ -301,7 +301,7 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 	if err != nil {
 		return coreapi.AuditPlugins{}
 	}
-	return coreapi.AuditPlugins{Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, Journal: w.Journal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
+	return coreapi.AuditPlugins{Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
 }
 
 // today is the date by the world's clock, YYYY-MM-DD in UTC, asked when a
@@ -348,8 +348,8 @@ func (k kitSession) Coverage(ctx context.Context) (model.Coverage, error) {
 func (k kitSession) Aside(line string) { k.s.diag("", line) }
 
 // GuardEdit reads the proposed edit from standard input and asks the core to
-// judge it in the working folder. A refusal is journalled under the run's
-// record, or a run of its own when this run writes none.
+// judge it in the working folder. A refusal, and a crash of the guard, is
+// journalled under the run's id, or a run of its own.
 func (k kitSession) GuardEdit(ctx context.Context) (model.Guard, *model.Refusal, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {

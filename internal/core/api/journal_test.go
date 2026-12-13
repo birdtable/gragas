@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,8 +14,8 @@ import (
 	"github.com/birdtable/go-console/shell"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -25,25 +26,17 @@ import (
 // carry: the journal speaks of a root by its digest.
 const workDir = "/work/the-workDir-project"
 
-const rootDigest = "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
-
 func journalDigestOf(s string) string { return string(apply.DigestBytes([]byte(s))) }
 
-func object(o canon.Object) []byte {
-	b, err := canon.Encode(o, canon.Document)
-	if err != nil {
-		panic(err)
-	}
-	return b
-}
-
-// journalWorld is a root holding files and a journal of the records a test
-// writes by hand, as the write path wrote them.
+// journalWorld is a root holding files and a file journal of the runs a test
+// makes by hand, through the journal's own port, as the write path makes them.
 type journalWorld struct {
-	t     *testing.T
-	w     *porttest.World
-	root  model.Root
-	ports port.Ports
+	t      *testing.T
+	w      *porttest.World
+	root   model.Root
+	ports  port.Ports
+	before map[string]map[string]string // run, then path, then the bytes before it
+	copies map[string]map[string]string // the kept copies planted, by folder
 }
 
 func newJournalWorld(t *testing.T, files map[string]string) *journalWorld {
@@ -52,52 +45,131 @@ func newJournalWorld(t *testing.T, files map[string]string) *journalWorld {
 	w.Instant(time.Unix(now, 0))
 	w.SeedTerminal(porttest.Term{})
 	root := w.Seed(workDir, files)
-	return &journalWorld{t: t, w: w, root: root, ports: w.Ports()}
+	return &journalWorld{t: t, w: w, root: root, ports: w.Ports(), before: map[string]map[string]string{}, copies: map[string]map[string]string{}}
 }
 
-func (j *journalWorld) record(run, kind string, at int64, detail []byte) {
+// A step is one write of a run: the bytes a file is given, or none to take it
+// away.
+type step struct {
+	path, data string
+	remove     bool
+}
+
+func put(p, data string) step { return step{path: p, data: data} }
+
+// run makes the run id at the instant at, with the steps, and ends it as
+// outcome says: "done", "rolled back", or "" to leave it open, as a process
+// that died leaves it.
+func (j *journalWorld) run(id, outcome string, at int64, steps ...step) {
 	j.t.Helper()
-	err := j.ports.Journal.Append(j.t.Context(), j.root, model.Record{Run: run, Kind: kind, At: at, Command: "gragas test", Plan: "sha256:plan-" + run, Root: rootDigest, Engine: "t", Detail: detail})
+	extra, err := apply.ExtraBytes(model.RunExtra{Command: "gragas test", Plan: "sha256:plan-" + id, Engine: "t"})
 	if err != nil {
 		j.t.Fatal(err)
 	}
-}
-
-// copied journals the copy of path before a run replaces it.
-func (j *journalWorld) copied(run, path, before string, existed bool, at int64) {
-	j.t.Helper()
-	d := ""
-	var old []byte
-	if existed {
-		d, old = journalDigestOf(before), []byte(before)
-	}
-	if err := j.ports.Journal.Keep(j.root, run, path, old); err != nil {
-		j.t.Fatal(err)
-	}
-	// A copy of a run its intent has not begun is torn on the host journal,
-	// so the run's intent is written first, as the write path writes it.
-	recs, _, err := j.ports.Journal.Records(j.t.Context(), j.root)
+	j.w.Instant(time.Unix(at, 0))
+	defer j.w.Instant(time.Unix(now, 0))
+	ch, err := j.ports.FileJournal.Begin(j.root, id, extra)
 	if err != nil {
 		j.t.Fatal(err)
 	}
-	if !slices.ContainsFunc(recs, func(r model.Record) bool { return r.Run == run }) {
-		j.record(run, model.KindIntent, at, nil)
-	}
-	j.record(run, model.KindCopy, at, object(canon.Object{"path": canon.String(path), "existed": canon.Bool(existed), "before": canon.String(d)}))
-}
-
-// closed journals the close of a run that wrote after to path.
-func (j *journalWorld) closed(run, outcome, path, before, after string, at int64) {
-	j.t.Helper()
-	files := canon.Array{}
-	if path != "" {
-		b := ""
-		if before != "" {
-			b = journalDigestOf(before)
+	j.before[id] = map[string]string{}
+	for _, s := range steps {
+		if old, there := j.w.File(j.root, s.path); there {
+			if _, seen := j.before[id][s.path]; !seen {
+				j.before[id][s.path] = old
+			}
 		}
-		files = canon.Array{canon.Object{"path": canon.String(path), "before": canon.String(b), "after": canon.String(journalDigestOf(after))}}
+		if s.remove {
+			err = ch.Remove(s.path)
+		} else {
+			err = ch.Replace(s.path, []byte(s.data), "")
+		}
+		if err != nil {
+			j.t.Fatal(err)
+		}
 	}
-	j.record(run, model.KindClose, at, object(canon.Object{"outcome": canon.String(outcome), "file": canon.String(""), "files": files}))
+	switch outcome {
+	case "done":
+		err = ch.Done()
+	case "rolled back":
+		err = ch.RollBack()
+	default:
+		j.w.Kill(j.root)
+	}
+	if err != nil {
+		j.t.Fatal(err)
+	}
+}
+
+// openRun leaves a run open that has written rulebook.yaml, as a process that
+// died does.
+func (j *journalWorld) openRun() { j.run("run-open", "", now, put("rulebook.yaml", "x")) }
+
+// recover rolls the open runs back, as journal recover does.
+func (j *journalWorld) recover() {
+	j.t.Helper()
+	got, err := coreapi.JournalRecover(j.t.Context(), j.ports, j.root, coreapi.RecoverAsk{Run: "recover-1", Engine: "t"})
+	if err != nil || got.Word != model.Done {
+		j.t.Fatalf("recover: %+v, %v", got, err)
+	}
+}
+
+// kept is the run id as the file journal answers it.
+func (j *journalWorld) kept(id string) model.FileRun {
+	j.t.Helper()
+	runs, err := j.ports.FileJournal.Runs(j.root)
+	if err != nil {
+		j.t.Fatal(err)
+	}
+	i := slices.IndexFunc(runs, func(r model.FileRun) bool { return r.ID == id })
+	if i < 0 {
+		j.t.Fatalf("the journal holds no run %s: %+v", id, runs)
+	}
+	return runs[i]
+}
+
+// keptAt is where the journal says the copy of p under run lies.
+func (j *journalWorld) keptAt(run, p string) string {
+	j.t.Helper()
+	for _, k := range j.kept(run).Kept {
+		if k.Path == p {
+			return k.At
+		}
+	}
+	j.t.Fatalf("run %s kept no copy of %s", run, p)
+	return ""
+}
+
+// plant puts the copies a run kept where the journal says they lie, each
+// holding the bytes its file had before the run, as the adapter's do.
+func (j *journalWorld) plant(run string) {
+	j.t.Helper()
+	dirs := map[string]map[string]string{}
+	for _, k := range j.kept(run).Kept {
+		if !k.Existed {
+			continue
+		}
+		if dirs[path.Dir(k.At)] == nil {
+			dirs[path.Dir(k.At)] = map[string]string{}
+		}
+		dirs[path.Dir(k.At)][path.Base(k.At)] = j.before[run][k.Path]
+	}
+	for dir, files := range dirs {
+		j.copies[dir] = files
+		j.w.Seed(dir, files)
+	}
+}
+
+// replant puts other bytes where the copy of p under run lies, as a copy
+// somebody changed after the run kept it.
+func (j *journalWorld) replant(run, p, data string) {
+	j.t.Helper()
+	at := j.keptAt(run, p)
+	if j.copies[path.Dir(at)] == nil {
+		j.copies[path.Dir(at)] = map[string]string{}
+	}
+	j.copies[path.Dir(at)][path.Base(at)] = data
+	j.w.Seed(path.Dir(at), j.copies[path.Dir(at)])
 }
 
 func (j *journalWorld) file(p string) string {
@@ -106,28 +178,17 @@ func (j *journalWorld) file(p string) string {
 	return s
 }
 
-// A run r1 replaced a.txt "old" with "new" and closed; the file holds "new".
+// A run r1 replaced a.txt "old" with "new" and ended; the file holds "new".
 func oneClosedRun(t *testing.T) *journalWorld {
 	t.Helper()
-	j := newJournalWorld(t, map[string]string{"a.txt": "new"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	j.copied("r1", "a.txt", "old", true, now-299)
-	j.closed("r1", "done", "a.txt", "old", "new", now-290)
+	j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+	j.run("r1", "done", now-300, put("a.txt", "new"))
+	j.plant("r1")
 	return j
 }
 
 func restoreAsk(run string) coreapi.RestoreAsk {
 	return coreapi.RestoreAsk{Run: run, StateDir: "/state"}
-}
-
-// keptAt is where the journal port says the copy of p under run lies.
-func (j *journalWorld) keptAt(run, p string) string {
-	j.t.Helper()
-	at, err := j.ports.Journal.KeptAt(j.root, run, p)
-	if err != nil {
-		j.t.Fatal(err)
-	}
-	return at
 }
 
 // refuseWriting is a Writer that fails the test on any call.
@@ -140,46 +201,33 @@ func (r refuseWriting) Replace(model.Root, string, []byte) error {
 	r.t.Error("Writer.Replace was called")
 	return errors.New("no writes")
 }
-func (r refuseWriting) Append(model.Root, string, []byte) error {
-	r.t.Error("Writer.Append was called")
-	return errors.New("no writes")
-}
-func (r refuseWriting) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
-	r.t.Error("Writer.ReplaceHeld was called")
-	return errors.New("no writes")
-}
-
-func (r refuseWriting) RemoveHeld(model.Root, string, model.Digest) error {
-	r.t.Error("Writer.RemoveHeld was called")
-	return errors.New("no writes")
-}
-
 func (r refuseWriting) Remove(model.Root, string) error {
 	r.t.Error("Writer.Remove was called")
 	return errors.New("no writes")
 }
 
-// readOnlyJournal is a Journal that fails the test on a write or a sweep.
+// readOnlyJournal is a FileJournal that fails the test on a begin, a recover
+// or a forget.
 type readOnlyJournal struct {
 	t *testing.T
-	port.Journal
+	port.FileJournal
 }
 
-func (r readOnlyJournal) Append(context.Context, model.Root, model.Record) error {
-	r.t.Error("Journal.Append was called")
+func (r readOnlyJournal) Begin(model.Root, string, []byte) (port.FileChange, error) {
+	r.t.Error("FileJournal.Begin was called")
+	return nil, errors.New("no writes")
+}
+func (r readOnlyJournal) Recover(model.Root) error {
+	r.t.Error("FileJournal.Recover was called")
 	return errors.New("no writes")
 }
-func (r readOnlyJournal) Keep(model.Root, string, string, []byte) error {
-	r.t.Error("Journal.Keep was called")
+func (r readOnlyJournal) Forget(model.Root, string) error {
+	r.t.Error("FileJournal.Forget was called")
 	return errors.New("no writes")
-}
-func (r readOnlyJournal) Sweep(context.Context, model.Root) (int, error) {
-	r.t.Error("Journal.Sweep was called")
-	return 0, errors.New("no writes")
 }
 
 // noSteps is a Steps that fails the test on any call: a journal answer is
-// built from the record, never from a tool a step runs.
+// built from the run, never from a tool a step runs.
 type noSteps struct {
 	t *testing.T
 	port.Steps
@@ -193,39 +241,50 @@ func (n noSteps) Bind(context.Context, plugin.Scope) (port.StepRunner, error) {
 func readOnly(t *testing.T, p port.Ports) port.Ports {
 	t.Helper()
 	p.Writer = refuseWriting{t, p.Writer}
-	p.Journal = readOnlyJournal{t, p.Journal}
+	p.FileJournal = readOnlyJournal{t, p.FileJournal}
 	p.Steps = noSteps{t, p.Steps}
 	return p
 }
 
+// canned is a FileJournal that answers the runs it is given, however the
+// adapter would never have made them: a path under .git, an extra that is no
+// JSON.
+type canned struct {
+	port.FileJournal
+	runs []model.FileRun
+}
+
+func (c canned) Runs(model.Root) ([]model.FileRun, error) { return c.runs, nil }
+
 // TestListBuildsEachRunFromItsRecord: a closed run, a rolled-back one and an
 // open one are listed with their command, plan digest, state and files, and
 // the answer holds the root's digest and not its folder. Risk: a state read
-// from anything but the record, or a project's name in the answer.
+// from anything but the run, or a project's name in the answer.
 func TestListBuildsEachRunFromItsRecord(t *testing.T) {
 	t.Parallel()
-	j := oneClosedRun(t)
-	j.record("r2", model.KindIntent, now-200, nil)
-	j.copied("r2", "b.txt", "", false, now-199)
-	j.record("r2", model.KindClose, now-190, object(canon.Object{"outcome": canon.String("rolled back"), "file": canon.String(""), "files": canon.Array{}}))
-	j.record("r3", model.KindIntent, now-100, nil)
-	j.copied("r3", "a.txt", "new", true, now-99)
+	j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+	j.run("r1", "done", now-300, put("a.txt", "new"))
+	j.run("r2", "rolled back", now-200, put("b.txt", "made"))
+	j.run("r3", "", now-100, put("a.txt", "half"))
 	got, err := coreapi.JournalList(t.Context(), readOnly(t, j.ports), j.root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Schema != coreapi.JournalSchema || got.Root != rootDigest || len(got.Runs) != 3 {
+	if got.Schema != coreapi.JournalSchema || got.Root != digest.Prefixed([]byte(j.root)) || len(got.Runs) != 3 {
 		t.Fatalf("schema %d root %q runs %d, want the schema, the root digest and 3 runs", got.Schema, got.Root, len(got.Runs))
 	}
-	want := []struct{ run, state string }{{"r1", "done"}, {"r2", "rolled back"}, {"r3", "open"}}
+	want := []struct {
+		run, state string
+		began      int64
+	}{{"r1", "done", now - 300}, {"r2", "rolled back", now - 200}, {"r3", "open", now - 100}}
 	for i, w := range want {
 		r := got.Runs[i]
-		if r.Run != w.run || r.State != w.state || r.Command != "gragas test" || r.Plan != "sha256:plan-"+w.run {
-			t.Errorf("run %d is %+v, want %s %s with its command and plan digest", i, r, w.run, w.state)
+		if r.Run != w.run || r.State != w.state || r.Began != w.began || r.Command != "gragas test" || r.Plan != "sha256:plan-"+w.run {
+			t.Errorf("run %d is %+v, want %s %s began %d with its command and plan digest", i, r, w.run, w.state, w.began)
 		}
 	}
 	if !slices.Equal(got.Runs[0].Files, []string{"a.txt"}) || !slices.Equal(got.Runs[1].Files, []string{"b.txt"}) {
-		t.Errorf("files are %v and %v, want the paths of each run's copy records", got.Runs[0].Files, got.Runs[1].Files)
+		t.Errorf("files are %v and %v, want the paths each run kept", got.Runs[0].Files, got.Runs[1].Files)
 	}
 	if strings.Contains(textOf(got), "the-workDir-project") {
 		t.Errorf("the listing names the project: %v", got)
@@ -252,21 +311,16 @@ func TestListOfARootWithNoJournalIsEmptyNotAnError(t *testing.T) {
 
 // TestRestoreCleanControlPrintsTheLinesAndWritesNothing: a file the run
 // changed and nobody touched since gets a line that puts its copy back, and a
-// file the run made gets a line that removes it. No Writer, Journal write or
+// file the run made gets a line that removes it. No Writer, journal write or
 // Tool call is made. This is the control of the moved-file refusal.
 func TestRestoreCleanControlPrintsTheLinesAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"a.txt": "new", "b.txt": "made"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	j.copied("r1", "a.txt", "old", true, now-299)
-	j.copied("r1", "b.txt", "", false, now-298)
-	j.record("r1", model.KindClose, now-290, object(canon.Object{"outcome": canon.String("done"), "file": canon.String(""), "files": canon.Array{
-		canon.Object{"path": canon.String("a.txt"), "before": canon.String(journalDigestOf("old")), "after": canon.String(journalDigestOf("new"))},
-		canon.Object{"path": canon.String("b.txt"), "before": canon.String(""), "after": canon.String(journalDigestOf("made"))},
-	}}))
+	j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+	j.run("r1", "done", now-300, put("a.txt", "new"), put("b.txt", "made"))
+	j.plant("r1")
 	got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
-	if err != nil || len(got.Moved) != 0 {
-		t.Fatalf("restore: %v, moved %v, want none", err, got.Moved)
+	if err != nil || len(got.Moved) != 0 || len(got.Damaged) != 0 {
+		t.Fatalf("restore: %v, moved %v, damaged %v, want none", err, got.Moved, got.Damaged)
 	}
 	want := []string{quoted(t, "cp", "--", j.keptAt("r1", "a.txt"), "a.txt"), quoted(t, "rm", "--", "b.txt")}
 	slices.Sort(got.Lines)
@@ -286,14 +340,9 @@ func TestRestoreCleanControlPrintsTheLinesAndWritesNothing(t *testing.T) {
 // wrong.
 func TestRestoreFilesSayAsDataWhatTheirLinesSay(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"a b.txt": "new", "c.txt": "made"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	j.copied("r1", "a b.txt", "old", true, now-299)
-	j.copied("r1", "c.txt", "", false, now-298)
-	j.record("r1", model.KindClose, now-290, object(canon.Object{"outcome": canon.String("done"), "file": canon.String(""), "files": canon.Array{
-		canon.Object{"path": canon.String("a b.txt"), "before": canon.String(journalDigestOf("old")), "after": canon.String(journalDigestOf("new"))},
-		canon.Object{"path": canon.String("c.txt"), "before": canon.String(""), "after": canon.String(journalDigestOf("made"))},
-	}}))
+	j := newJournalWorld(t, map[string]string{"a b.txt": "old"})
+	j.run("r1", "done", now-300, put("a b.txt", "new"), put("c.txt", "made"))
+	j.plant("r1")
 	got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
 	if err != nil {
 		t.Fatalf("restore: %v", err)
@@ -324,14 +373,9 @@ func TestRestoreFilesSayAsDataWhatTheirLinesSay(t *testing.T) {
 // an alias or no command, or prose in Lines that a program runs.
 func TestRestoreInAShellGivenNoRmLineSaysEachStepAsDataOnly(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"a b.txt": "new", "c.txt": "made"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	j.copied("r1", "a b.txt", "old", true, now-299)
-	j.copied("r1", "c.txt", "", false, now-298)
-	j.record("r1", model.KindClose, now-290, object(canon.Object{"outcome": canon.String("done"), "file": canon.String(""), "files": canon.Array{
-		canon.Object{"path": canon.String("a b.txt"), "before": canon.String(journalDigestOf("old")), "after": canon.String(journalDigestOf("new"))},
-		canon.Object{"path": canon.String("c.txt"), "before": canon.String(""), "after": canon.String(journalDigestOf("made"))},
-	}}))
+	j := newJournalWorld(t, map[string]string{"a b.txt": "old"})
+	j.run("r1", "done", now-300, put("a b.txt", "new"), put("c.txt", "made"))
+	j.plant("r1")
 	noOther := func([]string) (string, error) { return "", model.ErrOtherProgram }
 	got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), noOther)
 	if err != nil {
@@ -354,14 +398,9 @@ func TestRestoreInAShellGivenNoRmLineSaysEachStepAsDataOnly(t *testing.T) {
 func TestRestoreSaysNoLineWhenOnePathHoldsANewline(t *testing.T) {
 	t.Parallel()
 	odd := "b\nc.txt"
-	j := newJournalWorld(t, map[string]string{"a.txt": "new", odd: "made"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	j.copied("r1", "a.txt", "old", true, now-299)
-	j.copied("r1", odd, "", false, now-298)
-	j.record("r1", model.KindClose, now-290, object(canon.Object{"outcome": canon.String("done"), "file": canon.String(""), "files": canon.Array{
-		canon.Object{"path": canon.String("a.txt"), "before": canon.String(journalDigestOf("old")), "after": canon.String(journalDigestOf("new"))},
-		canon.Object{"path": canon.String(odd), "before": canon.String(""), "after": canon.String(journalDigestOf("made"))},
-	}}))
+	j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+	j.run("r1", "done", now-300, put("a.txt", "new"), put(odd, "made"))
+	j.plant("r1")
 	got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
 	if !errors.Is(err, coreapi.ErrNoLine) || !errors.Is(err, shell.ErrNewline) || !strings.Contains(err.Error(), strconv.Quote(odd)) || strings.Contains(err.Error(), odd) {
 		t.Fatalf("restore: %v, want ErrNoLine naming %q", err, odd)
@@ -378,10 +417,8 @@ func TestRestoreSaysNoLineWhenOnePathHoldsANewline(t *testing.T) {
 func TestRestoreRefusesAFileWhoseDigestMovedAndNamesTheLaterRun(t *testing.T) {
 	t.Parallel()
 	j := oneClosedRun(t)
-	j.record("r2", model.KindIntent, now-200, nil)
-	j.copied("r2", "a.txt", "new", true, now-199)
-	j.closed("r2", "done", "a.txt", "new", "newer", now-190)
-	j.w.Seed(workDir, map[string]string{"a.txt": "newer"})
+	j.run("r2", "done", now-200, put("a.txt", "newer"))
+	j.plant("r2")
 	got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
 	if err != nil {
 		t.Fatal(err)
@@ -395,7 +432,7 @@ func TestRestoreRefusesAFileWhoseDigestMovedAndNamesTheLaterRun(t *testing.T) {
 }
 
 // TestRestoreRefusesAFileAPersonChangedAndSaysNoRunDid: the digest moved and
-// no later run copied the file, so the change was made outside gragas.
+// no later run kept the file, so the change was made outside gragas.
 func TestRestoreRefusesAFileAPersonChangedAndSaysNoRunDid(t *testing.T) {
 	t.Parallel()
 	j := oneClosedRun(t)
@@ -410,9 +447,8 @@ func TestRestoreRefusesAFileAPersonChangedAndSaysNoRunDid(t *testing.T) {
 // a restore cannot tell whether the file moved; it says to recover.
 func TestRestoreOfAnOpenRunPointsAtRecover(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"a.txt": "half"})
-	j.record("r1", model.KindIntent, now-100, nil)
-	j.copied("r1", "a.txt", "old", true, now-99)
+	j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+	j.run("r1", "", now-100, put("a.txt", "half"))
 	if _, err := coreapi.JournalRestore(t.Context(), j.ports, j.root, restoreAsk("r1"), posix); !errors.Is(err, coreapi.ErrRunOpen) {
 		t.Errorf("restore of an open run: %v, want ErrRunOpen", err)
 	}
@@ -421,15 +457,13 @@ func TestRestoreOfAnOpenRunPointsAtRecover(t *testing.T) {
 	}
 }
 
-// TestRecoverRollsAnOpenRunBackAndNeverResumesIt: the intent names a.txt and
-// b.txt; only a.txt was written. Recover puts a.txt back, b.txt is never made,
-// and the run closes "rolled back". Risk: a recover that finishes the run.
+// TestRecoverRollsAnOpenRunBackAndNeverResumesIt: the run wrote a.txt and died
+// before it made b.txt. Recover puts a.txt back, b.txt is never made, and the
+// run ends "rolled back". Risk: a recover that finishes the run.
 func TestRecoverRollsAnOpenRunBackAndNeverResumesIt(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"a.txt": "half"})
-	j.record("r1", model.KindIntent, now-100, object(canon.Object{"files": canon.Array{canon.String("a.txt"), canon.String("b.txt")}}))
-	j.copied("r1", "a.txt", "old", true, now-99)
-	j.record("r1", model.KindStep, now-98, object(canon.Object{"path": canon.String("a.txt"), "op": canon.String("write"), "after": canon.String(journalDigestOf("half"))}))
+	j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+	j.run("r1", "", now-100, put("a.txt", "half"))
 	got, err := coreapi.JournalRecover(t.Context(), readOnlySteps(t, j.ports), j.root, coreapi.RecoverAsk{Run: "rec1", Engine: "t"})
 	if err != nil || got.Word != model.Done {
 		t.Fatalf("recover: %v, word %q, want done", err, got.Word)
@@ -443,9 +477,8 @@ func TestRecoverRollsAnOpenRunBackAndNeverResumesIt(t *testing.T) {
 	if len(got.Recovered) != 1 || got.Recovered[0].Run != "r1" || got.Recovered[0].Completed {
 		t.Errorf("recovered %+v, want r1 rolled back", got.Recovered)
 	}
-	list, _ := coreapi.JournalList(t.Context(), j.ports, j.root)
-	if list.Runs[0].State != "rolled back" {
-		t.Errorf("r1 is %q after, want rolled back", list.Runs[0].State)
+	if state := j.kept("r1").Outcome; state != "rolled back" {
+		t.Errorf("r1 is %q after, want rolled back", state)
 	}
 }
 
@@ -471,9 +504,8 @@ func TestRecoverWithNothingOpenIsDoneAndWritesNothing(t *testing.T) {
 // ends busy and changes nothing.
 func TestRecoverOfARootAnotherRunHoldsIsBusy(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"a.txt": "half"})
-	j.record("r1", model.KindIntent, now-100, nil)
-	j.copied("r1", "a.txt", "old", true, now-99)
+	j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+	j.run("r1", "", now-100, put("a.txt", "half"))
 	j.w.HoldLock(j.root, model.RootLock, now-5)
 	got, err := coreapi.JournalRecover(t.Context(), j.ports, j.root, coreapi.RecoverAsk{Run: "rec1", Engine: "t"})
 	if err != nil || got.Word != model.Busy || j.file("a.txt") != "half" {
@@ -481,18 +513,16 @@ func TestRecoverOfARootAnotherRunHoldsIsBusy(t *testing.T) {
 	}
 }
 
-// openRuns are runs a clear must keep: one old open run, and one old closed.
+// clearWorld holds the runs a clear must tell apart: an old closed run, a
+// fresh one, and one old open run, the last since the journal takes no run
+// after an open one.
 func clearWorld(t *testing.T) *journalWorld {
 	t.Helper()
-	j := newJournalWorld(t, map[string]string{"a.txt": "half"})
+	j := newJournalWorld(t, map[string]string{"a.txt": "x"})
 	old := int64(now - 100*86400)
-	j.record("open1", model.KindIntent, old, nil)
-	j.copied("open1", "a.txt", "old", true, old+1)
-	j.record("shut1", model.KindIntent, old, nil)
-	j.copied("shut1", "a.txt", "older", true, old+1)
-	j.closed("shut1", "done", "a.txt", "older", "old", old+2)
-	j.record("fresh", model.KindIntent, now-60, nil)
-	j.closed("fresh", "done", "", "", "", now-50)
+	j.run("shut1", "done", old, put("a.txt", "older"))
+	j.run("fresh", "done", now-60)
+	j.run("open1", "", old, put("a.txt", "half"))
 	return j
 }
 
@@ -509,24 +539,25 @@ func runsOf(t *testing.T, j *journalWorld) []string {
 	return out
 }
 
+// keepAge is the age past which a clear forgets a closed run, in seconds.
+const keepAge = 30 * 86400
+
 // TestClearRemovesOldClosedRunsAndKeepsEveryOpenOne: the closed run past the
 // keep age goes with its copies; the open run, older still, and the fresh
-// closed run stay. Risk: clear removing evidence a roll-back needs.
+// closed run stay (ruling 4: a run's age is its Began). Risk: clear removing
+// evidence a roll-back needs.
 func TestClearRemovesOldClosedRunsAndKeepsEveryOpenOne(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Word != model.Done || got.Removed != 1 {
 		t.Fatalf("got %+v, %v, want done with 1 run removed", got, err)
 	}
-	if r := runsOf(t, j); !slices.Equal(r, []string{"open1", "fresh"}) {
-		t.Errorf("runs left are %v, want open1 and fresh", r)
+	if r := runsOf(t, j); !slices.Equal(r, []string{"fresh", "open1"}) {
+		t.Errorf("runs left are %v, want fresh and open1", r)
 	}
-	if _, err := j.ports.Journal.Kept(j.root, "open1", "a.txt"); err != nil {
-		t.Errorf("the open run's copy is gone: %v", err)
-	}
-	if _, err := j.ports.Journal.Kept(j.root, "shut1", "a.txt"); err == nil {
-		t.Error("the old closed run's copy is still there")
+	if open := j.kept("open1"); open.Outcome != "" || len(open.Kept) != 1 {
+		t.Errorf("the open run is %+v, want it open with its copy", open)
 	}
 }
 
@@ -534,11 +565,11 @@ func TestClearRemovesOldClosedRunsAndKeepsEveryOpenOne(t *testing.T) {
 func TestClearTwiceChangesNothingTheSecondTime(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
-	if _, err := coreapi.CacheClear(t.Context(), j.ports, j.root); err != nil {
+	if _, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge); err != nil {
 		t.Fatal(err)
 	}
 	before := runsOf(t, j)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Word != model.Done || got.Removed != 0 || !slices.Equal(runsOf(t, j), before) {
 		t.Fatalf("second clear: %+v, %v, runs %v, want none removed and the runs as they were", got, err, runsOf(t, j))
 	}
@@ -549,10 +580,8 @@ func TestClearTwiceChangesNothingTheSecondTime(t *testing.T) {
 func TestClearPlanWritesNothingAndCountsWhatClearWouldRemove(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
-	p := j.ports
-	p.Writer = refuseWriting{t, p.Writer}
-	p.Journal = readOnlyJournal{t, p.Journal}
-	got, err := coreapi.CacheClearPlan(t.Context(), p, j.root, 30*86400)
+	p := readOnly(t, j.ports)
+	got, err := coreapi.CacheClearPlan(t.Context(), p, j.root, keepAge)
 	if err != nil || got.Remove != 1 || got.Open != 1 || got.Keep != 1 {
 		t.Fatalf("plan %+v, %v, want remove 1, keep 1, open 1", got, err)
 	}
@@ -566,7 +595,7 @@ func TestClearOfARootAnotherRunHoldsIsBusyAndRemovesNothing(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
 	j.w.HoldLock(j.root, model.RootLock, now-5)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Word != model.Busy || got.Removed != 0 || len(runsOf(t, j)) != 3 {
 		t.Fatalf("got %+v, %v, runs %v, want busy and nothing removed", got, err, runsOf(t, j))
 	}
@@ -576,14 +605,9 @@ func TestClearOfARootAnotherRunHoldsIsBusyAndRemovesNothing(t *testing.T) {
 // with a space or a quote is one word.
 func TestRestoreQuotesAPathWithASpace(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"my file.txt": "new", "it's.txt": "made"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	j.copied("r1", "my file.txt", "old", true, now-299)
-	j.copied("r1", "it's.txt", "", false, now-298)
-	j.record("r1", model.KindClose, now-290, object(canon.Object{"outcome": canon.String("done"), "file": canon.String(""), "files": canon.Array{
-		canon.Object{"path": canon.String("my file.txt"), "before": canon.String(journalDigestOf("old")), "after": canon.String(journalDigestOf("new"))},
-		canon.Object{"path": canon.String("it's.txt"), "before": canon.String(""), "after": canon.String(journalDigestOf("made"))},
-	}}))
+	j := newJournalWorld(t, map[string]string{"my file.txt": "old"})
+	j.run("r1", "done", now-300, put("my file.txt", "new"), put("it's.txt", "made"))
+	j.plant("r1")
 	got, err := coreapi.JournalRestore(t.Context(), j.ports, j.root, restoreAsk("r1"), posix)
 	if err != nil {
 		t.Fatal(err)
@@ -594,46 +618,69 @@ func TestRestoreQuotesAPathWithASpace(t *testing.T) {
 	}
 }
 
-// TestRestoreRefusesACopyThatIsMissingOrNoLongerHoldsWhatTheRecordSays: the
-// file still holds what the run left, but the copy kept for it is gone, or
-// its bytes are not the digest the copy record names. The printed cp would
-// put the wrong bytes back, so the restore is refused, names the file, the
-// copy and both digests, and prints no line. Risk: a restore that copies
-// from a damaged copy and ends done.
-func TestRestoreRefusesACopyThatIsMissingOrNoLongerHoldsWhatTheRecordSays(t *testing.T) {
+// TestRestoreRefusesACopyThatIsMissingOrNoLongerHoldsWhatTheRunKept (ruling
+// 10): the file still holds what the run left, but the copy kept for it is
+// gone, or its bytes are not the digest the run recorded for the file before.
+// The printed cp would put the wrong bytes back, so the restore is refused,
+// names the file, the copy and both digests, and prints no line. Risk: a
+// restore that copies from a damaged copy and ends done.
+func TestRestoreRefusesACopyThatIsMissingOrNoLongerHoldsWhatTheRunKept(t *testing.T) {
 	t.Parallel()
 	for name, keep := range map[string]bool{"missing": false, "replaced": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j := newJournalWorld(t, map[string]string{"a.txt": "new"})
-			j.record("r1", model.KindIntent, now-300, nil)
+			j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+			j.run("r1", "done", now-300, put("a.txt", "new"))
 			if keep {
-				if err := j.ports.Journal.Keep(j.root, "r1", "a.txt", []byte("other bytes")); err != nil {
-					t.Fatal(err)
-				}
+				j.replant("r1", "a.txt", "other bytes")
+			} else {
+				j.w.Seed(path.Dir(j.keptAt("r1", "a.txt")), nil) // the folder is there, the copy is not
 			}
-			j.record("r1", model.KindCopy, now-299, object(canon.Object{"path": canon.String("a.txt"), "existed": canon.Bool(true), "before": canon.String(journalDigestOf("old"))}))
-			j.closed("r1", "done", "a.txt", "old", "new", now-290)
 			got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
 			if err != nil {
 				t.Fatal(err)
 			}
-			// a copy nobody kept has no place the journal can name
-			wantCopy := ""
-			if keep {
-				wantCopy = j.keptAt("r1", "a.txt")
-			}
 			if len(got.Damaged) != 1 || got.Damaged[0].Path != "a.txt" || got.Damaged[0].Expected != journalDigestOf("old") ||
-				got.Damaged[0].Copy != wantCopy {
+				got.Damaged[0].Copy != j.keptAt("r1", "a.txt") {
 				t.Fatalf("damaged is %+v, want a.txt with its copy and the expected digest", got.Damaged)
 			}
-			if keep && got.Damaged[0].Got != journalDigestOf("other bytes") {
-				t.Errorf("got digest %q, want the digest of what the copy holds", got.Damaged[0].Got)
+			wantGot := ""
+			if keep {
+				wantGot = journalDigestOf("other bytes")
+			}
+			if got.Damaged[0].Got != wantGot {
+				t.Errorf("got digest %q, want %q: the digest of what the copy holds", got.Damaged[0].Got, wantGot)
 			}
 			if len(got.Lines) != 0 || len(got.Files) != 0 {
 				t.Errorf("a refused restore printed %q", got.Lines)
 			}
 		})
+	}
+}
+
+// TestRestoreChecksTheBytesOfAKeptCopyBeforeItSaysToCopyIt (ruling 10): the
+// copy as the run kept it is said to be copied back; the same copy with one
+// byte changed, of the same length, is Damaged with the digest of what it
+// holds, and no line is said. The kept copy is read through the Tree, which
+// only reads. Risk: a restore that trusts the place the journal names, so a
+// copy changed after the run puts changed bytes over the file.
+func TestRestoreChecksTheBytesOfAKeptCopyBeforeItSaysToCopyIt(t *testing.T) {
+	t.Parallel()
+	j := oneClosedRun(t)
+	got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
+	if err != nil || len(got.Damaged) != 0 || len(got.Lines) != 1 {
+		t.Fatalf("the copy as kept: %+v, %v, want one line and nothing damaged", got, err)
+	}
+	j.replant("r1", "a.txt", "olx")
+	got, err = coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Damaged) != 1 || got.Damaged[0].Got != journalDigestOf("olx") || got.Damaged[0].Expected != journalDigestOf("old") {
+		t.Fatalf("the tampered copy: damaged %+v, want a.txt holding the digest of olx where old was kept", got.Damaged)
+	}
+	if len(got.Lines) != 0 || len(got.Files) != 0 {
+		t.Errorf("a tampered copy still gave lines %q and files %+v", got.Lines, got.Files)
 	}
 }
 
@@ -643,17 +690,10 @@ func TestRestoreRefusesACopyThatIsMissingOrNoLongerHoldsWhatTheRecordSays(t *tes
 // a.txt. Risk: the sound file's line printed beside a refusal.
 func TestRestoreWithOneDamagedCopyPrintsNoLineForTheSoundOne(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, map[string]string{"a.txt": "new", "b.txt": "newb"})
-	j.record("r1", model.KindIntent, now-300, nil)
-	if err := j.ports.Journal.Keep(j.root, "r1", "a.txt", []byte("other bytes")); err != nil {
-		t.Fatal(err)
-	}
-	j.record("r1", model.KindCopy, now-299, object(canon.Object{"path": canon.String("a.txt"), "existed": canon.Bool(true), "before": canon.String(journalDigestOf("old"))}))
-	j.copied("r1", "b.txt", "oldb", true, now-298)
-	j.record("r1", model.KindClose, now-290, object(canon.Object{"outcome": canon.String("done"), "file": canon.String(""), "files": canon.Array{
-		canon.Object{"path": canon.String("a.txt"), "before": canon.String(journalDigestOf("old")), "after": canon.String(journalDigestOf("new"))},
-		canon.Object{"path": canon.String("b.txt"), "before": canon.String(journalDigestOf("oldb")), "after": canon.String(journalDigestOf("newb"))},
-	}}))
+	j := newJournalWorld(t, map[string]string{"a.txt": "old", "b.txt": "oldb"})
+	j.run("r1", "done", now-300, put("a.txt", "new"), put("b.txt", "newb"))
+	j.plant("r1")
+	j.replant("r1", "a.txt", "other bytes")
 	got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
 	if err != nil {
 		t.Fatal(err)
@@ -673,7 +713,7 @@ func TestRestoreWithOneDamagedCopyPrintsNoLineForTheSoundOne(t *testing.T) {
 func TestClearPlanCountsTheScratchFoldersTheClearRemoves(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
-	none, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, 30*86400)
+	none, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || none.Scratch != 0 {
 		t.Errorf("plan over a machine with no scratch folder %+v, %v, want 0", none, err)
 	}
@@ -684,11 +724,11 @@ func TestClearPlanCountsTheScratchFoldersTheClearRemoves(t *testing.T) {
 		}
 		j.w.StopScratch(sc)
 	}
-	plan, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, 30*86400)
+	plan, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || plan.Scratch != 2 {
 		t.Fatalf("plan %+v, %v, want 2 scratch folders", plan, err)
 	}
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Scratch != plan.Scratch || got.Removed != plan.Remove {
 		t.Errorf("clear %+v, %v, want what the plan %+v said", got, err, plan)
 	}
@@ -717,7 +757,7 @@ func TestClearAgainstARunningChecksFolderKeepsItAndIsDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	j.w.StopScratch(stopped)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Word != model.Done || got.Removed != 1 || got.Scratch != 1 || !slices.Equal(got.InUse, []string{running.Dir}) {
 		t.Fatalf("got %+v, %v, want done with 1 run and 1 scratch folder removed and %s in use", got, err, running.Dir)
 	}
@@ -740,14 +780,14 @@ func TestClearRemovesTheScratchFoldersNoRunHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	j.w.StopScratch(sc)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Word != model.Done || got.Removed != 1 || got.Scratch != 1 {
 		t.Fatalf("got %+v, %v, want done with 1 run and 1 scratch folder removed", got, err)
 	}
 	if _, there := j.w.Scratch(sc); there {
 		t.Error("the scratch folder a stopped run left is still there")
 	}
-	if again, err := coreapi.CacheClear(t.Context(), j.ports, j.root); err != nil || again.Scratch != 0 {
+	if again, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge); err != nil || again.Scratch != 0 {
 		t.Errorf("a second clear = %+v, %v, want no scratch folder removed", again, err)
 	}
 }
@@ -762,7 +802,7 @@ func TestClearRemovesTheToolsCacheFoldersThePlanCounts(t *testing.T) {
 	held := clearWorld(t)
 	held.w.KeepCaches(3)
 	held.w.HoldLock(held.root, model.RootLock, now-5)
-	if busy, err := coreapi.CacheClear(t.Context(), held.ports, held.root); err != nil || busy.Word != model.Busy || busy.Tools != 0 {
+	if busy, err := coreapi.CacheClear(t.Context(), held.ports, held.root, keepAge); err != nil || busy.Word != model.Busy || busy.Tools != 0 {
 		t.Fatalf("a busy clear = %+v, %v, want busy and no cache folder removed", busy, err)
 	}
 	if left, err := held.ports.Steps.CachesLeft(); err != nil || left != 3 {
@@ -770,15 +810,15 @@ func TestClearRemovesTheToolsCacheFoldersThePlanCounts(t *testing.T) {
 	}
 	j := clearWorld(t)
 	j.w.KeepCaches(3)
-	plan, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, 30*86400)
+	plan, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || plan.Tools != 3 {
 		t.Fatalf("plan %+v, %v, want 3 cache folders", plan, err)
 	}
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Word != model.Done || got.Tools != plan.Tools {
 		t.Errorf("clear %+v, %v, want done with what the plan %+v said", got, err, plan)
 	}
-	if again, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, 30*86400); err != nil || again.Tools != 0 {
+	if again, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, keepAge); err != nil || again.Tools != 0 {
 		t.Errorf("a plan after the clear = %+v, %v, want no cache folder left", again, err)
 	}
 }
@@ -797,7 +837,7 @@ func TestClearWhileARunOfThisRootHoldsTheRootLockIsBusyAndRemovesNothing(t *test
 	}
 	j.w.StopScratch(sc)
 	j.w.HoldLock(j.root, model.RootLock, now-5)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
 	if err != nil || got.Word != model.Busy || got.Removed != 0 || got.Scratch != 0 || len(runsOf(t, j)) != 3 {
 		t.Fatalf("got %+v, %v, runs %v, want busy and nothing removed", got, err, runsOf(t, j))
 	}

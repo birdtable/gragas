@@ -157,9 +157,6 @@ func runList(ctx context.Context, s kit.Session) int {
 		return s.End(kit.Ending{Word: model.Done, What: "no run has written on this folder", Lead: []model.Block{model.Heading{Text: "gragas journal list"}}})
 	}
 	lead := []model.Block{model.Heading{Text: "gragas journal list"}, runTable(got.Runs)}
-	if got.Torn > 0 {
-		lead = append(lead, model.Note{Text: fmt.Sprintf("%s skipped as torn", model.Plural(got.Torn, "line"))})
-	}
 	return s.End(kit.Ending{Word: model.Done, What: model.Plural(len(got.Runs), "run") + " listed, folder " + short(got.Root), Lead: lead})
 }
 
