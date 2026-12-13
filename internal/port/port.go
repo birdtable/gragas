@@ -29,7 +29,6 @@ package port
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"time"
 
@@ -261,7 +260,16 @@ func (n Names) String() string {
 	case AnyName:
 		return "AnyName"
 	}
-	return fmt.Sprintf("Names(%d)", uint8(n))
+	// The port imports no fmt or strconv (pure-port), so the at most three
+	// digits of a uint8 are written here.
+	digits := []byte{}
+	for v := uint8(n); ; v /= 10 {
+		digits = append([]byte{'0' + v%10}, digits...)
+		if v < 10 {
+			break
+		}
+	}
+	return "Names(" + string(digits) + ")"
 }
 
 // Known is whether n is SoleName or AnyName.

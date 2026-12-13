@@ -16,14 +16,15 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:dc4f9b9b74956698f0a4561b2dd9365f1a3b3337792a74e241d381d9ed5490c4`
+Listing digest: `sha256:73bf4338f75577b7254a1ce447cd2e7ac2cb7f3dee4206d3adbffee94198a7c4`
 
-Listing sum: `76966872bc50ea89ee9d41ca050a44e767c737b14012d1b2256dd2ecbcf53ae4`
+Listing sum: `950d2d81aab4916859dc9ab145a3eba1959aa685c8a772400c882a94fdf20f85`
 
 ## internal/port
 
-168 exported names.
+173 exported names.
 
+- `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
 - `Assets.Read` (method) **experimental**: `func(path string) ([]byte, error)` - Read answers the whole content of the embedded file at path, slash-separated and relative to the embedded folder.
@@ -44,7 +45,7 @@ Listing sum: `76966872bc50ea89ee9d41ca050a44e767c737b14012d1b2256dd2ecbcf53ae4`
 - `ErrHeld` (var) **experimental** - ErrHeld is what Lock.Take's error matches when another process holds the lock.
 - `ErrLinked` (var) **experimental** - ErrLinked is what Tree.Within's error matches when the last part of the host path it is given is a link, and the error names the file the link leads to.
 - `ErrManifest` (var) **experimental** - ErrManifest is what Open's error matches for a manifest the engine refuses: a key it does not know, a value its schema does not allow.
-- `ErrManyNames` (var) **experimental** - ErrManyNames is what Tree.ReadSoleWithin's error matches when the file at the path has more than one name, by hard links.
+- `ErrManyNames` (var) **experimental** - ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when the file at the path has more than one name, by hard links.
 - `ErrModule` (var) **experimental** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
 - `ErrNoBase` (var) **experimental** - ErrNoBase is what History.Base's error matches when two revisions have no one merge base: none in common, or more than one, as after a criss-cross merge, where none is picked.
 - `ErrNoRev` (var) **experimental** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
@@ -112,6 +113,9 @@ Listing sum: `76966872bc50ea89ee9d41ca050a44e767c737b14012d1b2256dd2ecbcf53ae4`
 - `Medium.Release` (method) **experimental**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
 - `Medium.Versions` (method) **experimental**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
 - `Medium.Withdrawn` (method) **experimental**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
+- `Names` (type) **experimental**: `uint8` - Names says by which names Tree.ReadWithin reads a file.
+- `Names.Known` (method) **experimental**: `func() bool` - Known is whether n is SoleName or AnyName.
+- `Names.String` (method) **experimental**: `func() string` - String is the names as the port's methods are written, for a message.
 - `Owned` (type) **experimental**: `interface{}` - Owned reads the one kind of file that lies outside every root: a file the settings name by an absolute path, read whole, only when this account or root owns it and no one else can write it.
 - `Owned.ReadOwned` (method) **experimental**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it, and no folder on the way to it is one another account can change.
 - `Plugin` (type) **experimental**: `interface{}` - Plugin is one opened plugin.
@@ -148,6 +152,7 @@ Listing sum: `76966872bc50ea89ee9d41ca050a44e767c737b14012d1b2256dd2ecbcf53ae4`
 - `Sandbox.Sweep` (method) **experimental**: `func() (removed int, inUse []string, err error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed and the folders it left because a run holds them.
 - `Schema` (type) **experimental**: `interface{}` - Schema checks a document against a JSON Schema.
 - `Schema.Check` (method) **experimental**: `func(name string, doc []byte) ([]model.Problem, error)` - Check validates doc, one JSON document, against the schema named name, such as "rules.schema.json".
+- `SoleName` (const) **experimental**: `Names = iota` - SoleName reads a file only by its one name, and refuses one with more.
 - `StepRunner` (type) **experimental**: `interface{}` - StepRunner is the steps of one read, bound to one scope (Steps.Bind): the manifest's grants, the root, the scratch folder and the floor.
 - `StepRunner.Granted` (method) **experimental**: `func(s plugin.Step) error` - Granted answers nil for a read, and for a run whose program is one of the manifest's grants; one that is not matches ErrGrant.
 - `StepRunner.Run` (method) **experimental**: `func(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error)` - Run runs or reads step s, the step-th of round round, and answers what it gave: a run's exit code, its stdout and stderr of at most plugin.MaxStream bytes each, cut true when either reached it (and no exit code then), and the files it named to collect that it wrote; a read's files.
@@ -175,7 +180,7 @@ Listing sum: `76966872bc50ea89ee9d41ca050a44e767c737b14012d1b2256dd2ecbcf53ae4`
 - `Tree.Open` (method) **experimental**: `func(dir string) (model.Root, error)` - Open opens the folder at dir, absolute or relative to the working folder, as a root, confined so that nothing outside it is reachable.
 - `Tree.OpenIn` (method) **experimental**: `func(root model.Root, dir string) (model.Root, error)` - OpenIn opens the folder at dir, slash-separated and relative to root, as a root of its own, and answers the same root each time for the same folder.
 - `Tree.Read` (method) **experimental**: `func(root model.Root, path string) ([]byte, error)` - Read answers the whole content of the file at path, slash-separated and relative to root.
-- `Tree.ReadSoleWithin` (method) **experimental**: `func(root model.Root, path string, max int64) ([]byte, error)` - ReadSoleWithin answers the whole content of the file at path as Read does, when that path is the file's one name and the file holds at most max bytes.
+- `Tree.ReadWithin` (method) **experimental**: `func(root model.Root, path string, max int64, names Names) ([]byte, error)` - ReadWithin answers the whole content of the file at path as Read does, when the file holds at most max bytes, by the names names allows.
 - `Tree.Stat` (method) **experimental**: `func(root model.Root, path string) (model.Entry, error)` - Stat answers the entry at path, slash-separated and relative to root, as Read reads it: a size in bytes, never nil.
 - `Tree.Within` (method) **experimental**: `func(root model.Root, abs string) (string, error)` - Within answers where the file at abs, an absolute path as the host spells it, lies in root: slash-separated and relative to root, once every link in abs is followed as far as the path exists.
 - `Tree.Written` (method) **experimental**: `func(root model.Root, abs string) (string, error)` - Written answers where the file at abs lies in root as abs spells it: slash-separated and relative to root, the part of abs the host reads as root taken as root, and every part below it kept as written, no link followed.
@@ -1921,3 +1926,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430` port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental
 - step `e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350` port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental.
 - step `42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f` Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental.
+- step `1e76c50eee63a6de6b3f58e74099a6ba2dd36ed48894a08de71a57a840fcd4a1` one bounded read: port.Tree's ReadSoleWithin becomes ReadWithin(root, path, max, names), and port gains Names (SoleName, AnyName) with String and Known. Of SoleName it refuses a file of more than one name, as ReadSoleWithin did; of AnyName it reads one by any name, so plugin locate reads a package manager's hard-linked manifest within its bound, never Stat then a whole Read; a names that is neither is refused with no bytes. Tree keeps ten methods.
