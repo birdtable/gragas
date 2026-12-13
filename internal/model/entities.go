@@ -1,7 +1,5 @@
 package model
 
-import "slices"
-
 // Term is a word a rulebook defines once.
 type Term struct {
 	// Slug is the term's key. Decides.
@@ -115,48 +113,4 @@ type Lifted struct {
 	Who string `json:"who"`
 	// When it was lifted, as UTC text to the second. Display only.
 	When string `json:"when"`
-}
-
-// ProposalState is where a proposal stands.
-type ProposalState string
-
-// The four states of a proposal.
-const (
-	ProposalOpen      ProposalState = "open"
-	ProposalAccepted  ProposalState = "accepted"
-	ProposalDeclined  ProposalState = "declined"
-	ProposalWithdrawn ProposalState = "withdrawn"
-)
-
-// ProposalStates is the closed set.
-func ProposalStates() []ProposalState {
-	return []ProposalState{ProposalOpen, ProposalAccepted, ProposalDeclined, ProposalWithdrawn}
-}
-
-// CanBecome is whether a proposal in state s may move to state to (spec
-// 16.1): an open proposal is accepted, declined or withdrawn, and the other
-// three are final. Staying in a state is no move, so it is not one either.
-func (s ProposalState) CanBecome(to ProposalState) bool {
-	return s == ProposalOpen && to != ProposalOpen && slices.Contains(ProposalStates(), to)
-}
-
-// Proposal is a change an overlay carries to a parent, as the overlay's file
-// records it. The proposal itself is a contract document.
-type Proposal struct {
-	// Format is the format version the file is written in.
-	Format int `json:"format"`
-	// Slug is the proposal's key. Decides.
-	Slug string `json:"slug"`
-	// Target is the rulebook the proposal is for. Decides.
-	Target string `json:"target"`
-	// State is where the proposal stands. Decides.
-	State ProposalState `json:"state"`
-	// Link is the pull request or issue that carries it. Display only.
-	Link string `json:"link,omitempty"`
-	// Opened is the day it was opened, as YYYY-MM-DD. Kept so a reviewer sees
-	// how long a proposal has waited; nothing computes from it. Display only.
-	Opened string `json:"opened"`
-	// Document is the proposal as a contract document, whose schema is the
-	// contract's. Display only here.
-	Document map[string]any `json:"document"`
 }

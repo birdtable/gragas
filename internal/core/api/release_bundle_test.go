@@ -115,7 +115,7 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/proposals.schema.json", "v3/block.schema.json", "v3/checker.schema.json",
+		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json",
 		"v2/document-changelog.schema.json")
 	assets := map[string]string{}

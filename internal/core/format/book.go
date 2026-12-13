@@ -18,7 +18,6 @@ const (
 	DecisionsFile  = "decisions.yaml"
 	ExclusionsFile = "exclusions.yaml"
 	HistoryFile    = "history.jsonl"
-	ProposalsDir   = "proposals"
 	BindingsDir    = "bindings"
 
 	rulesSchema      = "v3/rules.schema.json"
@@ -27,7 +26,6 @@ const (
 	decisionsSchema  = "v3/decisions.schema.json"
 	exclusionsSchema = "v3/exclusions.schema.json"
 	historySchema    = "v3/history.schema.json"
-	proposalsSchema  = "v3/proposals.schema.json"
 )
 
 // reader reads the files of one book. Each file is read and parsed once.

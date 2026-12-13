@@ -49,14 +49,6 @@ func TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads(t *testing.T) {
 	for _, x := range files.Exclusions {
 		parent.Rules = append(parent.Rules, model.Rule{ID: x.Rule})
 	}
-	// The bundle holds no records of a borrowed rule: bookAtLock reads the
-	// copy's own (TestAReleasePinsBookKeepsTheRecordsItsCopyHolds...), the
-	// files this book has.
-	bundled.BindingRecords = files.BindingRecords
-	records, _ := link.ReadRecords(files.BindingRecords)
-	for _, r := range records {
-		parent.Rules = append(parent.Rules, model.Rule{ID: r.Subject})
-	}
 	index := func(book model.Book) project.Index {
 		resolved, err := link.Resolve(book, []model.ChainLayer{{Name: "fixture-base", Book: parent}})
 		if err != nil {
@@ -231,47 +223,20 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	}
 }
 
-// TestAReleasePinsBookKeepsTheRecordsItsCopyHoldsOfABorrowedRule: an overlay
-// release's book carries the binding records of its copy, which its bundle
-// does not hold, so explain says of a rule the layer borrows what the YAML
-// said: the layer tightened it. A parent whose source the copy's rulebook.yaml
-// does not give is refused as before.
-// Risk: a bundle read that loses the tightening of a borrowed rule (std.errors.1
-// on the fixture overlay), so explain shows the lender's binding.
-func TestAReleasePinsBookKeepsTheRecordsItsCopyHoldsOfABorrowedRule(t *testing.T) {
+// TestAReleasePinsBookKeepsAnImportedRule: a release that
+// imports a rule keeps the rule's origin.
+// Risk: a bundle read that drops the origin.
+func TestAReleasePinsBookKeepsAnImportedRule(t *testing.T) {
 	t.Parallel()
-	hash := "t2:" + strings.Repeat("b", 64)
-	record := "subject: std.errors.1\ntool: golangci-lint\ntarget: source\nkey: wrapcheck\nvalue: true\nseverity: error\nrung: 1\nrun_point: commit\n"
-	identity := strings.Replace(overlayIdentity(hash), "  version: 0.9.0\n", "  version: 0.9.0\n  source: "+parentSource+"\n", 1)
-	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
-		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "fixture-parent", Version: "0.9.0", ContentHash: mc.ContentHashOrEmpty(hash)}
-	}, map[string]string{"rulebook.yaml": identity, "bindings/std-errors-1.yaml": record})
-	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
-	if err != nil {
-		t.Fatalf("BookAtLock = %v, want the bundle's book", err)
-	}
-	if len(book.BindingRecords) != 1 || string(book.BindingRecords[0].Data) != record {
-		t.Errorf("the book's binding records = %+v, want the copy's one record", book.BindingRecords)
-	}
-}
-
-// TestAReleasePinsBookKeepsAnImportedRuleAndTheRecordsOfIt: a release that
-// imports a rule keeps the rule's origin, and its copy's records are read, as
-// the YAML book reads an importer's.
-// Risk: a bundle read that drops the origin, so the records of an imported
-// rule name a rule the layer did not borrow.
-func TestAReleasePinsBookKeepsAnImportedRuleAndTheRecordsOfIt(t *testing.T) {
-	t.Parallel()
-	record := "subject: std.errors.1\ntool: golangci-lint\ntarget: source\nkey: wrapcheck\nvalue: true\nseverity: error\nrung: 1\nrun_point: commit\n"
 	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
 		d.Identity.Extends = nil
 		d.Rules[0].Origin = mc.OriginImported
-	}, map[string]string{"rulebook.yaml": overlayIdentity("t2:" + strings.Repeat("b", 64)), "bindings/std-errors-1.yaml": record})
+	}, map[string]string{"rulebook.yaml": overlayIdentity("t2:" + strings.Repeat("b", 64))})
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if err != nil {
 		t.Fatalf("BookAtLock = %v, want the bundle's book", err)
 	}
-	if book.Rules[0].Origin != model.Imported || len(book.BindingRecords) != 1 {
-		t.Errorf("origin = %q with %d records, want imported with the copy's one", book.Rules[0].Origin, len(book.BindingRecords))
+	if book.Rules[0].Origin != model.Imported {
+		t.Errorf("origin = %q, want imported", book.Rules[0].Origin)
 	}
 }

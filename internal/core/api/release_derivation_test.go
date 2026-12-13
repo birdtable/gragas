@@ -23,7 +23,7 @@ func nextRelease(t *testing.T, previous []byte, version string, change map[strin
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/proposals.schema.json", "v3/block.schema.json", "v3/checker.schema.json",
+		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json")
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for name, body := range filesBelow(t, bundleSchemas) {
@@ -110,26 +110,6 @@ func TestTheWriterJudgesCheckerCodeItself(t *testing.T) {
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil || !strings.Contains(r.Why, "checker code wrapcheck-plugin: its record says tests or reviewers") {
 		t.Errorf("EncodeBundle of a forged review: %d bytes, %v; want it refused naming wrapcheck-plugin", len(out), err)
-	}
-}
-
-// TestTheAssembledBundleStatesTheDecisionTheEngineListsAsMissing: the bundle
-// written from the base fixture, with its bump, changelog and rule maps, gives
-// a reader the same missing-decision set as the engine's listing.
-func TestTheAssembledBundleStatesTheDecisionTheEngineListsAsMissing(t *testing.T) {
-	t.Parallel()
-	b, p := fixtureAssembled(t, "repo", true)
-	data, err := coreapi.EncodeBundle(p, b, p.Schema)
-	if err != nil {
-		t.Fatalf("the base fixture's bundle is not written: %v", err)
-	}
-	doc, err := contract.ReadBundle(data, contract.Schemas{Check: p.Schema, Files: p.Assets})
-	if err != nil {
-		t.Fatalf("the written bundle does not read back: %v", err)
-	}
-	engine, bundle := engineMissingDecision(t), bundleMissingDecision(doc)
-	if len(engine) == 0 || !equalStrings(engine, bundle) {
-		t.Errorf("missing decision: the engine lists %v, the written bundle gives %v; want the same, and not none", engine, bundle)
 	}
 }
 

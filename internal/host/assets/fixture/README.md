@@ -51,7 +51,6 @@ Standing and the marks are derived, never written, so the fixture holds the inpu
 | weaker | `projects/weakened/.golangci.yml` disables `errorlint`, which `base.errors.1` and `go.errors.1` ask |
 | absent | `projects/weakened/.golangci.yml` does not enable `nilerr` or `revive` |
 | unmapped | `projects/weakened/.golangci.yml` enables `gocritic`, which no binding names |
-| excluded | `std.errors.2` and the lifted `std.errors.3` in `base/exclusions.yaml`: a project sees the rule as excluded, with the decision `house-call` |
 
 ## Not exercised
 
@@ -198,16 +197,6 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | Cites.sources | `base/decisions.yaml` |
 | Cites.rules | `base/decisions.yaml` |
 | Cites.bindings | `base/decisions.yaml` |
-| Exclusion.overlay | `base/exclusions.yaml` |
-| Exclusion.rule | `base/exclusions.yaml` |
-| Exclusion.number | `base/exclusions.yaml` |
-| Exclusion.decision | `base/exclusions.yaml` |
-| Exclusion.who | `base/exclusions.yaml` |
-| Exclusion.when | `base/exclusions.yaml` |
-| Exclusion.lifted | `base/exclusions.yaml` |
-| Lifted.decision | `base/exclusions.yaml` |
-| Lifted.who | `base/exclusions.yaml` |
-| Lifted.when | `base/exclusions.yaml` |
 | RuleMapDecl.format | `base/rulemap/fixture-other.yaml` |
 | RuleMapDecl.toward | `base/rulemap/fixture-other.yaml` |
 | RuleMapDecl.rows | `base/rulemap/fixture-other.yaml` |
@@ -215,13 +204,6 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | RuleMapRow.arrived | `base/rulemap/fixture-other.yaml` |
 | RuleMapRow.mark | `base/rulemap/fixture-other.yaml` |
 | RuleMapRow.reason | `base/rulemap/fixture-other.yaml` |
-| Proposal.format | `base/proposals/tighten-open.yaml` |
-| Proposal.slug | `base/proposals/tighten-open.yaml` |
-| Proposal.target | `base/proposals/tighten-open.yaml` |
-| Proposal.state | `base/proposals/tighten-open.yaml` |
-| Proposal.link | `base/proposals/tighten-open.yaml` |
-| Proposal.opened | `base/proposals/tighten-open.yaml` |
-| Proposal.document | `base/proposals/tighten-open.yaml` |
 | HistoryEntry.format | `base/history.jsonl` |
 | HistoryEntry.number | `base/history.jsonl` |
 | HistoryEntry.previous | `base/history.jsonl` |
@@ -249,4 +231,3 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | Lifecycle.replaced_by | `base/history.jsonl` |
 | Lifecycle.literal | `base/history.jsonl` |
 | Book.anchors | `base/language/web/guide.md` |
-| Book.binding_records | `base/bindings/std-errors-1.yaml` |

@@ -64,7 +64,6 @@ func fileKinds() map[string]string {
 		"decisions":  "v3/decisions.schema.json",
 		"exclusions": "v3/exclusions.schema.json",
 		"rulemap":    "v3/rulemap.schema.json",
-		"proposals":  "v3/proposals.schema.json",
 		"history":    "v3/history.schema.json",
 	}
 }
