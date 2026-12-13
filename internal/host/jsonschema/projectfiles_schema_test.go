@@ -110,7 +110,7 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 // file's place inside the project, as the lock holds it, and names no project.
 func TestTheReportNamesNoProject(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("..", "assets", "contract", "schema", "v1", "document-report.schema.json"))
+	data, err := os.ReadFile(filepath.Join("..", "assets", "contract", "schema", "v2", "document-report.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

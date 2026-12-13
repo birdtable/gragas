@@ -35,19 +35,19 @@ func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 		return b
 	}
 	for _, kind := range []string{"bundle", "report", "changelog", "sarif", "plan", "proposal"} {
-		got, err := s.Check("v1/document-"+kind+".schema.json", read(kind))
+		got, err := s.Check("v2/document-"+kind+".schema.json", read(kind))
 		if err != nil || len(got) != 0 {
 			t.Errorf("Check(minimal %s) = %v, %v, want none", kind, got, err)
 		}
 	}
 	// The SARIF core/contract's EncodeFindings is held to, with a result of
 	// each shape it writes (A34).
-	if got, err := s.Check("v1/document-sarif.schema.json", read("findings.sarif")); err != nil || len(got) != 0 {
+	if got, err := s.Check("v2/document-sarif.schema.json", read("findings.sarif")); err != nil || len(got) != 0 {
 		t.Errorf("Check(EncodeFindings' golden) = %v, %v, want none", got, err)
 	}
 	bundle := read("bundle")
 	planted := map[string][]byte{
-		"a bundle with no fields but its contract": []byte(`{"contract": "1.0"}`),
+		"a bundle with no fields but its contract": []byte(`{"contract": "2.0"}`),
 		"a key that differs only in case":          bytes.Replace(bundle, []byte(`"released": false,`), []byte(`"released": false, "Rules": [],`), 1),
 		"an unknown field":                         bytes.Replace(bundle, []byte(`"released": false,`), []byte(`"released": false, "trusted": true,`), 1),
 		// ReadBundle's drift check passes a lone empty key that differs from
@@ -60,7 +60,7 @@ func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 		if bytes.Equal(doc, bundle) {
 			t.Fatalf("%s: the plant did not change the bundle", name)
 		}
-		if got, err := s.Check("v1/document-bundle.schema.json", doc); err != nil || len(got) == 0 {
+		if got, err := s.Check("v2/document-bundle.schema.json", doc); err != nil || len(got) == 0 {
 			t.Errorf("Check(%s) = %v, %v, want problems", name, got, err)
 		}
 	}
@@ -74,7 +74,7 @@ func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 func TestEachProposalGoldenPassesItsRealSchemaAndEvidenceNamesNoProject(t *testing.T) {
 	t.Parallel()
 	s := jsonschema.Embedded(assets.New(), "contract/schema")
-	const schema = "v1/document-proposal.schema.json"
+	const schema = "v2/document-proposal.schema.json"
 	var open []byte
 	for _, state := range []string{"open", "accepted", "declined", "withdrawn"} {
 		b, err := os.ReadFile(path.Join(minimalDocs, "proposal-"+state+".json"))
@@ -121,7 +121,7 @@ func TestValidateSARIFPassesTheRealSARIFSchema(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := s.Check("v1/document-sarif.schema.json", b); err != nil || len(got) != 0 {
+		if got, err := s.Check("v2/document-sarif.schema.json", b); err != nil || len(got) != 0 {
 			t.Errorf("Check(%s) = %v, %v, want none", name, got, err)
 		}
 	}

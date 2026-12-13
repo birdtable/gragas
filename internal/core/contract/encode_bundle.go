@@ -102,7 +102,8 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 	id := b.Book.Identity
 	doc := mc.BundleDocument{
 		Contract: mc.Contract(b.Contract),
-		Versions: mc.Versions{Contract: mc.Contract(b.Contract), Format: id.Format, Engine: mc.Semver(b.Engine)},
+		Format:   id.Format,
+		Versions: mc.Versions{Contract: mc.Contract(b.Contract), Engine: mc.Semver(b.Engine)},
 		Release: mc.Release{
 			Version:     mc.Semver(b.Release.Version),
 			Date:        mc.Date(b.Release.Date),
