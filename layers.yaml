@@ -168,7 +168,6 @@ layers:
       - internal/core/audit
       - internal/core/contract
       - internal/core/format
-      - internal/core/lifecycle
       - internal/core/link
       - internal/core/plugins
       - internal/core/plugintest
@@ -212,7 +211,6 @@ layers:
       - internal/core/format
       - internal/core/audit
       - internal/core/link
-      - internal/core/lifecycle
       - internal/core/project
       - internal/core/proof
       - internal/core/release
@@ -1500,7 +1498,6 @@ contexts:
     - link
     - proof
     - format
-    - lifecycle
     - release
     - project
     - audit

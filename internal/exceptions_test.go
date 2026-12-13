@@ -373,7 +373,7 @@ func TestTheTreesSuppressionsAreTheListsOwn(t *testing.T) {
 
 func TestAnUnlistedOrUnexplainedExceptionFails(t *testing.T) {
 	t.Parallel()
-	src := parse(t, "internal/core/lifecycle", "book.go", `package lifecycle
+	src := parse(t, "internal/core/release", "book.go", `package release
 
 import (
 	"strings"
@@ -416,8 +416,8 @@ func h() { _ = os.Remove("w") //nolint:tparallel,paralleltest // serial: it sets
 		"//nolint:errcheck: a suppression names its linter and gives its reason",
 		"//nolint: a suppression names its linter and gives its reason",
 		"//nolint:paralleltest // it sets the environment: a suppression of paralleltest or tparallel begins its reason with serial: and names the state the test needs (tests.runners.4)",
-		"nolint internal/core/lifecycle/book.go errcheck: not in suppressions.txt",
-		"error-text internal/core/lifecycle/book.go: not in suppressions.txt",
+		"nolint internal/core/release/book.go errcheck: not in suppressions.txt",
+		"error-text internal/core/release/book.go: not in suppressions.txt",
 		"nolint internal/old.go errcheck: listed in suppressions.txt, and the tree no longer needs it",
 	} {
 		fires(t, got, want)
