@@ -2,15 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the texts the push check reads: each commit's
-// whole message, with its place named by the short hash and never by a value of the text, each branch name, and
-// the title only when it is set. A log line that is no commit is an error, so a malformed log reads nothing
-// green. The three incident shapes (a commit subject, a merge subject made from a branch name, a branch name) and
-// the gosec G204 line are the plants the reader is run over in the end-to-end plant, against testdata/shapes.
+// TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the entries it makes: each commit's whole
+// message, placed by the short hash, each branch name and the title only when it is set. A plan-id commit
+// subject, a merge subject made from a plan-id branch, a branch name and a title each land as one entry with its
+// place. It checks no pattern: the reading of the entries waits on ci's --texts mode.
 func TestShapesGatherReadsWhatADiffDoesNotCarry(t *testing.T) {
 	t.Parallel()
 	log := "1a2b3c4d5e\x00Land g12.3 the thing\n\nbody line\n\x01" + "9f8e7d6c5b\x00Merge branch 'g12.3-the-thing' into main\n\x01" + "0a0a0a0a0a\x00Silence gosec G204\n\x01"
@@ -54,5 +55,61 @@ func TestShapesJSONIsWhatTheReaderParses(t *testing.T) {
 	}
 	if len(got) != 2 || got[0] != in[0] || got[1] != in[1] {
 		t.Errorf("got %q, want %q", got, in)
+	}
+}
+
+// TestShapesRunWritesTheEntriesAndPrintsNoText runs the command over a real repository with a base and two
+// commits past it, one with a plan-id subject and one a merge subject from a plan-id branch, on a plan-id
+// branch, with PR_TITLE set. It asserts the file holds each as an entry with its place, and that the run prints
+// nothing, so no text reaches a log. With no commit past the base, no branch and no title it is red.
+func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, dir, "switch", "-q", "--create", "g12.3-the-thing")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Land g12.3 the thing")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch 'g12.3-other' into main")
+	out := filepath.Join(t.TempDir(), "texts.json")
+	var stdout, stderr strings.Builder
+	env := []string{"PR_TITLE=Title of D7"}
+	if code := runShapes(t.Context(), env, []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	if stdout.String() != "" || stderr.String() != "" {
+		t.Errorf("the run printed: %q %q", stdout.String(), stderr.String())
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []shapesText
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	places := map[string]string{}
+	for _, e := range got {
+		places[e.Place] = e.Text
+	}
+	if len(got) != 4 || places["branch name"] != "g12.3-the-thing" || places["pull request title"] != "Title of D7" {
+		t.Errorf("entries: %q", got)
+	}
+	n := 0
+	for place, text := range places {
+		if strings.HasPrefix(place, "commit ") && (strings.Contains(text, "g12.3 the thing") || strings.Contains(text, "g12.3-other")) {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("the two commit messages are not entries: %q", got)
+	}
+	empty := t.TempDir()
+	git(t, empty, "init", "-q", "-b", "main")
+	git(t, empty, "commit", "-q", "--allow-empty", "-m", "Base")
+	git(t, empty, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, empty, "update-ref", "-d", "refs/heads/main")
+	if code := runShapes(t.Context(), nil, []string{"-C", empty, "--base", "refs/remotes/origin/main", "--out", out}, &stdout, &stderr); code == 0 {
+		t.Errorf("nothing pushed is green")
 	}
 }

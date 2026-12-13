@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -48,23 +47,17 @@ func shapesGather(log string, branches []string, title string) ([]shapesText, er
 	return out, nil
 }
 
-// runShapes is `shapes [--base ref] [--branch name]... [-C dir] [--out file | --reader file --patterns file --node file]`:
-// the push check for what the diff does not carry, the commit messages past the base, the pushed branch names
-// (the checked-out one and each --branch) and the pull request title (PR_TITLE). With --out it writes the texts as
-// JSON, a list of {place, text}, and stops. Otherwise it runs ci's own reader, gate/public-text/check.mjs,
-// at the pin, over the texts with the patterns copy beside it, under the node given, and its exit is the command's:
-// the one reader of the one pattern set, so this command judges nothing itself. It prints the reader's lines,
-// which name a place and a class and never the text.
-func runShapes(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
+// runShapes is `shapes --out file [--base ref] [--branch name]... [-C dir]`: it writes what the diff does not carry
+// as JSON, a list of {place, text}: the commit messages past the base, the pushed branch names (the checked-out one
+// and each --branch) and the pull request title (PR_TITLE). It judges nothing and prints no text. Reading the file
+// with ci's check.mjs comes with the follow-up, once ci ships its --texts mode.
+func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("shapes", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the repository the push is read from")
 	base := fl.String("base", "refs/remotes/origin/main", "the ref the pushed commits are counted from")
-	outFile := fl.String("out", "", "write the texts as JSON to this file and stop")
-	reader := fl.String("reader", "", "ci's check.mjs, the byte copy under gate/public-text")
-	patterns := fl.String("patterns", "", "ci's patterns.json, the byte copy under gate/public-text")
-	node := fl.String("node", "node", "the pinned node")
+	outFile := fl.String("out", "", "write the texts as JSON to this file")
 	var branches []string
 	fl.Func("branch", "a pushed branch name, besides the checked-out one (repeatable)", func(s string) error {
 		branches = append(branches, s)
@@ -104,48 +97,15 @@ func runShapes(ctx context.Context, environ, args []string, stdout, stderr io.Wr
 		talk.Text("shapes: the push holds no commit, branch or title to read: this check is red, since nothing was read" + "\n")
 		return 1
 	}
-	data := shapesJSON(texts)
-	if *outFile != "" {
-		if err := os.WriteFile(*outFile, data, 0o600); err != nil {
-			talk.Text(fmt.Sprintf("shapes: %v\n", err))
-			return 1
-		}
-		return 0
-	}
-	if *reader == "" || *patterns == "" {
-		talk.Text("shapes: --reader and --patterns are both needed to read the texts (or --out to write them)\n")
+	if *outFile == "" {
+		talk.Text("shapes: --out is needed: the file the texts are written to\n")
 		return 2
 	}
-	return shapesRead(ctx, environ, shapesReader{node: *node, reader: *reader, patterns: *patterns}, data, stdout, stderr)
-}
-
-type shapesReader struct{ node, reader, patterns string }
-
-// shapesRead runs ci's reader over the texts, which it hands over as a file in a directory of its own, and gives
-// the reader's exit as its own. A reader that did not run is red: nothing was read.
-func shapesRead(ctx context.Context, environ []string, r shapesReader, data []byte, stdout, stderr io.Writer) int {
-	talk := &say.Speaker{W: stderr}
-	tmp, err := os.MkdirTemp("", "shapes-")
-	if err != nil {
+	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return 1
 	}
-	defer func() {
-		if err := os.RemoveAll(tmp); err != nil {
-			talk.Text(fmt.Sprintf("shapes: the texts file was left behind: %v\n", err))
-		}
-	}()
-	file := filepath.Join(tmp, "texts.json")
-	if err := os.WriteFile(file, data, 0o600); err != nil {
-		talk.Text(fmt.Sprintf("shapes: %v\n", err))
-		return 1
-	}
-	res, err := progRun{name: r.node, args: []string{r.reader, "--patterns", r.patterns, "--texts", file}, env: environ, stdout: stdout, stderr: stderr, timeout: outputTimeout}.do(ctx)
-	if err != nil {
-		talk.Text(fmt.Sprintf("shapes: the reader did not run, so nothing was read: %v\n", err))
-		return 1
-	}
-	return res.Code
+	return 0
 }
 
 // shapesJSON writes texts as a JSON list of {place, text}: quotes, backslashes and controls escaped, bytes that

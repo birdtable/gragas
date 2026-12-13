@@ -1189,18 +1189,7 @@ tasks:
   public-text-patterns:
     desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit public-text.yml calls
     cmds:
-      - cmd: |
-          sha=$(grep -o 'birdtable/ci/.github/workflows/public-text.yml@[0-9a-f]\{40\}' .github/workflows/public-text.yml | head -n 1 | cut -d@ -f2)
-          [ -n "$sha" ] || { echo "public-text-patterns: public-text.yml calls no ci commit" >&2; exit 1; }
-          for f in patterns.json check.mjs; do
-            gh api "repos/birdtable/ci/contents/public-text/$f?ref=$sha" -H 'Accept: application/vnd.github.raw' > "gate/public-text/$f"
-          done
-          {
-            echo "# The birdtable/ci commit public-text.yml calls, and the digest of each byte copy of its public-text/ files here."
-            echo "# task public-text-patterns writes this file and the copies; nothing is edited by hand."
-            echo "sha $sha"
-            for f in patterns.json check.mjs; do echo "$f sha256:$(shasum -a 256 "gate/public-text/$f" | cut -d' ' -f1)"; done
-          } > gate/public-text/pin
+      - cmd: sh gate/public-text-refresh.sh .
         silent: true
         timeout: 2m
 

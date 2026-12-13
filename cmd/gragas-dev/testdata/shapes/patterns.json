@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "about": "Test patterns for gragas-dev shapes: the classes the push check is to carry once birdtable/ci's patterns.json does (a plan id, a bare decision id and a milestone id with the gosec allow). The production file is gate/public-text/patterns.json, a byte copy of ci's; this one is only what the plants run against.",
-  "classes": [
-    {"name": "plan", "what": "a plan id", "pattern": "(?<![A-Za-z0-9.])g\\d+\\.\\d+(?![A-Za-z0-9])", "flags": ""},
-    {"name": "decision-bare", "what": "a decision id", "pattern": "(?<![A-Za-z0-9-])D\\d+(?![A-Za-z0-9])", "flags": ""},
-    {"name": "milestone", "what": "a milestone id", "pattern": "(?<![A-Za-z0-9])G\\d+(?![A-Za-z0-9])", "flags": "", "allow": ["^G[1-6]\\d\\d$"]}
-  ]
-}
