@@ -14,18 +14,18 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The schemas of plugin contract 1 against their hand-written examples,
-// through the real adapter. The two files stand at contract/plugin/v1:
+// The schemas of plugin contract 2 against their hand-written examples,
+// through the real adapter. The two files stand at contract/plugin/v2:
 // wire.schema.json, every message a $def of it, and manifest.schema.json, the
 // strict schema of plugin.yaml. Nothing embeds them yet (the codec and the
 // generated types come later).
 
 // pluginDir is the folder of the plugin schemas, from this package's folder.
-const pluginDir = "../../../contract/plugin/v1"
+const pluginDir = "../../../contract/plugin/v2"
 
 // pluginExamples is the folder of the examples: for each message and the
 // manifest, <kind>.valid.json and <kind>.invalid.json, as the format's are.
-const pluginExamples = "../../testdata/plugin-v1"
+const pluginExamples = "../../testdata/plugin-v2"
 
 // pluginFiles are the two schema files, each named by its own $id.
 func pluginFiles() []string { return []string{"wire.schema.json", "manifest.schema.json"} }
@@ -46,9 +46,9 @@ func wireKinds() []string {
 // the test's own that refers to it, since the Schema port checks a document
 // against a whole file; the manifest is its own file.
 func pluginKinds() map[string]string {
-	out := map[string]string{"manifest": "contract/plugin/v1/manifest.schema.json"}
+	out := map[string]string{"manifest": "contract/plugin/v2/manifest.schema.json"}
 	for _, k := range wireKinds() {
-		out[k] = "contract/plugin/v1/check-" + k + ".json"
+		out[k] = "contract/plugin/v2/check-" + k + ".json"
 	}
 	return out
 }
@@ -63,10 +63,10 @@ func pluginSchema(t *testing.T) port.Schema {
 		if err != nil {
 			t.Fatal(err)
 		}
-		files = append(files, model.File{Path: "contract/plugin/v1/" + n, Data: b})
+		files = append(files, model.File{Path: "contract/plugin/v2/" + n, Data: b})
 	}
 	for _, k := range wireKinds() {
-		files = append(files, model.File{Path: "contract/plugin/v1/check-" + k + ".json", Data: []byte(`{"$ref": "wire.schema.json#/$defs/` + k + `"}`)})
+		files = append(files, model.File{Path: "contract/plugin/v2/check-" + k + ".json", Data: []byte(`{"$ref": "wire.schema.json#/$defs/` + k + `"}`)})
 	}
 	s, err := jsonschema.New(files)
 	if err != nil {
@@ -197,10 +197,10 @@ func TestThePluginFolderHoldsTheTwoSchemasAndEveryMessageHasExamples(t *testing.
 		folder[e.Name()] = pluginEntry{data: b}
 	}
 	for _, f := range pluginFolderFaults(folder) {
-		t.Errorf("contract/plugin/v1: %s", f)
+		t.Errorf("contract/plugin/v2: %s", f)
 	}
 	for n, doc := range pluginSchemaFiles(t) {
-		if id, _ := doc.(map[string]any)["$id"].(string); id != "contract/plugin/v1/"+n {
+		if id, _ := doc.(map[string]any)["$id"].(string); id != "contract/plugin/v2/"+n {
 			t.Errorf("%s has the $id %q, want its own place", n, id)
 		}
 	}
@@ -223,7 +223,7 @@ func TestThePluginFolderHoldsTheTwoSchemasAndEveryMessageHasExamples(t *testing.
 // of cases each a reference or a set of required fields, and if and then say
 // which fields one case of a kind requires; allOf extends a record by
 // another. No keyword makes a map, a union of types or a negation, so
-// contract 1 stays in the shapes WIT can say.
+// contract 2 stays in the shapes WIT can say.
 func witKeywords() []string {
 	return []string{
 		"$schema", "$id", "$ref", "$defs", "title", "description",
@@ -667,8 +667,8 @@ func TestTheShownClassRefusesEveryControlFormatAndSeparator(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, err := jsonschema.New([]model.File{
-		{Path: "contract/plugin/v1/manifest.schema.json", Data: b},
-		{Path: "contract/plugin/v1/check-shown.json", Data: []byte(`{"$ref": "manifest.schema.json#/$defs/shown"}`)},
+		{Path: "contract/plugin/v2/manifest.schema.json", Data: b},
+		{Path: "contract/plugin/v2/check-shown.json", Data: []byte(`{"$ref": "manifest.schema.json#/$defs/shown"}`)},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -686,7 +686,7 @@ func TestTheShownClassRefusesEveryControlFormatAndSeparator(t *testing.T) {
 		{"U+202E, a right-to-left override", `"a\u202eb"`, true},
 		{"U+FEFF", `"a\ufeffb"`, true},
 	} {
-		ps, err := s.Check("contract/plugin/v1/check-shown.json", []byte(c.doc))
+		ps, err := s.Check("contract/plugin/v2/check-shown.json", []byte(c.doc))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

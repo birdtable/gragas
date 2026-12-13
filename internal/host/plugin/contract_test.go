@@ -107,7 +107,7 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 	}
 	put(refused[port.ErrManifest], say("ok"), "warning: false", "warning: false\nlater: true")
 	put(refused[port.ErrNotApproved], say("ok"))
-	put(refused[port.ErrContract], say("ok"), "contract: 1", "contract: 2")
+	put(refused[port.ErrContract], say("ok"), "contract: 2", "contract: 1")
 	put(refused[port.ErrFeature], say("ok"), "needs: []", "needs: [streams]")
 	noStart := say("ok")
 	noStart.exports = noStart.exports[1:]

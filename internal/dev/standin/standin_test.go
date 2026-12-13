@@ -97,7 +97,7 @@ func TestTheStandinSourceAnswersTheSuiteOfCases(t *testing.T) {
 // document, and a document that is none is the plugin's own bug and not a crash.
 func TestServeWrapsAnswerAndRefusesWhatIsNoRequest(t *testing.T) {
 	t.Parallel()
-	got := Serve([]byte(`{"contract":1,"features":[],"op":"rank","body":{"tool_version":"1.0.0","pairs":[{"key":"k","aspect":"value","preset":2,"found":1}]}}`))
+	got := Serve([]byte(`{"contract":2,"features":[],"op":"rank","body":{"tool_version":"1.0.0","pairs":[{"key":"k","aspect":"value","preset":2,"found":1}]}}`))
 	if want := `{"ok":{"words":["tighter"]}}` + "\n"; string(got) != want {
 		t.Errorf("Serve = %s, want %s", got, want)
 	}

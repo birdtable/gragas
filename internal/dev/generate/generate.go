@@ -39,7 +39,7 @@ type Input struct {
 	Schemas   map[string][]byte
 	Consumers map[string][]byte
 	Fixture   map[string][]byte
-	// PluginSchemas are the two schemas of plugin contract 1 by file name
+	// PluginSchemas are the two schemas of plugin contract 2 by file name
 	// (pluginwire.SchemaDir), from which pluginwire makes internal/model/plugin.
 	// With none, none of its files is made.
 	PluginSchemas map[string][]byte

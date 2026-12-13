@@ -20,7 +20,7 @@ func wasm() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 // row replaces to plant one fault.
 func manifest(t *testing.T, replace ...string) []byte {
 	t.Helper()
-	m := `contract: 1
+	m := `contract: 2
 needs: []
 name: standin
 version: 1.0.0
@@ -183,8 +183,8 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 		{"a manifest name with a control character", standin(), locked(manifest(t, "name: standin", "name: \"stand\\x1b[31min\""), wasm()), port.ErrManifest, "/name"},
 		{"a lock whose name paints the screen, and a manifest that is not it", model.PluginRef{Name: painted, Version: "1.0.0"}, locked(manifest(t), wasm()), port.ErrManifest, "plugin.yaml names standin 1.0.0, and the lock installs it as stand\\x1b[31min 1.0.0"},
 		{"a manifest a byte over its cap", standin(), locked(padded(t, pluginbundle.MaxManifest+1), wasm()), port.ErrManifest, "is 65537 bytes, over the 65536 a manifest may hold"},
-		{"a contract that is NaN", standin(), locked(manifest(t, "contract: 1", "contract: .nan"), wasm()), port.ErrManifest, "no JSON form (NaN)"},
-		{"a contract that is infinite", standin(), locked(manifest(t, "contract: 1", "contract: .inf"), wasm()), port.ErrManifest, "no JSON form (+Inf)"},
+		{"a contract that is NaN", standin(), locked(manifest(t, "contract: 2", "contract: .nan"), wasm()), port.ErrManifest, "no JSON form (NaN)"},
+		{"a contract that is infinite", standin(), locked(manifest(t, "contract: 2", "contract: .inf"), wasm()), port.ErrManifest, "no JSON form (+Inf)"},
 		{"a value that is minus infinity", standin(), locked(manifest(t, "warning: false", "warning: -.inf"), wasm()), port.ErrManifest, "no JSON form (-Inf)"},
 		{"a manifest that is no YAML", standin(), locked([]byte("{ not: [yaml"), wasm()), port.ErrManifest, "is not one plain YAML document"},
 		{"no plugin.yaml", standin(), locked(nil, wasm()), port.ErrManifest, "the bundle of standin 1.0.0 holds no plugin.yaml"},
@@ -197,9 +197,9 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 		{"a painted key written twice, which the YAML error quotes", standin(), locked(manifest(t, "warning: false", "warning: false\n\"pa\\x1b[31mint\": 1\n\"pa\\x1b[31mint\": 2"), wasm()), port.ErrManifest, "pa\\x1b[31mint"},
 		{"a key written twice", standin(), locked(manifest(t, "tool: standin", "tool: standin\ntool: other"), wasm()), port.ErrManifest, "is not one plain YAML document"},
 		{"a timestamp", standin(), locked(manifest(t, "warning: false", "warning: 2026-11-23"), wasm()), port.ErrManifest, "no JSON form"},
-		{"another contract", standin(), locked(manifest(t, "contract: 1", "contract: 2"), wasm()), port.ErrContract, "is of contract 2, and the engine's is 1"},
-		{"another contract with a key contract 1 lacks", standin(), locked(manifest(t, "contract: 1", "contract: 2\nlater: true"), wasm()), port.ErrContract, "contract 2"},
-		{"no contract", standin(), locked(manifest(t, "contract: 1\n", ""), wasm()), port.ErrManifest, "contract"},
+		{"a plugin of contract 1, which this gragas no longer reads", standin(), locked(manifest(t, "contract: 2", "contract: 1"), wasm()), port.ErrContract, "plugin.yaml of standin 1.0.0 is of contract 1, and this gragas reads contract 2"},
+		{"a later contract with a key contract 2 lacks", standin(), locked(manifest(t, "contract: 2", "contract: 3\nlater: true"), wasm()), port.ErrContract, "is of contract 3, and this gragas reads contract 2"},
+		{"no contract", standin(), locked(manifest(t, "contract: 2\n", ""), wasm()), port.ErrManifest, "contract"},
 		{"an unknown key", standin(), locked(manifest(t, "warning: false", "warning: false\nnetwork: true"), wasm()), port.ErrManifest, "network"},
 		{"another name", standin(), locked(manifest(t, "name: standin", "name: other"), wasm()), port.ErrManifest, "plugin.yaml names other 1.0.0, and the lock installs it as standin 1.0.0"},
 		{"another version", standin(), locked(manifest(t, "version: 1.0.0", "version: 1.0.1"), wasm()), port.ErrManifest, "names standin 1.0.1"},

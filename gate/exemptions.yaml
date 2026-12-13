@@ -139,3 +139,10 @@ exemptions:
     exit: Taskfile.yml
     owner: gate
     expires: "2027-01-31"
+  - id: plugin-contract-2-pins
+    rule: gates.command.1
+    path: cmd/gragas-dev/
+    reason: "this gragas reads plugin contract 2 and refuses the contract 1 plugins tools.yaml pins, and no plugin of contract 2 can be tagged before this gragas is on main, so while this row stands generated-presets and task gen's preset step open no pinned plugin, and self-check runs no gragas check at all, since check halts the whole run on a plugin it cannot open: the tier contract, exemptions, waivers, baselines, copies, names, tracked files, counts and wiring go unjudged by self-check, gate-registry still judges this file at full and landing, and each held member prints this row's id in place of its result and goes red once the row is past its expiry; retired by tools.yaml re-pinned to the plugins' contract 2 tags, in the change that removes this row"
+    exit: tools.yaml
+    owner: engine
+    expires: "2026-12-16"
