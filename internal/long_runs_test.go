@@ -340,7 +340,7 @@ func preparedReleasesFolderProblems(script string) []string {
 			out = append(out, "it does not hold "+strings.TrimSpace(need))
 		}
 	}
-	if i, j := strings.Index(script, releasesFolderExport), strings.Index(script, "task tools"); i >= 0 && j >= 0 && i > j {
+	if i, j := strings.Index(script, releasesFolderExport), strings.Index(script, `task$exe" tools`); i >= 0 && j >= 0 && i > j {
 		out = append(out, "it exports the releases folder after the tools task, which places the release there")
 	}
 	return append(out, ownerProblems(script)...)
@@ -378,7 +378,7 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 		{"the prepare script without the line", prepare, "gragas-releases", "releases", preparedReleasesFolderProblems},
 		{"the prepare script without the export", prepare, "export GRAGAS_DEV_RELEASES\n", "", preparedReleasesFolderProblems},
 		{"the prepare script without the write to GITHUB_ENV", prepare, "=$GRAGAS_DEV_RELEASES\"", "=$GRAGAS_DEV_RELEASES_\"", preparedReleasesFolderProblems},
-		{"the prepare script with the line after the tools task", prepare, "bin/task tools\n", "bin/task tools\n" + releasesFolderExport, func(s string) []string {
+		{"the prepare script with the line after the tools task", prepare, "task$exe\" tools\n", "task$exe\" tools\n" + releasesFolderExport, func(s string) []string {
 			// the real export moved below the task: drop the first copy, keep the planted one
 			return preparedReleasesFolderProblems(strings.Replace(s, releasesFolderExport, "", 1))
 		}},

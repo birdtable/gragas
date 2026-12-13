@@ -28,7 +28,12 @@ exe=$(go env GOEXE)
 if [ ! -x ".tools/bin/task$exe" ]; then
   CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
 fi
-./.tools/bin/task tools
+# The tools run from a copy of task outside the folder: tools-go replaces a task that fails the pins (the release one of tools.lock
+# does, as it is not the module's build), and a system that will not delete an exe while it runs could not replace this one under its own run.
+task_run=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gragas-task-run
+mkdir -p "$task_run"
+cp ".tools/bin/task$exe" "$task_run/task$exe"
+"$task_run/task$exe" tools
 go mod download
 
 # The tests that mount a disk of their own need a user namespace, which some Linux images restrict by default
