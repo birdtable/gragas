@@ -144,6 +144,42 @@ func TestHelpWithAllInAProjectNamesTheRulebooksCommandsToo(t *testing.T) {
 	}
 }
 
+// TestFlagsWithNoCommandAreTheRootsHelpToo: gragas --plain, with nobody to
+// ask, prints the root's help, so it is narrowed to the place as a bare gragas
+// is; a command after the flags is not the root's help.
+// Risk: help for flags alone that lists every command in a project.
+func TestFlagsWithNoCommandAreTheRootsHelpToo(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		asked bool
+	}{
+		{"no args", nil, true},
+		{"a flag alone", []string{"--plain"}, true},
+		{"a flag with a value alone", []string{"--config", "x.yaml"}, true},
+		{"help flag", []string{"--help"}, true},
+		{"the help command", []string{"help"}, true},
+		{"a command", []string{"status"}, false},
+		{"a flag then a command", []string{"--plain", "status"}, false},
+		{"a flag value is no command", []string{"--config", "x.yaml", "status"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if _, asked := rootHelpAsked(t.Context(), tc.args); asked != tc.asked {
+				t.Errorf("rootHelpAsked(%v) = %v, want %v", tc.args, asked, tc.asked)
+			}
+		})
+	}
+	p, out := process(t, world(t), "--plain")
+	p, sc := attach(t, p)
+	sc.out.Seed(".", map[string]string{".gragas/pin.yaml": "x"})
+	Execute(t.Context(), p)
+	if got := helpVerbs(out.String()); !hasVerb(got, "status") || hasVerb(got, "rule") {
+		t.Errorf("gragas --plain in a project lists %v, want the project's commands only", got)
+	}
+}
+
 // TestHelpAsJSONListsTheCommandsOfThePlace: under --json the root's commands
 // are those that run here, and every command with --all.
 func TestHelpAsJSONListsTheCommandsOfThePlace(t *testing.T) {

@@ -82,16 +82,12 @@ func rootHelpAsked(ctx context.Context, args []string) (all, asked bool) {
 	if probe.ParseFlags(args) != nil {
 		return false, false
 	}
-	help, err := probe.Flags().GetBool("help")
-	if err != nil {
-		return false, false
-	}
-	all, err = probe.Flags().GetBool("all")
+	all, err := probe.Flags().GetBool("all")
 	if err != nil {
 		return false, false
 	}
 	rest := probe.Flags().Args()
-	return all, (help && len(rest) == 0) || (len(rest) == 1 && rest[0] == "help")
+	return all, len(rest) == 0 || (len(rest) == 1 && rest[0] == "help")
 }
 
 // narrowRootHelp makes the tree's root draw the help of this place: its text
