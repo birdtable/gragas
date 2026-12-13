@@ -43,6 +43,9 @@ func Parse(g string) (Glob, error) {
 		return Glob{}, fmt.Errorf("the glob %q has a glob character beyond *, ? and **: %w", g, ErrGlob)
 	}
 	for part := range strings.SplitSeq(g, "/") {
+		if part == "" {
+			return Glob{}, fmt.Errorf("the glob %q has an empty part: %w", g, ErrGlob)
+		}
 		if strings.Contains(part, "**") && part != "**" {
 			return Glob{}, fmt.Errorf("the glob %q has ** with other characters in its part: %w", g, ErrGlob)
 		}
@@ -57,11 +60,41 @@ func Parse(g string) (Glob, error) {
 func (g Glob) String() string { return g.text }
 
 // Match says whether path, slash-separated and relative to the root the glob
-// is written for, matches g, case exact.
+// is written for, matches g, case exact. The root unit, the empty path, is
+// matched by a glob of ** alone and by no other; and a glob that ends in /**
+// holds the folder it opens as well as what is below it, so gen*/** holds gen.
 func (g Glob) Match(path string) bool {
 	if g.text == "" {
 		return false
 	}
-	ok, err := doublestar.Match(g.text, path)
-	return err == nil && ok
+	if path == "" {
+		return allDoubleStars(g.text)
+	}
+	if ok, err := doublestar.Match(g.text, path); err == nil && ok {
+		return true
+	}
+	if folder, ok := strings.CutSuffix(g.text, "/**"); ok {
+		return Glob{text: folder}.Match(path)
+	}
+	return false
+}
+
+// allDoubleStars is whether every part of the glob is **.
+func allDoubleStars(g string) bool {
+	for part := range strings.SplitSeq(g, "/") {
+		if part != "**" {
+			return false
+		}
+	}
+	return true
+}
+
+// Matches is Parse and Match in one call, for a caller that holds a glob as
+// text and asks of one path: it answers ErrGlob for a glob outside the grammar.
+func Matches(glob, path string) (bool, error) {
+	g, err := Parse(glob)
+	if err != nil {
+		return false, err
+	}
+	return g.Match(path), nil
 }

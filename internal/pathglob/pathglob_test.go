@@ -97,3 +97,44 @@ func TestAGlobOfManyStarsEndsAtOnce(t *testing.T) {
 		t.Errorf("rows = %v, want %v", got, want)
 	}
 }
+
+// TestTheRootAndAFolderMatchAsTheirGlobsSayThem holds the four forms on which
+// doublestar's own answer is not the grammar's: the root unit "" is matched by
+// a glob of ** alone and by no other, a trailing /** holds the folder it opens,
+// and a part is never empty.
+func TestTheRootAndAFolderMatchAsTheirGlobsSayThem(t *testing.T) {
+	t.Parallel()
+	for _, r := range []struct {
+		name, glob, path string
+		want             bool
+	}{
+		{"* is no root", "*", "", false},
+		{"? is no root", "?", "", false},
+		{"** is the root", "**", "", true},
+		{"**/** is the root", "**/**", "", true},
+		{"a name is no root", "gen", "", false},
+		{"a folder glob holds its folder", "gen*/**", "gen", true},
+		{"a folder glob holds the folder below", "gen*/**", "gen/x/y.go", true},
+		{"a folder glob keeps its name", "gen*/**", "other", false},
+		{"/** after ** holds the root", "**/gen/**", "gen", true},
+	} {
+		if got := match(t, r.glob, r.path); got != r.want {
+			t.Errorf("%s: %q matches %q = %v, want %v", r.name, r.glob, r.path, got, r.want)
+		}
+	}
+	for _, g := range []string{"a//b", "/a", "a/", "//"} {
+		if _, err := pathglob.Parse(g); !errors.Is(err, pathglob.ErrGlob) {
+			t.Errorf("Parse(%q) = %v, want it to match ErrGlob: a part is never empty", g, err)
+		}
+	}
+}
+
+func TestMatchesParsesAndMatchesInOneCall(t *testing.T) {
+	t.Parallel()
+	if ok, err := pathglob.Matches("*.journal", "a.journal"); err != nil || !ok {
+		t.Errorf("Matches(*.journal, a.journal) = %v, %v", ok, err)
+	}
+	if _, err := pathglob.Matches("[a]", "a"); !errors.Is(err, pathglob.ErrGlob) {
+		t.Errorf("Matches([a], a) err = %v, want ErrGlob", err)
+	}
+}
