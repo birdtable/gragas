@@ -477,3 +477,5 @@ changes:
     reason: "the release folder: release plans read the previous release from its folder and state the folder's fingerprint, the release command writes it, and the digest list writer goes; coreapi gains OwnerInputs, OwnerFile, OwnerFolder, ReleaseInput, WriteRelease and the folder's file names, ReleaseAsk gains Previous and Inputs and loses Named, ReleasePlan gains Inputs, Files and Fingerprint and loses Tag and Digest, BundleAsk gains Shipped, release.Derived gains Maps, contract gains ReadChangelog and EncodeHealth, model gains ReleaseRequest, and kit.Session gains Release; experimental"
   - step: "895005e850413d99c262de80cce0be0c4c6a89d66dfc1b63f23173e79d3c9c6b"
     reason: "release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental."
+  - step: "5cdf6efb641a6ffc979e14bac510f725d3c179f3f08aef41142958536fd0b0e6"
+    reason: "the versions folder source: model.TagInfo gains Folder, true for a release fetched from a folder that holds no git dir, which states no commit and no fingerprint; experimental"

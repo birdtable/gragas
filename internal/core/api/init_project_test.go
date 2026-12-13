@@ -297,3 +297,57 @@ func TestThePlanListsEachPluginWithItsDigest(t *testing.T) {
 		t.Errorf("the plan lists %q; want the two plugins and no other file", lines)
 	}
 }
+
+// folderInitWorld is projectInitWorld over a versions folder: the release is a
+// folder the source holds, whose Remote.TagInfo names no commit and no message,
+// so nothing states its fingerprint.
+func folderInitWorld(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectInit, string) {
+	t.Helper()
+	w, root, f := projectInitWorld(t, standIn(t))
+	tree, _ := parentRelease(standIn(t))
+	w.SeedFolderRelease(bookFrom, "v0.9.0", tree)
+	hash := porttest.TreeSum(tree)
+	f.ContentHash = ""
+	return w, root, f, hash
+}
+
+// TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes: a folder states
+// no fingerprint, so a yes with no content hash pins the one computed from the
+// copy, and the lock keeps no commit.
+// Planted failure: a folder pinned at no hash, or a commit invented for it.
+func TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes(t *testing.T) {
+	t.Parallel()
+	w, root, f, hash := folderInitWorld(t)
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word != model.Done {
+		t.Fatalf("outcome = %+v", out)
+	}
+	pin, _ := w.File(root, ".gragas/pin.yaml")
+	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.yaml", []byte(pin))
+	if err != nil || got.ContentHash != hash {
+		t.Errorf("the pin holds %q, %v; want the computed %q", got.ContentHash, err, hash)
+	}
+	lockText, _ := w.File(root, ".gragas/lock.yaml")
+	lock, err := project.ParseLock(".gragas/lock.yaml", []byte(lockText))
+	if err != nil {
+		t.Fatalf("the lock does not read: %v", err)
+	}
+	if lock.Release.Commit != "" {
+		t.Errorf("the lock of a folder names the commit %q; want none", lock.Release.Commit)
+	}
+}
+
+// TestProjectInitRefusesAVersionsFolderAtAnotherHash: a content hash that is
+// not the folder's computed fingerprint writes nothing.
+func TestProjectInitRefusesAVersionsFolderAtAnotherHash(t *testing.T) {
+	t.Parallel()
+	w, root, f, _ := folderInitWorld(t)
+	f.ContentHash = "t2:" + strings.Repeat("0", 64)
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word == model.Done {
+		t.Fatalf("outcome = %+v, want a refusal", out)
+	}
+	if got := filesOf(t, w, root); len(got) != 0 {
+		t.Errorf("a refused folder left %v", got)
+	}
+}

@@ -256,8 +256,13 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 // statedBy is the fingerprint the tag's message states, "" when none is
 // needed because the maintainer's hash holds the release instead. A tag that
 // states none, lightweight or with no fingerprint line, is refused unless
-// want gives a content hash.
+// want gives a content hash. A folder source states none and needs none.
 func statedBy(info model.TagInfo, want Want) (string, error) {
+	if info.Folder {
+		// a folder states no fingerprint: the one computed is shown for a yes,
+		// or held to the hash the maintainer gave
+		return "", nil
+	}
 	field := fieldOf(want)
 	if !info.Annotated {
 		if want.ContentHash != "" {

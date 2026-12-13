@@ -1,0 +1,88 @@
+package git_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-files/filestest"
+
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// versions makes a versions folder holding the release 1.2.3 with files.
+func versions(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(filepath.Join(dir, "1.2.3"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "1.2.3"), files)
+	return dir
+}
+
+func TestFolderSourceIsFetchedAndAnsweredFromTheCache(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	dir := versions(t, map[string]string{"bundle.json": "{}", "p/x.txt": "x"})
+	ctx := t.Context()
+
+	if _, err := g.Fetched(ctx, dir, "v1.2.3"); !errors.Is(err, port.ErrNotFetched) {
+		t.Fatalf("Fetched before a Fetch = %v; want port.ErrNotFetched", err)
+	}
+	root, err := g.Fetch(ctx, dir, "v1.2.3")
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(string(root), "p", "x.txt"))
+	if err != nil || string(got) != "x" {
+		t.Fatalf("the copy holds %q, %v; want x", got, err)
+	}
+	again, err := g.Fetched(ctx, dir, "v1.2.3")
+	if err != nil || again != root {
+		t.Fatalf("Fetched = %q, %v; want %q", again, err, root)
+	}
+	info, err := g.TagInfo(ctx, dir, "v1.2.3")
+	if err != nil || !info.Folder || info.Commit != "" || info.Message != "" {
+		t.Fatalf("TagInfo = %+v, %v; want a folder with no commit and no message", info, err)
+	}
+	sum, err := g.Sum(ctx, root)
+	if err != nil || !strings.HasPrefix(sum, "t2:") {
+		t.Fatalf("Sum = %q, %v; want a t2 fingerprint", sum, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1.2.3", "p", "x.txt"), []byte("y"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err = g.Fetch(ctx, dir, "v1.2.3")
+	if err != nil {
+		t.Fatalf("second Fetch: %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(string(root), "p", "x.txt")); string(got) != "y" {
+		t.Errorf("a refetch holds %q; want the changed byte y", got)
+	}
+	if again, err := g.Sum(ctx, root); err != nil || again == sum {
+		t.Errorf("Sum after the change = %q, %v; want another fingerprint than %q", again, err, sum)
+	}
+}
+
+func TestFolderSourceRefusesWhatIsNoVersionsFolder(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	one := versions(t, nil)
+	write(t, one, map[string]string{"bundle.json": "{}"})
+	cases := map[string]struct{ from, tag, want string }{
+		"a path that is itself one release": {one, "v1.2.3", "itself one release"},
+		"a version it holds no folder of":   {versions(t, map[string]string{"a": "a"}), "v9.9.9", "holds no folder 9.9.9"},
+		"a tag that is no version":          {versions(t, map[string]string{"a": "a"}), "latest", "major.minor.patch"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := g.Fetch(t.Context(), c.from, c.tag)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("Fetch = %v; want an error holding %q", err, c.want)
+			}
+		})
+	}
+}

@@ -488,6 +488,22 @@ func (w *World) SeedAnnotatedRelease(from, tag, name string, files map[string]st
 	return sum
 }
 
+// SeedFolderRelease makes the version of the versions folder from fetchable,
+// holding files, as a folder source is: its Remote.TagInfo names no commit
+// and no message, and says Folder. Nothing states its fingerprint.
+func (w *World) SeedFolderRelease(from, tag string, files map[string]string) {
+	w.SeedRelease(from, tag, files)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.tagInfos == nil {
+		w.tagInfos = map[string]map[string]model.TagInfo{}
+	}
+	if w.tagInfos[from] == nil {
+		w.tagInfos[from] = map[string]model.TagInfo{}
+	}
+	w.tagInfos[from][tag] = model.TagInfo{Folder: true}
+}
+
 // TagMessage is the message of a release's annotated tag: the first line
 // "release <name> <version>" and the line "fingerprint: <fingerprint>".
 func TagMessage(name, version, fingerprint string) string {

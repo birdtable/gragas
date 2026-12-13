@@ -67,6 +67,12 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err != nil {
 		return "", err
 	}
+	if folder, err := versionsFolder(from, src); err != nil || folder {
+		if err != nil {
+			return "", err
+		}
+		return g.fetchFolder(ctx, from, src, t)
+	}
 	fetch, vals, err := g.transport(ctx, src)
 	if err != nil {
 		return "", err
@@ -172,6 +178,9 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 	if err != nil {
 		return "", fmt.Errorf("the releases cache: %w", err)
 	}
+	if root, ok, err := g.cachedFolder(from, src, t); ok || err != nil {
+		return root, err
+	}
 	sum := digest.Sum([]byte(src.text))
 	name := hex.EncodeToString(sum[:16])
 	repo := filepath.Join(rels.text, name+".git")
@@ -228,6 +237,9 @@ func (g *Git) TagInfo(ctx context.Context, from, tag string) (model.TagInfo, err
 	}
 	if g.cfg.Releases == "" {
 		return model.TagInfo{}, errors.New("the adapter was made with no releases cache, so nothing was fetched into one")
+	}
+	if _, ok, err := g.cachedFolder(from, src, t); ok || err != nil {
+		return model.TagInfo{Folder: ok}, err
 	}
 	rels, err := parsePath(g.cfg.Releases)
 	if err != nil {
@@ -337,6 +349,9 @@ func (g *Git) Discard(_ context.Context, root model.Root) error {
 // in it the commit's full name, 40 or 64 of them.
 func placed(rel string) bool {
 	src, commit, ok := strings.Cut(filepath.ToSlash(rel), "/")
+	if ok && len(src) == 32 && lowerHex(src) && placedTree(commit) {
+		return true
+	}
 	return ok && len(src) == 32 && lowerHex(src) && (len(commit) == 40 || len(commit) == 64) && lowerHex(commit)
 }
 
