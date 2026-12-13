@@ -2,8 +2,8 @@
 # One leg of the install run, on the runner it runs on: gragas installed from a release archive,
 # never from a go build of the tree, from a new, empty home; the golangci-lint plugin added by path,
 # approved once by digest on the command line; and `gragas check` over a fresh project ending green.
-# install-run.yml's install job runs it on each of Linux, Windows and macOS, and release.yml runs it
-# as go-release's install-command on Linux and macOS, over the archives go-release's build made.
+# release.yml and install-run.yml run it as birdtable/ci go-release's install-command on Linux and
+# macOS, over the archives go-release's build made.
 #
 # Run from the root of the tree's checkout (it reads tools.yaml and plugins/), with bash.
 # Environment:
@@ -11,10 +11,11 @@
 #   TAG      the v* tag whose archive is installed; empty for the snapshot archives
 #   ARCHIVE  optional: <os>_<arch>.tar.gz, the system the caller expects this runner to be;
 #            a runner of another system is refused
+#   DIGEST_FILE optional: where the approved digest is written, one line, as go-release's
+#            install-digest reads it
 #   RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP, GITHUB_STEP_SUMMARY: the runner's
-# Out: the leg's record in the step summary, and $RUNNER_TEMP/digest/digest.txt, two lines: the
-# approved digest and the check's exit code, written once the archive is installed, however the
-# leg ends after it (install-run.yml's same-digest job reads both).
+# Out: the leg's record in the step summary, written once the archive is installed, however the leg
+# ends after it, and the approved digest in DIGEST_FILE, once the plugin is approved.
 set -euo pipefail
 
 fail() { echo "$1"; exit 1; }
@@ -115,8 +116,9 @@ record() {
     echo "| approved digest | \`${digest:-none}\` |"
     echo "| gragas check | ${word:-not run}, exit ${code:-none} |"
   } >> "$GITHUB_STEP_SUMMARY"
-  mkdir -p "$RUNNER_TEMP/digest"
-  printf '%s\n%s\n' "${digest:-none}" "${code:-none}" > "$RUNNER_TEMP/digest/digest.txt"
+  if [ -n "${DIGEST_FILE:-}" ] && [ -n "$digest" ]; then
+    printf '%s\n' "$digest" > "$DIGEST_FILE"
+  fi
 }
 trap record EXIT
 
