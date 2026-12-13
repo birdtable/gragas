@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f06af588c8625941c64bf03907e4d9f6e9e8def023b12b21f1a441036c0f56e4`
+Listing digest: `sha256:cde4a7df5cec254949176f85b050824ecae3baf91ccffbaba6e56e7a73ce624f`
 
-Listing sum: `84f311a97074a6f7ae9b701828ace26974144ae57d29db1bbf5cd7cbfbee1131`
+Listing sum: `15034ea3f0d3fbd8625404ee2c393905cc544ddde368dd36ef5d6c22281a44c3`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `84f311a97074a6f7ae9b701828ace26974144ae57d29db1bbf5cd7cbfbee1131`
 
 ## internal/model
 
-758 exported names.
+766 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -1953,6 +1953,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c` Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental.
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `bae50cc26db92f472d387325851bcf0bf0fd7c0ba7ab9511efad5166653df115` Store.Load takes the named SELECTs kept over the tables as port.Definition (a name and a query) beside the checks and before the files; port gains Definition. Experimental.
+- step `90103cfa805f54e0b3b894d6038c569c584002f8663f021b300094562c2c3392` the rule editor over the store: model gains StoredRule, NewStoredRule, EditStoredRule, RetireStoredRule, RuleWrite, RuleStorePlan and RuleRefused, and core/api gains PlanRuleNew, PlanRuleEdit, PlanRuleRetire and ApplyRuleStore. Experimental.
 - step `e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350` port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental.
 - step `42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f` Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental.
 - step `038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a` the merge of the Dependencies port and the Store port with its definitions: Ports holds both optional fields, Dependencies then Store, and the surface is the two earlier steps together. Experimental.
@@ -1961,3 +1962,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `641826eea725d93f3612e623999c92803498adaad26c624e9ae8eea19a8708f4` model gains ReleaseVersion, ParseReleaseVersion, Compare and String: the one reading and order of a release's version major.minor.patch, on Masterminds/semver's strict parse with no prerelease or build part, which core/release's bump and host/git's versions folder both use in place of a parser each. Experimental.
 - step `038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a` the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental.
 - step `fc7fdb365d96dce25d240d5a32b79e7d9b1425b73b2ddd46cc2d7250b895d3b6` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own. Experimental.
+- step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
+- step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.

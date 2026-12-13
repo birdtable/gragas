@@ -33,9 +33,9 @@ func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile
 
 // ValidateTables reads the rulebook's table files through the Tree and has
 // the Store check them (ValidateRulebook). A rulebook without the files holds
-// empty tables. A rulebook the store refuses is one finding that carries the
-// store's words; a file that cannot be read, a context that is over and a port
-// set with no Store are errors, so no run passes for want of a check.
+// empty tables. A rulebook the store refuses (port.ErrRulebookRefused) is one finding that carries
+// the store's words; a file that cannot be read, a context that is over, a
+// failure of the engine during the load are errors, so no run passes for want of a check.
 func ValidateTables(ctx context.Context, p port.Ports, root model.Root) ([]model.Finding, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("validate: %w", err)
@@ -52,6 +52,9 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root) ([]model
 		}
 	}
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
+		if !errors.Is(err, port.ErrRulebookRefused) {
+			return nil, err
+		}
 		return []model.Finding{{Entity: "rulebook tables", Msg: err.Error()}}, nil
 	}
 	return nil, nil

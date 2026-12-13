@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -49,8 +51,7 @@ func TestValidateHandsTheStoreTheTablesTheChecksAndTheViews(t *testing.T) {
 
 // TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal: the files
 // the root holds are loaded in name order, one that is absent is left out, a
-// port set without a Store checks nothing, and the store's refusal is one
-// finding that carries its words.
+// store's refusal is one finding that carries its words.
 // Risk: validate never reaches the store, so a rulebook it refuses passes, or
 // a rulebook with no table files is refused for lacking them.
 func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.T) {
@@ -81,4 +82,28 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 	if got, err := coreapi.ValidateTables(gone, w.Ports(), root); err == nil || got != nil {
 		t.Errorf("a context that is over: findings %v, err %v; want an error", got, err)
 	}
+	// a context that ends while the store loads is the same error, and not a
+	// finding about the rulebook
+	if got, err := coreapi.ValidateTables(&endsAfterOneLook{Context: context.Background()}, w.Ports(), root); !errors.Is(err, context.Canceled) || got != nil {
+		t.Errorf("a context that ends during Load: findings %v, err %v; want an error matching context.Canceled", got, err)
+	}
+	// the engine's own failure during the load is an error too, not a finding
+	w.SeedStore(porttesting.StoreSeed{Fails: errors.New("the store could not start")})
+	if got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root); err == nil || got != nil || errors.Is(err, port.ErrRulebookRefused) {
+		t.Errorf("an engine failure: findings %v, err %v; want an error that is not a refusal", got, err)
+	}
+}
+
+// endsAfterOneLook is a context that is live the first time it is asked and
+// over every time after.
+type endsAfterOneLook struct {
+	context.Context
+	asked atomic.Bool
+}
+
+func (c *endsAfterOneLook) Err() error {
+	if c.asked.Swap(true) {
+		return context.Canceled
+	}
+	return nil
 }
