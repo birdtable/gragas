@@ -16,7 +16,7 @@ const (
 	installLegScript    = ".github/scripts/install-leg.sh"
 	installRunFile      = ".github/workflows/install-run.yml"
 	// goRelease is birdtable/ci's release workflow at the commit release.yml pins.
-	goRelease = "birdtable/ci/.github/workflows/go-release.yml@990c6b0b2907c90817bb96ee4dffab2722e3abfd"
+	goRelease = "birdtable/ci/.github/workflows/go-release.yml@d44901878b3d3643595e4b240807569ea85f2960"
 )
 
 // releaseWorkflow is the parts of .github/workflows/release.yml the test reads.
@@ -142,7 +142,7 @@ func releaseBuildProblems(script string, cross []string) []string {
 	_, build, _ := strings.Cut(script, "\n  build)\n")
 	build, _, _ = strings.Cut(build, "\n    ;;\n")
 	build += "\n" // the cut takes the newline that ends the case's last line
-	if !strings.Contains(build, "GOPROXY=off GORELEASER_CURRENT_TAG=\"$TAG\" ./.tools/bin/goreleaser release --clean --skip=publish\n") || strings.Contains(build, "--snapshot") {
+	if !strings.Contains(build, "GOPROXY=off GORELEASER_CURRENT_TAG=\"$TAG\" ./.tools/bin/goreleaser release --clean --skip=publish\n") || strings.Count(build, "--snapshot") != 1 || !strings.Contains(build, "if [ -n \"${DRY_RUN:-}\" ]; then\n      GOPROXY=off ./.tools/bin/goreleaser release --snapshot --clean --skip=publish\n    else\n      GOPROXY=off GORELEASER_CURRENT_TAG") {
 		out = append(out, "release-build.sh's goreleaser is not the tag's build with publishing skipped and the module proxy off")
 	}
 	if !strings.Contains(build, `if [ "${GITHUB_JOB:-}" = rebuild ]; then`+"\n      GOCACHE=\"$RUNNER_TEMP/cache-rebuild\"\n") {
@@ -217,7 +217,7 @@ func installCallProblems(text string) []string {
 func installLegProblems(leg string) []string {
 	var out []string
 	for _, want := range []string{
-		"  version=${TAG#v}\n", `archive="gragas_${version}_${os}_${arch}.tar.gz"`, "version=0.0.0-snapshot\n",
+		"  version=${TAG#v}\n", `archive="gragas_${version}_${os}_${arch}.tar.gz"`, "version=${VERSION:-0.0.0-snapshot}",
 		`if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`,
 		`if [ "$got" != "$want" ]; then`, `printf '%s\n' "$digest" > "$DIGEST_FILE"`,
 	} {
@@ -294,7 +294,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	}{
 		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: write\n\njobs:"), "token is not contents: read alone"},
 		"a job of steps beside the call": {release + stepsJob, "not release alone"},
-		"go-release unpinned":            {plant(release, "go-release.yml@990c6b0b2907c90817bb96ee4dffab2722e3abfd", "go-release.yml@main"), "does not call birdtable/ci"},
+		"go-release unpinned":            {plant(release, "go-release.yml@d44901878b3d3643595e4b240807569ea85f2960", "go-release.yml@main"), "does not call birdtable/ci"},
 		"the call behind an if":          {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
 		"no install on macOS":            {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
