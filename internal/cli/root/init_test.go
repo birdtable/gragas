@@ -219,8 +219,9 @@ func TestInitWithoutAGitInTheSettingsIsNotReady(t *testing.T) {
 
 // TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave: a person at a terminal
 // is asked each answer the flags did not give, each question names its flag,
-// and the kinds the files show are offered, an empty answer keeping them.
-// Planted failure: askProject asking what a flag already gave.
+// and the kinds question offers nothing ticked (a pre-tick comes with the
+// contexts' tags, g16.8a). Planted failure: askProject asking what a flag
+// already gave.
 func TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave(t *testing.T) {
 	t.Parallel()
 	j := initProcess(t, map[string]string{"go.mod": "module x\n", "migrations/1.sql": "x"}, "--kind", "project", "--rulebook", "demo")
@@ -235,8 +236,8 @@ func TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave(t *testing.T) {
 	if strings.Contains(asked, "--rulebook") {
 		t.Errorf("the rulebook was given by a flag and asked again:\n%s", asked)
 	}
-	if !strings.Contains(asked, "the files show go, database") {
-		t.Errorf("the kinds the files show are not offered:\n%s", asked)
+	if strings.Contains(asked, "the files show") {
+		t.Errorf("a kind was offered ticked, though no rulebook row has read the files yet:\n%s", asked)
 	}
 }
 

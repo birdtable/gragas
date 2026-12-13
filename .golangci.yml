@@ -1095,6 +1095,7 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1119,6 +1120,7 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1143,6 +1145,7 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1167,6 +1170,7 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1191,6 +1195,7 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1215,6 +1220,7 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1239,6 +1245,7 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$

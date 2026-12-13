@@ -231,6 +231,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/port
       - internal/rendered
     std:

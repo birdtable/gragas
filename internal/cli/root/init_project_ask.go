@@ -4,22 +4,19 @@ package root
 // the files cannot tell. What is given by a flag is never asked again, and
 // off a terminal nothing is asked, so the form's own check refuses the missing
 // answer by the flag that gives it. Each question names its flag
-// (cli.environment.14), and the kinds the files show are offered ticked.
+// (cli.environment.14).
 
 import (
 	"context"
 	"strings"
 
 	"github.com/spf13/cobra"
-
-	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/model"
 )
 
 // askProject fills in, by asking, the answers of form that no flag gave. It
 // asks nothing when nobody can answer. A question that is not answered is
 // left empty, and the form's check names its flag.
-func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model.Root, f *initFlags, read readChoices) (versionAsked bool) {
+func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFlags, read readChoices) (versionAsked bool) {
 	if !s.canAsk() {
 		return false
 	}
@@ -40,29 +37,23 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model
 		}
 	}
 	ask(&f.contentHash, "--content-hash", "The hash the release's tree must have, t2: and 64 hex digits; leave it empty when the tag's message states it, or to be shown the one a versions folder computes")
-	found, err := coreapi.DetectKinds(s.p.World, root)
-	if err != nil {
-		found = nil
-	}
 	if len(f.parts) == 0 {
-		f.parts = s.askParts(ctx, cmd, *f, found, read)
+		f.parts = s.askParts(ctx, cmd, *f, read)
 	}
 	if len(f.kinds) == 0 {
-		f.kinds = s.askKinds(ctx, cmd, found)
+		f.kinds = s.askKinds(ctx, cmd)
 	}
 	return versionAsked
 }
 
-// askKinds asks for the kinds of the project's files, offering the kinds its
-// files show: an empty answer keeps them.
-func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, found []string) []string {
-	question := "The kinds of your files, comma separated"
-	if len(found) > 0 {
-		question += "; the files show " + strings.Join(found, ", ") + ", and an empty answer keeps them"
-	}
-	got, ok := s.askFor(ctx, cmd, question, "--kinds")
+// askKinds asks for the kinds of the project's files, offering none ticked: the
+// kinds a project's files show are the tags the rulebook's tag matchers give,
+// and they are read once the project's contexts hold tags (g16.8a), where a
+// pre-tick of this question attaches.
+func (s *session) askKinds(ctx context.Context, cmd *cobra.Command) []string {
+	got, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")
 	if !ok {
-		return found
+		return nil
 	}
 	return splitList(got)
 }
