@@ -1232,7 +1232,6 @@ tasks:
       - task: vuln-system
         for: {matrix: {PLATFORM: {ref: .CROSS}}}
         vars: {PLATFORM: "{{.ITEM.PLATFORM}}"}
-      - task: vuln-store
 
   vuln-system:
     internal: true
@@ -1260,8 +1259,6 @@ tasks:
       - task: licences-system
         for: {matrix: {PLATFORM: {ref: .CROSS}}}
         vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      - task: licences-store
-        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
   # The store module's licences (store/, G15), as vuln-store runs it: the host's own system with CGO_ENABLED=1, on the two systems that
   # build it. Its own module is passed over, since it carries no LICENSE of its own (the repository's LICENSE at the root is its licence
@@ -1286,7 +1283,7 @@ tasks:
           export GOROOT CGO_ENABLED=1
           cd store || { echo "licences: the store module cannot be entered" >&2; exit 1; }
           go mod download || { echo "licences: the store module's dependencies cannot be fetched" >&2; exit 1; }
-          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./... --ignore "$ignore" 2>/dev/null)" || { echo "licences: store report is red" >&2; exit 1; }
+          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./... --ignore "$ignore")" || { echo "licences: store report is red" >&2; exit 1; }
           case "$listed" in
             *github.com/duckdb/duckdb-go/v2,*) ;;
             *) echo "licences: store report lists no known dependency (github.com/duckdb/duckdb-go/v2): it read nothing" >&2; exit 1 ;;
@@ -1770,6 +1767,10 @@ tasks:
     env:
       CGO_ENABLED: "1"
     cmds:
+      - task: vuln-store
+        timeout: 6m
+      - task: licences-store
+        timeout: 6m
       - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} ./...
         timeout: 30m
       - cmd: sh ../gate/ci-store.sh
