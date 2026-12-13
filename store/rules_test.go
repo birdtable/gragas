@@ -144,3 +144,27 @@ func TestDeletingAConcernsLastRuleLeavesNoFileAndNoRuleComesBack(t *testing.T) {
 		t.Errorf("after the delete, the load gave %v, want %v", got, want)
 	}
 }
+
+// A rule file spelled in another case is the file just written where the disk
+// folds case, and it is not removed as stale.
+// Risk: Go/A.jsonl is overwritten by the write of go/a.jsonl, then removed, and
+// the concern's rules are gone with a nil error.
+func TestARuleFileSpelledInAnotherCaseIsNotRemovedAsStale(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	probe := t.TempDir()
+	put(t, probe, "x", "")
+	if _, err := os.Stat(filepath.Join(probe, "X")); err != nil {
+		t.Skip("the disk tells case apart; the case this guards cannot arise")
+	}
+	rules := t.TempDir()
+	put(t, rules, "Go/A.jsonl", lineA)
+	s := loadRulebook(ctx, t, rules)
+	if err := s.WriteRules(ctx, rules); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"go.a.1|go|a", "go.a.1>s1", "go.a.1>s2", "go.a.1>s2:generated code"}
+	if got := state(ctx, t, loadRulebook(ctx, t, rules)); !slices.Equal(got, want) {
+		t.Errorf("after the write, the load gave %v, want %v", got, want)
+	}
+}

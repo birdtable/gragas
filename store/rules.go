@@ -196,8 +196,18 @@ func (s *Store) WriteRules(ctx context.Context, dir string) (err error) {
 
 // removeStale removes each rule file of the root that no rule is written to:
 // a concern whose last rule is gone would otherwise bring its rules back at
-// the next load.
+// the next load. A file is judged by what it is, not by how its name is
+// spelled: on a disk that folds case, Go/A.jsonl and go/a.jsonl are one file,
+// and it was just written.
 func removeStale(root *os.Root, files map[string][]byte) error {
+	var written []os.FileInfo
+	for name := range files {
+		fi, err := root.Stat(name)
+		if err != nil {
+			return fmt.Errorf("store: write rules: %w", err)
+		}
+		written = append(written, fi)
+	}
 	folders, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return fmt.Errorf("store: write rules: %w", err)
@@ -213,6 +223,13 @@ func removeStale(root *os.Root, files map[string][]byte) error {
 		for _, e := range entries {
 			name := path.Join(f.Name(), e.Name())
 			if _, kept := files[name]; kept || e.IsDir() || !strings.HasSuffix(name, ".jsonl") {
+				continue
+			}
+			fi, err := root.Stat(name)
+			if err != nil {
+				return fmt.Errorf("store: write rules: %w", err)
+			}
+			if slices.ContainsFunc(written, func(w os.FileInfo) bool { return os.SameFile(w, fi) }) {
 				continue
 			}
 			if err := root.Remove(name); err != nil {
