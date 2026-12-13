@@ -625,7 +625,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
 | 3 | preset | B | plan | done; findings; declined; refused; not ready |
 | 4 | prove | R | report (the proof grid) | done; findings; declined; not ready; busy |
-| 5 | release | R | plan (the folder, written outside the rulebook, and its fingerprint) | done; declined; refused; not ready; busy |
+| 5 | release (tag) | R | plan (the folder, written outside the rulebook, and its fingerprint; release tag, one commit of the folder and the annotated tag v<version> on it in the rulebook's repository) | done; declined; refused; not ready; busy |
 | 5 | withdraw | R | plan | done; declined; refused; not ready |
 | 8 (or 1) | init | A: a project form, or in "neither" the question project or rulebook | plan | done; declined; refused; not ready |
 | 8 | status | P | listing | done; not ready |

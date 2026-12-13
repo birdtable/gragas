@@ -254,4 +254,9 @@ type Presets interface {
 	// release's folder and the owner's inputs, and prints its fingerprint:
 	// the dry run is the plan, --apply writes <out>/<version>/.
 	Release(ctx context.Context, cmd Cmd, req model.ReleaseRequest) int
+	// ReleaseTag stores the release folder in the rulebook's repository as
+	// one commit and the annotated tag v<version>, whose message states the
+	// release and the fingerprint recomputed from the folder: the dry run
+	// says the tag and ends on the apply line, --apply makes it.
+	ReleaseTag(ctx context.Context, cmd Cmd, folder string) int
 }

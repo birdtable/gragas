@@ -2,6 +2,7 @@ package contracttest
 
 import (
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -35,6 +36,10 @@ type RemoteSetup struct {
 	// Offline makes From unreachable, as a host that is down is, for every
 	// later call; what the releases cache holds stays.
 	Offline func()
+	// Folder makes a folder outside Root's work tree holding files, by
+	// slash path, and answers its absolute path: a release folder TagFolder
+	// stores. Root's repository has an identity to commit as.
+	Folder func(files map[string]string) string
 }
 
 // TipList is the path of the file the suite reads at From's tip.
@@ -44,7 +49,7 @@ const TipList = "withdrawn.yaml"
 type RemoteMaker func(t *testing.T) RemoteSetup
 
 // TheTagMessage is the message of the annotated tag v1 of the suite's source.
-const TheTagMessage = "release rules 1.0.0\n\nfingerprint: t2:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+const TheTagMessage = "release rules 1.0.0\n\nfingerprint: t2:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" + "\n"
 
 // TheRelease is the files of the tag v1 of the suite's source.
 func TheRelease() map[string]string {
@@ -70,7 +75,7 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Run("a tip file at another path, a tag's or no file's, is refused", func(t *testing.T) { remoteTipRefuses(t, build(t)) })
 	t.Run("a commit of a change answers its name, and the same again is an error", func(t *testing.T) { remoteCommit(t, build(t)) })
 	t.Run("a commit with no path or no message is an error", func(t *testing.T) { remoteCommitRefuses(t, build(t)) })
-	t.Run("a tag is made once, and one with no message is an error", func(t *testing.T) { remoteTag(t, build(t)) })
+	t.Run("a folder is tagged once, again is fs.ErrExist, and one with no message is an error", func(t *testing.T) { remoteTagFolder(t, build(t)) })
 }
 
 func remoteFetch(t *testing.T, s RemoteSetup) {
@@ -265,20 +270,22 @@ func remoteCommitRefuses(t *testing.T, s RemoteSetup) {
 	}
 }
 
-func remoteTag(t *testing.T, s RemoteSetup) {
+func remoteTagFolder(t *testing.T, s RemoteSetup) {
 	t.Helper()
-	s.Write("rules.yaml", "two\n")
-	commit, err := s.R.Commit(t.Context(), s.Root, []string{"rules.yaml"}, "two")
+	folder := s.Folder(map[string]string{"bundle.json": "{}\n", "rules/a.yaml": "a\n"})
+	if made, err := s.R.TagFolder(t.Context(), s.Root, folder, "v2", ""); err == nil {
+		t.Errorf("TagFolder with no message made %+v", made)
+	}
+	made, err := s.R.TagFolder(t.Context(), s.Root, folder, "v2", "release v2")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("TagFolder(v2): %v", err)
 	}
-	if err := s.R.Tag(t.Context(), s.Root, "v2", commit, ""); err == nil {
-		t.Error("Tag with no message made a tag")
+	if made.Tag != "v2" || made.Object == "" || made.Commit == "" || made.Tree == "" ||
+		made.Object == made.Commit || made.Commit == made.Tree {
+		t.Errorf("TagFolder(v2) = %+v; want the tag v2 and three distinct objects", made)
 	}
-	if err := s.R.Tag(t.Context(), s.Root, "v2", commit, "release v2"); err != nil {
-		t.Fatalf("Tag(v2): %v", err)
-	}
-	if err := s.R.Tag(t.Context(), s.Root, "v2", commit, "release v2"); err == nil {
-		t.Error("Tag(v2) again made a tag that exists")
+	again, err := s.R.TagFolder(t.Context(), s.Root, folder, "v2", "release v2 again")
+	if !errors.Is(err, fs.ErrExist) {
+		t.Errorf("TagFolder(v2) again = %+v, %v; want an error matching fs.ErrExist", again, err)
 	}
 }
