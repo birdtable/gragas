@@ -205,7 +205,7 @@ func jsonFields(t reflect.Type) []string {
 // exits and JSON kind: `cache list` is a line of the file beside `cache`.
 func treeCommands(c *cobra.Command, row kit.Command) []coreapi.TreeCommand {
 	out := []coreapi.TreeCommand{{
-		Path: c.CommandPath(), State: string(row.State), Positionals: positionals(c), Flags: flagsOf(c.NonInheritedFlags()),
+		Path: c.CommandPath(), State: string(row.State), Context: row.Context.Word(), Positionals: positionals(c), Flags: flagsOf(c.NonInheritedFlags()),
 		Exits: exitsOf(row), JSONKind: row.JSONKind,
 	}}
 	for _, sub := range c.Commands() {

@@ -18,27 +18,9 @@ const writes = "writes"
 
 func (s *session) newRoot(ctx context.Context) *cobra.Command {
 	root := &cobra.Command{
-		Use:   "gragas",
-		Short: "The rulebook, as presets you import",
-		Long: `Gragás is a rulebook plus presets: shared configs that
-projects import into their own tool configs. This
-program checks the rulebook and writes the files made
-from it.
-
-` + helpCommands(commands()) + `
-
-Environment:
-  ` + config.NamesFileVar + `  a private file of names public
-                     text must not hold, one regular
-                     expression a line; unset skips it
-  ` + stateVarHelp() + `where --apply keeps its lock
-                     and run record (gragas/ in it),
-                     else the user's state folder
-  CI                 set: no colour, banner or question
-  NO_COLOR, TERM, COLUMNS, ACCESSIBLE  as everywhere
-
-Exit codes: 0 done, 1 refused or failed, 2 usage,
-3 busy, 4 not ready.`,
+		Use:           "gragas",
+		Short:         "The rulebook, as presets you import",
+		Long:          rootLong(PlaceNeither, false),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -65,6 +47,7 @@ Exit codes: 0 done, 1 refused or failed, 2 usage,
 	pf := root.PersistentFlags()
 	pf.Bool("json", false, "Answer in one JSON document")
 	pf.Bool("plain", false, "Print plainly: nothing moves")
+	pf.Bool("all", false, "Help lists every command, not only those that run here")
 	pf.Bool("no-color", false, "No colour (NO_COLOR)")
 	pf.Bool("accessible", false, "Plain questions (ACCESSIBLE)")
 	pf.String(strings.TrimPrefix(config.ConfigFlag, "--"), "", "The settings file ("+config.ConfigVar+")")
@@ -82,6 +65,37 @@ Exit codes: 0 done, 1 refused or failed, 2 usage,
 		root.AddCommand(c)
 	}
 	return root
+}
+
+// rootLong is the root's help text with the commands that run in place p
+// (all of them with all set).
+func rootLong(p Place, all bool) string {
+	return `Gragás is a rulebook plus presets: shared configs that
+projects import into their own tool configs. This
+program checks the rulebook and writes the files made
+from it.
+
+` + helpCommands(commands(), p, all) + `
+
+Environment:
+  ` + config.NamesFileVar + `  a private file of names public
+                     text must not hold, one regular
+                     expression a line; unset skips it
+  ` + stateVarHelp() + `where --apply keeps its lock
+                     and run record (gragas/ in it),
+                     else the user's state folder
+  CI                 set: no colour, banner or question
+  NO_COLOR, TERM, COLUMNS, ACCESSIBLE  as everywhere
+
+Exit codes: 0 done, 1 refused or failed, 2 usage,
+3 busy, 4 not ready.`
+}
+
+// place is what the working folder is: the commands help and the menu offer
+// follow it. The Tree port is required, so it is read as given; a folder it
+// cannot open is neither (placeOf).
+func (s *session) place() Place {
+	return placeOf(s.p.World.Tree)
 }
 
 // stopHeard is the line a run says on standard error when a signal has
@@ -144,7 +158,7 @@ func mayWrite(c *cobra.Command) bool {
 // returns the argv picked. It collects and never applies: the command it
 // returns runs with its own form.
 func (s *session) menu() ([]string, bool) {
-	picked, ok := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), placeOf(s.p.World.Tree)), menuHint)
+	picked, ok := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), s.place()), menuHint)
 	if !ok || picked == "" {
 		return nil, false
 	}
