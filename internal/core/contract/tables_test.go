@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestThePublishedTablesAreHeldByTheirGoldens: the statements of every table in
@@ -192,7 +193,7 @@ func unique(tables []ddl.Table, table string, columns ...string) bool {
 }
 
 // checkNamed is the query of the check called name, "" when none is.
-func checkNamed(checks []TableCheck, name string) string {
+func checkNamed(checks []port.TableCheck, name string) string {
 	for _, c := range checks {
 		if c.Name == name {
 			return c.Query
