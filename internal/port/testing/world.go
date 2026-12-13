@@ -89,6 +89,9 @@ type World struct {
 	plugins Standin
 	// fileJournals is each root's file journal.
 	fileJournals map[model.Root]*fileJournal
+	// dependencies is the rows Dependencies.Read answers for each root.
+	dependencies map[depKey][]model.Dependency
+	depErrs      map[depKey]error
 
 	// Writes is every Replace, Append and Remove the Writer or a run of the
 	// FileJournal took, in order.
@@ -129,6 +132,7 @@ func (w *World) Ports() port.Ports {
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
 		Plugins: &w.plugins, FileJournal: fileJournalPort{w},
+		Dependencies: dependenciesPort{w},
 	}
 }
 

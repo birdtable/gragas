@@ -291,12 +291,6 @@ func goOver(ctx context.Context, environ []string, dir string, args ...string) (
 	return output(ctx, environ, dir, goEnv(), "go", args...)
 }
 
-// goFor runs go with args over the tree in dir as goOver does, for the
-// platform h.
-func goFor(ctx context.Context, environ []string, h host, dir string, args ...string) ([]byte, error) {
-	return output(ctx, environ, dir, append(goEnv(), "GOOS="+h.goos, "GOARCH="+h.goarch), "go", args...)
-}
-
 // closureHosts are the platforms the shipped binary's modules are read for:
 // gate.ShippedPlatforms, every system the binary is built for. The list joins
 // what each platform reads, so it is the same whichever host writes or checks
@@ -322,7 +316,7 @@ func hostsOf(name string, platforms []string) ([]host, error) {
 }
 
 // goLinkedModules is the external modules the shipped binary links, as go
-// list reads them for each platform of closureHosts with cgo off, joined, with
+// list reads them for each platform of closureHosts with cgo on, joined, with
 // the host's toolchain. A platform that cannot be read fails the whole read.
 func goLinkedModules(ctx context.Context, environ []string, dir string) ([]string, error) {
 	hosts, err := closureHosts()
@@ -331,7 +325,9 @@ func goLinkedModules(ctx context.Context, environ []string, dir string) ([]strin
 	}
 	var mods []string
 	for _, h := range hosts {
-		out, err := goFor(ctx, environ, h, dir, "list", "-deps", "-f", "{{if and (not .Standard) .Module (not .Module.Main)}}{{.Module.Path}}{{end}}", "./cmd/gragas")
+		// cgo on, as the release builds the binary: a module the program reaches only through cgo
+		// (DuckDB's) is linked, and with cgo off its package has no Go file to list.
+		out, err := output(ctx, environ, dir, append(goEnv(), "GOOS="+h.goos, "GOARCH="+h.goarch, "CGO_ENABLED=1"), "go", "list", "-deps", "-f", "{{if and (not .Standard) .Module (not .Module.Main)}}{{.Module.Path}}{{end}}", "./cmd/gragas")
 		if err != nil {
 			return nil, fmt.Errorf("the linked modules for %s: %w", h.platform(), err)
 		}

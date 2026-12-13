@@ -17,7 +17,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 // small is a table of four layers: a pure core, an adapter, a stand-in and
 // a test-only package.
 const small = `module: example.com/m
-renders: {doc: docs/layers.md, lint: .golangci.yml, lint-base: presets/golangci-lint/.golangci.yml, lint-project: lint/project.yml, eslint: docs/boundaries.json}
+renders: {doc: docs/layers.md, lint: .golangci.yml, lint-base: presets/golangci-lint/golangci.yml, lint-project: lint/project.yml, eslint: docs/boundaries.json}
 about: A small program.
 layers:
   - {layer: core, kind: pure, packages: [internal/core/a, internal/core/b], holds: domains, template: core, may: [internal/port], std: [fmt], why: "core: no"}

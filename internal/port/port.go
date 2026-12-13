@@ -2,7 +2,7 @@
 // it (arch.ports.1, arch.ports.10): every effect a run asks for, a file read
 // or replaced, a line journalled, a tag read, a tool run, the time, a
 // question asked, is a method of an interface here, and one package under
-// internal/host fills it. There are eighteen ports: the sixteen declared in
+// internal/host fills it. There are nineteen ports: the sixteen declared in
 // this file, which include Owned, FileNames, Trust, Steps and Bundles (Tool
 // went, its finds and runs being Steps'), Plugins, declared in plugin.go, and
 // FileJournal, declared in filejournal.go. Each is one
@@ -857,6 +857,10 @@ type Ports struct {
 	// that end whole, declared in filejournal.go. No command writes through it
 	// yet.
 	FileJournal FileJournal `port:"required"`
+	// Dependencies is the nineteenth port: the dependencies a root's
+	// manifests name, declared in dependencies.go. A platform that has no
+	// adapter for it fills it with one that answers ErrUnavailable.
+	Dependencies Dependencies `port:"optional"`
 }
 
 // Bundles is the installed bundles of one root as they lie on disk: the lock's
