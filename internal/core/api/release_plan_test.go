@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"maps"
 	"os"
 	"strings"
 	"testing"
@@ -115,8 +116,6 @@ func unblocked(t *testing.T, change map[string]string) map[string]string {
 	}
 	out := noMaps()
 	out[layout] = strings.Replace(text, "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
-	for k, v := range change {
-		out[k] = v
-	}
+	maps.Copy(out, change)
 	return out
 }

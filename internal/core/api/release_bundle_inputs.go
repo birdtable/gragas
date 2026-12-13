@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -48,19 +49,32 @@ func bundlePresets(ctx context.Context, p port.Ports, root model.Root, book mode
 
 // trialShipped is the releases that shipped each rule on trial, by its id,
 // in release order and without a "v": the versions the last release's bundle
-// lists for it (ask.Shipped), then this release when the rule is on trial in
-// it. A rule not on trial now is not listed: its trial is over.
-func trialShipped(ask BundleAsk, book model.Book) map[model.RuleID][]string {
+// lists for it (ask.Shipped), then this release when the history in the tree
+// at hist holds an entry that left the rule on trial (lifecycle.TrialShipped).
+// The history is read from the tree, never from git. A rule not on trial now
+// is not listed: its trial is over; nor is one shipped on trial by none.
+func trialShipped(p port.Ports, ask BundleAsk, book model.Book, hist string) (map[model.RuleID][]string, error) {
+	data, err := readOr(p.Tree, ask.Root, hist)
+	if err != nil {
+		return nil, err
+	}
+	now := lifecycle.ReadFile(data)
+	this := lifecycle.Release{Name: ask.Release.Version}
+	for _, e := range now.Entries {
+		this.Entries = append(this.Entries, e.Digest)
+	}
 	out := map[model.RuleID][]string{}
 	for _, r := range book.Rules {
 		if r.Status != model.Trial {
 			continue
 		}
 		names := slices.Clone(ask.Shipped[r.ID])
-		if !slices.Contains(names, ask.Release.Version) {
-			names = append(names, ask.Release.Version)
+		if len(lifecycle.TrialShipped(now, r, []lifecycle.Release{this})) > 0 && !slices.Contains(names, this.Name) {
+			names = append(names, this.Name)
 		}
-		out[r.ID] = names
+		if len(names) > 0 {
+			out[r.ID] = names
+		}
 	}
-	return out
+	return out, nil
 }

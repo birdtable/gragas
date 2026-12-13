@@ -281,29 +281,47 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 	}
 }
 
-// TestARuleOnTrialListsTheReleasesThatShippedItSo: go.errors.3 went on trial
-// at entry 11 of the base fixture's history. Of the release tags, v1.0.0's
-// history ends at entry 9, so it did not ship the rule on trial, and v1.1.0's
-// holds entry 11, so it did; this release, 1.2.0, ships it so too, once
-// though a tag of its version is there; a tag not of the release form is
-// not read. base.errors.2 is not on trial and lists none. Control: with no
-// tag, only this release.
+// shippedAssembled is the base fixture's bundle with shipped as the versions
+// the previous release's bundle lists for each rule shipped on trial.
+func shippedAssembled(t *testing.T, shipped map[model.RuleID][]string) model.Bundle {
+	t.Helper()
+	golden := fixtureBundleDoc(t)
+	p, root := fixtureWorldIn(t, "repo", nil, porttest.Repo{})
+	b, err := coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
+		Root:      root,
+		Engine:    string(golden.Versions.Engine),
+		Release:   model.BundleRelease{Version: string(golden.Release.Version), Date: string(golden.Release.Date), Note: string(golden.Release.ReleaseNote)},
+		Released:  true,
+		Contracts: p.Schema,
+		Derive:    true,
+		Toward:    fixtureToward(golden),
+		Shipped:   shipped,
+	})
+	if err != nil {
+		t.Fatalf("AssembleBundle of the base fixture: %v", err)
+	}
+	return b
+}
+
+// TestARuleOnTrialListsTheReleasesThatShippedItSo: go.errors.3 is on trial
+// in the base fixture's history, and the previous release's bundle lists it
+// shipped on trial in 1.1.0; this release, 1.2.0, lists 1.1.0 then itself,
+// and itself once though the previous list names it. base.errors.2, whose
+// history holds no entry that left it on trial, lists none. No git is read:
+// the earlier releases are the previous bundle's. Control: with no previous
+// list, only this release.
 func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
 	t.Parallel()
-	lines := strings.SplitAfter(filesBelow(t, fixtureBase)["history.jsonl"], "\n")
-	upTo := func(n int) map[string]string { return map[string]string{"history.jsonl": strings.Join(lines[:n], "")} }
-	repo := porttest.Repo{Tags: map[string]porttest.Rev{
-		"v1.0.0":  {Commit: "c100", Files: upTo(9)},
-		"v1.1.0":  {Commit: "c110", Files: upTo(11)},
-		"v1.2.0":  {Commit: "c120", Files: upTo(11)},
-		"nightly": {Commit: "c999", Files: upTo(11)},
-	}}
-	b, _ := fixtureAssembledIn(t, "repo", true, nil, repo)
+	b := shippedAssembled(t, map[model.RuleID][]string{"go.errors.3": {"1.1.0"}})
 	if got, want := b.TrialShipped["go.errors.3"], []string{"1.1.0", "1.2.0"}; !slices.Equal(got, want) {
 		t.Errorf("go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 	if got, ok := b.TrialShipped["base.errors.2"]; ok {
 		t.Errorf("base.errors.2, not on trial, lists %q", got)
+	}
+	once := shippedAssembled(t, map[model.RuleID][]string{"go.errors.3": {"1.1.0", "1.2.0"}})
+	if got, want := once.TrialShipped["go.errors.3"], []string{"1.1.0", "1.2.0"}; !slices.Equal(got, want) {
+		t.Errorf("with this release listed already, go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 	doc, err := contract.BundleDoc(b)
 	if err != nil {
@@ -320,7 +338,7 @@ func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
 	}
 	alone, _ := fixtureAssembled(t, "repo", true)
 	if got, want := alone.TrialShipped["go.errors.3"], []string{"1.2.0"}; !slices.Equal(got, want) {
-		t.Errorf("control: with no tag go.errors.3 shipped on trial in %q; want %q", got, want)
+		t.Errorf("control: with no previous list go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 }
 

@@ -16,15 +16,9 @@ import (
 // back in.
 func ReadChangelog(data []byte, s Schemas) (model.Changelog, error) {
 	var doc mc.ChangelogDocument
-	obj, ver, findings, err := read(Changelog, data, s)
-	cur := Current()
-	switch {
-	case err != nil:
+	obj, err := readCurrent(Changelog, data, s)
+	if err != nil {
 		return model.Changelog{}, err
-	case ver.Major == cur.Major && ver.Minor > cur.Minor:
-		return model.Changelog{}, &NotReady{Kind: Changelog, Found: ver, Reads: cur}
-	case len(findings) > 0:
-		return model.Changelog{}, &Refused{Kind: Changelog, Why: "it fails its contract", Findings: findings}
 	}
 	if err := strict(Changelog, obj, &doc); err != nil {
 		return model.Changelog{}, err

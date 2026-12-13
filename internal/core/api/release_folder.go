@@ -15,7 +15,6 @@ import (
 	"io/fs"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -78,9 +77,25 @@ type ReleaseInput struct {
 	Digest string
 }
 
-// checkerName is the form a checker's name takes: one path segment, so a
-// name never places a file outside checkers/<name>/.
-var checkerName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+// checkerName says whether name has the form a checker's name takes:
+// lowercase letters, digits and hyphens, not starting with a hyphen, so one
+// path segment, and a name never places a file outside checkers/<name>/.
+func checkerName(name string) bool {
+	if name == "" || name[0] == '-' {
+		return false
+	}
+	for _, r := range name {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+// RefusalOf is an error of a release's plan or write as the run answers it:
+// a refusal with its word (refused when it names none) and hint, or the
+// error itself.
+func RefusalOf(err error) (*model.Refusal, bool, error) { return refusalOf(err) }
 
 // folderAsk is what folderFiles reads beyond the plan.
 type folderAsk struct {
@@ -219,21 +234,20 @@ func filesBelow(p port.Ports, root model.Root, dir, at string) ([]model.File, er
 	return out, nil
 }
 
-// ownerFiles are the owner's inputs as the folder holds them, and each input
-// with its digest: a file's of its bytes, a folder's its treesum, taken where
-// it was read. A checker named in a form that is not one path segment, or
-// named twice, is refused before anything is read.
-func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File, []ReleaseInput, error) {
+// checkerFolders are the folders of checker code the release holds, each
+// named checker in turn and the Go analyzers last. A name that is not one
+// path segment, or the Go analyzers' own, or a name given twice is refused.
+func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 	folders := slices.Clone(in.Checkers)
 	for i, c := range folders {
-		if !checkerName.MatchString(c.Name) || c.Name == GoAnalyzers {
-			return nil, nil, &lifecycle.Refusal{
+		if !checkerName(c.Name) || c.Name == GoAnalyzers {
+			return nil, &lifecycle.Refusal{
 				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", c.Name),
 				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers,
 			}
 		}
 		if slices.ContainsFunc(folders[:i], func(o OwnerFolder) bool { return o.Name == c.Name }) {
-			return nil, nil, &lifecycle.Refusal{
+			return nil, &lifecycle.Refusal{
 				Msg:  fmt.Sprintf("the checker %s is named twice", c.Name),
 				Hint: "give each checker its own name",
 			}
@@ -242,25 +256,48 @@ func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File
 	if in.GoAnalyzers != "" {
 		folders = append(folders, OwnerFolder{Name: GoAnalyzers, Dir: in.GoAnalyzers})
 	}
+	return folders, nil
+}
+
+// packageFile is the package file as the folder holds it, at its root under
+// its own name, and its input with the digest of its bytes. A name that is
+// not one file name is refused before anything is read.
+func packageFile(p port.Ports, pkg OwnerFile) (model.File, ReleaseInput, error) {
+	if n := pkg.Name; n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
+		return model.File{}, ReleaseInput{}, &lifecycle.Refusal{
+			Msg:  fmt.Sprintf("the package file %q is not one file name", n),
+			Hint: "give the package file's path; the release holds it at its root under its own name",
+		}
+	}
+	root, err := p.Tree.Open(pkg.Dir)
+	if err != nil {
+		return model.File{}, ReleaseInput{}, fmt.Errorf("open the folder of the package file %s: %w", pkg.Name, err)
+	}
+	data, err := p.Tree.Read(root, pkg.Name)
+	if err != nil {
+		return model.File{}, ReleaseInput{}, fmt.Errorf("read the package file %s: %w", pkg.Name, err)
+	}
+	input := ReleaseInput{At: pkg.Name, From: path.Join(pkg.Dir, pkg.Name), Digest: digest.Prefixed(data)}
+	return model.File{Path: pkg.Name, Data: data}, input, nil
+}
+
+// ownerFiles are the owner's inputs as the folder holds them, and each input
+// with its digest: a file's of its bytes, a folder's its treesum, taken where
+// it was read. A checker named in a form that is not one path segment, or
+// named twice, is refused before anything is read.
+func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File, []ReleaseInput, error) {
+	folders, err := checkerFolders(in)
+	if err != nil {
+		return nil, nil, err
+	}
 	var files []model.File
 	var inputs []ReleaseInput
 	if in.Package != (OwnerFile{}) {
-		if n := in.Package.Name; n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
-			return nil, nil, &lifecycle.Refusal{
-				Msg:  fmt.Sprintf("the package file %q is not one file name", n),
-				Hint: "give the package file's path; the release holds it at its root under its own name",
-			}
-		}
-		root, err := p.Tree.Open(in.Package.Dir)
+		f, input, err := packageFile(p, in.Package)
 		if err != nil {
-			return nil, nil, fmt.Errorf("open the folder of the package file %s: %w", in.Package.Name, err)
+			return nil, nil, err
 		}
-		data, err := p.Tree.Read(root, in.Package.Name)
-		if err != nil {
-			return nil, nil, fmt.Errorf("read the package file %s: %w", in.Package.Name, err)
-		}
-		files = append(files, model.File{Path: in.Package.Name, Data: data})
-		inputs = append(inputs, ReleaseInput{At: in.Package.Name, From: path.Join(in.Package.Dir, in.Package.Name), Digest: digest.Prefixed(data)})
+		files, inputs = append(files, f), append(inputs, input)
 	}
 	for _, c := range folders {
 		root, err := p.Tree.Open(c.Dir)

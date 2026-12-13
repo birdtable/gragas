@@ -71,7 +71,8 @@ type BundleAsk struct {
 // run on its error (fail closed); a tool no plugin serves is compared as
 // written, as check compares it, and has no preset. The presets are the
 // files the plugins write, as gragas preset writes them; the releases that
-// shipped a rule on trial are ask.Shipped and this release.
+// shipped a rule on trial are ask.Shipped and this release, when the history
+// in the tree left the rule on trial.
 func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bundle, error) {
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
@@ -130,7 +131,10 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	trial := trialShipped(ask, book)
+	trial, err := trialShipped(p, ask, book, join(rep.Dir, format.HistoryFile))
+	if err != nil {
+		return model.Bundle{}, err
+	}
 	texts := format.NewTexts(book)
 	return release.AssembleBundle(release.Inputs{
 		Book:     book,

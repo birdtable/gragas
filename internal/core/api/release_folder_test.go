@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -27,6 +28,22 @@ func (a absentTree) Open(dir string) (model.Root, error) {
 		return "", &fs.PathError{Op: "open", Path: dir, Err: fs.ErrNotExist}
 	}
 	return a.Tree.Open(dir)
+}
+
+// noCommitRemote is a remote that fails the test on a commit or a tag.
+type noCommitRemote struct {
+	port.Remote
+	t *testing.T
+}
+
+func (r noCommitRemote) Commit(context.Context, model.Root, []string, string) (string, error) {
+	r.t.Error("the release made a commit")
+	return "", errors.New("no commit")
+}
+
+func (r noCommitRemote) Tag(context.Context, model.Root, string, string, string) error {
+	r.t.Error("the release made a tag")
+	return errors.New("no tag")
 }
 
 const releaseOut = "/out"
@@ -256,15 +273,17 @@ func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
 	}
 }
 
-// TestAReleaseReachesNoGit: with no history port at all, the release is
-// planned and written, so it reads no log, makes no commit or tag and
-// pushes nothing: the repository's log is as it was, and what the apply
+// TestAReleaseReachesNoGit: with no history port at all, and a remote that
+// fails the test on a commit or a tag, the release is planned and written,
+// so it reads no log, makes no commit or tag and pushes nothing (the remote
+// has no push): the repository's log is as it was, and what the apply
 // leaves is files.
 func TestAReleaseReachesNoGit(t *testing.T) {
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
 	p := w.Ports()
 	p.History = nil
+	p.Remote = noCommitRemote{Remote: p.Remote, t: t}
 	plan, err := coreapi.PlanRelease(t.Context(), p, ask)
 	if err != nil || plan.Fingerprint == "" {
 		t.Fatalf("PlanRelease with no git: fingerprint %q, %v", plan.Fingerprint, err)

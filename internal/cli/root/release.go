@@ -13,7 +13,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/cli/kit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -183,12 +182,8 @@ func (s *session) releaseApplyLine(c *cobra.Command) string {
 // releaseFailed ends a run the core could not plan or write: a refusal with
 // its hint, a busy folder, or a failure.
 func (s *session) releaseFailed(err error) int {
-	if r, ok := errors.AsType[*lifecycle.Refusal](err); ok {
-		w := r.Word
-		if w == "" {
-			w = model.Refused
-		}
-		return s.end(ending{word: w, what: r.Msg, next: r.Hint})
+	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
+		return s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint()})
 	}
 	if errors.Is(err, coreapi.ErrFolderBusy) {
 		return s.end(ending{word: model.Busy, what: err.Error(), next: "let it finish, then run this again"})
