@@ -82,6 +82,18 @@ func plannedOf(t *testing.T, w *porttest.World, ask coreapi.ReleaseAsk) coreapi.
 	return got
 }
 
+// TestAPlanWritesNothing: the plan a dry run shows leaves the out folder as
+// it was; only WriteRelease writes the release folder.
+func TestAPlanWritesNothing(t *testing.T) {
+	t.Parallel()
+	w, ask := ownerWorld(t, "package wrap\n")
+	plan := plannedOf(t, w, ask)
+	p := w.Ports()
+	if _, err := p.Tree.Stat(model.Root(releaseOut), plan.Version); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("after the plan alone, %s/%s: %v; want nothing written", releaseOut, plan.Version, err)
+	}
+}
+
 // TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint: a plan
 // writes nothing; the apply writes the plan's files, and only them, to
 // <out>/<version>/, the pairs as files and each owner input at its path; the
