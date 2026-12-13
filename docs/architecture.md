@@ -122,6 +122,8 @@ The spec's 14.1 map draws arrows between domains. In code, no arrow is an import
 | 10 → 7, 6: schemas, types | generated code in both languages from one schema source (A13) |
 | terminal → all | context and flags in, a `Result` value out, rendered once at the root [cli.output.2] |
 
+**Where the schema and the views live.** The contract context declares the published tables as go-sql `ddl` data (`tools`, `bindings` and `example_pairs` among them) and holds their goldens. The link context owns the views: `rule_standing` and `rules_in_force`, which decide a rule's standing from its status, strength and bindings, and the eight evaluation views that answer which rules apply. It hands them as `[]port.Definition` and the tables as `contract.Tables()` to the Store port's `Load`, at start, and the store adapter holds no `CREATE VIEW`. The views read the project's fact tables (`files`, `file_tags`, `packages`, `package_tags`) besides the published ones; a test in `coreapi`, where the two contexts meet, holds that every table a view reads is one or the other.
+
 ## 3. Layout and the module graph
 
 The layout is the one go.layout.1 prescribes: the program under `cmd/gragas/`, everything else under `internal/`, no pkg folder [go.layout.1]. No package is named util, common, helpers, types or misc [arch.structure.7]. The module graph is declared in `layers.yaml`, imports run one way, there are no cycles, and the boundary lint and the repository test are generated from that file [arch.layers.1, arch.layers.2, arch.layers.8, arch.layers.9]. Every source file belongs to exactly one layer [arch.layers.3]. A module is reached only through its one public entry [arch.layers.5]. Production code never imports a stand-in or a fixture [arch.layers.10].
