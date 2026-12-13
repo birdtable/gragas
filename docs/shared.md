@@ -29,5 +29,4 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - first-error-writer: use `Speaker` of `internal/dev/say`.
 - table-declaration: use `Tables` of `internal/core/contract` (ddl.Table of go-sql).
 - table-references: use `References` of `internal/core/contract` (ddl.References of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.References.
-- table-render: use `Load` of `internal/host/store` (ddl.Render of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.Render.
 - table-goldens: use `Tables` of `internal/core/contract` (ddl.CheckGoldens of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.CheckGoldens.
