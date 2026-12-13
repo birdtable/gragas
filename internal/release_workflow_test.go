@@ -543,7 +543,7 @@ func TestTheNightlyReadJudgesEachRunItMightTake(t *testing.T) {
 
 // TestTheLongRunsTitleNamesTheCommitItRead: the nightly read accepts a dispatched long-runs run only when
 // its title is "long runs at <head_sha>", so long-runs.yml's run-name must carry the commit the jobs
-// check out: a pull request's head, else the run's own sha (go-nightly has no sha input, so a dispatch runs the
+// check out: the run's own sha, which a schedule or a dispatch sets (go-nightly has no sha input, so a dispatch runs the
 // branch's head).
 func TestTheLongRunsTitleNamesTheCommitItRead(t *testing.T) {
 	t.Parallel()

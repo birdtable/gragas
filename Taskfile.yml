@@ -1677,18 +1677,21 @@ tasks:
   # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Ubuntu runs it whole; Windows and macOS each run its two halves side by side.
   ci-release:
     desc: the release tier whole, as the night's extra check on Linux
+    vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - sh gate/ci-release.sh {{.TASK_EXE}} release
+      - sh gate/ci-release.sh {{.TASK_EXE}} release CALL_LIMIT={{shellQuote .CALL_LIMIT}}
 
   ci-release-tests:
     desc: half the release tier, the tests, as the night's extra check on Windows and macOS
+    vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - sh gate/ci-release.sh {{.TASK_EXE}} tests
+      - sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}}
 
   ci-release-checks:
     desc: the other half of the release tier, the checks, as the night's extra check on Windows and macOS
+    vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - sh gate/ci-release.sh {{.TASK_EXE}} checks
+      - sh gate/ci-release.sh {{.TASK_EXE}} checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}
 
   ci-release-dry-run:
     desc: the release's fetch and goreleaser builds as a snapshot, as the night's extra check; it publishes nothing

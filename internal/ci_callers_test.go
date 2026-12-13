@@ -176,6 +176,7 @@ type extraCheck struct {
 	Task    string          `json:"task"`
 	Timeout json.RawMessage `json:"timeout"`
 	Paths   []string        `json:"paths"`
+	Systems []string        `json:"systems"`
 }
 
 // pathGated is the one target whose entry may carry paths, the files a change must touch for it to run on a pull request, and
@@ -247,13 +248,24 @@ func gatedProblems(t *testing.T, paths []string) (out []string) {
 	return out
 }
 
+// extraSpec is what extraChecksProblems holds a call to: the Taskfile's targets, the budget rows in seconds by task, the shared
+// workflow's file name (lib), the longest timeout in minutes, and the ci-* targets the caller need not run (except).
+type extraSpec struct {
+	targets    map[string]bool
+	budgets    map[string]int
+	lib        string
+	maxMinutes int
+	except     map[string]bool
+}
+
 // extraChecksProblems is what is wrong with the extra-checks of each call of the shared go-lib workflow in the
 // workflow doc called name: a call with none, an entry naming no target of the Taskfile (targets), an entry whose
 // timeout is not a whole number of minutes from 1 to 10 or its seconds are over its target's budget (budgets, in seconds, by task), and a ci-* target that no entry runs or an
 // entry that runs a target that is not ci-*, so the caller and the Taskfile hold the same set. calls is the number
 // of go-lib calls the doc holds.
-func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool, budgets map[string]int, lib string, maxMinutes int, except map[string]bool) (out []string, calls int) {
+func extraChecksProblems(t *testing.T, name, doc string, spec extraSpec) (out []string, calls int) {
 	t.Helper()
+	targets, budgets, lib, maxMinutes, except := spec.targets, spec.budgets, spec.lib, spec.maxMinutes, spec.except
 	var f struct {
 		Jobs map[string]struct {
 			Uses string                     `json:"uses"`
@@ -390,7 +402,7 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		return call("[" + strings.Join(e, ", ") + "]")
 	}
 	fixtureTargets := targets
-	if got, n := extraChecksProblems(t, "sound", all("", ""), fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 || n != 1 {
+	if got, n := extraChecksProblems(t, "sound", all("", ""), extraSpec{targets: fixtureTargets, budgets: budgets, lib: "go-lib.yml", maxMinutes: 10, except: nil}); len(got) != 0 || n != 1 {
 		t.Errorf("a sound caller is judged unsound: %v (%d calls)", got, n)
 	}
 	var someTarget string
@@ -423,31 +435,31 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		"a narrow list on another target of two": {all(someTarget, `{"task": "`+someTarget+`", "paths": ["**", "tools/**"]}`), "which only " + pathGated + " and the explorer targets may carry"},
 		"a go-lib call with no extra-checks":     {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
 	} {
-		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets, "go-lib.yml", 10, nil)
+		got, _ := extraChecksProblems(t, "plant", tc.doc, extraSpec{targets: fixtureTargets, budgets: budgets, lib: "go-lib.yml", maxMinutes: 10, except: nil})
 		if !strings.Contains(strings.Join(got, "\n"), tc.want) {
 			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
 		}
 	}
 	// The path-gated entry with every input is sound.
 	gated := all(pathGated, `{"task": "`+pathGated+`", "timeout": 1, "paths": ["`+strings.Join(gatedInputs(), `", "`)+`"]}`)
-	if got, _ := extraChecksProblems(t, "gated", gated, fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 {
+	if got, _ := extraChecksProblems(t, "gated", gated, extraSpec{targets: fixtureTargets, budgets: budgets, lib: "go-lib.yml", maxMinutes: 10, except: nil}); len(got) != 0 {
 		t.Errorf("a path-gated entry with every input is judged unsound: %v", got)
 	}
 	// Every file, "**", is the same as no paths, on any entry.
 	for _, target := range []string{someTarget, pathGated} {
 		everything := all(target, `{"task": "`+target+`", "timeout": 1, "paths": ["**"]}`)
-		if got, _ := extraChecksProblems(t, "everything", everything, fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 {
+		if got, _ := extraChecksProblems(t, "everything", everything, extraSpec{targets: fixtureTargets, budgets: budgets, lib: "go-lib.yml", maxMinutes: 10, except: nil}); len(got) != 0 {
 			t.Errorf("paths of every file on %s are judged unsound: %v", target, got)
 		}
 	}
 	// A timeout within the budget is sound.
 	within := all(someTarget, `{"task": "`+someTarget+`", "timeout": 1}`)
-	if got, _ := extraChecksProblems(t, "within", within, fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 {
+	if got, _ := extraChecksProblems(t, "within", within, extraSpec{targets: fixtureTargets, budgets: budgets, lib: "go-lib.yml", maxMinutes: 10, except: nil}); len(got) != 0 {
 		t.Errorf("a timeout within its budget is judged over: %v", got)
 	}
 
 	// The real caller. The checks only the night runs are long-runs.yml's, so test.yml does not name them.
-	got, calls := extraChecksProblems(t, ".github/workflows/test.yml", read(t, ".github/workflows/test.yml"), targets, budgets, "go-lib.yml", 10, nightlyCheckTargets(t))
+	got, calls := extraChecksProblems(t, ".github/workflows/test.yml", read(t, ".github/workflows/test.yml"), extraSpec{targets: targets, budgets: budgets, lib: "go-lib.yml", maxMinutes: 10, except: nightlyCheckTargets(t)})
 	if calls != 1 {
 		t.Errorf("test.yml holds %d go-lib calls, want the one", calls)
 	}
@@ -661,7 +673,7 @@ func TestTheNightlyExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		t.Fatal("no ci target has a budget under an hour: the plant of a timeout over its budget has none to plant on")
 	}
 	check := func(entry string) []string {
-		got, _ := extraChecksProblems(t, "plant", base+"["+entry+"]\n", targets, budgets, "go-nightly.yml", 60, targets)
+		got, _ := extraChecksProblems(t, "plant", base+"["+entry+"]\n", extraSpec{targets: targets, budgets: budgets, lib: "go-nightly.yml", maxMinutes: 60, except: targets})
 		return got
 	}
 	if got := check(`{"task": "` + someTarget + `", "timeout": 1}`); len(got) != 0 {
@@ -678,7 +690,7 @@ func TestTheNightlyExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 			t.Errorf("with %s, the nightly entry is not red for %q: %v", name, tc.want, got)
 		}
 	}
-	got, calls := extraChecksProblems(t, ".github/workflows/long-runs.yml", read(t, ".github/workflows/long-runs.yml"), targets, budgets, "go-nightly.yml", 60, targets)
+	got, calls := extraChecksProblems(t, ".github/workflows/long-runs.yml", read(t, ".github/workflows/long-runs.yml"), extraSpec{targets: targets, budgets: budgets, lib: "go-nightly.yml", maxMinutes: 60, except: targets})
 	if calls != 1 {
 		t.Errorf("long-runs.yml holds %d go-nightly calls, want the one", calls)
 	}
