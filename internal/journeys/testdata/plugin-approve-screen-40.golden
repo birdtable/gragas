@@ -13,7 +13,8 @@ gragas plugin approve lint-a@1.0.0
   preset       lint-a.config.js
   resolve from node_modules
   install      npm install --save-dev
-  lint-a (printed, never run)
+  {source}@{version} (printed, never
+  run)
 
 grants since the last approval
   first approval of lint-a: every grant
