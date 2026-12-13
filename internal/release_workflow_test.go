@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -245,6 +246,37 @@ func installCallProblems(text string) []string {
 	return out
 }
 
+// engineRowsProblems: each call of go-release in the workflow file gives engineTargets as its engine
+// rows, so the release, its dry run and the install run build the same targets on the same runners;
+// a file with no call of go-release is a problem too, so the check never passes over nothing.
+func engineRowsProblems(file, text string) []string {
+	var w struct {
+		Jobs map[string]struct {
+			Uses string  `json:"uses"`
+			With ciTexts `json:"with"`
+		} `json:"jobs"`
+	}
+	if err := decodeWorkflow(text, &w); err != nil {
+		return []string{file + ": " + err.Error()}
+	}
+	var out []string
+	calls := 0
+	for name, j := range w.Jobs {
+		if !strings.HasPrefix(j.Uses, "birdtable/ci/.github/workflows/go-release.yml@") {
+			continue
+		}
+		calls++
+		if got := j.With["engine-targets"]; got != engineTargets {
+			out = append(out, file+": job "+name+" gives engine-targets "+strconv.Quote(got)+", not the release's rows")
+		}
+	}
+	if calls == 0 {
+		out = append(out, file+" has no call of go-release")
+	}
+	slices.Sort(out)
+	return out
+}
+
 // installLegProblems: install-leg.sh installs the tag's archive by the tag's version, and the
 // snapshot's when no tag is given, held to its line of the checksum file, and refuses a runner of
 // another system than the caller named.
@@ -412,6 +444,19 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
+	}
+	callers := map[string]string{releaseWorkflowFile: release, installRunFile: install, longRunsFile: read(t, longRunsFile)}
+	for file, text := range callers {
+		if p := engineRowsProblems(file, text); len(p) > 0 {
+			t.Errorf("%s", strings.Join(p, "\n"))
+		}
+	}
+	const darwinRow = "\n        {\"target\": \"darwin_arm64\", \"os\": \"macos-latest\", \"cgo\": true},"
+	for file, text := range callers {
+		got := strings.Join(engineRowsProblems(file, plant(text, darwinRow, "")), "\n")
+		if !strings.Contains(got, file+": job ") || !strings.Contains(got, "not the release's rows") {
+			t.Errorf("%s with a row dropped: want a problem saying its engine-targets are not the release's rows, got:\n%s", file, got)
 		}
 	}
 }
