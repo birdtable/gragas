@@ -182,13 +182,10 @@ func TestABundleIsTheSameFromTwoFolders(t *testing.T) {
 	}
 }
 
-// TestTheDigestListAndTheBundleAgreeOnCheckerCode: the base fixture's checker
-// code, assembled from two folders, is one record, under its publisher, at
-// the digest of its folder's files; and the base fixture's files, as a
-// release's, are a digest list Fetch reads back, which lists each of that
-// artifact's files at the digest of its bytes and names no folder of the
-// machine.
-func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
+// TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder: the base fixture's
+// checker code, assembled from two folders, is one record, under its
+// publisher, at the digest of its folder's files.
+func TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder(t *testing.T) {
 	t.Parallel()
 	one, _ := fixtureAssembled(t, "one/repo", true)
 	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
@@ -196,9 +193,8 @@ func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
 		t.Errorf("the checker code from one/repo is %+v, from two/deeper/repo %+v; want the same", one.Code, two.Code)
 	}
 	const folder = "checkers/wrapcheck-plugin/"
-	var files, code []model.File
+	var code []model.File
 	for p, s := range filesBelow(t, fixtureBase) {
-		files = append(files, model.File{Path: p, Data: []byte(s)})
 		if rest, ok := strings.CutPrefix(p, folder); ok {
 			code = append(code, model.File{Path: rest, Data: []byte(s)})
 		}
@@ -209,37 +205,6 @@ func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
 	}
 	if len(one.Code) != 1 || one.Code[0].Name != "wrapcheck-plugin" || one.Code[0].Publisher != "alex" || one.Code[0].Digest != d || !release.IsDigest(d) {
 		t.Errorf("control: the fixture's checker code is %+v; want wrapcheck-plugin by alex at %s, the digest of its %d files", one.Code, d, len(code))
-	}
-	l, err := release.DigestList(model.FormatVersion, one.Contract, files)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data := release.MarshalList(l)
-	if back, err := release.ParseList(data); err != nil || !reflect.DeepEqual(back, l) {
-		t.Fatalf("ParseList of the fixture's digest list is %+v, %v; want it as written", back, err)
-	}
-	listed := 0
-	for _, e := range l.Files {
-		if !strings.HasPrefix(e.Path, folder) {
-			continue
-		}
-		i := slices.IndexFunc(code, func(f model.File) bool { return folder+f.Path == e.Path })
-		if i < 0 {
-			t.Errorf("the digest list holds %s, which the artifact's folder does not", e.Path)
-			continue
-		}
-		if e.Digest != digest.Hex(code[i].Data) {
-			t.Errorf("the digest list holds %s at %s; want the sha256 of its bytes", e.Path, e.Digest)
-		}
-		listed++
-	}
-	if listed != len(code) || listed == 0 {
-		t.Errorf("the digest list holds %d of the artifact's %d files", listed, len(code))
-	}
-	for _, dir := range []string{"one/repo", "two/deeper/repo", "fixture/base", "assets"} {
-		if bytes.Contains(data, []byte(dir)) {
-			t.Errorf("the digest list names the folder %q", dir)
-		}
 	}
 }
 

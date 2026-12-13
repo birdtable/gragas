@@ -2,15 +2,13 @@ package coreapi
 
 // What a release's bundle reads besides the book (docs/spec.md 16.9): the
 // preset file each plugin writes, which the bundle lists as its presets and
-// the release's assets, and the releases that shipped each rule on trial.
+// the release folder holds, and the releases that shipped each rule on trial.
 
 import (
 	"context"
 	"path"
 	"slices"
-	"strings"
 
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -49,43 +47,20 @@ func bundlePresets(ctx context.Context, p port.Ports, root model.Root, book mode
 }
 
 // trialShipped is the releases that shipped each rule on trial, by its id,
-// in release order and without the tag's "v": every release tag whose
-// history.jsonl at hist holds an entry that left the rule on trial
-// (lifecycle.TrialShipped), and this release, whose history is the one in
-// the tree, whether or not it is tagged yet. A tag of this release's version
-// is this release, read once. A rule not on trial, or shipped on trial by
-// none, is not listed.
-func trialShipped(ctx context.Context, p port.Ports, ask BundleAsk, book model.Book, hist string) (map[model.RuleID][]string, error) {
-	tagged, _, err := releases(ctx, p, ask.Root, hist)
-	if err != nil {
-		return nil, err
-	}
-	data, err := readOr(p.Tree, ask.Root, hist)
-	if err != nil {
-		return nil, err
-	}
-	now := lifecycle.ReadFile(data)
-	this := lifecycle.Release{Name: "v" + ask.Release.Version}
-	for _, e := range now.Entries {
-		this.Entries = append(this.Entries, e.Digest)
-	}
-	rels := slices.DeleteFunc(tagged, func(r lifecycle.Release) bool { return r.Name == this.Name })
-	rels = append(rels, this)
-	slices.SortStableFunc(rels, func(a, b lifecycle.Release) int {
-		return model.CompareVersions(strings.TrimPrefix(a.Name, "v"), strings.TrimPrefix(b.Name, "v"))
-	})
+// in release order and without a "v": the versions the last release's bundle
+// lists for it (ask.Shipped), then this release when the rule is on trial in
+// it. A rule not on trial now is not listed: its trial is over.
+func trialShipped(ask BundleAsk, book model.Book) map[model.RuleID][]string {
 	out := map[model.RuleID][]string{}
 	for _, r := range book.Rules {
 		if r.Status != model.Trial {
 			continue
 		}
-		var names []string
-		for _, n := range lifecycle.TrialShipped(now, r, rels) {
-			names = append(names, strings.TrimPrefix(n, "v"))
+		names := slices.Clone(ask.Shipped[r.ID])
+		if !slices.Contains(names, ask.Release.Version) {
+			names = append(names, ask.Release.Version)
 		}
-		if len(names) > 0 {
-			out[r.ID] = names
-		}
+		out[r.ID] = names
 	}
-	return out, nil
+	return out
 }
