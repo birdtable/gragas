@@ -336,7 +336,9 @@ linters:
             - github.com/birdtable/gragas/internal/config$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/plugins$
+            - github.com/birdtable/gragas/internal/core/project$
             - github.com/birdtable/gragas/internal/core/wire$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/
@@ -2955,6 +2957,7 @@ linters:
             - time$
             - unicode/utf8$
             - github.com/birdtable/gragas
+            - github.com/birdtable/go-files/jsonl
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -2996,6 +2999,7 @@ linters:
             - time$
             - unicode$
             - github.com/birdtable/gragas
+            - github.com/birdtable/go-files/jsonl
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4699,7 +4703,7 @@ linters:
             - pkg: encoding/json/v2/
               desc: "the lock's reader refuses a member the record does not name (RejectUnknownMembers), the one option the standard library's v2 decoder gives for it; the project's lock record alone reads JSON through it"
         own-birdtable-go-files-jsonl:
-          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/core/api/*.go", "!**/internal/core/format/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/jsonl$
               desc: "the lock is one canonical JSON line (RFC 8785) written and read by go-files' jsonl, so the bytes the store holds and the bytes the project writes are the same"

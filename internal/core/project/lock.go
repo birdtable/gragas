@@ -178,3 +178,45 @@ func validLockPath(p string) bool {
 	}
 	return true
 }
+
+// LockRows is the lock as the rows of its five tables, one JSON line a row, by
+// table name: the files the store loads (D18). Each table holds a row for each
+// entry of the record, and the lock table the one row of its head.
+func LockRows(l model.LockRecord) (map[string][]byte, error) {
+	l = normalLock(l)
+	if msg := lockFault(l); msg != "" {
+		return nil, fmt.Errorf("the lock has no rows: %s", msg)
+	}
+	var commit any
+	if l.Commit != "" {
+		commit = l.Commit
+	}
+	rows := map[string][]any{
+		"lock": {map[string]any{"only_row": 1, "release": l.Release, "version": l.Version, "fingerprint": l.Fingerprint, "commit": commit}},
+	}
+	for _, f := range l.Files {
+		rows["lock_files"] = append(rows["lock_files"], map[string]any{"path": f.Path, "digest": f.Digest})
+	}
+	for _, f := range l.Tools {
+		rows["lock_tools"] = append(rows["lock_tools"], map[string]any{"path": f.Path, "digest": f.Digest})
+	}
+	for _, p := range l.Plugins {
+		rows["lock_plugins"] = append(rows["lock_plugins"], map[string]any{"name": p.Name, "version": p.Version, "digest": p.Digest})
+	}
+	for i, a := range l.Accepted {
+		rows["lock_accepted"] = append(rows["lock_accepted"], map[string]any{"entry": i + 1, "who": a.Who, "day": a.When, "plan": a.Plan, "command": a.Command})
+	}
+	out := map[string][]byte{}
+	for _, name := range []string{"lock", "lock_files", "lock_tools", "lock_plugins", "lock_accepted"} {
+		var buf bytes.Buffer
+		for _, r := range rows[name] {
+			line, err := jsonl.Marshal(r)
+			if err != nil {
+				return nil, fmt.Errorf("the lock has no rows: %w", err)
+			}
+			buf.Write(line)
+		}
+		out[name] = buf.Bytes()
+	}
+	return out, nil
+}

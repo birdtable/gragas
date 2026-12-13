@@ -70,6 +70,8 @@ layers:
       - internal/cli/root
       - internal/config
       - internal/core/api
+      - internal/core/contract
+      - internal/core/project
       - internal/core/plugins
       - internal/core/wire
       - internal/exit
@@ -1420,6 +1422,9 @@ external:
   - path: github.com/birdtable/go-files/jsonl
     owner: internal/core/project
     pure: true
+    also:
+      - {owner: internal/core/api, why: "the operations that write the project's files (the rules.jsonl of the format work) write a JSON line through jsonl and never a hand-written encoder"}
+      - {owner: internal/core/format, why: "the format context reads and writes JSON lines through jsonl"}
     why: "the lock is one canonical JSON line (RFC 8785) written and read by go-files' jsonl, so the bytes the store holds and the bytes the project writes are the same"
   - path: github.com/russross/blackfriday
     why: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"

@@ -5,7 +5,7 @@ Where gragas's Go code lives, and what each package may import. The folders foll
 
 | Layer | Kind | Packages | Holds | May import of gragas |
 |---|---|---|---|---|
-| entry | edge | `cmd/gragas` | main: the signal context, every port filled with its adapter, the exit | `internal/apply`, `internal/cli/root`, `internal/config`, `internal/core/api`, `internal/core/plugins`, `internal/core/wire`, `internal/exit`, `internal/host/...`, `internal/model`, `internal/model/plugin`, `internal/port` |
+| entry | edge | `cmd/gragas` | main: the signal context, every port filled with its adapter, the exit | `internal/apply`, `internal/cli/root`, `internal/config`, `internal/core/api`, `internal/core/contract`, `internal/core/project`, `internal/core/plugins`, `internal/core/wire`, `internal/exit`, `internal/host/...`, `internal/model`, `internal/model/plugin`, `internal/port` |
 | entry-subset | edge | `cmd/gragas-subset` | main of the subset build: the same wiring as the entry with the Assets port filled by an adapter that answers port.ErrUnavailable, and no host/assets, so it links no embedded file | `internal/cli/root`, `internal/config`, `internal/host/clock`, `internal/host/fs`, `internal/host/jsonschema`, `internal/host/toml`, `internal/host/trust`, `internal/model`, `internal/port` |
 | cli | edge | `internal/cli/root` | the command tree over the Terminal port and model.Screen, one package of commands per context, the lock and run record around a run that writes, --json rendered from the result types | `internal/cli/cmd/...`, `internal/cli/kit`, `internal/cli/run`, `internal/config`, `internal/core/api`, `internal/digest`, `internal/exit`, `internal/model`, `internal/port`, `internal/rendered` |
 | cli-cmd | edge | every package below `internal/cli/cmd/...` | the commands that live in a package of their own, one folder below internal/cli/cmd each: its row, its cobra command, its tests and its goldens. internal/cli/root/join_gen.go, written by gragas-dev gen commands, names them, so a new command is a new folder and no shared line | `internal/cli/kit`, `internal/core/api`, `internal/exit`, `internal/model` |
@@ -182,7 +182,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `github.com/yuin/goldmark` | `internal/markdown`, a pure library |
 | `encoding/json/jsontext` | `internal/canon`, and `internal/ordered` (ordered writes the committed rules.json layout through the jsontext encoder (strings, separators, indent); canon writes the canonical bytes), a pure library |
 | `encoding/json/v2` | `internal/core/project`, a pure library |
-| `github.com/birdtable/go-files/jsonl` | `internal/core/project`, a pure library |
+| `github.com/birdtable/go-files/jsonl` | `internal/core/project`, and `internal/core/api` (the operations that write the project's files (the rules.jsonl of the format work) write a JSON line through jsonl and never a hand-written encoder), and `internal/core/format` (the format context reads and writes JSON lines through jsonl), a pure library |
 | `github.com/russross/blackfriday` | nothing: supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser |
 | `github.com/gomarkdown/markdown` | nothing: supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser |
 
