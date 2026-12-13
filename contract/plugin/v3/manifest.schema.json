@@ -688,7 +688,7 @@
           ],
           "description": "how the tool is given the rules, said outright so gragas can tell a person: extend, the project's config extends the installed build; place, gragas places the files of place; none, there is nothing to place and nothing to extend (go vet), which gragas says in a sentence of its own. extend is extends true, place is a place list, none is neither; the opener refuses a manifest whose delivery disagrees with them"
         },
-        "merge_dropped": {
+        "merge": {
           "type": "object",
           "additionalProperties": false,
           "required": [
