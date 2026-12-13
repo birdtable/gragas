@@ -122,3 +122,44 @@ func TestEveryPluginContract3StringAndListHasItsCap(t *testing.T) {
 		}
 	}
 }
+
+// TestTheShownClassOfContract3RefusesEveryControlFormatAndSeparator: the v3
+// manifest's class of text a person reads or a path names, checked alone,
+// refuses U+2028, U+2029 and U+007F, with U+009B, U+200B, U+202E and U+FEFF,
+// and takes plain text. Against a class that leaves one of them out, its row
+// is red.
+func TestTheShownClassOfContract3RefusesEveryControlFormatAndSeparator(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(path.Join(pluginDirV3, "manifest.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := jsonschema.New([]model.File{
+		{Path: "contract/plugin/v3/manifest.schema.json", Data: b},
+		{Path: "contract/plugin/v3/check-shown.json", Data: []byte(`{"$ref": "manifest.schema.json#/$defs/shown"}`)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, doc string
+		refused   bool
+	}{
+		{"plain text", `"node_modules/lint-a"`, false},
+		{"U+2028, a line separator", `"a\u2028b"`, true},
+		{"U+2029, a paragraph separator", `"a\u2029b"`, true},
+		{"U+007F, DEL", `"a\u007fb"`, true},
+		{"U+009B, the one-character CSI", `"a\u009b2K"`, true},
+		{"U+200B, a zero-width space", `"a\u200bb"`, true},
+		{"U+202E, a right-to-left override", `"a\u202eb"`, true},
+		{"U+FEFF", `"a\ufeffb"`, true},
+	} {
+		ps, err := s.Check("contract/plugin/v3/check-shown.json", []byte(c.doc))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := len(ps) > 0; got != c.refused {
+			t.Errorf("%s: refused %v, want %v (%v)", c.name, got, c.refused, ps)
+		}
+	}
+}
