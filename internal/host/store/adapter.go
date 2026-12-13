@@ -13,18 +13,13 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 	_ "github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
+
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // ErrBroken is the refusal of a load whose rows break a rule of the tables:
 // a key that names no row, or a check that found a row.
 var ErrBroken = errors.New("store: the rows break a rule of the tables")
-
-// A Check is a rule of the tables that reads more than one table: a SELECT
-// that returns the rows that break it, none when it holds.
-type Check struct {
-	Name  string
-	Query string
-}
 
 // open starts an empty database in memory, which no other process sees and
 // nothing writes to disk.
@@ -68,7 +63,7 @@ func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
 
 // verify runs every key of tables, which DuckDB is given none of, and every
 // check, after the load. It refuses on the first that finds a row, naming it.
-func verify(ctx context.Context, db *sql.DB, tables []ddl.Table, checks []Check) error {
+func verify(ctx context.Context, db *sql.DB, tables []ddl.Table, checks []port.TableCheck) error {
 	refs, err := ddl.References(tables)
 	if err != nil {
 		return fmt.Errorf("store: the keys: %w", err)

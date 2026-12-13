@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-sql/ddl"
+
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // The tables of these tests: a parent, and a child with a key to it, a
@@ -35,9 +37,10 @@ func testTables() []ddl.Table {
 }
 
 // A parent may hold one child with no place, which the UNIQUE cannot say.
-var onePlaceless = Check{
-	Name:  "a parent holds one child with no place",
-	Query: `SELECT parent_id FROM children WHERE place IS NULL GROUP BY parent_id HAVING COUNT(*) > 1`,
+var onePlaceless = port.TableCheck{
+	Name:    "a parent holds one child with no place",
+	Comment: "The UNIQUE lets NULLs repeat, so it cannot say a parent holds one placeless child.",
+	Query:   `SELECT parent_id FROM children WHERE place IS NULL GROUP BY parent_id HAVING COUNT(*) > 1`,
 }
 
 func applied(t *testing.T) *sql.DB {
@@ -68,7 +71,7 @@ func TestTheGoodRowsLoadAndVerify(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	if err := verify(ctx, db, testTables(), []Check{onePlaceless}); err != nil {
+	if err := verify(ctx, db, testTables(), []port.TableCheck{onePlaceless}); err != nil {
 		t.Fatalf("verify of good rows: %v", err)
 	}
 }
@@ -108,7 +111,7 @@ func TestVerifyRefusesARowACheckFinds(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `INSERT INTO children VALUES ('c1', 'p1', 'a', NULL), ('c2', 'p1', 'b', NULL)`); err != nil {
 		t.Fatalf("plant: %v", err)
 	}
-	err := verify(ctx, db, testTables(), []Check{onePlaceless})
+	err := verify(ctx, db, testTables(), []port.TableCheck{onePlaceless})
 	if !errors.Is(err, ErrBroken) || !strings.Contains(err.Error(), onePlaceless.Name) {
 		t.Fatalf("verify = %v, want ErrBroken naming the check", err)
 	}
