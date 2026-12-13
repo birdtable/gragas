@@ -288,7 +288,8 @@ func redRunProblems(text string) []string {
 		out = append(out, "it names a secret")
 	}
 	for name, job := range w.Jobs {
-		// off restores and saves nothing; read restores and saves nothing either (only go-lib's save, from main's schedule or dispatch, writes).
+		// off restores and saves nothing; read restores and saves nothing either, because go-lib's save writes only on main's schedule or
+		// dispatch and test.yml has neither trigger (the push is held to main above, and a pull request or merge group never writes).
 		if cache := fmt.Sprint(job.With["cache"]); job.Uses != "" && cache != "off" && cache != "false" && cache != "read" {
 			out = append(out, "job "+name+"'s call of "+job.Uses+" does not set cache: off or read, so a red run may save a cache")
 		}

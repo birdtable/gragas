@@ -2,6 +2,7 @@ package internal
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -54,6 +55,53 @@ func TestTheTaskReleaseLinesOfToolsLockAreTheVersionOfToolsGoMod(t *testing.T) {
 	} {
 		if len(taskLockProblems(planted[0], planted[1])) == 0 {
 			t.Errorf("%s: tools.lock is judged current", name)
+		}
+	}
+}
+
+// toolsKeyFiles is the lines of the `tools-key-files: |` block of a caller workflow's text, in order; none when it holds none.
+func toolsKeyFiles(text string) []string {
+	var out []string
+	in := false
+	for line := range strings.SplitSeq(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(trimmed, "tools-key-files:"):
+			in = true
+		case in && trimmed != "" && !strings.HasPrefix(trimmed, "#") && strings.HasPrefix(line, strings.Repeat(" ", 8)) && !strings.Contains(trimmed, ":"):
+			out = append(out, trimmed)
+		case in:
+			return out
+		}
+	}
+	return out
+}
+
+// TestThePullRequestsAndTheNightlyHoldTheSharedToolsFolderToTheSameFiles: the nightly writes the shared tools entry under a key of
+// the files long-runs.yml names and the pull requests read it under a key of the files test.yml names. Risk: the two lists drift,
+// so no pull request's key is the nightly's and every run quietly misses and rebuilds, with no error. Planted failures: each is
+// judged different.
+func TestThePullRequestsAndTheNightlyHoldTheSharedToolsFolderToTheSameFiles(t *testing.T) {
+	t.Parallel()
+	pr, night := read(t, ".github/workflows/test.yml"), read(t, ".github/workflows/long-runs.yml")
+	a, b := toolsKeyFiles(pr), toolsKeyFiles(night)
+	if len(a) == 0 {
+		t.Fatal("test.yml names no tools-key-files")
+	}
+	same := func(x, y []string) bool {
+		return slices.Equal(slices.Sorted(slices.Values(x)), slices.Sorted(slices.Values(y)))
+	}
+	if !same(a, b) {
+		t.Errorf("test.yml holds the tools to %v and long-runs.yml to %v: no pull request would hit the nightly's entry", a, b)
+	}
+	for name, planted := range map[string][2]string{
+		"a file dropped from the nightly":  {pr, strings.Replace(night, "        tools.lock\n", "", 1)},
+		"a file added to the pull request": {strings.Replace(pr, "        tools.lock\n", "        tools.lock\n        Taskfile.yml\n", 1), night},
+		"a file renamed":                   {pr, strings.Replace(night, "tools/go.sum", "tools/go.mod", 1)},
+		"no list in the nightly":           {pr, strings.Replace(night, "tools-key-files:", "tools-other:", 1)},
+	} {
+		if same(toolsKeyFiles(planted[0]), toolsKeyFiles(planted[1])) {
+			t.Errorf("%s: the two lists are judged the same", name)
 		}
 	}
 }
