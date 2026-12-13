@@ -58,8 +58,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.ExecContext(ctx, schema); err != nil {
-		return nil, errors.Join(fmt.Errorf("store: schema: %w", err), closeErr(db))
+	for _, ddl := range []string{schema, vocabularySchema, scopeSchema, factSchema, viewSchema} {
+		if _, err := db.ExecContext(ctx, ddl); err != nil {
+			return nil, errors.Join(fmt.Errorf("store: schema: %w", err), closeErr(db))
+		}
 	}
 	return &Store{db}, nil
 }

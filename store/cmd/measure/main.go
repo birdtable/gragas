@@ -132,6 +132,7 @@ func explain(ctx context.Context, stdout, stderr io.Writer, a []string) error {
 
 // makeFolder makes the last element of dir, inside its parent, which must exist.
 func makeFolder(dir string) (err error) {
+	dir = filepath.Clean(dir) // a trailing slash would make Base empty and Dir the folder itself
 	parent, err := os.OpenRoot(filepath.Dir(dir))
 	if err != nil {
 		return fmt.Errorf("gen: %w", err)
