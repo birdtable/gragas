@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "lock.schema.json",
   "title": "A project's lock: .gragas/lock.yaml, what a yes decided and what the release fixed (lock format 2)",
-  "description": "The lock pins no engine: the engine's minimum is the release's tested set's, and an engine key is refused. The yes entries are written under accepted. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
+  "description": "The lock pins no engine: the engine's minimum is the release's tested set's, and an engine key is refused. The lock holds no yes: each yes is a line of the project's .gragas/history.jsonl, and an accepted key is refused. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -231,39 +231,6 @@
             "type": "string",
             "pattern": "^sha256:[0-9a-f]{64}$",
             "description": "sha256: and 64 lowercase hex digits"
-          }
-        }
-      }
-    },
-    "accepted": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "who",
-          "when",
-          "plan",
-          "command"
-        ],
-        "properties": {
-          "who": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "when": {
-            "type": "string",
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
-          },
-          "plan": {
-            "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$",
-            "description": "sha256: and 64 lowercase hex digits"
-          },
-          "command": {
-            "type": "string",
-            "pattern": "\\S"
           }
         }
       }

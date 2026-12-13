@@ -14,13 +14,6 @@ func WithAccount(w Writer, me string) Writer {
 	return w
 }
 
-// AppendCreating is w calling creating with the file's path after Append's
-// walk and before its open that makes the file.
-func AppendCreating(w Writer, creating func(path string)) Writer {
-	w.creating = creating
-	return w
-}
-
 // ErrRecord is the refusal of an approvals record that is not whole JSON of
 // its form, and ErrNoRoots that of an Approvals that names no root.
 var (
@@ -50,17 +43,6 @@ func LockTaking(l *Lock, taking func(path string)) { l.taking = taking }
 // the roots and before it is made.
 func LockJudged(l *Lock, judged func()) { l.judged = judged }
 
-// JournalJudged is j calling judged after its state folder is judged against
-// the roots and before it is made or opened by Dir.
-func JournalJudged(j Journal, judged func()) Journal {
-	j.judged = judged
-	return j
-}
-
-// JournalHold is how long an Append waits for another process to let go of
-// the journal.
-const JournalHold = journalHold
-
 // Confine is local, go-files' confine.Local with its refusal matching
 // port.ErrOutside, for the fuzz target.
 func Confine(p string) (string, error) { return local(p) }
@@ -72,7 +54,7 @@ func Same(op, path string, f *os.File, walked fs.FileInfo, made bool) error {
 }
 
 // WithOpening makes t call opening with the path between the walk and the
-// open of each Read and Append, so a test swaps the last component there.
+// open of each Read, so a test swaps the last component there.
 func WithOpening(t *Tree, opening func(path string)) {
 	t.opening = opening
 }

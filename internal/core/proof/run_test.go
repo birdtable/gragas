@@ -2,7 +2,6 @@ package proof_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -14,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -815,23 +815,24 @@ func (r *rig) refuse(n int, why string) {
 
 const memoryWhy = "this platform gives no reading of a run's peak memory, so a memory limit cannot be held, so it is not run"
 
-// recordsOf is every record of the journal of the rig's root.
-func (r *rig) recordsOf(t *testing.T) []model.Record {
+// runsOf is every run of the file journal of the rig's root, newest first.
+func (r *rig) runsOf(t *testing.T) []model.FileRun {
 	t.Helper()
-	recs, torn, err := r.w.Ports().Journal.Records(t.Context(), r.root)
-	if err != nil || torn != 0 {
-		t.Fatalf("Records = %v, torn %d", err, torn)
+	runs, err := r.w.Ports().FileJournal.Runs(r.root)
+	if err != nil {
+		t.Fatalf("Runs = %v", err)
 	}
-	return recs
+	return runs
 }
 
-// TestAToolRunTheStepRunnerRefusesLeavesOneJournalRecordNamingIt: a run held
-// to a memory limit on a platform that cannot judge it ends refused, as
-// before, and the journal holds one close record under the run's id, its
-// outcome refused, with the tool, its version and the refusal's text. Risk: a
-// refused run that leaves no trace for a person to read.
-// Planted: no record written.
-func TestAToolRunTheStepRunnerRefusesLeavesOneJournalRecordNamingIt(t *testing.T) {
+// TestAToolRunTheStepRunnerRefusesLeavesOneJournalRunNamingIt: a run held to
+// a memory limit on a platform that cannot judge it ends refused, as before,
+// and the file journal holds one run under the run's id, ended done with the
+// word refused in its extra (ruling 1), naming the tool, its version and the
+// refusal's text, and holding no kept file. Risk: a refused run that leaves
+// no trace for a person to read.
+// Planted: no run begun.
+func TestAToolRunTheStepRunnerRefusesLeavesOneJournalRunNamingIt(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.refuse(1, memoryWhy)
@@ -841,18 +842,29 @@ func TestAToolRunTheStepRunnerRefusesLeavesOneJournalRecordNamingIt(t *testing.T
 	if !errors.Is(err, port.ErrRefused) || got != nil || !strings.Contains(err.Error(), memoryWhy) {
 		t.Fatalf("Run = %+v, %v, want no cell and the refusal, whole", got, err)
 	}
-	recs := r.recordsOf(t)
-	if len(recs) != 1 {
-		t.Fatalf("the journal holds %d records, want one: %+v", len(recs), recs)
+	runs := r.runsOf(t)
+	if len(runs) != 1 {
+		t.Fatalf("the journal holds %d runs, want one: %+v", len(runs), runs)
 	}
-	rec := recs[0]
-	if rec.Run != "prove-7" || rec.Kind != model.KindClose || rec.Command != "prove" || rec.Engine != "0.9.0" {
-		t.Errorf("record %+v, want a close of run prove-7 by prove, written by engine 0.9.0", rec)
+	run := runs[0]
+	v, err := canon.Decode(run.Extra)
+	o, isObject := v.(canon.Object)
+	if err != nil || !isObject {
+		t.Fatalf("the run's extra %s is not one JSON object: %v", run.Extra, err)
 	}
-	var detail struct{ Outcome, Cause, Tool, Version, Why string }
-	if err := json.Unmarshal(rec.Detail, &detail); err != nil {
-		t.Fatal(err)
+	str := func(o canon.Object, k string) string {
+		s, _ := o[k].(canon.String)
+		return string(s)
 	}
+	e := model.RunExtra{Command: str(o, "command"), Engine: str(o, "engine"), Word: str(o, "word")}
+	if run.ID != "prove-7" || run.Outcome != model.RunDone || len(run.Kept) != 0 || e.Command != "prove" || e.Engine != "0.9.0" || e.Word != "refused" || e.State(run) != "refused" {
+		t.Errorf("run %+v extra %+v, want run prove-7 of prove, engine 0.9.0, done, listed refused, no file kept", run, e)
+	}
+	d, isObject := o["detail"].(canon.Object)
+	if !isObject {
+		t.Fatalf("the run's extra %s holds no detail object", run.Extra)
+	}
+	detail := struct{ Outcome, Cause, Tool, Version, Why string }{str(d, "outcome"), str(d, "cause"), str(d, "tool"), str(d, "version"), str(d, "why")}
 	if want := (struct{ Outcome, Cause, Tool, Version, Why string }{"refused", "tool refused", "lint", lintVersion, detail.Why}); detail != want || !strings.Contains(detail.Why, memoryWhy) {
 		t.Errorf("detail %+v, want the refusal, the tool lint %s and the text %q", detail, lintVersion, memoryWhy)
 	}
@@ -860,46 +872,8 @@ func TestAToolRunTheStepRunnerRefusesLeavesOneJournalRecordNamingIt(t *testing.T
 	r.released(t, 1)
 }
 
-// olderJournal is a journal whose every append is refused as host/fs
-// refuses one over a journal of an older form, with the model's error that
-// names the line, the run, the journal and the fix.
-type olderJournal struct{ port.Journal }
-
-func (olderJournal) Append(context.Context, model.Root, model.Record) error {
-	return fmt.Errorf("journal append: %w", &model.OlderJournalError{Line: 1, Run: "r1", Path: "/state/aa.journal"})
-}
-
-// TestARefusalOverAJournalOfAnOlderFormEndsOnTheJournalNotTaking: prove's
-// refusal is journalled by an append that reads nothing first, and over a
-// journal of an older form that append is refused. The run
-// still ends refused, with no cell, the scratch folder released, and the
-// error ends on the refusal not being journalled with the journal's own
-// error under it, by type and by its words. Risk: a refused run that a
-// journal it cannot write lets through, or ends on an error that hides why.
-func TestARefusalOverAJournalOfAnOlderFormEndsOnTheJournalNotTaking(t *testing.T) {
-	t.Parallel()
-	r := newRig(t)
-	r.refuse(1, memoryWhy)
-	req := r.request(model.Isolated, theCase(3, "src/a.go"))
-	req.Run, req.Engine = "prove-7", "0.9.0"
-	p := r.w.Ports()
-	p.Journal = olderJournal{p.Journal}
-	got, err := proof.Run(t.Context(), p, req)
-	if !errors.Is(err, port.ErrRefused) || got != nil || !strings.Contains(err.Error(), memoryWhy) {
-		t.Fatalf("Run = %+v, %v, want no cell and the refusal, whole", got, err)
-	}
-	if _, ok := errors.AsType[*model.OlderJournalError](err); !ok {
-		t.Errorf("Run = %v, want the journal's error under it", err)
-	}
-	if want := "the refusal could not be journalled: journal append: line 1 of the journal /state/aa.journal"; !strings.Contains(err.Error(), want) {
-		t.Errorf("Run = %v, want it to end on %q and the fix", err, want)
-	}
-	r.free(t)
-	r.released(t, 1)
-}
-
 // TestARefusedRunWithNoIdIsJournalledUnderOneOfItsOwn: a request that names no
-// run still leaves the record, under an id the journal accepts.
+// run still leaves the run, under an id the journal accepts.
 func TestARefusedRunWithNoIdIsJournalledUnderOneOfItsOwn(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -907,15 +881,15 @@ func TestARefusedRunWithNoIdIsJournalledUnderOneOfItsOwn(t *testing.T) {
 	if _, err := r.run(model.Isolated, theCase(3, "src/a.go")); !errors.Is(err, port.ErrRefused) {
 		t.Fatalf("Run = %v, want the refusal", err)
 	}
-	recs := r.recordsOf(t)
-	if len(recs) != 1 || !strings.HasPrefix(recs[0].Run, "prove-") {
-		t.Errorf("records %+v, want one under a prove- id", recs)
+	runs := r.runsOf(t)
+	if len(runs) != 1 || !strings.HasPrefix(runs[0].ID, "prove-") {
+		t.Errorf("runs %+v, want one under a prove- id", runs)
 	}
 }
 
-// TestARunNothingRefusedLeavesNoRefusalRecord: a run that passes, one that
+// TestARunNothingRefusedLeavesNoRefusalRun: a run that passes, one that
 // hits a limit and one whose tool is not here write no refusal.
-func TestARunNothingRefusedLeavesNoRefusalRecord(t *testing.T) {
+func TestARunNothingRefusedLeavesNoRefusalRun(t *testing.T) {
 	t.Parallel()
 	for _, hit := range []bool{false, true} {
 		r := newRig(t)
@@ -926,7 +900,7 @@ func TestARunNothingRefusedLeavesNoRefusalRecord(t *testing.T) {
 		if _, err := proof.Run(t.Context(), r.w.Ports(), req); err != nil {
 			t.Fatalf("hit %v: Run = %v", hit, err)
 		}
-		if recs := r.recordsOf(t); len(recs) != 0 {
+		if recs := r.runsOf(t); len(recs) != 0 {
 			t.Errorf("hit %v: the journal holds %+v, want none", hit, recs)
 		}
 	}
@@ -936,7 +910,7 @@ func TestARunNothingRefusedLeavesNoRefusalRecord(t *testing.T) {
 	if got, err := proof.Run(t.Context(), r.w.Ports(), req); err != nil || got[0].Reason != model.ReasonToolMissing {
 		t.Fatalf("tool missing: Run = %+v, %v", got, err)
 	}
-	if recs := r.recordsOf(t); len(recs) != 0 {
+	if recs := r.runsOf(t); len(recs) != 0 {
 		t.Errorf("tool missing: the journal holds %+v, want none", recs)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -126,54 +127,47 @@ func snapshot(t *testing.T, dirs ...string) []string {
 	return out
 }
 
-// TestCacheListReadsAndWritesNothing: against a state folder that holds an
-// open run and a cache folder that holds a file, list counts them and leaves
-// both folders exactly as it found them: no file made, changed, touched or
-// removed, and no folder made. It reads through the Tree and never writes (the
-// persisted-files test of the issue follows with clear, the only cache
-// command that writes). Risk: a listing that creates the folder it lists.
+// TestCacheListReadsAndWritesNothing: against a state folder that holds the
+// working folder's file journal with an open run, and a cache folder that
+// holds a file, list counts them and leaves both folders exactly as it found
+// them: no file made, changed, touched or removed, and no folder made, the
+// journal folder of a root no run has begun in among them. It reads through
+// the Tree and never writes (the persisted-files test of the issue follows
+// with clear, the only cache command that writes). Risk: a listing that
+// creates the folder it lists.
 func TestCacheListReadsAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	env, state := folders(t)
 	cache := appFolders(t, env).Cache
-	for dir, files := range map[string]map[string]string{
-		state: {
-			"aa.journal":        runlogLine(t, "r1", json.RawMessage(`{"v":1,"kind":"intent","at":1000}`)) + "\n",
-			"aa.copies/r1/bb":   "copy",
-			"unrelated.keep-me": "x",
-		},
-		cache: {"explain/index": "index"},
-	} {
-		for name, body := range files {
-			p := filepath.Join(dir, name)
-			if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			filestest.WriteFile(t, p, []byte(body))
-		}
-	}
+	repo := fixture(t)
+	plantRuns(t, repo, state, []plantedRun{genRun("r1", "open", "a.txt", "half")})
+	put(t, state, map[string]string{"unrelated.keep-me": "x"})
+	put(t, cache, map[string]string{"explain/index": "index"})
 	// A folder that is not there stays not there.
 	absent := filepath.Join(filepath.Dir(cache), "never-made")
 	before := snapshot(t, state, cache, absent)
-	r := run(t, fixture(t), env, "cache", "list", "--json")
-	if r.code != 0 {
-		t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
-	}
-	var doc struct {
-		Kinds []struct {
-			Kind  string `json:"kind"`
-			Files int    `json:"files"`
-			Open  *int   `json:"open"`
-		} `json:"kinds"`
-	}
-	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
-		t.Fatal(err)
-	}
-	if j := doc.Kinds[0]; j.Kind != "journal" || j.Files != 2 || j.Open == nil || *j.Open != 1 {
-		t.Errorf("journal row %+v, want two files and one open run", j)
-	}
-	if e := doc.Kinds[1]; e.Kind != "explain" || e.Files != 1 {
-		t.Errorf("explain row %+v, want the one file of the cache folder", e)
+	for _, at := range []string{repo, fixture(t)} {
+		r := run(t, at, env, "cache", "list", "--json")
+		if r.code != 0 {
+			t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+		var doc struct {
+			Kinds []struct {
+				Kind  string `json:"kind"`
+				Files int    `json:"files"`
+				Open  *int   `json:"open"`
+			} `json:"kinds"`
+		}
+		if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
+			t.Fatal(err)
+		}
+		open := map[string]int{repo: 1}[at]
+		if j := doc.Kinds[0]; j.Kind != "journal" || j.Files == 0 || j.Open == nil || *j.Open != open {
+			t.Errorf("journal row %+v from %s, want the journal's files and %d open runs, the folder's own", j, at, open)
+		}
+		if e := doc.Kinds[1]; e.Kind != "explain" || e.Files != 1 {
+			t.Errorf("explain row %+v, want the one file of the cache folder", e)
+		}
 	}
 	if after := snapshot(t, state, cache, absent); !slices.Equal(before, after) {
 		t.Errorf("a list changed what it read:\nbefore %v\nafter  %v", before, after)
@@ -192,46 +186,33 @@ func put(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-// TestThePopulatedCacheListGoldens: cache list over a state folder that holds
-// closed runs, one still open and their copies, and a cache folder that holds
-// an entry of a kind that dates nothing; and over a journal with a line of a
-// newer version, whose age is null with its note. At 80, 60 and 40 columns,
-// each against its golden, written only with -update by a person who reads
-// the diff. The oldest is a date so that the clock does not move a golden.
-// Risk: a listing whose populated shape, its null and its note change unseen.
+// TestThePopulatedCacheListGoldens: the listing over a state folder that
+// holds the working folder's file journal, two closed runs and one still
+// open with the copies they kept, and another folder's journal with a run
+// open, and a cache folder that holds an entry of a kind that dates nothing.
+// At 80, 60 and 40 columns, each against its golden, written only with
+// -update by a person who reads the diff. The file journal dates a run by
+// the clock it began at, so the oldest's date is masked. Risk: a listing
+// whose populated shape, or whose count of another folder's runs, changes
+// unseen.
 func TestThePopulatedCacheListGoldens(t *testing.T) {
 	t.Parallel()
-	repo := fixture(t)
-	cases := map[string]struct{ state, cache map[string]string }{
-		"cache-list-populated": {
-			state: map[string]string{
-				"aa.journal": strings.Join([]string{
-					runlogLine(t, "r1", json.RawMessage(`{"v":1,"kind":"intent","at":1770000000}`), json.RawMessage(`{"v":1,"kind":"close","at":1770000100}`)),
-					runlogLine(t, "r2", json.RawMessage(`{"v":1,"kind":"intent","at":1775000000}`)),
-					runlogLine(t, "r3", json.RawMessage(`{"v":1,"kind":"intent","at":1778000000}`), json.RawMessage(`{"v":1,"kind":"close","at":1778000200}`)),
-				}, "\n") + "\n",
-				"aa.copies/r1/dd": "a copy of a file a run replaced",
-				"bb.journal":      runlogLine(t, "r9", json.RawMessage(`{"v":1,"kind":"intent","at":1779000000}`)) + "\n",
-			},
-			cache: map[string]string{"explain/index": "an index of some length, kept for explain"},
-		},
-		"cache-list-newer": {
-			state: map[string]string{"aa.journal": runlogLine(t, "r1", json.RawMessage(`{"v":9,"kind":"close","at":1770000100}`)) + "\n"},
-		},
-	}
-	for name, tc := range cases {
-		for _, cols := range []string{"80", "60", "40"} {
-			t.Run(name+"-"+cols, func(t *testing.T) {
-				env, state := folders(t)
-				put(t, state, tc.state)
-				put(t, appFolders(t, env).Cache, tc.cache)
-				env["COLUMNS"] = cols
-				r := run(t, repo, env, "cache", "list")
-				if r.code != 0 {
-					t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
-				}
-				uitest.Golden(t, name+"-"+cols, "$ gragas cache list\n--- stdout\n"+r.stdout+"--- stderr\n"+r.stderr)
-			})
-		}
+	date := regexp.MustCompile(`\b2[0-9]{3}-[0-9]{2}-[0-9]{2}\b`)
+	for _, cols := range []string{"80", "60", "40"} {
+		t.Run("cache-list-populated-"+cols, func(t *testing.T) {
+			t.Parallel()
+			env, state := folders(t)
+			repo, other := fixture(t), fixture(t)
+			put(t, repo, map[string]string{"a.txt": "a file a run replaced"})
+			plantRuns(t, repo, state, []plantedRun{genRun("r1", "done", "a.txt", "new"), genRun("r3", "done", "b.txt", "made"), genRun("r2", "open", "a.txt", "half")})
+			plantRuns(t, other, state, []plantedRun{genRun("r9", "open", "c.txt", "half")})
+			put(t, appFolders(t, env).Cache, map[string]string{"explain/index": "an index of some length, kept for explain"})
+			env["COLUMNS"] = cols
+			r := run(t, repo, env, "cache", "list")
+			if r.code != 0 {
+				t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
+			}
+			uitest.Golden(t, "cache-list-populated-"+cols, date.ReplaceAllString("$ gragas cache list\n--- stdout\n"+r.stdout+"--- stderr\n"+r.stderr, "YYYY-MM-DD"))
+		})
 	}
 }

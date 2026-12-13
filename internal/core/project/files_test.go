@@ -96,7 +96,6 @@ func fullLock() model.ProjectLock {
 		Agents: model.LockAgents{Folders: []string{".claude"}, Reviewer: "review",
 			Hooks: []model.LockAgentHook{{Folder: ".claude", File: ".claude/settings.json"}}},
 		Renderings: []model.Digested{{Name: "AGENTS.md", Digest: sum}},
-		Yes:        []model.LockYes{{Who: "platform-team", When: "2026-11-30", Plan: sum, Command: "upgrade"}},
 		Provenance: &model.LockProvenance{From: "1.1.0", To: "1.2.0", When: "2026-11-30", Map: "preset diff"},
 	}
 }
@@ -271,7 +270,7 @@ func TestEachFileRefusesAnUnknownKeyByFileAndLine(t *testing.T) {
 			data := string(golden(t, k, "full.yaml"))
 			lines := strings.Count(data, "\n")
 			keys := map[string]string{
-				"lock":      "format, release, bundle_digest, files, presets, copied, checkers, adapters_used, agents, renderings, accepted and provenance",
+				"lock":      "format, release, bundle_digest, files, presets, copied, checkers, adapters_used, agents, renderings and provenance",
 				"state":     "format, tools, last_fetch and withdrawn",
 				"manifest":  "format, parts, kinds and name",
 				"waivers":   "format and waivers",
@@ -320,7 +319,7 @@ func TestWaiversAndBaselinesRefuseABadDateByFileAndLine(t *testing.T) {
 	refusedAt(t, kinds()[3], edit(waiverDoc, "expiry", "2027-02-30"), 9, `waiver w-1: expiry "2027-02-30" is not a date: write it YYYY-MM-DD, a real day`)
 	refusedAt(t, kinds()[3], edit(waiverDoc, "expiry", "soon"), 9, `waiver w-1: expiry "soon" is not a date: write it YYYY-MM-DD, a real day`)
 	refusedAt(t, kinds()[4], edit(baselineDoc, "zero_by", "2027-1-1"), 8, `baseline b-1: zero_by "2027-1-1" is not a date: write it YYYY-MM-DD, a real day`)
-	refusedAt(t, kinds()[0], strings.Replace(string(golden(t, kinds()[0], "full.yaml")), "2026-11-30", "2026-13-01", 1), lineOf(t, kinds()[0], "when:"), `accepted 1: when "2026-13-01" is not a date: write it YYYY-MM-DD, a real day`)
+	refusedAt(t, kinds()[0], strings.Replace(string(golden(t, kinds()[0], "full.yaml")), "2026-11-30", "2026-13-01", 1), lineOf(t, kinds()[0], "when:"), `provenance: when "2026-13-01" is not a date: write it YYYY-MM-DD, a real day`)
 }
 
 // lineOf is the line of the first line of k's full golden that holds s.
@@ -353,6 +352,15 @@ func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 func TestBaselinesRefuseANegativeCount(t *testing.T) {
 	t.Parallel()
 	refusedAt(t, kinds()[4], edit(baselineDoc, "count", "-1"), 6, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
+}
+
+// TestTheLockRefusesAYes: a project's yes is a line of its history, never a
+// key of the lock, so a lock that holds accepted is refused by name, pointing
+// at the history. Risk: a yes kept where no history reader looks.
+func TestTheLockRefusesAYes(t *testing.T) {
+	t.Parallel()
+	doc := string(golden(t, kinds()[0], "least.yaml")) + "accepted: []\n"
+	refusedAt(t, kinds()[0], doc, strings.Count(doc, "\n"), "accepted is not a key of the lock: the lock holds no yes, as each yes is a line of .gragas/history.jsonl; take the key out")
 }
 
 func TestTheLockRefusesAnEngine(t *testing.T) {

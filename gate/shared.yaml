@@ -189,22 +189,6 @@ shared:
     export: Compare
     status: local
     since: 0.1.0
-  # A run's copy of a file before it is replaced, and the restore that puts one
-  # back. The journal's records are go-run's runlog, opened
-  # through the state folder held as Log.Root; a copy and a restore still go
-  # through host/fs's own Writer: the copy in the held state folder, the
-  # restore in the project's root. go-files' write.Keep and PutBack open a
-  # file's folder by its path, and v0.14.0's KeepIn and PutBackIn take the file
-  # and its copy beneath one root, where a file and its copy here are beneath
-  # two. go-files v0.15.0, which go.mod pins, has no form over two roots, so
-  # the row is later. No primitive is banned: a copy
-  # is a Writer.Replace, which no call name tells from another write.
-  - capability: journal-copy
-    owner: internal/host/fs
-    export: Journal.Keep
-    status: later
-    until: "a go-files tag keeps and restores a file over two roots"
-    since: 0.1.0
   # A private folder made below a path not judged yet: every name of it that is
   # there is judged top down first, then what is missing is made, by go-files'
   # trust.MkdirPrivate. A folder that is there is walked and kept, not judged
@@ -234,3 +218,6 @@ removed:
   - capability: common-git-dir
     decision: common-git-dir-read-where-used
     why: "its one package is gone: the one user, a docs test, reads the common git dir itself in gitenv's environment, and go-gitrun reads it inside its own verbs"
+  - capability: journal-copy
+    decision: journal-copy-kept-by-the-file-journal
+    why: "the file journal keeps each file's old bytes in its own state folder and puts them back on a roll-back, so host/fs keeps no copy of its own and Journal.Keep is gone"

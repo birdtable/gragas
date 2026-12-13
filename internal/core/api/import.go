@@ -142,7 +142,7 @@ func pluginConfigEntries(ctx context.Context, p port.Ports, ask model.ChangeAsk,
 		}
 		files = append(files, link.ConfigFile{Path: name, Data: data})
 	}
-	run, err := beginReadRun(ctx, p.Journal, p.Clock, ask, in.Tool)
+	run, err := beginReadRun(ctx, p.FileJournal, p.Clock, ask, in.Tool)
 	if err != nil {
 		return nil, err
 	}

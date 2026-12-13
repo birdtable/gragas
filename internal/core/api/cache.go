@@ -2,10 +2,9 @@ package coreapi
 
 // What gragas keeps on this machine, listed: each kind, its size, its oldest
 // entry and the age at which it is cleared by default. The call reads through
-// the Tree port, and reads each journal file's records with the Journal's own
-// reader of its bytes, and writes nothing (cache clear follows with the
-// Writer's removal). Nothing it reads carries a project's name: the files are
-// named by digests.
+// the Tree port, and reads the working folder's runs from the FileJournal,
+// and writes nothing (cache clear follows with the file journal's Forget).
+// Nothing it reads carries a project's name: the files are named by digests.
 
 import (
 	"context"
@@ -31,8 +30,8 @@ type CacheKind struct {
 	Dir string
 	// Names are the files of the kind, as path.Match patterns relative to Dir.
 	Names []string
-	// Journal is whether the files are journal files, which say how old an
-	// entry is.
+	// Journal is whether the files are the file journal's, whose runs say how
+	// old an entry is.
 	Journal bool
 	// Built is whether this build fills the kind.
 	Built bool
@@ -45,6 +44,9 @@ type CacheKind struct {
 // CacheAsk is what a listing is asked for: the kinds, and how long they are
 // kept, as the keep setting says it and in seconds.
 type CacheAsk struct {
+	// Root is the folder the file journal's runs are read for: the working
+	// folder's. "" holds no runs.
+	Root        model.Root
 	Kinds       []CacheKind
 	Keep        string
 	KeepSeconds int64
@@ -68,7 +70,7 @@ func CacheList(ctx context.Context, ports port.Ports, ask CacheAsk) (CacheListin
 			return CacheListing{}, err
 		}
 		row := CacheKindRow{Kind: k.Name, Holds: k.Holds, Built: k.Built, ClearedAfter: ask.Keep}
-		if err := fill(ctx, ports, k, &row, now); err != nil {
+		if err := fill(ports, ask.Root, k, &row, now); err != nil {
 			return CacheListing{}, fmt.Errorf("%s: %w", k.Name, err)
 		}
 		out.Kinds = append(out.Kinds, row)
@@ -77,7 +79,7 @@ func CacheList(ctx context.Context, ports port.Ports, ask CacheAsk) (CacheListin
 }
 
 // fill reads one kind into row.
-func fill(ctx context.Context, ports port.Ports, k CacheKind, row *CacheKindRow, now int64) error {
+func fill(ports port.Ports, runsOf model.Root, k CacheKind, row *CacheKindRow, now int64) error {
 	tree := ports.Tree
 	nothing := func(why string) {
 		row.Oldest, row.Age, row.OldestNote = nil, nil, why
@@ -101,12 +103,13 @@ func fill(ctx context.Context, ports port.Ports, k CacheKind, row *CacheKindRow,
 	if err != nil {
 		return err
 	}
-	// The journal's reader judges the state folder as every call of the
-	// Journal does, so it is asked first, with no bytes, before a file there
-	// is listed or read: a state folder a clone carries ends the listing,
-	// matching port.ErrCarried, and no planted journal is counted.
-	if k.Journal {
-		if _, _, err := ports.Journal.RecordsOf(ctx, nil); err != nil {
+	// The file journal judges the state folder as every call of it does, so
+	// its runs are asked first, before a file there is listed: a state
+	// folder a clone carries ends the listing, matching port.ErrCarried, and
+	// no planted journal is counted.
+	var runs []model.FileRun
+	if k.Journal && runsOf != "" {
+		if runs, err = ports.FileJournal.Runs(runsOf); err != nil {
 			return err
 		}
 	}
@@ -115,16 +118,12 @@ func fill(ctx context.Context, ports port.Ports, k CacheKind, row *CacheKindRow,
 		return err
 	}
 	var size int64
-	var journals []string
 	for _, e := range entries {
 		if e.Dir || !named(k, e.Path) {
 			continue
 		}
 		row.Files++
 		size += e.Size
-		if k.Journal && path.Ext(e.Path) == ".journal" {
-			journals = append(journals, e.Path)
-		}
 	}
 	row.Size = &size
 	switch {
@@ -135,7 +134,7 @@ func fill(ctx context.Context, ports port.Ports, k CacheKind, row *CacheKindRow,
 	case !k.Journal:
 		nothing("this kind carries no record of when an entry was made")
 	default:
-		return fillRuns(ctx, ports, root, journals, row, now)
+		fillRuns(runs, row, now)
 	}
 	return nil
 }
@@ -161,77 +160,27 @@ func named(k CacheKind, name string) bool {
 	})
 }
 
-// tally is what the journals add up to: the runs without a close, the
-// oldest close, and why a journal was not read, by the journal's own reader.
-type tally struct {
-	open   map[string]bool
-	oldest int64
-	closed int
-	newer  int
-	older  []string
-}
-
-// add takes the records of one journal, in the order its reader answers
-// them: a run's intent opens it and its close closes it.
-func (t *tally) add(records []model.Record) {
-	for _, r := range records {
-		switch r.Kind {
-		case model.KindIntent:
-			t.open[r.Run] = true
-		case model.KindClose:
-			delete(t.open, r.Run)
-			if t.closed == 0 || r.At < t.oldest {
-				t.oldest = r.At
-			}
-			t.closed++
+// fillRuns says of runs, those of the root's file journal, how old the oldest
+// ended run is, taken from when it began, and how many are open. The file
+// journal answers for one root, the working folder's, so the row says what
+// that root holds; a run another root holds is not counted.
+func fillRuns(runs []model.FileRun, row *CacheKindRow, now int64) {
+	open, ended, oldest := 0, 0, int64(0)
+	for _, r := range runs {
+		if r.Outcome == "" {
+			open++
+			continue
 		}
-	}
-}
-
-// fillRuns reads the journal files for how old the oldest closed run is and
-// how many runs are open. Each file is read by the journal's own reader
-// so the listing reads what Records reads. A journal it
-// refuses, of a newer version or of an older release's form, is said so in
-// the row's note, the age unknown rather than wrong, and the open runs are
-// those of the journals read; the listing goes on. A cancel ends it.
-func fillRuns(ctx context.Context, ports port.Ports, root model.Root, files []string, row *CacheKindRow, now int64) error {
-	t := tally{open: map[string]bool{}}
-	for _, f := range files {
-		data, err := ports.Tree.Read(root, f)
-		if err != nil {
-			return err
+		if ended == 0 || r.Began < oldest {
+			oldest = r.Began
 		}
-		records, _, err := ports.Journal.RecordsOf(ctx, data)
-		newer, isNewer := errors.AsType[*model.NewerRecordError](err)
-		_, isOlder := errors.AsType[*model.OlderJournalError](err)
-		switch {
-		case isNewer:
-			t.newer = max(t.newer, newer.Found)
-		case isOlder:
-			t.older = append(t.older, f)
-		case err != nil:
-			return err
-		default:
-			t.add(records)
-		}
+		ended++
 	}
-	n := len(t.open)
-	row.Open = &n
-	var notes []string
-	if t.newer > 0 {
-		notes = append(notes, fmt.Sprintf("a record is version %d and this engine reads up to version %d", t.newer, model.RecordVersion))
-	}
-	if len(t.older) > 0 {
-		notes = append(notes, fmt.Sprintf("%s is of an older release's form, which this engine does not read: recover its runs with that release (gragas journal recover), then remove it", strings.Join(t.older, ", ")))
-	}
-	switch {
-	case len(notes) > 0:
-		row.OldestNote = strings.Join(notes, "; ")
-	case t.closed == 0:
+	row.Open = &open
+	if ended == 0 {
 		row.OldestNote = "no run has closed"
-	default:
-		age := max(now-t.oldest, 0)
-		row.Oldest, row.Age = &t.oldest, &age
+		return
 	}
-	return nil
+	age := max(now-oldest, 0)
+	row.Oldest, row.Age = &oldest, &age
 }
