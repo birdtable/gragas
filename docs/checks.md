@@ -129,6 +129,7 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `tasks.release-build.env` | `GOPROXY` | `off` | the release build fetches no module |
 | `tasks.release-build.env` | `GOFLAGS` | `-mod=readonly` | the release build writes no `go.mod` or `go.sum` |
 | `tasks.crash.env` | `CRASH_POINTS` | `400` | the crash run's seeded boundaries |
+| `tasks.ci-store.env` | `CGO_ENABLED` | `1` | the store module (`store/`) links DuckDB through cgo, so its tests and its measurement build with cgo on; no release recipe does (go.layout.4, exempted for the store members by `go-layout-4-store`) |
 | `tasks.*.env` | `PLAYWRIGHT_BROWSERS_PATH` | `{{.ROOT_DIR}}/.tools/playwright` | the folder `gragas-dev browsers` checks; setting it makes the task a browser member, which `TestTheBrowsersLinesOfTheTaskfile` holds |
 | `tasks.*.vars` | `INPUTS` | `*` | the files a member's skip reads, in its `status:` |
 | `tasks.*.vars` | `START` | `*` | the time a tier starts, for its budget line |

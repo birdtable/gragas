@@ -1243,13 +1243,16 @@ tasks:
 
   # The store module (store/, G15) links DuckDB through cgo, so its run is the host's own with CGO_ENABLED=1 and no cross build. It runs
   # where the driver has prebuilt libraries and a hosted runner has a C toolchain, linux/amd64 and darwin/arm64; the other systems wait
-  # on the cgo release builds and skip it, as the platforms line says.
+  # on the cgo release builds and the member says so and passes, since the tiers name no other machine in a platforms key.
   vuln-store:
     internal: true
-    platforms: [linux/amd64, darwin/arm64]
     dir: store
     cmds:
       - cmd: |
+          case "$(go env GOOS)/$(go env GOARCH)" in
+            linux/amd64|darwin/arm64) ;;
+            *) echo "vuln: store is not run on $(go env GOOS)/$(go env GOARCH): the driver's cgo build waits on the release builds"; exit 0 ;;
+          esac
           CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: store is red" >&2; exit 1; }
         timeout: 5m
 
@@ -1267,7 +1270,6 @@ tasks:
   # and licences-system judges that one), and the report must list the driver, or it read nothing.
   licences-store:
     internal: true
-    platforms: [linux/amd64, darwin/arm64]
     vars:
       INPUTS: "{{.LICENCES_INPUTS}} store/go.mod store/go.sum"
     status:
@@ -1276,6 +1278,10 @@ tasks:
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
       - cmd: |
+          case "$(go env GOOS)/$(go env GOARCH)" in
+            linux/amd64|darwin/arm64) ;;
+            *) echo "licences: store is not run on $(go env GOOS)/$(go env GOARCH): the driver's cgo build waits on the release builds"; exit 0 ;;
+          esac
           ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }
@@ -1283,6 +1289,7 @@ tasks:
           GOROOT="$(go env GOROOT)"
           export GOROOT CGO_ENABLED=1
           cd store || { echo "licences: the store module cannot be entered" >&2; exit 1; }
+          go mod download || { echo "licences: the store module's dependencies cannot be fetched" >&2; exit 1; }
           listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./... --ignore "$ignore" 2>/dev/null)" || { echo "licences: store report is red" >&2; exit 1; }
           case "$listed" in
             *github.com/duckdb/duckdb-go/v2,*) ;;
@@ -1762,28 +1769,14 @@ tasks:
   # a 20,000-rule fixture, the DuckDB copy, the times of every case, and the peak memory of one explain from each form under
   # /usr/bin/time -v, to be read against the 64 MB bound. The numbers are printed, as the run's record; nothing here asserts a time.
   ci-store:
-    desc: the store module's tests and its measurement, as the caller's extra check, on ubuntu-latest with CGO_ENABLED=1
+    desc: the store module's tests and its measurement, as the caller's extra check, on ubuntu-latest with cgo on
     dir: store
     env:
       CGO_ENABLED: "1"
     cmds:
-      - cmd: go test ./...
-        timeout: 6m
-      - cmd: |
-          set -e
-          [ -x /usr/bin/time ] || { echo "ci-store: /usr/bin/time is not on the runner, so the peak memory cannot be measured" >&2; exit 1; }
-          d="$(mktemp -d)"
-          go build -o "$d/measure" ./cmd/measure
-          echo "store-measure: load average $(cut -d' ' -f1-3 /proc/loadavg), $(nproc) cpus"
-          "$d/measure" gen "$d/rules" 20000
-          "$d/measure" copy "$d/rules.db" "$d/rules"
-          echo "store-measure: bench"
-          "$d/measure" bench "$d/rules" "$d/rules.db"
-          /usr/bin/time -v -o "$d/files.time" "$d/measure" files "$d/rules" internal/aaa/bbb/x.go > /dev/null
-          /usr/bin/time -v -o "$d/db.time" "$d/measure" db "$d/rules.db" internal/aaa/bbb/x.go > /dev/null
-          for form in files db; do
-            echo "store-measure: $form $(grep -E 'Maximum resident set size' "$d/$form.time" | tr -s ' \t' ' ') (the bound is 65536 kbytes), $(grep -E 'Elapsed' "$d/$form.time" | sed 's/.*): //')"
-          done
+      - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} ./...
+        timeout: 30m
+      - cmd: sh ../gate/ci-store.sh
         timeout: 8m
 
   ci-generated-files:

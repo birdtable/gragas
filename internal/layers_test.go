@@ -463,7 +463,9 @@ func TestTheTreeKeepsTheTable(t *testing.T) {
 		"test closures": func(*testing.T) []string { return closures(tb, w) },
 		"build recipes": func(t *testing.T) []string {
 			t.Helper()
-			return releaseTags(recipes(t, w))
+			// no day is given: no test reads a clock (the clock adapter holds it), and the gate's exemptions check fails an expired row
+			waived, bad := layoutWaivers(exemptRows(t, "go.layout.4"), "")
+			return append(releaseTagsExcept(recipes(t, w), waived), bad...)
 		},
 		"refused names": func(*testing.T) []string { return refusedNames(tb, w) },
 		"line limit": func(*testing.T) []string {

@@ -56,6 +56,8 @@ func shapeExceptions() map[string]map[string]string {
 		"ci-release":        {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-tests":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-checks": {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		// The store's measurement is a script of the hosted runner's own programs (/usr/bin/time, grep), run by the target alone.
+		"ci-store": {"sh": "the target's measurement is gate/ci-store.sh, which reads /usr/bin/time and /proc on the ubuntu runner"},
 	}
 }
 
