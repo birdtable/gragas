@@ -11,24 +11,61 @@ import (
 
 // helpCommands is the block of the root's help that lists the commands of
 // the tree: every row built or legacy, with its two examples. It is made from
-// the registry, so help says only what the code does (cli.commands.9).
-func helpCommands(r kit.Registry) string {
-	var lines [][2]string
-	width := 0
-	for _, c := range r.InTree() {
-		if c.Name == "help" {
-			continue
+// the registry, so help says only what the code does (cli.commands.9). In a
+// rulebook or a project it lists the commands that run there; in both, the
+// rulebook's first, then the rest after a blank line; in neither, or with all
+// set, every command.
+func helpCommands(r kit.Registry, p Place, all bool) string {
+	var groups [][]kit.Command
+	for _, g := range helpGroups(p, all) {
+		var cs []kit.Command
+		for _, c := range r.InTree() {
+			if c.Name != "help" && g(c.Context) {
+				cs = append(cs, c)
+			}
 		}
-		for _, e := range c.Examples {
-			lines = append(lines, [2]string{e.Line, e.Does})
-			width = max(width, len([]rune(e.Line)))
+		groups = append(groups, cs)
+	}
+	type line struct{ text, does string }
+	var lines []line
+	width := 0
+	for i, cs := range groups {
+		if i > 0 && len(cs) > 0 && len(lines) > 0 {
+			lines = append(lines, line{})
+		}
+		for _, c := range cs {
+			for _, e := range c.Examples {
+				lines = append(lines, line{e.Line, e.Does})
+				width = max(width, len([]rune(e.Line)))
+			}
 		}
 	}
 	var b strings.Builder
 	for _, l := range lines {
-		b.WriteString("  " + kit.Column(l[0], width+2) + l[1] + "\n")
+		if l.text == "" {
+			b.WriteString("\n")
+			continue
+		}
+		b.WriteString("  " + kit.Column(l.text, width+2) + l.does + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// helpGroups are the runs of commands help lists in place p, in order, each a
+// test over a command's context. Both lists the commands that only run in a
+// rulebook first, and the rest second; the full list is one run.
+func helpGroups(p Place, all bool) []func(kit.Context) bool {
+	every := func(kit.Context) bool { return true }
+	if all || p == PlaceNeither {
+		return []func(kit.Context) bool{every}
+	}
+	if p == PlaceBoth {
+		return []func(kit.Context) bool{
+			func(c kit.Context) bool { return c == kit.InRulebook },
+			func(c kit.Context) bool { return c != kit.InRulebook },
+		}
+	}
+	return []func(kit.Context) bool{func(c kit.Context) bool { return fits(c, p) }}
 }
 
 // menuHint is what answers the menu without a terminal: the command it would

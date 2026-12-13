@@ -25,6 +25,8 @@ $ gragas journal restore --help
   FLAGS
 
     --accessible  Plain questions (ACCESSIBLE)
+    --all         Help lists every command, not only those
+                  that run here
     --config      The settings file (GRAGAS_CONFIG)
     -h --help     Help for restore
     --json        Answer in one JSON document

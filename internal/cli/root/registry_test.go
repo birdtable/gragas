@@ -313,7 +313,7 @@ func TestAFlagNameHasOneMeaningAndTypeInEveryCommand(t *testing.T) {
 func TestHelpTheMenuAndTheReadmeTableAreTheRegistrysAsGoldens(t *testing.T) {
 	t.Parallel()
 	reg := commands()
-	configtest.Golden(t, "help-commands.golden", []byte(helpCommands(reg)+"\n"))
+	configtest.Golden(t, "help-commands.golden", []byte(helpCommands(reg, PlaceNeither, false)+"\n"))
 	configtest.Golden(t, "readme-table.golden", []byte(readmeTable(reg)))
 }
 
