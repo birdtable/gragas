@@ -141,7 +141,7 @@ func guarded() []struct{ table, column, holds string } {
 		{"dimensions", "when_missing", "'refuse', 'warn', 'nothing'"},
 		{"tag_relations", "relation", "'implies'"},
 		{"tag_matchers", "matcher_kind", "'path', 'file_present', 'dependency', 'declared'"},
-		{"tag_matchers", "matcher_kind", "pattern_regex IS NOT NULL"},
+		{"tag_matchers", "matcher_kind", "pattern IS NOT NULL"},
 		{"rulebook", "only_row", "only_row = 1"},
 		{"rule_sources", "backs", "'statement', 'check'"},
 		{"rules", "strength", "IN ("},
