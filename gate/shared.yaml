@@ -205,21 +205,6 @@ shared:
     status: later
     until: "a go-files tag keeps and restores a file over two roots"
     since: 0.1.0
-  # The versions of a git source: its tags named v and major.minor.patch. A
-  # source at a path is held as a fetch holds it and listed by go-gitrun's
-  # Tags in its git dir. go-gitrun v0.4.0 lists no URL's tags over the
-  # transport pairs a fetch runs with (RemoteRefs takes a named remote, and a
-  # fetch verb's refspec is one tag), and its Tags reads no bare repository
-  # (it runs where git finds the repository, and safe.bareRepository=explicit
-  # refuses a bare one there), so the medium refuses both, naming the version
-  # to give instead, and the row is later. No primitive is banned: no copy of
-  # a listing stands.
-  - capability: git-source-tags
-    owner: internal/host/git
-    export: Git.Versions
-    status: later
-    until: "a go-gitrun tag lists a URL's tags over the caller's transport pairs, and a bare repository's tags by its git dir"
-    since: 0.1.0
   # A private folder made below a path not judged yet: every name of it that is
   # there is judged top down first, then what is missing is made, by go-files'
   # trust.MkdirPrivate. A folder that is there is walked and kept, not judged

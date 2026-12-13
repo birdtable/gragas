@@ -445,6 +445,52 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 	return verbFetchSSH(), []value{line, src}, nil
 }
 
+// listing is the transport a listing of the tags at the URL src runs over,
+// for go-gitrun's RemoteRefsOf: the pairs transport's fetch of src runs
+// with, after the same checks and before anything runs. An https:// host
+// takes httpConfig, with no credential or with the helper
+// programs.credential names; an ssh:// host the ssh programs.ssh names,
+// with the account's known_hosts. RemoteRefsOf adds gitrun's resets before
+// them, and reads no configuration and no home of the account's.
+func (g *Git) listing(ctx context.Context, src value) (gitrun.Transport, error) {
+	if strings.HasPrefix(src.text, "https://") {
+		cfg := httpConfig()
+		ca, err := g.caValues()
+		if err != nil {
+			return gitrun.Transport{}, err
+		}
+		for _, v := range ca {
+			cfg = append(cfg, "http.sslCAInfo="+v.text)
+		}
+		if g.cfg.Credential != "" {
+			helper, err := g.shellPath(ctx, credentialHelper(), g.cfg.Credential)
+			if err != nil {
+				return gitrun.Transport{}, err
+			}
+			line, err := helperLine(helper)
+			if err != nil {
+				return gitrun.Transport{}, credentialHelper().refused(err.Error(), "")
+			}
+			cfg = append(cfg, "credential.helper="+line.text)
+		}
+		return gitrun.Transport{Transports: []string{"https"}, Config: cfg}, nil
+	}
+	ssh, err := g.shellPath(ctx, sshProgram(), g.cfg.SSH)
+	if err != nil {
+		return gitrun.Transport{}, err
+	}
+	s := knownHosts(hostOf(src.text))
+	kh, err := g.knownHostsFile(ctx, s)
+	if err != nil {
+		return gitrun.Transport{}, err
+	}
+	line, err := sshLine(ssh, kh)
+	if err != nil {
+		return gitrun.Transport{}, s.refused(err.Error(), "")
+	}
+	return gitrun.Transport{Transports: []string{"ssh"}, Config: []string{"ssh.variant=ssh", "core.sshCommand=" + line.text}}, nil
+}
+
 // caValues is the value of the test's CA file an https fetch's httpPairs
 // names, in a test of this package that set one (WithCA), and none in any
 // other binary.
