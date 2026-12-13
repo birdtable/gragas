@@ -11,7 +11,9 @@ set -eu
 
 module=github.com/birdtable/gragas
 store=$module/internal/host/store
-CGO_ENABLED=1 go list -f '{{.ImportPath}} {{join .Deps " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./... |
+# go list runs alone, so that set -e sees its status: in a pipe a failed go list would end the list empty and the legs green.
+deps=$(CGO_ENABLED=1 go list -f '{{.ImportPath}} {{join .Deps " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./...)
+printf '%s\n' "$deps" |
 	awk -v s="$store" -v m="$module" '{
 		skip = 0
 		for (i = 1; i <= NF; i++) if ($i == s || index($i, s "/") == 1) skip = 1
