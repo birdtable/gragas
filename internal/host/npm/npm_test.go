@@ -1,6 +1,7 @@
 package npm_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,5 +78,33 @@ func TestReaderHoldsTheCapAtItsBoundary(t *testing.T) {
 	rows, err = read(t, pkg+strings.Repeat(" ", over-len(pkg)))
 	if err == nil || len(rows) != 0 {
 		t.Errorf("over the cap: rows %v error %v", rows, err)
+	}
+}
+
+// Each document below is read as npm reads it: only the exact key counts, and
+// the last copy of a repeated key wins.
+func TestReaderTakesOnlyTheExactKey(t *testing.T) {
+	t.Parallel()
+	rows, err := read(t, `{"Dependencies":{"evil":"1"},"DEVDEPENDENCIES":{"worse":"1"}}`)
+	if err != nil || len(rows) != 0 {
+		t.Errorf("rows %v error %v", rows, err)
+	}
+}
+
+func TestReaderIgnoresACopyOfAKeyThatDiffersInCase(t *testing.T) {
+	t.Parallel()
+	rows, err := read(t, `{"dependencies":{"a":"1"},"DEPENDENCIES":{"b":"2"}}`)
+	want := []model.Dependency{{Name: "a", Version: "1", Ecosystem: model.EcosystemNode}}
+	if err != nil || !slices.Equal(rows, want) {
+		t.Errorf("rows %v error %v, want %v", rows, err, want)
+	}
+}
+
+func TestReaderTakesTheLastCopyOfARepeatedKey(t *testing.T) {
+	t.Parallel()
+	rows, err := read(t, `{"dependencies":{"a":"1"},"dependencies":{"b":"2"}}`)
+	want := []model.Dependency{{Name: "b", Version: "2", Ecosystem: model.EcosystemNode}}
+	if err != nil || !slices.Equal(rows, want) {
+		t.Errorf("rows %v error %v, want %v", rows, err, want)
 	}
 }

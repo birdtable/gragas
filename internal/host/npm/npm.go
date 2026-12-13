@@ -55,16 +55,13 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 	if len(data) > maxManifest {
 		return nil, fmt.Errorf("%s: too large to read (over %d bytes)", p, maxManifest)
 	}
-	var doc struct {
-		Dependencies    map[string]string `json:"dependencies"`
-		DevDependencies map[string]string `json:"devDependencies"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
+	tables, err := decode(data)
+	if err != nil {
 		return nil, fmt.Errorf("%s: not a package.json: %w", p, err)
 	}
 	var rows []model.Dependency
 	seen := map[string]bool{}
-	for _, table := range []map[string]string{doc.Dependencies, doc.DevDependencies} {
+	for _, table := range tables {
 		names := make([]string, 0, len(table))
 		for name := range table {
 			names = append(names, name)
@@ -79,4 +76,26 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 		}
 	}
 	return rows, nil
+}
+
+// decode answers the dependencies and then the devDependencies of a
+// package.json. A map of raw messages matches keys exactly and keeps the last
+// copy of a repeated key, as npm does; a struct's tags would match without
+// case and merge the copies into rows npm never installs.
+func decode(data []byte) ([]map[string]string, error) {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("document: %w", err)
+	}
+	var tables []map[string]string
+	for _, key := range []string{"dependencies", "devDependencies"} {
+		var table map[string]string
+		if raw, ok := doc[key]; ok {
+			if err := json.Unmarshal(raw, &table); err != nil {
+				return nil, fmt.Errorf("%s: %w", key, err)
+			}
+		}
+		tables = append(tables, table)
+	}
+	return tables, nil
 }
