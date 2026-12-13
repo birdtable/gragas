@@ -13,6 +13,7 @@ builds:
   # has no cross build. tool is not go: engine-copy.sh places the engine's binary at the path
   # goreleaser asks for and refuses one that is missing or not a cgo build of its system. The
   # prebuilt builder that does this is GoReleaser Pro's; this config builds with the one tools.yaml pins.
+  # CGO_ENABLED=1 breaks go.layout.4, and gate/exemptions.yaml's row go-layout-4-cgo-release waives it.
   - id: gragas
     main: ./cmd/gragas
     binary: gragas
