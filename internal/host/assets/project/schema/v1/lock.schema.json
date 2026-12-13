@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "lock.schema.json",
-  "title": "A project's lock: .gragas/lock.yaml, what a yes decided and what the release fixed (lock format 1)",
+  "title": "A project's lock: .gragas/lock.yaml, what a yes decided and what the release fixed (lock format 2)",
   "description": "The lock pins no engine: the engine's minimum is the release's tested set's, and an engine key is refused. The yes entries are written under accepted. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
@@ -13,7 +13,7 @@
   "properties": {
     "format": {
       "type": "integer",
-      "const": 1,
+      "const": 2,
       "description": "the file's own version; the first is 1, and a newer one ends not ready"
     },
     "release": {

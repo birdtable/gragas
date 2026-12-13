@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // pinned is one release a rulebook pins: its parent or one import.
@@ -16,6 +18,10 @@ type pinned struct {
 	rulebook, version, source, hash string
 	// field is where the hash was read, as a person finds it.
 	field string
+	// commit is the commit the lock holds the tag at, "" where no lock
+	// holds this release. It decides nothing: a tag that names another
+	// commit now is a warning (pinnedRelease.moved).
+	commit string
 }
 
 func (p pinned) name() string { return p.rulebook + " " + p.version }
@@ -27,7 +33,20 @@ func (p pinned) want() release.Want {
 	if source == "" {
 		source = p.rulebook
 	}
-	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field}
+	name := p.rulebook
+	if p.role == "previous release" {
+		name = "" // the rulebook's own name is not known to the pin
+	}
+	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit}
+}
+
+// lockCommit is the commit lock holds the tag of the release l pins at, ""
+// when the lock holds another release or none, or holds no commit.
+func lockCommit(l project.Loaded, lock *model.ProjectLock) string {
+	if lock == nil || l.Pin.Version == "" || lock.ReleaseVersion() != l.Pin.Version || lock.Release.Rulebook != l.Pin.Rulebook {
+		return ""
+	}
+	return lock.Release.Commit
 }
 
 // formRefused is the *ParentError of a pin whose content hash is empty or

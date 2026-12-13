@@ -38,7 +38,7 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 // lockOfRelease is a lock that holds release version of the book, with the
 // bundle digest given.
 func lockOfRelease(version, bundle string) string {
-	return "format: 1\nrelease: {rulebook: example, version: " + version + ", format: 1, contract: \"1.0\"}\nbundle_digest: \"" + bundle + "\"\n"
+	return "format: 2\nrelease: {rulebook: example, version: " + version + ", format: 1, contract: \"1.0\"}\nbundle_digest: \"" + bundle + "\"\n"
 }
 
 // TestCheckReadsTheProjectAtTheReleaseItsLockNames: a project whose pin was
@@ -148,6 +148,67 @@ func TestABumpedPinsOwnReleaseIsHeldToTheWithdrawnList(t *testing.T) {
 			}
 			if c.want != "" && !strings.HasPrefix(f[0].Msg, "warning: release "+c.want+" is withdrawn") {
 				t.Errorf("finding = %q, want it to name %s", f[0].Msg, c.want)
+			}
+		})
+	}
+}
+
+// TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked: a lock at the
+// pin's release that holds the tag at one commit, while the tag names another
+// now, gives check a warning row naming both commits and the release, and the
+// run is checked as before; a tag still at the lock's commit gives none.
+//
+// Risk: a maintainer who moves a release's tag changes which commit the
+// release is said to come from, and the project is told nothing of it.
+// Planted: Want.Commit left unset in pinned.want gives the moved tag no row.
+func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
+	t.Parallel()
+	const locked, now = "1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"
+	for _, c := range []struct {
+		name, at string
+		warn     bool
+	}{
+		{name: "a tag moved since the lock", at: now, warn: true},
+		{name: "a tag where the lock holds it", at: locked},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
+			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+			bundleJSON := "{\"format\": 1, \"contract\": \"1.0\", \"release\": \"1.1.0\"}\n"
+			rel := releaseBook(testedAt("0.1.0"), "absent")
+			rel[coreapi.BundlePath] = bundleJSON
+			w.SeedRelease(bookFrom, "v1.1.0", rel)
+			copied, err := w.Ports().Remote.Fetch(t.Context(), bookFrom, "v1.1.0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			sum, err := w.Ports().Remote.Sum(t.Context(), copied)
+			if err != nil {
+				t.Fatal(err)
+			}
+			bundle := digest.Prefixed([]byte(bundleJSON))
+			w.SeedTag(bookFrom, "v1.1.0", c.at, "release example 1.1.0\n\nfingerprint: "+sum+"\n")
+			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
+			files[".gragas/lock.yaml"] = strings.Replace(lockOfRelease("1.1.0", bundle), "contract: \"1.0\"}", "contract: \"1.0\", commit: \""+locked+"\"}", 1)
+			w.Seed(string(l.Root), files)
+			w.Seed(releasesCache, nil)
+			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
+			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var warned string
+			for _, n := range got.NotChecked {
+				if strings.Contains(n.Msg, "moved") {
+					warned = n.Msg
+				}
+			}
+			if c.warn != (warned != "") {
+				t.Fatalf("warning = %q, want one: %v", warned, c.warn)
+			}
+			if c.warn && (!strings.Contains(warned, locked) || !strings.Contains(warned, now) || !strings.Contains(warned, "1.1.0")) {
+				t.Errorf("warning = %q, want it to name release 1.1.0 and both commits", warned)
 			}
 		})
 	}

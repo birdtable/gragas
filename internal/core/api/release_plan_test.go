@@ -190,7 +190,7 @@ func TestALaterReleaseIsPlannedFromTheLastTagsBundle(t *testing.T) {
 			repo := porttest.Repo{Tags: map[string]porttest.Rev{tag: {Commit: "c-" + tag, Files: files}}}
 			w, root := fixtureWorldOf(t, "repo", unblocked(t, c.change), repo)
 			w.Seed(releasesCache, nil)
-			w.SeedRelease(string(root), tag, files)
+			w.SeedAnnotatedRelease(string(root), tag, "release", files)
 			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), planAsk(t, root, releaseAsk(w)))
 			if err != nil {
 				t.Fatalf("PlanRelease: %v", err)

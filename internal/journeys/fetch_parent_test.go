@@ -53,5 +53,5 @@ func TestFetchInARulebookPlansTheParentThenFetchesItForResolve(t *testing.T) {
 	if r.code != 0 || !strings.Contains(r.stdout, "layers, root first: fixture-parent") {
 		t.Fatalf("resolve after the fetch: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	ends(t, "a second fetch", run(t, dir, env, "fetch", "--apply"), 0, "nothing to do", "match its digest list")
+	ends(t, "a second fetch", run(t, dir, env, "fetch", "--apply"), 0, "nothing to do", "match its fingerprint")
 }

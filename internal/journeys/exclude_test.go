@@ -332,7 +332,7 @@ func TestAParentNotAtThePinsHashIsRefusedAndOneNotReachedIsNotReady(t *testing.T
 		{"a wrong hash", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
 			source, _ := parentRepo(t, env, parentBundle(t))
-			pinParent(t, dir, source, "sha256:"+strings.Repeat("0", 64))
+			pinParent(t, dir, source, "t2:"+strings.Repeat("0", 64))
 		}, 5, []string{"refused", "parent not fetched: fixture-parent 0.9.0", "hash-mismatch", "extends.content_hash"}},
 		{"no network", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()

@@ -8,14 +8,11 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -49,11 +46,11 @@ func lastReleaseTag(tags []model.Tag) (model.Tag, bool) {
 
 // previousBundle is the bundle of the release at the last release tag, read as
 // a pinned release is, through readPinned: the pin is the tag's version at the
-// repository's own source, held to the content hash of the digest list the tag
-// itself holds, so the bundle is held to that list and the list to the tag. No
-// YAML is read in its place. A repository with no release tag is refused here,
-// since the caller said this is not the first release, and so is a tag that
-// holds no digest list, which gives the release no hash to be held to.
+// repository's own source, with no content hash given, so the release is held
+// to the fingerprint the tag's message states: the fetch refuses a tag that is
+// not annotated or states none, and a tree that does not have it. No YAML is
+// read in its place. A repository with no release tag is refused here, since
+// the caller said this is not the first release.
 func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.Root) (*model.Bundle, error) {
 	tags, err := p.History.Tags(ctx, root)
 	if err != nil {
@@ -66,25 +63,15 @@ func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.R
 			Hint: "fetch the tags of the repository (git fetch --tags), or make this the first release if no release was ever made",
 		}
 	}
-	listed, err := p.History.Blob(ctx, root, tag.Commit, release.ListPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, &lifecycle.Refusal{
-			Msg:  fmt.Sprintf("the tag %s holds no %s, so its bundle is not held to a digest", tag.Name, release.ListPath),
-			Hint: "the last release is not one this engine published; tag the release it was made from, or make this the first release",
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
 	pin := pinned{role: "previous release", rulebook: "this rulebook", version: tag.Name[1:], source: string(root),
-		hash: digest.Prefixed(listed), field: release.ListPath + " at the tag " + tag.Name}
+		field: "the fingerprint in the message of the tag " + tag.Name}
 	r, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		return nil, planRefusal(err, pin, rs.Again)
 	}
 	prev := &model.Bundle{Release: model.BundleRelease{Version: string(r.doc.Release.Version), Date: string(r.doc.Release.Date)}, Book: bundleBook(r.doc)}
 	// The next release is bumped from this version, so it must be the tag's: the
-	// tag picks the release read and its list binds the bytes, and nothing else
+	// tag picks the release read and the tag's fingerprint binds the bytes, and nothing else
 	// binds the version written in them to the tag's name.
 	if v := string(r.doc.Release.Version); v != pin.version {
 		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the bundle at the tag %s says it is release %s", tag.Name, v),

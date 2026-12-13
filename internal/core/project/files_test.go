@@ -44,7 +44,7 @@ func kinds() []kind {
 			name: "lock", file: "proj/.gragas/lock.yaml",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseLock(f, d) },
 			render: func(v any) []byte { return project.RenderLock(v.(model.ProjectLock)) },
-			full:   fullLock(), zero: model.ProjectLock{},
+			full:   fullLock(), zero: model.ProjectLock{}, reads: 2,
 		},
 		{
 			name: "state", file: "proj/.gragas/state.yaml",
@@ -85,7 +85,7 @@ func kinds() []kind {
 
 func fullLock() model.ProjectLock {
 	return model.ProjectLock{
-		Format:       1,
+		Format:       2,
 		Release:      model.LockRelease{Rulebook: "rulebook", Version: "1.2.0", Contract: "1.0", Commit: "0123456789abcdef0123456789abcdef01234567"},
 		BundleDigest: sum,
 		Files:        []model.Digested{{Name: "bundle.json", Digest: sum}},
@@ -361,11 +361,11 @@ func TestTheLockRefusesAnEngine(t *testing.T) {
 	refusedAt(t, kinds()[0], doc, strings.Count(doc, "\n"), "engine is not a key of the lock: the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out")
 	// The format is judged first: a newer lock that holds an engine is not
 	// ready, and a lock with no format is told to write one.
-	newer := strings.Replace(doc, "format: 1\n", "format: 7\n", 1)
+	newer := strings.Replace(doc, "format: 2\n", "format: 7\n", 1)
 	if _, err := kinds()[0].parse(kinds()[0].file, []byte(newer)); !isNewer(err) {
 		t.Errorf("a format 7 lock with an engine: %v; want not ready", err)
 	}
-	refusedAt(t, kinds()[0], "engine: 1.0.0\n", 1, "has no format key: write format: 1")
+	refusedAt(t, kinds()[0], "engine: 1.0.0\n", 1, "has no format key: write format: 2")
 }
 
 func isNewer(err error) bool {
@@ -406,7 +406,7 @@ func TestAnEmptyListReadsAsNone(t *testing.T) {
 	for _, c := range []struct{ k, doc string }{
 		{"state", "format: 2\nwithdrawn: []\n"},
 		{"manifest", "format: 1\nparts: [base]\nkinds: []\n"},
-		{"lock", "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
+		{"lock", "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
 	} {
 		k := kindNamed(t, c.k)
 		got, err := k.parse(k.file, []byte(c.doc))
@@ -426,7 +426,7 @@ func TestAnEmptyListReadsAsNone(t *testing.T) {
 func TestTheLockConfinesItsPaths(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "lock")
-	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	head := "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
 	row := func(list, path string) string {
 		return head + list + ":\n  - {path: " + strconv.Quote(path) + ", digest: \"" + sum + "\"}\n"
 	}
@@ -456,7 +456,7 @@ func TestTheLockConfinesItsPaths(t *testing.T) {
 func TestTheLockHoldsOneDigestEach(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "lock")
-	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	head := "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
 	const once = " is written twice: the lock holds one digest for each"
 	for _, c := range []struct{ list, row, want string }{
 		{"presets", `{name: eslint, digest: "` + sum + `"}`, "preset eslint: name eslint" + once},
@@ -605,7 +605,7 @@ func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 func TestTheLockNamesAnAgentHookFileOnlyInsideAnAllowedFolder(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "lock")
-	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	head := "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
 	hooks := func(folders string, rows ...string) string {
 		doc := head + "agents:\n  folders: [" + folders + "]\n  hooks:\n"
 		for _, r := range rows {
@@ -635,5 +635,21 @@ func TestTheLockNamesAnAgentHookFileOnlyInsideAnAllowedFolder(t *testing.T) {
 	}
 	if _, err := k.parse(k.file, []byte(hooks(".claude, .cursor", `{folder: .claude, file: .claude/settings.json}`, `{folder: .cursor, file: .cursor/hooks.json}`))); err != nil {
 		t.Errorf("the clean control is refused: %v", err)
+	}
+}
+
+// TestAFormatOneLockIsRefusedNamingItsFormatAndInit: a lock of format 1, which
+// holds no digest of the release's files and no commit of its tag, is refused
+// as a file fault that names the format and gragas init, which writes a fresh
+// lock, and is not migrated, whatever else it holds.
+//
+// Risk: a format 1 lock read as format 2 holds a release to no fingerprint.
+// Planted: the format check taken out of ParseLock reads the lock.
+func TestAFormatOneLockIsRefusedNamingItsFormatAndInit(t *testing.T) {
+	t.Parallel()
+	doc := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	_, err := project.ParseLock("proj/.gragas/lock.yaml", []byte(doc))
+	if _, ok := errors.AsType[*project.FileError](err); !ok || !strings.Contains(err.Error(), "lock format 1") || !strings.Contains(err.Error(), "gragas init") {
+		t.Errorf("parse of a format 1 lock = %v, want a file fault naming lock format 1 and gragas init", err)
 	}
 }

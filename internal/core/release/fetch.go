@@ -44,6 +44,10 @@ type Want struct {
 	// Field is where the hash was read, as a person finds it: the file and
 	// key, such as "--content-hash". Display only.
 	Field string
+	// Name is the rulebook's name, "" when the caller has none to give. When
+	// given, the tag's message must name it: a tag of another rulebook is
+	// refused.
+	Name string
 	// Commit is the commit the lock holds the tag at, "" when there is no
 	// lock. Decides nothing: a tag that now names another commit is a warning
 	// (Fetched.Moved), since the fingerprint is what holds the release.
@@ -261,6 +265,9 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		}
 		return "", err
 	}
+	if want.Name != "" && msg.Rulebook != want.Name {
+		return "", refuse(TagMessageBad, "the tag v%s of %s says it is a release of %s, and the release wanted is of %s", want.Version, clip(want.Source), clip(msg.Rulebook), clip(want.Name))
+	}
 	if msg.Version != want.Version {
 		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, clip(want.Source), msg.Version)
 	}
@@ -270,7 +277,7 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 	return msg.Fingerprint, nil
 }
 
-// noLegacy refuses a tree that holds a release/ folder, the layout of the
+// noLegacy refuses a tree that holds a release entry, a file or folder named release, the layout of the
 // releases before this one: nothing reads it, and no fallback does.
 func noLegacy(tree port.Tree, book model.Root) error {
 	switch _, err := tree.Stat(book, "release"); {
@@ -279,7 +286,7 @@ func noLegacy(tree port.Tree, book model.Root) error {
 	case err != nil:
 		return fmt.Errorf("stat release/ of the release: %w", err)
 	}
-	return refuse(Legacy, "the release holds a release/ folder, the layout of releases before this one, which this engine does not read: it is not used")
+	return refuse(Legacy, "the release holds a release entry (a file or folder named release), the layout of releases before this one, which this engine does not read: it is not used")
 }
 
 // listTree lists every file of the tree at book with its digest, in byte
@@ -340,7 +347,11 @@ func contractOf(bundle []byte) (string, int, error) {
 		return "", 0, refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
 	}
 	format := 0
-	if n, ok := head.Val("format").(int64); ok && n >= 0 && n < 1<<31 {
+	if v, has := head.Get("format"); has {
+		n, ok := v.(int64)
+		if !ok || n < 0 || n >= 1<<31 {
+			return "", 0, refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, clip(ordered.Repr(v)))
+		}
 		format = int(n)
 	}
 	return contract, format, nil

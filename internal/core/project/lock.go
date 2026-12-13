@@ -9,8 +9,11 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// LockFormat is the newest version of the lock this gragas reads.
-const LockFormat = 1
+// LockFormat is the newest version of the lock this gragas reads, and the
+// only one it reads: format 2 holds the digest of each file of the release and
+// the commit of its tag, which format 1 does not, so a format 1 lock is
+// refused (ParseLock) and gragas init writes a fresh one.
+const LockFormat = 2
 
 // lockKeys are the keys of a lock beside format, in the order it is written.
 func lockKeys() []string {
@@ -33,6 +36,9 @@ func ParseLock(file string, data []byte) (model.ProjectLock, error) {
 	m, format, err := r.open(data, LockFormat, lockKeys())
 	if err != nil {
 		return model.ProjectLock{}, err
+	}
+	if format < LockFormat {
+		return model.ProjectLock{}, r.refuse(1, "is lock format %d, which this gragas no longer reads: it holds no digest of the release's files and no commit of its tag, and is not migrated; run gragas init to write a fresh lock (format %d)", format, LockFormat)
 	}
 	f := r.fields(m, "")
 	out := model.ProjectLock{Format: format}

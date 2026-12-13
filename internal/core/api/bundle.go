@@ -99,7 +99,7 @@ func (e *ParentError) Is(target error) bool { return target == ErrNotReady }
 func (e *ParentError) Unwrap() error { return e.Err }
 
 // RefusedRelease is whether err is a pinned release refused: one without the
-// pin's content hash, or whose files are not the ones its digest list
+// pin's content hash, or whose files are not the ones its fingerprint
 // holds. Such a run ends refused, not not ready: fetching it again does not
 // mend it.
 func RefusedRelease(err error) bool {
@@ -136,8 +136,11 @@ type pinnedRelease struct {
 	doc    mc.BundleDocument
 	// fresh says this read fetched it.
 	fresh bool
-	// held is the release as the cache holds it: its digest list.
+	// held is the release as the cache holds it: its files and their digests.
 	held release.Fetched
+	// moved is set when the lock held the tag at another commit than it
+	// names now: a warning, the release is the same one.
+	moved *release.Moved
 }
 
 // unwithdrawn says what readPinned does not read (the withdrawn list's own change
@@ -162,7 +165,7 @@ func (r pinnedRelease) fetched() string {
 }
 
 // readPinned is the bundle of the release pin names, held to its content
-// hash and digest list. With rs.Fetch a release the cache does not hold is
+// hash and fingerprint. With rs.Fetch a release the cache does not hold is
 // fetched; without, it is a *ParentError matching port.ErrNotFetched that
 // names the fetch as the first step, or, for a command that never fetches,
 // names gragas fetch --apply for a parent. A release refused is a *ParentError
@@ -233,7 +236,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if err != nil {
 		return pinnedRelease{}, fmt.Errorf("the bundle of the %s %s in the releases cache: %w", pin.role, pin.name(), err)
 	}
-	return pinnedRelease{pin: pin, source: source, doc: doc, fresh: got.Fresh, held: got}, nil
+	return pinnedRelease{pin: pin, source: source, doc: doc, fresh: got.Fresh, held: got, moved: got.Moved}, nil
 }
 
 // listedBundle is the bytes of the release's bundle, read again as the
@@ -256,7 +259,7 @@ func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
 		return nil, fmt.Errorf("read %s of the release: %w", BundlePath, err)
 	}
 	if digest.Hex(data) != want {
-		return nil, &release.Refused{Cause: release.FileChanged, Msg: BundlePath + " changed after the release was held to its digest list, and it is not read"}
+		return nil, &release.Refused{Cause: release.FileChanged, Msg: BundlePath + " changed after the release was held to its fingerprint, and it is not read"}
 	}
 	return data, nil
 }

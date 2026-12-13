@@ -21,9 +21,9 @@ type ProjectLock struct {
 	Release LockRelease
 	// BundleDigest is the digest of the resolved release's bundle.
 	BundleDigest string
-	// Files are every file of the resolved release by its path and digest, as
-	// computed when it was fetched: the bundle, each plugin's wasm, the
-	// presets, pairs and checker files. A file read later is held to its digest.
+	// Files are the digest of each file of the release, by its path, as
+	// computed when it was fetched: the record of what was fetched. A file
+	// read later is held to its digest.
 	Files []Digested
 	// Presets are the presets the project imports, by digest as shipped.
 	Presets []Digested

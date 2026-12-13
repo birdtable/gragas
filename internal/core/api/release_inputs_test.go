@@ -11,15 +11,25 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// taggedAt seeds root as a repository holding each tag's release files.
+// taggedAt seeds root as a repository holding each tag's release files, each
+// tag annotated with the fingerprint of its files.
 func taggedAt(w *porttest.World, root model.Root, tags map[string]map[string]string) {
 	revs := map[string]porttest.Rev{}
 	for name, files := range tags {
 		revs[name] = porttest.Rev{Commit: "c-" + name, Files: files}
 		// The release is read from the repository's own source, as a pinned one is.
-		w.SeedRelease(string(root), name, files)
+		w.SeedAnnotatedRelease(string(root), name, "release", files)
 	}
 	w.SeedRepo(root, porttest.Repo{Tags: revs})
+}
+
+// taggedWith is taggedAt of one tag whose files are not the ones its message's
+// fingerprint is of: files are fetched, and the message gives the fingerprint
+// of stated.
+func taggedWith(w *porttest.World, root model.Root, tag string, files, stated map[string]string) {
+	w.SeedRelease(string(root), tag, files)
+	w.SeedTag(string(root), tag, strings.Repeat("a", 40), porttest.TagMessage("release", strings.TrimPrefix(tag, "v"), porttest.TreeSum(stated)))
+	w.SeedRepo(root, porttest.Repo{Tags: map[string]porttest.Rev{tag: {Commit: "c-" + tag, Files: files}}})
 }
 
 func releaseAsk(w *porttest.World) coreapi.Releases {
@@ -53,7 +63,7 @@ func TestTheLastReleaseTagIsTheHighestVersionAndNotTheLatestName(t *testing.T) {
 
 // TestThePreviousBundleIsReadAtTheLastTagAndAFirstReleaseTakesNone: the
 // previous release's bundle is read from the highest tag's own tree, held to
-// its digest list; a first release reads no tag and holds no previous bundle.
+// the fingerprint its annotated tag states; a first release reads no tag and holds no previous bundle.
 func TestThePreviousBundleIsReadAtTheLastTagAndAFirstReleaseTakesNone(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -78,7 +88,8 @@ func TestThePreviousBundleIsReadAtTheLastTagAndAFirstReleaseTakesNone(t *testing
 }
 
 // TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle:
-// each refusal is named, and says what to mend.
+// each refusal is named, and says what to mend: a tag whose files are not the
+// fingerprint its message states, and a lightweight one, are refused.
 func TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -90,14 +101,22 @@ func TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle(t
 		tags map[string]map[string]string
 		want string
 	}{
-		"no tag":           {map[string]map[string]string{}, "holds no release tag"},
-		"only a non tag":   {map[string]map[string]string{"latest": last}, "holds no release tag"},
-		"no digest list":   {map[string]map[string]string{"v0.9.0": {coreapi.BundlePath: last[coreapi.BundlePath]}}, "so its bundle is not held to a digest"},
-		"a changed bundle": {map[string]map[string]string{"v0.9.0": changed}, "has the digest"},
-		"another version":  {map[string]map[string]string{"v0.9.1": last}, "says it is release 0.9.0"},
+		"no tag":            {map[string]map[string]string{}, "holds no release tag"},
+		"only a non tag":    {map[string]map[string]string{"latest": last}, "holds no release tag"},
+		"another version":   {map[string]map[string]string{"v0.9.1": last}, "says it is release 0.9.0"},
+		"a changed bundle":  {nil, "the tag's message gives"},
+		"a lightweight tag": {nil, "is a lightweight tag"},
 	} {
 		w, root := completed(t)
-		taggedAt(w, root, tc.tags)
+		switch name {
+		case "a changed bundle":
+			taggedWith(w, root, "v0.9.0", changed, last)
+		case "a lightweight tag":
+			w.SeedRelease(string(root), "v0.9.0", last)
+			w.SeedRepo(root, porttest.Repo{Tags: map[string]porttest.Rev{"v0.9.0": {Commit: "c-v0.9.0", Files: last}}})
+		default:
+			taggedAt(w, root, tc.tags)
+		}
 		_, err := coreapi.PreviousFor(ctx, w.Ports(), releaseAsk(w), root, false)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want one naming %q", name, err, tc.want)

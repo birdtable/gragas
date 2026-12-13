@@ -90,7 +90,7 @@ func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
 func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(bundle))
-	write(t, dir, filepath.Join(".gragas", "lock.yaml"), "format: 1\nrelease:\n  rulebook: "+rulebook+"\n  version: "+v+
+	write(t, dir, filepath.Join(".gragas", "lock.yaml"), "format: 2\nrelease:\n  rulebook: "+rulebook+"\n  version: "+v+
 		"\n  contract: \"1.5\"\nbundle_digest: sha256:"+hex.EncodeToString(sum[:])+"\n")
 }
 

@@ -233,7 +233,7 @@ func TestATreeWithAReleaseFolderIsRefused(t *testing.T) {
 	files["release/digests.txt"] = "gragas-digests 1\n"
 	w := world(t, files)
 	got, err := fetch(t, w, fingerprintOf(files), nil)
-	refusedAs(t, err, release.Legacy, "release/")
+	refusedAs(t, err, release.Legacy, "release entry")
 	if got.Root != "" || cached(t, w) != "" {
 		t.Errorf("Fetch = %+v; want no release answered and none kept", got)
 	}
@@ -480,5 +480,35 @@ func TestAReleaseFileIsHeldToItsByteBound(t *testing.T) {
 				t.Errorf("the refused copy is kept in the cache at %s", root)
 			}
 		})
+	}
+}
+
+// TestATagOfAnotherRulebookIsRefusedWhenTheWantNamesOne: where the want names
+// the rulebook, a tag whose message says it is a release of another rulebook
+// is refused as a bad message naming both, and one the want names no rulebook
+// for is read as before.
+// Planted failure: the name in the message not compared with the want's.
+func TestATagOfAnotherRulebookIsRefusedWhenTheWantNamesOne(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	w := worldTagged(t, files, porttest.TagMessage("other-book", version, fingerprintOf(files)))
+	_, err := fetchWant(t, w, release.Want{Source: source, Version: version, Field: field, Name: name}, nil)
+	refusedAs(t, err, release.TagMessageBad, "other-book", name)
+	if _, err := fetchWant(t, w, release.Want{Source: source, Version: version, Field: field}, nil); err != nil {
+		t.Errorf("Fetch with no name = %v; want the release", err)
+	}
+}
+
+// TestABundleWhoseFormatIsNotAnIntegerIsRefused: a bundle whose top-level
+// format is text or a fraction is refused as no plain document, not read as
+// format 0.
+// Planted failure: a format that is not an integer taken as 0.
+func TestABundleWhoseFormatIsNotAnIntegerIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, format := range []string{`"3"`, `3.5`, `-1`} {
+		files := releaseFiles()
+		files["bundle.json"] = "{\"contract\":\"" + model.ContractVersion + "\",\"format\":" + format + "}\n"
+		_, err := fetch(t, world(t, files), "", nil)
+		refusedAs(t, err, release.FileNotPlain, "format")
 	}
 }

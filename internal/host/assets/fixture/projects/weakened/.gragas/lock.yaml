@@ -1,4 +1,4 @@
-format: 1
+format: 2
 release:
   rulebook: fixture-base
   version: 1.2.0

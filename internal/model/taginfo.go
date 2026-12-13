@@ -8,8 +8,10 @@ type TagInfo struct {
 	// Commit is the full object name of the commit the tag names, the one
 	// whose files the release's folder holds.
 	Commit string
-	// Message is the annotated tag's message as stored, without a signature.
-	// It is "" for a lightweight tag, which has none.
+	// Message is the annotated tag's message as the tag object stores it:
+	// everything after the first blank line, which ends the object's header
+	// lines, so a signature block, if there is one, is in it. It is "" for a
+	// lightweight tag, which has none.
 	Message string
 	// Annotated is false for a lightweight tag.
 	Annotated bool
