@@ -1,7 +1,7 @@
 # gragas's tests and checks: birdtable/ci's go-lib.yml and its verdict, and nothing else. A job here has no steps
 # of its own. The tests are go-lib's unit job over the domains of gate/domains.txt (the journeys and the root
-# internal cut into parts) and its race job over the packages of gate/race.txt; a skip is red unless a row of
-# allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
+# internal cut into parts), with no race job (the race run is the nightly's, in long-runs.yml, over the packages of
+# gate/race.txt); a skip is red unless a row of allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
 # setting and every job: birdtable/ci docs/go-lib.md. Linux alone: Windows and macOS are tested in long-runs.yml's
 # go-nightly call and, for a tag's archives, in release.yml's go-release install.
 #
@@ -55,7 +55,9 @@ jobs:
     with:
       select: domain
       domains-file: gate/domains.txt
-      race-file: gate/race.txt
+      # No race job on a drain, and so no race-file: `off` is given because the race run is the nightly's
+      # (long-runs.yml, over gate/race.txt). The drain's proof is the unit jobs and the checks.
+      race: 'off'
       # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       no-test-packages: >-

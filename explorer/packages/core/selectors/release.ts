@@ -30,23 +30,3 @@ export function otherRelease(
     bundleRelease: bundle.release.version,
   };
 }
-
-export interface PreviousMajor {
-  readonly contract: string;
-  readonly reader: string;
-}
-
-/**
- * The banner's content when the bundle speaks an older contract major than the
- * reader's (the explorer reads the current and previous major, spec 9); null
- * for the current major or a newer one.
- */
-export function previousMajor(
-  bundle: Bundle,
-  readerMajor: number,
-  reader: string,
-): PreviousMajor | null {
-  const major = Number(bundle.versions.contract.split(".")[0]);
-  if (!Number.isInteger(major) || major >= readerMajor) return null;
-  return { contract: bundle.versions.contract, reader };
-}

@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/document-report.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/document-report.schema.json; edits are lost, so edit the source and run task gen.
 
 package contract
 
@@ -9,6 +9,10 @@ type ReportDocument struct {
 	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
 	// Since contract 1.0.
 	Contract Contract `json:"contract"`
+	// Display only.
+	// Since contract 2.0.
+	// Constraints: at least 1.
+	Format int `json:"format"`
 	// Display only.
 	// Since contract 1.0.
 	Versions Versions `json:"versions"`
@@ -64,6 +68,7 @@ type ReportDocument struct {
 func (v ReportDocument) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["contract"] = v.Contract.ToCanon()
+	o["format"] = wholeOf(v.Format)
 	o["versions"] = v.Versions.ToCanon()
 	o["pin"] = v.Pin.ToCanon()
 	o["release"] = v.Release.ToCanon()
@@ -87,12 +92,13 @@ func (v *ReportDocument) FromCanon(c canon.Value) error { return v.fromAt(c, "")
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *ReportDocument) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "contract", "versions", "pin", "release", "run_time", "lock_digest", "sections", "waivers", "baselines", "drift", "mismatches", "renderings", "wiring", "trust", "last_change")
+	o, err := objectAt(c, at, "contract", "format", "versions", "pin", "release", "run_time", "lock_digest", "sections", "waivers", "baselines", "drift", "mismatches", "renderings", "wiring", "trust", "last_change")
 	if o == nil {
 		return err
 	}
 	return first(
 		field(o, at, "contract", &v.Contract, readVia[Contract]),
+		field(o, at, "format", &v.Format, readWhole),
 		field(o, at, "versions", &v.Versions, readVia[Versions]),
 		field(o, at, "pin", &v.Pin, readVia[ReportDocumentPin]),
 		field(o, at, "release", &v.Release, readVia[Release]),

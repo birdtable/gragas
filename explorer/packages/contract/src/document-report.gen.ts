@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/document-report.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/document-report.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { Contract, Digest, Id, Semver, Slug, Standing, Text, TextOrEmpty, Timestamp, Versions } from "./common.gen.js";
@@ -99,6 +99,7 @@ export type ReportDocumentLastChange = z.infer<typeof ReportDocumentLastChange>;
 /** The project report (document, spec 16.8): carries no project name, path, remote or author. */
 export const ReportDocument = z.strictObject({
   contract: Contract,
+  format: z.number().int().min(1),
   versions: Versions,
   pin: ReportDocumentPin,
   release: Release,

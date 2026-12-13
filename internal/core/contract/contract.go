@@ -97,11 +97,15 @@ type NotReady struct {
 	Kind Kind
 	// Found is the contract version the document names.
 	Found Version
-	// Reads is the newest contract version this engine reads.
+	// Reads is the contract version this engine reads: its own major, up to
+	// this minor, and no other major.
 	Reads Version
 }
 
 func (e *NotReady) Error() string {
+	if e.Found.Major < e.Reads.Major {
+		return fmt.Sprintf("the %s is written in contract %s, which this engine does not support: it reads contract %d only, up to %s; write it again with this engine", e.Kind, e.Found, e.Reads.Major, e.Reads)
+	}
 	return fmt.Sprintf("the %s is written in contract %s and this engine reads up to contract %s; update the engine", e.Kind, e.Found, e.Reads)
 }
 

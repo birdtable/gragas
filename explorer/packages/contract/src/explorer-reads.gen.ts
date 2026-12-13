@@ -4,8 +4,8 @@
 export const explorerReads = {
   bundle: [
     "contract",
+    "format",
     "versions.contract",
-    "versions.format",
     "versions.engine",
     "released",
     "release.version",
