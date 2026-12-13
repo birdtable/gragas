@@ -648,7 +648,7 @@ layers:
     kind: host
     packages:
       - internal/host/store
-    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo; it reads and writes the rule files, which are JSON lines, under <part>/<concern>.jsonl, and holds the tables' schema as SQL constraints"
+    holds: "the store: the one package that touches data and speaks SQL, over DuckDB linked through cgo; it reads and writes the rule files, which are JSON lines, under <part>/<concern>.jsonl, and holds the tables' schema as SQL constraints"
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
@@ -1082,7 +1082,7 @@ external:
   # root does.
   - path: github.com/duckdb
     owner: internal/host/store
-    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
+    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
