@@ -145,6 +145,12 @@ func lineOrWords(line LineMaker, argv []string) (string, error) {
 	return "run the program " + strings.Join(words, " ") + " (the program, then its words), by hand", nil
 }
 
+// PointerLine is the line AGENTS.md carries to point an agent at the rules:
+// the four commands that say what gragas holds the project to. It is prose an
+// agent reads, never a shell line, so it is written as it stands and no line
+// maker quotes it; <path> and <id> are what the agent fills in.
+const PointerLine = "This project's rules are held by gragas: `gragas --help` lists its commands, `gragas status` says where the project stands, `gragas explain <path>` gives the rules a file is held to, and `gragas explain <id>` explains one rule."
+
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
 // pointer and the ignore line.
 func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
@@ -152,10 +158,6 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	check, err := lineOrWords(ask.Line, []string{"gragas", "check"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check: %w", err)
-	}
-	pointer, err := lineOrWords(ask.Line, []string{"gragas", "status"})
-	if err != nil {
-		return nil, fmt.Errorf("the line that points at the rules: %w", err)
 	}
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
@@ -169,7 +171,7 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 		hook(model.TierPreCommit, check, "the pre-commit hook"),
 		hook(model.TierPrePush, check, "the pre-push hook"),
 		{Kind: model.WiringCI, Text: check, Where: "one step of your CI"},
-		{Kind: model.WiringPointer, Text: pointer, Where: "AGENTS.md, as the line that points the agent at the rules"},
+		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"},
 	}, nil
 }

@@ -60,7 +60,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
 		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI"},
-		{Kind: model.WiringPointer, Text: "line<gragas status>", Where: "AGENTS.md, as the line that points the agent at the rules"},
+		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.yaml", Where: ".gitignore"},
 	}
 	if len(got.Lines) != len(want) {
@@ -265,5 +265,20 @@ func TestTheAgentHookLineNamesTheFileTheLockNamesForAnAllowedFolder(t *testing.T
 				t.Errorf("%s: the %s %s line names %q, want %q", c.name, l.Kind, l.Tier, l.Files, want)
 			}
 		}
+	}
+}
+
+// TestThePointerLineNamesTheFourCommands: the line AGENTS.md carries names
+// help, status and explain by a path and by an id, each as an agent types it,
+// and holds no character a screen does not show as written.
+func TestThePointerLineNamesTheFourCommands(t *testing.T) {
+	t.Parallel()
+	for _, c := range []string{"`gragas --help`", "`gragas status`", "`gragas explain <path>`", "`gragas explain <id>`"} {
+		if !strings.Contains(coreapi.PointerLine, c) {
+			t.Errorf("the pointer line %q does not name %s", coreapi.PointerLine, c)
+		}
+	}
+	if strings.ContainsFunc(coreapi.PointerLine, model.Unshowable) || strings.Contains(coreapi.PointerLine, "\n") {
+		t.Errorf("the pointer line %q is not one line a screen shows as written", coreapi.PointerLine)
 	}
 }

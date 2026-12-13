@@ -13,10 +13,8 @@ reason
   old code, rewritten next quarter
 
 suppression
-  no plugin of this release gives the text of its tool's suppression yet, so
-  none is printed
-  write the tool's own suppression for internal/legacy by hand, citing w-1, so a
-  reader finds the waiver
+  task: write its own suppression of gate by hand, citing w-1, so a reader finds
+  the waiver (no plugin on this host for task)
 
 what is written where
   .gragas/waivers.yaml: made, with one waiver

@@ -23,7 +23,7 @@ const (
 // version: its files by path.
 func bundleOf(t *testing.T, name, version string) map[string]string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(moduleRoot(), "internal", "testdata", "plugin-v1", "manifest.valid.json"))
+	b, err := os.ReadFile(filepath.Join(moduleRoot(), "internal", "testdata", "plugin-v2", "manifest.valid.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

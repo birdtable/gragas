@@ -16,7 +16,7 @@ import (
 const pluginWasm = "\x00asm\x01\x00\x00\x00"
 
 // pluginManifest is the manifest of lint-a, a module that answers nothing.
-const pluginManifest = `contract: 1
+const pluginManifest = `contract: 2
 needs: []
 name: lint-a
 version: 2.0.0
@@ -38,7 +38,7 @@ warning: false
 // is spelled apart so the scan does not read it as one.
 const manifestPrograms = "pro" + "grams:"
 
-const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":1,"features":[],"op":"entries"}`
+const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"entries"}`
 
 // pluginResponse is the saved answer of the case: no entries, which reads.
 const pluginResponse = `{"ok":{"entries":[]}}`
@@ -46,7 +46,7 @@ const pluginResponse = `{"ok":{"entries":[]}}`
 // standinManifest is the manifest of the stand-in's bundle: the entries and
 // plan it answers, the tool versions of the host's own tests, and the one
 // program its plan for run names.
-const standinManifest = `contract: 1
+const standinManifest = `contract: 2
 needs: []
 name: standin
 version: 1.0.0

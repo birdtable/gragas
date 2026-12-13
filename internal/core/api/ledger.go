@@ -166,9 +166,11 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 
 // ledgerWrite is how a ledger command plans and writes what its request
 // makes of the file, G: the plan of a reading for the command named, the
-// bytes it writes the file whole with, and the closing words.
+// bytes it writes the file whole with, and the closing words. A plan may
+// read more than the ledger (waive opens the plugins for their suppression),
+// so it takes the plan's context and may end it with an error.
 type ledgerWrite[G any] struct {
-	plan    func(r ledgerRead[G], command string) model.Plan
+	plan    func(ctx context.Context, r ledgerRead[G], command string) (model.Plan, error)
 	render  func(G) []byte
 	closing func(G) string
 }
@@ -191,7 +193,7 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 				return model.Plan{}, err
 			}
 			cur = r
-			return rw.plan(r, ask.Command), nil
+			return rw.plan(ctx, r, ask.Command)
 		},
 		Render: func(d model.Delta) ([]model.Target, error) {
 			if len(d.Changes) == 0 {

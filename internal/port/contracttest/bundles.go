@@ -108,9 +108,9 @@ func bundlesRead(t *testing.T, build BundlesMaker) {
 	t.Run("a bundle reads as it was put, its digest as read the lock's", func(t *testing.T) {
 		s := build(t)
 		r := refOf("standin", "1.0.0")
-		s.Put(t, r, []byte("contract: 1\n"), []byte("\x00asm\x01\x00\x00\x00"))
+		s.Put(t, r, []byte("contract: 2\n"), []byte("\x00asm\x01\x00\x00\x00"))
 		b := readBundle(t, s, r)
-		if !bytes.Equal(b.Manifest, []byte("contract: 1\n")) || !bytes.Equal(b.Module, []byte("\x00asm\x01\x00\x00\x00")) || b.Other != nil {
+		if !bytes.Equal(b.Manifest, []byte("contract: 2\n")) || !bytes.Equal(b.Module, []byte("\x00asm\x01\x00\x00\x00")) || b.Other != nil {
 			t.Errorf("Read = manifest %q, module %q, other %v, want the files as put", b.Manifest, b.Module, b.Other)
 		}
 		if !digestForm.MatchString(string(b.Locked)) || b.Read != b.Locked {
@@ -123,7 +123,7 @@ func bundlesRead(t *testing.T, build BundlesMaker) {
 	t.Run("a bundle's bytes are the caller's to change", func(t *testing.T) {
 		s := build(t)
 		r := refOf("standin", "1.0.0")
-		s.Put(t, r, []byte("contract: 1\n"), []byte("module"), model.File{Path: "README", Data: []byte("readme")})
+		s.Put(t, r, []byte("contract: 2\n"), []byte("module"), model.File{Path: "README", Data: []byte("readme")})
 		b := readBundle(t, s, r)
 		if len(b.Other) != 1 || len(b.Other[0].Data) == 0 {
 			t.Fatalf("Read's other files = %v, want the files as put", b.Other)
@@ -142,7 +142,7 @@ func bundlesOther(t *testing.T, build BundlesMaker) {
 	t.Run("a bundle's other files read as put, by path, under its digest", func(t *testing.T) {
 		s := build(t)
 		r := refOf("standin", "1.0.0")
-		s.Put(t, r, []byte("contract: 1\n"), []byte("module"), fixtures()...)
+		s.Put(t, r, []byte("contract: 2\n"), []byte("module"), fixtures()...)
 		b := readBundle(t, s, r)
 		want := slices.Clone(fixtures())
 		slices.SortFunc(want, func(a, b model.File) int { return strings.Compare(a.Path, b.Path) })
@@ -155,8 +155,8 @@ func bundlesOther(t *testing.T, build BundlesMaker) {
 	})
 	t.Run("two bundles that differ by one other file have two digests", func(t *testing.T) {
 		s := build(t)
-		s.Put(t, refOf("standin", "1.0.0"), []byte("contract: 1\n"), []byte("module"))
-		s.Put(t, refOf("standin", "1.0.1"), []byte("contract: 1\n"), []byte("module"), model.File{Path: "testdata/x", Data: nil})
+		s.Put(t, refOf("standin", "1.0.0"), []byte("contract: 2\n"), []byte("module"))
+		s.Put(t, refOf("standin", "1.0.1"), []byte("contract: 2\n"), []byte("module"), model.File{Path: "testdata/x", Data: nil})
 		one, two := readBundle(t, s, refOf("standin", "1.0.0")), readBundle(t, s, refOf("standin", "1.0.1"))
 		if one.Locked == two.Locked {
 			t.Errorf("a bundle and the bundle with one more file have the one digest %s", one.Locked)
@@ -164,8 +164,8 @@ func bundlesOther(t *testing.T, build BundlesMaker) {
 	})
 	t.Run("two bundles that differ by one byte of their module have two digests", func(t *testing.T) {
 		s := build(t)
-		s.Put(t, refOf("standin", "1.0.0"), []byte("contract: 1\n"), []byte("module 1"))
-		s.Put(t, refOf("standin", "1.0.1"), []byte("contract: 1\n"), []byte("module 2"))
+		s.Put(t, refOf("standin", "1.0.0"), []byte("contract: 2\n"), []byte("module 1"))
+		s.Put(t, refOf("standin", "1.0.1"), []byte("contract: 2\n"), []byte("module 2"))
 		one, two := readBundle(t, s, refOf("standin", "1.0.0")), readBundle(t, s, refOf("standin", "1.0.1"))
 		if one.Locked == two.Locked {
 			t.Errorf("two bundles have the one digest %s", one.Locked)
@@ -181,7 +181,7 @@ func bundlesChanged(t *testing.T, build BundlesMaker) {
 	t.Run("a module changed after its lock reads as it is, the two digests apart", func(t *testing.T) {
 		s := build(t)
 		r := refOf("standin", "1.0.0")
-		s.Put(t, r, []byte("contract: 1\n"), []byte("module as locked"))
+		s.Put(t, r, []byte("contract: 2\n"), []byte("module as locked"))
 		before := readBundle(t, s, r)
 		s.Change(t, r, []byte("module as changed"))
 		after := readBundle(t, s, r)
@@ -198,7 +198,7 @@ func bundlesChanged(t *testing.T, build BundlesMaker) {
 	t.Run("a file added after its lock reads as there, the two digests apart", func(t *testing.T) {
 		s := build(t)
 		r := refOf("standin", "1.0.0")
-		s.Put(t, r, []byte("contract: 1\n"), []byte("module"))
+		s.Put(t, r, []byte("contract: 2\n"), []byte("module"))
 		before := readBundle(t, s, r)
 		s.Add(t, r, model.File{Path: "testdata/added", Data: []byte("added")})
 		after := readBundle(t, s, r)
@@ -216,7 +216,7 @@ func bundlesMissing(t *testing.T, build BundlesMaker) {
 	t.Helper()
 	t.Run("a ref the lock does not name matches ErrNotInstalled", func(t *testing.T) {
 		s := build(t)
-		s.Put(t, refOf("standin", "1.0.0"), []byte("contract: 1\n"), []byte("module"))
+		s.Put(t, refOf("standin", "1.0.0"), []byte("contract: 2\n"), []byte("module"))
 		for _, r := range []model.PluginRef{refOf("other", "1.0.0"), refOf("standin", "2.0.0")} {
 			if _, err := s.Bundles.Read(t.Context(), s.Root, r); !errors.Is(err, port.ErrNotInstalled) {
 				t.Errorf("Read(%v) = %v, want port.ErrNotInstalled", r, err)
@@ -231,7 +231,7 @@ func bundlesEnded(t *testing.T, build BundlesMaker) {
 	t.Run("an ended context ends List and Read with the context's error", func(t *testing.T) {
 		s := build(t)
 		r := refOf("standin", "1.0.0")
-		s.Put(t, r, []byte("contract: 1\n"), []byte("module"))
+		s.Put(t, r, []byte("contract: 2\n"), []byte("module"))
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		if _, err := s.Bundles.List(ctx, s.Root); !errors.Is(err, context.Canceled) {

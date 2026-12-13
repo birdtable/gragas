@@ -26,7 +26,9 @@ import (
 func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, count model.CountBaseline) (*Change, *model.Refusal, error) {
 	at := la.at(la.Project.Files.Baselines, "baseline "+count.ID)
 	return ledgerChange(ctx, p, ask, ledgerAsk[model.Baselines, model.CountBaseline, project.Counted]{kind: baselinesLedger(), at: at, req: count}, ledgerWrite[project.Counted]{
-		plan:   planBaseline,
+		plan: func(_ context.Context, r ledgerRead[project.Counted], command string) (model.Plan, error) {
+			return planBaseline(r, command), nil
+		},
 		render: func(g project.Counted) []byte { return project.RenderBaselines(g.Next) },
 		closing: func(g project.Counted) string {
 			x := g.Baseline

@@ -2254,6 +2254,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
+            - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
@@ -3850,6 +3851,7 @@ linters:
             - unicode$
             - github.com/birdtable/gragas
             - go.yaml.in/yaml/v3
+            - encoding/json/jsontext
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4151,6 +4153,8 @@ linters:
             - strings$
             - unicode/utf8$
             - github.com/birdtable/gragas
+            - golang.org/x/mod/modfile
+            - golang.org/x/mod/module
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4375,7 +4379,7 @@ linters:
             - pkg: github.com/birdtable/go-console/ui/
               desc: "arch.ports.6: github.com/birdtable/go-console/ui is imported by internal/host/term only"
         own-birdtable-go-console-shell:
-          files: ["$all", "!**/internal/config/*.go", "!**/internal/cli/root/*.go", "!**/internal/core/api/*.go", "!**/cmd/gragas/*.go", "!**/internal/host/term/*.go", "!**/internal/host/tool/tool.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/config/*.go", "!**/internal/cli/root/*.go", "!**/internal/core/api/*_test.go", "!**/cmd/gragas/*.go", "!**/internal/host/term/*.go", "!**/internal/host/tool/tool.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-console/shell$
               desc: "arch.ports.6: github.com/birdtable/go-console/shell is imported by internal/config only"
@@ -4549,14 +4553,14 @@ linters:
             - pkg: golang.org/x/mod/semver/
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
         own-x-mod-modfile:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/modfile$
               desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
             - pkg: golang.org/x/mod/modfile/
               desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
         own-x-mod-module:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/module$
               desc: "arch.ports.6: golang.org/x/mod/module is imported by cmd/gragas-dev only"
