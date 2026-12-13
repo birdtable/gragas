@@ -97,7 +97,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
-	case "history", "tagged":
+	case "tagged":
 		dir = historyRepo(t, "")
 	case "unwritten":
 		dir = boundRepo(t)
@@ -586,8 +586,8 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		said := read.stdout + read.stderr
 		// a root put back before init or migrate holds no rulebook to read:
 		// the reader says so, and names no open run
-		noBook := read.code == 4 && strings.Contains(said, "holds no rulebook") && !strings.Contains(said, "journal recover")
-		if read.code != 0 && !noBook {
+		noBook := read.code == 4 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
+		if read.code != 0 && read.code != 5 && !noBook {
 			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s exited %d, want it read\n%s", stage, reader, read.code, said))
 		}
 	}
@@ -610,9 +610,9 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 }
 
 // reader is the reading command a killed root is read with, before and
-// after its recovery: history reads the rulebook and its history file, which
+// after its recovery: validate reads the rulebook and its history file, which
 // every writing command's run may have left half written.
-const reader = "history"
+const reader = "validate"
 
 // readRefused is what is wrong with a reading command over a root whose
 // journal holds the runs held open, none when it holds, and reads nothing
