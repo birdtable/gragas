@@ -11,7 +11,7 @@
 # must hold for publish is never used here. A test tag (vX.Y.Z-ci-test) proves a change to the leg
 # before a release.
 #
-# The release builds no darwin/amd64 archive (the Taskfile's CROSS), so macOS is macos-latest alone.
+# The release builds one macOS archive, darwin/arm64 (the Taskfile's CROSS), so macOS is macos-latest alone.
 # The Windows leg is not run here: on Windows a settings file that exists ends a run not ready,
 # since its owner and who may write it are not read there, so programs.git cannot be named and
 # plugin add stops before the check.

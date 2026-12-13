@@ -167,8 +167,9 @@ func (t *Table) ownerRow(w *block, e External) {
 		files = append(files, "!**/"+Folder(w)+"/**/*.go")
 	}
 	for _, m := range e.Modules {
-		// the folder's own files and those below it: a glob of **/ between two slashes needs a folder
-		files = append(files, "!**/"+m+"/*.go", "!**/"+m+"/**/*.go")
+		// the folder's own files and those below it, anchored at the config's folder so a folder
+		// of the same name deeper down stays linted: a glob of **/ between two slashes needs a folder
+		files = append(files, "!${base-path}/"+m+"/*.go", "!${base-path}/"+m+"/**/*.go")
 	}
 	for _, r := range t.Rows {
 		if r.Kind == KindTests {

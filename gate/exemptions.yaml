@@ -69,13 +69,6 @@ exemptions:
     exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
-  - id: self-gates-command-1-build-freebsd-amd64
-    rule: gates.command.1
-    path: Taskfile.yml
-    reason: "the push has no build member for freebsd/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a build member for each declared system"
-    exit: Taskfile.yml
-    owner: gate
-    expires: "2027-06-30"
   - id: self-go-cycle-2-vet
     rule: go.cycle.2
     path: Taskfile.yml
@@ -108,13 +101,6 @@ exemptions:
     rule: go.cycle.2
     path: Taskfile.yml
     reason: "the push has no lint member for windows/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
-    exit: Taskfile.yml
-    owner: gate
-    expires: "2027-06-30"
-  - id: self-go-cycle-2-lint-freebsd-amd64
-    rule: go.cycle.2
-    path: Taskfile.yml
-    reason: "the push has no lint member for freebsd/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
     exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
