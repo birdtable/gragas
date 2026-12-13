@@ -69,10 +69,17 @@ folder
   <repo>/out/1.2.0,
   17 files
 
+records
+  rulebook.yaml: version 1.2.0 and the tested set
+  history.jsonl: appends one entry (release)
+  written as files: gragas makes no commit
+
 fingerprint
   t2:<sum>
 
   done       wrote
   <repo>/out/1.2.0
-  at t2:<sum>
+  at t2:<sum>, and
+  the release's records
+    land the records and the folder by a pull request
 --- stderr
