@@ -54,10 +54,10 @@ func theSixteen() []string {
 		"Sandbox", "Schema", "Clock", "Assets", "Terminal", "Owned", "FileNames", "Trust", "Steps", "Bundles"}
 }
 
-// theEighteen is the fields of Ports: the sixteen of port.go, then Plugins
+// theTwenty is the fields of Ports: the sixteen of port.go, then Plugins
 // of plugin.go, which the core reaches the plugins through, and FileJournal
 // of filejournal.go.
-func theEighteen() []string { return append(theSixteen(), "Plugins", "FileJournal") }
+func theTwenty() []string { return append(theSixteen(), "Plugins", "FileJournal", "Store") }
 
 // source is the package's one file, read from disk.
 func source(t *testing.T) *ast.File {
@@ -112,7 +112,7 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 			t.Errorf("Ports.%s is %v, want the interface %s", f.Name, f.Type, f.Name)
 		}
 	}
-	if want := theEighteen(); !slices.Equal(fields, want) {
+	if want := theTwenty(); !slices.Equal(fields, want) {
 		t.Errorf("Ports has the fields %v, want %v", fields, want)
 	}
 
@@ -272,8 +272,8 @@ func TestNoPortReadsAnother(t *testing.T) {
 }
 
 // TestEveryPortSaysIfAPlatformMustFillIt: each field of Ports is tagged
-// required or optional, and only the sandbox, which a machine may lack, is
-// optional (arch.ports.17).
+// required or optional, and only the sandbox, which a machine may lack, and the
+// store, whose adapter is not filled yet, are optional (arch.ports.17).
 func TestEveryPortSaysIfAPlatformMustFillIt(t *testing.T) {
 	t.Parallel()
 	var optional []string
@@ -285,7 +285,7 @@ func TestEveryPortSaysIfAPlatformMustFillIt(t *testing.T) {
 			optional = append(optional, f.Name)
 		}
 	}
-	if !slices.Equal(optional, []string{"Sandbox"}) {
-		t.Errorf("the optional ports are %v, want [Sandbox]", optional)
+	if !slices.Equal(optional, []string{"Sandbox", "Store"}) {
+		t.Errorf("the optional ports are %v, want [Sandbox Store]", optional)
 	}
 }

@@ -24,6 +24,7 @@ func Tables() []ddl.Table {
 		dimensions(), tags(), tagRelations(), tagTerms(), tagMatchers(), scopes(), scopeTags(),
 		rules(), ruleReasoning(), rulebook(), ruleTags(), ruleScopes(),
 		exemptions(), exemptionSources(), ruleSources(), ruleRelations(),
+		sources(), decisions(), terms(), documents(), documentSections(),
 		documentTags(), documentScopes(),
 	}
 }
@@ -274,7 +275,7 @@ func exemptionSources() ddl.Table {
 			{Name: "scope_id", Type: ddl.Text}, // the scope
 		}, sourceColumns(false)...),
 		PrimaryKey:  []string{"rule_id", "scope_id", "n"},
-		ForeignKeys: []ddl.ForeignKey{refer("exemptions", "rule_id", "scope_id")},
+		ForeignKeys: []ddl.ForeignKey{refer("exemptions", "rule_id", "scope_id"), refer("sources", "source_id")},
 		// One source may be cited at two places, so the place is part of the key.
 		// NULLs repeat in a UNIQUE: the check query of exemptionSources refuses the copy with none.
 		Indexes: []ddl.Index{{Name: "exemption_sources_reference", Columns: []string{"rule_id", "scope_id", "source_id", "location"}, Unique: true}},
@@ -289,7 +290,7 @@ func ruleSources() ddl.Table {
 			{Name: "rule_id", Type: ddl.Text}, // the rule
 		}, sourceColumns(true)...),
 		PrimaryKey:  []string{"rule_id", "n"},
-		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id")},
+		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id"), refer("sources", "source_id")},
 		// One source may be cited at two places of one rule, so the place is part of the key.
 		// NULLs repeat in a UNIQUE: the check query of ruleSources refuses the copy with none.
 		Indexes: []ddl.Index{{Name: "rule_sources_reference", Columns: []string{"rule_id", "source_id", "backs", "location"}, Unique: true}},
