@@ -130,9 +130,25 @@ func explain(ctx context.Context, stdout, stderr io.Writer, a []string) error {
 	return nil
 }
 
+// makeFolder makes the last element of dir, inside its parent, which must exist.
+func makeFolder(dir string) (err error) {
+	parent, err := os.OpenRoot(filepath.Dir(dir))
+	if err != nil {
+		return fmt.Errorf("gen: %w", err)
+	}
+	defer func() { err = errors.Join(err, parent.Close()) }()
+	if err := parent.MkdirAll(filepath.Base(dir), 0o750); err != nil {
+		return fmt.Errorf("gen: %w", err)
+	}
+	return nil
+}
+
 // gen writes n synthetic rules, 50 to a file, into dir/<part>/<concern>.jsonl,
 // each with a 2 KB statement of seeded random words and scope paths.
 func gen(dir string, n int) (err error) {
+	if err := makeFolder(dir); err != nil {
+		return err
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return fmt.Errorf("gen: %w", err)
