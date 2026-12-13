@@ -133,8 +133,9 @@ func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
 // fixture/base load to the YAML loader's rules, but for the differences
 // targetOf lists. The book holds nothing else: identity, structure, terms,
 // sources, decisions and the rest have no table in the target, and layers,
-// parts and concerns are tags. Until the store-form fixture (g16.7) and the
-// adapter (g16.3b) land, the rows stand in for what the store gives.
+// parts and concerns are tags. The store's answers are rows tablesOf builds
+// from the YAML book, seeded in the fake Store, so this holds how the loader
+// reads the rows, not how a store makes them.
 func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 	t.Parallel()
 	yaml := loadFixture(t, "base").Book
