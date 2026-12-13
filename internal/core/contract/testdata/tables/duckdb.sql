@@ -9,12 +9,11 @@ CREATE TABLE IF NOT EXISTS exemption_sources (
   scope_id VARCHAR NOT NULL,
   n BIGINT NOT NULL CHECK (n >= 1),
   source_id VARCHAR NOT NULL CHECK (source_id <> ''),
-  backs VARCHAR NOT NULL CHECK (backs IN ('statement', 'check')),
   location VARCHAR CHECK (location <> ''),
   says VARCHAR CHECK (says <> ''),
   PRIMARY KEY (rule_id, scope_id, n)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS exemption_sources_reference ON exemption_sources (rule_id, scope_id, source_id, backs, location);
+CREATE UNIQUE INDEX IF NOT EXISTS exemption_sources_reference ON exemption_sources (rule_id, scope_id, source_id, location);
 CREATE TABLE IF NOT EXISTS exemptions (
   rule_id VARCHAR NOT NULL,
   scope_id VARCHAR NOT NULL,

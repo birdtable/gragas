@@ -214,7 +214,7 @@ func TestASourceCitedAtTwoPlacesIsKeptAndACopyWithNoPlaceIsRefused(t *testing.T)
 		columns      []string
 	}{
 		{"rule_sources", "a rule cites a source once without a place", []string{"rule_id", "source_id", "backs", "location"}},
-		{"exemption_sources", "an exemption cites a source once without a place", []string{"rule_id", "scope_id", "source_id", "backs", "location"}},
+		{"exemption_sources", "an exemption cites a source once without a place", []string{"rule_id", "scope_id", "source_id", "location"}},
 	} {
 		if !unique(Tables(), c.table, c.columns...) {
 			t.Errorf("%s has no UNIQUE over %v: one source at two places must be two rows, and no more than one at each", c.table, c.columns)
