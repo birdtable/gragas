@@ -69,6 +69,56 @@ func TestALinkSwappedInAfterTheWalkIsRefused(t *testing.T) {
 	}
 }
 
+// TestAnAppendToAHardLinkIsRefused: history.jsonl is a second name of
+// .git/config, which no walk sees, and an append to it through the file
+// journal's change, the one append path, is refused as outside, the run
+// rolled back with .git unchanged. The control is a replace in a run of its
+// own, which gives the path a new file and leaves the other name as it was,
+// and an append in a third run once the path has one name.
+func TestAnAppendToAHardLinkIsRefused(t *testing.T) {
+	t.Parallel()
+	j, tr, _ := fileJournalOf(t)
+	dir := t.TempDir()
+	before := dotGit(t, dir)
+	if err := os.Link(filepath.Join(dir, ".git", "config"), filepath.Join(dir, "history.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	root, err := tr.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(name string, do func(c port.FileChange) error) error {
+		t.Helper()
+		c, err := j.Begin(root, name, nil)
+		if err != nil {
+			t.Fatalf("begin %s: %v", name, err)
+		}
+		if err := do(c); err != nil {
+			if rb := c.RollBack(); rb != nil {
+				t.Errorf("roll back %s: %v", name, rb)
+			}
+			return err
+		}
+		return c.Done()
+	}
+	appendLine := func(c port.FileChange) error { return c.Append("history.jsonl", []byte("{\"who\":\"x\"}\n")) }
+	if err := run("append-linked", appendLine); !errors.Is(err, port.ErrOutside) {
+		t.Errorf("an append to a hard link of .git/config = %v, want ErrOutside", err)
+	}
+	if after := snapshot(t, filepath.Join(dir, ".git")); !equalTrees(before, after) {
+		t.Errorf("the refused append changed .git: %q", after)
+	}
+	if err := run("replace", func(c port.FileChange) error { return c.Replace("history.jsonl", []byte("new\n"), "") }); err != nil {
+		t.Errorf("the control: a replace of the hard link = %v", err)
+	}
+	if after := snapshot(t, filepath.Join(dir, ".git")); !equalTrees(before, after) {
+		t.Errorf("the replace changed .git: %q", after)
+	}
+	if err := run("append-one-name", appendLine); err != nil {
+		t.Errorf("the control: an append once the path has one name = %v", err)
+	}
+}
+
 func link(t *testing.T, target, at string) {
 	t.Helper()
 	testenv.Link(t, target, at)
