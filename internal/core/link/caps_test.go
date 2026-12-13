@@ -11,7 +11,7 @@ import (
 // TestATextFieldIsHeldAtItsCapAndOneOver holds link's text cap at its
 // edge: a publisher of 256 bytes reads, one of 257 is refused for its size.
 // Risk: a cap that is off by one lets in a field a listing cannot hold, or
-// refuses one at the limit.
+// refuses one at the limit. boundary: maxText.
 func TestATextFieldIsHeldAtItsCapAndOneOver(t *testing.T) {
 	t.Parallel()
 	s := checkerSchema(t)
@@ -37,6 +37,7 @@ func TestATextFieldIsHeldAtItsCapAndOneOver(t *testing.T) {
 // TestRefusalsAreKeptToTheirCap holds that a document with more problems than
 // the cap names the cap's worth and no more, and one with fewer names each.
 // Risk: a hostile document makes the reader hold an unbounded list.
+// boundary: maxRefusals.
 func TestRefusalsAreKeptToTheirCap(t *testing.T) {
 	t.Parallel()
 	s := checkerSchema(t)
