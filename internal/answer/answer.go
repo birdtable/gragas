@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"unicode"
 )
 
 // DefaultLimit is the size guard when no rulebook, project or flag sets one,
@@ -91,11 +90,12 @@ var ErrNoNext = errors.New("answer: a cut answer needs the command that gives th
 var ErrControl = errors.New("answer: a field holds a control character")
 
 // control is the refusal of s, the named field's text, if it holds a control
-// character (a rune of Unicode category Cc, which includes newline, tab and
-// escape), and nil if it holds none.
+// character (a rune of Unicode category Cc: U+0000 to U+001F and U+007F to
+// U+009F, which includes newline, tab and escape), and nil if it holds none.
+// The range is written out because the leaf's import list allows no unicode.
 func control(field, s string) error {
 	for i, r := range s {
-		if unicode.IsControl(r) {
+		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
 			return fmt.Errorf("%w: %s has %U at byte %d", ErrControl, field, r, i)
 		}
 	}
