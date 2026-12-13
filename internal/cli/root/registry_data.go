@@ -55,12 +55,6 @@ func (c draft) says(exits, json string, writes ...string) draft {
 	return c
 }
 
-// family is a row with the words that follow its name.
-func family(c draft, then ...string) draft {
-	c.Then = then
-	return c
-}
-
 func state(c draft, s kit.State, menu bool) draft {
 	c.State, c.Menu = s, kit.Menu{Offered: menu}
 	return c
@@ -71,10 +65,6 @@ func rows() []draft {
 		state(row("init", kit.Anywhere, kit.EndsPlan, "Set up a project or a rulebook").
 			with(ex("gragas init --kind rulebook", "show the plan for a rulebook"), ex("gragas init --kind rulebook --apply", "write it")).
 			says("done; declined; refused; not ready", "plan", "the pin and the presets of a project", "the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too", "rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook"), kit.Built, false).at(390),
-		state(family(row("term", kit.InRulebook, kit.EndsPlan, "Define, change or retire a term").
-			with(ex("gragas term new", "define a term"), ex("gragas term retire <slug>", "retire a term nothing uses")).
-			says("done; declined; refused", "plan", "terms.yaml", "history.jsonl"),
-			"new", "edit", "retire"), kit.Built, false).at(40),
 		bare("help", "Show the help of a command", "", true).at(510),
 	}
 }

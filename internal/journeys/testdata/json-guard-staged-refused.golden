@@ -13,12 +13,12 @@ $ gragas guard staged --json
       "field": "status",
       "before": "proposed",
       "after": "active",
-      "command": "gragas rule promote go.errors.2"
+      "command": ""
     }
   ],
   "why": "status of rule:go.errors.2 is staged with no line of history.jsonl",
-  "next": "gragas rule promote go.errors.2"
+  "next": "leave status as it is: no command changes it by hand"
 }
 --- stderr
 refused: status of rule:go.errors.2 is staged with no line of history.jsonl
-instead: gragas rule promote go.errors.2
+instead: leave status as it is: no command changes it by hand

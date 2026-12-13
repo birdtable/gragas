@@ -61,12 +61,12 @@ type Operations interface {
 	// the error is a folder with no one rulebook, or one not ready to read.
 	CheckRulebook(ctx context.Context) (model.RulebookCheck, *model.Refusal, error)
 	Plans
-	// Sources are the plans of the sources a rule cites.
-	Sources
 	// Projects are the operations of check below a pin.
 	Projects
 	// Releases are the operations of fetch.
 	Releases
+	// Sources are the plans of the rules of the store.
+	Sources
 	// Presets are the write of the tools' presets and the proof run that
 	// tests the rulebook's pairs on them.
 	Presets
@@ -128,14 +128,6 @@ type Listings interface {
 	// entries and the rules that hold them. An error is a folder that cannot be
 	// listed (no rulebook, findings, not ready).
 	Tools(ctx context.Context) (model.ToolsListing, error)
-	// Attention lists what needs the maintainer of the rulebook, as of the day the
-	// run's clock gives. An error is a folder that cannot be listed (no
-	// rulebook, not ready).
-	Attention(ctx context.Context) (model.AttentionListing, error)
-	// Conflicts lists the entry conflicts of the rulebook of the folder: each
-	// tool entry two rules bind to different values, options or severity. An
-	// error is a folder that cannot be listed (no rulebook, findings, not ready).
-	Conflicts(ctx context.Context) (model.ConflictsListing, error)
 	// Coverage lists the rulebook's coverage both ways: the rules a binding
 	// holds, the entries they explain and the upstream entries nothing
 	// explains. An error is a folder that cannot be listed (no rulebook,
@@ -174,33 +166,6 @@ type Screen interface {
 // Plans are the writes a session plans, each through the one form every plan
 // command ends in.
 type Plans interface {
-	// Import plans the rules of a guide and the entries of the configs the
-	// request names: a rule whose name is an entry enters active, the rest
-	// proposed. A field the request leaves empty is asked at a terminal and,
-	// off one, ends the run on usage naming its flag; an import with no guide
-	// and no entries ends "done, nothing to import".
-	Import(ctx context.Context, cmd Cmd, in model.ImportInput) int
-	// DecisionNew plans the record of a decision. A field the request leaves
-	// empty is asked at a terminal and, off one, ends the run on usage naming
-	// its flag.
-	DecisionNew(ctx context.Context, cmd Cmd, req model.NewDecisionRecord) int
-	// DecisionSupersede plans a new decision that replaces the one the request
-	// names: the old is marked, and each rule standing on it moves to the new.
-	DecisionSupersede(ctx context.Context, cmd Cmd, req model.SupersedeDecision) int
-	// Undo plans the entry that takes back the last change the history records.
-	Undo(ctx context.Context, cmd Cmd) int
-	// Bind plans the addition of a binding to a rule.
-	Bind(ctx context.Context, cmd Cmd, req model.BindRule) int
-	// Rebind plans the change of a binding of a rule.
-	Rebind(ctx context.Context, cmd Cmd, req model.RebindRule) int
-	// Unbind plans the removal of a binding of a rule.
-	Unbind(ctx context.Context, cmd Cmd, req model.UnbindRule) int
-	// Fix plans the corrections picked over the rulebook's findings, as one
-	// plan with one history entry for each. picks are the --pick values; with
-	// none, a person at a terminal picks from the menu, and off one the help is
-	// printed and the run ends on usage. The decision flags of cmd are asked
-	// for when a renumber is picked.
-	Fix(ctx context.Context, cmd Cmd, picks []string) int
 	// Upgrade shows the plan of moving the project's lock from the release
 	// it holds to the one its pin names, both from the releases cache. This
 	// build writes nothing: the plan is shown and the run ends declined.
@@ -225,8 +190,8 @@ type Ledgers interface {
 	Baseline(ctx context.Context, cmd Cmd, req model.CountBaseline) int
 }
 
-// Sources are the plans of the sources a rule cites and of the rules of the
-// store, each through the one form every plan command ends in.
+// Sources are the plans of the rules of the store, each through the one form
+// every plan command ends in.
 type Sources interface {
 	// RuleNew plans a draft rule of the store: one line of rules.jsonl and one
 	// entry of history.jsonl. A field the request leaves empty is asked at a
@@ -236,15 +201,6 @@ type Sources interface {
 	RuleEdit(ctx context.Context, cmd Cmd, req model.EditStoredRule) int
 	// RuleRetire plans the retirement of a rule, its id kept.
 	RuleRetire(ctx context.Context, cmd Cmd, req model.RetireStoredRule) int
-	// SourceNew plans the record of a source. A field the request leaves empty
-	// is asked at a terminal and, off one, ends the run on usage naming its flag.
-	SourceNew(ctx context.Context, cmd Cmd, req model.NewSource) int
-	// SourceEdit plans a change of a source's title, locator or attribution, and
-	// a note on each rule that cites it.
-	SourceEdit(ctx context.Context, cmd Cmd, req model.EditSource) int
-	// SourceRemove plans taking out a source no rule cites; one that a rule cites
-	// is refused, naming each such rule.
-	SourceRemove(ctx context.Context, cmd Cmd, req model.RemoveSource) int
 }
 
 // Presets are the write of the tools' presets and the proof run of the

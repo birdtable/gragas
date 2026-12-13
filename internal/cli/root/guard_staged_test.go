@@ -106,9 +106,9 @@ func TestAReplayedLineRunsOnlyAPlanCommandAndReadsNothingOnTheHost(t *testing.T)
 		{"gragas contract fixture --out " + oneWord(t, dir), "gragas contract fixture " + notAPlan},
 		{"gragas cache clear", "gragas cache clear " + notAPlan},
 		{"gragas journal recover", "gragas journal recover " + notAPlan},
-		{"gragas rule promote go.errors.2 -C " + oneWord(t, dir), "-C"},
-		{"gragas rule promote go.errors.2 --config " + oneWord(t, filepath.Join(dir, "settings.toml")), "it sets --config"},
-		{"gragas rule promote go.errors.2 --json", "it sets --json"},
+		{"gragas init --kind rulebook -C " + oneWord(t, dir), "-C"},
+		{"gragas init --kind rulebook --config " + oneWord(t, filepath.Join(dir, "settings.toml")), "it sets --config"},
+		{"gragas init --kind rulebook --json", "it sets --json"},
 	} {
 		ch, ref, err := replay(t.Context(), port.Ports{}, c.line)
 		if err == nil || ch != nil || ref != nil || !strings.Contains(err.Error(), c.says) {
@@ -129,8 +129,6 @@ func TestAReplayedLineRunsOnlyAPlanCommandAndReadsNothingOnTheHost(t *testing.T)
 func TestALineOfAPlanCommandWithItsOwnFlagsIsReplayable(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"rule", "promote", "go.errors.2", "--decision-text", "It's the team's call.", "--decision-title", "Try it"},
-		{"term", "new", "--slug", "seam", "--term-definition", "Where two layers meet."},
 		{"init", "--kind", "rulebook", "--name", "rb", "--owner", "me"},
 	} {
 		if err := replayable(t.Context(), args); err != nil {

@@ -13,23 +13,10 @@ Every command gragas has, from the one registry the program is built from. Any c
 |---|---|---|---|---|---|
 | validate | R | listing | nothing | done, findings | validate |
 | rule (new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include) | R | plan | rules.jsonl, history.jsonl | done, declined, refused | plan |
-| term (new, edit, retire) | R | plan | terms.yaml, history.jsonl | done, declined, refused | plan |
-| source (new, edit, remove) | R | plan | sources.yaml, history.jsonl | done, declined, refused | plan |
-| decision (new, supersede) | R | plan | decisions.yaml, the rules files of the rules that move (supersede), history.jsonl | done, declined, refused | plan |
-| undo | R | plan | the file of the entity the entry changed, history.jsonl | done, declined, refused, not ready | plan |
 | guard (edit, staged) | R | listing | nothing | done, refused | guard |
-| import | R | plan | the rules file of the concern it fills, sources.yaml, decisions.yaml, history.jsonl | done, declined | plan |
-| fix | B | plan | the files the findings name | done, declined | plan |
-| attention | R | listing | nothing | done | attention |
-| history | R | listing | history.jsonl, replaced by one restart entry (restart), decisions.yaml (restart, with a new decision) | done, declined, refused | history |
-| bind | R | plan | the concern's rules file, or a record in bindings/ for a borrowed rule, history.jsonl | done, declined, refused, not ready | plan |
-| rebind | R | plan | the concern's rules file, or a record in bindings/ for a borrowed rule, history.jsonl | done, declined, refused, not ready | plan |
-| unbind | R | plan | the concern's rules file, history.jsonl | done, declined, refused, not ready | plan |
-| conflicts | R | listing | nothing | done, findings | conflicts |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve), plugins/<name>/<version>/ files and plugins/lock.yaml (add), plugins/<name>/<version>/ files and plugins/lock.yaml, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
-| resolve | B | listing | nothing | done, not ready, refused | resolve |
 | explain | B | listing | nothing | done | explain |
 | preset | B | plan | presets/<tool>/ files, the lint file in a project | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |

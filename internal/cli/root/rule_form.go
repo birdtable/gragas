@@ -10,12 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
-	"github.com/birdtable/go-console/shell"
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -62,62 +59,6 @@ func (s *session) asked(ctx context.Context, c *cobra.Command, qs []prompted) (c
 	return 0, true
 }
 
-// applies is the line that applies the command: the words typed so far with
-// each given flag, then --apply. Each argument and each value is one shell
-// word (pasteLine), so the line pastes as the command it names and guard
-// staged splits it back into the same words. A value no line can carry is an
-// error that names it, and there is no line.
-func applies(d shell.Dialect, c *cobra.Command, args []string) (string, error) {
-	argv, end := ruleArgv(c, args)
-	return pasteLine(d, withApply(argv, end))
-}
-
-// ruleArgv is the words of applies, before --apply and any quoting, and the
-// index where its flags end: that of the -- it writes, else len(argv). A bool flag the person set to false is replayed
-// as --x=false, for a bare --x means true. The arguments come
-// after the flags and a -- where any starts with a dash, so none is replayed
-// as a flag; with none that does, they stay before the flags as typed.
-func ruleArgv(c *cobra.Command, args []string) ([]string, int) {
-	argv := strings.Fields(c.CommandPath())
-	dashed := slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") })
-	if !dashed {
-		argv = append(argv, args...)
-	}
-	c.Flags().Visit(func(f *pflag.Flag) {
-		if f.Name == "apply" || f.Name == "confirm" {
-			// the yes and the name are answers, not the command: the record
-			// is the same however they were given
-			return
-		}
-		if f.Value.Type() == "bool" {
-			if f.Value.String() == "false" {
-				argv = append(argv, "--"+f.Name+"=false")
-			} else {
-				argv = append(argv, "--"+f.Name)
-			}
-			return
-		}
-		for _, v := range flagValues(f) {
-			argv = append(argv, "--"+f.Name, v)
-		}
-	})
-	end := len(argv)
-	if dashed {
-		argv = append(argv, "--")
-		argv = append(argv, args...)
-	}
-	return argv, end
-}
-
-// flagValues are the values a flag was given, one for a plain flag and each
-// for a repeatable one.
-func flagValues(f *pflag.Flag) []string {
-	if sv, ok := f.Value.(pflag.SliceValue); ok {
-		return sv.GetSlice()
-	}
-	return []string{f.Value.String()}
-}
-
-// prompt is the question as it is asked, with its flag beside it
-// (cli.environment.14).
+// prompt is the question as asked at a terminal, naming the flag that answers it
+// in a script (cli.environment.14).
 func (q prompted) prompt() string { return q.ask + " (" + q.flag + " answers it in a script)" }
