@@ -1,0 +1,7 @@
+$ gragas release --releases <repo>/later --previous <repo>/out/1.2.0 --package <repo>/owner/rulebook.pkg --checker sample=<repo>/owner/checker --go-analyzers <repo>/owner/analyzers
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       nothing to release: nothing changed since 1.2.0
+--- stderr
