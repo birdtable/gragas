@@ -129,8 +129,9 @@ func unseededTable() []unseededCase {
 			_, err := p.Remote.Commit(ctx, root, []string{"a"}, "m")
 			return err
 		}},
-		{method: "Remote.Tag", call: func(ctx context.Context, p port.Ports) error {
-			return p.Remote.Tag(ctx, root, "v1", "abc", "m")
+		{method: "Remote.TagFolder", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Remote.TagFolder(ctx, root, "/out/1.0.0", "v1", "m")
+			return err
 		}},
 		{method: "Medium.Versions", call: func(ctx context.Context, p port.Ports) error {
 			_, _, err := p.Medium.Versions(ctx, "example.com/r")

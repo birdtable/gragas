@@ -125,8 +125,8 @@
     },
     {
       "command": "release",
-      "covers": ["release"],
-      "outside": "release --apply writes the release folder at <releases>/<version>/, outside every root, file by file under the lock of the releases folder with no journal record, then sums what it wrote against the plan: a crash mid-write leaves a part folder, which the next run refuses as a version written already and which the owner removes before writing again; the records it writes after, rulebook.yaml's version and tested set and the history line, go through the journalled path inside the rulebook's root",
+      "covers": ["release", "release tag"],
+      "outside": "release --apply writes the release folder at <releases>/<version>/, outside every root, file by file under the lock of the releases folder with no journal record, then sums what it wrote against the plan: a crash mid-write leaves a part folder, which the next run refuses as a version written already and which the owner removes before writing again; the records it writes after, rulebook.yaml's version and tested set and the history line, go through the journalled path inside the rulebook's root; release tag --apply writes no file of any root: it writes git objects and the one ref refs/tags/v<version> through go-gitrun, so a crash before the ref is written leaves objects no ref names, which git's own gc removes, and the ref is written whole or not at all",
       "exit": "when the release folder is staged beside the releases folder and placed by one rename, or written through the journalled path"
     },
     {

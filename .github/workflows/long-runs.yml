@@ -38,8 +38,9 @@ jobs:
   # The night's tests, race, fuzz, live and vulnerability scan, through go-nightly: the domains of
   # gate/domains.txt (the journeys and the root internal cut into parts) and the race packages of
   # gate/race.txt (the race run is the night's alone: test.yml's call has none), on Linux, Windows and both macOS pools. Every night is the
-  # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red:
-  # gragas's tests skip through the kit and hold no allowed row. The job's id is nightly, so the scan is the
+  # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red
+  # unless a row of allowed-skips names it: the four tests that run trusttest.BindRun, on Windows alone,
+  # since go-files' Bind mounts on Linux alone and no gragas code can make them run there. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
   nightly:
     permissions:
@@ -77,6 +78,11 @@ jobs:
          {"task": "ci-release-dry-run", "timeout": 12}]
       # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
       # templates, and the archive, network and repository test helpers.
+      allowed-skips: >-
+        [{"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
+        {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
+        {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
+        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"}]
       no-test-packages: >-
         ["github.com/birdtable/gragas/internal/cli/cmd/bind",
         "github.com/birdtable/gragas/internal/cli/cmd/cache",
@@ -91,12 +97,34 @@ jobs:
         "github.com/birdtable/gragas/internal/repo/nettest",
         "github.com/birdtable/gragas/internal/repo/repotest"]
 
+  # The release's build as a dry run, through birdtable/ci's go-release with dry-run: main's head, no tag, built twice on two
+  # runners and the two checksum files held to each other; the archive of each install runner is installed. It publishes nothing: guard's
+  # publish is false, and verdict (the tag's proof) is not asked. The job holds contents: write only because go-release's publish job
+  # asks for it, and the called workflow may not hold more than its caller. release.yml's tag run is the same call with a tag.
+  release-dry-run:
+    permissions:
+      contents: write
+      actions: read
+    uses: birdtable/ci/.github/workflows/go-release.yml@45797ae058f48bee7543708353a395428c63381a # main, 2026-12-13
+    with:
+      dry-run: true
+      workflow-paths: '[".github/workflows/test.yml"]'
+      prebuild-command: bash .github/scripts/release-build.sh prebuild
+      build-command: bash .github/scripts/release-build.sh build
+      check-command: bash .github/scripts/release-build.sh check
+      assets: '*.tar.gz'
+      install: >-
+        [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"},
+        {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
+      install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
+      install-digest: '["ubuntu-latest", "macos-latest"]'
+
   # A night's verdict on the standing issue, through birdtable/ci's nightly-report: a red night opens it
   # (or opens it again) and comments, the next green night comments and closes it. One result: green only
   # when each call passed, red when one failed or was skipped. A pull request's run never reports.
   report:
     if: ${{ always() && github.event_name == 'schedule' }}
-    needs: [nightly]
+    needs: [nightly, release-dry-run]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

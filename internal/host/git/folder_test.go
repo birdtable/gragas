@@ -2,6 +2,7 @@ package git_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -84,5 +86,32 @@ func TestFolderSourceRefusesWhatIsNoVersionsFolder(t *testing.T) {
 				t.Errorf("Fetch = %v; want an error holding %q", err, c.want)
 			}
 		})
+	}
+}
+
+// A model.Root names a folder with slashes on every system, so Sum and Discard take that form: on a
+// system whose separator is a backslash they turn it to the system's own before they hold it to a clean path.
+func TestASlashFormRootIsSummedAndDiscardedAsTheFolderItNames(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	dir := versions(t, map[string]string{"bundle.json": "{}"})
+	ctx := t.Context()
+	root, err := g.Fetch(ctx, dir, "v1.2.3")
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	slashed := model.Root(filepath.ToSlash(string(root)))
+	want, err := g.Sum(ctx, root)
+	if err != nil {
+		t.Fatalf("Sum of the native form: %v", err)
+	}
+	if got, err := g.Sum(ctx, slashed); err != nil || got != want {
+		t.Fatalf("Sum of %q = %q, %v; want %q", slashed, got, err, want)
+	}
+	if err := g.Discard(ctx, slashed); err != nil {
+		t.Fatalf("Discard of %q: %v", slashed, err)
+	}
+	if _, err := os.Lstat(string(root)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the folder is still there after Discard of its slash form: %v", err)
 	}
 }

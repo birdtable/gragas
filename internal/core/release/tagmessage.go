@@ -20,6 +20,26 @@ type TagMessage struct {
 // fingerprintLine is the prefix of the line that states the fingerprint.
 const fingerprintLine = "fingerprint: "
 
+// WriteTagMessage is the message of a release's tag, the one form
+// ParseTagMessage reads: the line "release <rulebook name> <version>", a
+// blank line, and the line "fingerprint: <value>", each ended by a newline.
+// It is the one writer of that form. A name that is empty or holds white
+// space, a version that is not major.minor.patch, or a fingerprint that is
+// no tree sum (t2: and 64 lowercase hex digits) is refused as TagMessageBad,
+// so a message it answers is one ParseTagMessage answers m for.
+func WriteTagMessage(m TagMessage) (string, error) {
+	if m.Rulebook == "" || len(strings.Fields(m.Rulebook)) != 1 || strings.TrimSpace(m.Rulebook) != m.Rulebook {
+		return "", refuse(TagMessageBad, "the rulebook's name %q is empty or holds white space, so no tag's first line can name it", clip(m.Rulebook))
+	}
+	if !semverRE.MatchString(m.Version) {
+		return "", refuse(TagMessageBad, "the version %q is not major.minor.patch", clip(m.Version))
+	}
+	if rest, ok := strings.CutPrefix(m.Fingerprint, TreeHash); !ok || !isHex64(rest) {
+		return "", refuse(TagMessageBad, "the fingerprint %q is no tree sum: it is %q and 64 lowercase hex digits", clip(m.Fingerprint), TreeHash)
+	}
+	return "release " + m.Rulebook + " " + m.Version + "\n\n" + fingerprintLine + m.Fingerprint + "\n", nil
+}
+
 // ParseTagMessage reads the message of a release's tag: a first line
 // "release <rulebook name> <version>" and a line "fingerprint: <value>", the
 // value exactly as the release writer prints it. Any other line is ignored.

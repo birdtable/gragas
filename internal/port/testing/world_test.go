@@ -322,11 +322,14 @@ func TestRemoteFetchesFromAMapAndRecordsWhatItWrites(t *testing.T) {
 	if _, err := p.Remote.Commit(ctx, root, []string{"rules.yaml"}, "again"); err == nil {
 		t.Error("a commit with no change was made")
 	}
-	if err := p.Remote.Tag(ctx, root, "v1", "abc", "release"); err != nil {
+	book := w.Seed("/work/book", map[string]string{"rules.yaml": "r: 1"})
+	w.SeedRepo(book, porttest.Repo{Who: &model.Identity{Name: "A Tester", Email: "tester@example.com"}})
+	folder := string(w.Seed("/out/1.0.0", map[string]string{"bundle.json": "{}"}))
+	if _, err := p.Remote.TagFolder(ctx, book, folder, "v1", "release"); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Remote.Tag(ctx, root, "v1", "abc", "release"); err == nil {
-		t.Error("a tag that exists was made again")
+	if _, err := p.Remote.TagFolder(ctx, book, folder, "v1", "release"); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("a tag that exists was made again: %v", err)
 	}
 	if len(w.Commits) != 1 || len(w.Tags) != 1 {
 		t.Errorf("recorded %d commits and %d tags, want one each", len(w.Commits), len(w.Tags))
@@ -629,9 +632,13 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			for path, c := range contracttest.TheRelease() {
 				w.CommitTip("/src/book", path, c)
 			}
+			w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Tester", Email: "tester@example.com"}})
 			p := w.Ports()
 			return contracttest.RemoteSetup{
 				R: p.Remote, Root: root, From: "/src/book",
+				Folder: func(files map[string]string) string {
+					return string(w.Seed("/out/1.0.0", files))
+				},
 				Fetch: func(from, tag string) (model.Root, error) {
 					got, err := p.Medium.Release(t.Context(), from, strings.TrimPrefix(tag, "v"))
 					return got.Root, err

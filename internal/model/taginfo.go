@@ -21,3 +21,20 @@ type TagInfo struct {
 	// gives, or the one the fetch computes is shown for the yes.
 	Folder bool
 }
+
+// FolderTag is what Remote.TagFolder made of a release folder: one commit
+// whose tree is the folder's, and the annotated tag on it. Nothing else is
+// made or moved.
+type FolderTag struct {
+	// Tag is the tag's name, v and the release's version.
+	Tag string
+	// Object is the full object name of the annotated tag.
+	Object string
+	// Commit is the full object name of the commit the tag names.
+	Commit string
+	// Tree is the full object name of the commit's tree, the folder's files.
+	Tree string
+	// Parent is the commit HEAD named when the step ran, the commit's one
+	// parent, "" when the repository had no commit yet.
+	Parent string
+}

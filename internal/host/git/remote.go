@@ -285,10 +285,11 @@ const (
 )
 
 // Sum answers the treesum digest of the folder at root, through treepin,
-// the one package that links treesum. root is held to an absolute, clean
-// path first.
+// the one package that links treesum. root is the slash form a model.Root
+// has on every system, turned to this system's own (filepath.FromSlash) and
+// then held to an absolute, clean path.
 func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
-	dir, err := parsePath(string(root))
+	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
 		return "", err
 	}
@@ -309,7 +310,7 @@ func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
 // removed. A placed folder that is gone is nil; the cache's repository and
 // its tags are left, so a later Fetch places the files again.
 func (g *Git) Discard(_ context.Context, root model.Root) error {
-	dir, err := parsePath(string(root))
+	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
 		return err
 	}
@@ -1270,80 +1271,94 @@ func checkMessage(m string) error {
 	return nil
 }
 
-// Tag makes the annotated tag name on commit, holding message. It is never
-// signed: a release is pinned by its content hash (release-pin-by-hash), and
-// tag.gpgSign and tag.forceSignAnnotated are set false on the
-// command line, so no config of the account's or the repository's signs it.
-// The commit must be a commit's full object name. A tag of that name
-// already there is an error, and it is left as it is. A tag is always
-// annotated: there is no form that makes a lightweight one. No hook runs.
-func (g *Git) Tag(ctx context.Context, root model.Root, name, commit, message string) (err error) {
+// TagFolder stores folder in the repository at root as one commit and the
+// annotated tag name on it, each holding message. The tree is gitrun's
+// TreeOf of folder, written through an index of its own, so root's index,
+// work tree, HEAD and branches are as they were; the commit is
+// CommitTreeAs's, on the commit HEAD names or on none when there is no
+// commit yet, and moves no ref; the tag is MakeTag's, unsigned, its ref
+// written only where there is none. Author, committer and tagger are the
+// identity the repository commits as, read first, so with none set nothing
+// is written and the error names what is missing. A tag of that name
+// already there is refused before anything is written, and one made
+// meanwhile is refused by MakeTag, matching fs.ErrExist; it is not moved.
+// No hook runs: each write is gitrun's, with an empty hooks folder.
+func (g *Git) TagFolder(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error) {
 	dir, err := dirOf(root)
 	if err != nil {
-		return err
+		return model.FolderTag{}, err
+	}
+	src := filepath.FromSlash(folder)
+	if !filepath.IsAbs(src) || filepath.Clean(src) != src {
+		return model.FolderTag{}, fmt.Errorf("the folder %q is not an absolute, clean path", folder)
 	}
 	t, err := parseTag(name)
 	if err != nil {
-		return err
-	}
-	c, err := parseOID(commit)
-	if err != nil {
-		return err
+		return model.FolderTag{}, err
 	}
 	if err := checkMessage(message); err != nil {
-		return err
+		return model.FolderTag{}, err
 	}
 	if _, err := g.Who(ctx, root); err != nil {
-		return err
+		return model.FolderTag{}, err
 	}
 	if err := g.ready(ctx, dir); err != nil {
-		return err
-	}
-	if err := g.isCommit(ctx, dir, c); err != nil {
-		return fmt.Errorf("%w, so no tag is made on it", err)
+		return model.FolderTag{}, err
 	}
 	tags, err := g.Tags(ctx, root)
 	if err != nil {
-		return err
+		return model.FolderTag{}, err
 	}
 	if slices.ContainsFunc(tags, func(m model.Tag) bool { return m.Name == t.text }) {
-		return fmt.Errorf("the tag %s is already there, and is left as it is", t.text)
+		return model.FolderTag{}, tagThere(t.text)
 	}
-	w, err := newWork("")
+	headRev, err := parseRev("HEAD")
 	if err != nil {
-		return g.failed("the tag's folder could not be made", err)
+		return model.FolderTag{}, err
 	}
-	defer g.done(w, &err)
-	msg := strings.TrimRight(message, "\n") + "\n"
-	if _, err := g.run(ctx, dir, verbTag(), input{stdin: []byte(msg), hooks: w.hooks}, t, c); err != nil {
-		return g.answer("git tag failed, so no tag is made", err)
+	parent := ""
+	head, err := g.resolve(ctx, dir, headRev)
+	var missing *Missing
+	switch {
+	case errors.As(err, &missing):
+	case err != nil:
+		return model.FolderTag{}, err
+	default:
+		parent = head.text
 	}
-	return nil
+	r, err := g.runner(ctx)
+	if err != nil {
+		return model.FolderTag{}, err
+	}
+	tree, err := r.TreeOf(ctx, dir, src)
+	if err != nil {
+		return model.FolderTag{}, g.answer("the folder's tree could not be written", err)
+	}
+	commit, err := r.CommitTreeAs(ctx, dir, tree, parent, message, gitrun.Identity{})
+	if err != nil {
+		return model.FolderTag{}, g.answer("git commit-tree failed, so no tag is made", err)
+	}
+	obj, err := r.MakeTag(ctx, dir, t.text, commit, message, gitrun.Identity{})
+	if errors.Is(err, fs.ErrExist) {
+		return model.FolderTag{}, tagThere(t.text)
+	}
+	if err != nil {
+		return model.FolderTag{}, g.answer("the tag could not be made", err)
+	}
+	return model.FolderTag{Tag: t.text, Object: obj, Commit: commit, Tree: tree, Parent: parent}, nil
 }
 
-// isCommit is nil when the repository at dir has a commit of exactly the
-// name c, and refuses one it resolves to another name: a name of the other
-// hash's length, or a tag's object, which peels to its commit.
-func (g *Git) isCommit(ctx context.Context, dir string, c value) error {
-	r, err := parseRev(c.text)
-	if err != nil {
-		return err
-	}
-	got, err := g.resolve(ctx, dir, r)
-	if err != nil {
-		return err
-	}
-	if got.text != c.text {
-		return fmt.Errorf("%w: %s names no commit of this repository by that name", errBadRev, c.text)
-	}
-	return nil
+// tagThere is the refusal of a tag already there: it matches fs.ErrExist,
+// and the tag is left as it is.
+func tagThere(name string) error {
+	return fmt.Errorf("the tag %s is already there, and is left as it is: %w", name, fs.ErrExist)
 }
 
 // copyFolder replaces the folder of the cache named by name, below the
 // cache's own folder, with a copy of the folder at from that follows no link.
 // It is here because confine is imported by this file alone.
 func (g *Git) copyFolder(cache *os.Root, name, folder string, from *os.Root) error {
-	if err := confine.RemoveAll(cache, name+"/"+filepath.Base(folder)); err != nil {
+	if err := confine.RemoveAll(cache, filepath.Join(name, filepath.Base(folder))); err != nil {
 		return g.failed("the releases cache could not be written", err)
 	}
 	return g.unpack(cache, name, folder, func(made *os.Root) error { return confine.CopyTree(made, from) })
