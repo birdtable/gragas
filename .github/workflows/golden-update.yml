@@ -47,7 +47,7 @@ permissions:
 jobs:
   # birdtable/ci's go-golden-update at a commit of its main. Its job holds contents: read alone.
   update:
-    uses: birdtable/ci/.github/workflows/go-golden-update.yml@2a028b6234074ef1968ca88e7690687d035eb13c # main
+    uses: birdtable/ci/.github/workflows/go-golden-update.yml@d3328abd2cc74948ca3e2ce303bdc7c6221e8713 # main
     permissions:
       contents: read
     with:
