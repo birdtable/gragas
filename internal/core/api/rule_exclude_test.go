@@ -154,7 +154,7 @@ func cachedParent(t *testing.T, w *porttest.World) bool {
 // cachedParentIn is cachedParent under the context of a test that holds one.
 func cachedParentIn(ctx context.Context, t *testing.T, w *porttest.World) bool {
 	t.Helper()
-	_, err := w.Ports().Remote.Fetched(ctx, parentSource, parentTag)
+	_, err := cachedRoot(ctx, w.Ports().Medium, parentSource, parentTag)
 	if errors.Is(err, port.ErrNotFetched) {
 		return false
 	} else if err != nil {

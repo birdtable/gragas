@@ -43,17 +43,8 @@ func (noSteps) Bind(context.Context, plugin.Scope) (port.StepRunner, error) {
 func (noSteps) SweepCaches() (int, error) { return 0, reached("Steps") }
 func (noSteps) CachesLeft() (int, error)  { return 0, reached("Steps") }
 
-func (noRemote) Fetch(context.Context, string, string) (model.Root, error) {
-	return "", reached("Remote")
-}
-func (noRemote) Fetched(context.Context, string, string) (model.Root, error) {
-	return "", reached("Remote")
-}
 func (noRemote) TipFile(context.Context, string, string) (model.TipFile, error) {
 	return model.TipFile{}, reached("Remote")
-}
-func (noRemote) TagInfo(context.Context, string, string) (model.TagInfo, error) {
-	return model.TagInfo{}, reached("Remote")
 }
 func (noRemote) Sum(context.Context, model.Root) (string, error) { return "", reached("Remote") }
 func (noRemote) Discard(context.Context, model.Root) error       { return reached("Remote") }

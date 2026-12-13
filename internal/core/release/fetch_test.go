@@ -73,7 +73,7 @@ func fetchWant(t *testing.T, w *porttest.World, want release.Want, withdrawn []b
 // cached is the world's copy of the release, "" when it holds none.
 func cached(t *testing.T, w *porttest.World) model.Root {
 	t.Helper()
-	root, err := w.Ports().Remote.Fetched(t.Context(), source, tag)
+	root, err := cachedRoot(t.Context(), w.Ports().Medium, source, tag)
 	if errors.Is(err, port.ErrNotFetched) {
 		return ""
 	} else if err != nil {

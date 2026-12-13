@@ -63,8 +63,8 @@ func Place(tree port.Tree, names port.FileNames, start, pinFile string) (model.R
 }
 
 // FetchPlan says what fetch with --apply would do for the release the pin
-// around start names, from the releases cache alone: Remote.Fetched and
-// Remote.Sum, never Fetch, so a dry run reaches no network and changes
+// around start names, from the releases cache alone: Medium.Held and
+// Remote.Sum, never a fetch, so a dry run reaches no network and changes
 // nothing. The pin is found and read as Load finds it, but a pin with a
 // version and no content_hash is read, as a first pin (FetchFirst).
 // A folder's pin is FetchFolder; a release the cache has no copy of is

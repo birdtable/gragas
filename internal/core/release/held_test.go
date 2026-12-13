@@ -22,7 +22,7 @@ func held(t *testing.T, w *porttest.World, hash string) (release.Fetched, error)
 // none after; once fetched, the cached copy is answered, not fresh. A wrong
 // hash is refused naming HashMismatch, and a copy changed in the cache is
 // refused as a mismatch; each leaves the copy where it is. Planted
-// failure: Held that calls Remote.Fetch or Discard, or reads a cached copy
+// failure: Held that calls Medium.Release or Discard, or reads a cached copy
 // without the checks.
 func TestHeldReadsTheCacheAloneAndFetchesNothing(t *testing.T) {
 	t.Parallel()

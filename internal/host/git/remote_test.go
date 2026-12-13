@@ -142,10 +142,14 @@ func TestTheGitAdapterPassesTheRemoteSuite(t *testing.T) {
 	contracttest.Remote(t, func(t *testing.T) contracttest.RemoteSetup {
 		t.Helper()
 		w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+		g := w.adapter(t)
 		return contracttest.RemoteSetup{
-			R: w.adapter(t), Root: w.root, From: w.src,
-			Write: func(p, c string) { writeFile(t, filepath.Join(string(w.root), p), c) },
-			Plant: func(r model.Root, p, c string) { writeFile(t, filepath.Join(string(r), filepath.FromSlash(p)), c) },
+			R: g, Root: w.root, From: w.src,
+			Fetch:   func(from, tag string) (model.Root, error) { return g.Fetch(t.Context(), from, tag) },
+			Fetched: func(from, tag string) (model.Root, error) { return g.Fetched(t.Context(), from, tag) },
+			TagInfo: func(from, tag string) (model.TagInfo, error) { return g.TagInfo(t.Context(), from, tag) },
+			Write:   func(p, c string) { writeFile(t, filepath.Join(string(w.root), p), c) },
+			Plant:   func(r model.Root, p, c string) { writeFile(t, filepath.Join(string(r), filepath.FromSlash(p)), c) },
 			Read: func(r model.Root, p string) (string, error) {
 				b, err := os.ReadFile(filepath.Join(string(r), filepath.FromSlash(p)))
 				return string(b), err

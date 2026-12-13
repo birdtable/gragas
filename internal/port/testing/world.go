@@ -58,7 +58,7 @@ type World struct {
 	tagInfos map[string]map[string]model.TagInfo
 	tips     map[string]*tipRepo // each source's default branch, by source
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
-	// unopened are the roots Remote.Fetch placed and no Tree.Open has opened
+	// unopened are the roots Medium.Release placed and no Tree.Open has opened
 	// since: the Tree, the Writer, the Journal and the Lock refuse them, as
 	// host/fs refuses a root its Tree did not open; Tree.Open, and the git
 	// ports, which reach a folder by its path, do not.

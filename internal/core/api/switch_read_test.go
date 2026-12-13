@@ -76,7 +76,7 @@ func sumOf(t *testing.T, src string, tag map[string]string) string {
 	scratch := porttest.NewWorld(t)
 	scratch.SeedRelease(src, "v0.9.0", tag)
 	r := scratch.Ports().Remote
-	copied, err := r.Fetch(t.Context(), src, "v0.9.0")
+	copied, err := releasedRoot(t.Context(), scratch.Ports().Medium, src, "v0.9.0")
 	if err != nil {
 		t.Fatal(err)
 	}

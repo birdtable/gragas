@@ -114,20 +114,8 @@ func unseededTable() []unseededCase {
 			_, err := p.History.Commits(ctx, root, "a", "b")
 			return err
 		}},
-		{method: "Remote.Fetch", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Remote.Fetch(ctx, "example.com/r", "v1")
-			return err
-		}},
-		{method: "Remote.Fetched", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Remote.Fetched(ctx, "example.com/r", "v1")
-			return err
-		}},
 		{method: "Remote.TipFile", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Remote.TipFile(ctx, "example.com/r", "withdrawn.yaml")
-			return err
-		}},
-		{method: "Remote.TagInfo", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Remote.TagInfo(ctx, "example.com/r", "v1")
 			return err
 		}},
 		{method: "Remote.Sum", call: func(ctx context.Context, p port.Ports) error {

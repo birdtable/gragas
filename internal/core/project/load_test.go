@@ -281,7 +281,7 @@ func fetchedRelease(t *testing.T, w *porttest.World) (model.Root, string) {
 	t.Helper()
 	w.SeedRelease(releaseFrom, "v1.0.0", map[string]string{"parts.yaml": "layers: []\n"})
 	r := w.Ports().Remote
-	book, err := r.Fetch(t.Context(), releaseFrom, "v1.0.0")
+	book, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestLoadOfAReleaseNotFetchedIsNotReady(t *testing.T) {
 	if !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("Load = %v, want it to wrap port.ErrNotFetched", err)
 	}
-	if _, err := w.Ports().Remote.Fetched(t.Context(), releaseFrom, "v1.0.0"); !errors.Is(err, port.ErrNotFetched) {
+	if _, err := cachedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.0.0"); !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("after Load, Fetched = %v, want port.ErrNotFetched: Load fetched", err)
 	}
 }

@@ -107,7 +107,7 @@ func TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject(t *te
 	if !strings.Contains(strings.Join(lines, " "), "2 are held by a tool") || !strings.Contains(strings.Join(lines, " "), "3 are held only by review text") {
 		t.Errorf("summary = %q", lines)
 	}
-	if _, err := w.Ports().Remote.Fetched(t.Context(), bookFrom, "v0.9.0"); err != nil {
+	if _, err := cachedRoot(t.Context(), w.Ports().Medium, bookFrom, "v0.9.0"); err != nil {
 		t.Errorf("the release is not in the releases cache: %v", err)
 	}
 }

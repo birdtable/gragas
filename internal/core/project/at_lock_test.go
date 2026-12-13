@@ -19,11 +19,11 @@ func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded)
 	w.SeedRelease(releaseFrom, "v1.1.0", map[string]string{"parts.yaml": "layers: []\n", "added.yaml": "x: 1\n"})
 	r := w.Ports().Remote
 	if fetchLocked {
-		if _, err := r.Fetch(t.Context(), releaseFrom, "v1.0.0"); err != nil {
+		if _, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.0.0"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	book, err := r.Fetch(t.Context(), releaseFrom, "v1.1.0")
+	book, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.1.0")
 	if err != nil {
 		t.Fatal(err)
 	}

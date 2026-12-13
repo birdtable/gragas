@@ -67,7 +67,7 @@ func mapKeys[V any](m map[string]V) func(func(string) bool) {
 	}
 }
 
-// Release fetches the version as Remote.Fetch does and answers it with its
+// Release fetches the version as a fetch does and answers it with its
 // TagInfo.
 func (x mediumPort) Release(ctx context.Context, from, version string) (model.Placed, error) {
 	if version == "" {
@@ -77,11 +77,11 @@ func (x mediumPort) Release(ctx context.Context, from, version string) (model.Pl
 		return model.Placed{}, err
 	}
 	r := remotePort{x.w}
-	root, err := r.Fetch(ctx, from, "v"+version)
+	root, err := r.fetch(ctx, from, "v"+version)
 	if err != nil {
 		return model.Placed{}, err
 	}
-	info, err := r.TagInfo(ctx, from, "v"+version)
+	info, err := r.tagInfo(ctx, from, "v"+version)
 	if err != nil {
 		return model.Placed{}, err
 	}
@@ -98,11 +98,11 @@ func (x mediumPort) Held(ctx context.Context, from, version string) (model.Place
 		return model.Placed{}, err
 	}
 	r := remotePort{x.w}
-	root, err := r.Fetched(ctx, from, "v"+version)
+	root, err := r.fetched(ctx, from, "v"+version)
 	if err != nil {
 		return model.Placed{}, err
 	}
-	info, err := r.TagInfo(ctx, from, "v"+version)
+	info, err := r.tagInfo(ctx, from, "v"+version)
 	if err != nil {
 		return model.Placed{}, err
 	}

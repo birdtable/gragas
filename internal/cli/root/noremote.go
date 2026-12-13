@@ -19,24 +19,9 @@ func noGit(what string) error {
 	return fmt.Errorf("%s: %w: %w", what, ErrNoGit, port.ErrUnavailable)
 }
 
-// Fetch answers port.ErrUnavailable.
-func (NoRemote) Fetch(context.Context, string, string) (model.Root, error) {
-	return "", noGit("fetch a release")
-}
-
-// Fetched answers port.ErrUnavailable.
-func (NoRemote) Fetched(context.Context, string, string) (model.Root, error) {
-	return "", noGit("read the releases cache")
-}
-
 // TipFile answers port.ErrUnavailable.
 func (NoRemote) TipFile(context.Context, string, string) (model.TipFile, error) {
 	return model.TipFile{}, noGit("read a source's tip")
-}
-
-// TagInfo answers port.ErrUnavailable.
-func (NoRemote) TagInfo(context.Context, string, string) (model.TagInfo, error) {
-	return model.TagInfo{}, noGit("read a release's tag")
 }
 
 // Sum answers port.ErrUnavailable.

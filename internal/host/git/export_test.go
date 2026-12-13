@@ -148,3 +148,20 @@ func envNames(env []string) []string {
 	}
 	return out
 }
+
+// Fetch, Fetched and TagInfo are the adapter's own reads of a tag, which the
+// Remote port no longer has: the medium's Release and Held are made of them,
+// and these tests, outside the package, still drive them directly.
+func (g *Git) Fetch(ctx context.Context, from, tag string) (model.Root, error) {
+	return g.fetch(ctx, from, tag)
+}
+
+// Fetched is the cache-only read of a fetched tag.
+func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error) {
+	return g.fetched(ctx, from, tag)
+}
+
+// TagInfo is what a fetched tag says.
+func (g *Git) TagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
+	return g.tagInfo(ctx, from, tag)
+}

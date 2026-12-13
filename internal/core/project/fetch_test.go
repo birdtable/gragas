@@ -48,7 +48,7 @@ func fetch(t *testing.T, w *porttest.World) (model.Fetch, error) {
 // cachedCopy is the world's copy of the release, "" when it holds none.
 func cachedCopy(t *testing.T, w *porttest.World) model.Root {
 	t.Helper()
-	book, err := w.Ports().Remote.Fetched(t.Context(), releaseFrom, "v1.0.0")
+	book, err := cachedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.0.0")
 	if errors.Is(err, port.ErrNotFetched) {
 		return ""
 	} else if err != nil {

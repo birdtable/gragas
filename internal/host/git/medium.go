@@ -99,7 +99,7 @@ func (g *Git) Release(ctx context.Context, from, version string) (model.Placed, 
 	if err != nil {
 		return model.Placed{}, err
 	}
-	root, err := g.Fetch(ctx, from, tag)
+	root, err := g.fetch(ctx, from, tag)
 	if err != nil {
 		return model.Placed{}, err
 	}
@@ -112,7 +112,7 @@ func (g *Git) Held(ctx context.Context, from, version string) (model.Placed, err
 	if err != nil {
 		return model.Placed{}, err
 	}
-	root, err := g.Fetched(ctx, from, tag)
+	root, err := g.fetched(ctx, from, tag)
 	if err != nil {
 		return model.Placed{}, err
 	}
@@ -120,7 +120,7 @@ func (g *Git) Held(ctx context.Context, from, version string) (model.Placed, err
 }
 
 func (g *Git) heldOf(ctx context.Context, from, tag string, root model.Root) (model.Placed, error) {
-	info, err := g.TagInfo(ctx, from, tag)
+	info, err := g.tagInfo(ctx, from, tag)
 	if err != nil {
 		return model.Placed{}, err
 	}

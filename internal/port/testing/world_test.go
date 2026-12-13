@@ -299,10 +299,11 @@ func TestRemoteFetchesFromAMapAndRecordsWhatItWrites(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.SeedRelease("example.com/book", "v1", map[string]string{"rules.yaml": "r: 1"})
 	p := w.Ports()
-	root, err := p.Remote.Fetch(ctx, "example.com/book", "v1")
+	placed, err := p.Medium.Release(ctx, "example.com/book", "1")
 	if err != nil {
 		t.Fatal(err)
 	}
+	root := placed.Root
 	if _, err := p.Tree.Read(root, "rules.yaml"); err == nil || !strings.Contains(err.Error(), "was not opened by this tree") {
 		t.Errorf("a fetched root not yet opened reads with %v, want it refused as host/fs's Tree refuses it", err)
 	}
@@ -312,7 +313,7 @@ func TestRemoteFetchesFromAMapAndRecordsWhatItWrites(t *testing.T) {
 	if got, err := p.Tree.Read(root, "rules.yaml"); err != nil || string(got) != "r: 1" {
 		t.Errorf("the fetched root, opened, reads %q, %v", got, err)
 	}
-	if _, err := p.Remote.Fetch(ctx, "example.com/book", "v9"); err == nil {
+	if _, err := p.Medium.Release(ctx, "example.com/book", "9"); err == nil {
 		t.Error("a tag that is not there was fetched")
 	}
 	if _, err := p.Remote.Commit(ctx, root, []string{"rules.yaml"}, "add"); err != nil {
@@ -622,13 +623,27 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			root := w.Seed("/work/book", map[string]string{"rules.yaml": "one\n"})
 			w.SeedRelease("/src/book", "v1", contracttest.TheRelease())
 			w.SeedTag("/src/book", "v1", strings.Repeat("a", 40), contracttest.TheTagMessage)
-			w.SeedRelease("/src/book", "light", contracttest.TheRelease())
+			// the fake lists a release under "v" and its version, so the lightweight
+			// tag the suite calls light is vlight here, reached as the version light
+			w.SeedRelease("/src/book", "vlight", contracttest.TheRelease())
 			for path, c := range contracttest.TheRelease() {
 				w.CommitTip("/src/book", path, c)
 			}
 			p := w.Ports()
 			return contracttest.RemoteSetup{
 				R: p.Remote, Root: root, From: "/src/book",
+				Fetch: func(from, tag string) (model.Root, error) {
+					got, err := p.Medium.Release(t.Context(), from, strings.TrimPrefix(tag, "v"))
+					return got.Root, err
+				},
+				Fetched: func(from, tag string) (model.Root, error) {
+					got, err := p.Medium.Held(t.Context(), from, strings.TrimPrefix(tag, "v"))
+					return got.Root, err
+				},
+				TagInfo: func(from, tag string) (model.TagInfo, error) {
+					got, err := p.Medium.Held(t.Context(), from, strings.TrimPrefix(tag, "v"))
+					return got.Info, err
+				},
 				Tip:     func(path, c string) { w.CommitTip("/src/book", path, c) },
 				Offline: func() { w.Unreachable("/src/book") },
 				Write: func(path, c string) {
