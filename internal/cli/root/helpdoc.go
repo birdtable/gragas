@@ -32,13 +32,16 @@ func helpTarget(tree *cobra.Command, args []string) *cobra.Command {
 // helpDoc is the help of c as a document: what the screen says, with the
 // flags, their types and defaults, and the closing words the registry gives
 // the command.
-func helpDoc(r kit.Registry, tree, c *cobra.Command) coreapi.Help {
+func helpDoc(r kit.Registry, tree, c *cobra.Command, p Place, all bool) coreapi.Help {
 	d := coreapi.Help{Contract: model.ContractVersion, Command: strings.TrimSpace(strings.TrimPrefix(c.CommandPath(), tree.Name())),
 		Summary: c.Short, About: strings.TrimSpace(c.Long), Usage: c.UseLine(),
 		Commands: []coreapi.HelpCommand{}, Flags: flagsOf(c.NonInheritedFlags()), Global: flagsOf(tree.PersistentFlags())}
 	for _, sub := range c.Commands() {
 		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
 			continue
+		}
+		if row, ok := r.Find(sub.Name()); c == tree && ok && !all && p != PlaceNeither && !fits(row.Context, p) {
+			continue // the root lists what runs here; --all lists the rest
 		}
 		d.Commands = append(d.Commands, coreapi.HelpCommand{Name: sub.Name(), Summary: sub.Short})
 	}
@@ -59,6 +62,7 @@ func helpDoc(r kit.Registry, tree, c *cobra.Command) coreapi.Help {
 // helpAsJSON answers a help request under --json: the document on standard
 // output and nothing else. It returns the exit code.
 func (s *session) helpAsJSON(tree *cobra.Command, args []string) int {
-	s.document(helpDoc(commands(), tree, helpTarget(tree, args)))
+	all := slices.Contains(beforeDashes(args), "--all")
+	s.document(helpDoc(commands(), tree, helpTarget(tree, args), s.place(), all))
 	return exit.Done
 }
