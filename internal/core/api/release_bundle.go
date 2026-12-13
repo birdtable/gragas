@@ -105,6 +105,9 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("read the proof grid: %w", err)
 	}
+	// the release fixes the tested set from prove's proposal: the bundle
+	// ships it, and the yes writes it to the identity
+	book.Identity.Tested = release.FixedTested(book.Identity.Tested, g.TestedSet)
 	held, err := link.Derive(book, proof.Truths(book, g.Cells), model.Chain{Conflicts: conflicts})
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
