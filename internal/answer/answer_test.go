@@ -323,13 +323,14 @@ func TestALongColumnIsKeptWholeAndACutDropsWholeRowsAndSaysSo(t *testing.T) {
 	whole := func(out, label string) (shown int) {
 		t.Helper()
 		for _, r := range gs[0].Rows {
-			switch {
-			case strings.Contains(out, r.Text):
+			// a row is whole, or none of it is there: its line and its marker go together
+			line := "  " + r.ID + "  "
+			has := strings.Contains(out, r.Text+"\n")
+			if has {
 				shown++
-			case strings.Contains(out, r.ID) && !strings.Contains(out, "next:"):
+			}
+			if has != strings.Contains(out, line) || has != strings.Contains(out, "END-"+r.ID+"\n") {
 				t.Errorf("%s: row %s is partly there", label, r.ID)
-			case strings.Contains(out, strings.TrimSuffix(r.Text, "END-"+r.ID)[:100]) || strings.Contains(out, "END-"+r.ID):
-				t.Errorf("%s: row %s is cut inside its text", label, r.ID)
 			}
 		}
 		return shown
