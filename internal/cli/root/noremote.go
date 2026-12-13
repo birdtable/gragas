@@ -54,9 +54,9 @@ func (NoRemote) Commit(context.Context, model.Root, []string, string) (string, e
 	return "", noGit("commit")
 }
 
-// Tag answers port.ErrUnavailable.
-func (NoRemote) Tag(context.Context, model.Root, string, string, string) error {
-	return noGit("tag")
+// TagFolder answers port.ErrUnavailable.
+func (NoRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
+	return model.FolderTag{}, noGit("tag a release")
 }
 
 // NoGitRemote is the Remote maker of a build with no git: every run's

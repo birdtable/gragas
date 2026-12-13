@@ -485,3 +485,5 @@ changes:
     reason: "release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental."
   - step: "5cdf6efb641a6ffc979e14bac510f725d3c179f3f08aef41142958536fd0b0e6"
     reason: "the versions folder source: model.TagInfo gains Folder, true for a release fetched from a folder that holds no git dir, which states no commit and no fingerprint; experimental"
+  - step: "3df83d588d501aabc72fea1bf98e57d31bc8c8ebd83f83a24ec3abf64a1ab8b5"
+    reason: "release tag: Remote.Tag, which made a tag on a commit, gives way to Remote.TagFolder, which stores a release folder as one commit of its tree on HEAD and an annotated tag on it, answering model.FolderTag (the tag, its object, the commit, the tree and the parent); experimental"
