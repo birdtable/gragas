@@ -253,11 +253,6 @@ shared:
       - call: github.com/birdtable/go-sql/ddl.References
     status: shared
     since: 0.1.0
-  # ddl.Render, which makes the SQL of the tables, will belong to the store
-  # adapter (internal/host/store) alone. Its row, owned by that package, comes
-  # with the adapter's Load, since a row needs an owner that exports something;
-  # until then only the contract context may import ddl, so Render has no
-  # other caller.
   # The golden files of the tables: ddl.CheckGoldens compares what the tables
   # render to as each database gets them with the files held beside the
   # declaration, so a change to a column is a diff in review.
