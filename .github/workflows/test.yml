@@ -3,8 +3,8 @@
 # internal cut into parts) and its race job over the packages of gate/race.txt; a skip is red unless a row of
 # allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
 # setting and every job: birdtable/ci docs/go-lib.md. Linux alone: Windows and macOS are tested in long-runs.yml's
-# go-nightly call and, for a tag's archives, in release.yml's install job. A tag runs none of it: release.yml's proof job
-# judges a tag, from the green whole-tree run of the tag's tree.
+# go-nightly call and, for a tag's archives, in release.yml's go-release install. A tag runs none of it: release.yml's
+# go-release judges a tag, from the green whole-tree run of the tag's tree.
 name: test
 
 on:

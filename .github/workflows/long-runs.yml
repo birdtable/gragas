@@ -45,7 +45,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@469dd91c8b5c4a27d2b87b4fee4e77bbfbfc0a43 # main, 2026-12-13
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -97,9 +97,9 @@ jobs:
       issues: write
       actions: write
     steps:
-      - uses: birdtable/ci/actions/nightly-report@65664bd4b22e7b209abd900cf3ddfd1c20b6430f # main, 2026-12-13
+      - uses: birdtable/ci/actions/nightly-report@469dd91c8b5c4a27d2b87b4fee4e77bbfbfc0a43 # main, 2026-12-13
         with:
-          ref: 65664bd4b22e7b209abd900cf3ddfd1c20b6430f
+          ref: 469dd91c8b5c4a27d2b87b4fee4e77bbfbfc0a43
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}

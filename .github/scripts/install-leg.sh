@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+# One leg of the install run, on the runner it runs on: gragas installed from a release archive,
+# never from a go build of the tree, from a new, empty home; the golangci-lint plugin added by path,
+# approved once by digest on the command line; and `gragas check` over a fresh project ending green.
+# install-run.yml's install job runs it on each of Linux, Windows and macOS, and release.yml runs it
+# as go-release's install-command on Linux and macOS, over the archives go-release's build made.
+#
+# Run from the root of the tree's checkout (it reads tools.yaml and plugins/), with bash.
+# Environment:
+#   DIR      the folder holding checksums.txt and the archives at its root
+#   TAG      the v* tag whose archive is installed; empty for the snapshot archives
+#   ARCHIVE  optional: <os>_<arch>.tar.gz, the system the caller expects this runner to be;
+#            a runner of another system is refused
+#   RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP, GITHUB_STEP_SUMMARY: the runner's
+# Out: the leg's record in the step summary, and $RUNNER_TEMP/digest/digest.txt, two lines: the
+# approved digest and the check's exit code, written once the archive is installed, however the
+# leg ends after it (install-run.yml's same-digest job reads both).
+set -euo pipefail
+
+fail() { echo "$1"; exit 1; }
+
+# A wide screen, so each table shows in the log whole where it fits. Each XDG folder is set empty,
+# which names no folder (gragas reads an empty or relative one as not set), so the new home below is
+# the only state. The hosted ubuntu image sets XDG_CONFIG_HOME to the runner's own config folder.
+export COLUMNS=300 XDG_STATE_HOME='' XDG_CONFIG_HOME='' XDG_DATA_HOME='' XDG_CACHE_HOME=''
+
+: "${DIR:?DIR names no folder of archives}"
+TAG=${TAG:-}
+ARCHIVE=${ARCHIVE:-}
+
+# The folder that holds the binary, the project, the plugin's bundle, the home and on Windows
+# LOCALAPPDATA. gragas refuses a settings file, a tool or a state file below a folder another
+# account can change, and on the hosted Windows image D:\, where RUNNER_TEMP is, is owned by
+# NETWORK SERVICE ("D:\ is owned by S-1-5-20, which is not trusted here"). So on Windows the
+# folder is in the runner account's own profile on C:, in the mixed form bash and gragas both
+# read; elsewhere it is RUNNER_TEMP.
+if [ "$RUNNER_OS" = Windows ]; then
+  work="$(cygpath -m "$USERPROFILE")/install-run"
+else
+  work="$RUNNER_TEMP"
+fi
+mkdir -p "$work"
+
+# The archive for the runner's system, held to its line of the checksum file, unpacked into a new
+# folder that goes first on the PATH: every later command runs that binary. A tag's archive is named
+# by its version, the tag without its v; the snapshot's by 0.0.0-snapshot.
+case "$RUNNER_OS" in
+  Linux) os=linux ;;
+  macOS) os=darwin ;;
+  Windows) os=windows ;;
+  *) fail "no release archive for $RUNNER_OS" ;;
+esac
+case "$RUNNER_ARCH" in
+  X64) arch=amd64 ;;
+  ARM64) arch=arm64 ;;
+  *) fail "no release archive for $RUNNER_ARCH" ;;
+esac
+if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then
+  fail "this runner is ${os}_${arch}, and the caller named $ARCHIVE for it, so nothing is installed"
+fi
+version=0.0.0-snapshot
+if [ -n "$TAG" ]; then
+  if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    fail "the tag $TAG is not v<major>.<minor>.<patch>, so no archive is named"
+  fi
+  version=${TAG#v}
+fi
+archive="gragas_${version}_${os}_${arch}.tar.gz"
+if [ ! -f "$DIR/$archive" ]; then
+  fail "the release offers no $archive for this runner, so nothing is installed"
+fi
+want=$(grep -E "^[0-9a-f]{64}  ${archive//./\\.}$" "$DIR/checksums.txt" | cut -c1-64 || true)
+if [ "$(printf '%s\n' "$want" | grep -c .)" -ne 1 ]; then
+  fail "checksums.txt holds no one line for $archive"
+fi
+# The archive is read from stdin, so the sum's line names no file: GNU sha256sum escapes a name with
+# a backslash, a Windows path among them, and starts its line with one. The sum is the line's
+# leading hex digits, so a CR or anything else after it is dropped.
+if command -v sha256sum > /dev/null; then
+  got=$(sha256sum < "$DIR/$archive")
+else
+  got=$(shasum -a 256 < "$DIR/$archive")
+fi
+got=${got%%[!0-9a-f]*}
+if [ "$got" != "$want" ]; then
+  fail "$archive is sha256 $got, and checksums.txt says $want"
+fi
+bin="$work/gragas-release"
+mkdir "$bin"
+# tar is given no path at all: it reads the archive from stdin and writes in the folder it starts
+# in. GNU tar on Windows takes a name with a drive letter for a remote host, and -C "$bin" failed so
+# ("D:\a\_temp/gragas-release: Cannot open").
+(cd "$bin" && tar -xzf -) < "$DIR/$archive"
+exe="$bin/${archive%.tar.gz}/gragas"
+if [ "$os" = windows ]; then exe="$exe.exe"; fi
+[ -f "$exe" ] || fail "$archive holds no ${archive%.tar.gz}/gragas"
+gragas_dir=$(cd "$bin/${archive%.tar.gz}" && pwd)
+PATH="$gragas_dir:$PATH"
+export PATH
+
+# The record, once the archive is installed, however the leg ends after it.
+commit=$(git rev-parse HEAD)
+digest='' code='' word='' plugin_version=''
+record() {
+  {
+    echo "### $RUNNER_OS $RUNNER_ARCH"
+    echo
+    echo "| | |"
+    echo "|---|---|"
+    echo "| release archive | \`$archive\` |"
+    echo "| its sha256 | \`$got\` |"
+    echo "| commit | \`$commit\` |"
+    echo "| home | a new, empty folder |"
+    echo "| plugin | golangci-lint@${plugin_version:-unknown}, from plugins/golangci-lint/${plugin_version:-unknown} |"
+    echo "| approved digest | \`${digest:-none}\` |"
+    echo "| gragas check | ${word:-not run}, exit ${code:-none} |"
+  } >> "$GITHUB_STEP_SUMMARY"
+  mkdir -p "$RUNNER_TEMP/digest"
+  printf '%s\n%s\n' "${digest:-none}" "${code:-none}" > "$RUNNER_TEMP/digest/digest.txt"
+}
+trap record EXIT
+
+# The release binary is the one on the PATH.
+where=$(command -v gragas)
+echo "gragas is $where"
+[ "$(dirname "$where")" = "$gragas_dir" ] || fail "gragas on the PATH is not the release archive's, which is in $gragas_dir"
+gragas version
+
+# The project the check runs over, in the shape of the project check's journey
+# (internal/journeys/check_project_test.go, projectRepo): a repository whose pin names a format 3
+# book beside it (source: book) of one part, go, with one active rule bound to golangci-lint at
+# target config, a .golangci.yml, and a module of one file. Its golangci-lint is the plugin
+# manifest's own install line, into a folder of the run's outside the project: every find of a
+# release binary is pinned, so a place below the project is never taken, and the settings name this
+# one under tool-paths for the project's root.
+project="$work/project"
+mkdir "$project"
+git init -q "$project"
+mkdir -p "$project/.gragas" "$project/book/language/go/rules"
+printf 'rulebook: example\nsource: book\nparts: [go]\nformat: 1\n' > "$project/.gragas/pin.yaml"
+cat > "$project/book/rulebook.yaml" <<'EOF'
+format: 3
+name: example
+version: 1.0.0
+kind: base
+licences:
+  rules: CC-BY-4.0
+language: en
+owners: [team-a]
+governance:
+  contribution: open
+  decision_required: false
+  trial_releases: 1
+  review_days: 30
+EOF
+cat > "$project/book/structure.yaml" <<'EOF'
+format: 3
+layers:
+  - slug: language
+    name: Language
+    parts:
+      - slug: go
+        name: Go
+        concerns:
+          - slug: errors
+            name: Errors
+kinds: []
+EOF
+cat > "$project/book/sources.yaml" <<'EOF'
+format: 3
+sources:
+  - slug: effective-go
+    kind: guide
+    title: Effective Go
+    locator: https://go.dev/doc/effective_go
+    attribution: The Go authors
+    verified: "2026-11-01"
+EOF
+cat > "$project/book/language/go/rules/errors.yaml" <<'EOF'
+format: 3
+part: go
+concern: errors
+rules:
+  - id: go.errors.1
+    statement: Run go vet.
+    strength: must
+    status: active
+    origin: authored
+    sources:
+      - {ref: effective-go, backs: rule}
+    bindings:
+      - {tool: golangci-lint, target: config, key: govet, severity: error, rung: 0, run_point: push}
+EOF
+printf 'version: "2"\nlinters:\n  default: standard\n' > "$project/.golangci.yml"
+printf 'module example.test/project\n\ngo 1.25\n' > "$project/go.mod"
+printf 'package project\n\n// Answer is the answer.\nconst Answer = 42\n' > "$project/project.go"
+pin=$(grep -E '^  golangci-lint@[0-9]+\.[0-9]+\.[0-9]+: \{' tools.yaml || true)
+[ "$(printf '%s\n' "$pin" | grep -c .)" -eq 1 ] || fail "tools.yaml pins no one golangci-lint plugin"
+plugin_version=$(printf '%s\n' "$pin" | sed -E 's/^  golangci-lint@([0-9.]+): .*/\1/')
+pinned=$(printf '%s\n' "$pin" | sed -nE 's/.* digest: "(sha256:[0-9a-f]{64})"\}$/\1/p')
+[ -n "$pinned" ] || fail "tools.yaml's golangci-lint@$plugin_version pin holds no digest"
+# The bundle is added by path from the run's folder, as a person adds one from a folder of their
+# own; a byte-for-byte copy, so its digest is the checkout's.
+mkdir -p "$work/plugins/golangci-lint"
+cp -R "plugins/golangci-lint/$plugin_version" "$work/plugins/golangci-lint/$plugin_version"
+bundle="$work/plugins/golangci-lint/$plugin_version"
+install=()
+while IFS= read -r w; do install+=("$w"); done < <(awk '/^wiring:/ {w = 1; next} w && /^  install:/ {i = 1; next} i && /^    - / {print substr($0, 7); next} i {exit}' "$bundle/plugin.yaml")
+if [ "${#install[@]}" -ne 3 ] || [ "${install[0]}" != go ] || [ "${install[1]}" != install ]; then
+  fail "the manifest's install line is not the three words go, install and <module>@<version>: ${install[*]}"
+fi
+tool_version=${install[2]##*@v}
+[[ $tool_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "the manifest's install line names no version vX.Y.Z: ${install[2]}"
+mkdir "$work/tools"
+CGO_ENABLED=0 GOBIN="$work/tools" go install "${install[2]}"
+tool_exe=golangci-lint
+if [ "$RUNNER_OS" = Windows ]; then tool_exe="$tool_exe.exe"; fi
+# The settings name both by their physical path, as pwd -P prints it: a root written through a
+# link matches no project (docs/settings.md, tool-paths).
+root=$(cd "$project" && pwd -P)
+toolpath="$(cd "$work/tools" && pwd -P)/$tool_exe"
+
+# A new, empty home, and on Windows a new, empty LOCALAPPDATA, where the approvals live
+# (docs/settings.md); no XDG folder is set, so the state folder is the new home's. The settings file
+# that names git, and golangci-lint under tool-paths for the project's root, is written below it
+# (not on Windows, where a settings file ends a run not ready); it is not state and holds no approval.
+home="$work/home"
+mkdir "$home"
+export HOME="$home"
+if [ "$RUNNER_OS" = Windows ]; then
+  mkdir "$work/localappdata"
+  export LOCALAPPDATA="$work/localappdata"
+else
+  (umask 022 && mkdir -p "$home/.config/gragas" && printf 'version: 1\nprograms:\n  git: %s\ntool-paths:\n  %s:\n    %s: %s\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.yaml")
+  cat "$home/.config/gragas/settings.yaml"
+fi
+
+cd "$project"
+
+# plugin add, by path: the dry run ends 6, then --apply.
+c=0
+gragas plugin add "$bundle" || c=$?
+[ "$c" -eq 6 ] || fail "the dry run of plugin add ended $c, not 6"
+gragas plugin add "$bundle" --apply
+
+# Nothing is approved before the one approval below: a leg where the plugin, or any other, reads as
+# approved now does not count.
+gragas plugin list
+list=$(gragas plugin list --json)
+rows=$(printf '%s' "$list" | jq '.rows | length' | tr -d '\r')
+approved=$(printf '%s' "$list" | jq '[.rows[] | select(.approved)] | length' | tr -d '\r')
+if [ "$rows" -ne 1 ] || [ "$approved" -ne 0 ]; then
+  fail "plugin list holds $rows plugins, $approved approved; the run needs golangci-lint alone, not approved"
+fi
+
+# The approval screen ends on the line to type; its digest must be the one the lock and tools.yaml
+# pin, and that line, with --apply, records it. Off a terminal gragas breaks that line at a space
+# whatever COLUMNS says ("--digest" ends one line, "sha256:..." starts the next), so the screen's
+# lines are joined before the line is read.
+shown=$(gragas plugin approve "golangci-lint@$plugin_version")
+printf '%s\n' "$shown"
+line=$(printf '%s\n' "$shown" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -oE "gragas plugin approve golangci-lint@${plugin_version//./\\.} --digest sha256:[0-9a-f]{64} --apply" || true)
+[ "$(printf '%s\n' "$line" | grep -c .)" -eq 1 ] || fail "the approval screen ends on no one line to type"
+shown_digest=$(printf '%s\n' "$line" | grep -oE 'sha256:[0-9a-f]{64}')
+[ "$shown_digest" = "$pinned" ] || fail "the screen shows $shown_digest, and tools.yaml pins $pinned, so nothing is approved"
+gragas plugin approve "golangci-lint@$plugin_version" --digest "$shown_digest" --apply
+digest=$shown_digest
+
+gragas plugin list
+approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
+[ "$approved" -eq 1 ] || fail "golangci-lint is not approved after the approval"
+
+# gragas check, run in the project with no -C: check's -C names a repository holding rulebook/ and
+# takes the old rulebook check, which ends a project not ready ("it has no rulebook/parts.yaml").
+# Below the pin, a bare check is the project's.
+code=0
+out=$(gragas check 2>&1) || code=$?
+printf '%s\n' "$out"
+word=$(printf '%s\n' "$out" | tr -d '\r' | grep -oE '\b(done|clean|findings|not ready|refused|failed)\b' | tail -n 1 || true)
+[ "$code" -eq 0 ] || fail "gragas check ended $code ($word), not green"
