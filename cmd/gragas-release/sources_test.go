@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -91,6 +92,16 @@ func TestPlainSourcesPass(t *testing.T) {
 // noticeInfo is the info block .goreleaser.yaml writes out under each licence and notice source.
 const noticeInfo = "        info:\n          owner: root\n          group: root\n          mode: 0o644\n          mtime: \"{{ .CommitDate }}\"\n"
 
+// lineOf is the 1-based line of config where needle is first planted, so a
+// test names the line of its own plant and not one of the real file.
+func lineOf(config, needle string) int {
+	i := strings.Index(config, needle)
+	if i < 0 {
+		panic("the plant " + needle + " is not in the config")
+	}
+	return 1 + strings.Count(config[:i], "\n")
+}
+
 func TestASourceThatIsNotAPlainFileIsRefusedByName(t *testing.T) {
 	t.Parallel()
 	real := realConfig(t)
@@ -100,6 +111,7 @@ func TestASourceThatIsNotAPlainFileIsRefusedByName(t *testing.T) {
 		}
 		return strings.Replace(real, from, to, 1)
 	}
+	pattern := swap("src: NOTICE", "src: NOT*")
 	link := strings.Replace(plainTree(), "100644 blob d645", "120000 blob d645", 1)
 	for name, c := range map[string]struct{ config, tree, want string }{
 		"a source that is a link": {real, link,
@@ -116,8 +128,8 @@ func TestASourceThatIsNotAPlainFileIsRefusedByName(t *testing.T) {
 			"CLAUDE.md: a source of .goreleaser.yaml that is a symbolic link in HEAD"},
 		"a source written as a bare path": {swap("      - src: NOTICE\n"+noticeInfo, "      - CLAUDE.md\n"), plainTree(),
 			"CLAUDE.md: a source of .goreleaser.yaml that is a symbolic link in HEAD"},
-		"a pattern": {swap("src: NOTICE", "src: NOT*"), plainTree(),
-			`.goreleaser.yaml: line 54: files: "NOT*" is not a path to one file: a pattern or a template`},
+		"a pattern": {pattern, plainTree(),
+			fmt.Sprintf(`.goreleaser.yaml: line %d: files: "NOT*" is not a path to one file: a pattern or a template`, lineOf(pattern, "src: NOT*"))},
 		"a template": {swap("src: NOTICE", `src: "{{ .Env.NOTICE }}"`), plainTree(),
 			"is not a path to one file: a pattern or a template"},
 		"a mapping with no src": {swap("      - src: NOTICE\n", "      - dst: NOTICE\n"), plainTree(),

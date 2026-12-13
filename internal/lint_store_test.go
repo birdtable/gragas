@@ -28,6 +28,8 @@ func storeLintPlants(config string) map[string]string {
 		"stub/p.go":     "// Package duckdb is a stand-in.\npackage duckdb\n\n// Name is a stand-in.\nconst Name = \"x\"\n",
 		"plantroot/x.go": "// Package plantroot imports the driver from the root module.\npackage plantroot\n\n" +
 			"import \"" + driver + "\"\n\n// Use reads the stand-in.\nfunc Use() string { return duckdb.Name }\n",
+		"plantroot/store/y.go": "// Package store is a folder named like the module, deeper down in the root module.\npackage store\n\n" +
+			"import \"" + driver + "\"\n\n// Use reads the stand-in.\nfunc Use() string { return duckdb.Name }\n",
 		"store/go.mod": "module example.com/planted/store\n\ngo 1.23.0\n\nrequire " + driver + " v2.0.0\n\nreplace " + driver + " => ../stub\n",
 		"store/hit.go": "// Package store is the module of its own.\npackage store\n\n" +
 			"import (\n\t\"database/sql\"\n\n\t\"" + driver + "\"\n)\n\n" +
@@ -77,8 +79,9 @@ func TestTheStoreLintIsRedOnAStoreHit(t *testing.T) {
 	if rootOK {
 		t.Fatalf("the root file that imports the driver is not reported:\n%s", rootOut)
 	}
-	var refused bool
+	var refused, nested bool
 	for line := range strings.SplitSeq(rootOut, "\n") {
+		nested = nested || strings.HasPrefix(line, "plantroot/store/y.go") && strings.Contains(line, "(depguard)")
 		refused = refused || strings.HasPrefix(line, "plantroot/x.go") && strings.Contains(line, "the store module (store/) alone links DuckDB") && strings.Contains(line, "(depguard)")
 		if strings.HasPrefix(line, "store/") {
 			t.Errorf("the root run reads the store module: %s", line)
@@ -86,6 +89,9 @@ func TestTheStoreLintIsRedOnAStoreHit(t *testing.T) {
 	}
 	if !refused {
 		t.Errorf("the root file is not refused by its row:\n%s", rootOut)
+	}
+	if !nested {
+		t.Errorf("a folder named store below the root is spared the ban, as the module's own folder is:\n%s", rootOut)
 	}
 }
 

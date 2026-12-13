@@ -21,7 +21,7 @@ func TestAModulesFolderIsSparedTheBanOfItsLibraryAndNoOtherIsRefusedLess(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"!**/store/*.go"`, `"!**/store/**/*.go"`} {
+	for _, want := range []string{`"!${base-path}/store/*.go"`, `"!${base-path}/store/**/*.go"`} {
 		if !strings.Contains(string(lint), want) {
 			t.Errorf("the lint rule lacks %s", want)
 		}
