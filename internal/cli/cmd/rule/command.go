@@ -20,9 +20,7 @@ const Order = 30
 func Row() kit.Command {
 	return kit.Command{
 		Name: "rule", Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
-		// the family is spec 15.1's eleven words; this package carries new, edit and retire
-		// over the store, and the root joins the others to it
-		Then:    []string{"new", "edit", "replace", "retire", "restore", "renumber", "promote", "demote", "confirm", "exclude", "include"},
+		Then:    []string{"new", "edit", "retire"},
 		Summary: "Add or change a rule, with its history",
 		Examples: [2]kit.Example{
 			{Line: "gragas rule new", Does: "add a draft rule"},

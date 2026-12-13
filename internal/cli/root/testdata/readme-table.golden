@@ -1,6 +1,7 @@
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
+| `gragas rule` | Add or change a rule, with its history. Takes new, edit, retire |
 | `gragas guard` | Refuse a hand edit of a lifecycle field. Takes edit, staged |
 | `gragas coverage` | List the rules tools hold and those none hold |
 | `gragas tools` | List the tools the rules bind to |

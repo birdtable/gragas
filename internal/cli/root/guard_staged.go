@@ -103,6 +103,9 @@ func (s *session) replayer() coreapi.Replayer {
 func replays() []string {
 	return []string{
 		"gragas init",
+		"gragas rule edit",
+		"gragas rule new",
+		"gragas rule retire",
 		"gragas withdraw",
 	}
 }

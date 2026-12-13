@@ -9,6 +9,13 @@
       "points": 6
     },
     {
+      "command": "rule",
+      "covers": ["rule edit", "rule new", "rule retire"],
+      "seed": "tagged",
+      "args": ["rule", "new", "--concern", "go.errors", "--statement", "Return errors, do not panic.", "--strength", "must", "--apply"],
+      "points": 6
+    },
+    {
       "command": "journal",
       "covers": ["journal recover"],
       "scripted": "TestACrashInsideTheRollBackIsRolledBackAgain",

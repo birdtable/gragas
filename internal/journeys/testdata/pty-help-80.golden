@@ -13,6 +13,8 @@ $ gragas --help
 
     gragas validate                            list the findings and notices
     gragas validate --json                     as one JSON document
+    gragas rule new                            add a draft rule
+    gragas rule retire <id>                    retire a rule and keep its id
     gragas guard edit                          judge an edit on standard input
     gragas guard staged                        judge the staged change
     gragas coverage                            list it
@@ -101,6 +103,7 @@ $ gragas --help
                                           tool and write the proof grid
     release [command] [--flags]           Write the rulebook's release folder
                                           and print its fingerprint
+    rule [command]                        Add or change a rule, with its history
     tools                                 List the tools the rules bind to
     upgrade                               Show the plan of moving a project's
                                           lock to the release its pin names

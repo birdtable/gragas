@@ -46,7 +46,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
-| `gragas rule` | Add or change a rule, with its history. Takes new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include |
+| `gragas rule` | Add or change a rule, with its history. Takes new, edit, retire |
 | `gragas guard` | Refuse a hand edit of a lifecycle field. Takes edit, staged |
 | `gragas coverage` | List the rules tools hold and those none hold |
 | `gragas tools` | List the tools the rules bind to |
