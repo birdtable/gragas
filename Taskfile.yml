@@ -370,6 +370,13 @@ tasks:
       - task: secrets
       - task: lint-diff
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      # standin and os-code are push members and full's too (push-checks): each is a seconds-long test run of ./internal that a
+      # drain went red on, measured on the Mac at 2 s and 4 s best under load 40 to 55, side by side with the slowest leak member, so
+      # the push's wall stays its 8 s floor. With SKIP_UNCHANGED an untouched area costs nothing. generated-files and the layer test stay in full.
+      - task: standin
+        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: os-code
+        vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
   # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
   # members that read the tree, not the stage.

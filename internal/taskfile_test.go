@@ -1140,7 +1140,7 @@ func TestNoTaskLineJoinsAPathWithABareColonAndTheNodeCheckCallsTheToolsNode(t *t
 // pre-push's own cmds. task tools is no part of the push:
 // tools-check holds the tools instead.
 func pushMembers() []string {
-	return []string{"leak", "format", "secrets", "lint-diff"}
+	return []string{"leak", "format", "secrets", "lint-diff", "standin", "os-code"}
 }
 
 // checkMembers are the deps of push-checks, which full and the release run: the commit-level
@@ -1223,6 +1223,8 @@ func TestPrePushRunsItsIndependentMembersAsDeps(t *testing.T) {
 		{"pre-push-members with cmds", "members", "    deps:\n", "    cmds:\n"},
 		{"leak gone", "members", "      - task: leak\n", ""},
 		{"lint-diff gone", "members", "      - task: lint-diff\n", ""},
+		{"standin gone", "members", "      - task: standin\n", ""},
+		{"os-code gone", "members", "      - task: os-code\n", ""},
 		{"test in the push", "members", "    deps:\n", "    deps:\n      - task: test\n"},
 		{"build in the push", "members", "    deps:\n", "    deps:\n      - task: build\n"},
 		{"push-checks in the push", "members", "    deps:\n", "    deps:\n      - task: push-checks\n"},
@@ -1342,7 +1344,7 @@ func tierMemberProblems(push, full []string) []string {
 		}
 	}
 	for _, name := range push {
-		if name != "secrets" && slices.Contains(full, name) {
+		if !slices.Contains([]string{"secrets", "standin", "os-code"}, name) && slices.Contains(full, name) {
 			bad = append(bad, name+" is in both the push and full")
 		}
 	}

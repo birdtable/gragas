@@ -31,16 +31,21 @@ budgets:
   # The leak tier of four members, measured by its own hook on the Mac of 15 CPUs, three pushes of 4 Dec 2026, in
   # seconds: wall 15 at CPU 61.6 (load 18 to 25), wall 8 at CPU 13.6 (load 43 to 46) and wall 27 at CPU 59.6 (load 53).
   # The floor is the best wall time.
+  # With standin and os-code added (2771), `task pre-push` on the Mac of 15 CPUs, three runs of 13 Dec 2026, in seconds:
+  # wall 25 (load 42.8, first run, cold build cache), wall 12 (load 61.1) and wall 6 (load 61.1, CPU 25.0). The members
+  # run side by side, so the best wall is the floor: 6. Each alone, three runs at load 45 to 55: standin 27, 2, 2 and
+  # os-code 9, 7, 4. The layer test alone (go test -run TestTheTreeKeepsTheTable ./internal) ran 49, 39 and 28 and stays in
+  # full; generated-files was red at the base on this Mac (an unapproved plugin pin) and stays in full.
   - id: tier-pre-push
     kind: tier
-    scope: "task pre-push: the leak tier, what leaves, gofmt and the lint of the diff"
+    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest and the tree's operating-system code"
     unit: seconds
     limit: 10
     cpu_limit: 1065
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
-    floor: 8
-    floor_by: the hook's own runs above
+    floor: 6
+    floor_by: the hook's own runs above, and the three runs of 13 Dec
   # Measured where it runs: the landing job's hosted Linux runner of 4 CPUs, ten green landings of 3 Dec 2026 (CI jobs
   # 144186947192, 144214321602, 144217966942, 144218893567, 144223763091, 144224725665, 144240679778,
   # 144240777944, 144240891316, 144240945137). In seconds, CPU 3220.6 to 5390.8 and wall 879 to 1477. Each
