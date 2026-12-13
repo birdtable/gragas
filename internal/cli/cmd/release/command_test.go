@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/cli/cmd/release"
@@ -22,10 +23,16 @@ type session struct {
 	kit.Session // every other method is the run's, which these tests never reach
 	ran         bool
 	req         model.ReleaseRequest
+	tagged      []string
 }
 
 func (s *session) Release(_ context.Context, _ kit.Cmd, req model.ReleaseRequest) int {
 	s.ran, s.req = true, req
+	return 0
+}
+
+func (s *session) ReleaseTag(_ context.Context, _ kit.Cmd, folder string) int {
+	s.tagged = append(s.tagged, folder)
 	return 0
 }
 
@@ -73,5 +80,42 @@ func TestReleaseRowSaysItWritesOnlyWithApply(t *testing.T) {
 	c := release.New(&session{})
 	if c.Annotations["writes"] != "with --apply" || c.Flags().Lookup("apply") == nil {
 		t.Errorf("annotations %v: want it to write with --apply alone", c.Annotations)
+	}
+}
+
+// TestReleaseTagHandsTheRunItsOneFolder: release tag takes the one folder
+// it tags, and no other word; release alone tags nothing. Risk: a folder
+// word dropped, so a run tags what the person did not name.
+func TestReleaseTagHandsTheRunItsOneFolder(t *testing.T) {
+	t.Parallel()
+	s := &session{}
+	if err := exec(t, s, "tag", "../releases/1.4.0", "--apply"); err != nil || s.ran {
+		t.Fatalf("err %v, release ran %v", err, s.ran)
+	}
+	if !reflect.DeepEqual(s.tagged, []string{"../releases/1.4.0"}) {
+		t.Errorf("tagged %v; want the one folder named", s.tagged)
+	}
+	for _, args := range [][]string{{"tag"}, {"tag", "a", "b"}} {
+		other := &session{}
+		if err := exec(t, other, args...); err == nil || len(other.tagged) != 0 {
+			t.Errorf("%v: err %v, tagged %v; want it refused before the run", args, err, other.tagged)
+		}
+	}
+}
+
+// TestReleaseTagWritesOnlyWithApply: the mode writes with --apply alone, as
+// its command says.
+func TestReleaseTagWritesOnlyWithApply(t *testing.T) {
+	t.Parallel()
+	c := release.New(&session{})
+	tag, _, err := c.Find([]string{"tag"})
+	if err != nil || tag == c {
+		t.Fatalf("release has no tag mode: %v", err)
+	}
+	if tag.Annotations[kit.Writes] != "with --apply" || tag.Flags().Lookup("apply") == nil {
+		t.Errorf("annotations %v: want it to write with --apply alone", tag.Annotations)
+	}
+	if !slices.Contains(release.Row().Then, "tag") {
+		t.Errorf("the row's modes are %v; want tag among them", release.Row().Then)
 	}
 }
