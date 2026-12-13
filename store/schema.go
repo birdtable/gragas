@@ -40,8 +40,8 @@ CREATE TABLE IF NOT EXISTS saved_queries (
   description VARCHAR NOT NULL CHECK (description <> ''),
   query VARCHAR NOT NULL CHECK (query <> ''));
 CREATE TABLE IF NOT EXISTS settings (
-  setting_id VARCHAR PRIMARY KEY CHECK (setting_id <> ''),
-  value VARCHAR NOT NULL);`
+  only_row BOOLEAN PRIMARY KEY DEFAULT true CHECK (only_row),
+  size_guard VARCHAR NOT NULL CHECK (size_guard <> ''));`
 
 // scopeSchema is the links from rules to the tags that scope them. The
 // repository is a scope like any other (D33): every rule applies through
@@ -162,7 +162,7 @@ func GlobRegex(pattern string) string {
 		case c == '?':
 			b.WriteString(`[^/]`)
 		default:
-			b.WriteString(regexp.QuoteMeta(string(c)))
+			b.WriteString(regexp.QuoteMeta(pattern[i : i+1]))
 		}
 	}
 	return b.String()
