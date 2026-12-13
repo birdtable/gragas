@@ -339,13 +339,11 @@ func (w *world) walk() error {
 			if rel == "bin" || d.Name() == "dist" || d.Name() == "dist-embed" {
 				return filepath.SkipDir
 			}
-			// A folder with a go.mod of its own is another module, which go list over this one never reads: the
-			// store (store/, linked through cgo) is one, and a walk that counted it would find files go list did
-			// not.
-			if rel != "." {
-				if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
-					return filepath.SkipDir
-				}
+			// The store is a module of its own, linked through cgo, which go list over this one never reads: a walk
+			// that counted its files would find some go list did not. Only it is skipped by name: a nested module
+			// that is not named here still trips the count, so a new one cannot go unseen.
+			if rel == "store" {
+				return filepath.SkipDir
 			}
 			return nil
 		}

@@ -19,8 +19,8 @@ const columns = `id VARCHAR, part VARCHAR, concern VARCHAR, statement VARCHAR, s
 
 const schema = `CREATE TABLE IF NOT EXISTS rules (
   id VARCHAR PRIMARY KEY CHECK (id <> ''),
-  part VARCHAR NOT NULL,
-  concern VARCHAR NOT NULL,
+  part VARCHAR NOT NULL CHECK (regexp_full_match(part, '[a-z][a-z0-9-]*')),
+  concern VARCHAR NOT NULL CHECK (regexp_full_match(concern, '[a-z][a-z0-9-]*')),
   statement VARCHAR NOT NULL CHECK (statement <> ''),
   strength VARCHAR NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status VARCHAR NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
@@ -29,12 +29,24 @@ const schema = `CREATE TABLE IF NOT EXISTS rules (
   sources JSON, relations JSON, scope JSON, exemptions JSON, bindings JSON, pairs JSON,
   replaced_by VARCHAR)`
 
+// connect opens the database at file ("" is in memory), with extensions neither
+// installed nor loaded on their own: nothing is fetched from the network by a
+// name in a query, and an extension is there only when it is vendored. A
+// read-only open leaves the file as it is.
+func connect(file string, readOnly bool) (*sql.DB, error) {
+	opts := "autoinstall_known_extensions=false&autoload_known_extensions=false"
+	if readOnly {
+		opts += "&access_mode=read_only"
+	}
+	return sql.Open("duckdb", file+"?"+opts)
+}
+
 // Store is a DuckDB database holding the rules.
 type Store struct{ db *sql.DB }
 
 // Open opens a database: "" is in memory, else the file at path.
 func Open(path string) (*Store, error) {
-	db, err := sql.Open("duckdb", path)
+	db, err := connect(path, false)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +158,7 @@ func hits(db *sql.DB, from, path string) ([]Hit, error) {
 // ExplainFiles answers which rules hold path by reading the JSON lines under
 // dir directly, with no database kept (D19's first case).
 func ExplainFiles(dir, path string) ([]Hit, error) {
-	db, err := sql.Open("duckdb", "")
+	db, err := connect("", false)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +184,7 @@ func Copy(file, dir string) error {
 // ExplainCopy answers which rules hold path from the copy at file, opened
 // read-only (D19's second case).
 func ExplainCopy(file, path string) ([]Hit, error) {
-	db, err := sql.Open("duckdb", file+"?access_mode=read_only")
+	db, err := connect(file, true)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +198,7 @@ func ExplainCopy(file, path string) ([]Hit, error) {
 // when the copy is written, not when a word is asked for, and needs no
 // extension: the index is a table.
 func BuildFind(file string) error {
-	db, err := sql.Open("duckdb", file)
+	db, err := connect(file, false)
 	if err != nil {
 		return err
 	}
@@ -201,7 +213,7 @@ func BuildFind(file string) error {
 // Find answers --find <words>: the rules that hold every word, by whole word
 // or, for a word ending in *, by prefix. It reads the copy at file read-only.
 func Find(file string, words ...string) ([]string, error) {
-	db, err := sql.Open("duckdb", file+"?access_mode=read_only")
+	db, err := connect(file, true)
 	if err != nil {
 		return nil, err
 	}

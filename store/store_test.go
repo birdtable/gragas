@@ -91,3 +91,30 @@ func TestFindAnswersWholeWordsAndPrefixes(t *testing.T) {
 		t.Fatalf("a prefix holds at least the whole word's rules: %v, %d < %d", err, len(pre), len(one))
 	}
 }
+
+// A rule line names the folder and the file Write makes, so a part or a
+// concern that is not a plain name is refused by the schema, before any write.
+func TestARuleWhosePartOrConcernTravelsIsRefused(t *testing.T) {
+	s, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for i, c := range [][2]string{{"../escape", "ok"}, {"ok", "../../escape"}, {"a/b", "ok"}, {"ok", "x.y"}, {"Upper", "ok"}, {"", "ok"}, {"ok", "-lead"}} {
+		_, err := s.db.Exec(`INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES (?, ?, ?, 's', 'must', 'active', 'authored', '{}')`,
+			fmt.Sprint("r", i), c[0], c[1])
+		if err == nil {
+			t.Errorf("part %q concern %q went in", c[0], c[1])
+		}
+	}
+	if _, err := s.db.Exec(`INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES ('good', 'go-2', 'a-1', 's', 'must', 'active', 'authored', '{}')`); err != nil {
+		t.Errorf("a plain name was refused: %v", err)
+	}
+	dir := t.TempDir()
+	if err := s.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "go-2", "a-1.jsonl")); err != nil {
+		t.Error(err)
+	}
+}
