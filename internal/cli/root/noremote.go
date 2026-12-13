@@ -140,3 +140,14 @@ func (NoMedium) Withdrawn(context.Context, string) (model.TipFile, error) {
 // NoGitMedium is the Medium maker of a build with no git: every run's
 // answer is ErrNoGit.
 func NoGitMedium(string) (port.Medium, error) { return nil, ErrNoGit }
+
+// NoDependencies is the Dependencies port of a build with no reader of a
+// project's manifests: Read answers port.ErrUnavailable.
+type NoDependencies struct{}
+
+var _ port.Dependencies = NoDependencies{}
+
+// Read answers port.ErrUnavailable.
+func (NoDependencies) Read(model.Root, string) ([]model.Dependency, error) {
+	return nil, fmt.Errorf("read the dependencies of a project: %w", port.ErrUnavailable)
+}
