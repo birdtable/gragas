@@ -2,26 +2,26 @@ version: 1
 plugins:
   -
     name: ast-grep
-    version: 1.1.1
+    version: 2.0.0
     source: local
-    digest: "sha256:95c17f0e080aad7ecf6eb1567398c88a2651d363d8b53ce4862b4db314841a75"
+    digest: "sha256:62e6d68bb9a263466dfd41ad11c9c36a291873ced86231dd0cec472c6334e29f"
   -
     name: conftest
-    version: 1.0.0
+    version: 2.0.0
     source: local
-    digest: "sha256:32a4e18f674bed7c166c2aeb947b2a78ccde58c40fdcda4e867a29cffa09df2d"
+    digest: "sha256:6585a3ddde3a703d392b9f60c65b67e30a1c584d1b7a34ff8413c6c5f4c59a17"
   -
     name: eslint
-    version: 1.0.1
+    version: 2.0.0
     source: local
-    digest: "sha256:9849879a00e664feec2c3cd86e0997e35a8aab80b7f24acce5d080a601b8c9a2"
+    digest: "sha256:661da579eaf63c73a8fb5c90a3de15d65eb1852af4007f836c71832e047c6885"
   -
     name: golangci-lint
-    version: 1.0.2
+    version: 2.0.0
     source: local
-    digest: "sha256:4f4a86c3f0bbe017410d5b7535aeb4f62f3e091b0f32db4d8fed567c00811570"
+    digest: "sha256:013d62cc0e51e390028f565e9c82258d3393ffe8431fb738b6aea784e522e9db"
   -
     name: tsc
-    version: 1.0.1
+    version: 2.0.0
     source: local
-    digest: "sha256:297616fee07aacbecee372d22c9b4cf241ac6cb4aa3c6ce1b5323fa142dac1a7"
+    digest: "sha256:c960ff05496d1819bbd60b2db81249a828d2af8c87133daae33a13e3f4b0e912"
