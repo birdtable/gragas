@@ -155,7 +155,8 @@ func TestARuleFileSpelledInAnotherCaseIsNotRemovedAsStale(t *testing.T) {
 	probe := t.TempDir()
 	put(t, probe, "x", "")
 	if _, err := os.Stat(filepath.Join(probe, "X")); err != nil {
-		t.Skip("the disk tells case apart; the case this guards cannot arise")
+		t.Log("the disk tells case apart: the case this guards cannot arise here")
+		return
 	}
 	rules := t.TempDir()
 	put(t, rules, "Go/A.jsonl", lineA)

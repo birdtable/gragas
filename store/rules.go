@@ -216,25 +216,33 @@ func removeStale(root *os.Root, files map[string][]byte) error {
 		if !f.IsDir() {
 			continue
 		}
-		entries, err := fs.ReadDir(root.FS(), f.Name())
+		if err := removeStaleIn(root, f.Name(), files, written); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// removeStaleIn removes the rule files of one folder that are not written.
+func removeStaleIn(root *os.Root, folder string, files map[string][]byte, written []os.FileInfo) error {
+	entries, err := fs.ReadDir(root.FS(), folder)
+	if err != nil {
+		return fmt.Errorf("store: write rules: %w", err)
+	}
+	for _, e := range entries {
+		name := path.Join(folder, e.Name())
+		if _, kept := files[name]; kept || e.IsDir() || !strings.HasSuffix(name, ".jsonl") {
+			continue
+		}
+		fi, err := root.Stat(name)
 		if err != nil {
 			return fmt.Errorf("store: write rules: %w", err)
 		}
-		for _, e := range entries {
-			name := path.Join(f.Name(), e.Name())
-			if _, kept := files[name]; kept || e.IsDir() || !strings.HasSuffix(name, ".jsonl") {
-				continue
-			}
-			fi, err := root.Stat(name)
-			if err != nil {
-				return fmt.Errorf("store: write rules: %w", err)
-			}
-			if slices.ContainsFunc(written, func(w os.FileInfo) bool { return os.SameFile(w, fi) }) {
-				continue
-			}
-			if err := root.Remove(name); err != nil {
-				return fmt.Errorf("store: write rules: %w", err)
-			}
+		if slices.ContainsFunc(written, func(w os.FileInfo) bool { return os.SameFile(w, fi) }) {
+			continue
+		}
+		if err := root.Remove(name); err != nil {
+			return fmt.Errorf("store: write rules: %w", err)
 		}
 	}
 	return nil
