@@ -1474,6 +1474,9 @@ ports:
     - port: FileJournal
       subject: "the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten"
       adapter: internal/host/fs
+    - port: Store
+      subject: "a rulebook folder read into a store the core asks: a protected SELECT with bound params, and the views over the rules, scopes and tags"
+      adapter: internal/host/store
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas

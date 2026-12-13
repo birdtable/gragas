@@ -472,6 +472,20 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			return contracttest.FileJournalSetup{J: p.FileJournal, T: p.Tree, W: p.Writer, Root: w.Seed("/work/a", nil), Other: w.Seed("/work/b", nil)}
 		})
 	})
+	t.Run("Store", func(t *testing.T) {
+		t.Parallel()
+		contracttest.Store(t, func(t *testing.T) contracttest.StoreSetup {
+			t.Helper()
+			w := porttest.NewWorld(t)
+			root := w.Seed("/work/a", nil)
+			const q = "SELECT rule_id FROM rules WHERE part = ?"
+			rows := model.StoreRows{Columns: []string{"rule_id"}, Rows: [][]any{{"r1"}, {"r2"}}}
+			view := model.StoreRows{Columns: []string{"path", "rule_id", "level"}, Rows: [][]any{{"a.go", "r1", "file"}}}
+			w.SeedStore(root, porttest.StoreSeed{Selects: map[string]model.StoreRows{q: rows}, Views: map[string]model.StoreRows{"file_rules": view}})
+			return contracttest.StoreSetup{S: w.Ports().Store, Root: root, Query: q, Params: []any{"go"}, Rows: rows,
+				View: "file_rules", ViewRows: view}
+		})
+	})
 	t.Run("Lock", func(t *testing.T) {
 		t.Parallel()
 		contracttest.Lock(t, func(t *testing.T) contracttest.LockSetup {
@@ -812,7 +826,7 @@ func bests(parents map[string][]string, a, b string) []string {
 }
 
 // TestTheFakeFillsEveryPortOfThePortPackage: Ports has every one of its
-// eighteen fields filled, the optional ones too, Plugins among them
+// twenty fields filled, the optional ones too, Plugins among them
 // (arch.ports.17; Tool went).
 func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	t.Parallel()
@@ -821,8 +835,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 19 {
-		t.Errorf("Ports has %d fields, want 19", n)
+	if n := porttest.CountPorts(p); n != 20 {
+		t.Errorf("Ports has %d fields, want 20", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()

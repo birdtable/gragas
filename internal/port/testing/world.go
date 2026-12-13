@@ -28,7 +28,7 @@ type Reporter interface {
 	Errorf(format string, args ...any)
 }
 
-// World is one in-memory world that fills all eighteen ports of internal/port
+// World is one in-memory world that fills all twenty ports of internal/port
 // (arch.ports.17). It serves only what a test seeded, answers every call
 // it was not seeded for with ErrUnseeded after failing the test with the port
 // and method named, and returns no constant: a commit's name comes from its
@@ -89,6 +89,10 @@ type World struct {
 	plugins Standin
 	// fileJournals is each root's file journal.
 	fileJournals map[model.Root]*fileJournal
+	// stores is what SeedStore said each root's rulebook holds, and storeAsked
+	// every Select a Rulebook took.
+	stores     map[model.Root]StoreSeed
+	storeAsked []StoreAsk
 
 	// Writes is every Replace, Append and Remove the Writer or a run of the
 	// FileJournal took, in order.
@@ -128,7 +132,7 @@ func (w *World) Ports() port.Ports {
 		History: historyPort{w}, Remote: remotePort{w}, Medium: mediumPort{w}, Sandbox: sandboxPort{w},
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
-		Plugins: &w.plugins, FileJournal: fileJournalPort{w},
+		Plugins: &w.plugins, FileJournal: fileJournalPort{w}, Store: storePort{w},
 	}
 }
 

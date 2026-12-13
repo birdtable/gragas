@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:501c7ee37d6ff3d467e940ea4569e1750e19ede64bb10e9132aab640441c0186`
+Listing digest: `sha256:7f67d56024debe4c912f20cf83a7125ef6667331b42d9f938d75f18c7c73130b`
 
-Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
+Listing sum: `ce82fad62f56ab1c0e0412b767512c9c0fb28aa7c5e8fe15dcaae663206326c3`
 
 ## internal/port
 
-166 exported names.
+175 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -34,6 +34,7 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 - `Clock.Now` (method) **experimental**: `func() time.Time` - Now answers the present instant in UTC.
 - `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, Journal and Lock answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
 - `ErrChanged` (var) **experimental** - ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld matches when the file does not hold what the caller named.
+- `ErrClosed` (var) **experimental** - ErrClosed is what a method of a Rulebook answers after Close.
 - `ErrContract` (var) **experimental** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
 - `ErrDigest` (var) **experimental** - ErrDigest is what Open's error matches when a digest does not hold: the module's is not the one its manifest names, or the bundle's is not the one the lock holds.
 - `ErrFeature` (var) **experimental** - ErrFeature is what Open's error matches for a manifest that needs a feature the engine lacks.
@@ -46,6 +47,7 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 - `ErrModule` (var) **experimental** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
 - `ErrNoBase` (var) **experimental** - ErrNoBase is what History.Base's error matches when two revisions have no one merge base: none in common, or more than one, as after a criss-cross merge, where none is picked.
 - `ErrNoRev` (var) **experimental** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
+- `ErrNoView` (var) **experimental** - ErrNoView is what Rulebook.View's error matches when the rulebook has no view of the name asked for.
 - `ErrNotApproved` (var) **experimental** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
 - `ErrNotClean` (var) **experimental** - ErrNotClean is what Tree.Within's and Tree.Written's error matches when the host path it is given is not clean, with a part that is one dot or two, or a separator doubled or at the end.
 - `ErrNotFetched` (var) **experimental** - ErrNotFetched is what Medium.Held's error matches when the releases cache holds no copy of the tag asked for: the release was never fetched.
@@ -53,6 +55,7 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 - `ErrNotInstalled` (var) **experimental** - ErrNotInstalled is what Open's error matches for a ref no plugin is installed under: the caller's mistake, never a plugin's answer.
 - `ErrNotOwned` (var) **experimental** - ErrNotOwned is a file outside the roots that the owned read refuses: another account owns it or can write it, or it is not a regular file this account may read whole.
 - `ErrNotOwner` (var) **experimental** - ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the folder they write in by its path, the root or the state folder, is owned by another account than the one this process runs as, root included: its owner could swap a folder on that path while the write goes, and carry it out of the folder.
+- `ErrNotSelect` (var) **experimental** - ErrNotSelect is what Rulebook.Select's error matches when the text it is given is anything but one SELECT (or WITH ...
 - `ErrOutside` (var) **experimental** - ErrOutside is what an error matches when a path names something outside its root, by climbing, by an absolute path or through a link.
 - `ErrOwnedByOther` (var) **experimental** - ErrOwnedByOther is a file an account but this one or root owns.
 - `ErrOwnedFolderAbove` (var) **experimental** - ErrOwnedFolderAbove is a file below a folder on its way that another account can change, or a link on the way to one, the file there or not.
@@ -124,7 +127,7 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 - `Plugins.List` (method) **experimental**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
 - `Plugins.Open` (method) **experimental**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
 - `Plugins.Try` (method) **experimental**: `func(ctx context.Context, m plugin.Manifest, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
-- `Ports` (type) **experimental**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; Journal Journal `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
+- `Ports` (type) **experimental**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; Journal Journal `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Store Store `port:"optional"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
 - `Readers` (type) **experimental**: `struct{Medium Medium; Remote Remote}` - Readers is the two ports a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
@@ -132,6 +135,10 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 - `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Medium.Release or Medium.Held answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.TagFolder` (method) **experimental**: `func(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)` - TagFolder stores folder, an absolute folder that may lie outside root's work tree, in the repository at root: one commit whose tree is every file under folder, whose one parent is the commit HEAD names (none when there is no commit yet), whose author and committer are the identity the repository commits as, and whose message is message; and the annotated tag name on that commit, holding message, by the same identity.
 - `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
+- `Rulebook` (type) **experimental**: `interface{}` - Rulebook is one store, loaded and read only: nothing a caller sends changes a row or a file.
+- `Rulebook.Close` (method) **experimental**: `func() error` - Close releases the store.
+- `Rulebook.Select` (method) **experimental**: `func(ctx context.Context, query string, params ...any) (model.StoreRows, error)` - Select runs query, which must be one SELECT statement, with params bound to its placeholders in order, and answers every row.
+- `Rulebook.View` (method) **experimental**: `func(ctx context.Context, name string) (model.StoreRows, error)` - View answers every row of the view named name, in the order its definition gives.
 - `Run` (type) **experimental**: `interface{}` - Run is one run's record, open until Finish.
 - `Run.Change` (method) **experimental**: `func(line string)` - Change records one change the run really made.
 - `Run.Err` (method) **experimental**: `func() error` - Err is the first error writing the record met, nil when none.
@@ -154,6 +161,8 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 - `Steps.Bind` (method) **experimental**: `func(ctx context.Context, s plugin.Scope) (StepRunner, error)` - Bind answers the runner of one read's steps under s: its manifest, the root the grants' programs are found for, the prepared scratch folder and the level it reached, the engine's floor, and the note each step is journalled by before it starts.
 - `Steps.CachesLeft` (method) **experimental**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
 - `Steps.SweepCaches` (method) **experimental**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
+- `Store` (type) **experimental**: `interface{}` - Store reads a rulebook folder into a store the core asks questions of: the rules, their scopes and tags, as tables, and the views built over them.
+- `Store.Load` (method) **experimental**: `func(ctx context.Context, root model.Root) (Rulebook, error)` - Load reads the rulebook folder at root, its rules and its table files, and answers the store made from them.
 - `TOML` (type) **experimental**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
 - `TOML.Read` (method) **experimental**: `func(data []byte) (map[string]any, error)`
 - `Terminal` (type) **experimental**: `interface{}` - Terminal is the person's terminal, and the guard's standard input.
@@ -193,7 +202,7 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 
 ## internal/model
 
-750 exported names.
+751 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -841,6 +850,7 @@ Listing sum: `510066300ae728cb2c75919a345d65fda805b91a4d0482dd292538ffa04ee725`
 - `StatusWarning` (type) **experimental**: `` struct{Kind StatusWarningKind `json:"kind"`; Msg string `json:"message"`} `` - StatusWarning is one warning, in a sentence.
 - `StatusWarningKind` (type) **experimental**: `string` - StatusWarningKind is what a warning of status is about.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
+- `StoreRows` (type) **experimental**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
 - `Strengths` (func) **experimental**: `func() []Strength` - Strengths is the closed set.
 - `Structure` (type) **experimental**: `` struct{Format int `json:"format"`; Layers []Layer `json:"layers"`; Kinds []ProgramKind `json:"kinds"`} `` - Structure is structure.yaml: the layers, parts and concerns that give a rule its place, and the kinds that scope it.
@@ -1850,6 +1860,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b0093bbb893f4767eeff347e0e73495909136a55bc3d5a43825511b015ac2801` model.Scratch.Linked, the folder linked into a prepared scratch folder, which a step at the sandboxed level is granted read-only behind go-proc's block, experimental
 - step `ee2c951098f73e97ccc70b998dca393df73a2f6fe1ac79d17c868cea1d9c73ff` a binding can switch its entry off with a reason: model.SeverityOff, model.BindingSeverities, Binding.Reason and RebindRule.Reason, plugin.FeatureOffEntries and PresetEntry.Off on the wire, audit.Binding's Off and Reason, all experimental
 - step `54932196ff1176e497e5b53380ba4318c65f89793e9de508ecb81c1da5e13bf6` the second step of the same change, after main's own: Binding.Reason and RebindRule.Reason join the surface
+- step `7d8294a6246f8250e18e811d32f3c69e67acd18d78e47b38b385ad6380143f9e` port gains Store and Rulebook, a rulebook folder read into a store the core asks by one protected SELECT with bound params or by a named view, with ErrNotSelect, ErrNoView and ErrClosed, and Ports gains the optional field; model gains StoreRows. Experimental.
 - step `a592e39809bd270a5df2d9fa7d7daa0193b08f7836cc5736254d56533c723b90` port gains FileJournal and FileChange, runs of writes that end done or rolled back from what is on disk, with ErrRunOpen and ErrFileChanged, and Ports gains the field; model gains FileRun, FileKept, RunDone and RunRolledBack. Experimental.
 - step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental.
 - step `cbe5b5d84f346864385bb57791e629f6334930b79cb65338cda7c7b45d8cda1d` check in a rulebook judges its proof grid: model gains the four proof GateKinds (GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow), ProofKinds and ProofCheck, and RulebookCheck gains Proof; proof gains Classify, the one classifier, and Meets; contract gains ProofChecks and ProofResults; coreapi gains CheckSARIF and GateCheck, CheckAsk gains Contracts, and Check gains Proof (json proof). check takes --sarif in a rulebook. Experimental.
