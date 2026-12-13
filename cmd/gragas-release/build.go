@@ -214,33 +214,46 @@ func gitLine(ctx context.Context, tc toolchain, dir string, args ...string) (str
 // engineFolder is where .goreleaser.yaml's tool (engine-copy.sh) reads the engine's builds, in a clone.
 const engineFolder = ".tools/engine"
 
-// giveEngine copies the files of from, the engine's builds, into to; with no from it does nothing, and
-// the build then refuses at engine-copy.sh for want of the binary.
+// giveEngine copies the files of from, the engine's builds, one folder a system
+// with its binary in it, into to; with no from it does nothing, and the build
+// then refuses at engine-copy.sh for want of the binary.
 func giveEngine(from, to string) error {
 	if from == "" {
 		return nil
 	}
-	return filepath.WalkDir(from, func(p string, d os.DirEntry, err error) error {
-		if err != nil || !d.Type().IsRegular() {
-			return err
-		}
-		rel, err := filepath.Rel(from, p)
+	systems, err := os.ReadDir(from)
+	if err != nil {
+		return fmt.Errorf("read the engine's builds: %w", err)
+	}
+	for _, sys := range systems {
+		files, err := os.ReadDir(filepath.Join(from, sys.Name()))
 		if err != nil {
-			return err
+			return fmt.Errorf("read the engine's build of %s: %w", sys.Name(), err)
 		}
-		info, err := d.Info()
-		if err != nil {
-			return fmt.Errorf("stat the engine's build: %w", err)
+		for _, f := range files {
+			if err := giveFile(filepath.Join(from, sys.Name(), f.Name()), filepath.Join(to, sys.Name(), f.Name())); err != nil {
+				return err
+			}
 		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return fmt.Errorf("read the engine's build: %w", err)
-		}
-		dst := filepath.Join(to, rel)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
-			return fmt.Errorf("make the engine folder: %w", err)
-		}
-		// The file keeps the mode the engine gave it (a binary stays executable).
-		return os.WriteFile(dst, data, info.Mode().Perm())
-	})
+	}
+	return nil
+}
+
+// giveFile copies the file src to dst, keeping its mode (a binary stays executable).
+func giveFile(src, dst string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return fmt.Errorf("stat the engine's build: %w", err)
+	}
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return fmt.Errorf("read the engine's build: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		return fmt.Errorf("make the engine folder: %w", err)
+	}
+	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
+		return fmt.Errorf("write the engine's build: %w", err)
+	}
+	return nil
 }

@@ -291,12 +291,6 @@ func goOver(ctx context.Context, environ []string, dir string, args ...string) (
 	return output(ctx, environ, dir, goEnv(), "go", args...)
 }
 
-// goFor runs go with args over the tree in dir as goOver does, for the
-// platform h.
-func goFor(ctx context.Context, environ []string, h host, dir string, args ...string) ([]byte, error) {
-	return output(ctx, environ, dir, append(goEnv(), "GOOS="+h.goos, "GOARCH="+h.goarch), "go", args...)
-}
-
 // closureHosts are the platforms the shipped binary's modules are read for:
 // gate.ShippedPlatforms, every system the binary is built for. The list joins
 // what each platform reads, so it is the same whichever host writes or checks

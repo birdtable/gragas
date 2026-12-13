@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/birdtable/go-proc/proc"
 )
 
 // artifactsName is the file goreleaser writes beside the archives naming
@@ -112,7 +110,7 @@ func heldToBuilt(unpacked []byte, path string) error {
 }
 
 // heldToEngine holds the bytes an archive's binary unpacked to against the
-// binary the engine built for s, <os>_<arch>/gragas (gragas.exe on windows) in
+// binary the engine built for s, the one file of <os>_<arch> in
 // engine, by digest: an archive carries exactly the engine's build of its
 // target, and no other binary in its place. With no engine folder it holds
 // nothing.
@@ -120,7 +118,10 @@ func heldToEngine(unpacked []byte, engine string, s system) error {
 	if engine == "" {
 		return nil
 	}
-	path := filepath.Join(engine, s.OS+"_"+s.Arch, proc.FileName(s.OS, "gragas"))
+	path, err := engineBinary(filepath.Join(engine, s.OS+"_"+s.Arch))
+	if err != nil {
+		return fmt.Errorf("the engine's binary for %s could not be found, so the unpacked one cannot be held to it: %w", s, err)
+	}
 	built, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("the engine's binary for %s could not be read, so the unpacked one cannot be held to it: %w", s, err)
@@ -129,4 +130,26 @@ func heldToEngine(unpacked []byte, engine string, s system) error {
 		return fmt.Errorf("the binary it unpacks to is not the engine's build of %s: unpacked %s, engine %s (%s)", s, got, want, path)
 	}
 	return nil
+}
+
+// heldToBuild holds an archive's unpacked binary to the one goreleaser built at
+// builtPath and, with an engine folder, to the engine's build of s.
+func heldToBuild(unpacked []byte, builtPath, engine string, s system) error {
+	if err := heldToBuilt(unpacked, builtPath); err != nil {
+		return err
+	}
+	return heldToEngine(unpacked, engine, s)
+}
+
+// engineBinary is the one file in dir, the engine's build of one system; the
+// system names its file, so nothing here does.
+func engineBinary(dir string) (string, error) {
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		return "", fmt.Errorf("read the engine folder: %w", err)
+	}
+	if len(files) != 1 || !files[0].Type().IsRegular() {
+		return "", fmt.Errorf("%s holds %d entries, not the one binary", dir, len(files))
+	}
+	return filepath.Join(dir, files[0].Name()), nil
 }

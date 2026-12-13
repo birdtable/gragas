@@ -338,7 +338,7 @@ func TestEachArchiveCarriesTheEnginesBuildOfItsTarget(t *testing.T) {
 	engine := func(fx *fixture, edit func(dir string)) string {
 		dir := t.TempDir()
 		for _, s := range testSystems() {
-			write(fx.t, filepath.Join(dir, s.OS+"_"+s.Arch, proc.FileName(s.OS, "gragas")), "binary for "+s.String())
+			write(fx.t, filepath.Join(dir, s.OS+"_"+s.Arch, "gragas"), "binary for "+s.String())
 		}
 		edit(dir)
 		return dir
@@ -364,7 +364,7 @@ func TestEachArchiveCarriesTheEnginesBuildOfItsTarget(t *testing.T) {
 			if err := os.Remove(filepath.Join(dir, "darwin_arm64", "gragas")); err != nil {
 				t.Fatal(err)
 			}
-		}, archiveName(testTag, darwin) + ": the engine's binary for darwin/arm64 could not be read"},
+		}, archiveName(testTag, darwin) + ": the engine's binary for darwin/arm64 could not be found"},
 	} {
 		fx := newFixture(t)
 		code, errs := verify(fx, engine(fx, c.edit))
