@@ -26,19 +26,19 @@ type exemptionLine struct {
 
 // exemptionSourceLine is a source cited for one exemption.
 type exemptionSourceLine struct {
-	SourceID string `json:"source_id"`
-	Location string `json:"location"`
-	Says     string `json:"says"`
+	SourceID string  `json:"source_id"`
+	Location *string `json:"location"`
+	Says     *string `json:"says"`
 }
 
 // sourceLine is one source a rule cites: which source, what in the rule it
 // backs (its statement or its check), the location in the source, and what the
 // source says there.
 type sourceLine struct {
-	SourceID string `json:"source_id"`
-	Backs    string `json:"backs"`
-	Location string `json:"location"`
-	Says     string `json:"says"`
+	SourceID string  `json:"source_id"`
+	Backs    string  `json:"backs"`
+	Location *string `json:"location"`
+	Says     *string `json:"says"`
 }
 
 // relationLine is one relation from a rule to another rule.

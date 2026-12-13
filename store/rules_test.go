@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	lineA = `{"rule_id":"go.a.1","statement":"S.","strength":"must","status":"active","origin":"authored","definition":"d","pros":["p1"],"cons":[],"decision":null,"replaced_by_rule_id":null,"tag_ids":["a"],"scope_ids":["s1","s2"],"exemptions":[{"scope_id":"s2","reason":"generated code","sources":[{"source_id":"src2","location":"l. 9","says":"y"}]}],"sources":[{"source_id":"src1","backs":"statement","location":"p. 3","says":"x"}],"relations":[{"rule_id":"go.b.1","relation":"see"}]}` + "\n"
+	lineA = `{"rule_id":"go.a.1","statement":"S.","strength":"must","status":"active","origin":"authored","definition":"d","pros":["p1"],"cons":[],"decision":null,"replaced_by_rule_id":null,"tag_ids":["a"],"scope_ids":["s1","s2"],"exemptions":[{"scope_id":"s2","reason":"generated code","sources":[{"source_id":"src2","location":"l. 9","says":"y"}]}],"sources":[{"source_id":"src1","backs":"check","location":null,"says":null},{"source_id":"src1","backs":"statement","location":"p. 3","says":"x"}],"relations":[{"rule_id":"go.b.1","relation":"see"}]}` + "\n"
 	lineB = `{"rule_id":"go.b.1","statement":"T.","strength":"should","status":"active","origin":"authored","definition":"d","pros":[],"cons":["c1","c2"],"decision":"because","replaced_by_rule_id":null,"tag_ids":["b"],"scope_ids":null,"exemptions":null,"sources":null,"relations":null}` + "\n"
 
 	dimensions = `{"dimension_id":"concern","description":"d","is_required":false}` + "\n" + `{"dimension_id":"part","description":"d","is_required":false}` + "\n"
@@ -77,8 +77,8 @@ func state(ctx context.Context, t *testing.T, s *Store) []string {
 		`SELECT rule_id || '#' || tag_id FROM rule_tags ORDER BY 1`,
 		`SELECT rule_id || '>' || scope_id FROM rule_scopes ORDER BY 1`,
 		`SELECT rule_id || '>' || scope_id || ':' || reason FROM exemptions ORDER BY 1`,
-		`SELECT rule_id || '>' || scope_id || ':' || source_id || '/' || location || '/' || says FROM exemption_sources ORDER BY 1`,
-		`SELECT rule_id || '~' || source_id || '/' || backs || '/' || location || '/' || says FROM rule_sources ORDER BY 1`,
+		`SELECT rule_id || '>' || scope_id || ':' || source_id || '/' || coalesce(location, '-') || '/' || coalesce(says, '-') FROM exemption_sources ORDER BY 1`,
+		`SELECT rule_id || '~' || source_id || '/' || backs || '/' || coalesce(location, '-') || '/' || coalesce(says, '-') FROM rule_sources ORDER BY 1`,
 		`SELECT rule_id || '=' || related_rule_id || '/' || relation FROM rule_relations ORDER BY 1`,
 	} {
 		out = append(out, column(ctx, t, s.db, q)...)
@@ -93,7 +93,7 @@ func wantState() []string {
 		"go.a.1>s1", "go.a.1>s2",
 		"go.a.1>s2:generated code",
 		"go.a.1>s2:src2/l. 9/y",
-		"go.a.1~src1/statement/p. 3/x",
+		"go.a.1~src1/check/-/-", "go.a.1~src1/statement/p. 3/x",
 		"go.a.1=go.b.1/see",
 	}
 }
@@ -149,8 +149,10 @@ func TestARuleLineWithASecondSpellingOrALinkToNothingIsRefused(t *testing.T) {
 		"a tag that is not one":                 strings.Replace(lineA, `["a"]`, `["zz"]`, 1),
 		"pros that are null":                    strings.Replace(lineA, `"pros":["p1"]`, `"pros":null`, 1),
 		"an empty con":                          strings.Replace(lineB, `["c1","c2"]`, `["c1",""]`, 1),
-		"sources out of order":                  strings.Replace(lineA, `[{"source_id":"src1","backs":"statement","location":"p. 3","says":"x"}]`, twoSources, 1),
-		"an empty source list":                  strings.Replace(lineA, `[{"source_id":"src1","backs":"statement","location":"p. 3","says":"x"}]`, `[]`, 1),
+		"sources out of order":                  strings.Replace(lineA, `[{"source_id":"src1","backs":"check","location":null,"says":null},{"source_id":"src1","backs":"statement","location":"p. 3","says":"x"}]`, twoSources, 1),
+		"an empty location":                     strings.Replace(lineA, `"location":"p. 3"`, `"location":""`, 1),
+		"an empty says":                         strings.Replace(lineA, `"says":"x"`, `"says":""`, 1),
+		"an empty source list":                  strings.Replace(lineA, `[{"source_id":"src1","backs":"check","location":null,"says":null},{"source_id":"src1","backs":"statement","location":"p. 3","says":"x"}]`, `[]`, 1),
 		"a source that says nothing":            strings.Replace(lineA, `"says":"x"`, `"says":""`, 1),
 		"a source that backs nothing":           strings.Replace(lineA, `"backs":"statement"`, `"backs":"hope"`, 1),
 		"an exemption's empty sources":          strings.Replace(lineA, `"sources":[{"source_id":"src2","location":"l. 9","says":"y"}]`, `"sources":[]`, 1),
@@ -257,7 +259,7 @@ func TestDeletingAFilesLastRuleLeavesNoFileAndNoRuleComesBack(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(rules, "go", "b.jsonl")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("go/b.jsonl is still there (%v)", err)
 	}
-	want := []string{"go.a.1|d|p1||-", "go.a.1#a", "go.a.1>s1", "go.a.1>s2", "go.a.1>s2:generated code", "go.a.1>s2:src2/l. 9/y", "go.a.1~src1/statement/p. 3/x"}
+	want := []string{"go.a.1|d|p1||-", "go.a.1#a", "go.a.1>s1", "go.a.1>s2", "go.a.1>s2:generated code", "go.a.1>s2:src2/l. 9/y", "go.a.1~src1/check/-/-", "go.a.1~src1/statement/p. 3/x"}
 	if got := state(ctx, t, loadRulebook(ctx, t, rules)); !slices.Equal(got, want) {
 		t.Errorf("after the delete, the load gave %v, want %v", got, want)
 	}
