@@ -1,10 +1,10 @@
 package format
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/digest"
 )
 
 // These lines are what the names hasher gragas held before hatch's
@@ -131,8 +131,7 @@ func TestANameIsFoundAtTheWordCapAndNotOneOver(t *testing.T) {
 		{"at the cap", stand[:MaxNameWords], MaskedName},
 		{"one over", stand, ""},
 	} {
-		sum := sha256.Sum256([]byte(strings.Join(c.words, " ")))
-		n, err := ParseNames([]byte(hex.EncodeToString(sum[:]) + "\n"))
+		n, err := ParseNames([]byte(digest.Hex([]byte(strings.Join(c.words, " "))) + "\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
