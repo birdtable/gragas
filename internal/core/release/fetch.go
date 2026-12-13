@@ -120,7 +120,8 @@ type Fetched struct {
 // fetched; nil says no list was fetched, and the answer says so. A refused
 // copy is removed from the cache; a removal that fails is joined to the
 // refusal.
-func Fetch(ctx context.Context, medium port.Medium, remote port.Remote, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
+func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
+	medium, remote := rd.Medium, rd.Remote
 	if err := WantForm(want); err != nil {
 		return Fetched{}, err
 	}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -79,13 +78,21 @@ func errNamedVersion(from string) error {
 	return fmt.Errorf("the versions of the git source %s are not listed: name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", clip([]byte(from)))
 }
 
+// number is the whole number s spells, 0 for one that is none: a version
+// folder's parts were read as digits before.
+func number(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
 // versionLess orders two major.minor.patch versions by number.
 func versionLess(a, b string) bool {
 	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < 3; i++ {
-		x, _ := strconv.Atoi(pa[i])
-		y, _ := strconv.Atoi(pb[i])
-		if x != y {
+	for i := range 3 {
+		if x, y := number(pa[i]), number(pb[i]); x != y {
 			return x < y
 		}
 	}
@@ -99,11 +106,7 @@ func (g *Git) Release(ctx context.Context, from, version string) (model.Placed, 
 	if err != nil {
 		return model.Placed{}, err
 	}
-	root, err := g.fetch(ctx, from, tag)
-	if err != nil {
-		return model.Placed{}, err
-	}
-	return g.heldOf(ctx, from, tag, root)
+	return g.placedBy(ctx, from, tag, g.fetch)
 }
 
 // Held answers what Release placed, from the releases cache alone.
@@ -112,7 +115,12 @@ func (g *Git) Held(ctx context.Context, from, version string) (model.Placed, err
 	if err != nil {
 		return model.Placed{}, err
 	}
-	root, err := g.fetched(ctx, from, tag)
+	return g.placedBy(ctx, from, tag, g.fetched)
+}
+
+// placedBy is the root get answers for the tag, with what the source says of it.
+func (g *Git) placedBy(ctx context.Context, from, tag string, get func(context.Context, string, string) (model.Root, error)) (model.Placed, error) {
+	root, err := get(ctx, from, tag)
 	if err != nil {
 		return model.Placed{}, err
 	}
@@ -150,24 +158,44 @@ func (g *Git) Withdrawn(ctx context.Context, from string) (model.TipFile, error)
 	if !folder {
 		return g.TipFile(ctx, from, WithdrawnFile)
 	}
-	f, err := os.Open(filepath.Join(src.text, WithdrawnFile))
+	b, err := readWithdrawnFile(src.text)
 	if err != nil {
 		return model.TipFile{}, err
-	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil {
-		return model.TipFile{}, err
-	}
-	if !st.Mode().IsRegular() {
-		return model.TipFile{}, fmt.Errorf("%s of the versions folder is no plain file: %w", WithdrawnFile, fs.ErrNotExist)
-	}
-	b, err := io.ReadAll(io.LimitReader(f, maxWithdrawn+1))
-	if err != nil {
-		return model.TipFile{}, err
-	}
-	if len(b) > maxWithdrawn {
-		return model.TipFile{}, errors.New(WithdrawnFile + " of the versions folder holds more than " + strconv.Itoa(maxWithdrawn) + " bytes")
 	}
 	return model.TipFile{Bytes: b}, nil
 }
+
+// readWithdrawnFile is the plain file withdrawn.yaml of the folder dir, read
+// through a root so that it cannot lead out of dir, at most maxWithdrawn bytes of
+// it; one that is no plain file is the error matching fs.ErrNotExist, and one
+// of more bytes is an error.
+func readWithdrawnFile(dir string) (b []byte, err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open the versions folder: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	f, err := root.Open(WithdrawnFile)
+	if err != nil {
+		return nil, fmt.Errorf("open %s of the versions folder: %w", WithdrawnFile, err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("stat %s of the versions folder: %w", WithdrawnFile, err)
+	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s of the versions folder is no plain file: %w", WithdrawnFile, fs.ErrNotExist)
+	}
+	b, err = io.ReadAll(io.LimitReader(f, maxWithdrawn+1))
+	if err != nil {
+		return nil, fmt.Errorf("read %s of the versions folder: %w", WithdrawnFile, err)
+	}
+	if len(b) > maxWithdrawn {
+		return nil, errors.New(WithdrawnFile + " of the versions folder holds more than " + strconv.Itoa(maxWithdrawn) + " bytes")
+	}
+	return b, nil
+}
+
+// Readers is this adapter as both ports a release is read through.
+func (g *Git) Readers() port.Readers { return port.Readers{Medium: g, Remote: g} }

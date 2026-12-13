@@ -13,19 +13,19 @@ const gitAdapter = "internal/host/git"
 // gitWirers is the packages that may import it: the entries that fill the
 // ports with their adapters. The core, the cli and every other adapter read a
 // release through port.Medium and never through git.
-var gitWirers = []string{"cmd/gragas", "cmd/gragas-dev"}
+func gitWirers() []string { return []string{"cmd/gragas", "cmd/gragas-dev"} }
 
 // gitImporters is each shipped file that imports the git adapter and is no
 // wiring entry of it.
 func gitImporters(all []source) []string {
 	var out []string
 	for _, s := range all {
-		if s.test || s.pkg == gitAdapter || slices.Contains(gitWirers, s.pkg) {
+		if s.test || s.pkg == gitAdapter || slices.Contains(gitWirers(), s.pkg) {
 			continue
 		}
 		for name, p := range imports(s.file) {
 			if strings.HasSuffix(p, "/"+gitAdapter) {
-				out = append(out, s.path+" imports "+p+" ("+name+"): a release is read through port.Medium, and only "+strings.Join(gitWirers, " and ")+" wire the git adapter")
+				out = append(out, s.path+" imports "+p+" ("+name+"): a release is read through port.Medium, and only "+strings.Join(gitWirers(), " and ")+" wire the git adapter")
 			}
 		}
 	}

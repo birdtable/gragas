@@ -87,7 +87,8 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 //
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
-func Load(ctx context.Context, tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (Loaded, error) {
+func Load(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string) (Loaded, error) {
+	medium, remote := rd.Medium, rd.Remote
 	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return Loaded{}, err
@@ -126,7 +127,8 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, medium port
 // bundle_digest (this context imports no other), is given the copy's root once
 // the tree has opened it, and a copy it refuses is refused, as Load refuses a
 // pin mismatch.
-func AtLock(ctx context.Context, tree port.Tree, medium port.Medium, remote port.Remote, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
+func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
+	medium, remote := rd.Medium, rd.Remote
 	held := lock.ReleaseVersion()
 	if held == "" || l.Pin.Version == "" {
 		return l, nil

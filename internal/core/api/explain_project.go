@@ -49,7 +49,7 @@ type projectRead struct {
 // loadAtLock loads the project at start and reads it at the release its lock
 // names, not the pin's: until upgrade runs the answer is the lock's (S14).
 func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (project.Loaded, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Medium, p.Remote, start, pinFile)
+	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
 	if err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
@@ -57,7 +57,7 @@ func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 	if err != nil {
 		return project.Loaded{}, fmt.Errorf("read the project's records: %w", err)
 	}
-	if l, err = project.AtLock(ctx, p.Tree, p.Medium, p.Remote, l, rec.Lock, heldToLock(p.Tree, rec.Lock)); err != nil {
+	if l, err = project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, rec.Lock, heldToLock(p.Tree, rec.Lock)); err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
 	return l, nil

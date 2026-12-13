@@ -73,39 +73,30 @@ func mapKeys[V any](m map[string]V) func(func(string) bool) {
 // Release fetches the version as a fetch does and answers it with its
 // TagInfo.
 func (x mediumPort) Release(ctx context.Context, from, version string) (model.Placed, error) {
-	if version == "" {
-		return model.Placed{}, errors.New("a release is named by a source and a version")
-	}
-	if err := x.seeded("Medium.Release", from); err != nil {
-		return model.Placed{}, err
-	}
-	r := remotePort{x.w}
-	root, err := r.fetch(ctx, from, "v"+version)
-	if err != nil {
-		return model.Placed{}, err
-	}
-	info, err := r.tagInfo(ctx, from, "v"+version)
-	if err != nil {
-		return model.Placed{}, err
-	}
-	return model.Placed{Root: root, Info: info}, nil
+	return x.placed(ctx, "Medium.Release", from, version, remotePort(x).fetch)
 }
 
 // Held answers what Release placed while the world holds it, and
 // port.ErrNotFetched when none did.
 func (x mediumPort) Held(ctx context.Context, from, version string) (model.Placed, error) {
+	return x.placed(ctx, "Medium.Held", from, version, remotePort(x).fetched)
+}
+
+// placed is the root get answers for the version's tag, with its TagInfo,
+// once the call named a version and the source is seeded.
+func (x mediumPort) placed(ctx context.Context, call, from, version string, get func(context.Context, string, string) (model.Root, error)) (model.Placed, error) {
 	if version == "" {
-		return model.Placed{}, errors.New("a fetched release is named by a source and a version")
+		return model.Placed{}, errors.New(call + " is named by a source and a version")
 	}
-	if err := x.seeded("Medium.Held", from); err != nil {
+	if err := x.seeded(call, from); err != nil {
 		return model.Placed{}, err
 	}
-	r := remotePort{x.w}
-	root, err := r.fetched(ctx, from, "v"+version)
+	tag := "v" + version
+	root, err := get(ctx, from, tag)
 	if err != nil {
 		return model.Placed{}, err
 	}
-	info, err := r.tagInfo(ctx, from, "v"+version)
+	info, err := remotePort(x).tagInfo(ctx, from, tag)
 	if err != nil {
 		return model.Placed{}, err
 	}
@@ -124,7 +115,7 @@ func (x mediumPort) Withdrawn(ctx context.Context, from string) (model.TipFile, 
 	if !ok && from != "" {
 		return model.TipFile{}, x.w.unseeded("Medium.Withdrawn", "the source %q has no default branch; call CommitTip", from)
 	}
-	return remotePort{x.w}.TipFile(ctx, from, WithdrawnFile)
+	return remotePort(x).TipFile(ctx, from, WithdrawnFile)
 }
 
 // seeded fails the test, naming call, when from has no seeded release.

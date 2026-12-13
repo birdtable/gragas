@@ -57,7 +57,7 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	}
 	for src, hash := range held {
 		want := release.Want{Source: src, Version: "0.9.0", ContentHash: hash}
-		if _, err := release.Fetch(t.Context(), w.Ports().Medium, w.Ports().Remote, w.Ports().Tree, releasesCache, want, nil); err != nil {
+		if _, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, want, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

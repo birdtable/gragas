@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/port"
@@ -13,5 +14,9 @@ import (
 // source whose versions are not listed answers the medium's error, which names
 // the form that states a version.
 func NewestRelease(ctx context.Context, p port.Ports, source string) (version string, notes []string, err error) {
-	return release.Newest(ctx, p.Medium, source)
+	version, notes, err = release.Newest(ctx, p.Medium, source)
+	if err != nil {
+		return "", nil, fmt.Errorf("the newest release of %s: %w", source, err)
+	}
+	return version, notes, nil
 }

@@ -644,6 +644,13 @@ type Remote interface {
 	Tag(ctx context.Context, root model.Root, name, commit, message string) error
 }
 
+// Readers is the two ports a release is read through: the Medium that answers
+// it and the Remote that sums and discards the copy placed.
+type Readers struct {
+	Medium Medium
+	Remote Remote
+}
+
 // Medium is where a rulebook's releases are kept, and answers three things of
 // a source: which versions it holds, one release, and its withdrawn list.
 // There are two: a git repository, whose versions are its tags, and a
