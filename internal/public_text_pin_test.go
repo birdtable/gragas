@@ -7,7 +7,10 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/go-proc/proc"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/digest"
 )
 
@@ -114,11 +117,20 @@ func TestThePublicTextRefreshLeavesTheCopiesWhenAFetchFails(t *testing.T) {
 			if err := os.Chmod(filepath.Join(dir, "bin", "gh"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.CommandContext(t.Context(), "sh", script, dir) //nolint:gosec // the refresh script of this tree, over a throwaway root
-			cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
-			out, err := cmd.CombinedOutput()
-			if (err == nil) != c.green {
-				t.Fatalf("green is %v, want %v: %s", err == nil, c.green, out)
+			sh, err := exec.LookPath("sh")
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := proc.Run(t.Context(), proc.Cmd{
+				Path: sh, Args: []string{script, dir}, Dir: dir,
+				Env:     append(configtest.Inherited(), "PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH")),
+				Timeout: time.Minute, MaxOutput: 1 << 20, Drain: 10 * time.Second,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (res.Code == 0) != c.green {
+				t.Fatalf("green is %v, want %v: %s%s", res.Code == 0, c.green, res.Stdout, res.Stderr)
 			}
 			entries, err := os.ReadDir(filepath.Join(dir, "gate", "public-text"))
 			if err != nil {
