@@ -4371,6 +4371,20 @@ linters:
               desc: "arch.ports.6: github.com/spf13/pflag is imported by internal/cli/root only"
             - pkg: github.com/spf13/pflag/
               desc: "arch.ports.6: github.com/spf13/pflag is imported by internal/cli/root only"
+        own-duckdb:
+          files: ["$all", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/duckdb$
+              desc: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
+            - pkg: github.com/duckdb/
+              desc: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
+        own-birdtable-gragas-store:
+          files: ["$all", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/gragas/store$
+              desc: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+            - pkg: github.com/birdtable/gragas/store/
+              desc: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
         own-birdtable-go-console-ui:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:

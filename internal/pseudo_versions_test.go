@@ -12,7 +12,7 @@ const pseudoStep = "      - cmd: \"{{.GATE}} pseudo-versions\"\n"
 
 // pseudoWiringProblems holds of the text of tidy and commit-checks that the
 // commit tier runs the hold: commit-checks calls tidy, and tidy runs the hold
-// after go mod tidy's diff of both modules, which keeps the // indirect marks
+// after go mod tidy's diff of the three modules, which keeps the // indirect marks
 // the hold leaves out the ones go writes.
 func pseudoWiringProblems(tidy, checks string) []string {
 	var bad []string
@@ -23,7 +23,7 @@ func pseudoWiringProblems(tidy, checks string) []string {
 	if at < 0 {
 		return append(bad, "tidy does not run gragas-dev pseudo-versions")
 	}
-	for _, diff := range []string{"      - cmd: go mod tidy -diff\n", "      - cmd: cd tools && go mod tidy -diff\n"} {
+	for _, diff := range []string{"      - cmd: go mod tidy -diff\n", "      - cmd: cd tools && go mod tidy -diff\n", "      - cmd: cd store && go mod tidy -diff\n"} {
 		if i := strings.Index(tidy, diff); i < 0 || i > at {
 			bad = append(bad, "tidy does not run "+strings.TrimSpace(strings.TrimPrefix(diff, "      - cmd:"))+" ahead of the hold")
 		}
@@ -47,6 +47,10 @@ func TestTheCommitHoldsEachModuleToATagOnItsDirectRequires(t *testing.T) {
 	first := strings.Replace(dropped, "    cmds:\n", "    cmds:\n"+pseudoStep+"        timeout: 1m\n", 1)
 	if len(pseudoWiringProblems(first, checks)) == 0 {
 		t.Error("the hold ahead of go mod tidy's diff is not red")
+	}
+	noStore := strings.Replace(tidy, "      - cmd: cd store && go mod tidy -diff\n        timeout: 2m\n", "", 1)
+	if noStore == tidy || len(pseudoWiringProblems(noStore, checks)) == 0 {
+		t.Error("tidy without the store module's diff is not red")
 	}
 	noTidy := strings.Replace(checks, "      - task: tidy\n", "", 1)
 	if len(pseudoWiringProblems(tidy, noTidy)) == 0 {
