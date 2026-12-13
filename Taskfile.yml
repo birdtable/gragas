@@ -377,6 +377,8 @@ tasks:
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: os-code
         vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test: 1 s and 2 s warm, 12 s cold, on the Mac.
+      - task: gate-lists
 
   # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
   # members that read the tree, not the stage.
