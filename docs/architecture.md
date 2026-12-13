@@ -140,7 +140,7 @@ gragas/                       one Go module, one TypeScript workspace, one versi
       format/ lifecycle/ link/ proof/ release/ project/ audit/ contract/ plugins/
                               the bounded contexts, pure
     apply/                    the write path over the ports: input set, lock, intent, check, write, goal, close, recovery (A35)
-    port/                     nineteen ports, one subject each, and the Ports set main fills
+    port/                     twenty ports, one subject each, and the Ports set main fills
     port/testing/             the one in-memory fake that fills every port, imported by _test.go files only
     host/
       fs/ git/ tool/ sandbox/ jsonschema/ clock/ assets/ term/
