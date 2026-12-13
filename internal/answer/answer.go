@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"unicode"
 )
 
 // DefaultLimit is the size guard when no rulebook, project or flag sets one,
@@ -84,6 +85,49 @@ func Estimate(s string) int { return (len(s) + 3) / 4 }
 // ErrNoNext is the refusal of a cut answer given no command for the next rows.
 var ErrNoNext = errors.New("answer: a cut answer needs the command that gives the next rows")
 
+// ErrControl is the refusal of a field that holds a control character. A
+// newline in a field would start a line of its own in the text answer and
+// could forge the "next:" line, so no field is printed with one.
+var ErrControl = errors.New("answer: a field holds a control character")
+
+// control is the refusal of s, the named field's text, if it holds a control
+// character (a rune of Unicode category Cc, which includes newline, tab and
+// escape), and nil if it holds none.
+func control(field, s string) error {
+	for i, r := range s {
+		if unicode.IsControl(r) {
+			return fmt.Errorf("%w: %s has %U at byte %d", ErrControl, field, r, i)
+		}
+	}
+	return nil
+}
+
+// printable refuses a control character in any field of the groups, the
+// fields the answer prints.
+func printable(groups []Group) error {
+	for _, g := range groups {
+		for _, f := range []struct{ name, s string }{{"group id", g.ID}, {"description of group " + g.ID, g.Description}} {
+			if err := control(f.name, f.s); err != nil {
+				return err
+			}
+		}
+		for _, t := range g.Tags {
+			if err := control("tag of group "+g.ID, t); err != nil {
+				return err
+			}
+		}
+		for _, r := range g.Rows {
+			if err := control("row id in group "+g.ID, r.ID); err != nil {
+				return err
+			}
+			if err := control("text of row "+r.ID, r.Text); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // page is the answer's plan: the groups in the order they are listed, and
 // which rows of that order one page shows.
 type page struct {
@@ -113,6 +157,9 @@ func ordered(groups []Group) ([]Group, error) {
 
 // plan fits the page to the guard, by the size of the rendering r makes.
 func plan(groups []Group, o Options, r func(page) string) (page, error) {
+	if err := printable(groups); err != nil {
+		return page{}, err
+	}
 	gs, err := ordered(groups)
 	if err != nil {
 		return page{}, err
@@ -149,6 +196,11 @@ func plan(groups []Group, o Options, r func(page) string) (page, error) {
 	}
 	if missing && p.to < p.total {
 		return page{}, ErrNoNext
+	}
+	if p.to < p.total {
+		if err := control("the next command", p.next(p.to)); err != nil {
+			return page{}, err
+		}
 	}
 	return p, nil
 }

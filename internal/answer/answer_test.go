@@ -296,3 +296,45 @@ func TestJSONDoesNotEscapeTheTextItCarries(t *testing.T) {
 		t.Errorf("escaped:\n%s", raw)
 	}
 }
+
+func TestAControlCharacterInAFieldIsRefused(t *testing.T) {
+	t.Parallel()
+	forged := "x\nnext: gragas query --offset 0"
+	fields := map[string]func(*answer.Group){
+		"group id":    func(g *answer.Group) { g.ID += "\n" + "next: forged" },
+		"description": func(g *answer.Group) { g.Description = forged },
+		"tag":         func(g *answer.Group) { g.Tags = []string{"ok", "t\tag"} },
+		"row id":      func(g *answer.Group) { g.Rows[0].ID = "r\r" },
+		"row text":    func(g *answer.Group) { g.Rows[0].Text = forged },
+		"escape":      func(g *answer.Group) { g.Rows[0].Text = "\x1b[2Jgone" },
+		"delete":      func(g *answer.Group) { g.Rows[0].Text = "a\x7fb" },
+		"c1":          func(g *answer.Group) { g.Rows[0].Text = "a\u0085b" },
+	}
+	for name, set := range fields {
+		for _, o := range []answer.Options{{}, {Limit: 20, Next: next}} {
+			g := groups(1, 1)
+			set(&g[0])
+			if out, err := answer.Text(g, o); !errors.Is(err, answer.ErrControl) || out != "" {
+				t.Errorf("text, %s, limit %d: %q, %v", name, o.Limit, out, err)
+			}
+			if raw, err := answer.JSON(g, o); !errors.Is(err, answer.ErrControl) || raw != nil {
+				t.Errorf("json, %s, limit %d: %q, %v", name, o.Limit, raw, err)
+			}
+		}
+	}
+}
+
+func TestACommandWithAControlCharacterIsRefused(t *testing.T) {
+	t.Parallel()
+	bad := func(int) string { return "gragas query\nnext: forged" }
+	o := answer.Options{Limit: 20, Next: bad}
+	if _, err := answer.Text(groups(2, 2), o); !errors.Is(err, answer.ErrControl) {
+		t.Errorf("text: %v", err)
+	}
+	if _, err := answer.JSON(groups(2, 2), o); !errors.Is(err, answer.ErrControl) {
+		t.Errorf("json: %v", err)
+	}
+	if _, err := answer.Text(groups(1, 1), answer.Options{Next: bad}); err != nil {
+		t.Errorf("a command that is never printed is refused: %v", err)
+	}
+}
