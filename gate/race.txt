@@ -1,3 +1,4 @@
+internal/answer
 internal/apply
 internal/canon
 internal/cli/cmd/attention
@@ -68,7 +69,9 @@ internal/host/assets
 internal/host/clock
 internal/host/fs
 internal/host/git
+internal/host/gomod
 internal/host/jsonschema
+internal/host/npm
 internal/host/plugin
 internal/host/sandbox
 internal/host/term

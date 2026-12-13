@@ -1,0 +1,63 @@
+package porttest
+
+import (
+	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// dependenciesPort is the fake of port.Dependencies: the rows a test seeded
+// for a root.
+type dependenciesPort struct{ w *World }
+
+// depKey is a manifest of a root.
+type depKey struct {
+	root model.Root
+	path string
+}
+
+// SeedDependencies makes rows what Dependencies.Read answers for the manifest
+// at p of root, in that order. A manifest seeded with none has no rows.
+// Seeding it again replaces them.
+func (w *World) SeedDependencies(root model.Root, p string, rows []model.Dependency) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.dependencies == nil {
+		w.dependencies = map[depKey][]model.Dependency{}
+	}
+	w.dependencies[depKey{root, p}] = slices.Clone(rows)
+}
+
+// SeedDependenciesRefused makes Dependencies.Read of the manifest at p of root
+// answer err and no rows, as an adapter does for a manifest it cannot read.
+func (w *World) SeedDependenciesRefused(root model.Root, p string, err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.depErrs == nil {
+		w.depErrs = map[depKey]error{}
+	}
+	w.depErrs[depKey{root, p}] = err
+}
+
+// Read is the rows seeded, none for a manifest never seeded, and ErrOutside for a path that leaves the root, for the manifest at p of root, a copy the caller may change.
+func (d dependenciesPort) Read(root model.Root, p string) ([]model.Dependency, error) {
+	d.w.mu.Lock()
+	defer d.w.mu.Unlock()
+	if _, err := d.w.rootOf("Dependencies.Read", root); err != nil {
+		return nil, err
+	}
+	if err := inside(p); err != nil {
+		return nil, err
+	}
+	if err := d.w.depErrs[depKey{root, p}]; err != nil {
+		return nil, err
+	}
+	rows, ok := d.w.dependencies[depKey{root, p}]
+	if !ok {
+		return nil, nil // a manifest never seeded is not there, as a file never seeded is
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return slices.Clone(rows), nil
+}

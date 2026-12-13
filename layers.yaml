@@ -1,7 +1,7 @@
 # gragas's layer table: the one place its Go packages, their layers and the
 # imports between them are written (arch.layers.1, .8, .9). `gragas-dev layers`
 # (task gen) renders from it docs/layers.md, the ESLint boundary golden and the
-# .golangci.yml (whole, from presets/golangci-lint/.golangci.yml and
+# .golangci.yml (whole, from presets/golangci-lint/golangci.yml and
 # lint/project.yml), and `task generated-files` fails
 # when any of them differs from this file. internal/layers_test.go holds the
 # tree to it with go list: every package in one row, every import on an edge a
@@ -19,7 +19,7 @@ module: github.com/birdtable/gragas
 renders:
   doc: docs/layers.md
   lint: .golangci.yml
-  lint-base: presets/golangci-lint/.golangci.yml
+  lint-base: presets/golangci-lint/golangci.yml
   lint-project: lint/project.yml
   eslint: docs/explorer-boundaries.json
 
@@ -591,6 +591,8 @@ layers:
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
       - internal/host/clock
+      - internal/host/gomod
+      - internal/host/npm
       - internal/host/plugin
       - internal/host/trust
     may:
@@ -625,6 +627,30 @@ layers:
       - internal/port
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
+
+  - layer: host-gomod
+    kind: host
+    packages:
+      - internal/host/gomod
+    holds: "the adapter of port.Dependencies for the Go ecosystem: the requires of a root's go.mod, indirect ones included, as go reads them, by modfile.Parse and no parser of its own, read through port.Tree to a cap of 8 MiB"
+    template: "a host package that reads one thing of the system"
+    product: "gragas's: the rows of a go.mod as the Dependencies port gives them; the parse is golang.org/x/mod's, and no platform home is named in this table"
+    may:
+      - internal/model
+      - internal/port
+    why: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/gomod"
+
+  - layer: host-npm
+    kind: host
+    packages:
+      - internal/host/npm
+    holds: "the adapter of port.Dependencies for the npm ecosystem: the dependencies and devDependencies of a root's package.json by encoding/json and no parser of its own, read through port.Tree to a cap of 8 MiB"
+    template: "a host package that reads one thing of the system"
+    product: "gragas's: the rows of a package.json as the Dependencies port gives them; the parse is the standard library's, and no platform home is named in this table"
+    may:
+      - internal/model
+      - internal/port
+    why: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/npm"
 
   - layer: host-plugin
     kind: host
@@ -844,6 +870,23 @@ layers:
       - hash
       - io
     why: "arch.layers.7, arch.shared.8: a leaf imports nothing of gragas's; it alone sums with crypto/sha256, so every package that sums imports it and nothing else does; shared package of the row: internal/digest"
+
+  - layer: answer
+    kind: pure
+    packages:
+      - internal/answer
+    holds: "answer: the size guard of an answer; groups of rows in (one group per scope that held), text or one JSON document out, cut to a token limit with every group's description and count kept, file-level groups first, and the next command given by the caller"
+    template: "a leaf package"
+    product: "gragas's until platform rules otherwise: the answer the query command and the hooks print; no platform home is named in this table"
+    may: []
+    std:
+      - bytes
+      - encoding/json
+      - errors
+      - fmt
+      - slices
+      - strings
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file and runs nothing, so what it prints is a function of the groups and the options handed in; shared package of the row: internal/answer"
 
   - layer: canon
     kind: pure
@@ -1306,7 +1349,7 @@ external:
     owner: cmd/gragas-dev
     pure: true
     also:
-      - {owner: internal/core/plugins, files: [locate.go], why: "a plugin's go-tool locate (plugin contract 2) reads the version of one module from the require line of the project's modfile as go reads it, by modfile.Parse (ParseLax drops the replace lines), and refuses a replace of it; it parses bytes the core was handed and reaches nothing"}
+      - {owner: internal/host/gomod, files: [gomod.go], why: "the project's dependency rows (name, version, ecosystem) are the requires of its go.mod as go reads them, by modfile.Parse, not a hand-written parse; it parses the bytes port.Tree answered"}
     # The commit tier's read of go.mod and tools/go.mod (supply.health.2):
     # each require, its // indirect mark and each replace as go itself
     # reads them, not a hand-written parse of the file.
@@ -1314,7 +1357,7 @@ external:
     owner: cmd/gragas-dev
     pure: true
     also:
-      - {owner: internal/core/plugins, files: [locate.go], why: "a go-tool locate holds the module and version of a go.sum line to module.Check, as go names them, not a hand-written pattern"}
+      - {owner: internal/host/gomod, files: [gomod.go], why: "each require of a go.mod is held to module.Check, as go names a module and its version, not a hand-written pattern; the go-tool locate reads its module and version from the rows, so the core imports no x/mod"}
     # module.IsPseudoVersion: a pseudo-version in each of its three forms,
     # as go names it, not a hand-written pattern of the version.
   - path: golang.org/x/text
@@ -1454,6 +1497,9 @@ ports:
     - port: FileJournal
       subject: "the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten"
       adapter: internal/host/fs
+    - port: Dependencies
+      subject: "the dependencies a root's manifests name, as rows of name, version and ecosystem, one adapter for each ecosystem"
+      adapter: internal/host/gomod
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas
