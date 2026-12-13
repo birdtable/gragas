@@ -1,0 +1,196 @@
+package plugins_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// extending is the good manifest of a plugin whose tool extends: an import
+// of the build, an install line, an npm locate and a waive comment.
+func extending() plugin.Manifest {
+	m := good()
+	m.Extends = true
+	m.Wiring = &plugin.Wiring{
+		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/recommended"},
+		Install: []string{"npm", "install", "--save-dev", "{source}@{version}"},
+	}
+	m.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+	m.Waive = &plugin.Waive{Comment: "// lintel-disable-next-line {entry} -- gragas waiver {waiver}"}
+	return m
+}
+
+// placing is the good manifest of a plugin whose tool cannot extend: files
+// to place and the setting that points the tool at one, and a go-tool locate.
+func placing() plugin.Manifest {
+	m := good()
+	m.Place = []string{"lintel.yaml", "lintel-extra.yaml"}
+	m.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "lintel.yaml", Argv: []string{"--config={file}"}}}
+	m.Locate = &plugin.Locate{GoTool: &plugin.LocateGoTool{Modfile: "tools/go.mod", Module: "example.com/lintel/v2"}}
+	return m
+}
+
+// TestJudgeHasNothingAgainstAContract2Manifest: both kinds of plugin, the
+// one that extends and the one that places, pass, and the schema takes both.
+func TestJudgeHasNothingAgainstAContract2Manifest(t *testing.T) {
+	t.Parallel()
+	at := placing()
+	at.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel-extra.yaml", At: "/settings/config", Form: plugin.WiringFormList}}
+	for name, m := range map[string]plugin.Manifest{"extending": extending(), "placing": placing(), "placing by a key": at} {
+		if err := plugins.Judge(m); err != nil {
+			t.Errorf("%s: Judge = %v, want nothing against it", name, err)
+		}
+		var back plugin.Manifest
+		if err := back.FromCanon(m.ToCanon()); err != nil {
+			t.Errorf("%s: the generated types refuse it: %v", name, err)
+		}
+	}
+}
+
+// TestJudgeRefusesWiringTheSchemaCannotHold: each row is the good manifest
+// with one thing of contract 2's wrong, refused at its pointer, saying why.
+func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		edit func(*plugin.Manifest)
+		from func() plugin.Manifest
+		path string
+		said string
+	}{
+		{"an empty place", func(m *plugin.Manifest) { m.Place = []string{} }, placing, "/place", "holds 0 names"},
+		{"a place past 16 names", func(m *plugin.Manifest) {
+			m.Place = nil
+			for i := range 17 {
+				m.Place = append(m.Place, "f"+strings.Repeat("x", i))
+			}
+			m.Setting.Argv.File = "f"
+		}, placing, "/place", "holds 17 names"},
+		{"a name that climbs", func(m *plugin.Manifest) { m.Place[1] = ".." }, placing, "/place/1", "is not one name"},
+		{"a name with a separator", func(m *plugin.Manifest) { m.Place[1] = "a/b" }, placing, "/place/1", "is not one name"},
+		{"a name with a backslash", func(m *plugin.Manifest) { m.Place[1] = "a" + `\` + "b" }, placing, "/place/1", "is not one name"},
+		{"an absolute name", func(m *plugin.Manifest) { m.Place[1] = "/lintel" }, placing, "/place/1", "is not one name"},
+		{"a name ending in a dot", func(m *plugin.Manifest) { m.Place[1] = "lintel." }, placing, "/place/1", "not ending in a dot"},
+		{"a name past 128 bytes", func(m *plugin.Manifest) { m.Place[1] = strings.Repeat("a", 129) }, placing, "/place/1", "at most 128 bytes"},
+		{"a name a folding disk holds as an earlier one", func(m *plugin.Manifest) { m.Place[1] = "LINTEL.yaml" }, placing, "/place/1", "is place 0's name"},
+		{"no setting where the tool cannot extend", func(m *plugin.Manifest) { m.Setting = nil }, placing, "/setting", "a setting must point"},
+		{"a setting with no place", func(m *plugin.Manifest) {
+			m.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel.yaml", At: "/config", Form: plugin.WiringFormString}}
+		}, extending, "/setting", "place is not held"},
+		{"a setting of both forms", func(m *plugin.Manifest) {
+			m.Setting.At = &plugin.SettingAt{File: "lintel.yaml", At: "/config", Form: plugin.WiringFormString}
+		}, placing, "/setting", "exactly one of its two forms"},
+		{"a setting of no form", func(m *plugin.Manifest) { m.Setting = &plugin.Setting{} }, placing, "/setting", "exactly one of its two forms"},
+		{"a setting of a file not placed", func(m *plugin.Manifest) { m.Setting.Argv.File = "other.yaml" }, placing, "/setting/file", "is not one of place"},
+		{"argv with no words", func(m *plugin.Manifest) { m.Setting.Argv.Argv = nil }, placing, "/setting/argv", "holds 0 words"},
+		{"argv past 16 words", func(m *plugin.Manifest) {
+			m.Setting.Argv.Argv = append(m.Setting.Argv.Argv, make([]string, 16)...)
+		}, placing, "/setting/argv", "holds 17 words"},
+		{"argv that names no file", func(m *plugin.Manifest) { m.Setting.Argv.Argv = []string{"--strict"} }, placing, "/setting/argv", "no word names {file}"},
+		{"argv with another placeholder", func(m *plugin.Manifest) { m.Setting.Argv.Argv = []string{"--config={file}", "{source}"} }, placing, "/setting/argv/1", "opens no placeholder of {file}"},
+		{"an import with no target", func(m *plugin.Manifest) { m.Wiring.Import.Target = "" }, extending, "/wiring/import/target", "names its target"},
+		{"a target with another placeholder", func(m *plugin.Manifest) { m.Wiring.Import.Target = "{version}" }, extending, "/wiring/import/target", "opens no placeholder of {build}"},
+		{"a target with a stray brace", func(m *plugin.Manifest) { m.Wiring.Import.Target = "{build}}" }, extending, "/wiring/import/target", "closes no placeholder"},
+		{"an install word with another placeholder", func(m *plugin.Manifest) { m.Wiring.Install[3] = "{build}" }, extending, "/wiring/install/3", "opens no placeholder of {source}, {version}"},
+		{"an install word with an open brace", func(m *plugin.Manifest) { m.Wiring.Install[3] = "{source" }, extending, "/wiring/install/3", "opens no placeholder"},
+		{"a locate of no form", func(m *plugin.Manifest) { m.Locate = &plugin.Locate{} }, extending, "/locate", "exactly one of its two forms"},
+		{"a locate of both forms", func(m *plugin.Manifest) {
+			m.Locate.GoTool = &plugin.LocateGoTool{Modfile: "go.mod", Module: "example.com/x"}
+		}, extending, "/locate", "exactly one of its two forms"},
+		{"an npm locate with no resolve_from", func(m *plugin.Manifest) {
+			m.ResolveFrom = nil
+			m.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lintel", Versions: ">=9.0.0 <10.0.0", VersionArgv: []string{"--version"}}}}
+		}, extending, "/locate", "resolve_from is not held"},
+		{"an npm manifest through .git", func(m *plugin.Manifest) { m.Locate.Npm.Manifest = ".GIT/package.json" }, extending, "/locate/manifest", ".git"},
+		{"a modfile through .git", func(m *plugin.Manifest) { m.Locate.GoTool.Modfile = "tools/.git/go.mod" }, placing, "/locate/modfile", ".git"},
+		{"an empty waive comment", func(m *plugin.Manifest) { m.Waive.Comment = "" }, extending, "/waive/comment", "holds 0 bytes"},
+		{"a waive comment past 256 bytes", func(m *plugin.Manifest) { m.Waive.Comment = "{waiver}" + strings.Repeat("x", 249) }, extending, "/waive/comment", "holds 257 bytes"},
+		{"a waive comment with a control", func(m *plugin.Manifest) { m.Waive.Comment = "# {waiver}\u001b[2J" }, extending, "/waive/comment", "does not show as written"},
+		{"a waive comment with a line break", func(m *plugin.Manifest) { m.Waive.Comment = "# {waiver}\nrm" }, extending, "/waive/comment", "does not show as written"},
+		{"a waive comment citing no waiver", func(m *plugin.Manifest) { m.Waive.Comment = "// off {entry}" }, extending, "/waive/comment", "cites no {waiver}"},
+		{"a waive comment with another placeholder", func(m *plugin.Manifest) { m.Waive.Comment = "{waiver} {file}" }, extending, "/waive/comment", "opens no placeholder of {entry}, {waiver}"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			m := c.from()
+			c.edit(&m)
+			r := refusal(t, m)
+			if r.Path != c.path || !strings.Contains(r.Why, c.said) {
+				t.Errorf("refused at %s: %s; want %s saying %q", r.Path, r.Why, c.path, c.said)
+			}
+		})
+	}
+}
+
+// TestJudgeHoldsWiringAtItsBounds: each cap of contract 2's wiring is held
+// at its boundary: one under and the cap itself pass, one over is refused at
+// its pointer, saying so.
+//
+// boundary: maxPlace (15 and 16 names pass, 17 are refused)
+// boundary: maxPlaceName (127 and 128 bytes pass, 129 are refused)
+// boundary: maxSettingArgv (15 and 16 words pass, 17 are refused)
+// boundary: maxWaiveText (255 and 256 bytes pass, 257 are refused)
+func TestJudgeHoldsWiringAtItsBounds(t *testing.T) {
+	t.Parallel()
+	place := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) {
+			m.Place = nil
+			for i := range n {
+				m.Place = append(m.Place, "f"+strings.Repeat("x", i))
+			}
+			m.Setting.Argv.File = "f"
+		}
+	}
+	name := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) { m.Place[1] = strings.Repeat("a", n) }
+	}
+	argv := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) {
+			m.Setting.Argv.Argv = []string{"--config={file}"}
+			for range n - 1 {
+				m.Setting.Argv.Argv = append(m.Setting.Argv.Argv, "-v")
+			}
+		}
+	}
+	waive := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) { m.Waive.Comment = "{waiver}" + strings.Repeat("x", n-len("{waiver}")) }
+	}
+	for _, c := range []struct {
+		name string
+		edit func(*plugin.Manifest)
+		from func() plugin.Manifest
+		path string
+		said string
+	}{
+		{"15 places", place(15), placing, "", ""},
+		{"16 places", place(16), placing, "", ""},
+		{"17 places", place(17), placing, "/place", "holds 17 names"},
+		{"a 127-byte name", name(127), placing, "", ""},
+		{"a 128-byte name", name(128), placing, "", ""},
+		{"a 129-byte name", name(129), placing, "/place/1", "at most 128 bytes"},
+		{"15 words of argv", argv(15), placing, "", ""},
+		{"16 words of argv", argv(16), placing, "", ""},
+		{"17 words of argv", argv(17), placing, "/setting/argv", "holds 17 words"},
+		{"a 255-byte comment", waive(255), extending, "", ""},
+		{"a 256-byte comment", waive(256), extending, "", ""},
+		{"a 257-byte comment", waive(257), extending, "/waive/comment", "holds 257 bytes"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			m := c.from()
+			c.edit(&m)
+			if c.path == "" {
+				if err := plugins.Judge(m); err != nil {
+					t.Errorf("Judge = %v, want nothing against it", err)
+				}
+				return
+			}
+			r := refusal(t, m)
+			if r.Path != c.path || !strings.Contains(r.Why, c.said) {
+				t.Errorf("refused at %s: %s; want %s saying %q", r.Path, r.Why, c.path, c.said)
+			}
+		})
+	}
+}

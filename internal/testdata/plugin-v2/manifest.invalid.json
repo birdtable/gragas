@@ -1,7 +1,7 @@
 [
   {"name":"an unknown key","patch":[{"op":"add","path":"/0/surprise","value":1}],"problem":"Additional properties are not allowed ('surprise' was unexpected)"},
   {"name":"no wasm","patch":[{"op":"remove","path":"/0/wasm"}],"problem":"'wasm' is a required property"},
-  {"name":"another contract","patch":[{"op":"replace","path":"/0/contract","value":2}],"problem":"value must be 1"},
+  {"name":"another contract","patch":[{"op":"replace","path":"/0/contract","value":1}],"problem":"value must be 2"},
   {"name":"an op that is not one of the five","patch":[{"op":"replace","path":"/0/provides/0","value":"describe"}],"problem":"is not one of"},
   {"name":"no op","patch":[{"op":"replace","path":"/1/provides","value":[]}],"problem":"should be non-empty"},
   {"name":"an op twice","patch":[{"op":"replace","path":"/1/provides","value":["entries","entries"]}],"problem":"are equal"},
@@ -105,5 +105,22 @@
   {"name":"seventeen baseline steps","patch":[{"op":"replace","path":"/1/baseline/each","value":["*","*","*","*","*","*","*","*","*","*","*","*","*","*","*","*","*"]}],"problem":"maxItems"},
   {"name":"a baseline count of *","patch":[{"op":"replace","path":"/1/baseline/count/0","value":"*"}],"problem":"does not match"},
   {"name":"a baseline count with no key","patch":[{"op":"replace","path":"/1/baseline/count","value":[]}],"problem":"should be non-empty"},
-  {"name":"a baseline with a field it does not name","patch":[{"op":"add","path":"/1/baseline/run","value":"x"}],"problem":"Additional properties are not allowed ('run' was unexpected)"}
+  {"name":"a baseline with a field it does not name","patch":[{"op":"add","path":"/1/baseline/run","value":"x"}],"problem":"Additional properties are not allowed ('run' was unexpected)"},
+  {"name":"an import with no target","patch":[{"op":"remove","path":"/0/wiring/import/target"}],"problem":"'target' is a required property"},
+  {"name":"a target with a placeholder of another field","patch":[{"op":"replace","path":"/0/wiring/import/target","value":"{version}"}],"problem":"does not match"},
+  {"name":"an install word with a placeholder of another field","patch":[{"op":"replace","path":"/0/wiring/install/3","value":"{build}"}],"problem":"does not match"},
+  {"name":"a place name that climbs","patch":[{"op":"replace","path":"/1/place/1","value":".."}],"problem":"does not match"},
+  {"name":"a place name with a separator","patch":[{"op":"replace","path":"/1/place/1","value":"a/b"}],"problem":"does not match"},
+  {"name":"a place name with a backslash","patch":[{"op":"replace","path":"/1/place/1","value":"a\\b"}],"problem":"does not match"},
+  {"name":"a place name that is absolute","patch":[{"op":"replace","path":"/1/place/1","value":"/etc/passwd"}],"problem":"does not match"},
+  {"name":"a place name ending in a dot","patch":[{"op":"replace","path":"/1/place/1","value":"lint-b."}],"problem":"does not match"},
+  {"name":"an empty place","patch":[{"op":"replace","path":"/1/place","value":[]}],"problem":"should be non-empty"},
+  {"name":"a place name twice","patch":[{"op":"replace","path":"/1/place/1","value":"lint-b.toml"}],"problem":"are equal"},
+  {"name":"a setting of both forms","patch":[{"op":"add","path":"/1/setting/at","value":"/x"}],"problem":"Additional properties are not allowed ('at' was unexpected)"},
+  {"name":"a setting argv word with another placeholder","patch":[{"op":"replace","path":"/1/setting/argv/1","value":"{source}"}],"problem":"'{source}' does not match"},
+  {"name":"a locate with the keys of both forms","patch":[{"op":"add","path":"/0/locate/module","value":"example.com/x"}],"problem":"Additional properties are not allowed ('module' was unexpected)"},
+  {"name":"an npm locate manifest that climbs","patch":[{"op":"replace","path":"/0/locate/manifest","value":"../package.json"}],"problem":"'../package.json' does not match"},
+  {"name":"a go-tool module that climbs","patch":[{"op":"replace","path":"/1/locate/module","value":"../x"}],"problem":"'../x' does not match"},
+  {"name":"a waive comment citing no waiver","patch":[{"op":"replace","path":"/0/waive/comment","value":"// off {entry}"}],"problem":"does not match"},
+  {"name":"a waive comment with a line break","patch":[{"op":"replace","path":"/0/waive/comment","value":"# {waiver}\nrm"}],"problem":"does not match"}
 ]

@@ -4,9 +4,9 @@ plugins:
     name: lint-a
     version: 1.0.0
     source: local
-    digest: "sha256:99f8602a3203331eb3a1a14d2ba1b7a18f17b1ed3b00698edf78b3ee9fddb0fa"
+    digest: "sha256:63f05bb329ae6174f9339ef8b0ba3c42d9d5cdd6127eae85c22106be3a50fe6f"
   -
     name: lint-b
     version: 2.0.0
     source: "file:vendor/lint-b/2.0.0"
-    digest: "sha256:b0709481d2170f297d18ea3c8e5fecad5837c760839210b5c747c4099bcc7e54"
+    digest: "sha256:7983f0cbdcfa0fa8aeb2cb35c88eb8773cb94deb7208655d2b06708e37f125c0"

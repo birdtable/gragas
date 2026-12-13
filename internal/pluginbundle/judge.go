@@ -25,7 +25,7 @@ import (
 )
 
 // contract is the one contract number the manifest's type reads.
-const contract = 1
+const contract = 2
 
 // The two files of a bundle, by their path below its folder.
 const (
@@ -144,7 +144,7 @@ func Judge(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, error) {
 		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s %w", port.ErrManifest, ManifestFile, who, err)
 	}
 	if n, ok := o["contract"].(canon.Int); ok && n != contract {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s is of contract %d, and the engine's is %d", port.ErrContract, ManifestFile, who, n, contract)
+		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s is of contract %d, and this gragas reads contract %d", port.ErrContract, ManifestFile, who, n, contract)
 	}
 	var m plugin.Manifest
 	if err := m.FromCanon(o); err != nil {

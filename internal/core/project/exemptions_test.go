@@ -61,6 +61,25 @@ func TestACleanFileHolds(t *testing.T) {
 	}
 }
 
+// TestEachRowIsListedAsItStandsWithItsExpiry: Listed carries each row's id,
+// rule, path, exit and expiry in the file's order, and says a row past its
+// expiry, or with one that is not a date, is expired, so a member a row holds
+// can judge its own row.
+func TestEachRowIsListedAsItStandsWithItsExpiry(t *testing.T) {
+	t.Parallel()
+	data := row + `  - {id: old, rule: cli.exit.1, path: "big.go", reason: "r", exit: "big.go", owner: gate, expires: "2026-01-01"}
+  - {id: odd, rule: cli.exit.1, path: "big.go", reason: "r", exit: "big.go", owner: gate, expires: "soon"}
+`
+	want := []project.Listed{
+		{ID: "exit", Rule: "cli.exit.1", Path: ".", Exit: "x/rulebook#34", Expires: "2027-03-31"},
+		{ID: "old", Rule: "cli.exit.1", Path: "big.go", Exit: "big.go", Expires: "2026-01-01", Expired: true},
+		{ID: "odd", Rule: "cli.exit.1", Path: "big.go", Exit: "big.go", Expires: "soon", Expired: true},
+	}
+	if got := check(data).Listed; !slices.Equal(got, want) {
+		t.Errorf("Listed = %+v; want %+v", got, want)
+	}
+}
+
 // TestAnExemptionExpiresAndNeedsALiveRuleAndAnArtifact: an expired row fails,
 // so does one for a rule that is not active, one whose exit names no
 // artifact, and one whose exit file is not there (gates.exemptions.2, .4).

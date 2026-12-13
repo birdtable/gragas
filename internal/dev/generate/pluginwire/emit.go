@@ -108,7 +108,7 @@ func (e *emitter) enum(b *bytes.Buffer, t *typ) {
 func (e *emitter) structure(b *bytes.Buffer, t *typ) {
 	doc := sentence(t.doc)
 	if doc == "" {
-		doc = "is a message or part of one of plugin contract 1."
+		doc = "is a message or part of one of plugin contract 2."
 	} else {
 		doc = "is " + doc
 	}

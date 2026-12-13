@@ -21,6 +21,9 @@ type Waived struct {
 	// Already says an active waiver of the same rule and path is there, so
 	// there is nothing to write (cli.commands.2).
 	Already bool
+	// Bindings are the tool entries of the release that hold the rule
+	// waived, so the plan can print each tool's own suppression.
+	Bindings []model.Binding
 }
 
 // Unchanged says the request changes nothing the file holds.
@@ -76,7 +79,7 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 			continue
 		}
 		if r, ok := ruleNamed(rules, x.Rule); x.Rule == req.Rule || ok && r.ID == rule.ID {
-			return Waived{Next: w, Waiver: x, Already: true}, nil
+			return Waived{Next: w, Waiver: x, Already: true, Bindings: rule.Bindings}, nil
 		}
 	}
 	id, err := nextWaiverID(w)
@@ -88,7 +91,7 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 		Expiry: req.Expiry, Ticket: req.Ticket, Created: model.Stamp{By: who, On: today}, State: model.WaiverActive,
 	}
 	next := model.Waivers{Format: WaiversFormat, Waivers: append(slices.Clone(w.Waivers), add)}
-	return Waived{Next: next, Waiver: add}, nil
+	return Waived{Next: next, Waiver: add, Bindings: rule.Bindings}, nil
 }
 
 // WaiveFields holds each field of req to what the waivers file holds, in the

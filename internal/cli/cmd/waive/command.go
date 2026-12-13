@@ -49,7 +49,10 @@ the file, so an id is never given twice.
 
 A waiver is recorded for any rule, a must rule too: it is the
 team's record of the exception. gragas never writes the tool's own
-suppression; write it citing the waiver's id. An active waiver of
+suppression: the plan prints it, for each tool entry the rule binds,
+as the tool's plugin words it and citing the waiver's id, for you to
+write. A tool whose plugin gives no comment is a line that says to
+write it by hand. An active waiver of
 the same rule and path ends done, with nothing to do. An expiry
 before today is refused, and so is a waivers file not in gragas's
 own form, since a waive writes the file whole.

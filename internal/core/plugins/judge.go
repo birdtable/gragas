@@ -78,7 +78,11 @@ func (e *ManifestError) Error() string {
 //   - a counted.exclusions path, or a counted.loosening at, given a second
 //     time: the schema's uniqueItems compares whole entries, so
 //     it cannot hold one path to one entry, and a path given twice would count
-//     its rows twice.
+//     its rows twice;
+//   - what contract 2 adds, held together (judgeWiring): place, setting,
+//     the import's target, the install's words, locate and waive.comment;
+//   - a path that passes through a .git folder in locate's manifest or
+//     modfile, as in each path above.
 //
 // The folder names are compared by model.SameName, so .GIT and ".git." are
 // .git on every system. A grant that holds none of the three forms, or more
@@ -122,6 +126,9 @@ func Judge(m plugin.Manifest) error {
 		if err := judgeReadback(m.Preset.Readback); err != nil {
 			return err
 		}
+	}
+	if err := judgeWiring(m); err != nil {
+		return err
 	}
 	return judgePaths(m)
 }
@@ -229,23 +236,38 @@ func judgeCounted(c *plugin.Counted) error {
 // judgePaths refuses a .git folder in the paths the manifest holds outside
 // its grants.
 func judgePaths(m plugin.Manifest) error {
-	if m.Preset != nil {
-		if step, ok := passes(m.Preset.Path, gitFolder); ok {
-			return &ManifestError{Path: "/preset/path", Why: gitWhy(m.Preset.Path, step)}
+	for _, p := range manifestPaths(m) {
+		if step, ok := passes(p.path, gitFolder); ok {
+			return &ManifestError{Path: p.at, Why: gitWhy(p.path, step)}
 		}
-		for i, in := range m.Preset.Inputs {
-			if step, ok := passes(in, gitFolder); ok {
-				return &ManifestError{Path: fmt.Sprintf("/preset/inputs/%d", i), Why: gitWhy(in, step)}
-			}
-		}
-	}
-	if m.ResolveFrom == nil {
-		return nil
-	}
-	if step, ok := passes(*m.ResolveFrom, gitFolder); ok {
-		return &ManifestError{Path: "/resolve_from", Why: gitWhy(*m.ResolveFrom, step)}
 	}
 	return nil
+}
+
+// atPath is one path a manifest names, and the JSON pointer it is at.
+type atPath struct{ at, path string }
+
+// manifestPaths are the paths of m a step or a read is pointed at, in the
+// order a refusal names the first: the preset and its inputs, resolve_from,
+// and the file a locator reads.
+func manifestPaths(m plugin.Manifest) []atPath {
+	var out []atPath
+	if m.Preset != nil {
+		out = append(out, atPath{"/preset/path", m.Preset.Path})
+		for i, in := range m.Preset.Inputs {
+			out = append(out, atPath{fmt.Sprintf("/preset/inputs/%d", i), in})
+		}
+	}
+	if m.ResolveFrom != nil {
+		out = append(out, atPath{"/resolve_from", *m.ResolveFrom})
+	}
+	if l := m.Locate; l != nil && l.Npm != nil {
+		out = append(out, atPath{"/locate/manifest", l.Npm.Manifest})
+	}
+	if l := m.Locate; l != nil && l.GoTool != nil {
+		out = append(out, atPath{"/locate/modfile", l.GoTool.Modfile})
+	}
+	return out
 }
 
 // grant is one grant of whichever form, with what Judge reads of it.

@@ -25,7 +25,7 @@ const (
 // upBundle is the standin bundle of version as a folder holds it.
 func upBundle(version, grants string) map[string]string {
 	mod := "\x00asm\x01\x00\x00\x00standin"
-	man := "contract: 1\nneeds: []\nname: standin\nversion: " + version + "\ntool: standin\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries]\nextends: false\nwarning: false\nprograms:\n" + grants + "wasm: " + string(digest.Prefixed([]byte(mod))) + "\n"
+	man := "contract: 2\nneeds: []\nname: standin\nversion: " + version + "\ntool: standin\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries]\nextends: false\nwarning: false\nprograms:\n" + grants + "wasm: " + string(digest.Prefixed([]byte(mod))) + "\n"
 	return map[string]string{"plugin.wasm": mod, "plugin.yaml": man}
 }
 
@@ -373,7 +373,7 @@ func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC))
 	moved := "  - id: standin\n    path: bin/other\n    version_argv: [--version]\n    versions: \">=1.1.0 <2.0.0\"\n"
-	newer := upBundleWith("1.1.0", moved, "resolve_from: lib\nwiring:\n  import:\n    at: /extends\n    form: list\n  install: [go, install, standin]\n")
+	newer := upBundleWith("1.1.0", moved, "resolve_from: lib\nwiring:\n  import:\n    at: /extends\n    form: list\n    target: standin\n  install: [go, install, standin]\n")
 	files := map[string]string{}
 	for p, data := range upBundle("1.0.0", grantsOld) {
 		files["standin/1.0.0/"+p] = data
