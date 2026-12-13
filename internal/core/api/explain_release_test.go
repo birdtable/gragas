@@ -7,7 +7,6 @@ import (
 	"path"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -20,19 +19,6 @@ import (
 	mc "github.com/birdtable/gragas/internal/model/contract"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
-
-// marshalList writes l in the format release.ParseList reads, for the tests
-// that seed a tagged release to read. No release writes one.
-func marshalList(l release.List) []byte {
-	var b strings.Builder
-	b.WriteString("gragas-digests " + strconv.Itoa(release.ListVersion) + "\n")
-	b.WriteString("format " + strconv.Itoa(l.Format) + "\n")
-	b.WriteString("contract " + l.Contract + "\n")
-	for _, e := range l.Files {
-		b.WriteString(e.Digest + "  " + e.Path + "\n")
-	}
-	return []byte(b.String())
-}
 
 // TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads: the book a
 // release's bundle gives holds, for what explain and tools read (the explain
