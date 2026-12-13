@@ -18,7 +18,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -117,7 +116,7 @@ func planRefusal(err error, pin pinned, again string) error {
 	if again != "" {
 		hint += ", then run " + again
 	}
-	return &lifecycle.Refusal{Msg: err.Error(), Hint: hint}
+	return &release.Refusal{Msg: err.Error(), Hint: hint}
 }
 
 // NextOf is the line a *ParentError in err names to type, or or when it
