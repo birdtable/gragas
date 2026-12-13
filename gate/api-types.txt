@@ -34,11 +34,6 @@ FindingsError
 FoundTools
 Help
 HelpCommand
-HistoryAsk
-HistoryFinding
-HistoryListing
-HistoryRow
-HistorySkipped
 Init
 JournalListing
 JournalRun

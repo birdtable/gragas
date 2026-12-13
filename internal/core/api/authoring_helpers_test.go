@@ -15,38 +15,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 )
 
 func allSchemas() []string {
 	return []string{"v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/common.schema.json"}
-}
-
-func applied(t *testing.T, c *coreapi.Change, ref *model.Refusal, err error) coreapi.Outcome {
-	t.Helper()
-	if err != nil || ref != nil {
-		t.Fatalf("ref = %v, err = %v", ref, err)
-	}
-	return c.Apply(context.Background(), "")
-}
-
-// bundleMissingDecision is the rules a bundle reader decides are missing
-// decision, from the bundle alone: with the governance's decision_required, each
-// rule that is not retired and whose reasoning_decision is absent.
-func bundleMissingDecision(doc mc.BundleDocument) []string {
-	out := []string{}
-	if !doc.Identity.Governance.DecisionRequired {
-		return out
-	}
-	for _, r := range doc.Rules {
-		if r.Status != mc.StatusRetired && (r.ReasoningDecision == nil || *r.ReasoningDecision == "") {
-			out = append(out, string(r.ID))
-		}
-	}
-	slices.Sort(out)
-	return out
 }
 
 const (
@@ -211,19 +185,6 @@ func presetWorldNoPlugin(t *testing.T, rules string, more map[string]string) (*p
 
 const promoteSources = "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n"
 
-func promoteWorld(t *testing.T) (*porttest.World, model.Root) {
-	t.Helper()
-	w := porttest.NewWorld(t)
-	w.SeedSchemas(allSchemas()...)
-	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	root := w.Seed("repo", map[string]string{
-		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure,
-		"book/language/go/rules/errors.yaml": promoteRules, "book/sources.yaml": promoteSources,
-	})
-	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
-	return w, root
-}
-
 func read(t *testing.T, w *porttest.World, root model.Root, p string) string {
 	t.Helper()
 	b, err := w.Ports().Tree.Read(root, p)
@@ -330,36 +291,3 @@ func cachedParentIn(ctx context.Context, t *testing.T, w *porttest.World) bool {
 const (
 	fixtureBundle = "../../host/assets/contract/fixture/bundle.json"
 )
-
-const promoteRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-    pairs:
-      - number: 1
-        target: source
-  - id: go.errors.2
-    statement: Log an error once.
-    strength: may
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-  - id: go.errors.3
-    statement: Return an error.
-    strength: must
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-`

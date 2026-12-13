@@ -1,9 +1,3 @@
-// Package lifecycle is the context that decides how a rule's life changes. It
-// holds what history.jsonl means: the reader of the chain, which orders the
-// entries, checks each one's link to the entry before it and says what it
-// could not read. It takes lines as arguments and imports no other context
-// (arch.ports.8); coreapi reads the bytes through the Tree or History port and
-// hands them here.
 package release
 
 import (

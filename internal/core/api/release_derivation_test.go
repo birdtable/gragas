@@ -113,18 +113,6 @@ func TestTheWriterJudgesCheckerCodeItself(t *testing.T) {
 	}
 }
 
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // TestTheBundleWrittenFromTheBaseFixtureIsTheGolden: the base fixture, written
 // as a first release, is the committed golden byte for byte, and the golden
 // reads back under the contract's schema. The golden is the engine's own

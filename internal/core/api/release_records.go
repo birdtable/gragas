@@ -66,7 +66,7 @@ func ReleaseRecords(ctx context.Context, p port.Ports, ask model.ChangeAsk, plan
 			return []model.Target{t}, nil
 		},
 		Record: func(y model.Yes) (model.Target, error) {
-			r := release.ReleaseRecord(plan.Version)
+			r := release.Written(plan.Version)
 			return format.HistoryRecord(p.Tree, p.Schema, ask.Root, cur, format.Entry{
 				Kind: r.Kind, Entity: r.Entity, Before: r.Before, After: r.After,
 			})(y)

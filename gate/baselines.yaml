@@ -16,4 +16,4 @@ shared_allowances: 8
 
 # The exported types of internal/core/api (gate/api-types.txt): the count only
 # falls, and a test holds it to the list.
-api_types: 123
+api_types: 118

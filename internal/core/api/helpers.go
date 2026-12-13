@@ -11,9 +11,6 @@ import (
 // presetsDir is the folder of a repository that holds its presets.
 const presetsDir = "presets"
 
-// short is a commit's name as a refusal says it.
-func short(id string) string { return id[:min(12, len(id))] }
-
 // versionText says v is a semantic version as the identity schema writes it,
 // so it is one path segment that names no folder above it.
 func versionText(v string) bool {
