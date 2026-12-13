@@ -936,7 +936,7 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	for _, flags := range []string{"-run=^$", "-skip=.", "-short", "-mod=readonly -short"} {
+	for _, flags := range []string{"-run=^$", "-skip=.", "-short", "-mod=readonly -short", "-mod=mod", "-p=0", "-p=two", "-p=2 -mod=mod", "-p=2 -run=x"} {
 		if out, err := run(flags); err == nil || !strings.Contains(out, "GOFLAGS is '"+flags+"'") {
 			t.Errorf("GOFLAGS=%q must be refused before any member: err %v, output %q", flags, err, out)
 		}
@@ -947,7 +947,8 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 			t.Errorf("%s must be refused before any member: err %v, output %q", plant, err, out)
 		}
 	}
-	for _, flags := range []string{"-mod=readonly"} {
+	// A lone -p=<n> is the one flag a caller may bring (skein's jobs set ' -p=2'): it is not refused, alone or after -mod=readonly.
+	for _, flags := range []string{"-mod=readonly", "-p=2", " -p=2", "-p=16", "-mod=readonly -p=2"} {
 		if out, _ := run(flags); strings.Contains(out, "GOFLAGS is") {
 			t.Errorf("GOFLAGS=%q is allowed: %q", flags, out)
 		}
@@ -977,6 +978,9 @@ func main() {
 	if err == nil {
 		_, _ = f.WriteString(v + "\n")
 		_ = f.Close()
+	}
+	if name := os.Getenv("GOFLAGS_LOG"); name != "" {
+		_ = os.WriteFile(name, []byte(os.Getenv("GOFLAGS")+"\n"), 0o600)
 	}
 	os.Exit(1)
 }
@@ -1054,6 +1058,61 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	}
 	if got := given(planted); !slices.Contains(got, "8") {
 		t.Errorf("a member's own GOMAXPROCS=8 did not reach its go command (%v): the fake reads nothing", got)
+	}
+}
+
+// TestACallersLoneGoFlagsPReachesTheGoCommandsOfAMember: a caller's GOFLAGS=-p=2 passes the guard, and the go command of
+// a member is given -p=2 (go-task lets the caller's value win over env:, so the cap is the caller's, whole). -mod=readonly
+// is go's own default here, as the tree has no vendor folder, so a member that lost the env: entry still reads modules
+// as it was told. The go is the fake of the GOMAXPROCS test, which now also writes the GOFLAGS it was given.
+// Risk: a cap that the guard allows and no go command receives.
+func TestACallersLoneGoFlagsPReachesTheGoCommandsOfAMember(t *testing.T) {
+	t.Parallel()
+	if _, err := os.Stat(filepath.Join(root, "vendor")); err == nil {
+		t.Fatal("the tree has a vendor folder, so go's default is -mod=vendor and the member needs -mod=readonly of its own")
+	}
+	exe := goEXE(t)
+	pinned := pinnedTask(t)
+	src, fake := t.TempDir(), t.TempDir()
+	for name, text := range map[string]string{"go.mod": "module example.com/maxprocs\n\ngo 1.24\n", "main.go": maxprocsGo} {
+		if err := os.WriteFile(filepath.Join(src, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	build := exec.CommandContext(t.Context(), "go")
+	build.Args = append(build.Args, "build", "-o", filepath.Join(fake, "go"+exe), ".")
+	build.Dir = src
+	build.Env = append(configtest.Inherited(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build of the fake go: %v\n%s", err, out)
+	}
+	dir := t.TempDir()
+	for _, f := range []string{"Taskfile.yml", "internal/journeys/smoke.txt", "internal/journeys/goldens.txt"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(read(t, f)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, flags := range []string{"-p=2", "-mod=readonly -p=2"} {
+		log := filepath.Join(t.TempDir(), "goflags.log")
+		cmd := exec.CommandContext(t.Context(), pinned)
+		cmd.Args = append(cmd.Args, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
+		cmd.Dir = dir
+		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
+		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+flags, "MAXPROCS_LOG="+filepath.Join(t.TempDir(), "m.log"), "GOFLAGS_LOG="+log, "PATH="+path)
+		out, _ := cmd.CombinedOutput()
+		if strings.Contains(string(out), "GOFLAGS is") {
+			t.Errorf("GOFLAGS=%q was refused: %q", flags, out)
+		}
+		b, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatalf("no go command ran under GOFLAGS=%q: %v\n%s", flags, err, out)
+		}
+		if got := strings.TrimSpace(string(b)); got != flags {
+			t.Errorf("a go command of tools-check under GOFLAGS=%q was given %q: the cap must reach it whole", flags, got)
+		}
 	}
 }
 
