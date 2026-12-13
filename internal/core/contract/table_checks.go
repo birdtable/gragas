@@ -39,8 +39,8 @@ func TableChecks() []TableCheck {
 		{
 			Name:    "an exemption cites a source once without a place",
 			Comment: "The same as for a rule: a copy of one reference with no location is refused, since UNIQUE lets NULLs repeat.",
-			Query: `SELECT rule_id, scope_id, source_id, backs FROM exemption_sources WHERE location IS NULL ` +
-				`GROUP BY rule_id, scope_id, source_id, backs HAVING COUNT(*) > 1 ORDER BY rule_id, scope_id, source_id, backs;`,
+			Query: `SELECT rule_id, scope_id, source_id FROM exemption_sources WHERE location IS NULL ` +
+				`GROUP BY rule_id, scope_id, source_id HAVING COUNT(*) > 1 ORDER BY rule_id, scope_id, source_id;`,
 		},
 	}
 }
