@@ -4,7 +4,7 @@
 // could not read. It takes lines as arguments and imports no other context
 // (arch.ports.8); coreapi reads the bytes through the Tree or History port and
 // hands them here.
-package lifecycle
+package release
 
 import (
 	"bytes"
@@ -17,9 +17,9 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// Entry is one entry read from a line, with where it was and its own digest:
+// HistoryEntry is one entry read from a line, with where it was and its own digest:
 // the canonical digest of the line, which the entry after it names.
-type Entry struct {
+type HistoryEntry struct {
 	model.HistoryEntry
 	// Line is the line of the file the entry was read from, from 1.
 	Line int
@@ -66,9 +66,9 @@ const CheckerReviewKind = model.CheckerReviewKind
 
 // Restart is the chain's restart entry, the first of its file, and whether it
 // has one.
-func (c Chain) Restart() (Entry, bool) {
+func (c Chain) Restart() (HistoryEntry, bool) {
 	if len(c.Entries) == 0 || c.Entries[0].Kind != RestartKind || c.Entries[0].Number != 1 {
-		return Entry{}, false
+		return HistoryEntry{}, false
 	}
 	return c.Entries[0], true
 }
@@ -100,7 +100,7 @@ type Chain struct {
 	// Entries are the entries read, by number, then when, then plan digest,
 	// then the line's own digest, so that two files with the same lines in any
 	// order give the same sequence.
-	Entries []Entry
+	Entries []HistoryEntry
 	// Skipped are the lines that were not entries, in file order.
 	Skipped []Skipped
 	// Findings are the broken links and gaps, in the order of Entries.
@@ -156,13 +156,13 @@ func ReadHistory(lines [][]byte) Chain {
 
 func read(lines [][]byte, at []int) Chain {
 	var c Chain
-	c.Entries = make([]Entry, 0, len(lines))
+	c.Entries = make([]HistoryEntry, 0, len(lines))
 	for i, line := range lines {
 		n := i + 1
 		if at != nil {
 			n = at[i]
 		}
-		e, err := entryOf(line)
+		e, err := historyEntryOf(line)
 		if err != nil {
 			c.Skipped = append(c.Skipped, Skipped{Line: n, Why: err.Error()})
 			continue
@@ -170,7 +170,7 @@ func read(lines [][]byte, at []int) Chain {
 		e.Line = n
 		c.Entries = append(c.Entries, e)
 	}
-	slices.SortStableFunc(c.Entries, func(a, b Entry) int {
+	slices.SortStableFunc(c.Entries, func(a, b HistoryEntry) int {
 		return cmp.Or(
 			cmp.Compare(a.Number, b.Number),
 			strings.Compare(a.When, b.When),
@@ -185,7 +185,7 @@ func read(lines [][]byte, at []int) Chain {
 // check lists the links that do not hold. An entry's previous must be the
 // digest of an entry with a lower number; entries that share a number and
 // name the same parent both hold. Numbers must run on from 1 without a hole.
-func check(entries []Entry) []Finding {
+func check(entries []HistoryEntry) []Finding {
 	lowest := make(map[model.Digest]int, len(entries))
 	for _, e := range entries {
 		if _, seen := lowest[e.Digest]; !seen {
@@ -224,29 +224,29 @@ func gapText(from, to int) string {
 	return fmt.Sprintf("no entry has a number from %d to %d, and a higher one exists", from, to)
 }
 
-// entryOf reads one line. Every field the schema requires must be there with
+// historyEntryOf reads one line. Every field the schema requires must be there with
 // its type; a field the reader does not know is left alone, since a newer
 // writer may add one.
-func entryOf(line []byte) (Entry, error) {
+func historyEntryOf(line []byte) (HistoryEntry, error) {
 	v, err := canon.Decode(line)
 	if err != nil {
-		return Entry{}, fmt.Errorf("the line is not JSON: %w", err)
+		return HistoryEntry{}, fmt.Errorf("the line is not JSON: %w", err)
 	}
 	o, ok := v.(canon.Object)
 	if !ok {
-		return Entry{}, fmt.Errorf("the line is not an object")
+		return HistoryEntry{}, fmt.Errorf("the line is not an object")
 	}
-	var e Entry
+	var e HistoryEntry
 	f, err := intField(o, "format")
 	if err != nil {
-		return Entry{}, err
+		return HistoryEntry{}, err
 	}
 	n, err := intField(o, "number")
 	if err != nil {
-		return Entry{}, err
+		return HistoryEntry{}, err
 	}
 	if n < 1 {
-		return Entry{}, fmt.Errorf("the number %d is not 1 or more", n)
+		return HistoryEntry{}, fmt.Errorf("the number %d is not 1 or more", n)
 	}
 	e.Format, e.Number = f, n
 	for _, s := range []struct {
@@ -254,7 +254,7 @@ func entryOf(line []byte) (Entry, error) {
 		to  *string
 	}{{"kind", &e.Kind}, {"entity", &e.Entity}, {"who", &e.Who}, {"when", &e.When}} {
 		if *s.to, err = textField(o, s.key, true); err != nil {
-			return Entry{}, err
+			return HistoryEntry{}, err
 		}
 	}
 	// A restart names what it replaced; any other entry may not carry it. A
@@ -272,22 +272,22 @@ func entryOf(line []byte) (Entry, error) {
 		{"reviewed", (*string)(&e.Reviewed), review},
 	} {
 		if *s.to, err = textField(o, s.key, s.required); err != nil {
-			return Entry{}, err
+			return HistoryEntry{}, err
 		}
 	}
 	if e.After, err = lifecycleField(o, "after", !restart && !review); err != nil {
-		return Entry{}, err
+		return HistoryEntry{}, err
 	}
 	if _, has := o["before"]; has {
 		b, err := lifecycleField(o, "before", true)
 		if err != nil {
-			return Entry{}, err
+			return HistoryEntry{}, err
 		}
 		e.Before = &b
 	}
 	d, err := canon.DigestOf(v)
 	if err != nil {
-		return Entry{}, fmt.Errorf("the line cannot be digested: %w", err)
+		return HistoryEntry{}, fmt.Errorf("the line cannot be digested: %w", err)
 	}
 	e.Digest = model.Digest(d.String())
 	return e, nil

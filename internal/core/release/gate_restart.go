@@ -1,4 +1,4 @@
-package lifecycle
+package release
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 // entry, as gragas history restart writes it over the merge base's history,
 // and one when it names another, so the lines it replaced are not the merge
 // base's.
-func restartOfBase(in GateIn, r Entry) []model.GateFinding {
+func restartOfBase(in GateIn, r HistoryEntry) []model.GateFinding {
 	last := ReadFile(in.BaseHistory).Last()
 	if r.Restarts == last {
 		return nil
@@ -33,7 +33,7 @@ func restartOfBase(in GateIn, r Entry) []model.GateFinding {
 // branch's lines hold to a history the base no longer has, so it is made
 // again from the restart, with the commands of its own entries. since are
 // the branch's own entries.
-func restartedSince(in GateIn, now Chain, since []Entry) (model.GateFinding, bool) {
+func restartedSince(in GateIn, now Chain, since []HistoryEntry) (model.GateFinding, bool) {
 	tip, ok := ReadFile(in.TipHistory).Restart()
 	if !ok || in.TipRef == "" {
 		return model.GateFinding{}, false

@@ -1,4 +1,4 @@
-package lifecycle_test
+package release_test
 
 import (
 	"encoding/json"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -26,12 +26,12 @@ func twiceBase(t *testing.T) ([]entry, []model.Digest) {
 
 // twiceGate is the gate of twiceBase merged with sides, each entry of which
 // names what it does and the entry before it.
-func twiceGate(t *testing.T, sides ...entry) lifecycle.GateIn {
+func twiceGate(t *testing.T, sides ...entry) release.GateIn {
 	t.Helper()
 	es, _ := twiceBase(t)
 	base, _ := historyOf(t, es...)
 	now, _ := historyOf(t, append(es, sides...)...)
-	return lifecycle.GateIn{Book: gateBook(), History: now, HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}
+	return release.GateIn{Book: gateBook(), History: now, HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}
 }
 
 func twiceFindings(fs []model.GateFinding) []model.GateFinding {
@@ -57,7 +57,7 @@ func TestOneChangeMadeOnTwoBranchesIsListed(t *testing.T) {
 	in := twiceGate(t,
 		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent},
 		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent})
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateTwice {
 		t.Fatalf("one promote on each side: %+v, want one %q", got, model.GateTwice)
 	}
@@ -90,7 +90,7 @@ func TestOneMoveTwoCommandsMakeOnTwoBranchesIsListed(t *testing.T) {
 	now, _ := historyOf(t, append(es,
 		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 4, previous: parent},
 		entry{kind: "undo", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 4, previous: parent})...)
-	got := twiceFindings(lifecycle.Gate(lifecycle.GateIn{Book: gateBook(), History: now, HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}))
+	got := twiceFindings(release.Gate(release.GateIn{Book: gateBook(), History: now, HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}))
 	if len(got) != 1 {
 		t.Fatalf("a promote on one side and an undo of the same move on the other: %+v, want one %q", got, model.GateTwice)
 	}
@@ -125,7 +125,7 @@ func TestAChangeOnlyOneSideMakesOrMakesInTurnIsNotListed(t *testing.T) {
 			{kind: "new", entity: "rule:go.errors.3", status: model.Proposed, number: 3, previous: parent},
 		},
 	} {
-		if got := twiceFindings(lifecycle.Gate(twiceGate(t, sides...))); len(got) != 0 {
+		if got := twiceFindings(release.Gate(twiceGate(t, sides...))); len(got) != 0 {
 			t.Errorf("%s: %+v, want no %q", name, got, model.GateTwice)
 		}
 	}
@@ -160,9 +160,9 @@ func TestTheFindingNamesEachLifecycleFieldAChangeMoves(t *testing.T) {
 			}
 			lines = append(lines, string(b))
 		}
-		in := lifecycle.GateIn{Book: gateBook(), History: append(slices.Clone(base), []byte(strings.Join(lines, "\n")+"\n")...),
+		in := release.GateIn{Book: gateBook(), History: append(slices.Clone(base), []byte(strings.Join(lines, "\n")+"\n")...),
 			HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}
-		got := twiceFindings(lifecycle.Gate(in))
+		got := twiceFindings(release.Gate(in))
 		if len(got) != 1 || !strings.Contains(got[0].Msg, tag+" none to x") {
 			t.Errorf("%s changed on two branches: %+v, want one finding naming %q", field.Name, got, tag+" none to x")
 		}
@@ -180,13 +180,13 @@ func TestABindOnEachSideOfAMergeIsNotListedTwice(t *testing.T) {
 	t.Parallel()
 	_, ds := twiceBase(t)
 	parent := string(ds[1])
-	got := twiceFindings(lifecycle.Gate(twiceGate(t,
+	got := twiceFindings(release.Gate(twiceGate(t,
 		entry{kind: "bind", entity: "rule:go.errors.2", before: model.Proposed, status: model.Proposed, number: 3, previous: parent},
 		entry{kind: "rebind", entity: "rule:go.errors.2", before: model.Proposed, status: model.Proposed, number: 3, previous: parent})))
 	if len(got) != 0 {
 		t.Errorf("a bind on one side and a rebind on the other: %+v, want no %q", got, model.GateTwice)
 	}
-	got = twiceFindings(lifecycle.Gate(twiceGate(t,
+	got = twiceFindings(release.Gate(twiceGate(t,
 		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent},
 		entry{kind: "bind", entity: "rule:go.errors.2", before: model.Active, status: model.Active, number: 4},
 		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent})))

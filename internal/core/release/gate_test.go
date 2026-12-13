@@ -1,4 +1,4 @@
-package lifecycle_test
+package release_test
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -96,7 +96,16 @@ func branchEntries() []entry {
 // gateBook is an overlay of base 1.0.0 with two sources and governance's
 // trial_releases at 2.
 func gateBook() model.Book {
-	b := guardSourceBook()
+	b := model.Book{
+		Sources: []model.Source{
+			{Slug: "effective-go", Kind: model.SourceGuide, Title: "Effective Go", Locator: "https://go.dev/doc/effective_go"},
+			{Slug: "go-faq", Kind: model.SourceGuide, Title: "Go FAQ", Locator: "https://go.dev/doc/faq"},
+		},
+		Terms: []model.Term{
+			{Slug: "wrap", Definition: "Add what was being done to an error."},
+			{Slug: "spare", Definition: "Nothing uses it.", Literal: "spare-part"},
+		},
+	}
 	b.Identity = model.RulebookIdentity{
 		Name:       "mine",
 		Extends:    &model.Extends{Rulebook: "base", Version: "1.0.0"},
@@ -108,11 +117,11 @@ func gateBook() model.Book {
 // cleanGate is a gate with nothing to find: the merge base's three entries,
 // the branch's two after them, and no commit that holds a field otherwise
 // than its own entries leave it.
-func cleanGate(t testing.TB) lifecycle.GateIn {
+func cleanGate(t testing.TB) release.GateIn {
 	t.Helper()
 	base, _ := historyOf(t, baseEntries()...)
 	now, _ := historyOf(t, append(baseEntries(), branchEntries()...)...)
-	return lifecycle.GateIn{Book: gateBook(), History: now, HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}
+	return release.GateIn{Book: gateBook(), History: now, HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}
 }
 
 func kindsOf(fs []model.GateFinding) []model.GateKind {
@@ -129,7 +138,7 @@ func kindsOf(fs []model.GateFinding) []model.GateKind {
 // every planted failure below.
 func TestACleanHistoryHasNoGateFinding(t *testing.T) {
 	t.Parallel()
-	if got := lifecycle.Gate(cleanGate(t)); len(got) != 0 {
+	if got := release.Gate(cleanGate(t)); len(got) != 0 {
 		t.Errorf("a clean history: %+v, want nothing", got)
 	}
 }
@@ -141,7 +150,7 @@ func TestACleanHistoryHasNoGateFinding(t *testing.T) {
 // too.
 func TestALineOfTheMergeBaseRewrittenIsListed(t *testing.T) {
 	t.Parallel()
-	lines := func(in lifecycle.GateIn) [][]byte { return lifecycle.Lines(in.History) }
+	lines := func(in release.GateIn) [][]byte { return release.Lines(in.History) }
 	join := func(ls ...[]byte) []byte { return append(bytes.Join(ls, []byte("\n")), '\n') }
 	for _, tc := range []struct {
 		name string
@@ -158,7 +167,7 @@ func TestALineOfTheMergeBaseRewrittenIsListed(t *testing.T) {
 	} {
 		in := cleanGate(t)
 		in.History = tc.edit(lines(in))
-		got := lifecycle.Gate(in)
+		got := release.Gate(in)
 		if !slices.ContainsFunc(got, func(f model.GateFinding) bool {
 			return f.Kind == model.GateRewritten && f.Line == tc.line && strings.Contains(f.Msg, tc.what)
 		}) {
@@ -177,12 +186,12 @@ func TestAGapIsAFindingAndASharedNumberIsNot(t *testing.T) {
 	in.History, _ = historyOf(t, append(baseEntries(),
 		entry{kind: "new", entity: "rule:go.errors.2", status: model.Proposed, number: 4, previous: string(ds[2])},
 		entry{kind: "new", entity: "rule:go.errors.3", status: model.Proposed, number: 4, previous: string(ds[2])})...)
-	if got := lifecycle.Gate(in); len(got) != 0 {
+	if got := release.Gate(in); len(got) != 0 {
 		t.Errorf("a shared number: %+v, want nothing", got)
 	}
 	in.History, _ = historyOf(t, append(baseEntries(),
 		entry{kind: "new", entity: "rule:go.errors.2", status: model.Proposed, number: 5, previous: string(ds[2])})...)
-	if got := kindsOf(lifecycle.Gate(in)); !slices.Equal(got, []model.GateKind{model.GateGap}) {
+	if got := kindsOf(release.Gate(in)); !slices.Equal(got, []model.GateKind{model.GateGap}) {
 		t.Errorf("number 4 missing: %v, want one gap", got)
 	}
 }
@@ -196,7 +205,7 @@ func TestALinkThatNamesAnotherEntryIsListed(t *testing.T) {
 	in := cleanGate(t)
 	in.History, _ = historyOf(t, append(baseEntries(),
 		entry{kind: "new", entity: "rule:go.errors.2", status: model.Proposed, previous: "sha256:" + strings.Repeat("0", 64)})...)
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateBroken || got[0].Line != 4 {
 		t.Errorf("line 4 names no entry: %+v, want one broken link at line 4", got)
 	}
@@ -208,7 +217,7 @@ func TestALineThatIsNotAnEntryIsListedByItsLine(t *testing.T) {
 	t.Parallel()
 	in := cleanGate(t)
 	in.History = append(in.History, []byte("{\"format\":3,\"numb\n")...)
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateUnreadable || got[0].Line != 6 || got[0].File != "history.jsonl" {
 		t.Errorf("a torn line 6: %+v, want it listed at line 6", got)
 	}
@@ -247,7 +256,7 @@ func TestAPinChangedWithoutItsUpgradeEntryIsListed(t *testing.T) {
 		if tc.noBase {
 			in.NoBase, in.Base, in.BaseHistory = true, model.Book{}, nil
 		}
-		got := lifecycle.Gate(in)
+		got := release.Gate(in)
 		switch {
 		case tc.want == "" && len(got) != 0:
 			t.Errorf("%s: %+v, want nothing", tc.name, got)
@@ -267,7 +276,7 @@ func TestAnImportsContentHashChangedWithoutItsUpgradeEntryIsListed(t *testing.T)
 	in.Base.Identity.Imports = []model.Import{imp}
 	imp.ContentHash = model.Digest("sha256:" + strings.Repeat("b", 64))
 	in.Book.Identity.Imports = []model.Import{imp}
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GatePin || got[0].Entity != "import:other" {
 		t.Errorf("an import's hash changed: %+v, want the pin import:other listed", got)
 	}
@@ -281,7 +290,7 @@ func TestABranchsOwnRulebookWithNoInitEntryListsItsPin(t *testing.T) {
 	in := cleanGate(t)
 	in.NoBase, in.Base, in.BaseHistory = true, model.Book{}, nil
 	in.History, _ = historyOf(t, append(baseEntries()[1:], branchEntries()...)...)
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if !slices.ContainsFunc(got, func(f model.GateFinding) bool { return f.Kind == model.GatePin && f.Entity == "parent:base" }) {
 		t.Errorf("no init entry: %+v, want the pin parent:base listed", got)
 	}
@@ -296,20 +305,20 @@ func TestARuleOnTrialPastItsWindowIsListed(t *testing.T) {
 	es := append(baseEntries(), entry{kind: "trial", entity: "rule:go.errors.1", status: model.Trial})
 	history, ds := historyOf(t, es...)
 	put := ds[3]
-	rel := func(name string, entries []model.Digest) lifecycle.Release {
-		return lifecycle.Release{Name: name, Entries: entries}
+	rel := func(name string, entries []model.Digest) release.Release {
+		return release.Release{Name: name, Entries: entries}
 	}
 	for _, tc := range []struct {
 		name     string
-		releases []lifecycle.Release
+		releases []release.Release
 		most     int
 		status   model.Status
 		listed   bool
 	}{
-		{"two releases of two", []lifecycle.Release{rel("v1.1.0", ds), rel("v1.2.0", ds)}, 2, model.Trial, true},
-		{"one release of two", []lifecycle.Release{rel("v1.0.0", ds[:3]), rel("v1.1.0", ds)}, 2, model.Trial, false},
-		{"promoted since", []lifecycle.Release{rel("v1.1.0", ds), rel("v1.2.0", ds)}, 2, model.Active, false},
-		{"no window", []lifecycle.Release{rel("v1.1.0", ds), rel("v1.2.0", ds)}, 0, model.Trial, false},
+		{"two releases of two", []release.Release{rel("v1.1.0", ds), rel("v1.2.0", ds)}, 2, model.Trial, true},
+		{"one release of two", []release.Release{rel("v1.0.0", ds[:3]), rel("v1.1.0", ds)}, 2, model.Trial, false},
+		{"promoted since", []release.Release{rel("v1.1.0", ds), rel("v1.2.0", ds)}, 2, model.Active, false},
+		{"no window", []release.Release{rel("v1.1.0", ds), rel("v1.2.0", ds)}, 0, model.Trial, false},
 	} {
 		in := cleanGate(t)
 		in.History, in.BaseHistory = history, history
@@ -317,7 +326,7 @@ func TestARuleOnTrialPastItsWindowIsListed(t *testing.T) {
 		in.Book.Identity.Governance.TrialReleases = tc.most
 		in.Base.Identity.Governance.TrialReleases = tc.most
 		in.Releases = tc.releases
-		got := lifecycle.Gate(in)
+		got := release.Gate(in)
 		if !tc.listed {
 			if len(got) != 0 {
 				t.Errorf("%s: %+v, want nothing", tc.name, got)
@@ -370,8 +379,8 @@ func TestTheTrialCountsEachReleaseThatShippedTheRuleOnTrial(t *testing.T) {
 		in.Book.Rules = []model.Rule{tc.rule}
 		// each release holds the entry that put the rule on trial, and
 		// neither holds a later one
-		in.Releases = []lifecycle.Release{{Name: "v1.1.0", Entries: ds[:4]}, {Name: "v1.2.0", Entries: ds[:4]}}
-		got := lifecycle.Gate(in)
+		in.Releases = []release.Release{{Name: "v1.1.0", Entries: ds[:4]}, {Name: "v1.2.0", Entries: ds[:4]}}
+		got := release.Gate(in)
 		if len(got) != 1 || got[0].Kind != model.GateTrial || got[0].Entity != "rule:"+string(tc.rule.ID) ||
 			!strings.Contains(got[0].Msg, "v1.1.0, v1.2.0") {
 			t.Errorf("%s: %+v, want rule:%s listed with its releases", tc.name, got, tc.rule.ID)
@@ -391,7 +400,7 @@ func TestTheFindingsAreInTheOrderOfTheKinds(t *testing.T) {
 	in.History, _ = historyOf(t, append(baseEntries(),
 		entry{kind: "new", entity: "rule:go.errors.2", status: model.Proposed, number: 5, previous: string(ds[2])},
 		entry{kind: "new", entity: "rule:go.errors.3", status: model.Proposed, number: 6, previous: "sha256:" + strings.Repeat("0", 64)})...)
-	got := kindsOf(lifecycle.Gate(in))
+	got := kindsOf(release.Gate(in))
 	want := []model.GateKind{model.GateBroken, model.GateGap, model.GatePin}
 	if !slices.Equal(got, want) {
 		t.Errorf("the kinds found: %v, want %v", got, want)
@@ -412,8 +421,8 @@ func TestTheBranchDoesNotSetItsOwnTrialWindow(t *testing.T) {
 		in.History, in.BaseHistory = history, history
 		in.Book.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Trial}}
 		in.Book.Identity.Governance.TrialReleases = most
-		in.Releases = []lifecycle.Release{{Name: "v1.1.0", Entries: ds}, {Name: "v1.2.0", Entries: ds}}
-		got := lifecycle.Gate(in)
+		in.Releases = []release.Release{{Name: "v1.1.0", Entries: ds}, {Name: "v1.2.0", Entries: ds}}
+		got := release.Gate(in)
 		if want := []model.GateKind{model.GateGovernance, model.GateTrial}; !slices.Equal(kindsOf(got), want) {
 			t.Fatalf("trial_releases %d on the branch: %v, want %v: %+v", most, kindsOf(got), want, got)
 		}
@@ -434,13 +443,13 @@ func TestAGovernanceChangedSinceTheMergeBaseIsListed(t *testing.T) {
 	t.Parallel()
 	in := cleanGate(t)
 	in.Base.Identity.Governance.DecisionRequired = true
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateGovernance || got[0].Entity != "governance.decision_required" ||
 		!strings.Contains(got[0].Msg, "is false since the merge base (it was true)") {
 		t.Errorf("decision_required dropped: %+v", got)
 	}
 	in.NoBase, in.Base = true, model.Book{}
-	if got := lifecycle.Gate(in); slices.Contains(kindsOf(got), model.GateGovernance) {
+	if got := release.Gate(in); slices.Contains(kindsOf(got), model.GateGovernance) {
 		t.Errorf("a rulebook the branch made: %+v, want no governance finding", got)
 	}
 }
@@ -452,7 +461,7 @@ func TestARulebookGoneWhereTheBaseHeldOneIsTheOnlyFinding(t *testing.T) {
 	t.Parallel()
 	in := cleanGate(t)
 	in.Gone, in.GoneFile = "HEAD holds no rulebook.yaml", "rulebook.yaml"
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateBook || !strings.Contains(got[0].Msg, "HEAD holds no rulebook.yaml, where the merge base holds one") || got[0].File != "rulebook.yaml" {
 		t.Errorf("a rulebook gone: %+v", got)
 	}
@@ -465,7 +474,7 @@ func TestARulebookGoneWhereTheBaseHeldOneIsTheOnlyFinding(t *testing.T) {
 func TestTheGateSeesEveryFieldOfTheGovernance(t *testing.T) {
 	t.Parallel()
 	typ := reflect.TypeFor[model.Governance]()
-	fields := lifecycle.GovernanceFields(model.Governance{})
+	fields := release.GovernanceFields(model.Governance{})
 	if len(fields) != typ.NumField() {
 		t.Fatalf("GovernanceFields names %d fields, model.Governance has %d: add the new one", len(fields), typ.NumField())
 	}
@@ -476,7 +485,7 @@ func TestTheGateSeesEveryFieldOfTheGovernance(t *testing.T) {
 	}
 	changed := model.Governance{Contribution: "x", CheckerPublishers: []string{"x"}, CheckerSecondReviewer: true,
 		CheckerProof: "x", DecisionRequired: true, TrialReleases: 1, ReviewDays: 1}
-	for i, f := range lifecycle.GovernanceFields(changed) {
+	for i, f := range release.GovernanceFields(changed) {
 		if f.Value == fields[i].Value {
 			t.Errorf("%s: a change is not seen (%s)", f.Name, f.Value)
 		}
@@ -492,11 +501,11 @@ func TestOnlyATagOfTheReleaseFormIsARelease(t *testing.T) {
 		"v1": false, "v1.2": false, "1.2.3": false, "v1.2.3-rc1": false, "v1.2.3.4": false,
 		"v01.2.3": false, "v1.-2.3": false, "v1..3": false, "latest": false, "backup-2026": false, "v": false,
 	} {
-		if got := lifecycle.IsReleaseTag(tag); got != want {
+		if got := release.IsReleaseTag(tag); got != want {
 			t.Errorf("IsReleaseTag(%q) = %v, want %v", tag, got, want)
 		}
 	}
-	if lifecycle.IsReleaseTag("") {
+	if release.IsReleaseTag("") {
 		t.Error("IsReleaseTag of no tag = true, want false")
 	}
 }
@@ -511,13 +520,13 @@ func TestTheLinksFindingsAreListedAfterTheHistorysAndNoOtherKind(t *testing.T) {
 	in := cleanGate(t)
 	in.Book.Identity.Extends.Version = "1.1.0"
 	in.Link = []model.GateFinding{{Kind: model.GatePreset}, {Kind: model.GateTrial}, {Kind: model.GateConflict}, {Kind: model.GateToolConfig}}
-	got := kindsOf(lifecycle.Gate(in))
+	got := kindsOf(release.Gate(in))
 	want := []model.GateKind{model.GatePin, model.GateConflict, model.GatePreset}
 	if !slices.Equal(got, want) {
 		t.Errorf("the kinds found: %v, want %v", got, want)
 	}
 	in.Gone, in.GoneFile = "HEAD holds no rulebook.yaml", "rulebook.yaml"
-	if got := kindsOf(lifecycle.Gate(in)); !slices.Equal(got, []model.GateKind{model.GateBook}) {
+	if got := kindsOf(release.Gate(in)); !slices.Equal(got, []model.GateKind{model.GateBook}) {
 		t.Errorf("a rulebook gone lists %v, want its one finding", got)
 	}
 }

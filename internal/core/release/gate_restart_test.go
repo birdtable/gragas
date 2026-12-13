@@ -1,11 +1,11 @@
-package lifecycle_test
+package release_test
 
 import (
 	"bytes"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -29,18 +29,18 @@ func TestARestartOfTheMergeBasesHistoryIsNoFinding(t *testing.T) {
 	in := cleanGate(t)
 	_, ds := historyOf(t, baseEntries()...)
 	in.History = restartedOf(t, ds[len(ds)-1])
-	if got := lifecycle.Gate(in); len(got) != 0 {
+	if got := release.Gate(in); len(got) != 0 {
 		t.Errorf("a restart of the merge base: %+v, want nothing", got)
 	}
 
 	in.History = restartedOf(t, ds[0])
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateRewritten || got[0].Line != 1 || !strings.Contains(got[0].Msg, "a restart replaces the history of the merge base") {
 		t.Errorf("a restart of another entry: %+v, want one rewritten finding at line 1", got)
 	}
 
 	in.BaseHistory = nil
-	got = lifecycle.Gate(in)
+	got = release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateRewritten || !strings.Contains(got[0].Msg, "the merge base has no history") {
 		t.Errorf("a restart over a merge base with no history: %+v, want one rewritten finding that says so", got)
 	}
@@ -59,7 +59,7 @@ func TestABranchMadeBeforeARestartIsOneFinding(t *testing.T) {
 	in.TipRef, in.TipHistory = "origin/main", restartedOf(t, ds[len(ds)-1])
 	// planted beside it: a merge base line rewritten, which the restart explains
 	in.History = bytes.Replace(in.History, []byte("go.errors.1"), []byte("go.errors.9"), 1)
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateRestarted {
 		t.Fatalf("a branch made before the restart: %+v, want the one restarted finding", got)
 	}
@@ -70,12 +70,12 @@ func TestABranchMadeBeforeARestartIsOneFinding(t *testing.T) {
 	control := cleanGate(t)
 	control.TipRef, control.TipHistory = "origin/main", in.TipHistory
 	control.BaseHistory, control.History = in.TipHistory, in.TipHistory
-	if got := lifecycle.Gate(control); len(got) != 0 {
+	if got := release.Gate(control); len(got) != 0 {
 		t.Errorf("a branch made from the restart: %+v, want nothing", got)
 	}
 	control = cleanGate(t)
 	control.TipRef, control.TipHistory = "origin/main", control.BaseHistory
-	if got := lifecycle.Gate(control); len(got) != 0 {
+	if got := release.Gate(control); len(got) != 0 {
 		t.Errorf("a base ref with no restart: %+v, want nothing", got)
 	}
 }
@@ -95,7 +95,7 @@ func TestTheRestartedFindingNamesTheBranchsCommands(t *testing.T) {
 	in.History, _ = historyOf(t, append(base, branch...)...)
 	_, ds := historyOf(t, base...)
 	in.TipRef, in.TipHistory = "origin/main", restartedOf(t, ds[len(ds)-1])
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	want := "then run there gragas rule new --part go --concern errors --apply; gragas rule promote go.errors.2 --apply"
 	if len(got) != 1 || !strings.HasSuffix(got[0].Fix, want) || strings.Contains(got[0].Fix, "gragas init") {
 		t.Errorf("the fix %+v; want it to end %q", got, want)
@@ -103,7 +103,7 @@ func TestTheRestartedFindingNamesTheBranchsCommands(t *testing.T) {
 
 	none := cleanGate(t)
 	none.TipRef, none.TipHistory = "origin/main", in.TipHistory
-	if got := lifecycle.Gate(none); len(got) != 1 || strings.Contains(got[0].Fix, "run there") {
+	if got := release.Gate(none); len(got) != 1 || strings.Contains(got[0].Fix, "run there") {
 		t.Errorf("entries that name no command: %+v, want a fix with no command to run", got)
 	}
 }

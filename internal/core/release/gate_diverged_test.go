@@ -1,10 +1,10 @@
-package lifecycle_test
+package release_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -30,7 +30,7 @@ func TestTwoMovesFromOneValueOnTwoBranchesAreListed(t *testing.T) {
 	in := twiceGate(t,
 		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent},
 		entry{kind: "retire", entity: "rule:go.errors.2", before: model.Proposed, status: model.Retired, number: 3, previous: parent})
-	got := lifecycle.Gate(in)
+	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateDiverged {
 		t.Fatalf("a promote on one side and a retire on the other: %+v, want one %q", got, model.GateDiverged)
 	}
@@ -80,7 +80,7 @@ func TestMovesThatDoNotDisagreeAreNotListed(t *testing.T) {
 			{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent},
 		},
 	} {
-		if got := divergedFindings(lifecycle.Gate(twiceGate(t, sides...))); len(got) != 0 {
+		if got := divergedFindings(release.Gate(twiceGate(t, sides...))); len(got) != 0 {
 			t.Errorf("%s: %+v, want no %q", name, got, model.GateDiverged)
 		}
 	}

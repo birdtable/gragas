@@ -1,4 +1,4 @@
-package lifecycle
+package release
 
 import "github.com/birdtable/gragas/internal/model"
 

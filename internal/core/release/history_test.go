@@ -1,4 +1,4 @@
-package lifecycle_test
+package release_test
 
 import (
 	"fmt"
@@ -10,7 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -71,7 +71,7 @@ func chain(t testing.TB, n int) (lines [][]byte, digests []string) {
 	return lines, digests
 }
 
-func numbers(c lifecycle.Chain) []int {
+func numbers(c release.Chain) []int {
 	var out []int
 	for _, e := range c.Entries {
 		out = append(out, e.Number)
@@ -94,7 +94,7 @@ func TestReadHistoryOrdersByNumberThenWhenThenPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c := lifecycle.ReadHistory([][]byte{three, lateTwo, tied, first, earlyTwo})
+	c := release.ReadHistory([][]byte{three, lateTwo, tied, first, earlyTwo})
 
 	var got []string
 	for _, e := range c.Entries {
@@ -118,7 +118,7 @@ func TestTwoEntriesThatShareANumberAndNameTheSameParentAreBothValid(t *testing.T
 	left, _ := write(t, spec{number: 2, second: 2, entity: "rule:a.b.1", previous: d1})
 	right, _ := write(t, spec{number: 2, second: 3, entity: "rule:a.b.2", previous: d1})
 
-	c := lifecycle.ReadHistory([][]byte{first, left, right})
+	c := release.ReadHistory([][]byte{first, left, right})
 
 	if got := numbers(c); !slices.Equal(got, []int{1, 2, 2}) {
 		t.Fatalf("numbers %v, want [1 2 2]", got)
@@ -142,7 +142,7 @@ func TestTheNextNumberAfterAMergeIsTheHighestPlusOne(t *testing.T) {
 		"after a merge": {[][]byte{first, left, right}, 3},
 		"torn last":     {[][]byte{first, left, []byte(`{"number": 7, "ki`)}, 3},
 	} {
-		if got := lifecycle.ReadHistory(tc.lines).Next(); got != tc.want {
+		if got := release.ReadHistory(tc.lines).Next(); got != tc.want {
 			t.Errorf("%s: next %d, want %d", name, got, tc.want)
 		}
 	}
@@ -154,7 +154,7 @@ func TestATornLineIsSkippedCountedAndListed(t *testing.T) {
 	torn := lines[1][:len(lines[1])/2]
 	in := [][]byte{lines[0], torn, lines[2], []byte(`{"number": 4}`), []byte("not json")}
 
-	c := lifecycle.ReadHistory(in)
+	c := release.ReadHistory(in)
 
 	if got := numbers(c); !slices.Equal(got, []int{1, 3}) {
 		t.Fatalf("read numbers %v, want [1 3]", got)
@@ -183,7 +183,7 @@ func TestABrokenPreviousDigestIsListed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c := lifecycle.ReadHistory([][]byte{lines[0], rewritten, lines[2]})
+	c := release.ReadHistory([][]byte{lines[0], rewritten, lines[2]})
 
 	var got []string
 	for _, f := range c.Findings {
@@ -203,9 +203,9 @@ func TestAnEntryAfterTheFirstWithNoPreviousIsListed(t *testing.T) {
 	first, _ := write(t, spec{number: 1, second: 1, entity: "rule:a.b.1"})
 	second, _ := write(t, spec{number: 2, second: 2, entity: "rule:a.b.1"})
 
-	c := lifecycle.ReadHistory([][]byte{first, second})
+	c := release.ReadHistory([][]byte{first, second})
 
-	if len(c.Findings) != 1 || c.Findings[0].Kind != lifecycle.MissingPrevious || c.Findings[0].Number != 2 {
+	if len(c.Findings) != 1 || c.Findings[0].Kind != release.MissingPrevious || c.Findings[0].Number != 2 {
 		t.Fatalf("findings %+v, want one missing-previous at number 2", c.Findings)
 	}
 }
@@ -217,9 +217,9 @@ func TestAPreviousThatNamesALaterEntryIsListed(t *testing.T) {
 	three, d3 := write(t, spec{number: 3, second: 3, entity: "rule:a.b.1", previous: d1})
 	two, _ := write(t, spec{number: 2, second: 2, entity: "rule:a.b.1", previous: d3})
 
-	c := lifecycle.ReadHistory([][]byte{first, two, three})
+	c := release.ReadHistory([][]byte{first, two, three})
 
-	if len(c.Findings) != 1 || c.Findings[0].Kind != lifecycle.BrokenPrevious || c.Findings[0].Number != 2 {
+	if len(c.Findings) != 1 || c.Findings[0].Kind != release.BrokenPrevious || c.Findings[0].Number != 2 {
 		t.Fatalf("findings %+v, want one broken-previous at number 2", c.Findings)
 	}
 }
@@ -228,7 +228,7 @@ func TestAGapInTheNumbersIsListed(t *testing.T) {
 	t.Parallel()
 	lines, _ := chain(t, 4)
 
-	c := lifecycle.ReadHistory([][]byte{lines[0], lines[1], lines[3]})
+	c := release.ReadHistory([][]byte{lines[0], lines[1], lines[3]})
 
 	var got []string
 	for _, f := range c.Findings {
@@ -244,7 +244,7 @@ func TestAGapInTheNumbersIsListed(t *testing.T) {
 func TestACleanChainOfTenHasNoFinding(t *testing.T) {
 	t.Parallel()
 	lines, _ := chain(t, 10)
-	c := lifecycle.ReadHistory(lines)
+	c := release.ReadHistory(lines)
 	if len(c.Findings) != 0 || len(c.Skipped) != 0 || len(c.Entries) != 10 || c.Next() != 11 {
 		t.Fatalf("%d entries, next %d, findings %+v, skipped %+v", len(c.Entries), c.Next(), c.Findings, c.Skipped)
 	}
@@ -256,7 +256,7 @@ func TestAnEntryCarriesItsFieldsAndItsLifecycle(t *testing.T) {
 		`"decision":"keep-it","entity":"rule:a.b.1","format":3,"kind":"promote","number":1,` +
 		`"plan":"sha256:` + strings.Repeat("c", 64) + `","when":"2026-02-03T04:05:06Z","who":"ada"}`)
 
-	c := lifecycle.ReadHistory([][]byte{line})
+	c := release.ReadHistory([][]byte{line})
 
 	if len(c.Entries) != 1 {
 		t.Fatalf("%+v", c)
@@ -279,7 +279,7 @@ func TestAnEntryCarriesItsFieldsAndItsLifecycle(t *testing.T) {
 
 func TestLinesSplitsOnNewlinesAndDropsBlankOnes(t *testing.T) {
 	t.Parallel()
-	got := lifecycle.Lines([]byte("a\n\n  \nb\r\nc"))
+	got := release.Lines([]byte("a\n\n  \nb\r\nc"))
 	var s []string
 	for _, l := range got {
 		s = append(s, string(l))
@@ -296,7 +296,7 @@ func TestSkippedLinesCountFileLinesNotNonBlankOnes(t *testing.T) {
 	lines, _ := chain(t, 2)
 	data := string(lines[0]) + "\n\n\ngarbage\n" + string(lines[1]) + "\n"
 
-	c := lifecycle.ReadFile([]byte(data))
+	c := release.ReadFile([]byte(data))
 
 	if len(c.Skipped) != 1 || c.Skipped[0].Line != 4 {
 		t.Fatalf("skipped %+v, want the one at line 4", c.Skipped)
@@ -329,13 +329,13 @@ func TestConcatenatingTwoBranchesInEitherOrderReadsTheSameSequence(t *testing.T)
 		}
 		left, right := branch("left", 1+seed%3), branch("right", 1+(seed/3)%3)
 
-		ab := lifecycle.ReadHistory(slices.Concat(base, left, right))
-		ba := lifecycle.ReadHistory(slices.Concat(base, right, left))
+		ab := release.ReadHistory(slices.Concat(base, left, right))
+		ba := release.ReadHistory(slices.Concat(base, right, left))
 
 		if len(ab.Findings) != 0 || len(ba.Findings) != 0 {
 			t.Fatalf("seed %d: a merge is not a finding: %+v %+v", seed, ab.Findings, ba.Findings)
 		}
-		if !slices.EqualFunc(ab.Entries, ba.Entries, func(a, b lifecycle.Entry) bool {
+		if !slices.EqualFunc(ab.Entries, ba.Entries, func(a, b release.HistoryEntry) bool {
 			return a.Digest == b.Digest
 		}) {
 			t.Fatalf("seed %d: the two orders read two sequences\n%v\n%v", seed, numbers(ab), numbers(ba))
@@ -351,15 +351,15 @@ func TestConcatenatingTwoBranchesInEitherOrderReadsTheSameSequence(t *testing.T)
 func TestShufflingTheLinesChangesNothingButTheSkippedLineNumbers(t *testing.T) {
 	t.Parallel()
 	lines, _ := chain(t, 12)
-	want := lifecycle.ReadHistory(lines)
+	want := release.ReadHistory(lines)
 	for seed := range 50 {
 		shuffled := slices.Clone(lines)
 		for i := len(shuffled) - 1; i > 0; i-- {
 			j := (seed*7919 + i*104729) % (i + 1)
 			shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
 		}
-		got := lifecycle.ReadHistory(shuffled)
-		if !slices.EqualFunc(got.Entries, want.Entries, func(a, b lifecycle.Entry) bool { return a.Digest == b.Digest }) {
+		got := release.ReadHistory(shuffled)
+		if !slices.EqualFunc(got.Entries, want.Entries, func(a, b release.HistoryEntry) bool { return a.Digest == b.Digest }) {
 			t.Fatalf("seed %d: %v, want %v", seed, numbers(got), numbers(want))
 		}
 		if len(got.Findings) != 0 {
@@ -379,8 +379,8 @@ func FuzzReadHistory(f *testing.F) {
 	f.Add([]byte("[1,2,3]\nnull\n\"x\"\n123\n"))
 	f.Add([]byte(`{"number":99999999999999999999}` + "\n"))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		c := lifecycle.ReadFile(data)
-		n := len(lifecycle.Lines(data))
+		c := release.ReadFile(data)
+		n := len(release.Lines(data))
 		if len(c.Entries)+len(c.Skipped) != n {
 			t.Fatalf("%d lines read as %d entries and %d skipped", n, len(c.Entries), len(c.Skipped))
 		}
@@ -403,7 +403,7 @@ func BenchmarkReadTenThousandEntries(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		c := lifecycle.ReadHistory(lines)
+		c := release.ReadHistory(lines)
 		if len(c.Entries) != 10000 || len(c.Findings) != 0 {
 			b.Fatalf("%d entries, %d findings", len(c.Entries), len(c.Findings))
 		}
@@ -417,9 +417,9 @@ func TestAPreviousThatNamesAnEntryOfTheSameNumberIsListed(t *testing.T) {
 	left, dl := write(t, spec{number: 2, second: 2, entity: "rule:a.b.1", previous: d1})
 	right, _ := write(t, spec{number: 2, second: 3, entity: "rule:a.b.2", previous: dl})
 
-	c := lifecycle.ReadHistory([][]byte{first, left, right})
+	c := release.ReadHistory([][]byte{first, left, right})
 
-	if len(c.Findings) != 1 || c.Findings[0].Kind != lifecycle.BrokenPrevious || c.Findings[0].Line != 3 {
+	if len(c.Findings) != 1 || c.Findings[0].Kind != release.BrokenPrevious || c.Findings[0].Line != 3 {
 		t.Fatalf("findings %+v, want one broken-previous at line 3", c.Findings)
 	}
 }
@@ -445,7 +445,7 @@ func TestWhenOrdersBeforePlanAndPlanBeforeTheDigest(t *testing.T) {
 	// when before plan: the earlier second carries the greater plan.
 	early, _ := at(5, 90)
 	late, _ := at(9, 10)
-	c := lifecycle.ReadHistory([][]byte{late, early})
+	c := release.ReadHistory([][]byte{late, early})
 	if c.Entries[0].When != "2026-01-01T00:00:05Z" {
 		t.Errorf("the later when came first: %s", c.Entries[0].When)
 	}
@@ -456,7 +456,7 @@ func TestWhenOrdersBeforePlanAndPlanBeforeTheDigest(t *testing.T) {
 		if da < db {
 			continue
 		}
-		c := lifecycle.ReadHistory([][]byte{b, a})
+		c := release.ReadHistory([][]byte{b, a})
 		if c.Entries[0].Plan != model.Digest(plan(k)) {
 			t.Fatalf("plan %d (digest %s) should come before plan %d (digest %s)", k, da, k+1, db)
 		}
@@ -474,7 +474,7 @@ func TestACheckerReviewIsReadOnlyWithTheDigestItIsOf(t *testing.T) {
 	reviewed := "sha256:" + strings.Repeat("c", 64)
 	review := func(with bool) []byte {
 		v := canon.Object{
-			"format": canon.Int(3), "number": canon.Int(1), "kind": canon.String(lifecycle.CheckerReviewKind),
+			"format": canon.Int(3), "number": canon.Int(1), "kind": canon.String(release.CheckerReviewKind),
 			"entity": canon.String("checker:wrapcheck-plugin"), "who": canon.String("alex"),
 			"when": canon.String("2026-01-01T00:00:01Z"), "plan": canon.String(plan(1)),
 		}
@@ -487,11 +487,11 @@ func TestACheckerReviewIsReadOnlyWithTheDigestItIsOf(t *testing.T) {
 		}
 		return b
 	}
-	c := lifecycle.ReadHistory([][]byte{review(true)})
+	c := release.ReadHistory([][]byte{review(true)})
 	if len(c.Skipped) > 0 || len(c.Entries) != 1 || string(c.Entries[0].Reviewed) != reviewed {
 		t.Fatalf("control: a review with its digest read as %+v, skipped %+v; want one entry of %s", c.Entries, c.Skipped, reviewed)
 	}
-	c = lifecycle.ReadHistory([][]byte{review(false)})
+	c = release.ReadHistory([][]byte{review(false)})
 	if len(c.Entries) != 0 || len(c.Skipped) != 1 || !strings.Contains(c.Skipped[0].Why, "reviewed") {
 		t.Fatalf("a review with no digest read as %+v, skipped %+v; want it skipped, naming reviewed", c.Entries, c.Skipped)
 	}

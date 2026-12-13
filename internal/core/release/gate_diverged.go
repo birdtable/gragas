@@ -1,4 +1,4 @@
-package lifecycle
+package release
 
 import (
 	"fmt"
@@ -14,7 +14,7 @@ import (
 // side's plan holds over its own tree, so only the two entries together say
 // that the sides disagree. On one branch the later entry's chain reaches the
 // earlier one, which is no finding.
-func diverged(file string, now Chain, since []Entry) []model.GateFinding {
+func diverged(file string, now Chain, since []HistoryEntry) []model.GateFinding {
 	l := linksOf(now)
 	order, byEntity := entitiesOf(since)
 	var out []model.GateFinding
@@ -38,8 +38,8 @@ func diverged(file string, now Chain, since []Entry) []model.GateFinding {
 // entitiesOf groups the entries since the merge base that change an entity
 // by the entity, in the order each first comes. An entry with no before
 // makes an entity, so it is no change of one.
-func entitiesOf(since []Entry) ([]string, map[string][]Entry) {
-	seen := map[string][]Entry{}
+func entitiesOf(since []HistoryEntry) ([]string, map[string][]HistoryEntry) {
+	seen := map[string][]HistoryEntry{}
 	var order []string
 	for _, e := range since {
 		if e.Before == nil {
@@ -56,7 +56,7 @@ func entitiesOf(since []Entry) ([]string, map[string][]Entry) {
 // movedApart says a and b, each a change of one entity, move some field both
 // found at one value to two different values. A field only one of them moves
 // is no disagreement. Both have a before.
-func movedApart(a, b Entry) bool {
+func movedApart(a, b HistoryEntry) bool {
 	other := fieldMoves(*b.Before, b.After)
 	return slices.ContainsFunc(fieldMoves(*a.Before, a.After), func(m fieldMove) bool {
 		return slices.ContainsFunc(other, func(o fieldMove) bool {

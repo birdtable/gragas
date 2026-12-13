@@ -1,4 +1,4 @@
-package lifecycle
+package release
 
 import (
 	"bytes"
@@ -164,7 +164,7 @@ type change struct {
 // there is compared: two entries that each make a new entity under one key are
 // an id clash, which validate lists and rule renumber settles. An entry
 // whose before and after are alike moves no field, so it is never compared.
-func twice(file string, now Chain, since []Entry) []model.GateFinding {
+func twice(file string, now Chain, since []HistoryEntry) []model.GateFinding {
 	l := linksOf(now)
 	order, seen := changesOf(since)
 	var out []model.GateFinding
@@ -186,7 +186,7 @@ func twice(file string, now Chain, since []Entry) []model.GateFinding {
 }
 
 // links is each entry of a chain by its digest, to walk its previous links.
-type links map[model.Digest]Entry
+type links map[model.Digest]HistoryEntry
 
 func linksOf(now Chain) links {
 	l := make(links, len(now.Entries))
@@ -199,7 +199,7 @@ func linksOf(now Chain) links {
 // reaches says the chain from e, through each entry's previous, comes to the
 // entry whose digest is d. A chain is walked at most once round the file, so
 // a loop a damaged line makes ends.
-func (l links) reaches(e Entry, d model.Digest) bool {
+func (l links) reaches(e HistoryEntry, d model.Digest) bool {
 	for range len(l) {
 		p, ok := l[e.Previous]
 		if !ok {
@@ -216,8 +216,8 @@ func (l links) reaches(e Entry, d model.Digest) bool {
 // changesOf groups the entries since the merge base that change an entity
 // by the change they make, in the order each change first comes. An entry
 // with no before makes an entity, so it is no change of one.
-func changesOf(since []Entry) ([]change, map[change][]Entry) {
-	seen := map[change][]Entry{}
+func changesOf(since []HistoryEntry) ([]change, map[change][]HistoryEntry) {
+	seen := map[change][]HistoryEntry{}
 	var order []change
 	for _, e := range since {
 		if e.Before == nil || *e.Before == e.After {
@@ -269,7 +269,7 @@ func fieldMoves(before, after model.Lifecycle) []fieldMove {
 
 // entriesSince are the entries now holds that the merge base does not: the
 // branch's own.
-func entriesSince(in GateIn, now Chain) []Entry {
+func entriesSince(in GateIn, now Chain) []HistoryEntry {
 	if in.NoBase {
 		return now.Entries
 	}
@@ -277,7 +277,7 @@ func entriesSince(in GateIn, now Chain) []Entry {
 	for _, e := range ReadFile(in.BaseHistory).Entries {
 		had[e.Digest] = true
 	}
-	var out []Entry
+	var out []HistoryEntry
 	for _, e := range now.Entries {
 		if !had[e.Digest] {
 			out = append(out, e)
@@ -309,7 +309,7 @@ func pinsOf(id model.RulebookIdentity) map[string]string {
 // merge base with no upgrade entry of its own. A rulebook the branch made
 // takes its pins with its init entries. The upstream pins are bindings,
 // which the lifecycle check holds.
-func pins(in GateIn, since []Entry) []model.GateFinding {
+func pins(in GateIn, since []HistoryEntry) []model.GateFinding {
 	before, after := pinsOf(in.Base.Identity), pinsOf(in.Book.Identity)
 	var changed []pin
 	for k, v := range after {
@@ -338,8 +338,8 @@ func pins(in GateIn, since []Entry) []model.GateFinding {
 
 // recordsPin says an entry since the merge base records the pin: its
 // upgrade entry, or for a rulebook the branch made, an init entry.
-func recordsPin(since []Entry, entity string, noBase bool) bool {
-	return slices.ContainsFunc(since, func(e Entry) bool {
+func recordsPin(since []HistoryEntry, entity string, noBase bool) bool {
+	return slices.ContainsFunc(since, func(e HistoryEntry) bool {
 		return (e.Kind == "upgrade" && e.Entity == entity) || (noBase && e.Kind == "init")
 	})
 }
