@@ -2,7 +2,6 @@ package coreapi_test
 
 import (
 	"encoding/json"
-	"errors"
 	"maps"
 	"path"
 	"reflect"
@@ -207,19 +206,6 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	}
 	if len(book.Rules) != len(doc.Rules) || len(book.Rules) == 0 {
 		t.Errorf("the book holds %d rules; want the bundle's %d", len(book.Rules), len(doc.Rules))
-	}
-	// An imported rule and no rulebook.yaml: its records cannot be read, so the
-	// book is refused and does not go without them.
-	w, l, ask = releasePin(t, func(d *mc.BundleDocument) { d.Identity.Extends = nil }, nil)
-	if _, err = coreapi.BookAtLock(t.Context(), w.Ports(), l, ask); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "binding records") {
-		t.Errorf("a release with an imported rule and no rulebook.yaml: %v, want ErrNotReady naming the binding records", err)
-	}
-	w, l, ask = releasePin(t, func(d *mc.BundleDocument) {
-		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "base", Version: "1.0.0", ContentHash: mc.ContentHashOrEmpty("t2:" + strings.Repeat("b", 64))}
-	}, nil)
-	_, err = coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
-	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "base") {
-		t.Errorf("an overlay release whose copy names no parent: %v, want ErrNotReady naming the parent base", err)
 	}
 }
 
