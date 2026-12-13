@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"io/fs"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -214,4 +216,48 @@ func stillAt(t *testing.T, w *porttest.World, tag, commit string) {
 			t.Errorf("%s is at %s; want it left at %s", tag, g.Commit, commit)
 		}
 	}
+}
+
+// TestNoFolderIsRefusedNamingIt: a folder that is not there ends the plan
+// refused, naming it, and nothing is tagged.
+func TestNoFolderIsRefusedNamingIt(t *testing.T) {
+	t.Parallel()
+	w := tagWorld(t, aRepo())
+	p := w.Ports()
+	p.Tree = noFolder{p.Tree}
+	_, err := coreapi.PlanReleaseTag(t.Context(), p, coreapi.TagAsk{Root: tagBook, Folder: "/out/9.9.9"})
+	tagRefused(t, err, model.Refused, "there is no folder /out/9.9.9 to tag")
+	if len(w.Tags) != 0 {
+		t.Errorf("tagged %+v; want nothing", w.Tags)
+	}
+}
+
+// TestAFolderOfAnotherContractMajorIsNotReadyNamingTheUpdate: a release of
+// a contract major this engine does not read is not refused as broken: the
+// plan is not ready and says which gragas reads it.
+func TestAFolderOfAnotherContractMajorIsNotReadyNamingTheUpdate(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.Seed(string(tagBook), map[string]string{"rulebook.yaml": "rulebook: example\n"})
+	files := tagFolderFiles()
+	files["bundle.json"] = strings.Replace(files["bundle.json"], `"contract":"`+model.ContractVersion+`"`, `"contract":"99.0"`, 1)
+	w.Seed(tagFolder, files)
+	w.SeedRepo(tagBook, aRepo())
+	_, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), coreapi.TagAsk{Root: tagBook, Folder: tagFolder})
+	tagRefused(t, err, model.NotReady, "99")
+	if r, _, _ := coreapi.RefusalOf(err); r == nil || !strings.Contains(r.Hint(), "update gragas to one that reads contract 99") {
+		t.Errorf("the hint does not name the gragas that reads the release: %v", err)
+	}
+	if len(w.Tags) != 0 {
+		t.Errorf("tagged %+v; want nothing", w.Tags)
+	}
+}
+
+// noFolder is a tree whose Open finds no folder, as the host's does for a
+// path that is not there; the fake fails a test that opens a root it was
+// not seeded with.
+type noFolder struct{ port.Tree }
+
+func (noFolder) Open(dir string) (model.Root, error) {
+	return "", &fs.PathError{Op: "open", Path: dir, Err: fs.ErrNotExist}
 }

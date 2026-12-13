@@ -31,9 +31,9 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 		return exit.Failed
 	}
 	s.applied = applyGiven(c)
-	world, ok := s.tagWorld()
+	world, code, ok := s.tagWorld()
 	if !ok {
-		return exit.Failed
+		return code
 	}
 	plan, err := coreapi.PlanReleaseTag(ctx, world, coreapi.TagAsk{Root: root, Folder: folder})
 	if err != nil {
@@ -57,8 +57,9 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 // tagWorld is the run's world with the Remote and the History the
 // settings' git makes: the folder is summed and tagged by the one and the
 // repository's tags and identity read by the other. With no git named the
-// run ends not ready, naming the setting, and ok is false.
-func (s *session) tagWorld() (world port.Ports, ok bool) {
+// run ends not ready, naming the setting; when the run has ended, ok is
+// false and code is its ending's exit.
+func (s *session) tagWorld() (world port.Ports, code int, ok bool) {
 	run := s.rec.id()
 	if run == "" {
 		run = dryRun
@@ -66,19 +67,16 @@ func (s *session) tagWorld() (world port.Ports, ok bool) {
 	h, err := s.p.History(run)
 	switch {
 	case errors.Is(err, ErrNoGit):
-		s.end(ending{word: model.NotReady, what: "release tag needs git to make the tag: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"})
-		return world, false
+		return world, s.end(ending{word: model.NotReady, what: "release tag needs git to make the tag: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"}), false
 	case err != nil:
-		s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()})
-		return world, false
+		return world, s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()}), false
 	}
 	world, err = s.withRemote(s.p.World, run)
 	if err != nil {
-		s.end(ending{word: model.Failed, what: err.Error()})
-		return world, false
+		return world, s.end(ending{word: model.Failed, what: err.Error()}), false
 	}
 	world.History = h
-	return world, true
+	return world, 0, true
 }
 
 // tagBlocks is the tag as a person reads it before it is made: its name,
