@@ -164,12 +164,12 @@ func rules() ddl.Table {
 	return ddl.Table{
 		Name: "rules",
 		Columns: []ddl.Column{
-			required("rule_id"),   // the rule's own name
-			required("statement"), // what the rule says
-			oneOf("strength", "must", "should", "may"),
-			oneOf("status", "active", "proposed", "trial", "retired"),
-			oneOf("origin", "authored", "migrated"),
-			optional("replaced_by_rule_id"), // the rule that replaces this one, when it is retired
+			required("rule_id"),                                       // the rule's own name
+			required("statement"),                                     // what the rule says
+			oneOf("strength", "must", "should", "may"),                // how binding the rule is
+			oneOf("status", "active", "proposed", "trial", "retired"), // where it is in its life
+			oneOf("origin", "authored", "migrated"),                   // written for this rulebook, or carried from an older one
+			optional("replaced_by_rule_id"),                           // the rule that replaces this one, when it is retired
 		},
 		PrimaryKey:  []string{"rule_id"},
 		ForeignKeys: []ddl.ForeignKey{{Columns: []string{"replaced_by_rule_id"}, Ref: "rules", RefColumns: []string{"rule_id"}}},
@@ -219,8 +219,11 @@ func ruleScopes() ddl.Table {
 // thing of the second.
 func link(table, first, firstTable, second, secondTable string) ddl.Table {
 	return ddl.Table{
-		Name:        table,
-		Columns:     []ddl.Column{{Name: first, Type: ddl.Text}, {Name: second, Type: ddl.Text}},
+		Name: table,
+		Columns: []ddl.Column{
+			{Name: first, Type: ddl.Text},  // the thing that has the other
+			{Name: second, Type: ddl.Text}, // the thing it has
+		},
 		PrimaryKey:  []string{first, second},
 		ForeignKeys: []ddl.ForeignKey{refer(firstTable, first), refer(secondTable, second)},
 	}
@@ -240,19 +243,35 @@ func exemptions() ddl.Table {
 	}
 }
 
-// exemptionSources are what backs an exemption.
+// sourceColumns are the columns of a reference to a source, as a rule and an
+// exemption both carry it, after the keys that tell whose it is. n is the
+// reference's position in the line's sources list: the load derives it, the
+// line does not carry it, so the round trip keeps the order.
+func sourceColumns() []ddl.Column {
+	n := required("n")
+	n.Type, n.Check = ddl.Integer, "n >= 1"
+	return []ddl.Column{
+		n,                                    // the position in the line's sources list, from 1
+		required("source_id"),                // the source that backs it
+		oneOf("backs", "statement", "check"), // what it backs: the statement, or the check
+		optional("location"),                 // where in the source, when it says
+		optional("says"),                     // what the source says there, when quoted
+	}
+}
+
+// exemptionSources are what backs an exemption, in the shape of ruleSources.
 func exemptionSources() ddl.Table {
 	return ddl.Table{
 		Name: "exemption_sources",
-		Columns: []ddl.Column{
+		Columns: append([]ddl.Column{
 			{Name: "rule_id", Type: ddl.Text},  // the exempted rule
 			{Name: "scope_id", Type: ddl.Text}, // the scope
-			required("source_id"),              // the source that backs it
-			optional("location"),               // where in the source, when it says
-			optional("says"),                   // what the source says there, when quoted
-		},
-		PrimaryKey:  []string{"rule_id", "scope_id", "source_id"},
+		}, sourceColumns()...),
+		PrimaryKey:  []string{"rule_id", "scope_id", "n"},
 		ForeignKeys: []ddl.ForeignKey{refer("exemptions", "rule_id", "scope_id")},
+		// One source may be cited at two places, so the place is part of the key.
+		// NULLs repeat in a UNIQUE: the check query of exemptionSources refuses the copy with none.
+		Indexes: []ddl.Index{{Name: "exemption_sources_reference", Columns: []string{"rule_id", "scope_id", "source_id", "backs", "location"}, Unique: true}},
 	}
 }
 
@@ -260,15 +279,14 @@ func exemptionSources() ddl.Table {
 func ruleSources() ddl.Table {
 	return ddl.Table{
 		Name: "rule_sources",
-		Columns: []ddl.Column{
+		Columns: append([]ddl.Column{
 			{Name: "rule_id", Type: ddl.Text}, // the rule
-			required("source_id"),             // the source that backs it
-			oneOf("backs", "statement", "check"),
-			optional("location"), // where in the source, when it says
-			optional("says"),     // what the source says there, when quoted
-		},
-		PrimaryKey:  []string{"rule_id", "source_id", "backs"},
+		}, sourceColumns()...),
+		PrimaryKey:  []string{"rule_id", "n"},
 		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id")},
+		// One source may be cited at two places of one rule, so the place is part of the key.
+		// NULLs repeat in a UNIQUE: the check query of ruleSources refuses the copy with none.
+		Indexes: []ddl.Index{{Name: "rule_sources_reference", Columns: []string{"rule_id", "source_id", "backs", "location"}, Unique: true}},
 	}
 }
 

@@ -1,39 +1,38 @@
 package contract
 
 import (
-	"flag"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-sql/ddl"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
-
-// goldenDir, as a folder of the package, is where the rendered tables are held, under the package.
-const goldenDir = "testdata/tables"
 
 // TestThePublishedTablesAreHeldByTheirGoldens: the statements of every table in
 // each dialect, and the reference queries, are the bytes of the golden files, so
-// a column, a key or a CHECK that changes is a diff in review.
+// a column, a key or a CHECK that changes is a diff in review. The files are
+// written by -update, and ddl.CheckGoldens then holds the folder to the tables.
 // Risk: a table changes and the files are not written again, so the store
 // creates tables no review has seen.
 func TestThePublishedTablesAreHeldByTheirGoldens(t *testing.T) {
-	t.Parallel()
-	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
-		files, err := ddl.Goldens(Tables())
-		if err != nil {
-			t.Fatal(err)
-		}
-		for name, content := range files {
-			if err := os.WriteFile(filepath.Join(goldenDir, name), []byte(content), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
+	files, err := ddl.Goldens(Tables())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := ddl.CheckGoldens(os.DirFS(goldenDir), Tables()); err != nil {
+	if err := os.MkdirAll("testdata/tables", 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range files {
+		configtest.Golden(t, "tables/"+name, []byte(content))
+	}
+	if err := ddl.CheckGoldens(os.DirFS("testdata/tables"), Tables()); err != nil {
 		t.Error(err)
 	}
 }
@@ -136,14 +135,18 @@ func TestEachTableCheckReadsOnlyTablesThatAreDeclared(t *testing.T) {
 // shape: each is the column that carries one and a word its text must hold, so
 // a CHECK that is dropped or loosened is a red line here before it is a diff
 // of the goldens.
-var guarded = []struct{ table, column, holds string }{
-	{"dimensions", "when_missing", "'refuse', 'warn', 'nothing'"},
-	{"tag_relations", "relation", "'implies'"},
-	{"tag_matchers", "matcher_kind", "'path', 'file_present', 'dependency', 'declared'"},
-	{"tag_matchers", "matcher_kind", "pattern_regex IS NOT NULL"},
-	{"rulebook", "only_row", "only_row = 1"},
-	{"rule_sources", "backs", "'statement', 'check'"},
-	{"rules", "strength", "IN ("},
+func guarded() []struct{ table, column, holds string } {
+	return []struct{ table, column, holds string }{
+		{"dimensions", "when_missing", "'refuse', 'warn', 'nothing'"},
+		{"tag_relations", "relation", "'implies'"},
+		{"tag_matchers", "matcher_kind", "'path', 'file_present', 'dependency', 'declared'"},
+		{"tag_matchers", "matcher_kind", "pattern_regex IS NOT NULL"},
+		{"rulebook", "only_row", "only_row = 1"},
+		{"rule_sources", "backs", "'statement', 'check'"},
+		{"rules", "strength", "IN ("},
+		{"rule_sources", "n", "n >= 1"},
+		{"exemption_sources", "n", "n >= 1"},
+	}
 }
 
 // checkOf is the CHECK of a column of a table, and whether the column exists.
@@ -163,14 +166,132 @@ func checkOf(tables []ddl.Table, table, column string) (string, bool) {
 // Risk: a CHECK is dropped, and a table of a value no reader knows loads clean.
 func TestEachRuleOfTheContractIsHeldByACheck(t *testing.T) {
 	t.Parallel()
-	for _, g := range guarded {
+	for _, g := range guarded() {
 		got, ok := checkOf(Tables(), g.table, g.column)
 		if !ok || !strings.Contains(got, g.holds) {
 			t.Errorf("%s.%s has CHECK %q, want one holding %q", g.table, g.column, got, g.holds)
 		}
 	}
 	loose := []ddl.Table{{Name: "dimensions", Columns: []ddl.Column{{Name: "when_missing", Type: ddl.Text}}}}
-	if got, _ := checkOf(loose, "dimensions", "when_missing"); strings.Contains(got, guarded[0].holds) {
+	if got, _ := checkOf(loose, "dimensions", "when_missing"); strings.Contains(got, guarded()[0].holds) {
 		t.Errorf("the plant of a column with no CHECK held %q", got)
+	}
+}
+
+// unique is the unique index of table over exactly columns, and whether it exists.
+func unique(tables []ddl.Table, table string, columns ...string) bool {
+	for _, tb := range tables {
+		for _, ix := range tb.Indexes {
+			if tb.Name == table && ix.Unique && slices.Equal(ix.Columns, columns) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// checkNamed is the query of the check called name, "" when none is.
+func checkNamed(checks []TableCheck, name string) string {
+	for _, c := range checks {
+		if c.Name == name {
+			return c.Query
+		}
+	}
+	return ""
+}
+
+// TestASourceCitedAtTwoPlacesIsKeptAndACopyWithNoPlaceIsRefused: one source at two
+// places of one rule is two rows, because the place is in the UNIQUE; a copy of
+// one reference with no place would pass a UNIQUE, since NULLs repeat, so a
+// named check query refuses it. Both are held for a rule and for an exemption.
+// Risk: the place leaves the UNIQUE and a rule that cites one source twice no
+// longer loads, or the check goes and a doubled reference loads clean.
+func TestASourceCitedAtTwoPlacesIsKeptAndACopyWithNoPlaceIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		table, check string
+		columns      []string
+	}{
+		{"rule_sources", "a rule cites a source once without a place", []string{"rule_id", "source_id", "backs", "location"}},
+		{"exemption_sources", "an exemption cites a source once without a place", []string{"rule_id", "scope_id", "source_id", "backs", "location"}},
+	} {
+		if !unique(Tables(), c.table, c.columns...) {
+			t.Errorf("%s has no UNIQUE over %v: one source at two places must be two rows, and no more than one at each", c.table, c.columns)
+		}
+		q := checkNamed(TableChecks(), c.check)
+		if !strings.Contains(q, "FROM "+c.table+" WHERE location IS NULL") || !strings.Contains(q, "HAVING COUNT(*) > 1") {
+			t.Errorf("check %q is %q: it must group the references with no location and keep the doubled", c.check, q)
+		}
+	}
+	// A plant that leaves the place out of the UNIQUE, which would refuse the rule with one source at two places.
+	planted := []ddl.Table{{Name: "rule_sources", Indexes: []ddl.Index{{Name: "x", Columns: []string{"rule_id", "source_id", "backs"}, Unique: true}}}}
+	if unique(planted, "rule_sources", "rule_id", "source_id", "backs", "location") {
+		t.Error("the plant with no location in its UNIQUE was taken for the one that holds it")
+	}
+}
+
+// uncommented are the columns of every []ddl.Column literal in src that carry no
+// comment on a line of their own value, and the tables (functions returning a
+// ddl.Table) with no doc comment, by name or by position.
+func uncommented(t *testing.T, name, src string) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, name, src, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncDecl:
+			if r := n.Type.Results; r != nil && len(r.List) == 1 && n.Doc == nil {
+				if sel, ok := r.List[0].Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Table" {
+					out = append(out, "table "+n.Name.Name)
+				}
+			}
+		case *ast.CompositeLit:
+			arr, ok := n.Type.(*ast.ArrayType)
+			if !ok {
+				return true
+			}
+			if sel, ok := arr.Elt.(*ast.SelectorExpr); !ok || sel.Sel.Name != "Column" {
+				return true
+			}
+			for _, e := range n.Elts {
+				first, last := fset.Position(e.Pos()).Line, fset.Position(e.End()).Line
+				found := false
+				for _, cg := range f.Comments {
+					if l := fset.Position(cg.Pos()).Line; l >= first && l <= last {
+						found = true
+					}
+				}
+				if !found {
+					out = append(out, "column at line "+strconv.Itoa(first))
+				}
+			}
+		}
+		return true
+	})
+	return out
+}
+
+// TestEveryTableAndColumnHasAComment: a comment per table and per column is the
+// Go comment on its value, until go-sql has a Comment field to move it into
+// (D37). The test reads the declaration, and a plant of a column with none and
+// of a table with none is found as well.
+// Risk: a column is added with no word on what it holds, and the published
+// schema says nothing of it.
+func TestEveryTableAndColumnHasAComment(t *testing.T) {
+	t.Parallel()
+	src, err := os.ReadFile("tables.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := uncommented(t, "tables.go", string(src)); len(got) != 0 {
+		t.Errorf("no comment on: %v", got)
+	}
+	plant := "package p\nimport \"github.com/birdtable/go-sql/ddl\"\nfunc bare() ddl.Table {\n\treturn ddl.Table{Columns: []ddl.Column{\n\t\t{Name: \"a\"}, // said\n\t\t{Name: \"b\"},\n\t}}\n}\n"
+	if got := uncommented(t, "plant.go", plant); len(got) != 2 {
+		t.Errorf("the plant has a table and a column with no comment, found %v", got)
 	}
 }

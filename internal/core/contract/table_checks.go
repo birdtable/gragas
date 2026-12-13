@@ -30,5 +30,17 @@ func TableChecks() []TableCheck {
 				`WHERE t.dimension_id = d.dimension_id AND m.matcher_kind = 'declared') ` +
 				`ORDER BY d.dimension_id;`,
 		},
+		{
+			Name:    "a rule cites a source once without a place",
+			Comment: "UNIQUE lets NULLs repeat, so two references to one source with the same backs and no location would both load; with a place they are two references, without one they are a copy.",
+			Query: `SELECT rule_id, source_id, backs FROM rule_sources WHERE location IS NULL ` +
+				`GROUP BY rule_id, source_id, backs HAVING COUNT(*) > 1 ORDER BY rule_id, source_id, backs;`,
+		},
+		{
+			Name:    "an exemption cites a source once without a place",
+			Comment: "The same as for a rule: a copy of one reference with no location is refused, since UNIQUE lets NULLs repeat.",
+			Query: `SELECT rule_id, scope_id, source_id, backs FROM exemption_sources WHERE location IS NULL ` +
+				`GROUP BY rule_id, scope_id, source_id, backs HAVING COUNT(*) > 1 ORDER BY rule_id, scope_id, source_id, backs;`,
+		},
 	}
 }
