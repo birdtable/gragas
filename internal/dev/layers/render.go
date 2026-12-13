@@ -166,6 +166,10 @@ func (t *Table) ownerRow(w *block, e External) {
 	for _, w := range e.Within {
 		files = append(files, "!**/"+Folder(w)+"/**/*.go")
 	}
+	for _, m := range e.Modules {
+		// the folder's own files and those below it: a glob of **/ between two slashes needs a folder
+		files = append(files, "!**/"+m+"/*.go", "!**/"+m+"/**/*.go")
+	}
 	for _, r := range t.Rows {
 		if r.Kind == KindTests {
 			for _, pkg := range r.Packages {

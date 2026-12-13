@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
-	"sort"
+	"slices"
 	"time"
 )
 
@@ -19,10 +21,10 @@ import (
 // (that is operating-system code, which gragas has none of): the caller wraps
 // each case in the system's own meter, such as /usr/bin/time -l (macOS) or
 // -v (Linux), against the 64 MB budget.
-func bench(dir, db string, runs int) error {
+func bench(ctx context.Context, out io.Writer, dir, db string, runs int) error {
 	self, err := os.Executable()
 	if err != nil {
-		return err
+		return fmt.Errorf("measure: the program's own path: %w", err)
 	}
 	cases := []struct {
 		name string
@@ -33,20 +35,26 @@ func bench(dir, db string, runs int) error {
 		{"explain, DuckDB copy", []string{"db", db, "internal/aaa/bbb/x.go"}},
 		{"find, DuckDB copy", []string{"find", db, "abc"}},
 	}
-	fmt.Printf("%d runs each\n", runs)
+	if _, err := fmt.Fprintf(out, "%d runs each\n", runs); err != nil {
+		return fmt.Errorf("measure: %w", err)
+	}
 	for _, c := range cases {
 		var times []time.Duration
 		for range runs {
-			cmd := exec.Command(self, c.args...)
-			start := time.Now()
-			if err := cmd.Run(); err != nil {
-				return fmt.Errorf("%s: %w", c.name, err)
+			start := time.Now() //nolint:forbidigo // arch.ports.1: a dev tool times its own subprocess; there is no Clock port in store/
+			// The program is this binary, started again to be timed as a cold process; go-proc's
+			// package is barred outside internal/host/tool (arch.ports.6), and store/ is its own module.
+			cmd := exec.CommandContext(ctx, self, c.args...) //nolint:forbidigo,gosec // cli.process.1, G204: the program is this binary's own path, its arguments are this tool's fixed cases
+			if out, err := cmd.CombinedOutput(); err != nil {
+				return fmt.Errorf("%s: %w: %s", c.name, err, out)
 			}
 			times = append(times, time.Since(start))
 		}
-		sort.Slice(times, func(i, j int) bool { return times[i] < times[j] })
-		fmt.Printf("%-24s median %7.1f ms   worst %7.1f ms\n", c.name,
-			float64(times[len(times)/2].Microseconds())/1000, float64(times[len(times)-1].Microseconds())/1000)
+		slices.Sort(times)
+		if _, err := fmt.Fprintf(out, "%-24s median %7.1f ms   worst %7.1f ms\n", c.name,
+			float64(times[len(times)/2].Microseconds())/1000, float64(times[len(times)-1].Microseconds())/1000); err != nil {
+			return fmt.Errorf("measure: %w", err)
+		}
 	}
 	return nil
 }

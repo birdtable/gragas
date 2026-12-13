@@ -1253,6 +1253,19 @@ tasks:
           CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: store is red" >&2; exit 1; }
         timeout: 5m
 
+  # The store module's lint (store/, G15), as vuln-store runs it: the pinned golangci-lint with the repository's own .golangci.yml, from
+  # store/ with CGO_ENABLED=1, since `task lint` runs ./... from the root and a module of its own is outside it. A hit is red and nothing
+  # waives one but a line-level nolint with its reason; a plant holds that (TestTheStoreLintIsRedOnAStoreHit).
+  lint-store:
+    desc: golangci-lint with the repository's .golangci.yml over the store module (store/), with cgo on, where DuckDB ships a library and cgo has a compiler
+    dir: store
+    cmds:
+      - cmd: |
+          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
+          CGO_ENABLED=1 go build ./... || { echo "lint-store: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run -c ../.golangci.yml --allow-parallel-runners ./... || { echo "lint-store is red" >&2; exit 1; }
+        timeout: 10m
+
   licences:
     desc: go-licenses on each system of the list, side by side
     deps:
@@ -1771,6 +1784,8 @@ tasks:
         timeout: 6m
       - task: licences-store
         timeout: 6m
+      - task: lint-store
+        timeout: 10m
       - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} ./...
         timeout: 30m
       - cmd: sh ../gate/ci-store.sh
