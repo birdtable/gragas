@@ -41,7 +41,7 @@ func (r rules) globFault(g string) string {
 	if _, err := pathglob.Parse(g); err != nil {
 		return err.Error()
 	}
-	for _, part := range strings.Split(g, "/") {
+	for part := range strings.SplitSeq(g, "/") {
 		sample := strings.NewReplacer("**", "x", "*", "x", "?", "x").Replace(part)
 		if _, err := r.names.Portable(sample); err != nil {
 			return fmt.Sprintf("is not a glob: %q is refused: %v", part, err)

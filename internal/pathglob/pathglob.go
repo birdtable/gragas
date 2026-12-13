@@ -42,7 +42,7 @@ func Parse(g string) (Glob, error) {
 	if strings.ContainsAny(g, "[]{}\\") {
 		return Glob{}, fmt.Errorf("the glob %q has a glob character beyond *, ? and **: %w", g, ErrGlob)
 	}
-	for _, part := range strings.Split(g, "/") {
+	for part := range strings.SplitSeq(g, "/") {
 		if strings.Contains(part, "**") && part != "**" {
 			return Glob{}, fmt.Errorf("the glob %q has ** with other characters in its part: %w", g, ErrGlob)
 		}

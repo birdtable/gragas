@@ -1,6 +1,9 @@
 package project
 
-import "sort"
+import (
+	"cmp"
+	"slices"
+)
 
 // A Dependency is one dependency the project's manifests name, as the
 // dependency reader gave it: the facts a dependency matcher reads.
@@ -68,12 +71,11 @@ func (m Matchers) Tag(f Facts) Tagged {
 	for i, p := range f.Paths {
 		order[p] = i
 	}
-	sort.SliceStable(out.Files, func(a, b int) bool {
-		x, y := out.Files[a], out.Files[b]
+	slices.SortStableFunc(out.Files, func(x, y FileTag) int {
 		if x.Path != y.Path {
-			return order[x.Path] < order[y.Path]
+			return cmp.Compare(order[x.Path], order[y.Path])
 		}
-		return x.Tag < y.Tag
+		return cmp.Compare(x.Tag, y.Tag)
 	})
 	seenTag := map[string]bool{}
 	for i, r := range m.rows {
@@ -85,7 +87,7 @@ func (m Matchers) Tag(f Facts) Tagged {
 			out.Packages = append(out.Packages, PackageTag{Tag: r.Tag, Matcher: r.ID, Evidence: ev})
 		}
 	}
-	sort.SliceStable(out.Packages, func(a, b int) bool { return out.Packages[a].Tag < out.Packages[b].Tag })
+	slices.SortStableFunc(out.Packages, func(x, y PackageTag) int { return cmp.Compare(x.Tag, y.Tag) })
 	return out
 }
 
@@ -95,6 +97,8 @@ func (m Matchers) Tag(f Facts) Tagged {
 func (m Matchers) evidence(i int, f Facts) (string, bool) {
 	r := m.rows[i]
 	switch r.Evidence {
+	case EvidencePath:
+		// A path matcher gives a file its tag, in Tag; it has no evidence for a package.
 	case EvidenceFilePresent:
 		for _, p := range f.Paths {
 			if m.globs[i].Match(p) {

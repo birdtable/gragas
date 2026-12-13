@@ -98,11 +98,11 @@ func TestARowThatIsNoMatcherIsRefused(t *testing.T) {
 func TestManyPathsAgainstManyPatternsGiveEachFileItsRow(t *testing.T) {
 	t.Parallel()
 	var rows []project.Matcher
-	for i := 0; i < 93; i++ {
+	for i := range 93 {
 		rows = append(rows, project.Matcher{ID: int64(i + 1), Tag: fmt.Sprintf("t%02d", i), Evidence: project.EvidencePath, Pattern: fmt.Sprintf("pkg%02d/**/*.go", i)})
 	}
 	var paths []string
-	for j := 0; j < 4406; j++ {
+	for j := range 4406 {
 		paths = append(paths, fmt.Sprintf("pkg%02d/sub/f%d.go", j%93, j))
 	}
 	got := mustMatchers(t, rows...).Tag(project.Facts{Paths: paths}).Files
