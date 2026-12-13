@@ -139,7 +139,7 @@ $ gragas --help
                                           tool and write the proof grid
     rebind <id> [--flags]                 Move a rule's binding to another tool
                                           setting
-    release [--flags]                     Write the rulebook's release folder
+    release [command] [--flags]           Write the rulebook's release folder
                                           and print its fingerprint
     resolve                               List the rulebook a chain resolves to,
                                           and where each entry came from

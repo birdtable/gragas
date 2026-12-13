@@ -220,7 +220,7 @@ $ gragas --help --all
     rebind <id> [--flags]                 Move a rule's
                                           binding to another
                                           tool setting
-    release [--flags]                     Write the
+    release [command] [--flags]           Write the
                                           rulebook's release
                                           folder and print
                                           its fingerprint

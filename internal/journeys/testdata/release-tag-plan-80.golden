@@ -1,0 +1,27 @@
+$ gragas release tag <repo>/out/1.2.0
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+tag
+  v1.2.0, annotated, in
+  <repo>/book
+
+commit
+  the tree of
+  <repo>/out/1.2.0,
+  15 files
+  its parent the commit HEAD names, or none when there is no commit
+  no branch, work tree or HEAD moves, no hook runs, nothing is pushed
+
+message
+  release fixture-base 1.2.0
+  fingerprint:
+  t2:<sum>
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas release tag
+<repo>/out/1.2.0
+--apply
+--- stderr

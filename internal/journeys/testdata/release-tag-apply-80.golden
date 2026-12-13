@@ -1,0 +1,27 @@
+$ gragas release tag <repo>/out/1.2.0 --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+tag
+  v1.2.0, annotated, in
+  <repo>/book
+
+commit
+  the tree of
+  <repo>/out/1.2.0,
+  15 files
+  its parent the commit HEAD names, or none when there is no commit
+  no branch, work tree or HEAD moves, no hook runs, nothing is pushed
+
+message
+  release fixture-base 1.2.0
+  fingerprint:
+  t2:<sum>
+
+  done       tagged
+  <repo>/out/1.2.0
+  as v1.2.0 at
+  t2:<sum>
+    git push origin v1.2.0
+--- stderr
