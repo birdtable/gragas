@@ -90,6 +90,28 @@ func TestReaderReadsADotlessModuleAReplaceCovers(t *testing.T) {
 	}
 }
 
+// TestReaderRefusesAReplacedPathHoldingWhatAnImportPathMayNot: a replace skips
+// go's registry form of a path, not the characters an import path may hold,
+// so a path with an escape, a space or a bidirectional override is refused,
+// naming the file, and no rows.
+func TestReaderRefusesAReplacedPathHoldingWhatAnImportPathMayNot(t *testing.T) {
+	t.Parallel()
+	for name, path := range map[string]string{
+		"an escape":                "my\x1b[2Jlib",
+		"a space":                  "my lib",
+		"a right-to-left override": "my\u202elib",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			data := "module x\n\nrequire \"" + path + "\" v0.0.0\n\nreplace \"" + path + "\" => ./mylib\n"
+			rows, err := read(t, map[string]string{"go.mod": data})
+			if err == nil || rows != nil || !strings.Contains(err.Error(), "go.mod") {
+				t.Errorf("rows = %v, err = %v; want no rows and an error naming go.mod", rows, err)
+			}
+		})
+	}
+}
+
 func TestReaderHoldsTheCapAtItsBoundary(t *testing.T) {
 	t.Parallel()
 	mod := "module x\n\nrequire a.b/c v1.0.0\n"
