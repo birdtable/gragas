@@ -20,9 +20,11 @@ func storeRowPlants(config string) map[string]string {
 	const driver = "github.com/duckdb/duckdb-go/v2"
 	files := map[string]string{".golangci.yml": config}
 	files["stub/go.mod"] = "module " + driver + "\n\ngo 1.23.0\n"
-	for _, p := range []struct{ dir, pkg string }{{"", "duckdb"}, {"/sub", "sub"}} {
-		files["stub"+p.dir+"/p.go"] = "// Package " + p.pkg + " is a stand-in.\npackage " + p.pkg + "\n\n// Name is a stand-in.\nconst Name = \"x\"\n"
+	standin := func(pkg string) string {
+		return "// Package " + pkg + " is a stand-in.\npackage " + pkg + "\n\n// Name is a stand-in.\nconst Name = \"x\"\n"
 	}
+	files["stub/p.go"] = standin("duckdb")
+	files["stub/sub/p.go"] = standin("sub")
 	files["go.mod"] = "module example.com/planted\n\ngo 1.23.0\n\nrequire " + driver + " v2.0.0\n\nreplace " + driver + " => ./stub\n"
 	use := func(pkg, imp, name string) string {
 		return "// Package " + pkg + " is a plant.\npackage " + pkg + "\n\nimport \"" + imp + "\"\n\n// Use reads the stand-in.\nfunc Use() string { return " + name + ".Name }\n"

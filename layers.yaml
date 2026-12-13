@@ -1260,7 +1260,6 @@ external:
     # The dev commands replace a file whole through the package, not a copy of
     # their own.
     also:
-      - {owner: internal/host/store, why: "the store writes its table files whole through the package, as the atomic-write row says"}
       - {owner: cmd/gragas-dev, why: "the stamp, the tools' programs and the generated files are replaced whole through go-files/write"}
       - {owner: cmd/gragas-generate, why: "judge-links-within: the generated files are replaced whole beneath the root through go-files/write's FileIn"}
       - {owner: cmd/gragas-release, why: "the binary the release check starts is written through go-files/write's Runnable, which holds the fork lock until the file is closed"}
