@@ -173,6 +173,6 @@ func asRead(t *testing.T, tr port.Tree, root model.Root, names port.Names) {
 		t.Errorf("ReadWithin(rules, %s) = %q, want an error, since it is a folder", names, data)
 	}
 	if _, err := tr.ReadWithin(root, "../away.yaml", ample, names); !errors.Is(err, port.ErrOutside) {
-		t.Errorf("ReadWithin(../away.yaml, %s) = %v, want ErrOutside", names, err)
+		t.Errorf("ReadWithin(../away.yaml, %s) = %v, want ErrOutside", namesWord(names), err)
 	}
 }
