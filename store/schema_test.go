@@ -141,6 +141,9 @@ func TestAPatternMeansWhatTheHarnessesMean(t *testing.T) {
 		{"cmd/*/main.go", "cmd/x/y/main.go", false},
 		{"docs/**", "docs/a/b.md", true},
 		{"docs/**", "doc/a.md", false},
+		{"docs/é.md", "docs/é.md", true},
+		{"docs/*.md", "docs/日本.md", true},
+		{"docs/é.md", "docs/Ã©.md", false},
 		{"a?c", "abc", true},
 		{"a?c", "a/c", false},
 		{"a.c", "abc", false},
@@ -173,6 +176,7 @@ func TestTheSchemaRefusesWhatTheModelForbids(t *testing.T) {
 		"an exemption of no rule":        `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('nope', 2, 'why')`,
 		"a path matcher with no pattern": `INSERT INTO tag_matchers (tag_id, matcher_kind) VALUES ('file:go', 'path')`,
 		"a dependency matcher unnamed":   `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('technology:go', 'dependency', '')`,
+		"a second settings row":          "INSERT INTO settings (size_guard) VALUES ('1MB'), ('2MB')",
 		"an unknown relation":            `INSERT INTO tag_relations VALUES ('kind:cli', 'technology:go', 'likes')`,
 	} {
 		if _, err := s.db.ExecContext(ctx, q); err == nil {
