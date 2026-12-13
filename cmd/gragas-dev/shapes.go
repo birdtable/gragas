@@ -2,15 +2,15 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/dev/say"
 )
 
 // shapesText is one text the push check reads: where it comes from, and the text. The place names a commit by
@@ -26,7 +26,7 @@ type shapesText struct {
 // what this holds is the text a diff does not carry.
 func shapesGather(log string, branches []string, title string) ([]shapesText, error) {
 	var out []shapesText
-	for _, rec := range strings.Split(log, "\x01") {
+	for rec := range strings.SplitSeq(log, "\x01") {
 		rec = strings.TrimLeft(rec, "\n")
 		if rec == "" {
 			continue
@@ -56,6 +56,7 @@ func shapesGather(log string, branches []string, title string) ([]shapesText, er
 // the one reader of the one pattern set, so this command judges nothing itself. It prints the reader's lines,
 // which name a place and a class and never the text.
 func runShapes(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("shapes", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the repository the push is read from")
@@ -73,16 +74,16 @@ func runShapes(ctx context.Context, environ, args []string, stdout, stderr io.Wr
 		return 2
 	}
 	if *base == "" {
-		fmt.Fprintln(stderr, "shapes: --base is empty: the commits of the push cannot be told")
+		talk.Text("shapes: --base is empty: the commits of the push cannot be told" + "\n")
 		return 2
 	}
 	if _, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", *base+"^{commit}"); err != nil {
-		fmt.Fprintf(stderr, "shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base)
+		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
 		return 1
 	}
 	log, err := secretsGit(ctx, environ, *dir, "log", "--format=%H%x00%B%x01", *base+"..HEAD")
 	if err != nil {
-		fmt.Fprintf(stderr, "shapes: git log of the push failed, so no message was read: %v\n", err)
+		talk.Text(fmt.Sprintf("shapes: git log of the push failed, so no message was read: %v\n", err))
 		return 1
 	}
 	if head, err := secretsGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
@@ -96,49 +97,87 @@ func runShapes(ctx context.Context, environ, args []string, stdout, stderr io.Wr
 	}
 	texts, err := shapesGather(log, branches, title)
 	if err != nil {
-		fmt.Fprintf(stderr, "shapes: %v\n", err)
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return 1
 	}
 	if len(texts) == 0 {
-		fmt.Fprintln(stderr, "shapes: the push holds no commit, branch or title to read: this check is red, since nothing was read")
+		talk.Text("shapes: the push holds no commit, branch or title to read: this check is red, since nothing was read" + "\n")
 		return 1
 	}
-	data, err := json.Marshal(texts)
-	if err != nil {
-		fmt.Fprintf(stderr, "shapes: %v\n", err)
-		return 1
-	}
+	data := shapesJSON(texts)
 	if *outFile != "" {
 		if err := os.WriteFile(*outFile, data, 0o600); err != nil {
-			fmt.Fprintf(stderr, "shapes: %v\n", err)
+			talk.Text(fmt.Sprintf("shapes: %v\n", err))
 			return 1
 		}
 		return 0
 	}
 	if *reader == "" || *patterns == "" {
-		fmt.Fprintln(stderr, "shapes: --reader and --patterns are both needed to read the texts (or --out to write them)")
+		talk.Text("shapes: --reader and --patterns are both needed to read the texts (or --out to write them)\n")
 		return 2
 	}
+	return shapesRead(ctx, environ, shapesReader{node: *node, reader: *reader, patterns: *patterns}, data, stdout, stderr)
+}
+
+type shapesReader struct{ node, reader, patterns string }
+
+// shapesRead runs ci's reader over the texts, which it hands over as a file in a directory of its own, and gives
+// the reader's exit as its own. A reader that did not run is red: nothing was read.
+func shapesRead(ctx context.Context, environ []string, r shapesReader, data []byte, stdout, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
 	tmp, err := os.MkdirTemp("", "shapes-")
 	if err != nil {
-		fmt.Fprintf(stderr, "shapes: %v\n", err)
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return 1
 	}
-	defer os.RemoveAll(tmp)
+	defer func() {
+		if err := os.RemoveAll(tmp); err != nil {
+			talk.Text(fmt.Sprintf("shapes: the texts file was left behind: %v\n", err))
+		}
+	}()
 	file := filepath.Join(tmp, "texts.json")
 	if err := os.WriteFile(file, data, 0o600); err != nil {
-		fmt.Fprintf(stderr, "shapes: %v\n", err)
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return 1
 	}
-	cmd := exec.CommandContext(ctx, *node, *reader, "--patterns", *patterns, "--texts", file)
-	cmd.Stdout, cmd.Stderr, cmd.Env = stdout, stderr, []string{"PATH=" + os.Getenv("PATH")}
-	if err := cmd.Run(); err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			return ee.ExitCode()
+	res, err := progRun{name: r.node, args: []string{r.reader, "--patterns", r.patterns, "--texts", file}, env: environ, stdout: stdout, stderr: stderr, timeout: outputTimeout}.do(ctx)
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: the reader did not run, so nothing was read: %v\n", err))
+		return 1
+	}
+	return res.Code
+}
+
+// shapesJSON writes texts as a JSON list of {place, text}: quotes, backslashes and controls escaped, bytes that
+// are no UTF-8 as U+FFFD, so what the reader parses is the text it was given and no file is ever unreadable.
+func shapesJSON(texts []shapesText) []byte {
+	var b strings.Builder
+	str := func(s string) {
+		b.WriteByte('"')
+		for _, r := range s {
+			switch {
+			case r == '"' || r == '\\':
+				b.WriteByte('\\')
+				b.WriteRune(r)
+			case r < 0x20:
+				fmt.Fprintf(&b, "\\u%04x", r)
+			default:
+				b.WriteRune(r)
+			}
 		}
-		fmt.Fprintf(stderr, "shapes: the reader did not run, so nothing was read: %v\n", err)
-		return 1
+		b.WriteByte('"')
 	}
-	return 0
+	b.WriteByte('[')
+	for i, t := range texts {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(`{"place":`)
+		str(t.Place)
+		b.WriteString(`,"text":`)
+		str(t.Text)
+		b.WriteByte('}')
+	}
+	b.WriteByte(']')
+	return []byte(b.String())
 }

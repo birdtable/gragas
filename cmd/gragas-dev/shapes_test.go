@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -39,5 +40,19 @@ func TestShapesGatherReadsWhatADiffDoesNotCarry(t *testing.T) {
 	}
 	if _, err := shapesGather("short\x00x\x01", nil, ""); err == nil || !strings.Contains(err.Error(), "not a commit") {
 		t.Errorf("a malformed log line is not an error: %v", err)
+	}
+}
+
+// TestShapesJSONIsWhatTheReaderParses holds the hand-written JSON to encoding/json's reading: quotes, backslashes,
+// controls, a newline, non-ASCII and an astral rune come back as the text given.
+func TestShapesJSONIsWhatTheReaderParses(t *testing.T) {
+	t.Parallel()
+	in := []shapesText{{"commit 1a2b3c4 message", "a \"q\" \\ \t\n\x01 é 😀"}, {"branch name", "g1.2-x"}}
+	var got []shapesText
+	if err := json.Unmarshal(shapesJSON(in), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != in[0] || got[1] != in[1] {
+		t.Errorf("got %q, want %q", got, in)
 	}
 }
