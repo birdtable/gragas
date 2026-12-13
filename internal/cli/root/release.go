@@ -93,7 +93,47 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 	report.Written = true
 	s.data = report
 	s.change("make", folder)
-	return s.end(ending{word: model.Done, what: "wrote " + folder + " at " + plan.Fingerprint}, lead...)
+	if e, ok := s.releaseRecords(ctx, c, world, plan); !ok {
+		return s.end(e, lead...)
+	}
+	return s.end(ending{word: model.Done, what: "wrote " + folder + " at " + plan.Fingerprint + ", and the release's records", next: "land the records and the folder by a pull request"}, lead...)
+}
+
+// releaseRecords writes the release's records to the rulebook once its
+// folder is written: the version and the tested set in rulebook.yaml and
+// one history entry, through the one write path, with no commit. ok is
+// false with the ending of a run whose records were not written: the folder
+// stands, and the owner removes it before releasing again.
+func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world port.Ports, plan coreapi.ReleasePlan) (ending, bool) {
+	root, ok := s.folder()
+	if !ok {
+		return ending{word: model.Failed, what: "the rulebook's folder could not be read"}, false
+	}
+	argv, end := ruleArgv(c, nil)
+	record, line, err := s.planLinesAt(argv, end)
+	if err != nil {
+		return ending{word: model.Usage, what: err.Error(), next: helpLine(c)}, false
+	}
+	ask := model.ChangeAsk{Root: root, Command: record, Applies: line, Line: s.line, Who: c.CommandPath(),
+		Run: s.rec.id(), Engine: s.build.String(), NamesFile: s.p.Config.NamesFile}
+	ch, err := coreapi.ReleaseRecords(ctx, world, ask, plan)
+	if err != nil {
+		return ending{word: model.Failed, what: "the release's records could not be planned: " + err.Error()}, false
+	}
+	out := ch.Apply(ctx, "")
+	switch {
+	case out.Word == model.Done:
+		for _, p := range out.Changes {
+			s.change("write", p)
+		}
+		return ending{}, true
+	case out.Refusal != nil:
+		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), next: out.Refusal.Hint()}, false
+	}
+	if out.Cause != nil {
+		s.diag("error: ", out.Cause.Error())
+	}
+	return ending{word: model.Failed, what: "the folder is written and the records are not: run " + out.Run + " failed"}, false
 }
 
 // releaseBlocks is the plan as a person reads it: the version, the
@@ -143,6 +183,11 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 		model.Heading{Text: "proof"}, model.List{Items: proof},
 		model.Heading{Text: "owner inputs"}, model.List{Items: inputs},
 		model.Heading{Text: "folder"}, model.List{Items: []string{fmt.Sprintf("%s, %s", folder, model.Plural(len(plan.Files), "file"))}},
+		model.Heading{Text: "records"}, model.List{Items: []string{
+			"rulebook.yaml: version " + plan.Version + " and the tested set",
+			"history.jsonl: appends one entry (release)",
+			"written as files: gragas makes no commit",
+		}},
 		model.Heading{Text: "fingerprint"}, model.List{Items: []string{plan.Fingerprint}},
 	}
 }

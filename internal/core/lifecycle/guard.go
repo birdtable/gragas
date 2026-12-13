@@ -190,7 +190,7 @@ func GuardedParts() []string {
 // finding, and a finding is refused.
 func UnguardedParts() map[string]string {
 	return map[string]string{
-		"Identity":     "rulebook.yaml: init writes it once and migrate its format; no command changes its name, version, owners or governance, so a hand edit is the only way",
+		"Identity":     "rulebook.yaml: init writes it once, migrate its format and release's yes its version and tested set; no command changes its name, owners or governance, so a hand edit is the only way",
 		"Structure":    "structure.yaml: init writes it once and migrate its format; no command adds a layer or a kind yet",
 		"Clashed":      "rules whose id another rule holds: the loader's finding, refused already",
 		"Anchors":      "the guide's headings: prose (S59)",
