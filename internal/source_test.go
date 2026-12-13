@@ -496,6 +496,7 @@ func sourceChecks(t *testing.T, tb *layers.Table, w world) map[string]func(*test
 		"blocked children": func(*testing.T) []string { return blockedChildren(all) },
 		"drains named":     func(*testing.T) []string { return drainNamed(all) },
 		"start sites":      func(*testing.T) []string { return startSites(all) },
+		"git importers":    func(*testing.T) []string { return gitImporters(all) },
 		"private keys":     func(*testing.T) []string { return keyReads(all) },
 	}
 }

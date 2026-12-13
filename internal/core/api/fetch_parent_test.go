@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -193,7 +194,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	}
 	// The cache holds the release, fetched for a pin with its hash: validate
 	// gives main's finding, the empty hash refused, and no notice.
-	if _, err := release.Fetch(ctx, w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
+	if _, err := release.Fetch(ctx, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	v, err = coreapi.ValidateReleased(ctx, w.Ports(), root, "", parentReleases(w))

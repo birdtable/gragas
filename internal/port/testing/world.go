@@ -58,7 +58,7 @@ type World struct {
 	tagInfos map[string]map[string]model.TagInfo
 	tips     map[string]*tipRepo // each source's default branch, by source
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
-	// unopened are the roots Remote.Fetch placed and no Tree.Open has opened
+	// unopened are the roots Medium.Release placed and no Tree.Open has opened
 	// since: the Tree, the Writer, the Journal and the Lock refuse them, as
 	// host/fs refuses a root its Tree did not open; Tree.Open, and the git
 	// ports, which reach a folder by its path, do not.
@@ -125,7 +125,7 @@ func NewWorld(t Reporter) *World {
 func (w *World) Ports() port.Ports {
 	return port.Ports{
 		Tree: treePort{w}, Writer: writerPort{w}, Lock: lockPort{w}, Journal: journalPort{w},
-		History: historyPort{w}, Remote: remotePort{w}, Sandbox: sandboxPort{w},
+		History: historyPort{w}, Remote: remotePort{w}, Medium: mediumPort{w}, Sandbox: sandboxPort{w},
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
 		Plugins: &w.plugins, FileJournal: fileJournalPort{w},

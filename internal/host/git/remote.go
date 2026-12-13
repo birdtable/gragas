@@ -37,7 +37,7 @@ import (
 // errNoChange is a commit whose named paths hold what HEAD holds.
 var errNoChange = errors.New("the path holds what HEAD holds, so there is nothing to commit")
 
-// Fetch fetches the tag of the repository at from into the releases cache
+// fetch fetches the tag of the repository at from into the releases cache
 // and answers the folder holding the files of its commit. from is an
 // absolute path to a repository or a bare mirror on this machine, or an
 // https:// or ssh:// URL; any other form is refused. Before
@@ -58,7 +58,7 @@ var errNoChange = errors.New("the path holds what HEAD holds, so there is nothin
 // go to a folder of their own, named by the commit, which is renamed into
 // place whole, so a failure changes nothing in the cache and a tag fetched
 // again is answered as it is.
-func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err error) {
+func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err error) {
 	src, err := parseSource(from)
 	if err != nil {
 		return "", err
@@ -154,12 +154,12 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
 	return nil
 }
 
-// Fetched answers the folder Fetch placed for the tag of from, from the
+// fetched answers the folder fetch placed for the tag of from, from the
 // releases cache alone: the source is judged as Fetch judges it, and its
 // cache repository is asked which commit the tag names, a local read that
 // reaches no host. A cache with no repository of from, no such tag or no
 // folder of its commit is port.ErrNotFetched. Nothing is made or written.
-func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error) {
+func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error) {
 	src, err := parseSource(from)
 	if err != nil {
 		return "", err
@@ -217,13 +217,13 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 	return model.Root(folder), nil
 }
 
-// TagInfo answers the commit and the message of the tag of from, as the
+// tagInfo answers the commit and the message of the tag of from, as the
 // releases cache holds them: the source is judged as Fetch judges it, and
 // the tag is read in the cache's own repository by gitrun's TagMessage, so
 // it reaches no host and writes nothing. A cache with no repository of from or
 // no such tag is port.ErrNotFetched. A lightweight tag is answered with
 // Annotated false and no message.
-func (g *Git) TagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
+func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
 	src, err := parseSource(from)
 	if err != nil {
 		return model.TagInfo{}, err

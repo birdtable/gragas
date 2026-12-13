@@ -48,7 +48,7 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 	// one list for each source, and neither speaks for the other
 	own := held.For(got.Source)
 	w := &model.FetchWithdrawn{LastFetch: own.LastFetch}
-	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.List(got.Source))
+	read, err := release.ReadWithdrawn(ctx, p.Medium, got.Source, held.List(got.Source))
 	if r, ok := errors.AsType[*release.Refused](err); ok {
 		return w, withdrawnRefused{r}
 	}

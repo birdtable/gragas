@@ -41,6 +41,12 @@ func versionsFolder(from string, src, tag value) (bool, error) {
 		// a tag that names no version is a git tag, and git's refusals answer it
 		return false, nil
 	}
+	return folderSource(from, src)
+}
+
+// folderSource says whether the path at src, not a URL, is a folder holding no
+// .git and no HEAD, so a versions folder and no git dir or work tree.
+func folderSource(from string, src value) (bool, error) {
 	info, err := os.Lstat(src.text)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

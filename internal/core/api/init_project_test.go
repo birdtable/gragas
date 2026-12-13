@@ -299,7 +299,7 @@ func TestThePlanListsEachPluginWithItsDigest(t *testing.T) {
 }
 
 // folderInitWorld is projectInitWorld over a versions folder: the release is a
-// folder the source holds, whose Remote.TagInfo names no commit and no message,
+// folder the source holds, whose Medium.Release names no commit and no message,
 // so nothing states its fingerprint.
 func folderInitWorld(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectInit, string) {
 	t.Helper()

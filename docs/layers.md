@@ -190,6 +190,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `Journal` | the record of a run that writes: intent before effect, the plan, the copies, the close | `internal/host/fs` |
 | `History` | a repository's own history, read-only | `internal/host/git` |
 | `Remote` | releases from elsewhere, and the two writes release makes | `internal/host/git` |
+| `Medium` | where a rulebook's releases are kept: the versions, one release and the withdrawn list of a git repository or a versions folder | `internal/host/git` |
 | `Sandbox` | a prepared run at a named level | `internal/host/sandbox` |
 | `Schema` | a document checked against a JSON Schema | `internal/host/jsonschema` |
 | `Clock` | today, and the run time | `internal/host/clock` |

@@ -50,7 +50,7 @@ func interfaces(f *ast.File) map[string]*ast.InterfaceType {
 // FileNames, Trust, Steps and Bundles, and without Tool, whose
 // finds and runs went to Steps.
 func theSixteen() []string {
-	return []string{"Tree", "Writer", "Lock", "Journal", "History", "Remote",
+	return []string{"Tree", "Writer", "Lock", "Journal", "History", "Remote", "Medium",
 		"Sandbox", "Schema", "Clock", "Assets", "Terminal", "Owned", "FileNames", "Trust", "Steps", "Bundles"}
 }
 
@@ -101,8 +101,8 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 	if len(more) > 0 || len(lacks) > 0 {
 		t.Errorf("port declares %v that section 4 does not list, and lacks %v", more, lacks)
 	}
-	if n := len(interfaces(source(t))); n != 16 {
-		t.Errorf("port declares %d interfaces, want 16", n)
+	if n := len(interfaces(source(t))); n != 17 {
+		t.Errorf("port declares %d interfaces, want 17", n)
 	}
 	ty := reflect.TypeFor[port.Ports]()
 	var fields []string
@@ -127,8 +127,8 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 	t.Run("a missing one is seen", func(t *testing.T) {
 		t.Parallel()
 		_, lacks := extra(parse(t, "package port\ntype Tree interface{}\n"))
-		if len(lacks) != 15 {
-			t.Errorf("lacks = %v, want the other fifteen", lacks)
+		if len(lacks) != 16 {
+			t.Errorf("lacks = %v, want the other sixteen", lacks)
 		}
 	})
 }
