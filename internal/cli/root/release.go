@@ -15,6 +15,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // releaseActions is the closed table of consumer actions, in the engine's
@@ -36,7 +37,10 @@ type ReleaseReport struct {
 
 // Release plans the rulebook's release folder and states its fingerprint;
 // with --apply it writes the folder. The dry run ends declined on the apply
-// line. It makes no git call. The words live in internal/cli/cmd/release.
+// line. It makes no git call: the folder and the owner inputs are summed by
+// the Remote port the settings' git makes, whose Sum walks the tree in
+// process, and with no git named the release ends failed, naming that. The
+// words live in internal/cli/cmd/release.
 func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseRequest) int {
 	s := k.s
 	c, ok := cmd.(*cobra.Command)
@@ -62,16 +66,20 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	ask := coreapi.ReleaseAsk{Root: root, Engine: model.EngineRelease(s.build.Version), Date: s.today(),
 		Releases: s.releases(s.applied, "gragas release --apply"), Actions: actions,
 		Previous: req.Previous, Inputs: inputs}
-	plan, err := coreapi.PlanRelease(ctx, s.p.World, ask)
+	world, err := s.withRemote(s.p.World, "release")
 	if err != nil {
 		return s.releaseFailed(err)
 	}
-	return s.releaseEnded(ctx, c, req, plan)
+	plan, err := coreapi.PlanRelease(ctx, world, ask)
+	if err != nil {
+		return s.releaseFailed(err)
+	}
+	return s.releaseEnded(ctx, c, world, req, plan)
 }
 
 // releaseEnded draws the plan and ends the run: nothing to release, refused
 // with the causes, declined on the apply line, or the folder written.
-func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, req model.ReleaseRequest, plan coreapi.ReleasePlan) int {
+func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port.Ports, req model.ReleaseRequest, plan coreapi.ReleasePlan) int {
 	if plan.Nothing {
 		return s.end(ending{word: model.Done, what: "nothing to release: nothing changed since " + plan.Previous})
 	}
@@ -96,7 +104,7 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, req model.
 		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.releaseApplyLine(c)},
 			append(lead, model.DryRunFooter{Flag: applyFlag})...)
 	}
-	if err := coreapi.WriteRelease(ctx, s.p.World, req.Out, plan); err != nil {
+	if err := coreapi.WriteRelease(ctx, world, req.Out, plan); err != nil {
 		return s.releaseFailed(err)
 	}
 	report.Written = true
