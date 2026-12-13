@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -17,8 +18,7 @@ import (
 // for a publish the tag and the folder of its notes.
 type buildRequest struct {
 	repo, out, goreleaser string
-	// prebuilt is the folder of the engine's builds, <os>_<arch>/gragas in it, copied into each clone's
-	// .tools/engine before goreleaser runs: the release has no cgo cross build, so it joins binaries built elsewhere.
+	// prebuilt is the absolute folder of the engine's builds, <os>_<arch>/gragas in it, which goreleaser's tool reads.
 	prebuilt   string
 	publish    bool
 	tag, notes string
@@ -39,7 +39,7 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	repo := set.String("C", ".", "the repository whose HEAD is built")
 	out := set.String("out", "", "the folder the two clones are made in, emptied first")
 	goreleaser := set.String("goreleaser", "", "goreleaser, by its absolute path; refused unless its sha256 is the one tools.yaml pins for this host")
-	prebuilt := set.String("prebuilt", "", "the folder of the engine's builds, <os>_<arch>/gragas in it, which each clone is given as .tools/engine")
+	prebuilt := set.String("prebuilt", "", "the folder of the engine's builds, <os>_<arch>/gragas in it, which goreleaser's tool reads (absolute)")
 	publish := set.Bool("publish", false, "make the first build a draft release")
 	tag := set.String("tag", "", "the tag of a publish, vX.Y.Z")
 	notes := set.String("notes", "", "the folder of a publish's release notes, <tag>.md in it")
@@ -95,14 +95,12 @@ func buildStep(ctx context.Context, tc toolchain, req buildRequest, out, diag *s
 		return err
 	}
 	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
-	for _, clone := range []string{a, b} {
-		if err := giveEngine(req.prebuilt, filepath.Join(clone, engineFolder)); err != nil {
-			return err
-		}
-	}
 	first := goreleaserRun{dir: a, program: req.goreleaser, args: []string{"release", "--clean", "--snapshot"}, stdout: out.W, stderr: diag.W}
+	if req.prebuilt != "" {
+		first.extra = []string{engineEnv + "=" + req.prebuilt}
+	}
 	second := first
-	second.dir, second.extra = b, []string{"GOCACHE=" + filepath.Join(dir, "cache-b")}
+	second.dir, second.extra = b, append(slices.Clone(first.extra), "GOCACHE="+filepath.Join(dir, "cache-b"))
 	if req.publish {
 		first.args = []string{"release", "--clean", "--release-notes", notes}
 		second.args = []string{"release", "--clean", "--skip=publish"}
@@ -211,49 +209,7 @@ func gitLine(ctx context.Context, tc toolchain, dir string, args ...string) (str
 	return line, nil
 }
 
-// engineFolder is where .goreleaser.yaml's tool (engine-copy.sh) reads the engine's builds, in a clone.
-const engineFolder = ".tools/engine"
-
-// giveEngine copies the files of from, the engine's builds, one folder a system
-// with its binary in it, into to; with no from it does nothing, and the build
-// then refuses at engine-copy.sh for want of the binary.
-func giveEngine(from, to string) error {
-	if from == "" {
-		return nil
-	}
-	systems, err := os.ReadDir(from)
-	if err != nil {
-		return fmt.Errorf("read the engine's builds: %w", err)
-	}
-	for _, sys := range systems {
-		files, err := os.ReadDir(filepath.Join(from, sys.Name()))
-		if err != nil {
-			return fmt.Errorf("read the engine's build of %s: %w", sys.Name(), err)
-		}
-		for _, f := range files {
-			if err := giveFile(filepath.Join(from, sys.Name(), f.Name()), filepath.Join(to, sys.Name(), f.Name())); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// giveFile copies the file src to dst, keeping its mode (a binary stays executable).
-func giveFile(src, dst string) error {
-	info, err := os.Stat(src)
-	if err != nil {
-		return fmt.Errorf("stat the engine's build: %w", err)
-	}
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return fmt.Errorf("read the engine's build: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
-		return fmt.Errorf("make the engine folder: %w", err)
-	}
-	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
-		return fmt.Errorf("write the engine's build: %w", err)
-	}
-	return nil
-}
+// engineEnv names the folder of the engine's builds for engine-copy.sh, goreleaser's tool in place of go, which
+// reads <os>_<arch>/gragas in it (.tools/engine when it is unset). The release has no cgo cross build, so it
+// joins binaries built elsewhere.
+const engineEnv = "GRAGAS_ENGINE_DIR"

@@ -39,7 +39,7 @@ done
 goos=${GOOS:?GOOS is not set}
 goarch=${GOARCH:?GOARCH is not set}
 
-src=".tools/engine/${goos}_${goarch}/gragas"
+src="${GRAGAS_ENGINE_DIR:-.tools/engine}/${goos}_${goarch}/gragas"
 [ "$goos" = windows ] && src+=".exe"
 [ -f "$src" ] || die "$src is not there: the engine job of ${goos}/${goarch} did not build it"
 info=$(go version -m "$src")
