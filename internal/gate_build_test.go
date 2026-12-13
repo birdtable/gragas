@@ -14,7 +14,7 @@ func sectionOf(t *testing.T, text, name string) string {
 		t.Fatalf("the Taskfile has no task %s", name)
 	}
 	body := text[i+1:]
-	if j := regexp.MustCompile(`\n  [a-z][a-z-]*:\n`).FindStringIndex(body); j != nil {
+	if j := regexp.MustCompile(`\n  [a-z][a-z0-9-]*:\n`).FindStringIndex(body); j != nil {
 		body = body[:j[0]+1]
 	}
 	return body

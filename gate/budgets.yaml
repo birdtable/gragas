@@ -314,7 +314,11 @@ budgets:
   # Every row also holds the setup each extra check does before its task, about three minutes with no cache (prepare builds
   # the task runner and the tools), so a row is the measured time, times 1.5, rounded up to a whole minute, plus three
   # minutes, and never over ten minutes. The members that measured least take the floor of five minutes before that.
-  - {id: ci-cross-tools, kind: task, unit: seconds, limit: 600}
+  # cross-tools is three jobs, one per part of TOOL_PLATFORMS (two systems, two systems, one), each a part of the seven minutes
+  # measured for all five, with the floor of five minutes and the three of setup; raise a row only on the evidence of a first run.
+  - {id: ci-cross-tools-1, kind: task, unit: seconds, limit: 480}
+  - {id: ci-cross-tools-2, kind: task, unit: seconds, limit: 480}
+  - {id: ci-cross-tools-3, kind: task, unit: seconds, limit: 480}
   # explorer-test is the sum of its two halves on the drain run, rounded up to a whole minute.
   - {id: ci-explorer-test, kind: task, unit: seconds, limit: 600}
   # The members rest on the drain run's group times, each with the floor of five minutes, the lint group a minute over it.

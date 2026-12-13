@@ -483,6 +483,35 @@ func TestAReleaseFileIsHeldToItsByteBound(t *testing.T) {
 	}
 }
 
+// TestAReleaseIsHeldToItsCountOfFiles: a tree of exactly MaxEntries files is
+// read and listed, and one of a file more is refused, its copy removed from
+// the cache. Planted failure: the bound taken out, or > made >=.
+// boundary: MaxEntries
+func TestAReleaseIsHeldToItsCountOfFiles(t *testing.T) {
+	t.Parallel()
+	for name, count := range map[string]int{"at": release.MaxEntries, "over": release.MaxEntries + 1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := releaseFiles()
+			for i := 0; len(files) < count; i++ {
+				files["data/f"+strconv.Itoa(i)] = "x"
+			}
+			w := world(t, files)
+			got, err := fetch(t, w, fingerprintOf(files), nil)
+			if count <= release.MaxEntries {
+				if err != nil || len(got.List.Files) != count {
+					t.Fatalf("Fetch of %d files = %d files, %v; want the release", count, len(got.List.Files), err)
+				}
+				return
+			}
+			refusedAs(t, err, release.FileNotPlain, "more than the", "files a release may")
+			if root := cached(t, w); root != "" {
+				t.Errorf("the refused copy is kept in the cache at %s", root)
+			}
+		})
+	}
+}
+
 // TestATagOfAnotherRulebookIsRefusedWhenTheWantNamesOne: where the want names
 // the rulebook, a tag whose message says it is a release of another rulebook
 // is refused as a bad message naming both, and one the want names no rulebook

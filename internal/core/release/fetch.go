@@ -256,8 +256,13 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 // statedBy is the fingerprint the tag's message states, "" when none is
 // needed because the maintainer's hash holds the release instead. A tag that
 // states none, lightweight or with no fingerprint line, is refused unless
-// want gives a content hash.
+// want gives a content hash. A folder source states none and needs none.
 func statedBy(info model.TagInfo, want Want) (string, error) {
+	if info.Folder {
+		// a folder states no fingerprint: the one computed is shown for a yes,
+		// or held to the hash the maintainer gave
+		return "", nil
+	}
 	field := fieldOf(want)
 	if !info.Annotated {
 		if want.ContentHash != "" {
@@ -350,7 +355,7 @@ func contractOf(bundle []byte) (string, int, error) {
 		return "", 0, refuse(FileNotPlain, "%s is not a JSON document with a \"contract\" member", BundlePath)
 	}
 	contract, isText := head.Val("contract").(string)
-	if _, cerr := contractLine("contract " + contract); !isText || cerr != nil {
+	if !isText || !contractForm(contract) {
 		return "", 0, refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
 	}
 	format := 0
@@ -413,26 +418,6 @@ func confine(tree port.Tree, cache string, root model.Root) (model.Root, error) 
 	return book, nil
 }
 
-// readList reads the digest list of the release at book, to its bound.
-func readList(tree port.Tree, book model.Root) ([]byte, error) {
-	e, err := tree.Stat(book, ListPath)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, refuse(ListMissing, "the release holds no %s, the list of its files by digest, so nothing in it can be held to the content hash", ListPath)
-	case err != nil:
-		return nil, fmt.Errorf("stat %s: %w", ListPath, err)
-	case e.Dir || e.Special || e.Link:
-		return nil, refuse(FileNotPlain, "the release's %s is no plain file", ListPath)
-	case e.Size > MaxList:
-		return nil, refuse(ListMalformed, "%s holds %d bytes, over the %d a digest list may", ListPath, e.Size, MaxList)
-	}
-	data, err := tree.ReadSoleWithin(book, ListPath, MaxList)
-	if err != nil {
-		return nil, readFault(ListPath, err, ListMissing)
-	}
-	return data, nil
-}
-
 // readFault turns an error reading the file at p into a refusal: missing,
 // with a second name, or reached through a link; anything else is an
 // adapter's failure, said as it is.
@@ -446,80 +431,4 @@ func readFault(p string, err error, missing Cause) error {
 		return refuse(FileNotPlain, "the release's %s is reached through a link, and is not read", p)
 	}
 	return fmt.Errorf("read %s of the release: %w", p, err)
-}
-
-// versions ends not ready on a format or a contract this engine does not
-// read: a format newer than model.FormatVersion or older than the one
-// before it, and a contract of a newer major than model.ContractVersion.
-func versions(l List) error {
-	ours := model.FormatVersion
-	if l.Format > ours || l.Format < ours-1 {
-		which := "newer"
-		if l.Format < ours {
-			which = "older"
-		}
-		return &NotReady{What: "format", Theirs: strconv.Itoa(l.Format), Ours: strconv.Itoa(ours),
-			Msg: fmt.Sprintf("the release is written in format %d, %s than this engine reads (format %d, and %d before it): not ready", l.Format, which, ours, ours-1)}
-	}
-	theirs, _, _ := strings.Cut(l.Contract, ".")
-	mine, _, _ := strings.Cut(model.ContractVersion, ".")
-	t, err := strconv.Atoi(theirs)
-	if err != nil {
-		return refuse(ListMalformed, "%s: contract %q has no whole major", ListPath, clip(l.Contract))
-	}
-	m, err := strconv.Atoi(mine)
-	if err != nil {
-		return fmt.Errorf("this engine's contract %q has no whole major: %w", model.ContractVersion, err)
-	}
-	if t != m {
-		return &NotReady{What: "contract", Theirs: l.Contract, Ours: model.ContractVersion,
-			Msg: "the release is written to contract " + l.Contract + ", another major than this engine reads (contract " + model.ContractVersion + "): not ready"}
-	}
-	return nil
-}
-
-// holds holds the tree at book to l: every entry a plain file or a folder,
-// every file listed, every listed file there, within its bound and with its
-// digest. Each list is in byte order, so the first fault named is the same
-// on every run.
-func holds(tree port.Tree, book model.Root, l List) error {
-	entries, err := tree.List(book, "", model.Every)
-	if err != nil {
-		return fmt.Errorf("list the release's files: %w", err)
-	}
-	listed := make(map[string]string, len(l.Files))
-	for _, f := range l.Files {
-		listed[f.Path] = f.Digest
-	}
-	there := make(map[string]model.Entry, len(entries))
-	for _, e := range entries {
-		switch {
-		case e.Special || e.Link:
-			return refuse(FileNotPlain, "the release's %s is no plain file or folder (a link, a pipe or a device), and is not read", clip(e.Path))
-		case e.Dir || e.Path == ListPath:
-			continue
-		}
-		if _, ok := listed[e.Path]; !ok {
-			return refuse(FileUnlisted, "the release holds %s, which its digest list does not name: a file the content hash does not cover is never read", clip(e.Path))
-		}
-		there[e.Path] = e
-	}
-	for _, f := range l.Files {
-		if _, ok := there[f.Path]; !ok {
-			return refuse(FileMissing, "the release holds no %s, which its digest list names", f.Path)
-		}
-	}
-	for _, f := range l.Files {
-		if there[f.Path].Size > MaxFile {
-			return refuse(FileNotPlain, "the release's %s holds %d bytes, over the %d a release file may, and is not read", f.Path, there[f.Path].Size, MaxFile)
-		}
-		data, err := tree.ReadSoleWithin(book, f.Path, MaxFile)
-		if err != nil {
-			return readFault(f.Path, err, FileMissing)
-		}
-		if got := digest.Hex(data); got != f.Digest {
-			return refuse(FileChanged, "the release's %s has the digest %s, and its digest list gives %s: the file changed after the list was written", f.Path, got, f.Digest)
-		}
-	}
-	return nil
 }

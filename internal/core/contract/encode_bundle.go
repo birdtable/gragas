@@ -17,8 +17,8 @@ import (
 // naming each: the writer leaves nothing out on its own. The same bundle is
 // always the same bytes, so two builds of one tree from two folders are one
 // bundle. Nothing in it is a path of this machine, a clock reading but the
-// release's date, or a signature: the content hash is computed over the
-// digests.txt beside it, which lists it.
+// release's date, or a signature: the content hash is the fingerprint of the
+// release's tree, which holds it.
 func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 	if len(b.Refusals) > 0 {
 		why := make([]string, 0, len(b.Refusals))
@@ -392,7 +392,7 @@ func adapterOf(a model.BundleAdapter) mc.BundleDocumentAdaptersUsed {
 }
 
 // pairOf is a rule's pair by its number and target. Its good and bad texts
-// stay in the release tree, listed by digest in digests.txt, so the bundle
+// stay in the release tree, which its fingerprint covers, so the bundle
 // writes them absent: the contract reads that as a bundle that does not carry
 // the pair's text.
 func pairOf(p model.Pair) mc.RulePairs {

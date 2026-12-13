@@ -15,6 +15,11 @@ type TagInfo struct {
 	Message string
 	// Annotated is false for a lightweight tag.
 	Annotated bool
+	// Folder is true when the source is a versions folder and not a git
+	// repository: it has no tag, so no commit and no message, and it states
+	// no fingerprint. The release is held to the content hash the maintainer
+	// gives, or the one the fetch computes is shown for the yes.
+	Folder bool
 }
 
 // FolderTag is what Remote.TagFolder made of a release folder: one commit
