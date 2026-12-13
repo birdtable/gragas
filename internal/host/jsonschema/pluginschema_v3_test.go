@@ -14,8 +14,9 @@ import (
 
 // The plugin contract 3 schemas, contract/plugin/v3: the JSON manifest of a
 // tool and of a harness, the plugin lock, and the wire with its merge
-// operation. Nothing reads them yet: the readers, the host and the generated
-// types come after, and contract 2 stands beside them until they do.
+// operation. These tests hold them by their examples, their shapes and their
+// caps alone: no reader, host or generated type uses them, and contract 2
+// stands beside them.
 
 const (
 	pluginDirV3      = "../../../contract/plugin/v3"
