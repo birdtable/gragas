@@ -22,19 +22,6 @@ import (
 // embedded folder.
 const releaseActions = "release/actions.json"
 
-// ReleaseReport is what release answers under --json: the plan, and whether
-// the folder was written.
-type ReleaseReport struct {
-	Version     string                 `json:"version"`
-	Previous    string                 `json:"previous,omitempty"`
-	Level       string                 `json:"level,omitempty"`
-	Folder      string                 `json:"folder"`
-	Fingerprint string                 `json:"fingerprint"`
-	Inputs      []coreapi.ReleaseInput `json:"inputs"`
-	Files       []string               `json:"files"`
-	Written     bool                   `json:"written"`
-}
-
 // Release plans the rulebook's release folder and states its fingerprint;
 // with --apply it writes the folder. The dry run ends declined on the apply
 // line. It makes no git call: the folder and the owner inputs are summed by
@@ -47,8 +34,8 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	if !ok {
 		return s.die("the release command was run with %T, not a cobra command", cmd)
 	}
-	if req.Out == "" {
-		return s.end(ending{word: model.Usage, what: "--out names the folder releases are written in", next: helpLine(c)})
+	if req.Releases == "" {
+		return s.end(ending{word: model.Usage, what: "--releases names the folder releases are written in", next: helpLine(c)})
 	}
 	inputs, err := ownerInputs(req)
 	if err != nil {
@@ -91,12 +78,8 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 		return s.end(ending{word: model.Refused, what: "the release is refused", next: "gragas check"},
 			model.Heading{Text: "refused"}, model.List{Items: why})
 	}
-	folder := filepath.Join(req.Out, plan.Version)
-	report := ReleaseReport{Version: plan.Version, Previous: plan.Previous, Level: plan.Level, Folder: folder,
-		Fingerprint: plan.Fingerprint, Inputs: plan.Inputs}
-	for _, f := range plan.Files {
-		report.Files = append(report.Files, f.Path)
-	}
+	folder := filepath.Join(req.Releases, plan.Version)
+	report := plan.ReportOf(folder)
 	s.data = report
 	lead := releaseBlocks(plan, folder)
 	if !s.applied {
@@ -104,7 +87,7 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.releaseApplyLine(c)},
 			append(lead, model.DryRunFooter{Flag: applyFlag})...)
 	}
-	if err := coreapi.WriteRelease(ctx, world, req.Out, plan); err != nil {
+	if err := coreapi.WriteRelease(ctx, world, req.Releases, plan); err != nil {
 		return s.releaseFailed(err)
 	}
 	report.Written = true

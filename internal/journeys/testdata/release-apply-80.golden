@@ -1,4 +1,4 @@
-$ gragas release --out <repo>/out --package <repo>/owner/rulebook.pkg --checker sample=<repo>/owner/checker --go-analyzers <repo>/owner/analyzers --apply
+$ gragas release --releases <repo>/out --package <repo>/owner/rulebook.pkg --checker sample=<repo>/owner/checker --go-analyzers <repo>/owner/analyzers --apply
 --- exit 0
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>

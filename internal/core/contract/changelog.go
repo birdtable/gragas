@@ -23,23 +23,20 @@ func ReadChangelog(data []byte, s Schemas) (model.Changelog, error) {
 	if err := strict(Changelog, obj, &doc); err != nil {
 		return model.Changelog{}, err
 	}
-	out := model.Changelog{Rulebook: string(doc.Rulebook)}
-	for _, r := range doc.Releases {
-		rel := model.ChangelogRelease{Version: string(r.Version), Date: string(r.Date), Note: string(r.ReleaseNote)}
-		if r.Bump != nil {
-			rel.Bump = string(*r.Bump)
-		}
-		for _, e := range r.Entries {
-			x := model.ChangelogEntry{
+	return model.Changelog{Rulebook: string(doc.Rulebook), Releases: mapped(doc.Releases, changelogRelease)}, nil
+}
+
+// changelogRelease is one release of a changelog document as the model holds
+// it: a copy of the entries the next changelog carries forward, read by no
+// decision.
+func changelogRelease(r mc.ChangelogDocumentReleases) model.ChangelogRelease {
+	return model.ChangelogRelease{Version: string(r.Version), Date: string(r.Date), Note: string(r.ReleaseNote), Bump: textOf(r.Bump),
+		Entries: mapped(r.Entries, func(e mc.ChangelogEntry) model.ChangelogEntry {
+			return model.ChangelogEntry{
 				Release: string(e.Release), Entity: string(e.Entity), Change: model.ChangeKind(e.Change),
 				Sentence: string(e.Sentence), ConsumerAction: string(e.ConsumerAction), Remedy: string(e.Remedy),
+				Diff: textOf(e.Diff),
 			}
-			if e.Diff != nil {
-				x.Diff = string(*e.Diff)
-			}
-			rel.Entries = append(rel.Entries, x)
-		}
-		out.Releases = append(out.Releases, rel)
+		}),
 	}
-	return out, nil
 }

@@ -28,36 +28,29 @@ type previousRelease struct {
 }
 
 // readPrevious reads the release folder at dir: its bundle.json, through the
-// contract's reader, and its changelog.json, which the next release's
-// changelog carries forward whole. A folder that holds neither file is no
-// release folder, and is refused naming what to give instead.
+// one read of the last release's bundle (bundleDerivationOf), and its
+// changelog.json, which the next release's changelog carries forward whole.
+// A folder that holds neither file is no release folder, and is refused
+// naming what to give instead. The folder is held to no fingerprint: it is
+// the one the person names.
 func readPrevious(p port.Ports, dir string, contracts port.Schema) (previousRelease, error) {
 	root, err := p.Tree.Open(dir)
 	if err != nil {
 		return previousRelease{}, fmt.Errorf("open the previous release %s: %w", dir, err)
 	}
-	s := contract.Schemas{Check: contracts, Files: p.Assets}
 	data, err := previousFile(p, root, dir, FolderBundle)
 	if err != nil {
 		return previousRelease{}, err
 	}
-	doc, err := contract.ReadBundle(data, s)
+	last, err := bundleDerivationOf(p, BundleAsk{Previous: data, Contracts: contracts})
 	if err != nil {
-		return previousRelease{}, fmt.Errorf("read the previous release's %s: %w", FolderBundle, err)
+		return previousRelease{}, fmt.Errorf("the previous release %s: %w", dir, err)
 	}
-	prev := previousOf(doc)
-	out := previousRelease{bundle: &prev, trial: map[model.RuleID][]string{}}
-	for _, r := range doc.Rules {
-		if len(r.TrialShipped) > 0 {
-			for _, v := range r.TrialShipped {
-				out.trial[model.RuleID(r.ID)] = append(out.trial[model.RuleID(r.ID)], string(v))
-			}
-		}
-	}
+	out := previousRelease{bundle: last.Previous, trial: last.Previous.TrialShipped}
 	if data, err = previousFile(p, root, dir, FolderChangelog); err != nil {
 		return previousRelease{}, err
 	}
-	if out.changelog, err = contract.ReadChangelog(data, s); err != nil {
+	if out.changelog, err = contract.ReadChangelog(data, contract.Schemas{Check: contracts, Files: p.Assets}); err != nil {
 		return previousRelease{}, fmt.Errorf("read the previous release's %s: %w", FolderChangelog, err)
 	}
 	return out, nil

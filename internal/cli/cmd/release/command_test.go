@@ -39,20 +39,20 @@ func exec(t *testing.T, s *session, args ...string) error {
 	return c.ExecuteContext(context.Background())
 }
 
-// TestReleaseHandsTheRunItsRequest: --out, --previous, --package, each
+// TestReleaseHandsTheRunItsRequest: --releases, --previous, --package, each
 // --checker and --go-analyzers reach the run as given, and a word is
 // refused. Risk: a flag wired to nothing, so an owner input is left out of
 // the folder and the fingerprint without a word.
 func TestReleaseHandsTheRunItsRequest(t *testing.T) {
 	t.Parallel()
 	s := &session{}
-	err := exec(t, s, "--out", "../releases", "--previous", "../releases/1.3.0", "--package", "dist/package.json",
-		"--checker", "house-eslint=dist/eslint", "--checker", "other=dist/other", "--go-analyzers", "analyzers", "--apply")
+	err := exec(t, s, "--releases", "../releases", "--previous", "../releases/1.3.0", "--package", "dist/package.json",
+		"--checker", "house=dist/house", "--checker", "other=dist/other", "--go-analyzers", "analyzers", "--apply")
 	if err != nil || !s.ran {
 		t.Fatalf("err %v, ran %v", err, s.ran)
 	}
-	want := model.ReleaseRequest{Out: "../releases", Previous: "../releases/1.3.0", Package: "dist/package.json",
-		Checkers: []string{"house-eslint=dist/eslint", "other=dist/other"}, GoAnalyzers: "analyzers"}
+	want := model.ReleaseRequest{Releases: "../releases", Previous: "../releases/1.3.0", Package: "dist/package.json",
+		Checkers: []string{"house=dist/house", "other=dist/other"}, GoAnalyzers: "analyzers"}
 	if !reflect.DeepEqual(s.req, want) {
 		t.Errorf("handed %+v, want %+v", s.req, want)
 	}

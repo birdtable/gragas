@@ -2105,7 +2105,7 @@
           "name": "apply",
           "type": "bool",
           "default": "false",
-          "usage": "Write the folder"
+          "usage": "Write the files"
         },
         {
           "name": "checker",
@@ -2120,12 +2120,6 @@
           "usage": "The folder of the Go analyzers' source, held under checkers/go-analyzers/"
         },
         {
-          "name": "out",
-          "type": "string",
-          "default": "",
-          "usage": "The folder releases are written in; the release goes to \u003cout\u003e/\u003cversion\u003e/"
-        },
-        {
           "name": "package",
           "type": "string",
           "default": "",
@@ -2136,6 +2130,12 @@
           "type": "string",
           "default": "",
           "usage": "The folder the last release was written to; leave it out for a first release"
+        },
+        {
+          "name": "releases",
+          "type": "string",
+          "default": "",
+          "usage": "The folder releases are written in; the release goes to \u003creleases\u003e/\u003cversion\u003e/"
         }
       ],
       "exits": [

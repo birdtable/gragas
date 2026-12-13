@@ -1,4 +1,4 @@
-$ gragas release --out <repo>/out --package <repo>/owner/rulebook.pkg --checker sample=<repo>/owner/checker --go-analyzers <repo>/owner/analyzers
+$ gragas release --releases <repo>/out --package <repo>/owner/rulebook.pkg --checker sample=<repo>/owner/checker --go-analyzers <repo>/owner/analyzers
 --- exit 6
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
@@ -78,9 +78,9 @@ This was a dry run and nothing was changed. Add --apply to make these changes.
 sample=<repo>/owner/checker
 --go-analyzers
 <repo>/owner/analyzers
---out
-<repo>/out
 --package
 <repo>/owner/rulebook.pkg
+--releases
+<repo>/out
 --apply
 --- stderr

@@ -22,7 +22,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -46,51 +45,6 @@ const (
 	// checkers/.
 	GoAnalyzers = "go-analyzers"
 )
-
-// OwnerInputs are what the rulebook's owner builds and hands the release,
-// which gragas does not make. Each lands in the folder whole, at its place.
-type OwnerInputs struct {
-	// Package is the package file, written at the folder's root by its name.
-	// The zero value is none.
-	Package OwnerFile
-	// Checkers are the built ESLint code, each folder written under
-	// checkers/<name>/.
-	Checkers []OwnerFolder
-	// GoAnalyzers is the folder of the Go analyzers' source, written under
-	// checkers/go-analyzers/; "" is none.
-	GoAnalyzers string
-}
-
-// OwnerFile is one file of the owner's: the folder it is in and its name.
-type OwnerFile struct{ Dir, Name string }
-
-// OwnerFolder is one folder of the owner's, by the name it is held under.
-type OwnerFolder struct{ Name, Dir string }
-
-// ReleaseInput is one input of a release as the plan states it.
-type ReleaseInput struct {
-	// At is where it lands in the folder, a file or a folder ending in "/".
-	At string
-	// From is where it was read: the folder gragas read, or the rulebook.
-	From string
-	// Digest is its digest: of a file its bytes, of a folder its treesum.
-	Digest string
-}
-
-// checkerName says whether name has the form a checker's name takes:
-// lowercase letters, digits and hyphens, not starting with a hyphen, so one
-// path segment, and a name never places a file outside checkers/<name>/.
-func checkerName(name string) bool {
-	if name == "" || name[0] == '-' {
-		return false
-	}
-	for _, r := range name {
-		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
-			return false
-		}
-	}
-	return true
-}
 
 // RefusalOf is an error of a release's plan or write as the run answers it:
 // a refusal with its word (refused when it names none) and hint, or the
@@ -232,91 +186,6 @@ func filesBelow(p port.Ports, root model.Root, dir, at string) ([]model.File, er
 		out = append(out, model.File{Path: path.Join(at, rel), Data: data})
 	}
 	return out, nil
-}
-
-// checkerFolders are the folders of checker code the release holds, each
-// named checker in turn and the Go analyzers last. A name that is not one
-// path segment, or the Go analyzers' own, or a name given twice is refused.
-func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
-	folders := slices.Clone(in.Checkers)
-	for i, c := range folders {
-		if !checkerName(c.Name) || c.Name == GoAnalyzers {
-			return nil, &lifecycle.Refusal{
-				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", c.Name),
-				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers,
-			}
-		}
-		if slices.ContainsFunc(folders[:i], func(o OwnerFolder) bool { return o.Name == c.Name }) {
-			return nil, &lifecycle.Refusal{
-				Msg:  fmt.Sprintf("the checker %s is named twice", c.Name),
-				Hint: "give each checker its own name",
-			}
-		}
-	}
-	if in.GoAnalyzers != "" {
-		folders = append(folders, OwnerFolder{Name: GoAnalyzers, Dir: in.GoAnalyzers})
-	}
-	return folders, nil
-}
-
-// packageFile is the package file as the folder holds it, at its root under
-// its own name, and its input with the digest of its bytes. A name that is
-// not one file name is refused before anything is read.
-func packageFile(p port.Ports, pkg OwnerFile) (model.File, ReleaseInput, error) {
-	if n := pkg.Name; n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
-		return model.File{}, ReleaseInput{}, &lifecycle.Refusal{
-			Msg:  fmt.Sprintf("the package file %q is not one file name", n),
-			Hint: "give the package file's path; the release holds it at its root under its own name",
-		}
-	}
-	root, err := p.Tree.Open(pkg.Dir)
-	if err != nil {
-		return model.File{}, ReleaseInput{}, fmt.Errorf("open the folder of the package file %s: %w", pkg.Name, err)
-	}
-	data, err := p.Tree.Read(root, pkg.Name)
-	if err != nil {
-		return model.File{}, ReleaseInput{}, fmt.Errorf("read the package file %s: %w", pkg.Name, err)
-	}
-	input := ReleaseInput{At: pkg.Name, From: path.Join(pkg.Dir, pkg.Name), Digest: digest.Prefixed(data)}
-	return model.File{Path: pkg.Name, Data: data}, input, nil
-}
-
-// ownerFiles are the owner's inputs as the folder holds them, and each input
-// with its digest: a file's of its bytes, a folder's its treesum, taken where
-// it was read. A checker named in a form that is not one path segment, or
-// named twice, is refused before anything is read.
-func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File, []ReleaseInput, error) {
-	folders, err := checkerFolders(in)
-	if err != nil {
-		return nil, nil, err
-	}
-	var files []model.File
-	var inputs []ReleaseInput
-	if in.Package != (OwnerFile{}) {
-		f, input, err := packageFile(p, in.Package)
-		if err != nil {
-			return nil, nil, err
-		}
-		files, inputs = append(files, f), append(inputs, input)
-	}
-	for _, c := range folders {
-		root, err := p.Tree.Open(c.Dir)
-		if err != nil {
-			return nil, nil, fmt.Errorf("open the checker folder %s: %w", c.Dir, err)
-		}
-		at := path.Join(folderCheckers, c.Name)
-		got, err := filesBelow(p, root, "", at)
-		if err != nil {
-			return nil, nil, err
-		}
-		sum, err := p.Remote.Sum(ctx, root)
-		if err != nil {
-			return nil, nil, fmt.Errorf("sum the checker folder %s: %w", c.Dir, err)
-		}
-		files = append(files, got...)
-		inputs = append(inputs, ReleaseInput{At: at + "/", From: c.Dir, Digest: sum})
-	}
-	return files, inputs, nil
 }
 
 // fingerprintOf is the treesum the folder of files has: the files are staged
