@@ -119,3 +119,29 @@ func TestReadPackageJSONRefusesAFileOverTheCap(t *testing.T) {
 		t.Fatalf("rows %v findings %v", rows, finds)
 	}
 }
+
+// boundary: maxManifest
+//
+// A manifest of exactly the cap is read; one byte more is refused, by both readers.
+func TestAManifestOfExactlyTheCapIsReadAndOneByteMoreIsNot(t *testing.T) {
+	t.Parallel()
+	const at = over - 1
+	mod := "module x\n\nrequire a.b/c v1.0.0\n"
+	rows, finds := project.ReadGoMod("go.mod", []byte(mod+strings.Repeat("\n", at-len(mod))))
+	if len(rows) != 1 || len(finds) != 0 {
+		t.Errorf("go.mod at the cap: rows %v findings %v", rows, finds)
+	}
+	rows, finds = project.ReadGoMod("go.mod", []byte(mod+strings.Repeat("\n", over-len(mod))))
+	if len(rows) != 0 || len(finds) != 1 || !strings.Contains(finds[0].Msg, "too large") {
+		t.Errorf("go.mod over the cap: rows %v findings %v", rows, finds)
+	}
+	pkg := `{"dependencies":{"a":"1"}}`
+	rows, finds = project.ReadPackageJSON("package.json", []byte(pkg+strings.Repeat(" ", at-len(pkg))))
+	if len(rows) != 1 || len(finds) != 0 {
+		t.Errorf("package.json at the cap: rows %v findings %v", rows, finds)
+	}
+	rows, finds = project.ReadPackageJSON("package.json", []byte(pkg+strings.Repeat(" ", over-len(pkg))))
+	if len(rows) != 0 || len(finds) != 1 || !strings.Contains(finds[0].Msg, "too large") {
+		t.Errorf("package.json over the cap: rows %v findings %v", rows, finds)
+	}
+}
