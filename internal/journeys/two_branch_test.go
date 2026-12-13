@@ -12,9 +12,9 @@ import (
 // The two-branch journeys run the built binary over a
 // real git repository (tests.doubles.5): two branches off one base each change
 // the rulebook through its commands, are merged as a person merges them, and
-// the merge is then judged by guard staged, validate and check. Each is one
+// the merge is then judged by validate and check. Each is one
 // longest path, from the base to the merged tree's verdict; a unit test of the
-// gate or the guard alone holds hand-written files, never what git leaves after
+// gate alone holds hand-written files, never what git leaves after
 // a real merge of what the commands wrote, which is what these hold.
 
 // twoBranchRules is the promote rulebook with go.errors.3 a may, so two rules
@@ -74,7 +74,7 @@ func twoBranches(t *testing.T, dir string, env map[string]string, onSide, onMain
 }
 
 // mergeSide merges side into main, uncommitted. A conflict in history.jsonl
-// is resolved as guard staged's own hint says, by git merge-file --union of
+// is resolved as a person resolves it, by git merge-file --union of
 // the three stages, and one in withdrawn.yaml by taking HEAD's list with what
 // the other side added, and each file of ours is taken as main holds it; any
 // other file left in conflict fails the journey.

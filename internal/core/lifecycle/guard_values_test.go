@@ -81,7 +81,7 @@ func TestValuesHoldEachLifecycleValueWhole(t *testing.T) {
 		"a term's definition changed": {func(b *model.Book) {
 			b.Terms[0].Definition = "prose"
 		}, nil},
-		// A merge holds a decision's chain as guard edit does
+		// A merge holds a decision's chain as the gate does
 		"a decision superseded": {func(b *model.Book) {
 			b.Decisions[0].SupersededBy = "other"
 		}, []string{"decision:taken\x00superseded_by"}},

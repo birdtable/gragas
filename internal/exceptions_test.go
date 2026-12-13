@@ -275,7 +275,6 @@ func execArgsAdmitted() []string {
 		{"internal/host/git/git_test.go", 1},
 		{"internal/host/git/history_test.go", 2},
 		{"internal/host/git/remote_ssh_test.go", 1},
-		{"internal/journeys/git_helpers_test.go", 2},
 		{"internal/lintdiff_test.go", 3},
 		{"internal/preset_parallel_test.go", 2},
 		{"internal/repo/docs/gitdir_test.go", 1},

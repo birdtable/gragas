@@ -45,8 +45,7 @@ func gitEnv(env map[string]string) []string {
 // gitIn runs git in dir as the binary runs it, in gitEnv.
 func gitIn(t *testing.T, dir string, env map[string]string, args ...string) string {
 	t.Helper()
-	c := configtest.GitCommand(t.Context(), "-c", "commit.gpgsign=false")
-	c.Args = append(c.Args, args...)
+	c := configtest.GitCommand(t.Context(), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
 	c.Dir = dir
 	c.Env = gitEnv(env)
 	out, err := c.CombinedOutput()
@@ -102,8 +101,7 @@ func edit(t *testing.T, dir, name, old, new string) {
 // stops on a conflict the journey then resolves by hand.
 func gitTry(t *testing.T, dir string, env map[string]string, args ...string) error {
 	t.Helper()
-	c := configtest.GitCommand(t.Context(), "-c", "commit.gpgsign=false")
-	c.Args = append(c.Args, args...)
+	c := configtest.GitCommand(t.Context(), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
 	c.Dir = dir
 	c.Env = gitEnv(env)
 	return c.Run()

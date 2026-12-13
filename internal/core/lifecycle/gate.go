@@ -345,7 +345,7 @@ func recordsPin(since []Entry, entity string, noBase bool) bool {
 }
 
 // governance lists each field of the governance that changed since the
-// merge base. The identity is a part guard edit leaves to the gate, and no
+// merge base. The identity is a part the gate reads, and no
 // command writes the governance with its entry yet, so each change is one
 // made by hand. A rulebook the branch made has no governance before it.
 func governance(in GateIn) []model.GateFinding {

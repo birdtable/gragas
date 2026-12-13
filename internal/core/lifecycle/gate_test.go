@@ -402,7 +402,7 @@ func TestTheFindingsAreInTheOrderOfTheKinds(t *testing.T) {
 // leaves the trial judged by the merge base's window, and the change is
 // listed as the governance's.
 // Risk: a branch switches the trial finding off by editing the identity,
-// which guard edit leaves to the gate.
+// which the gate reads.
 func TestTheBranchDoesNotSetItsOwnTrialWindow(t *testing.T) {
 	t.Parallel()
 	es := append(baseEntries(), entry{kind: "trial", entity: "rule:go.errors.1", status: model.Trial})

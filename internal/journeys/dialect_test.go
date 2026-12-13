@@ -59,10 +59,10 @@ func TestEachShellGetsTheApplyLineWrittenForIt(t *testing.T) {
 // plan keeps, in its digest, its journal and the history's yes, is written
 // for POSIX whatever shell the run prints its lines for, so a plan made in
 // PowerShell or cmd is the same plan, with the same digest, as one made in
-// Git Bash, and guard staged splits the yes back into the same words. Only
+// Git Bash, and splitLine splits the yes back into the same words. Only
 // the apply line to type moves with the shell. Each shell applies init
 // in a folder of its own, and the history line each writes is read. Risk: a plan that is another plan in each shell, or a history line
-// guard staged cannot replay.
+// that cannot be split back.
 func TestAPlanMadeInPowerShellIsThePlanPOSIXChecks(t *testing.T) {
 	t.Parallel()
 	type entry struct{ Plan, Command string }

@@ -12,7 +12,7 @@ import (
 )
 
 // The journeys of check in a rulebook run the built binary over a real
-// git repository (tests.doubles.5): guard staged's promote rulebook, committed
+// git repository (tests.doubles.5): a promote rulebook, committed
 // once and branched as base, then commits made on top of it with no hook
 // armed, as a commit made with --no-verify is. The control is a rule promote
 // committed whole; each plant is a change the gate exists to find.
