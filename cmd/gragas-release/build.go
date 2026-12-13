@@ -228,6 +228,10 @@ func giveEngine(from, to string) error {
 		if err != nil {
 			return err
 		}
+		info, err := d.Info()
+		if err != nil {
+			return fmt.Errorf("stat the engine's build: %w", err)
+		}
 		data, err := os.ReadFile(p)
 		if err != nil {
 			return fmt.Errorf("read the engine's build: %w", err)
@@ -236,6 +240,7 @@ func giveEngine(from, to string) error {
 		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 			return fmt.Errorf("make the engine folder: %w", err)
 		}
-		return os.WriteFile(dst, data, 0o755) //nolint:gosec // a binary the clone's goreleaser copies
+		// The file keeps the mode the engine gave it (a binary stays executable).
+		return os.WriteFile(dst, data, info.Mode().Perm())
 	})
 }

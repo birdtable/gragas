@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/birdtable/go-proc/proc"
 )
 
 // artifactsName is the file goreleaser writes beside the archives naming
@@ -118,11 +120,7 @@ func heldToEngine(unpacked []byte, engine string, s system) error {
 	if engine == "" {
 		return nil
 	}
-	name := "gragas"
-	if s.OS == "windows" {
-		name += ".exe"
-	}
-	path := filepath.Join(engine, s.OS+"_"+s.Arch, name)
+	path := filepath.Join(engine, s.OS+"_"+s.Arch, proc.FileName(s.OS, "gragas"))
 	built, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("the engine's binary for %s could not be read, so the unpacked one cannot be held to it: %w", s, err)

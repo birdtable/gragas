@@ -338,11 +338,7 @@ func TestEachArchiveCarriesTheEnginesBuildOfItsTarget(t *testing.T) {
 	engine := func(fx *fixture, edit func(dir string)) string {
 		dir := t.TempDir()
 		for _, s := range testSystems() {
-			name := "gragas"
-			if s.OS == "windows" {
-				name += ".exe"
-			}
-			write(fx.t, filepath.Join(dir, s.OS+"_"+s.Arch, name), "binary for "+s.String())
+			write(fx.t, filepath.Join(dir, s.OS+"_"+s.Arch, proc.FileName(s.OS, "gragas")), "binary for "+s.String())
 		}
 		edit(dir)
 		return dir
