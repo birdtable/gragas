@@ -218,6 +218,7 @@ func parseListed(data string) (lines, bad []string) {
 func admitted() []string {
 	return []string{
 		"nolint cmd/gragas/standin_module_test.go paralleltest",
+		"nolint internal/config/testing/draw.go gosec",
 		"nolint internal/port/runs.go iface",
 		"nolint internal/port/runs.go iface",
 		"nolint internal/core/link/version.go wrapcheck",
