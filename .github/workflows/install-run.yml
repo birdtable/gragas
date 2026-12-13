@@ -11,7 +11,7 @@
 # must hold for publish is never used here. A test tag (vX.Y.Z-ci-test) proves a change to the leg
 # before a release.
 #
-# The release builds no darwin/amd64 archive (the Taskfile's CROSS), so macOS is macos-latest alone.
+# The release builds one macOS archive, darwin/arm64 (the Taskfile's CROSS), so macOS is macos-latest alone.
 # The Windows leg is not run here: on Windows a settings file that exists ends a run not ready,
 # since its owner and who may write it are not read there, so programs.git cannot be named and
 # plugin add stops before the check.
@@ -45,7 +45,7 @@ jobs:
   # for its verdict.
   install-run:
     if: github.ref_type != 'tag'
-    uses: birdtable/ci/.github/workflows/go-release.yml@990c6b0b2907c90817bb96ee4dffab2722e3abfd # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
     permissions:
       contents: write
       actions: read

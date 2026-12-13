@@ -44,7 +44,7 @@ mkdir -p "$work"
 
 # The archive for the runner's system, held to its line of the checksum file, unpacked into a new
 # folder that goes first on the PATH: every later command runs that binary. A tag's archive is named
-# by its version, the tag without its v; the snapshot's by 0.0.0-snapshot.
+# by its version, the tag without its v; the snapshot's by VERSION, a dry run's 0.0.0-dry.<sha7>, else 0.0.0-snapshot.
 case "$RUNNER_OS" in
   Linux) os=linux ;;
   macOS) os=darwin ;;
@@ -59,7 +59,7 @@ esac
 if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then
   fail "this runner is ${os}_${arch}, and the caller named $ARCHIVE for it, so nothing is installed"
 fi
-version=0.0.0-snapshot
+version=${VERSION:-0.0.0-snapshot} # a dry run names its VERSION, 0.0.0-dry.<sha7>
 if [ -n "$TAG" ]; then
   if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
     fail "the tag $TAG is not v<major>.<minor>.<patch>, so no archive is named"

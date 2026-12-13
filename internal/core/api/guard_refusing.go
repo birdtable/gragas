@@ -25,6 +25,7 @@ type (
 	noLock    struct{}
 	noSteps   struct{}
 	noRemote  struct{}
+	noMedium  struct{}
 	noSandbox struct{}
 )
 
@@ -42,25 +43,29 @@ func (noSteps) Bind(context.Context, plugin.Scope) (port.StepRunner, error) {
 func (noSteps) SweepCaches() (int, error) { return 0, reached("Steps") }
 func (noSteps) CachesLeft() (int, error)  { return 0, reached("Steps") }
 
-func (noRemote) Fetch(context.Context, string, string) (model.Root, error) {
-	return "", reached("Remote")
-}
-func (noRemote) Fetched(context.Context, string, string) (model.Root, error) {
-	return "", reached("Remote")
-}
 func (noRemote) TipFile(context.Context, string, string) (model.TipFile, error) {
 	return model.TipFile{}, reached("Remote")
-}
-func (noRemote) TagInfo(context.Context, string, string) (model.TagInfo, error) {
-	return model.TagInfo{}, reached("Remote")
 }
 func (noRemote) Sum(context.Context, model.Root) (string, error) { return "", reached("Remote") }
 func (noRemote) Discard(context.Context, model.Root) error       { return reached("Remote") }
 func (noRemote) Commit(context.Context, model.Root, []string, string) (string, error) {
 	return "", reached("Remote")
 }
-func (noRemote) Tag(context.Context, model.Root, string, string, string) error {
-	return reached("Remote")
+func (noRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
+	return model.FolderTag{}, reached("Remote")
+}
+
+func (noMedium) Versions(context.Context, string) ([]string, []string, error) {
+	return nil, nil, reached("Medium")
+}
+func (noMedium) Release(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, reached("Medium")
+}
+func (noMedium) Held(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, reached("Medium")
+}
+func (noMedium) Withdrawn(context.Context, string) (model.TipFile, error) {
+	return model.TipFile{}, reached("Medium")
 }
 
 func (noSandbox) Prepare(context.Context, model.Prepare) (model.Scratch, error) {
@@ -72,6 +77,6 @@ func (noSandbox) Left() (int, error)            { return 0, reached("Sandbox") }
 
 // refusing is p with every port a plan has no use for refusing.
 func refusing(p port.Ports) port.Ports {
-	p.Lock, p.Steps, p.Remote, p.Sandbox = noLock{}, noSteps{}, noRemote{}, noSandbox{}
+	p.Lock, p.Steps, p.Remote, p.Medium, p.Sandbox = noLock{}, noSteps{}, noRemote{}, noMedium{}, noSandbox{}
 	return p
 }

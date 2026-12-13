@@ -122,7 +122,7 @@ func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 	if _, err := coreapi.ValidateReleased(ctx, changed.Ports(), croot, "", fetching(changed)); err != nil {
 		t.Fatal(err)
 	}
-	at, err := changed.Ports().Remote.Fetched(ctx, parentSource, parentTag)
+	at, err := cachedRoot(ctx, changed.Ports().Medium, parentSource, parentTag)
 	if err != nil {
 		t.Fatal(err)
 	}

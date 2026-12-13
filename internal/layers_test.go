@@ -339,6 +339,12 @@ func (w *world) walk() error {
 			if rel == "bin" || d.Name() == "dist" || d.Name() == "dist-embed" {
 				return filepath.SkipDir
 			}
+			// The store is a module of its own, linked through cgo, which go list over this one never reads: a walk
+			// that counted its files would find some go list did not. Only it is skipped by name: a nested module
+			// that is not named here still trips the count, so a new one cannot go unseen.
+			if rel == "store" {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		w.files = append(w.files, rel)
@@ -457,7 +463,9 @@ func TestTheTreeKeepsTheTable(t *testing.T) {
 		"test closures": func(*testing.T) []string { return closures(tb, w) },
 		"build recipes": func(t *testing.T) []string {
 			t.Helper()
-			return releaseTags(recipes(t, w))
+			// no day is given: no test reads a clock (the clock adapter holds it), and the gate's exemptions check fails an expired row
+			waived, bad := layoutWaivers(exemptRows(t, "go.layout.4"), "")
+			return append(releaseTagsExcept(recipes(t, w), waived), bad...)
 		},
 		"refused names": func(*testing.T) []string { return refusedNames(tb, w) },
 		"line limit": func(*testing.T) []string {

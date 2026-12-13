@@ -98,6 +98,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Diagnostics: term.New(term.Options{Out: stderr}),
 		History:     history(w.Tree, tags),
 		Remote:      root.NoGitRemote,
+		Medium:      root.NoGitMedium,
 		Draw:        out.Execute,
 	})
 	for i, s := range b.stages {
@@ -130,6 +131,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Trust:    trust,
 		Bundles:  bundles,
 		Remote:   root.NoRemote{},
+		Medium:   root.NoMedium{},
 		History:  root.NoHistory{},
 		Terminal: out, FileNames: tree,
 

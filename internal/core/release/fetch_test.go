@@ -67,13 +67,13 @@ func fetch(t *testing.T, w *porttest.World, hash string, withdrawn []byte) (rele
 func fetchWant(t *testing.T, w *porttest.World, want release.Want, withdrawn []byte) (release.Fetched, error) {
 	t.Helper()
 	p := w.Ports()
-	return release.Fetch(t.Context(), p.Remote, p.Tree, cache, want, withdrawn)
+	return release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, cache, want, withdrawn)
 }
 
 // cached is the world's copy of the release, "" when it holds none.
 func cached(t *testing.T, w *porttest.World) model.Root {
 	t.Helper()
-	root, err := w.Ports().Remote.Fetched(t.Context(), source, tag)
+	root, err := cachedRoot(t.Context(), w.Ports().Medium, source, tag)
 	if errors.Is(err, port.ErrNotFetched) {
 		return ""
 	} else if err != nil {
@@ -413,7 +413,7 @@ func TestAReleaseFetchedOutsideTheCacheIsRefusedAndNotRemoved(t *testing.T) {
 	w := world(t, releaseFiles())
 	w.Seed("/elsewhere", nil)
 	p := w.Ports()
-	_, err := release.Fetch(t.Context(), p.Remote, p.Tree, "/elsewhere", release.Want{Source: source, Version: version, ContentHash: fingerprintOf(releaseFiles()), Field: field}, nil)
+	_, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, "/elsewhere", release.Want{Source: source, Version: version, ContentHash: fingerprintOf(releaseFiles()), Field: field}, nil)
 	refusedAs(t, err, release.Outside, "/elsewhere")
 	if cached(t, w) == "" {
 		t.Error("the folder outside the cache was removed; want it left")

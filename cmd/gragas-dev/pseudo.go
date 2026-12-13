@@ -19,10 +19,11 @@ import (
 var errPseudo = errors.New("a module pins a commit or a prerelease, not a release tag")
 
 // pseudoModules are the go.mod files the pseudo-version check holds, by path
-// from the repository's root: the root module's and the tools module's. Each
+// from the repository's root: the root module's, the tools module's and the store module's (the nested
+// module that links DuckDB through cgo, which the root never imports). Each
 // is expected, so one that is missing or cannot be read is a finding, never
 // a pass.
-func pseudoModules() []string { return []string{"go.mod", "tools/go.mod"} }
+func pseudoModules() []string { return []string{"go.mod", "tools/go.mod", "store/go.mod"} }
 
 // runPseudo is `pseudo-versions [-C dir]`: the commit tier's offline hold on
 // what the two modules pin (supply.health.2). It reads the files and nothing

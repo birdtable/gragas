@@ -51,7 +51,7 @@ jobs:
   # more than this job holds: contents: write for its publish, actions: read for its verdict and the
   # nightly's read.
   release:
-    uses: birdtable/ci/.github/workflows/go-release.yml@990c6b0b2907c90817bb96ee4dffab2722e3abfd # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
     permissions:
       contents: write
       actions: read
@@ -64,7 +64,7 @@ jobs:
       build-command: bash .github/scripts/release-build.sh build
       check-command: bash .github/scripts/release-build.sh check
       assets: '*.tar.gz'
-      # The release builds no darwin/amd64 archive, so macOS is macos-latest alone. Each archive is the
+      # The release builds one macOS archive, darwin/arm64, so macOS is macos-latest alone. Each archive is the
       # runner's system; install-leg.sh names the tag's archive of it, gragas_<version>_<os>_<arch>.tar.gz,
       # and writes the digest it approved to DIGEST_FILE.
       install: >-

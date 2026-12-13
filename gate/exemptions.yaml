@@ -69,13 +69,6 @@ exemptions:
     exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
-  - id: self-gates-command-1-build-freebsd-amd64
-    rule: gates.command.1
-    path: Taskfile.yml
-    reason: "the push has no build member for freebsd/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a build member for each declared system"
-    exit: Taskfile.yml
-    owner: gate
-    expires: "2027-06-30"
   - id: self-go-cycle-2-vet
     rule: go.cycle.2
     path: Taskfile.yml
@@ -111,13 +104,6 @@ exemptions:
     exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
-  - id: self-go-cycle-2-lint-freebsd-amd64
-    rule: go.cycle.2
-    path: Taskfile.yml
-    reason: "the push has no lint member for freebsd/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
-    exit: Taskfile.yml
-    owner: gate
-    expires: "2027-06-30"
   - id: self-gates-command-1-land-pre-push
     rule: gates.command.1
     path: Taskfile.yml
@@ -139,6 +125,13 @@ exemptions:
     exit: Taskfile.yml
     owner: gate
     expires: "2027-01-31"
+  - id: go-layout-4-store
+    rule: go.layout.4
+    path: "Taskfile.yml:vuln-store,licences-store,lint-store"
+    reason: "the store module (store/, G15) links DuckDB through cgo, whose driver has no pure-Go build, so its three Taskfile members vuln-store, licences-store and lint-store run with CGO_ENABLED=1 on the host's own system (ci-store, which tests and measures it with cgo on, sets it in its env and builds in gate/ci-store.sh, which no recipe check reads); the path names those three members and no others, so a root member that sets CGO_ENABLED=1 or builds with cgo on stays red, and no release recipe builds the store module; retired when the store's engine has a build go.layout.4 admits, or the cgo release builds of G16 reach the store module and the rule takes a cgo module; the exit is Taskfile.yml, whose three store members go then"
+    exit: Taskfile.yml
+    owner: gate
+    expires: "2027-03-31"
   - id: plugin-contract-2-pins
     rule: gates.command.1
     path: cmd/gragas-dev/

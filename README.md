@@ -11,7 +11,7 @@
 <p align="center">
     <img src="https://img.shields.io/badge/licence-Apache%202.0-blue" alt="Apache 2.0 licence">
     <img src="https://img.shields.io/badge/go-1.27%2B-00ADD8" alt="Go 1.27+">
-    <img src="https://img.shields.io/badge/builds%20for-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20FreeBSD-4c1" alt="builds for Linux, macOS, Windows and FreeBSD">
+    <img src="https://img.shields.io/badge/builds%20for-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-4c1" alt="builds for Linux, macOS and Windows">
 </p>
 
 <p align="center">
@@ -67,7 +67,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas explain` | Explain a rule or a tool entry by what holds it |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas prove` | Run every rule's pairs through its tool and write the proof grid |
-| `gragas release` | Write the rulebook's release folder and print its fingerprint |
+| `gragas release` | Write the rulebook's release folder and print its fingerprint. Takes tag |
 | `gragas withdraw` | Withdraw a release that should not be used |
 | `gragas init` | Set up a project or a rulebook |
 | `gragas status` | Say what applies to this project and which versions are in play |

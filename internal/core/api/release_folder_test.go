@@ -41,9 +41,9 @@ func (r noCommitRemote) Commit(context.Context, model.Root, []string, string) (s
 	return "", errors.New("no commit")
 }
 
-func (r noCommitRemote) Tag(context.Context, model.Root, string, string, string) error {
+func (r noCommitRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
 	r.t.Error("the release made a tag")
-	return errors.New("no tag")
+	return model.FolderTag{}, errors.New("no tag")
 }
 
 const releaseOut = "/out"

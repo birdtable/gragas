@@ -142,10 +142,14 @@ func TestTheGitAdapterPassesTheRemoteSuite(t *testing.T) {
 	contracttest.Remote(t, func(t *testing.T) contracttest.RemoteSetup {
 		t.Helper()
 		w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+		g := w.adapter(t)
 		return contracttest.RemoteSetup{
-			R: w.adapter(t), Root: w.root, From: w.src,
-			Write: func(p, c string) { writeFile(t, filepath.Join(string(w.root), p), c) },
-			Plant: func(r model.Root, p, c string) { writeFile(t, filepath.Join(string(r), filepath.FromSlash(p)), c) },
+			R: g, Root: w.root, From: w.src,
+			Fetch:   func(from, tag string) (model.Root, error) { return g.Fetch(t.Context(), from, tag) },
+			Fetched: func(from, tag string) (model.Root, error) { return g.Fetched(t.Context(), from, tag) },
+			TagInfo: func(from, tag string) (model.TagInfo, error) { return g.TagInfo(t.Context(), from, tag) },
+			Write:   func(p, c string) { writeFile(t, filepath.Join(string(w.root), p), c) },
+			Plant:   func(r model.Root, p, c string) { writeFile(t, filepath.Join(string(r), filepath.FromSlash(p)), c) },
 			Read: func(r model.Root, p string) (string, error) {
 				b, err := os.ReadFile(filepath.Join(string(r), filepath.FromSlash(p)))
 				return string(b), err
@@ -158,8 +162,24 @@ func TestTheGitAdapterPassesTheRemoteSuite(t *testing.T) {
 				story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "tip")
 			},
 			Offline: func() { w.gone(t) },
+			Folder:  func(files map[string]string) string { return folderOf(t, files) },
 		}
 	})
+}
+
+// folderOf is a fresh folder outside every repository holding files, by
+// slash path, as a release step writes one.
+func folderOf(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for p, c := range files {
+		full := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, full, c)
+	}
+	return dir
 }
 
 // gone moves w's source away, so its path holds nothing, as a source on a
@@ -1093,116 +1113,6 @@ func TestAReleaseFetchedByOneRunIsReadByTheNext(t *testing.T) {
 	if got, err := w.adapter(t).Fetched(t.Context(), w.src, "v1"); err != nil || got != placed {
 		t.Errorf("Fetched by a new adapter = %q, %v; want %q", got, err, placed)
 	}
-}
-
-// TestATagIsAnnotatedAndNeverSigned: the tag is a tag object holding the
-// message and no signature, and no hook runs, though the repository's own
-// config asks for every tag signed with a signing program that leaves a mark
-// and fails (release-pin-by-hash). Planted failures, each
-// starting the program so the tag fails or holds a signature: -s put back on
-// the tag's row; the tag.gpgSign override taken out; and -a taken out with
-// the tag.forceSignAnnotated override (with -a given, git reads no
-// forceSignAnnotated, so that override taken out alone stays green).
-func TestATagIsAnnotatedAndNeverSigned(t *testing.T) {
-	t.Parallel()
-	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	dir := string(w.root)
-	head := story(t, w.home, dir, "rev-parse", "HEAD")
-	signed := filepath.Join(w.base, "sign-ran")
-	program := filepath.Join(w.base, "sign")
-	fake.Program(t, filepath.Dir(program), filepath.Base(program), fake.AppendFile(signed, "ran\n"), fake.Exit(1))
-	if err := runs(t, program); err == nil {
-		t.Fatal("the planted signer did not fail as planned")
-	}
-	if _, err := os.Stat(signed); err != nil {
-		t.Fatalf("the planted signer left no mark: %v", err)
-	}
-	if err := os.Remove(signed); err != nil {
-		t.Fatal(err)
-	}
-	for _, kv := range [][2]string{
-		{"tag.gpgSign", "true"}, {"tag.forceSignAnnotated", "true"}, {"gpg.format", "ssh"},
-		{"user.signingKey", filepath.Join(w.base, "key")}, {"gpg.ssh.program", program}, {"gpg.program", program},
-	} {
-		story(t, w.home, dir, "config", "--local", kv[0], kv[1])
-	}
-	g := w.adapter(t)
-	mark := hooked(t, filepath.Join(dir, ".git"))
-	if err := g.Tag(t.Context(), w.root, "v2", head, "release v2\n\nthe notes"); err != nil {
-		t.Fatal(err)
-	}
-	noMark(t, mark)
-	if b, err := os.ReadFile(signed); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the tag started the signing program: %q, %v", b, err)
-	}
-	if got := story(t, w.home, dir, "cat-file", "-t", "v2"); got != "tag" {
-		t.Errorf("v2 is a %s, want a tag object", got)
-	}
-	body := story(t, w.home, dir, "cat-file", "tag", "v2")
-	if !strings.Contains(body, "object "+head) || !strings.Contains(body, "release v2\n\nthe notes") || strings.Contains(body, "-----BEGIN") {
-		t.Errorf("the tag object is %q, want the commit, the message and no signature", body)
-	}
-}
-
-// TestATagRefusesAndMakesNone: each of these is an error and runs no tag:
-// a name that is no tag's, a commit that is no full object name, is not
-// in the repository or is not a commit, a tag object among them, a message that is empty or holds a
-// control character, and a tag already there, which stays. Planted
-// failures: each check taken out in turn.
-func TestATagRefusesAndMakesNone(t *testing.T) {
-	t.Parallel()
-	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	dir := string(w.root)
-	head := story(t, w.home, dir, "rev-parse", "HEAD")
-	tree := story(t, w.home, dir, "rev-parse", "HEAD^{tree}")
-	story(t, w.home, dir, "tag", "-a", "-m", "v1", "v1")
-	v1 := story(t, w.home, dir, "rev-parse", "v1")
-	cases := []struct {
-		name, tag, commit, message string
-		kind                       func(error) bool
-	}{
-		{name: "HEAD as a name", tag: "HEAD"},
-		{name: "a ref as a name", tag: "refs/heads/v2"},
-		{name: "an option as a name", tag: "-f"},
-		{name: "a short commit", commit: head[:12]},
-		{name: "a rev as the commit", commit: "HEAD"},
-		{name: "a commit not there", commit: strings.Repeat("ab", 20)},
-		{name: "a tree as the commit", commit: tree},
-		{name: "a tag object as the commit", commit: v1},
-		{name: "an empty message", message: "-"},
-		{name: "an escape in the message", message: "\x1b[2Jgone"},
-		{name: "a tag already there", tag: "v1"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			tag, commit, message := or(c.tag, "v2"), or(c.commit, head), or(c.message, "release")
-			g := w.adapter(t)
-			err := g.Tag(t.Context(), w.root, tag, commit, message)
-			if err == nil || c.kind != nil && !c.kind(err) {
-				t.Fatalf("Tag: %v; want an error of its kind", err)
-			}
-			if slices.Contains(ran(g), "tag-annotated") {
-				t.Errorf("a refused tag ran %q", ran(g))
-			}
-			if got := story(t, w.home, dir, "tag", "-l"); got != "v1" {
-				t.Errorf("the tags are %q, want v1 alone", got)
-			}
-			if got := story(t, w.home, dir, "rev-parse", "v1"); got != v1 {
-				t.Errorf("v1 moved to %s", got)
-			}
-		})
-	}
-}
-
-// or is s, or def when s is "", and "" when s is "-".
-func or(s, def string) string {
-	switch s {
-	case "":
-		return def
-	case "-":
-		return ""
-	}
-	return s
 }
 
 func isRefused(err error) bool {

@@ -19,6 +19,8 @@ func wideModule(t *testing.T) string {
 		put(t, dir, p+"/"+p+".go", "package "+p+"\n\nimport \"example.com/m/core\"\n\nconst Y = core.X\n")
 	}
 	put(t, dir, "leaf/leaf.go", "package leaf\n\nconst Z = 1\n")
+	put(t, dir, "store/go.mod", "module example.com/m/store\n\ngo 1.24\n")
+	put(t, dir, "store/store.go", "package store\n\nconst S = 1\n")
 	git(t, dir, "init", "-q", "-b", "main")
 	configtest.QuietRepo(t, dir)
 	git(t, dir, "add", ".")
@@ -66,5 +68,18 @@ func TestAWidelyImportedPackageIsToldAndALeafIsNot(t *testing.T) {
 	var out2, errs2 strings.Builder
 	if code := runWide(t.Context(), os.Environ(), nil, &out2, &errs2); code != exitUsage {
 		t.Errorf("no base: exit %d, want usage", code)
+	}
+}
+
+// TestTheStoreModuleIsAModuleOfItsOwnToWide: store/ holds its own go.mod, so go
+// list ./... of the root counts none of its packages and a change to its go.mod,
+// its go.sum or a file of it reaches none of the root's. The line that a go.mod
+// change re-runs every package is the root's: it is not printed for the store's.
+func TestTheStoreModuleIsAModuleOfItsOwnToWide(t *testing.T) {
+	t.Parallel()
+	for _, change := range []string{"store/go.mod", "store/store.go"} {
+		if code, out, errs := wideAfter(t, change); code != exitDone || out != "" || errs != "" {
+			t.Errorf("a change to %s: exit %d, printed %q %q", change, code, out, errs)
+		}
 	}
 }

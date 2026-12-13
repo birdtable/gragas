@@ -2,6 +2,7 @@ package release
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -37,15 +38,16 @@ func TestAFileWithASecondNameOrBehindALinkIsRefused(t *testing.T) {
 			w.Seed(cache, nil)
 			w.SeedAnnotatedRelease(source, tag, "example", files)
 			p := w.Ports()
-			root, err := p.Remote.Fetch(t.Context(), source, tag)
+			held, err := p.Medium.Release(t.Context(), source, strings.TrimPrefix(tag, "v"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := verify(t.Context(), p.Remote, p.Tree, cache, root, want); err != nil {
+			root := held.Root
+			if _, err := verify(t.Context(), p.Remote, p.Tree, cache, held, want); err != nil {
 				t.Fatalf("verify of the copy as seeded = %v; want it to hold", err)
 			}
 			plant(w, root)
-			got, err := verify(t.Context(), p.Remote, p.Tree, cache, root, want)
+			got, err := verify(t.Context(), p.Remote, p.Tree, cache, held, want)
 			r, ok := errors.AsType[*Refused](err)
 			if !ok || r.Cause != FileNotPlain {
 				t.Fatalf("verify = %+v, %v; want it refused as %s", got, err, FileNotPlain)

@@ -293,7 +293,7 @@ func TestAPlantedReadOfAReleaseIsFound(t *testing.T) {
 	module := table(t).Module
 	w := newPinnedWalk(t, module, []string{"internal/port", "internal/model/contract"})
 	head := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/contract\"\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\nvar _ context.Context\nvar _ port.Ports\nvar _ = contract.ReadBundle\nvar _ = release.Fetch\n\n"
-	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, p.Remote, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Remote, p.Tree, \"\", release.Want{})\n\tg := contract.ReadBundle\n\t_ = g\n}\n"
+	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Medium, p.Remote, p.Tree, \"\", release.Want{})\n\tg := contract.ReadBundle\n\t_ = g\n}\n"
 	for _, c := range []struct {
 		name, path, fn string
 		want           int

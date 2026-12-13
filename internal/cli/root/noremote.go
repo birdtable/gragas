@@ -19,24 +19,9 @@ func noGit(what string) error {
 	return fmt.Errorf("%s: %w: %w", what, ErrNoGit, port.ErrUnavailable)
 }
 
-// Fetch answers port.ErrUnavailable.
-func (NoRemote) Fetch(context.Context, string, string) (model.Root, error) {
-	return "", noGit("fetch a release")
-}
-
-// Fetched answers port.ErrUnavailable.
-func (NoRemote) Fetched(context.Context, string, string) (model.Root, error) {
-	return "", noGit("read the releases cache")
-}
-
 // TipFile answers port.ErrUnavailable.
 func (NoRemote) TipFile(context.Context, string, string) (model.TipFile, error) {
 	return model.TipFile{}, noGit("read a source's tip")
-}
-
-// TagInfo answers port.ErrUnavailable.
-func (NoRemote) TagInfo(context.Context, string, string) (model.TagInfo, error) {
-	return model.TagInfo{}, noGit("read a release's tag")
 }
 
 // Sum answers port.ErrUnavailable.
@@ -54,9 +39,9 @@ func (NoRemote) Commit(context.Context, model.Root, []string, string) (string, e
 	return "", noGit("commit")
 }
 
-// Tag answers port.ErrUnavailable.
-func (NoRemote) Tag(context.Context, model.Root, string, string, string) error {
-	return noGit("tag")
+// TagFolder answers port.ErrUnavailable.
+func (NoRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
+	return model.FolderTag{}, noGit("tag a release")
 }
 
 // NoGitRemote is the Remote maker of a build with no git: every run's
@@ -125,3 +110,33 @@ func (h NoHistory) Merging(context.Context, model.Root) ([]string, error) { retu
 func (h NoHistory) Commits(context.Context, model.Root, string, string) ([]model.Commit, error) {
 	return nil, h.fail()
 }
+
+// NoMedium is the Medium port of a run whose settings name no git, and of a
+// build with none: every method answers port.ErrUnavailable.
+type NoMedium struct{}
+
+var _ port.Medium = NoMedium{}
+
+// Versions answers port.ErrUnavailable.
+func (NoMedium) Versions(context.Context, string) ([]string, []string, error) {
+	return nil, nil, noGit("list the versions of a source")
+}
+
+// Release answers port.ErrUnavailable.
+func (NoMedium) Release(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, noGit("fetch a release")
+}
+
+// Held answers port.ErrUnavailable.
+func (NoMedium) Held(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, noGit("read a fetched release")
+}
+
+// Withdrawn answers port.ErrUnavailable.
+func (NoMedium) Withdrawn(context.Context, string) (model.TipFile, error) {
+	return model.TipFile{}, noGit("read the withdrawn list")
+}
+
+// NoGitMedium is the Medium maker of a build with no git: every run's
+// answer is ErrNoGit.
+func NoGitMedium(string) (port.Medium, error) { return nil, ErrNoGit }

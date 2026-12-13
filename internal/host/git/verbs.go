@@ -284,15 +284,6 @@ func verbUpdateRef() verb {
 		Max:  maxStdout, Objects: true, Writes: true}, kinds: []gitrun.Kind{gitrun.OID(), gitrun.OID()}}
 }
 
-// verbTag makes one annotated tag, never signed: no configuration of the
-// account's or the repository's can sign it (release-pin-by-hash).
-func verbTag() verb {
-	return verb{v: gitrun.Verb{Name: "tag-annotated",
-		Args: append(words("-c", "tag.gpgSign=false", "-c", "tag.forceSignAnnotated=false",
-			"tag", "-a", "-F", "-", "--end-of-options"), gitrun.Slot(gitrun.TagName()), gitrun.Slot(gitrun.OID())),
-		Max: maxStdout, Objects: true, Stdin: true, Writes: true}, kinds: []gitrun.Kind{gitrun.TagName(), gitrun.OID()}}
-}
-
 // input is what a run is handed besides its slots: its stdin, the paths of
 // its own index, its empty hooks folder and the home of a fetch with no
 // credential, each a value parsePath made ("" when not handed), and the

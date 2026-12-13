@@ -202,6 +202,10 @@ func longRunsProblems(w longRuns) []string {
 		switch name {
 		case "report":
 			want = map[string]string{"issues": "write", "actions": "write"}
+		case "release-dry-run":
+			// go-release's publish job asks for contents: write, and a called workflow may not hold more than its caller; the dry run
+			// publishes nothing (guard's publish is false).
+			want = map[string]string{"contents": "write", "actions": "read"}
 		}
 		if !maps.Equal(job.Permissions, want) {
 			out = append(out, "job "+name+" has permissions "+strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ",")+", not the ones it needs")
@@ -252,7 +256,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
 		{"a call at main", "go-nightly.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e", "go-nightly.yml@main"},
 		{"the job renamed", "  nightly:\n", "  night:\n"},
-		{"a job the report leaves out", "needs: [nightly]", "needs: []"},
+		{"a job the report leaves out", "needs: [nightly, release-dry-run]", "needs: [nightly]"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
 		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},
 	} {
@@ -340,7 +344,7 @@ func preparedReleasesFolderProblems(script string) []string {
 			out = append(out, "it does not hold "+strings.TrimSpace(need))
 		}
 	}
-	if i, j := strings.Index(script, releasesFolderExport), strings.Index(script, "task tools"); i >= 0 && j >= 0 && i > j {
+	if i, j := strings.Index(script, releasesFolderExport), strings.Index(script, `task$exe" tools`); i >= 0 && j >= 0 && i > j {
 		out = append(out, "it exports the releases folder after the tools task, which places the release there")
 	}
 	return append(out, ownerProblems(script)...)
@@ -378,7 +382,7 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 		{"the prepare script without the line", prepare, "gragas-releases", "releases", preparedReleasesFolderProblems},
 		{"the prepare script without the export", prepare, "export GRAGAS_DEV_RELEASES\n", "", preparedReleasesFolderProblems},
 		{"the prepare script without the write to GITHUB_ENV", prepare, "=$GRAGAS_DEV_RELEASES\"", "=$GRAGAS_DEV_RELEASES_\"", preparedReleasesFolderProblems},
-		{"the prepare script with the line after the tools task", prepare, "bin/task tools\n", "bin/task tools\n" + releasesFolderExport, func(s string) []string {
+		{"the prepare script with the line after the tools task", prepare, "task$exe\" tools\n", "task$exe\" tools\n" + releasesFolderExport, func(s string) []string {
 			// the real export moved below the task: drop the first copy, keep the planted one
 			return preparedReleasesFolderProblems(strings.Replace(s, releasesFolderExport, "", 1))
 		}},

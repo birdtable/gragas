@@ -120,7 +120,8 @@ type Fetched struct {
 // fetched; nil says no list was fetched, and the answer says so. A refused
 // copy is removed from the cache; a removal that fails is joined to the
 // refusal.
-func Fetch(ctx context.Context, remote port.Remote, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
+func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
+	medium, remote := rd.Medium, rd.Remote
 	if err := WantForm(want); err != nil {
 		return Fetched{}, err
 	}
@@ -132,28 +133,29 @@ func Fetch(ctx context.Context, remote port.Remote, tree port.Tree, cache string
 		}
 		list = &w
 	}
-	tag := "v" + want.Version
-	root, err := remote.Fetched(ctx, want.Source, tag)
+	held, err := medium.Held(ctx, want.Source, want.Version)
 	fresh := false
 	if errors.Is(err, port.ErrNotFetched) {
-		root, err = remote.Fetch(ctx, want.Source, tag)
+		held, err = medium.Release(ctx, want.Source, want.Version)
 		fresh = true
 	}
 	if err != nil {
 		return Fetched{}, unready(err, want)
 	}
-	out, err := verify(ctx, remote, tree, cache, root, want)
+	root := held.Root
+	out, err := verify(ctx, remote, tree, cache, held, want)
 	var r *Refused
 	if !fresh && errors.As(err, &r) && r.Cause != Outside {
 		if derr := remote.Discard(ctx, root); derr != nil {
 			return Fetched{}, errors.Join(err, derr)
 		}
-		root, err = remote.Fetch(ctx, want.Source, tag)
+		held, err = medium.Release(ctx, want.Source, want.Version)
 		if err != nil {
 			return Fetched{}, unready(err, want)
 		}
+		root = held.Root
 		fresh = true
-		out, err = verify(ctx, remote, tree, cache, root, want)
+		out, err = verify(ctx, remote, tree, cache, held, want)
 	}
 	if errors.As(err, &r) && r.Cause != Outside {
 		return Fetched{}, errors.Join(err, remote.Discard(ctx, root))
@@ -217,17 +219,14 @@ func unready(err error, want Want) error {
 }
 
 // verify holds the folder root to every check Fetch names, in order.
-func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache string, root model.Root, want Want) (Fetched, error) {
+func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache string, held model.Placed, want Want) (Fetched, error) {
+	root, info := held.Root, held.Info
 	book, err := confine(tree, cache, root)
 	if err != nil {
 		return Fetched{}, err
 	}
 	if err := noLegacy(tree, book); err != nil {
 		return Fetched{}, err
-	}
-	info, err := remote.TagInfo(ctx, want.Source, "v"+want.Version)
-	if err != nil {
-		return Fetched{}, unready(err, want)
 	}
 	stated, err := statedBy(info, want)
 	if err != nil {

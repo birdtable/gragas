@@ -496,6 +496,7 @@ func sourceChecks(t *testing.T, tb *layers.Table, w world) map[string]func(*test
 		"blocked children": func(*testing.T) []string { return blockedChildren(all) },
 		"drains named":     func(*testing.T) []string { return drainNamed(all) },
 		"start sites":      func(*testing.T) []string { return startSites(all) },
+		"git importers":    func(*testing.T) []string { return gitImporters(all) },
 		"private keys":     func(*testing.T) []string { return keyReads(all) },
 	}
 }
@@ -1156,10 +1157,11 @@ func TestAnInitFunctionOutsideMainFails(t *testing.T) {
 	fires(t, initFuncs(&low, []source{lib}), "lower inits")
 }
 
-// exempt is the paths gate/exemptions.yaml waives rule from: an exception to
-// the source test is a recorded row with an owner and an expiry, never a
-// widened test (gates.exemptions.2).
-func exempt(t *testing.T, rule string) []string {
+// exemptRow is a row of gate/exemptions.yaml, as the checks that read it need it.
+type exemptRow struct{ id, path, expires string }
+
+// exemptRows are the rows of gate/exemptions.yaml for rule.
+func exemptRows(t *testing.T, rule string) []exemptRow {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(root, "gate", "exemptions.yaml"))
 	if err != nil {
@@ -1170,11 +1172,23 @@ func exempt(t *testing.T, rule string) []string {
 	if err != nil || !ok {
 		t.Fatalf("gate/exemptions.yaml cannot be read: %v", err)
 	}
-	var out []string
+	var out []exemptRow
 	for _, row := range ordered.Maps(doc.List("exemptions")) {
 		if row.Str("rule") == rule {
-			out = append(out, row.Str("path"))
+			out = append(out, exemptRow{row.Str("id"), row.Str("path"), row.Str("expires")})
 		}
+	}
+	return out
+}
+
+// exempt is the paths gate/exemptions.yaml waives rule from: an exception to
+// the source test is a recorded row with an owner and an expiry, never a
+// widened test (gates.exemptions.2).
+func exempt(t *testing.T, rule string) []string {
+	t.Helper()
+	var out []string
+	for _, r := range exemptRows(t, rule) {
+		out = append(out, r.path)
 	}
 	return out
 }

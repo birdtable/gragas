@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path"
 	"path/filepath"
@@ -438,10 +439,13 @@ type Commit struct {
 	Message string
 }
 
-// TagMade is one tag the Remote made.
+// TagMade is one folder the Remote tagged: the repository, the folder, what
+// TagFolder answered and the message of its commit and tag.
 type TagMade struct {
-	Root                  model.Root
-	Name, Commit, Message string
+	Root    model.Root
+	Folder  string
+	Made    model.FolderTag
+	Message string
 }
 
 // commitLog is the content last committed in a root, for "no change".
@@ -461,7 +465,7 @@ func (w *World) SeedRelease(from, tag string, files map[string]string) {
 }
 
 // SeedTag makes the tag of the source from an annotated tag at commit, a full
-// object name of 40 lowercase hex digits, holding message, so Remote.TagInfo
+// object name of 40 lowercase hex digits, holding message, so Medium.Release
 // answers them. The tag's files are SeedRelease's; a tag SeedTag never made
 // is lightweight, at a commit the fake names from the files it holds.
 func (w *World) SeedTag(from, tag, commit, message string) {
@@ -489,7 +493,7 @@ func (w *World) SeedAnnotatedRelease(from, tag, name string, files map[string]st
 }
 
 // SeedFolderRelease makes the version of the versions folder from fetchable,
-// holding files, as a folder source is: its Remote.TagInfo names no commit
+// holding files, as a folder source is: its Medium.Release names no commit
 // and no message, and says Folder. Nothing states its fingerprint.
 func (w *World) SeedFolderRelease(from, tag string, files map[string]string) {
 	w.SeedRelease(from, tag, files)
@@ -540,7 +544,7 @@ func (w *World) unreadyRemote(call string) error {
 
 type remotePort struct{ w *World }
 
-func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, error) {
+func (x remotePort) fetch(_ context.Context, from, tag string) (model.Root, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if err := x.w.unreadyRemote("Remote.Fetch"); err != nil {
@@ -565,7 +569,7 @@ func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, erro
 // Fetched answers the root Fetch placed for the tag of from, while the
 // world holds it, and port.ErrNotFetched when no Fetch placed it. A source
 // with no seeded release is a call the test did not seed.
-func (x remotePort) Fetched(_ context.Context, from, tag string) (model.Root, error) {
+func (x remotePort) fetched(_ context.Context, from, tag string) (model.Root, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if err := x.w.unreadyRemote("Remote.Fetched"); err != nil {
@@ -588,7 +592,7 @@ func (x remotePort) Fetched(_ context.Context, from, tag string) (model.Root, er
 // the release Fetch placed, and port.ErrNotFetched when no Fetch placed it. A
 // tag SeedTag never made is lightweight, at a commit named by its seeded
 // files, so a release re-seeded with other files is at another commit.
-func (x remotePort) TagInfo(_ context.Context, from, tag string) (model.TagInfo, error) {
+func (x remotePort) tagInfo(_ context.Context, from, tag string) (model.TagInfo, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if err := x.w.unreadyRemote("Remote.TagInfo"); err != nil {
@@ -715,25 +719,49 @@ func (x remotePort) Commit(_ context.Context, root model.Root, paths []string, m
 	return id, nil
 }
 
-func (x remotePort) Tag(_ context.Context, root model.Root, name, commit, message string) error {
+func (x remotePort) TagFolder(_ context.Context, root model.Root, folder, name, message string) (model.FolderTag, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	if err := x.w.unreadyRemote("Remote.Tag"); err != nil {
-		return err
+	if err := x.w.unreadyRemote("Remote.TagFolder"); err != nil {
+		return model.FolderTag{}, err
 	}
-	if _, err := x.w.rootOf("Remote.Tag", root); err != nil {
-		return err
+	r, err := x.w.repoOf("Remote.TagFolder", root)
+	if err != nil {
+		return model.FolderTag{}, err
 	}
-	if message == "" || name == "" || commit == "" {
-		return errors.New("a tag needs a name, a commit and a message")
+	src := x.w.roots[model.Root(folder)]
+	if src == nil {
+		return model.FolderTag{}, x.w.unseeded("Remote.TagFolder", "the folder %q is not seeded", folder)
 	}
-	for _, m := range x.w.Tags {
-		if m.Root == root && m.Name == name {
-			return fmt.Errorf("the tag %q exists", name)
-		}
+	if message == "" || name == "" {
+		return model.FolderTag{}, errors.New("a tag needs a name and a message")
 	}
-	x.w.Tags = append(x.w.Tags, TagMade{Root: root, Name: name, Commit: commit, Message: message})
-	return nil
+	if r.Who == nil {
+		return model.FolderTag{}, errors.New("git config sets no user.name, so there is no one to name as who")
+	}
+	if _, ok := r.Tags[name]; ok {
+		return model.FolderTag{}, fmt.Errorf("the tag %s is already there, and is left as it is: %w", name, fs.ErrExist)
+	}
+	parent := r.Heads["HEAD"].Commit
+	tree := digestOf(append([]string{"tree"}, flatFiles(src.files)...)...)[:40]
+	commit := digestOf("commit", tree, parent, message)[:40]
+	made := model.FolderTag{Tag: name, Object: digestOf("tag", name, commit, message)[:40], Commit: commit, Tree: tree, Parent: parent}
+	if r.Tags == nil {
+		r.Tags = map[string]Rev{}
+	}
+	r.Tags[name] = Rev{Commit: commit, Files: maps.Clone(src.files)}
+	x.w.repos[root] = r
+	x.w.Tags = append(x.w.Tags, TagMade{Root: root, Folder: folder, Made: made, Message: message})
+	return made, nil
+}
+
+// flatFiles is files as path, content, path, content, in path order.
+func flatFiles(files map[string]string) []string {
+	var parts []string
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		parts = append(parts, p, files[p])
+	}
+	return parts
 }
 
 // SeedTool makes the tool locatable, answering found: the Steps fake finds

@@ -109,14 +109,18 @@ func callerProblems(t *testing.T, name, doc string, required map[string][]string
 // that changes what runs under a green check, a call that lacks an input and runs on a default, a job the
 // verdict does not wait for.
 func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
-	files, err := filepath.Glob("../.github/workflows/*.yml")
+	files, err := filepath.Glob(filepath.Join(root, ".github", "workflows", "*.yml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no workflows found: %v", err)
 	}
 	required := map[string][]string{}
 	docs := map[string]string{}
 	for _, file := range files {
-		path := strings.TrimPrefix(file, "../")
+		rel, err := filepath.Rel(root, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.ToSlash(rel)
 		docs[path] = read(t, path)
 		var f callerFile
 		ciDocInto(t, docs[path], &f)
@@ -193,9 +197,10 @@ func isPathGated(task string) bool { return strings.HasPrefix(task, "ci-cross-to
 const gatedWho = "the ci-cross-tools-N targets"
 
 // mayCarryPaths says whether a target's entry may carry paths: the path-gated one, whose paths are held to what it reads, and
-// the explorer's targets, which run only when a change touches the explorer or what builds it.
+// the explorer's targets, which run only when a change touches the explorer or what builds it, and the store's, which runs only
+// when a change touches store/ or what runs it.
 func mayCarryPaths(task string) bool {
-	return isPathGated(task) || strings.HasPrefix(task, "ci-explorer-")
+	return isPathGated(task) || task == "ci-store" || strings.HasPrefix(task, "ci-explorer-")
 }
 
 func gatedInputs() []string {

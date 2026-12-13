@@ -936,7 +936,7 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	for _, flags := range []string{"-run=^$", "-skip=.", "-short", "-mod=readonly -short"} {
+	for _, flags := range []string{"-run=^$", "-skip=.", "-short", "-mod=readonly -short", "-mod=mod", "-p=0", "-p=two", "-p=2 -mod=mod", "-p=2 -run=x"} {
 		if out, err := run(flags); err == nil || !strings.Contains(out, "GOFLAGS is '"+flags+"'") {
 			t.Errorf("GOFLAGS=%q must be refused before any member: err %v, output %q", flags, err, out)
 		}
@@ -947,7 +947,8 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 			t.Errorf("%s must be refused before any member: err %v, output %q", plant, err, out)
 		}
 	}
-	for _, flags := range []string{"-mod=readonly"} {
+	// A lone -p=<n> is the one flag a caller may bring (skein's jobs set ' -p=2'): it is not refused, alone or after -mod=readonly.
+	for _, flags := range []string{"-mod=readonly", "-p=2", " -p=2", "-p=16", "-mod=readonly -p=2"} {
 		if out, _ := run(flags); strings.Contains(out, "GOFLAGS is") {
 			t.Errorf("GOFLAGS=%q is allowed: %q", flags, out)
 		}
@@ -977,6 +978,9 @@ func main() {
 	if err == nil {
 		_, _ = f.WriteString(v + "\n")
 		_ = f.Close()
+	}
+	if name := os.Getenv("GOFLAGS_LOG"); name != "" {
+		_ = os.WriteFile(name, []byte(os.Getenv("GOFLAGS")+"\n"), 0o600)
 	}
 	os.Exit(1)
 }
@@ -1011,7 +1015,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build of the fake go: %v\n%s", err, out)
 	}
-	given := func(taskfile string) []string {
+	given := func(taskfile, goflags string) ([]string, string) {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o600); err != nil {
 			t.Fatal(err)
@@ -1024,22 +1028,34 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 				t.Fatal(err)
 			}
 		}
-		log := filepath.Join(t.TempDir(), "maxprocs.log")
+		log, flagsLog := filepath.Join(t.TempDir(), "maxprocs.log"), filepath.Join(t.TempDir(), "goflags.log")
 		cmd := exec.CommandContext(t.Context(), pinned)
 		// GATE is the binary gate-build builds, and this folder has none: tools-check's gate call is the
 		// go the test fakes, as it was when GATE was go run.
 		cmd.Args = append(cmd.Args, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
 		cmd.Dir = dir
 		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
-		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS=-mod=readonly", "GOMAXPROCS=2", "MAXPROCS_LOG="+log, "PATH="+path)
+		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+goflags, "GOMAXPROCS=2", "MAXPROCS_LOG="+log, "GOFLAGS_LOG="+flagsLog, "PATH="+path)
 		out, _ := cmd.CombinedOutput()
 		b, err := os.ReadFile(log)
 		if err != nil {
 			t.Fatalf("no go command ran: %v\n%s", err, out)
 		}
-		return strings.Fields(string(b))
+		seen, _ := os.ReadFile(flagsLog)
+		return strings.Fields(string(b)), strings.TrimSpace(string(seen))
 	}
-	for _, v := range given(taskfile) {
+	for _, flags := range []string{"-p=2", "-mod=readonly -p=2"} {
+		// A caller's lone -p=<n> passes the guard and is what the go command of a member is given, whole (go-task lets the
+		// caller's value win over env:). -mod=readonly is go's default here, as the tree has no vendor folder.
+		if _, got := given(taskfile, flags); got != flags {
+			t.Errorf("a go command of tools-check under GOFLAGS=%q was given %q: the cap must reach it whole", flags, got)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "vendor")); err == nil {
+		t.Error("the tree has a vendor folder, so go's default is -mod=vendor and a member under a caller's GOFLAGS=-p=2 needs -mod=readonly of its own")
+	}
+	got, _ := given(taskfile, "-mod=readonly")
+	for _, v := range got {
 		if v != "2" {
 			t.Errorf("a go command of tools-check was given GOMAXPROCS %s, not the caller's 2", v)
 		}
@@ -1052,7 +1068,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	if ownValue.FindString(planted) == "" {
 		t.Error("a member's own GOMAXPROCS=8 is not found in the Taskfile")
 	}
-	if got := given(planted); !slices.Contains(got, "8") {
+	if got, _ := given(planted, "-mod=readonly"); !slices.Contains(got, "8") {
 		t.Errorf("a member's own GOMAXPROCS=8 did not reach its go command (%v): the fake reads nothing", got)
 	}
 }
@@ -1140,7 +1156,7 @@ func TestNoTaskLineJoinsAPathWithABareColonAndTheNodeCheckCallsTheToolsNode(t *t
 // pre-push's own cmds. task tools is no part of the push:
 // tools-check holds the tools instead.
 func pushMembers() []string {
-	return []string{"leak", "format", "secrets", "lint-diff"}
+	return []string{"leak", "format", "secrets", "lint-diff", "standin", "os-code", "gate-lists"}
 }
 
 // checkMembers are the deps of push-checks, which full and the release run: the commit-level
@@ -1223,6 +1239,9 @@ func TestPrePushRunsItsIndependentMembersAsDeps(t *testing.T) {
 		{"pre-push-members with cmds", "members", "    deps:\n", "    cmds:\n"},
 		{"leak gone", "members", "      - task: leak\n", ""},
 		{"lint-diff gone", "members", "      - task: lint-diff\n", ""},
+		{"standin gone", "members", "      - task: standin\n", ""},
+		{"os-code gone", "members", "      - task: os-code\n", ""},
+		{"gate-lists gone", "members", "      - task: gate-lists\n", ""},
 		{"test in the push", "members", "    deps:\n", "    deps:\n      - task: test\n"},
 		{"build in the push", "members", "    deps:\n", "    deps:\n      - task: build\n"},
 		{"push-checks in the push", "members", "    deps:\n", "    deps:\n      - task: push-checks\n"},
@@ -1342,7 +1361,7 @@ func tierMemberProblems(push, full []string) []string {
 		}
 	}
 	for _, name := range push {
-		if name != "secrets" && slices.Contains(full, name) {
+		if !slices.Contains([]string{"secrets", "standin", "os-code", "gate-lists"}, name) && slices.Contains(full, name) {
 			bad = append(bad, name+" is in both the push and full")
 		}
 	}

@@ -19,13 +19,19 @@
 set -euo pipefail
 
 # The Taskfile's CROSS, the systems an archive is built for; the test holds the two the same.
-SYSTEMS=linux/amd64,linux/arm64,darwin/arm64,windows/amd64,freebsd/amd64
+SYSTEMS=linux/amd64,linux/arm64,darwin/arm64,windows/amd64
 GOFLAGS=-mod=readonly
 GOWORK=off
 GOTOOLCHAIN=local
 export SYSTEMS GOFLAGS GOWORK GOTOOLCHAIN
 
-: "${TAG:?TAG names no tag}"
+# A dry run (go-release's dry-run input) has no tag: DRY_RUN is set and VERSION is 0.0.0-dry.<sha7>, the
+# version goreleaser's snapshot names its archives with (.goreleaser.yaml's snapshot.version_template).
+if [ -n "${DRY_RUN:-}" ]; then
+  TAG="v${VERSION:?a dry run names no VERSION}"
+else
+  : "${TAG:?TAG names no tag}"
+fi
 
 case "${1:-}" in
   prebuild)
@@ -42,7 +48,11 @@ case "${1:-}" in
       GOCACHE="$RUNNER_TEMP/cache-rebuild"
       export GOCACHE
     fi
-    GOPROXY=off GORELEASER_CURRENT_TAG="$TAG" ./.tools/bin/goreleaser release --clean --skip=publish
+    if [ -n "${DRY_RUN:-}" ]; then
+      GOPROXY=off ./.tools/bin/goreleaser release --snapshot --clean --skip=publish
+    else
+      GOPROXY=off GORELEASER_CURRENT_TAG="$TAG" ./.tools/bin/goreleaser release --clean --skip=publish
+    fi
     ;;
   check)
     v=${TAG#v}

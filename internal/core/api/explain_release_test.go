@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -178,7 +179,7 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]str
 	w.SeedAssets(assets)
 	w.Seed(releasesCache, nil)
 	w.SeedRelease(parentSource, parentTag, tag)
-	got, err := release.Fetch(t.Context(), w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil)
+	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil)
 	if err != nil {
 		t.Fatalf("Fetch the release: %v", err)
 	}

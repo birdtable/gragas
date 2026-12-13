@@ -25,7 +25,7 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 		return "", digest.Prefixed([]byte(b))
 	}
 	r := w.Ports().Remote
-	copied, err := r.Fetch(t.Context(), bookFrom, "v"+version)
+	copied, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v"+version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			rel := releaseBook(testedAt("0.1.0"), "absent")
 			rel[coreapi.BundlePath] = bundleJSON
 			w.SeedRelease(bookFrom, "v1.1.0", rel)
-			copied, err := w.Ports().Remote.Fetch(t.Context(), bookFrom, "v1.1.0")
+			copied, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.1.0")
 			if err != nil {
 				t.Fatal(err)
 			}
