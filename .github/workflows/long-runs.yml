@@ -37,7 +37,7 @@ permissions:
 jobs:
   # The night's tests, race, fuzz, live and vulnerability scan, through go-nightly: the domains of
   # gate/domains.txt (the journeys and the root internal cut into parts) and the race packages of
-  # gate/race.txt, as test.yml's call runs them, on Linux, Windows and both macOS pools. Every night is the
+  # gate/race.txt (the race run is the night's alone: test.yml's call has none), on Linux, Windows and both macOS pools. Every night is the
   # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red:
   # gragas's tests skip through the kit and hold no allowed row. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
@@ -45,7 +45,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@469dd91c8b5c4a27d2b87b4fee4e77bbfbfc0a43 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main, 2026-12-13
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -59,6 +59,12 @@ jobs:
       vuln-goos: '["linux", "darwin", "windows"]'
       fetch-depth: 0
       prepare: gate/ci-prepare.sh
+      # The nightly's cache-write runs prepare and saves .tools/bin under a key of these files; test.yml's jobs read it.
+      tools-bin: .tools/bin
+      tools-key-files: |
+        tools.yaml
+        tools/go.sum
+        tools.lock
       test-timeout: 45m
       # The release tier, which no tag waits for, on each system, and the release build as a dry run: a row of its own for each, held by
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Windows and macOS run the tier in two halves side by side,

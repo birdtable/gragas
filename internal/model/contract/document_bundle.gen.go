@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/document-bundle.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/document-bundle.schema.json; edits are lost, so edit the source and run task gen.
 
 package contract
 
@@ -9,6 +9,10 @@ type BundleDocument struct {
 	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
 	// Since contract 1.0.
 	Contract Contract `json:"contract"`
+	// Display only.
+	// Since contract 2.0.
+	// Constraints: at least 1.
+	Format int `json:"format"`
 	// Display only.
 	// Since contract 1.0.
 	Versions Versions `json:"versions"`
@@ -94,6 +98,7 @@ type BundleDocument struct {
 func (v BundleDocument) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["contract"] = v.Contract.ToCanon()
+	o["format"] = wholeOf(v.Format)
 	o["versions"] = v.Versions.ToCanon()
 	o["release"] = v.Release.ToCanon()
 	o["released"] = truthOf(v.Released)
@@ -126,12 +131,13 @@ func (v *BundleDocument) FromCanon(c canon.Value) error { return v.fromAt(c, "")
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *BundleDocument) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "contract", "versions", "release", "released", "identity", "structure", "terms", "rules", "exclusions", "bindings", "adapters_used", "presets", "checker_code", "proof_grid", "coverage", "conflicts", "decisions", "sources", "history", "changelog", "tested_set", "health", "rule_map", "rendering_manifest")
+	o, err := objectAt(c, at, "contract", "format", "versions", "release", "released", "identity", "structure", "terms", "rules", "exclusions", "bindings", "adapters_used", "presets", "checker_code", "proof_grid", "coverage", "conflicts", "decisions", "sources", "history", "changelog", "tested_set", "health", "rule_map", "rendering_manifest")
 	if o == nil {
 		return err
 	}
 	return first(
 		field(o, at, "contract", &v.Contract, readVia[Contract]),
+		field(o, at, "format", &v.Format, readWhole),
 		field(o, at, "versions", &v.Versions, readVia[Versions]),
 		field(o, at, "release", &v.Release, readVia[Release]),
 		field(o, at, "released", &v.Released, readTruth),

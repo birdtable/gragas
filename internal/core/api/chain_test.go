@@ -26,7 +26,7 @@ func chainWorld(t *testing.T, bundle, pin string) (*porttest.World, model.Root) 
 		pin = hash
 	}
 	w := porttest.NewWorld(t)
-	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v1/document-bundle.schema.json")...)
+	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v2/document-bundle.schema.json")...)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	root := w.Seed("book", map[string]string{
@@ -82,7 +82,7 @@ func networkOff(t *testing.T, w *porttest.World) port.Ports {
 // TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField: a release in
 // the cache whose content hash is not the one rulebook.yaml holds is refused
 // (hash-mismatch) naming extends.content_hash, a refusal and not a parent
-// to fetch again, and nothing of it is resolved. A hash that is empty, or in
+// to fetch again, and nothing of it is resolved. A hash that is empty (a lightweight tag states none), or in
 // no form, is refused as well, naming the field, before any release is read. Risk:
 // a resolve that lists the rules of a parent its maintainer never gave the
 // hash of, or one that sends the person to fetch what fetching cannot mend.
@@ -95,7 +95,7 @@ func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T)
 	if !coreapi.RefusedRelease(err) || !errors.Is(err, coreapi.ErrNotReady) {
 		t.Fatalf("resolved %+v, err = %v; want the release refused", r, err)
 	}
-	for _, want := range []string{"refused (" + string(release.HashMismatch) + ")", "rulebook.yaml: extends.content_hash is " + standInHash(t)} {
+	for _, want := range []string{"refused (" + string(release.HashMismatch) + ")", "rulebook.yaml: extends.content_hash gives " + standInHash(t)} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v; want it to say %q", err, want)
 		}
@@ -107,9 +107,9 @@ func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T)
 		hash  string
 		cause release.Cause
 	}{
-		"empty":             {`""`, release.HashEmpty},
-		"another algorithm": {"md5:" + strings.Repeat("a", 64), release.HashForm},
-		"uppercase":         {"sha256:" + strings.Repeat("A", 64), release.HashForm},
+		"empty":               {`""`, release.HashEmpty},
+		"another algorithm":   {"md5:" + strings.Repeat("a", 64), release.HashForm},
+		"the old sha256 form": {"sha256:" + strings.Repeat("a", 64), release.HashForm},
 	} {
 		w, root := chainWorld(t, standIn(t), c.hash)
 		r, err := coreapi.ResolveChain(ctx, networkOff(t, w), root, ask)

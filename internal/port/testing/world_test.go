@@ -621,6 +621,8 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w := porttest.NewWorld(t)
 			root := w.Seed("/work/book", map[string]string{"rules.yaml": "one\n"})
 			w.SeedRelease("/src/book", "v1", contracttest.TheRelease())
+			w.SeedTag("/src/book", "v1", strings.Repeat("a", 40), contracttest.TheTagMessage)
+			w.SeedRelease("/src/book", "light", contracttest.TheRelease())
 			for path, c := range contracttest.TheRelease() {
 				w.CommitTip("/src/book", path, c)
 			}

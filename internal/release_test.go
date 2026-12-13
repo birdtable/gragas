@@ -18,7 +18,7 @@ import (
 func taskCalls(t *testing.T, name string) []string {
 	t.Helper()
 	var out []string
-	for _, m := range regexp.MustCompile(`(?m)^      - task: ([a-z][a-z-]*)$`).FindAllStringSubmatch(taskSection(t, name), -1) {
+	for _, m := range regexp.MustCompile(`(?m)^      - task: ([a-z][a-z0-9-]*)$`).FindAllStringSubmatch(taskSection(t, name), -1) {
 		out = append(out, m[1])
 	}
 	return out

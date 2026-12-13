@@ -57,14 +57,16 @@ func bundleDerivationOf(p port.Ports, ask BundleAsk) (*release.Derivation, error
 
 // previousOf is the part of a release's bundle that the next release is
 // compared with: its version, date and note, its book (rules with their
-// bindings, translations) and its checker code. Nothing else of the document
-// is read back.
+// bindings, translations), its checker code and the releases that shipped
+// each rule on trial, which the next release carries forward. Nothing else
+// of the document is read back.
 func previousOf(doc mc.BundleDocument) model.Bundle {
 	b := model.Bundle{
-		Contract: string(doc.Contract),
-		Release:  model.BundleRelease{Version: string(doc.Release.Version), Date: string(doc.Release.Date), Note: string(doc.Release.ReleaseNote)},
-		Released: doc.Released,
-		Book:     bundleBook(doc),
+		Contract:     string(doc.Contract),
+		Release:      model.BundleRelease{Version: string(doc.Release.Version), Date: string(doc.Release.Date), Note: string(doc.Release.ReleaseNote)},
+		Released:     doc.Released,
+		Book:         bundleBook(doc),
+		TrialShipped: contract.TrialShippedOf(doc),
 	}
 	// the reviewers are not read back: nothing the next release is compared
 	// with turns on them

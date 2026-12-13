@@ -184,12 +184,18 @@ type extraCheck struct {
 // its builds, the Taskfile that names the tools, the systems and the flags, and the gate program that does the build and
 // holds each file to its pin, with the module files and the internal packages it is built from. A check that skips a
 // change to any of them would go green on a change that moves what it reads.
-const pathGated = "ci-cross-tools"
+const pathGated = "ci-cross-tools-1"
+
+// isPathGated says whether a target is one of the three that share the cross-tools check (ci-cross-tools-1 to -3), each held to the same paths.
+func isPathGated(task string) bool { return strings.HasPrefix(task, "ci-cross-tools-") }
+
+// gatedWho is how a problem names the path-gated targets.
+const gatedWho = "the ci-cross-tools-N targets"
 
 // mayCarryPaths says whether a target's entry may carry paths: the path-gated one, whose paths are held to what it reads, and
 // the explorer's targets, which run only when a change touches the explorer or what builds it.
 func mayCarryPaths(task string) bool {
-	return task == pathGated || strings.HasPrefix(task, "ci-explorer-")
+	return isPathGated(task) || strings.HasPrefix(task, "ci-explorer-")
 }
 
 func gatedInputs() []string {
@@ -307,9 +313,9 @@ func extraChecksProblems(t *testing.T, name, doc string, spec extraSpec) (out []
 				narrow = nil // every file: the same as no paths
 			}
 			if !mayCarryPaths(e.Task) && len(narrow) > 0 {
-				out = append(out, name+": job "+job+": the entry of "+e.Task+" has paths, which only "+pathGated+" and the explorer targets may carry")
+				out = append(out, name+": job "+job+": the entry of "+e.Task+" has paths, which only "+gatedWho+" and the explorer targets may carry")
 			}
-			if e.Task == pathGated && len(narrow) > 0 {
+			if isPathGated(e.Task) && len(narrow) > 0 {
 				for _, want := range gatedInputs() {
 					if !slices.Contains(narrow, want) {
 						out = append(out, name+": job "+job+": the paths of "+e.Task+" miss "+want+", which the check reads")
@@ -431,8 +437,8 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		"a timeout over ten minutes":             {all(someTarget, `{"task": "`+someTarget+`", "timeout": 11}`), "outside 1 to 10"},
 		"paths missing tools.yaml":               {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "Taskfile.yml", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/**"]}`), "miss tools.yaml"},
 		"paths missing the gate program":         {all(pathGated, `{"task": "`+pathGated+`", "paths": ["tools/**", "tools.yaml", "Taskfile.yml", "go.mod", "go.sum", "internal/**"]}`), "miss cmd/gragas-dev/**"},
-		"paths on another target":                {all(someTarget, `{"task": "`+someTarget+`", "paths": ["tools/**"]}`), "which only " + pathGated + " and the explorer targets may carry"},
-		"a narrow list on another target of two": {all(someTarget, `{"task": "`+someTarget+`", "paths": ["**", "tools/**"]}`), "which only " + pathGated + " and the explorer targets may carry"},
+		"paths on another target":                {all(someTarget, `{"task": "`+someTarget+`", "paths": ["tools/**"]}`), "which only " + gatedWho + " and the explorer targets may carry"},
+		"a narrow list on another target of two": {all(someTarget, `{"task": "`+someTarget+`", "paths": ["**", "tools/**"]}`), "which only " + gatedWho + " and the explorer targets may carry"},
 		"a go-lib call with no extra-checks":     {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
 	} {
 		got, _ := extraChecksProblems(t, "plant", tc.doc, extraSpec{targets: fixtureTargets, budgets: budgets, lib: "go-lib.yml", maxMinutes: 10, except: nil})
@@ -667,7 +673,7 @@ func goLibTimeoutProblem(given string, rowSeconds int) string {
 	return ""
 }
 
-// TestTheGoLibTestTimeoutIsItsBudgetRow holds the test-timeout of test.yml's go-lib call, the time each unit and race job
+// TestTheGoLibTestTimeoutIsItsBudgetRow holds the test-timeout of test.yml's go-lib call, the time each unit job
 // of the shared workflow runs its tests under, to the row job-go-lib-unit of gate/budgets.yaml: the unit jobs were the
 // ci-test-* targets, each held to a row, and this input is where their timeouts went. Planted failure: the input
 // deleted, changed to 60m, or given as a bare number. Risk: a hung test holding a runner for an hour, or a row that no job obeys.

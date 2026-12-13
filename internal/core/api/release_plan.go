@@ -1,12 +1,14 @@
 package coreapi
 
-// The plan of a release (docs/spec.md S11, S68): what a yes would publish,
+// The plan of a release (docs/spec.md S11, S68): what a yes would write,
 // worked out and written nowhere. One function makes it, for the dry listing
 // and for the apply alike (cli.commands.17): the bundle of the release before
-// it at the last release tag, this release's bundle assembled with the
-// version the diff computes, and what the release is refused over or only
-// told. Nothing here reads the clock (the date is the caller's, taken once)
-// and nothing is written.
+// it, read from that release's folder, this release's bundle assembled with
+// the version the diff computes, every file of the release folder, each
+// input with its digest, the fingerprint the folder will have, and what the
+// release is refused over or only told. Nothing here reads the clock (the
+// date is the caller's, taken once), nothing reads git, and nothing is
+// written but the scratch folder the fingerprint is taken in.
 
 import (
 	"context"
@@ -14,9 +16,9 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -33,15 +35,18 @@ type ReleaseAsk struct {
 	Actions []byte
 	// Note and Sentences are the person's rewrite of the proposed release note
 	// and of the sentence of each change, by the entry's entity, a newline and
-	// its change kind; the plan's digest covers them.
+	// its change kind; the fingerprint covers them, as the changelog holds
+	// them.
 	Note      string
 	Sentences map[string]string
-	// Named are the paths a yes writes, slash paths relative to Root, a
-	// folder ending in a slash: a tree that differs outside them is refused.
-	Named []string
 	// Expected is the size of bump the person expects, patch, minor or major,
 	// and empty for none.
 	Expected string
+	// Previous is the folder of the release before this one, "" for a first
+	// release.
+	Previous string
+	// Inputs are what the owner built for the release.
+	Inputs OwnerInputs
 }
 
 // ReleasePlan is a release as a yes would publish it.
@@ -50,37 +55,39 @@ type ReleasePlan struct {
 	Nothing bool
 	// First is true for a release with none before it.
 	First bool
-	// Previous is the version of the last release tag, "" for a first release.
+	// Previous is the version of the previous release, "" for a first release.
 	Previous string
-	// Version and Tag are the release's: the bump's, or identity's for a
-	// first release, and "v" before it.
-	Version, Tag string
+	// Version is the release's: the bump's, or identity's for a first
+	// release. It names the folder, <out>/<version>/.
+	Version string
 	// Level is the size of the bump, "" for a first release.
 	Level string
-	// Bundle is the bundle that would be published.
+	// Bundle is the bundle that would be written.
 	Bundle model.Bundle
 	// Changelog is the entry the release adds.
 	Changelog model.ChangelogRelease
-	// Digest covers the bundle and the words of the changelog.
-	Digest string
 	// Refused is what the release is refused over, each with its cause.
 	Refused []model.BundleRefusal
 	// Told is what the release is listed with and not refused over.
 	Told []string
+	// Inputs are the owner's inputs, each with its digest.
+	Inputs []ReleaseInput
+	// Files are the files of the release folder, sorted by path.
+	Files []model.File
+	// Fingerprint is go-files' treesum of the folder Files make: the
+	// release's one name for its bytes.
+	Fingerprint string
 }
 
 // PlanRelease is the plan of the release of the rulebook at ask.Root. A
 // rulebook with findings is ErrNotReady, as AssembleBundle says. The version
 // is never typed: identity's for a first release, the bump of the diff from
-// the last tag's bundle after it. A release with nothing changed since the
-// last tag is Nothing, and has no further plan. Refused: a blocked entry,
-// what the bundle's checker code is refused over, a version that cannot be
-// the bump's, and a tree that differs outside ask.Named.
-// No refusal is made for a tag that exists: the version is the bump of the
-// highest release tag, or identity's when there is none, so it is above every
-// release tag by construction.
-// Told: a binding that ships unproven, a bump larger than expected, and a
-// tested-set version no proof column holds.
+// the previous release's bundle after it. A release with nothing changed
+// since the previous one is Nothing, and has no further plan. Refused: a
+// blocked entry, what the bundle's checker code is refused over, and a version
+// that cannot be the bump's. A refused release has no files and no
+// fingerprint. Told: a binding that ships unproven, a bump larger than
+// expected, and a tested-set version no proof column holds.
 func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan, error) {
 	actions, err := release.ReadActions(ask.Actions)
 	if err != nil {
@@ -91,27 +98,25 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		return ReleasePlan{}, err
 	}
 	base := release.Derivation{Actions: actions, Words: release.Words{Note: ask.Note, Sentences: ask.Sentences}}
-	tags, err := p.History.Tags(ctx, ask.Root)
-	if err != nil {
-		return ReleasePlan{}, err
-	}
-	last, found := lastReleaseTag(tags)
-	plan := ReleasePlan{First: !found}
-	prev, err := previousFor(ctx, p, ask.Releases, ask.Root, plan.First)
-	if err != nil {
-		return ReleasePlan{}, err
+	plan := ReleasePlan{First: ask.Previous == ""}
+	var before previousRelease
+	if !plan.First {
+		if before, err = readPrevious(p, ask.Previous, ask.Releases.Contracts); err != nil {
+			return ReleasePlan{}, err
+		}
 	}
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
 	version := rep.Book.Identity.Version
+	prev := before.bundle
 	if prev != nil {
-		plan.Previous = last.Name[1:]
+		plan.Previous = prev.Release.Version
 		version = plan.Previous
 	}
 	base.Previous, base.First = prev, plan.First
-	bundleAsk := BundleAsk{Root: ask.Root, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts}
+	bundleAsk := BundleAsk{Root: ask.Root, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts, Shipped: before.trial}
 	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Note}
 	draft, err := AssembleBundle(ctx, p, bundleAsk)
 	if err != nil {
@@ -131,7 +136,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	// the draft carried the last version, so it is held to the bump's only by
 	// the bundle that carries the bump's
-	plan.Version, plan.Tag = got.Bumped.Version, "v"+got.Bumped.Version
+	plan.Version = got.Bumped.Version
 	if prev != nil {
 		plan.Level = got.Bumped.Level.String()
 	}
@@ -146,24 +151,30 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	// the bundle carries what was derived for it, as the writer requires
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
-	if plan.Refused, err = refusedOf(ctx, p, ask, plan, got); err != nil {
-		return ReleasePlan{}, err
-	}
+	plan.Refused = refusedOf(plan, got)
 	plan.Told = told(plan.Bundle, got.Bumped, expected)
 	if len(plan.Refused) > 0 {
-		// a refused release has nothing a yes could publish, so no digest
+		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
 	}
-	body, err := EncodeBundle(p, plan.Bundle, ask.Releases.Contracts)
-	if err != nil {
+	f := folderAsk{ask: ask, dir: rep.Dir, maps: got.Maps, before: before.changelog}
+	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
 		return ReleasePlan{}, err
 	}
-	words, err := release.WordsDigest(plan.Changelog)
-	if err != nil {
-		return ReleasePlan{}, fmt.Errorf("digest the changelog words: %w", err)
+	if plan.Fingerprint, err = fingerprintOf(ctx, p, plan.Files); err != nil {
+		return ReleasePlan{}, err
 	}
-	plan.Digest = digest.Prefixed(append(body, words...))
 	return plan, nil
+}
+
+// WriteRelease writes the folder plan makes to <out>/<version>/, and holds
+// the folder written to the plan's fingerprint. A plan of nothing, or a
+// refused one, writes nothing and is refused.
+func WriteRelease(ctx context.Context, p port.Ports, out string, plan ReleasePlan) error {
+	if plan.Nothing || len(plan.Refused) > 0 || plan.Fingerprint == "" {
+		return &lifecycle.Refusal{Msg: "the plan has no release folder to write", Hint: "make a plan that is not refused, with a change since the previous release"}
+	}
+	return writeFolder(ctx, p, out, plan.Version, plan.Files, plan.Fingerprint)
 }
 
 // derivationOf is what the release's change is derived from: how bindings
@@ -183,20 +194,13 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 }
 
 // refusedOf is what the release is refused over: what the derivation refuses,
-// what the bundle's checker code is refused over, a blocked entry, and a tree that differs outside the paths the release writes.
-func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePlan, got release.Derived) ([]model.BundleRefusal, error) {
+// what the bundle's checker code is refused over, and a blocked entry.
+func refusedOf(plan ReleasePlan, got release.Derived) []model.BundleRefusal {
 	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
 	for _, c := range plan.Bundle.Conflicts {
 		out = append(out, model.BundleRefusal{Subject: c.Entity, Why: "a blocked entry: " + c.Msg})
 	}
-	dirty, err := dirtyOutside(ctx, p, ask.Root, ask.Named)
-	if err != nil {
-		return nil, err
-	}
-	for _, d := range dirty {
-		out = append(out, model.BundleRefusal{Subject: d, Why: "the tree differs from the last commit outside the paths the release writes"})
-	}
-	return out, nil
+	return out
 }
 
 // bindingCompare is how two bindings of one entry compare, by the rank of the

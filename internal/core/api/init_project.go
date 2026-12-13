@@ -76,9 +76,7 @@ func (f ProjectInit) releaseProblem() string {
 		return "say where the release is fetched from with --from"
 	case !model.VersionWhole(f.Version):
 		return "--version is a release, major.minor.patch with no v, as 1.0.0"
-	case f.ContentHash == "":
-		return "give the hash the release's tree must have with --content-hash: the maintainer states it"
-	case !strings.HasPrefix(f.ContentHash, release.TreeHash):
+	case f.ContentHash != "" && !strings.HasPrefix(f.ContentHash, release.TreeHash):
 		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
 	}
 	return ""
@@ -102,7 +100,13 @@ func (f ProjectInit) Check(p port.Ports) error {
 	if problem := f.problem(); problem != "" {
 		return errors.New(problem)
 	}
-	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(f.pin())); err != nil {
+	checked := f
+	if checked.ContentHash == "" {
+		// the tag's message states the hash: a stand-in is rendered here
+		// so the rest of the pin is still checked.
+		checked.ContentHash = release.TreeHash + strings.Repeat("0", 64)
+	}
+	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(checked.pin())); err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
 	return nil
@@ -145,6 +149,9 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, err
 		}
 		var pl model.Plan
+		if f.ContentHash == "" {
+			f.ContentHash = got.held.Hash
+		}
 		lock, targets, pl, err = projectPlan(f, got.held, inputs)
 		if err == nil {
 			err = placeInPlan(p.Tree, got.held, f.Wiring, &lock, &targets, &pl)
@@ -241,10 +248,19 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 	if bundle == "" {
 		return model.ProjectLock{}, nil, model.Plan{}, fmt.Errorf("the release %s lists no %s, so there is no bundle to record", f.Version, BundlePath)
 	}
+	var files []model.Digested
+	var plugins []string
+	for _, e := range got.List.Files {
+		files = append(files, model.Digested{Name: e.Path, Digest: digest.Prefix + e.Digest})
+		if strings.HasPrefix(e.Path, "plugins/") && strings.HasSuffix(e.Path, ".wasm") {
+			plugins = append(plugins, e.Path+" "+digest.Prefix+e.Digest)
+		}
+	}
 	lock := model.ProjectLock{
 		Format:       project.LockFormat,
-		Release:      model.LockRelease{Rulebook: f.Rulebook, Version: f.Version, Format: got.List.Format, Contract: got.List.Contract},
+		Release:      model.LockRelease{Rulebook: f.Rulebook, Version: f.Version, Format: got.List.Format, Contract: got.List.Contract, Commit: got.Commit},
 		BundleDigest: bundle,
+		Files:        files,
 	}
 	targets := []model.Target{
 		{Path: projectPinPath, Data: project.RenderPin(f.pin())},
@@ -259,6 +275,13 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
+	if len(plugins) > 0 {
+		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
+	}
+	if m := got.Moved; m != nil {
+		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: []string{
+			fmt.Sprintf("the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", f.Version, m.Locked, m.Now)}})
+	}
 	if row := WithoutAdapter(f.Wiring); row != "" {
 		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
 	}

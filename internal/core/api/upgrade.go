@@ -205,7 +205,7 @@ func movable(l project.Loaded, lock *model.ProjectLock, file string) error {
 func releaseDoc(ctx context.Context, p port.Ports, ask ProjectAsk, l project.Loaded) (mc.BundleDocument, error) {
 	rs := ask.Releases
 	rs.Fetch = false
-	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash,
+	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
 		field: l.PinPath + ": content_hash"}
 	got, err := readPinned(ctx, p, rs, pin)
 	if _, refused := errors.AsType[*release.Refused](err); refused {

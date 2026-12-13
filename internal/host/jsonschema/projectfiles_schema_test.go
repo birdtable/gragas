@@ -82,8 +82,8 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 	baseline := `{"id": "b-1", "rule": "r", "tool": "eslint", "count": 3, "owner": "o", "zero_by": "2027-01-01", "created": {"who": "o", "when": "2026-01-01"}, "last_counted": {"who": "ci", "when": "2026-02-01"}}`
 	for _, c := range []struct{ kind, why, doc string }{
 		{"lock", "an engine", `{"engine":"1.0.0",` + strings.TrimPrefix(goldenJSON(t, "lock", "least.yaml"), "{")},
-		{"lock", "a newer format", strings.Replace(goldenJSON(t, "lock", "least.yaml"), `"format":1,"release"`, `"format":2,"release"`, 1)},
-		{"lock", "no bundle digest", `{"format": 1, "release": {"rulebook": "r", "version": "1.0.0", "format": 1, "contract": "1.0"}}`},
+		{"lock", "a newer format", strings.Replace(goldenJSON(t, "lock", "least.yaml"), `"format":2,"release"`, `"format":3,"release"`, 1)},
+		{"lock", "no bundle digest", `{"format": 2, "release": {"rulebook": "r", "version": "1.0.0", "format": 1, "contract": "1.0"}}`},
 		{"lock", "a copied preset outside", strings.Replace(goldenJSON(t, "lock", "full.yaml"), `"tools/golangci.yml"`, `"../golangci.yml"`, 1)},
 		{"state", "an unknown key", `{"format": 1, "colour": "blue"}`},
 		{"state", "a bad date", `{"format": 1, "last_fetch": "2026-13-01"}`},
@@ -110,7 +110,7 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 // file's place inside the project, as the lock holds it, and names no project.
 func TestTheReportNamesNoProject(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("..", "assets", "contract", "schema", "v1", "document-report.schema.json"))
+	data, err := os.ReadFile(filepath.Join("..", "assets", "contract", "schema", "v2", "document-report.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

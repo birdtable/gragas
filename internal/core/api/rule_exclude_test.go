@@ -13,7 +13,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -54,7 +53,7 @@ const (
 // holds them; ReadBundle reads its deprecations from them.
 func realContractSchemas(t *testing.T) map[string]string {
 	t.Helper()
-	const dir = "../../host/assets/contract/schema/v1"
+	const dir = "../../host/assets/contract/schema/v2"
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +64,7 @@ func realContractSchemas(t *testing.T) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[contract.SchemaDir+"/v1/"+e.Name()] = string(b)
+		out[contract.SchemaDir+"/v2/"+e.Name()] = string(b)
 	}
 	return out
 }
@@ -80,13 +79,12 @@ func standIn(t *testing.T) string {
 	return string(b)
 }
 
-// parentRelease is the tag of a release whose bundle is bundle: the bundle
-// and the digest list of it, as the release writer writes them; and the
-// content hash that list has, the one its maintainer gives.
+// parentRelease is the tree of a release whose bundle is bundle, at the root
+// of the tag; and the content hash that tree has, the fingerprint its
+// maintainer gives.
 func parentRelease(bundle string) (map[string]string, string) {
-	list := release.MarshalList(release.List{Format: model.FormatVersion, Contract: model.ContractVersion,
-		Files: []release.Entry{{Path: coreapi.BundlePath, Digest: digest.Hex([]byte(bundle))}}})
-	return map[string]string{coreapi.BundlePath: bundle, release.ListPath: string(list)}, digest.Prefixed(list)
+	files := map[string]string{coreapi.BundlePath: bundle}
+	return files, porttest.TreeSum(files)
 }
 
 // overlayWorld is ruleWorld's book as an overlay of fixture-parent 0.9.0,
@@ -109,7 +107,7 @@ func overlayWorld(t *testing.T, exclusions, bundle string) (*porttest.World, mod
 func overlayWorldAt(t *testing.T, exclusions, identity string, tag map[string]string) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v1/document-bundle.schema.json")...)
+	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v2/document-bundle.schema.json")...)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	files := map[string]string{
@@ -150,7 +148,13 @@ func dryRun(w *porttest.World, ask model.ChangeAsk) coreapi.OverlayAsk {
 // release.
 func cachedParent(t *testing.T, w *porttest.World) bool {
 	t.Helper()
-	_, err := w.Ports().Remote.Fetched(t.Context(), parentSource, parentTag)
+	return cachedParentIn(t.Context(), t, w)
+}
+
+// cachedParentIn is cachedParent under the context of a test that holds one.
+func cachedParentIn(ctx context.Context, t *testing.T, w *porttest.World) bool {
+	t.Helper()
+	_, err := w.Ports().Remote.Fetched(ctx, parentSource, parentTag)
 	if errors.Is(err, port.ErrNotFetched) {
 		return false
 	} else if err != nil {
@@ -217,7 +221,7 @@ func TestExcludeFetchesTheParentThenWritesAndASecondRunReadsTheCache(t *testing.
 		t.Fatalf("preview ok=%v, or the preview wrote", ok)
 	}
 	if len(shown.Plan.Sections) == 0 || shown.Plan.Sections[0].Title != "The parent fixture-parent 0.9.0" ||
-		!slicesHas(shown.Plan.Sections[:1], "fetched release 0.9.0 of fixture-parent from fixture-parent into the releases cache, held to rulebook.yaml: extends.content_hash sha256:") ||
+		!slicesHas(shown.Plan.Sections[:1], "fetched release 0.9.0 of fixture-parent from fixture-parent into the releases cache, held to rulebook.yaml: extends.content_hash t2:") ||
 		!slicesHas(shown.Plan.Sections[:1], "no withdrawn list was read") {
 		t.Errorf("the plan does not name the fetch first: %+v", shown.Plan.Sections)
 	}
@@ -266,7 +270,7 @@ func TestASecondRunSaysItReadTheCacheAndFetchedNothing(t *testing.T) {
 		t.Fatalf("ref = %v, err = %v", ref, err)
 	}
 	shown, ok := c.Preview(ctx)
-	if !ok || !slicesHas(shown.Plan.Sections[:1], "read from the releases cache, held to rulebook.yaml: extends.content_hash sha256:") || !slicesHas(shown.Plan.Sections[:1], "; nothing was fetched") {
+	if !ok || !slicesHas(shown.Plan.Sections[:1], "read from the releases cache, held to rulebook.yaml: extends.content_hash t2:") || !slicesHas(shown.Plan.Sections[:1], "; nothing was fetched") {
 		t.Errorf("the plan of a run over the cache: %+v", shown.Plan.Sections)
 	}
 }
@@ -418,7 +422,7 @@ func TestAPinThatIsNotAVersionIsNeverFetched(t *testing.T) {
 // contract before a rule of it is read.
 func TestABundleThatIsNotOneIsAnErrorAndPlansNothing(t *testing.T) {
 	t.Parallel()
-	w, root := overlayWorld(t, "", "{not json")
+	w, root := overlayWorld(t, "", "{\"contract\":\""+model.ContractVersion+"\",\"rules\":5}\n")
 	c, ref, err := coreapi.RuleExclude(context.Background(), w.Ports(), applying(w, cacheAsk(root, "gragas rule exclude std.errors.4")), excludeReq("std.errors.4"))
 	if c != nil || ref != nil || err == nil || errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "the bundle of the parent fixture-parent 0.9.0 in the releases cache") {
 		t.Errorf("change=%v ref=%v err=%v", c, ref, err)

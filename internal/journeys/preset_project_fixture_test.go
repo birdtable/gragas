@@ -1,8 +1,6 @@
 package journeys
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"io/fs"
 	"maps"
 	"os"
@@ -19,8 +17,8 @@ import (
 // one: the bundle of a rulebook named example at 1.0.0, whose bindings of
 // golangci-lint give a project a preset to make, the plugin that writes it
 // (a project's preset is made from the plugins the release itself locks, not
-// the project's own), and the digest list. A release holds no rule file, only
-// its bundle, its plugins and the list of its digests.
+// the project's own). A release holds no rule file, only its bundle and its
+// plugins, at the root of its tree.
 func lintBook(t *testing.T, env map[string]string) map[string]string {
 	t.Helper()
 	b := parentBundle(t)
@@ -29,7 +27,7 @@ func lintBook(t *testing.T, env map[string]string) map[string]string {
 	// the pin names the part go, so the release has one, in a layer
 	b = strings.Replace(b, `"layers": [],`, `"layers": [{"slug": "language", "name": "Language", "order": 1}],`, 1)
 	b = strings.Replace(b, `"parts": []`, `"parts": [{"slug": "go", "name": "Go", "layer": "language", "order": 1}]`, 1)
-	files := map[string]string{"release/bundle.json": b}
+	files := map[string]string{"bundle.json": b}
 	// the plugins folder of a repository where the binary installed and
 	// approved the stand-in is the folder a publisher's release holds: its
 	// lock and the bundle the lock names
@@ -57,25 +55,7 @@ func lintBook(t *testing.T, env map[string]string) map[string]string {
 	if _, ok := files["plugins/lock.yaml"]; !ok {
 		t.Fatalf("the binary's install left no plugins/lock.yaml: %v", slices.Sorted(maps.Keys(files)))
 	}
-	return withDigestList(files)
-}
-
-// withDigestList is book with its release/digests.txt, as a publisher's
-// release writer leaves one: the header, the format and contract versions,
-// and a line of each other file's digest and path, in byte order of path. A
-// project's preset reads the release through the list, and a release that
-// holds none ends not ready.
-func withDigestList(book map[string]string) map[string]string {
-	paths := slices.Sorted(maps.Keys(book))
-	list := "gragas-digests 1\nformat 3\ncontract 1.5\n"
-	for _, p := range paths {
-		sum := sha256.Sum256([]byte(book[p]))
-		list += hex.EncodeToString(sum[:]) + "  " + p + "\n"
-	}
-	out := make(map[string]string, len(book)+1)
-	maps.Copy(out, book)
-	out["release/digests.txt"] = list
-	return out
+	return files
 }
 
 // TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink: the

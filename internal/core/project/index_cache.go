@@ -83,6 +83,17 @@ type IndexRow struct {
 	Statement string
 	Standing  string
 	Scope     []string
+	// ScopeParts and ScopeKinds are the parts and kinds the rule's scope
+	// names, and Exemptions the exceptions it carries: what a path is judged
+	// against to say whether the rule applies to it.
+	ScopeParts, ScopeKinds []string
+	Exemptions             []IndexExemption
+}
+
+// IndexExemption is one exemption of a rule: the paths and kinds it lifts the
+// rule for.
+type IndexExemption struct {
+	Paths, Kinds []string
 }
 
 // Index is the explain index of one root: the lock digest, the book's key
