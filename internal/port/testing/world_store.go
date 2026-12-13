@@ -2,7 +2,6 @@ package porttest
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -75,7 +74,7 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if len(tables) == 0 {
-		return nil, errors.New("Store.Load: no tables")
+		return nil, fmt.Errorf("Store.Load: no tables: %w", port.ErrRulebookRefused)
 	}
 	if w.store == nil {
 		return nil, w.unseeded("Store.Load", "no store is seeded")

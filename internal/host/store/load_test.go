@@ -46,7 +46,7 @@ var onePlaceless = port.TableCheck{
 func applied(t *testing.T) *sql.DB {
 	t.Helper()
 	ctx := context.Background()
-	db, err := open(ctx)
+	db, err := open(ctx, "")
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -119,7 +119,7 @@ func TestVerifyRefusesARowACheckFinds(t *testing.T) {
 
 func TestATableGoSQLRefusesLeavesNoTable(t *testing.T) {
 	ctx := context.Background()
-	db, err := open(ctx)
+	db, err := open(ctx, "")
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}

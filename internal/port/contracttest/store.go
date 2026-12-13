@@ -94,6 +94,8 @@ func storeLoad(t *testing.T, build StoreMaker) {
 				t.Errorf("Close() = %v", cerr)
 			}
 			t.Errorf("Load(no tables) error = <nil>, want an error")
+		} else if !errors.Is(err, port.ErrRulebookRefused) {
+			t.Errorf("Load(no tables) error = %v, want one that matches ErrRulebookRefused", err)
 		}
 	})
 }
@@ -143,6 +145,8 @@ func storeCancelled(t *testing.T, build StoreMaker) {
 		cancel()
 		if _, err := s.S.Load(ctx, s.Tables, s.Checks, s.Files); !errors.Is(err, context.Canceled) {
 			t.Errorf("Load(cancelled) error = %v, want context.Canceled", err)
+		} else if errors.Is(err, port.ErrRulebookRefused) {
+			t.Errorf("Load(cancelled) error = %v, is a refusal of the rulebook, want the engine's own error", err)
 		}
 	})
 }

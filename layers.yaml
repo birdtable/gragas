@@ -648,12 +648,15 @@ layers:
     kind: host
     packages:
       - internal/host/store
-    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo; it reads and writes the rule files, which are JSON lines, under <part>/<concern>.jsonl, and holds the tables' schema as SQL constraints"
+    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo, the adapter of the Store port: it makes the tables it is handed in a database file in a private folder, loads the bytes it is handed, refuses a load whose rows break a key or a check, and answers one SELECT; it holds no table, view or rule of the product"
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
       - internal/host/store
-    why: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
+      - internal/host/trust
+      - internal/model
+      - internal/port
+    why: "arch.layers.7: the store imports the port it implements, the values the port names and the trust folder its database file lives in, and DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host

@@ -19,12 +19,13 @@ import (
 
 // ErrBroken is the refusal of a load whose rows break a rule of the tables:
 // a key that names no row, or a check that found a row.
-var ErrBroken = errors.New("store: the rows break a rule of the tables")
+// It is a refusal of the rulebook itself, so it matches port.ErrRulebookRefused.
+var ErrBroken = fmt.Errorf("store: the rows break a rule of the tables: %w", port.ErrRulebookRefused)
 
-// open starts an empty database in memory, which no other process sees and
-// nothing writes to disk.
-func open(ctx context.Context) (*sql.DB, error) {
-	db, err := sql.Open("duckdb", "")
+// open starts a database at dsn: the empty one in memory when dsn is empty, or
+// the file a path names, with the settings after a question mark.
+func open(ctx context.Context, dsn string) (*sql.DB, error) {
+	db, err := sql.Open("duckdb", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("store: open: %w", err)
 	}
@@ -39,7 +40,7 @@ func open(ctx context.Context) (*sql.DB, error) {
 func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
 	stmts, err := ddl.Render(ddl.DuckDB, tables)
 	if err != nil {
-		return fmt.Errorf("store: the tables: %w", err)
+		return fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
