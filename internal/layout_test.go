@@ -281,10 +281,10 @@ var taskKey = regexp.MustCompile(`^  ([^\s:#][^\s:]*):(\s|$)`)
 // names it as a member is a finding.
 const wholeRelease = "*"
 
-// isReleaseConfig is a GoReleaser config, as recipes reads one.
+// isReleaseConfig is the release config at the repository's root, the one a
+// row may waive whole: a goreleaser file anywhere else is no release config.
 func isReleaseConfig(p string) bool {
-	base := path.Base(p)
-	return strings.HasPrefix(base, ".goreleaser.") || strings.HasPrefix(base, "goreleaser.")
+	return p == ".goreleaser.yaml" || p == ".goreleaser.yml"
 }
 
 // releaseTagsExcept is releaseTags with the members a live exemption row of
@@ -772,8 +772,9 @@ func TestHostTermIsTheOnlyImporterOfTheKitsLook(t *testing.T) {
 // go-layout-4-cgo-release: the real .goreleaser.yaml is red without it (so the
 // row is used) and green with it; the same text at a path with no row stays
 // red; a build tag in the waived file stays red; the row waives nothing past
-// its expiry; and a bare path that is no release config, or a member named
-// like the whole-file mark, is a finding.
+// its expiry; and a bare path that is no release config (a goreleaser file in
+// a subfolder among them), or a member named like the whole-file mark, is a
+// finding.
 func TestTheCgoReleaseIsExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 	t.Parallel()
 	rows := slices.DeleteFunc(exemptRows(t, "go.layout.4"), func(r exemptRow) bool { return r.id != "go-layout-4-cgo-release" })
@@ -814,5 +815,15 @@ func TestTheCgoReleaseIsExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 			t.Errorf("path %q waives %v, want nothing", p, w)
 		}
 		fires(t, bad, "planted: its path")
+	}
+	// a plant: a goreleaser file in a subfolder is no release config, so a row
+	// naming it waives nothing, and a cgo setting there is a finding
+	for _, p := range []string{"build/goreleaser.yaml", "build/.goreleaser.yaml"} {
+		w, bad := layoutWaivers([]exemptRow{{id: "planted", path: p, expires: "2027-06-30"}}, "2026-12-13")
+		if len(w) != 0 {
+			t.Errorf("path %q waives %v, want nothing", p, w)
+		}
+		fires(t, bad, "planted: its path")
+		fires(t, releaseTagsExcept(map[string]string{p: text}, w), p+": - CGO_ENABLED=1: CGO_ENABLED set to")
 	}
 }
