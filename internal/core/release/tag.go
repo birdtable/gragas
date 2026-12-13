@@ -66,18 +66,18 @@ func bundleNames(bundle []byte) (name, version string, err error) {
 	if err != nil || !ok {
 		return "", "", refuse(FileNotPlain, "%s is not a JSON document", BundlePath)
 	}
-	identity, _ := head.Val("identity").(*ordered.Map)
-	rel, _ := head.Val("release").(*ordered.Map)
-	if identity == nil || rel == nil {
+	identity, identityIsMap := head.Val("identity").(*ordered.Map)
+	rel, releaseIsMap := head.Val("release").(*ordered.Map)
+	if !identityIsMap || !releaseIsMap || identity == nil || rel == nil {
 		return "", "", refuse(FileNotPlain, "%s holds no identity or no release, so the release it is cannot be named", BundlePath)
 	}
-	name, _ = identity.Val("name").(string)
-	version, _ = rel.Val("version").(string)
-	own, _ := identity.Val("version").(string)
-	if name == "" || version == "" {
+	name, nameIsText := identity.Val("name").(string)
+	version, versionIsText := rel.Val("version").(string)
+	if !nameIsText || !versionIsText || name == "" || version == "" {
 		return "", "", refuse(FileNotPlain, "%s states no identity.name or no release.version, so the release it is cannot be named", BundlePath)
 	}
-	if own != version {
+	own, ownIsText := identity.Val("version").(string)
+	if !ownIsText || own != version {
 		return "", "", refuse(FileNotPlain, "%s states the release %s and the identity %s, so it is no one release a tag could name",
 			BundlePath, clip(version), clip(own))
 	}

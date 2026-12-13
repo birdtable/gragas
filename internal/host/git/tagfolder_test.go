@@ -66,7 +66,7 @@ func repoState(t *testing.T, home, dir, remote string) string {
 		t.Fatal(err)
 	}
 	var refs []string
-	for _, l := range strings.Split(story(t, home, dir, "for-each-ref", "--format=%(refname) %(objectname)"), "\n") {
+	for l := range strings.SplitSeq(story(t, home, dir, "for-each-ref", "--format=%(refname) %(objectname)"), "\n") {
 		if !strings.HasPrefix(l, "refs/tags/") {
 			refs = append(refs, l)
 		}

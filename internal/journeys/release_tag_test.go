@@ -14,19 +14,16 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// taggedHooks are the hooks a ref written, a commit made or a push started
-// would run. Each one in the journey's rulebook fails and leaves a mark.
-var taggedHooks = []string{"pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "reference-transaction", "pre-push", "post-rewrite"}
-
-// failingHooks installs every one of taggedHooks in repo's own hooks folder,
-// each failing and writing its name to mark, and proves the hooks live: a
-// plain git tag through them fails and leaves the mark, which is then
-// cleared. A journey that sees no mark after gragas ran knows the hooks
-// could fire, and did not.
+// failingHooks installs, in repo's own hooks folder, every hook a ref
+// written, a commit made or a push started would run, each failing and
+// writing its name to mark, and proves the hooks live: a plain git tag
+// through them fails and leaves the mark, which is then cleared. A journey
+// that sees no mark after gragas ran knows the hooks could fire, and did not.
 func failingHooks(t *testing.T, repo, mark string, env map[string]string) {
 	t.Helper()
 	body := "#!/bin/sh\necho \"$(basename \"$0\")\" >> \"" + filepath.ToSlash(mark) + "\"\nexit 1\n"
-	for _, h := range taggedHooks {
+	hooks := []string{"pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "reference-transaction", "pre-push", "post-rewrite"}
+	for _, h := range hooks {
 		p := filepath.Join(repo, ".git", "hooks", h)
 		filestest.WriteFile(t, p, []byte(body))
 		if err := os.Chmod(p, 0o755); err != nil {

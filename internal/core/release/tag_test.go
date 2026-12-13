@@ -14,7 +14,7 @@ import (
 )
 
 // aSum is a tree sum of the form a fingerprint has.
-var aSum = release.TreeHash + strings.Repeat("0123456789abcdef", 4)
+const aSum = release.TreeHash + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 // TestATagMessageWrittenIsTheOneParseTagMessageReads: the writer's text is
 // the form, byte for byte, and the reader answers what was written.
