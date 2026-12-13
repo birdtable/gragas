@@ -136,11 +136,12 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `tasks.*.vars` | `SKIP_UNCHANGED` | `*` | the push and `full` pass the skip down their calls; the tiers audit holds what each call may pass |
 | `tasks.*.vars` | `STAGED_ONLY` | `*` | the commit's skip, passed down to its members |
 | `tasks.*.vars` | `SHARD` | `*` | the shard of the explorer's own Vitest run that `explorer-test-a` and `explorer-test-b` pass down to `explorer-test`; the file's vars set it empty, so the environment cannot shard a tier's `explorer-test` |
-| `tasks.*.vars` | `BROWSER_ENGINES` | `*` | the engine `ci-explorer-test` passes down to `explorer-test` (`chromium`, the one whose libraries the caller's runner installs), which hands it to the explorer's tests as `GRAGAS_BROWSER_ENGINES` (`explorer/test/engines.ts`); the file's vars set it empty, so the environment cannot narrow a tier's `explorer-test`, and WebKit runs in `.github/workflows/release-tier.yml` |
+| `tasks.*.vars` | `BROWSER_ENGINES` | `*` | the engine `ci-explorer-test` passes down to `explorer-test` (`chromium`, the one whose libraries the caller's runner installs), which hands it to the explorer's tests as `GRAGAS_BROWSER_ENGINES` (`explorer/test/engines.ts`); the file's vars set it empty, so the environment cannot narrow a tier's `explorer-test`, and WebKit runs in the night's `ci-release` rows |
 | `tasks.*.vars` | `CALL_LIMIT` | `*` | the time one plugin call of a real preset check is held to: `generated-files` hands `ci-generated-files`'s value to `generated-presets`, the same limit `task landing-group` gives each member |
 | `tasks.*.vars` | `SCAN` | `*` | the range `secrets-scan` reads: the staged changes or the push's commits |
 | `tasks.*.vars` | `PLATFORM` | `*` | the system a cross member runs for, one call for each |
 | `tasks.*.vars` | `PUBLISH` | `*` | the release's build publishes; the release tier's call alone passes it |
+| `tasks.*.vars` | `SNAPSHOT` | `*` | the release dry run builds a snapshot: `ci-release-dry-run` passes `1` to `release-build` |
 
 ## The gate registry and the landing check
 

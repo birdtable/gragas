@@ -330,7 +330,7 @@ budgets:
   # The night's release-tier rows (long-runs.yml), which go-nightly holds to an hour, not the ten minutes of the pull request's: each starts at the
   # hour its timeout starts at and is lowered to the first run's measured time, times 1.5, with that run's url. The tier is run whole on Linux and in
   # two halves, tests and checks, on Windows and macOS, since a system's two halves together are over an hour. The dry run is the old job's
-  # measured 8 minutes, times 1.5.
+  # measured time, times 1.5, as the others.
   - {id: ci-release, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-tests, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-checks, kind: task, unit: seconds, limit: 3600}

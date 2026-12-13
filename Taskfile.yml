@@ -598,9 +598,6 @@ tasks:
   # rows of a system as one tier, which hatch does not yet.
   release-tests-part:
     desc: "Half the release tier: warm, then the tests (test-uncached, gate-tests, test-heavy, pty); the night's ci-release-tests runs it"
-    preconditions:
-      - sh: '[ "{{.CLI_FORCE}}" = true ]'
-        msg: "release-tests-part: run it as task --force release-tests-part, so no member is skipped as unchanged"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -618,9 +615,6 @@ tasks:
 
   release-checks-part:
     desc: "The other half of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
-    preconditions:
-      - sh: '[ "{{.CLI_FORCE}}" = true ]'
-        msg: "release-checks-part: run it as task --force release-checks-part, so no member is skipped as unchanged"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -1679,19 +1673,22 @@ tasks:
     desc: the release tier whole, as the night's extra check on Linux
     vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - sh gate/ci-release.sh {{.TASK_EXE}} release CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} release CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
 
   ci-release-tests:
     desc: half the release tier, the tests, as the night's extra check on Windows and macOS
     vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
 
   ci-release-checks:
     desc: the other half of the release tier, the checks, as the night's extra check on Windows and macOS
     vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - sh gate/ci-release.sh {{.TASK_EXE}} checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
 
   ci-release-dry-run:
     desc: the release's fetch and goreleaser builds as a snapshot, as the night's extra check; it publishes nothing
