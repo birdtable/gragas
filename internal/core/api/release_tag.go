@@ -1,0 +1,132 @@
+package coreapi
+
+// release tag: the step that stores a release folder in the rulebook's own
+// repository as one commit and the annotated tag v<version> on it, the tag's
+// message stating the release and the fingerprint (docs/spec.md, the
+// release flow). The fingerprint is recomputed from the folder, never read
+// from a file in it, and the message is written by release.WriteTagMessage,
+// the one writer of the form a fetch reads. The plan writes nothing; the
+// apply makes the commit and the tag through Remote.TagFolder and nothing
+// else: no work tree, branch or HEAD moves, no hook runs and nothing is
+// pushed.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// TagAsk is what release tag is asked: Root, the rulebook's repository the
+// tag is made in, and Folder, the release folder, absolute or relative to the
+// working folder, which may lie outside Root.
+type TagAsk struct {
+	Root   model.Root
+	Folder string
+}
+
+// TagPlan is a release folder read for its tag: the repository, the
+// folder as the root it opened as, and release.PlanTag's tag and message.
+type TagPlan struct {
+	release.TagPlan
+	Root   model.Root
+	Folder string
+}
+
+// tagHint is what a person does with a folder that is not a release: make
+// one.
+const tagHint = "gragas release --apply writes a release folder; tag the folder it wrote"
+
+// PlanReleaseTag reads the folder and answers the tag it would make, writing
+// nothing. A folder that is not a release is refused as a fetch refuses it;
+// a tag of its name already in Root is refused, for a tag is made once and
+// never moved; a repository with no identity to tag as is not ready,
+// naming what is missing. Each refusal is found here, so the dry run ends
+// on it and the apply is never reached.
+func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, error) {
+	folder, err := p.Tree.Open(ask.Folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return TagPlan{}, &lifecycle.Refusal{Msg: fmt.Sprintf("there is no folder %s to tag", ask.Folder), Hint: tagHint}
+	}
+	if err != nil {
+		return TagPlan{}, fmt.Errorf("open the release folder: %w", err)
+	}
+	sum, err := p.Remote.Sum(ctx, folder)
+	if err != nil {
+		return TagPlan{}, fmt.Errorf("sum the release folder: %w", err)
+	}
+	plan, err := release.PlanTag(p.Tree, folder, sum)
+	if err != nil {
+		return TagPlan{}, tagRefusal(err)
+	}
+	tags, err := p.History.Tags(ctx, ask.Root)
+	if err != nil {
+		return TagPlan{}, fmt.Errorf("read the rulebook's tags: %w", err)
+	}
+	if slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == plan.Tag }) {
+		return TagPlan{}, tagThere(plan.Tag)
+	}
+	if _, err := p.History.Who(ctx, ask.Root); err != nil {
+		return TagPlan{}, fmt.Errorf("read who tags the release: %w", err)
+	}
+	return TagPlan{TagPlan: plan, Root: ask.Root, Folder: string(folder)}, nil
+}
+
+// TagRelease makes plan's commit and tag through Remote.TagFolder, then sums
+// the folder again: a folder that changed between the plan and the tag
+// would leave a tag whose message states a fingerprint its tree may not
+// have, so that is a failure naming the tag to remove. A tag made meanwhile
+// of the same name is refused and not moved.
+func TagRelease(ctx context.Context, p port.Ports, plan TagPlan) (model.FolderTag, error) {
+	made, err := p.Remote.TagFolder(ctx, plan.Root, plan.Folder, plan.Tag, plan.Message)
+	if errors.Is(err, fs.ErrExist) {
+		return model.FolderTag{}, tagThere(plan.Tag)
+	}
+	if err != nil {
+		return model.FolderTag{}, fmt.Errorf("tag the release folder: %w", err)
+	}
+	folder, err := p.Tree.Open(plan.Folder)
+	if err != nil {
+		return made, fmt.Errorf("open the release folder again: %w", err)
+	}
+	sum, err := p.Remote.Sum(ctx, folder)
+	if err != nil {
+		return made, fmt.Errorf("sum the release folder again: %w", err)
+	}
+	if sum != plan.Stated.Fingerprint {
+		return made, fmt.Errorf("%w: the folder %s changed while it was tagged (%s, now %s), so the tag %s may not hold what its message states: remove it with git tag -d %s and tag again",
+			ErrTagMoved, plan.Folder, plan.Stated.Fingerprint, sum, plan.Tag, plan.Tag)
+	}
+	return made, nil
+}
+
+// ErrTagMoved is a tag made of a folder that changed under it.
+var ErrTagMoved = errors.New("the release folder changed while it was tagged")
+
+// tagThere refuses a tag already in the repository: it is never moved, and
+// there is no flag that moves it.
+func tagThere(tag string) error {
+	return &lifecycle.Refusal{
+		Msg:  fmt.Sprintf("the tag %s is already there, and a release's tag is made once and never moved", tag),
+		Hint: "git show " + tag,
+	}
+}
+
+// tagRefusal is release.PlanTag's refusal as the run ends on it: refused for
+// a folder that is not a release, not ready for one of a contract this
+// engine does not read.
+func tagRefusal(err error) error {
+	if r, ok := errors.AsType[*release.Refused](err); ok {
+		return &lifecycle.Refusal{Msg: "the folder is not a release: " + r.Msg, Hint: tagHint}
+	}
+	if r, ok := errors.AsType[*release.NotReady](err); ok {
+		return &lifecycle.Refusal{Word: model.NotReady, Msg: r.Msg, Hint: "update gragas to one that reads contract " + r.Theirs}
+	}
+	return fmt.Errorf("read the release folder: %w", err)
+}

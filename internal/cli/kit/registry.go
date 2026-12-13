@@ -139,7 +139,7 @@ func BaseVerbs() []string {
 		"history", "import", "include", "index", "init", "journal", "list", "migrate", "new", "preset", "promote",
 		"propose", "prove", "rebind", "record", "recover", "release", "remove", "renumber", "replace", "report", "resolve",
 		"restore", "retire", "review", "rules", "sarif", "show", "signals", "staged", "status", "supersede",
-		"switch", "test", "tools", "unbind", "undo", "upgrade", "validate", "verify", "version", "waive",
+		"switch", "tag", "test", "tools", "unbind", "undo", "upgrade", "validate", "verify", "version", "waive",
 		"withdraw",
 	}
 }

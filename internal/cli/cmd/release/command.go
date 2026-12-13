@@ -2,7 +2,9 @@
 // folder from the rulebook, the folder of the release before it and the
 // owner's built inputs, and states the folder's fingerprint; with --apply it
 // writes the folder to <releases>/<version>/. It makes no git call: it never
-// commits, tags or pushes.
+// commits, tags or pushes. Its mode release tag stores a folder it wrote in
+// the rulebook's repository as one commit and the annotated tag
+// v<version>, and pushes nothing.
 package release
 
 import (
@@ -18,13 +20,13 @@ const Order = 260
 // Row is the one declaration of release (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
-		Name: "release", Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
+		Name: "release", Then: []string{"tag"}, Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Write the rulebook's release folder and print its fingerprint",
 		Examples: [2]kit.Example{
 			{Line: "gragas release --releases <path>", Does: "show the plan"},
 			{Line: "gragas release --releases <path> --apply", Does: "write the folder"},
 		},
-		Writes:   []string{"<releases>/<version>/"},
+		Writes:   []string{"<releases>/<version>/", "the tag v<version> and its commit (release tag)"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady, model.Busy},
 		JSONKind: "plan",
 	}
@@ -53,8 +55,9 @@ file at its root, each built checker under checkers/<name>/ and the Go
 analyzers' source under checkers/go-analyzers/. No fingerprint file is
 written: the fingerprint is printed.
 
-release makes no git call. Committing, tagging and publishing the
-folder are yours.
+release makes no git call. gragas release tag <folder> then stores
+the folder in the rulebook's repository as one commit and the tag
+v<version>; pushing the tag is yours.
 
   gragas release --releases ../releases
   gragas release --releases ../releases --previous ../releases/1.3.0 \
@@ -73,5 +76,44 @@ folder are yours.
 	f.StringVar(&req.Package, "package", "", "The package file, held at the folder's root")
 	f.StringArrayVar(&req.Checkers, "checker", nil, "A built checker as name=folder, held under checkers/<name>/; repeat it for each")
 	f.StringVar(&req.GoAnalyzers, "go-analyzers", "", "The folder of the Go analyzers' source, held under checkers/go-analyzers/")
+	c.AddCommand(tag(s))
+	return c
+}
+
+// tag is release tag: the folder release --apply wrote, stored in the
+// rulebook's repository as one commit and its annotated tag.
+func tag(s kit.Session) *cobra.Command {
+	c := &cobra.Command{
+		Use:   "tag <folder>",
+		Short: "Tag a release folder in the rulebook's repository",
+		Long: `Store the release folder in the rulebook's repository as one
+commit, whose tree is the folder's files and whose parent is the
+commit HEAD names (none when there is no commit yet), and the
+annotated tag v<version> on it. The version is the one the folder's
+bundle.json states; a folder that is not a release is refused, as a
+fetch refuses it. The tag's message is
+
+  release <name> <version>
+
+  fingerprint: <fingerprint>
+
+with the fingerprint recomputed from the folder, never read from a
+file in it: gragas init pins the tag by it. Author, committer and
+tagger are the identity git config sets; with none set the step is
+not ready and names what is missing. A tag of that name already
+there is refused, and it is never moved. The step changes no work
+tree, branch or HEAD, runs no git hook, signs nothing and pushes
+nothing: pushing the tag is yours. Without --apply it says the tag
+and writes nothing.
+
+  gragas release tag ../releases/1.4.0
+  gragas release tag ../releases/1.4.0 --apply`,
+		Args:        cobra.ExactArgs(1),
+		Annotations: map[string]string{kit.Writes: "with --apply"},
+	}
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		return s.Exit(s.ReleaseTag(cmd.Context(), cmd, args[0]))
+	}
+	c.Flags().Bool("apply", false, "Write the files")
 	return c
 }
