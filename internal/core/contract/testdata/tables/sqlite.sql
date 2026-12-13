@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS exemptions (
 ) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS lock (
   only_row INTEGER NOT NULL DEFAULT 1 CHECK (only_row = 1),
+  format INTEGER NOT NULL CHECK (format >= 1),
   "release" TEXT NOT NULL CHECK ("release" <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
   fingerprint TEXT NOT NULL CHECK (fingerprint <> ''),

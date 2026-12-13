@@ -15,6 +15,7 @@ func locks() ddl.Table {
 		Name: "lock",
 		Columns: []ddl.Column{
 			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1"}, // 1: there is one row
+			{Name: "format", Type: ddl.Integer, Check: "format >= 1"},                   // the number of the lock's form, from 1
 			required("release"),     // the rulebook's short name
 			required("version"),     // the release, a semantic version with no v
 			required("fingerprint"), // the content hash of the release's tree, as the pin holds it

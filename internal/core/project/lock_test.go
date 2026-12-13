@@ -18,7 +18,7 @@ func lockSum(s string) string { return digest.Prefixed([]byte(s)) }
 
 func aLock() model.LockRecord {
 	return model.LockRecord{
-		Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
+		Format: project.LockFormat, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
 		Files:    []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
 		Tools:    []model.LockFile{{Path: ".gragas/tools/lint.json", Digest: lockSum("t")}},
 		Accepted: []model.LockAccepted{{Who: "ana", When: "2026-12-01", Plan: lockSum("plan"), Command: "init"}},
@@ -213,5 +213,27 @@ func TestTheLockGoldensReadAndWriteBackByteEqual(t *testing.T) {
 		if out, err := project.WriteLockRecord(l); err != nil || !bytes.Equal(out, data) {
 			t.Errorf("%s written back as %q, %v", name, out, err)
 		}
+	}
+}
+
+// TestTheLockRefusesAFormatItDoesNotRead: the form's key is required, one
+// below 1 is refused, and a newer form says to install a gragas that reads it.
+func TestTheLockRefusesAFormatItDoesNotRead(t *testing.T) {
+	t.Parallel()
+	good, err := project.WriteLockRecord(aLock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct{ in, says string }{
+		"missing": {strings.Replace(string(good), `"format":1,`, "", 1), "format is missing"},
+		"zero":    {strings.Replace(string(good), `"format":1`, `"format":0`, 1), "format is missing"},
+		"newer":   {strings.Replace(string(good), `"format":1`, `"format":2`, 1), "install a gragas that reads format 2"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if fe := lockRefused(t, []byte(c.in)); !strings.Contains(fe.Msg, c.says) {
+				t.Errorf("refused as %q, want it to say %q", fe.Msg, c.says)
+			}
+		})
 	}
 }

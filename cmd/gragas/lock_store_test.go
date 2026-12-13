@@ -94,11 +94,11 @@ func selectStoredLock(t *testing.T, rb port.Rulebook) (model.LockRecord, bool) {
 		}
 		return v.(string)
 	}
-	head := ask(`SELECT release, version, fingerprint, "commit" FROM lock`)
+	head := ask(`SELECT release, version, fingerprint, "commit", format FROM lock`)
 	if len(head) == 0 {
 		return model.LockRecord{}, false
 	}
-	l := model.LockRecord{Release: s(head[0][0]), Version: s(head[0][1]), Fingerprint: s(head[0][2]), Commit: s(head[0][3])}
+	l := model.LockRecord{Release: s(head[0][0]), Version: s(head[0][1]), Fingerprint: s(head[0][2]), Commit: s(head[0][3]), Format: int(head[0][4].(int64))}
 	for _, r := range ask(`SELECT path, digest FROM lock_files ORDER BY path`) {
 		l.Files = append(l.Files, model.LockFile{Path: s(r[0]), Digest: s(r[1])})
 	}

@@ -23,6 +23,9 @@ const LockPath = ".gragas/lock.json"
 // a digest for each file of a release, and a release is bounded.
 const lockLine = 8 << 20
 
+// LockFormat is the form of the lock this gragas reads and writes.
+const LockFormat = 1
+
 // ReadLockRecord reads a project's lock in its final form: file is its path,
 // for the refusals, and data its bytes. The lock is one line of canonical
 // JSON (RFC 8785, written by WriteLockRecord), so a line written another way
@@ -73,6 +76,9 @@ func WriteLockRecord(l model.LockRecord) ([]byte, error) {
 // normalLock puts every list in the order the lock holds it, and an empty
 // list as an empty one, so a record with none of a kind is written with [].
 func normalLock(l model.LockRecord) model.LockRecord {
+	if l.Format == 0 {
+		l.Format = LockFormat
+	}
 	l.Files = sortedFiles(l.Files)
 	l.Tools = sortedFiles(l.Tools)
 	l.Accepted = append([]model.LockAccepted{}, l.Accepted...)
@@ -96,6 +102,10 @@ var lockVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9
 // in byte order, and inside the project; each plugin name once, in byte order.
 func lockFault(l model.LockRecord) string {
 	switch {
+	case l.Format < 1:
+		return "format is missing or below 1: write format 1"
+	case l.Format > LockFormat:
+		return fmt.Sprintf("the lock is of format %d: install a gragas that reads format %d", l.Format, l.Format)
 	case l.Release == "":
 		return "release is empty: name the rulebook the lock holds"
 	case !lockVersion.MatchString(l.Version):
@@ -192,7 +202,7 @@ func LockRows(l model.LockRecord) (map[string][]byte, error) {
 		commit = l.Commit
 	}
 	rows := map[string][]any{
-		"lock": {map[string]any{"only_row": 1, "release": l.Release, "version": l.Version, "fingerprint": l.Fingerprint, "commit": commit}},
+		"lock": {map[string]any{"only_row": 1, "format": l.Format, "release": l.Release, "version": l.Version, "fingerprint": l.Fingerprint, "commit": commit}},
 	}
 	for _, f := range l.Files {
 		rows["lock_files"] = append(rows["lock_files"], map[string]any{"path": f.Path, "digest": f.Digest})

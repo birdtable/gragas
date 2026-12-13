@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS exemptions (
 );
 CREATE TABLE IF NOT EXISTS lock (
   only_row BIGINT DEFAULT 1 NOT NULL CHECK (only_row = 1),
+  format BIGINT NOT NULL CHECK (format >= 1),
   release VARCHAR NOT NULL CHECK (release <> ''),
   version VARCHAR NOT NULL CHECK (version <> ''),
   fingerprint VARCHAR NOT NULL CHECK (fingerprint <> ''),

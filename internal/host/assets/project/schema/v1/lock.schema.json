@@ -5,8 +5,9 @@
   "description": "One canonical line (RFC 8785). The lock names every field it holds, and a member it does not name is refused. Each list is in byte order of its path or name, and empty as [].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["release", "version", "commit", "fingerprint", "files", "tools", "accepted", "plugins"],
+  "required": ["format", "release", "version", "commit", "fingerprint", "files", "tools", "accepted", "plugins"],
   "properties": {
+    "format": {"const": 1, "description": "The number of the lock's form, from 1; the pin holds the same key."},
     "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
     "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$", "description": "The release, a semantic version written whole with no v."},
     "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})?$", "description": "The commit the release's tag names, empty for a release read from a folder."},

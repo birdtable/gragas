@@ -7,6 +7,9 @@ package model
 // dropped quietly. It holds no digest of the bundle: the release is held by
 // the digest of each of its rule files.
 type LockRecord struct {
+	// Format is the number of the lock's form, from 1, the same key and
+	// numbering as the pin's. A gragas refuses a lock of a newer form.
+	Format int `json:"format"`
 	// Release is the rulebook's short name.
 	Release string `json:"release"`
 	// Version is the release, a semantic version written whole with no v.
