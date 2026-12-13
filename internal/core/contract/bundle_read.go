@@ -76,6 +76,20 @@ func textOf[T ~string](p *T) string {
 	return string(*p)
 }
 
+// TrialShippedOf is the releases that shipped each rule of doc on trial, by
+// its id, as the bundle lists them: a copy the next release carries forward,
+// read by no decision. A rule shipped on trial by none is not listed.
+func TrialShippedOf(doc mc.BundleDocument) map[model.RuleID][]string {
+	out := map[model.RuleID][]string{}
+	for _, r := range doc.Rules {
+		names := mapped(r.TrialShipped, func(v mc.Semver) string { return string(v) })
+		if names != nil {
+			out[model.RuleID(r.ID)] = names
+		}
+	}
+	return out
+}
+
 // exemptionOf is the exemption a bundle lists for one path or one kind: the
 // bundle lists each of an exemption's paths and kinds on its own, so the
 // copy holds the one it lists, and an empty one holds none.

@@ -58,6 +58,9 @@ type Derived struct {
 	Changelog model.ChangelogRelease
 	// RuleMaps are the maps toward each rulebook, in the order of Toward.
 	RuleMaps []model.BundleRuleMap
+	// Maps are the same maps whole, each with whether its marks were
+	// declared, as the release folder's rulemap/<toward>.json writes them.
+	Maps []RuleMap
 	// Refusals are what the release is refused over: a version that is not
 	// the bump's, a map whose rows will not hold.
 	Refusals []model.BundleRefusal
@@ -81,7 +84,7 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	if err != nil {
 		return Derived{}, err
 	}
-	out.RuleMaps, out.Refusals, err = ruleMapsOf(b, d, out.Refusals)
+	out.RuleMaps, out.Maps, out.Refusals, err = ruleMapsOf(b, d, out.Refusals)
 	if err != nil {
 		return Derived{}, err
 	}
@@ -127,8 +130,9 @@ func bumpOf(b model.Bundle, d Derivation) (Derived, Delta, error) {
 // ruleMapsOf is the map toward each rulebook handed in, with refusals added
 // to those given: a declared map with no rulebook handed in, and each finding
 // of a map whose rows will not hold.
-func ruleMapsOf(b model.Bundle, d Derivation, refusals []model.BundleRefusal) ([]model.BundleRuleMap, []model.BundleRefusal, error) {
+func ruleMapsOf(b model.Bundle, d Derivation, refusals []model.BundleRefusal) ([]model.BundleRuleMap, []RuleMap, []model.BundleRefusal, error) {
 	var maps []model.BundleRuleMap
+	var files []RuleMap
 	for _, m := range b.Book.RuleMaps {
 		if !slices.ContainsFunc(d.Toward, func(t Toward) bool { return t.Book.Identity.Name == m.Toward }) {
 			refusals = append(refusals, model.BundleRefusal{
@@ -144,7 +148,7 @@ func ruleMapsOf(b model.Bundle, d Derivation, refusals []model.BundleRefusal) ([
 		}
 		m, findings, err := RuleMapOf(b.Book, b.Book.RuleMaps[i], t.Book, t.Compare)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		for _, f := range findings {
 			refusals = append(refusals, model.BundleRefusal{
@@ -157,6 +161,7 @@ func ruleMapsOf(b model.Bundle, d Derivation, refusals []model.BundleRefusal) ([
 			bm.Rows = append(bm.Rows, model.RuleMapRow{Left: r.Left, Arrived: r.Arrived, Mark: r.Mark, Reason: r.Reason})
 		}
 		maps = append(maps, bm)
+		files = append(files, m)
 	}
-	return maps, refusals, nil
+	return maps, files, refusals, nil
 }

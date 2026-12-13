@@ -1,7 +1,6 @@
 package release
 
 import (
-	"bytes"
 	"fmt"
 	"slices"
 	"strconv"
@@ -228,20 +227,6 @@ func clip(s string) string {
 		cut--
 	}
 	return s[:cut] + "..."
-}
-
-// MarshalList writes l in the format ParseList reads. The release writer
-// will call it; the tests build their tagged fixtures with it, and a fuzz
-// target holds the two to each other.
-func MarshalList(l List) []byte {
-	var b bytes.Buffer
-	b.WriteString(header(ListVersion) + "\n")
-	b.WriteString("format " + strconv.Itoa(l.Format) + "\n")
-	b.WriteString("contract " + l.Contract + "\n")
-	for _, e := range l.Files {
-		b.WriteString(e.Digest + "  " + e.Path + "\n")
-	}
-	return b.Bytes()
 }
 
 // validText is whether data is UTF-8 throughout.
