@@ -21,6 +21,7 @@ internal/cli/cmd/plugin
 internal/cli/cmd/preset
 internal/cli/cmd/prove
 internal/cli/cmd/rebind
+internal/cli/cmd/release
 internal/cli/cmd/resolve
 internal/cli/cmd/source
 internal/cli/cmd/status

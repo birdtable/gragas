@@ -1,0 +1,121 @@
+package journeys
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-console/uitest"
+)
+
+// releaseSum is a digest or a tree sum the release prints: the folder's
+// bytes hold the day of the run, so every sum moves with the clock.
+var releaseSum = regexp.MustCompile(`(t2|sha256):[0-9a-f]{64}`)
+
+// releaseDay is a date of the run.
+var releaseDay = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
+
+// releaseShown is a release run as its golden holds it: the folder, the
+// sums and the day masked.
+func releaseShown(args []string, r result, dir string) string {
+	s := scrub(transcript(args, r), dir)
+	s = releaseSum.ReplaceAllString(s, "$1:<sum>")
+	return releaseDay.ReplaceAllString(s, "<day>")
+}
+
+// releasable is the base fixture as a rulebook a release is planned from:
+// the proof grid the fixture bundle holds, the one binding that blocks a key
+// set apart, and no rule map, whose parent import is a release this journey
+// does not fetch.
+func releasable(t *testing.T) map[string]string {
+	t.Helper()
+	files := fixtureCopy(t, "base")
+	const layout = "language/go/rules/layout.yaml"
+	if !strings.Contains(files[layout], "key: wrapcheck\n        value: false") {
+		t.Fatalf("%s no longer holds the binding that conflicts", layout)
+	}
+	files[layout] = strings.Replace(files[layout], "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
+	delete(files, "rulemap/fixture-other.yaml")
+	data, err := os.ReadFile(filepath.Join(moduleRoot(), "contract", "fixture", "bundle.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b map[string]any
+	if err := json.Unmarshal(data, &b); err != nil {
+		t.Fatalf("read the fixture bundle: %v", err)
+	}
+	grid, err := json.MarshalIndent(map[string]any{"contract": b["contract"], "cells": b["proof_grid"], "tested_set": b["tested_set"]}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["proof/grid.json"] = string(grid) + "\n"
+	return files
+}
+
+// TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease: on
+// the base fixture with an owner's package, a checker and the Go analyzers,
+// release without --apply shows the plan and writes nothing, with --apply
+// writes the folder at its version, and a later release whose previous
+// folder is that one has nothing to release. Each run is held whole, exit
+// and both streams, by a golden. Risk: the release's screens change shape,
+// or a plan writes, with no golden to show it.
+func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	book := filepath.Join(dir, "book")
+	put(t, book, releasable(t))
+	put(t, filepath.Join(dir, "owner"), map[string]string{
+		"rulebook.pkg":             "the owner's package\n",
+		"checker/main.wasm":        "a checker's compiled output\n",
+		"analyzers/analyzers.wasm": "the Go analyzers' compiled output\n",
+	})
+	out, later := filepath.Join(dir, "out"), filepath.Join(dir, "later")
+	for _, d := range []string{out, later} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The fingerprint is a tree sum taken through git, so the settings name it.
+	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	env := map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}
+	plan := []string{"release", "--out", out,
+		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
+		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),
+		"--go-analyzers", filepath.Join(dir, "owner", "analyzers")}
+
+	r := run(t, book, env, plan...)
+	uitest.Golden(t, "release-plan-80", releaseShown(plan, r, dir))
+	if left, err := os.ReadDir(out); err != nil || len(left) != 0 {
+		t.Fatalf("after the plan alone, %s holds %d entries (%v); want nothing written", out, len(left), err)
+	}
+
+	apply := slices.Concat(plan, []string{"--apply"})
+	r = run(t, book, env, apply...)
+	uitest.Golden(t, "release-apply-80", releaseShown(apply, r, dir))
+	if r.code != 0 {
+		t.Fatalf("release --apply: exit %d, want done\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	written, err := os.ReadDir(out)
+	if err != nil || len(written) != 1 {
+		t.Fatalf("%s holds %d entries (%v); want the one release folder", out, len(written), err)
+	}
+	folder := filepath.Join(out, written[0].Name())
+	if _, err := os.Stat(filepath.Join(folder, "bundle.json")); err != nil {
+		t.Fatalf("the release folder holds no bundle.json: %v", err)
+	}
+
+	again := []string{"release", "--out", later, "--previous", folder,
+		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
+		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),
+		"--go-analyzers", filepath.Join(dir, "owner", "analyzers")}
+	r = run(t, book, env, again...)
+	uitest.Golden(t, "release-nothing-80", releaseShown(again, r, dir))
+	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "nothing to release") {
+		t.Errorf("a release from the folder just written: exit %d, want done with nothing to release\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
