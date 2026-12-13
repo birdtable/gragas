@@ -199,25 +199,31 @@ func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
 			err = errors.Join(err, tx.Rollback())
 		}
 	}()
+	exec := func(q string, args ...any) error {
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
+		return nil
+	}
 	steps := []struct {
 		what string
 		n    int
 		do   func(i int) error
 	}{
 		{"scope", len(scopes), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO scopes VALUES (?, ?)`, scopes[i].ScopeID, scopes[i].Description)
+			e := exec(`INSERT INTO scopes VALUES (?, ?)`, scopes[i].ScopeID, scopes[i].Description)
 			return e
 		}},
 		{"dimension", len(dims), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO dimensions VALUES (?, ?, ?)`, dims[i].DimensionID, dims[i].Description, dims[i].IsRequired)
+			e := exec(`INSERT INTO dimensions VALUES (?, ?, ?)`, dims[i].DimensionID, dims[i].Description, dims[i].IsRequired)
 			return e
 		}},
 		{"tag", len(tags), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO tags VALUES (?, ?, ?)`, tags[i].TagID, tags[i].DimensionID, tags[i].Description)
+			e := exec(`INSERT INTO tags VALUES (?, ?, ?)`, tags[i].TagID, tags[i].DimensionID, tags[i].Description)
 			return e
 		}},
 		{"tag relation", len(rels), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO tag_relations VALUES (?, ?, ?)`, rels[i].TagID, rels[i].RelatedTagID, rels[i].Relation)
+			e := exec(`INSERT INTO tag_relations VALUES (?, ?, ?)`, rels[i].TagID, rels[i].RelatedTagID, rels[i].Relation)
 			return e
 		}},
 		{"tag matcher", len(ms), func(i int) error {
@@ -229,24 +235,24 @@ func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
 			if m.Name != "" {
 				name = m.Name
 			}
-			_, e := tx.ExecContext(ctx, `INSERT INTO tag_matchers (tag_id, matcher_kind, pattern, pattern_regex, name) VALUES (?, ?, ?, ?, ?)`,
+			e := exec(`INSERT INTO tag_matchers (tag_id, matcher_kind, pattern, pattern_regex, name) VALUES (?, ?, ?, ?, ?)`,
 				m.TagID, m.MatcherKind, pattern, regex, name)
 			return e
 		}},
 		{"saved query", len(qs), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO saved_queries VALUES (?, ?, ?)`, qs[i].SavedQueryID, qs[i].Description, qs[i].Query)
+			e := exec(`INSERT INTO saved_queries VALUES (?, ?, ?)`, qs[i].SavedQueryID, qs[i].Description, qs[i].Query)
 			return e
 		}},
 		{"setting", len(sets), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO settings VALUES (?, ?)`, sets[i].SettingID, sets[i].Value)
+			e := exec(`INSERT INTO settings VALUES (?, ?)`, sets[i].SettingID, sets[i].Value)
 			return e
 		}},
 		{"scope tag", len(stags), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO scope_tags VALUES (?, ?, ?)`, stags[i].ScopeID, stags[i].TagID, stags[i].IsExcluded)
+			e := exec(`INSERT INTO scope_tags VALUES (?, ?, ?)`, stags[i].ScopeID, stags[i].TagID, stags[i].IsExcluded)
 			return e
 		}},
 		{"rule tag", len(rtags), func(i int) error {
-			_, e := tx.ExecContext(ctx, `INSERT INTO rule_tags VALUES (?, ?)`, rtags[i].RuleID, rtags[i].TagID)
+			e := exec(`INSERT INTO rule_tags VALUES (?, ?)`, rtags[i].RuleID, rtags[i].TagID)
 			return e
 		}},
 	}
