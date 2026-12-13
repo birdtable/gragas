@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:7f67d56024debe4c912f20cf83a7125ef6667331b42d9f938d75f18c7c73130b`
+Listing digest: `sha256:59126ff104b279ecabfe53f47a5860956af8f720fdd114b9ee38269d4bb3fcae`
 
-Listing sum: `ce82fad62f56ab1c0e0412b767512c9c0fb28aa7c5e8fe15dcaae663206326c3`
+Listing sum: `21056d9eec973df03185c808a1d2e20220889bfdb40a28987ec965949f131c13`
 
 ## internal/port
 
@@ -202,7 +202,7 @@ Listing sum: `ce82fad62f56ab1c0e0412b767512c9c0fb28aa7c5e8fe15dcaae663206326c3`
 
 ## internal/model
 
-751 exported names.
+752 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -851,6 +851,7 @@ Listing sum: `ce82fad62f56ab1c0e0412b767512c9c0fb28aa7c5e8fe15dcaae663206326c3`
 - `StatusWarningKind` (type) **experimental**: `string` - StatusWarningKind is what a warning of status is about.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
 - `StoreRows` (type) **experimental**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
+- `StoreRows.Check` (method) **experimental**: `func() error` - Check answers nil when every row has a cell for each column and every cell is nil, a string, an int64, a float64 or a bool; otherwise an error naming the first row and cell that is not, and its type.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
 - `Strengths` (func) **experimental**: `func() []Strength` - Strengths is the closed set.
 - `Structure` (type) **experimental**: `` struct{Format int `json:"format"`; Layers []Layer `json:"layers"`; Kinds []ProgramKind `json:"kinds"`} `` - Structure is structure.yaml: the layers, parts and concerns that give a rule its place, and the kinds that scope it.
@@ -1860,6 +1861,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b0093bbb893f4767eeff347e0e73495909136a55bc3d5a43825511b015ac2801` model.Scratch.Linked, the folder linked into a prepared scratch folder, which a step at the sandboxed level is granted read-only behind go-proc's block, experimental
 - step `ee2c951098f73e97ccc70b998dca393df73a2f6fe1ac79d17c868cea1d9c73ff` a binding can switch its entry off with a reason: model.SeverityOff, model.BindingSeverities, Binding.Reason and RebindRule.Reason, plugin.FeatureOffEntries and PresetEntry.Off on the wire, audit.Binding's Off and Reason, all experimental
 - step `54932196ff1176e497e5b53380ba4318c65f89793e9de508ecb81c1da5e13bf6` the second step of the same change, after main's own: Binding.Reason and RebindRule.Reason join the surface
+- step `528272c8bd4092d42381b5513a81b56610d61155ee212a82a21e7f317eaff550` model.StoreRows gains Check, which refuses a cell that is not nil, a string, an int64, a float64 or a bool, and a row of the wrong width. Experimental.
 - step `7d8294a6246f8250e18e811d32f3c69e67acd18d78e47b38b385ad6380143f9e` port gains Store and Rulebook, a rulebook folder read into a store the core asks by one protected SELECT with bound params or by a named view, with ErrNotSelect, ErrNoView and ErrClosed, and Ports gains the optional field; model gains StoreRows. Experimental.
 - step `a592e39809bd270a5df2d9fa7d7daa0193b08f7836cc5736254d56533c723b90` port gains FileJournal and FileChange, runs of writes that end done or rolled back from what is on disk, with ErrRunOpen and ErrFileChanged, and Ports gains the field; model gains FileRun, FileKept, RunDone and RunRolledBack. Experimental.
 - step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental.

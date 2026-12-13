@@ -35,6 +35,12 @@ func (w *World) SeedStore(root model.Root, s StoreSeed) {
 	if w.stores == nil {
 		w.stores = map[model.Root]StoreSeed{}
 	}
+	for what, rows := range seedRows(s) {
+		if err := rows.Check(); err != nil {
+			w.t.Errorf("SeedStore(%s): %s: %v", root, what, err)
+			return
+		}
+	}
 	w.stores[root] = StoreSeed{Selects: maps.Clone(s.Selects), Views: maps.Clone(s.Views)}
 }
 
@@ -69,15 +75,51 @@ type rulebook struct {
 	closed bool
 }
 
+// writeWords are the words that make a statement more than a read, in any
+// place of it: a WITH that holds an INSERT or a DELETE is not a SELECT.
+func writeWords() map[string]bool {
+	return map[string]bool{"insert": true, "update": true, "delete": true, "drop": true, "create": true,
+		"alter": true, "attach": true, "detach": true, "copy": true, "pragma": true, "call": true, "set": true,
+		"install": true, "load": true, "export": true, "import": true, "truncate": true, "replace": true,
+		"merge": true, "vacuum": true, "checkpoint": true, "use": true}
+}
+
 // isSelect is whether q is one SELECT or WITH statement, as far as a fake that
-// reads no literals can tell: a semicolon anywhere but at the end is refused.
+// runs no SQL can tell: it starts with SELECT or WITH, has no semicolon but a
+// last one, and names no write word outside a quoted string.
 func isSelect(q string) bool {
 	q = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(q), ";"))
 	low := strings.ToLower(q)
 	if !strings.HasPrefix(low, "select ") && !strings.HasPrefix(low, "with ") {
 		return false
 	}
-	return !strings.Contains(q, ";")
+	inString := false
+	banned := writeWords()
+	word := strings.Builder{}
+	flush := func() bool {
+		w := word.String()
+		word.Reset()
+		return !banned[w]
+	}
+	for _, c := range low {
+		switch {
+		case c == '\'':
+			inString = !inString
+			if !flush() {
+				return false
+			}
+		case inString:
+		case c == ';':
+			return false
+		case c == '_' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9':
+			word.WriteRune(c)
+		default:
+			if !flush() {
+				return false
+			}
+		}
+	}
+	return flush()
 }
 
 func (r *rulebook) Select(ctx context.Context, query string, params ...any) (model.StoreRows, error) {
@@ -129,6 +171,18 @@ func cloneRows(in model.StoreRows) model.StoreRows {
 	out := model.StoreRows{Columns: slices.Clone(in.Columns), Rows: make([][]any, len(in.Rows))}
 	for i, row := range in.Rows {
 		out.Rows[i] = slices.Clone(row)
+	}
+	return out
+}
+
+// seedRows is every rows a seed holds, each named for a failure.
+func seedRows(s StoreSeed) map[string]model.StoreRows {
+	out := map[string]model.StoreRows{}
+	for q, r := range s.Selects {
+		out["the query "+q] = r
+	}
+	for v, r := range s.Views {
+		out["the view "+v] = r
 	}
 	return out
 }

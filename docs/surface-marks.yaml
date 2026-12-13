@@ -359,6 +359,8 @@ changes:
     reason: "a binding can switch its entry off with a reason: model.SeverityOff, model.BindingSeverities, Binding.Reason and RebindRule.Reason, plugin.FeatureOffEntries and PresetEntry.Off on the wire, audit.Binding's Off and Reason, all experimental"
   - step: "54932196ff1176e497e5b53380ba4318c65f89793e9de508ecb81c1da5e13bf6"
     reason: "the second step of the same change, after main's own: Binding.Reason and RebindRule.Reason join the surface"
+  - step: "528272c8bd4092d42381b5513a81b56610d61155ee212a82a21e7f317eaff550"
+    reason: "model.StoreRows gains Check, which refuses a cell that is not nil, a string, an int64, a float64 or a bool, and a row of the wrong width. Experimental."
   - step: "7d8294a6246f8250e18e811d32f3c69e67acd18d78e47b38b385ad6380143f9e"
     reason: "port gains Store and Rulebook, a rulebook folder read into a store the core asks by one protected SELECT with bound params or by a named view, with ErrNotSelect, ErrNoView and ErrClosed, and Ports gains the optional field; model gains StoreRows. Experimental."
   - step: "a592e39809bd270a5df2d9fa7d7daa0193b08f7836cc5736254d56533c723b90"

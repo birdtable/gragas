@@ -35,6 +35,7 @@ func Store(t *testing.T, build StoreMaker) {
 	storeRefusals(t, build)
 	storeView(t, build)
 	storeOwnership(t, build)
+	storeCells(t, build)
 	storeClosed(t, build)
 	storeCancelled(t, build)
 }
@@ -64,6 +65,8 @@ func storeRefusals(t *testing.T, build StoreMaker) {
 			"INSERT INTO rules VALUES (1)",
 			"ATTACH 'x.db' AS x",
 			"SELECT 1; DROP TABLE rules",
+			"WITH d AS (DELETE FROM rules RETURNING rule_id) SELECT * FROM d",
+			"WITH i AS (INSERT INTO rules VALUES (1) RETURNING 1) SELECT * FROM i",
 		} {
 			if _, err := rb.Select(t.Context(), q); !errors.Is(err, port.ErrNotSelect) {
 				t.Errorf("Select(%q) error = %v, want ErrNotSelect", q, err)
@@ -152,4 +155,22 @@ func mustLoad(t *testing.T, s StoreSetup) port.Rulebook {
 		}
 	})
 	return rb
+}
+
+// storeCells: every cell an answer holds is one of the five types, and a row
+// has a cell for each column.
+func storeCells(t *testing.T, build StoreMaker) {
+	t.Helper()
+	t.Run("every cell of an answer is one of the five types", func(t *testing.T) {
+		t.Parallel()
+		s := build(t)
+		rb := mustLoad(t, s)
+		got, err := rb.Select(t.Context(), s.Query, s.Params...)
+		if err != nil {
+			t.Fatalf("Select(%q) = %v", s.Query, err)
+		}
+		if err := got.Check(); err != nil {
+			t.Errorf("Select(%q) answered a cell of a type that is not the port's: %v", s.Query, err)
+		}
+	})
 }
