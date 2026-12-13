@@ -81,7 +81,9 @@ func storeLoad(t *testing.T, build StoreMaker) {
 		s := build(t)
 		rb, err := s.S.Load(t.Context(), nil, s.Files)
 		if err == nil {
-			_ = rb.Close()
+			if cerr := rb.Close(); cerr != nil {
+				t.Errorf("Close() = %v", cerr)
+			}
 			t.Errorf("Load(no definitions) error = <nil>, want an error")
 		}
 	})
