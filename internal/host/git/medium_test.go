@@ -170,3 +170,31 @@ func TestAFoldersWithdrawnListIsReadUpToItsCap(t *testing.T) {
 		}
 	}
 }
+
+// TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused: a withdrawn.yaml that is
+// a link to a file outside the versions folder, or a folder named
+// withdrawn.yaml, is no withdrawn list, and the bytes outside are never read.
+// Planted failure: the file opened by path, with no root to hold it in.
+func TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	outside := resolved(t, filestest.Private(t))
+	write(t, outside, map[string]string{"secret.yaml": "format: 1\nwithdrawn: []\n"})
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret.yaml"), filepath.Join(dir, "withdrawn.yaml")); err != nil {
+		t.Fatalf("a link in the versions folder: %v", err)
+	}
+	if got, err := g.Withdrawn(t.Context(), dir); err == nil {
+		t.Errorf("Withdrawn through a link out of the folder = %q, nil; want an error", got.Bytes)
+	}
+	asDir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(filepath.Join(asDir, "withdrawn.yaml"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Withdrawn(t.Context(), asDir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Withdrawn of a folder named withdrawn.yaml = %v; want an error matching fs.ErrNotExist", err)
+	}
+}
