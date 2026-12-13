@@ -167,7 +167,7 @@ vars:
   # at one value hatch always ended the run first, and a hung test ended with no stacks. So
   # HATCH_TIMEOUT is TEST_TIMEOUT and a share for the build, under the task timeout of test, landing-goldens and
   # gate-tests: go test's timeout fires first and prints the stacks.
-  # Raised: on a macOS leg of a release-tier run hatch ended test-uncached while its tests were still passing.
+  # Raised: on a macOS leg of a release tier run hatch ended test-uncached while its tests were still passing.
   # The kill hid the real time, so this sits over it and under the task timeout of every member.
   HATCH_TIMEOUT: 28m
   HATCH_TESTS_FLAGS: --timeout {{.HATCH_TIMEOUT}} --red-when failed,none-ran,all-skipped --green-word done --red-word failed
@@ -591,6 +591,57 @@ tasks:
       - task: names
       - task: secrets-full
       - task: pty
+
+  # The tier in two halves for the night's Windows and macOS rows, which together are longer than one job may run (the Linux row
+  # runs `release` whole): the tests, and the checks with the guard and the self-check. Together they are the members of release-body, none
+  # twice and none left out; the budget line of the tier (hatch budget --tier release) wraps neither, since it judges the sum of the two
+  # rows of a system as one tier, which hatch does not yet.
+  release-tests-part:
+    desc: "Half the release tier: warm, then the tests (test-uncached, gate-tests, test-heavy, pty); the night's ci-release-tests runs it"
+    preconditions:
+      - sh: '[ "{{.CLI_FORCE}}" = true ]'
+        msg: "release-tests-part: run it as task --force release-tests-part, so no member is skipped as unchanged"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: warm
+        timeout: 17m
+      - task: release-tests-members
+
+  release-tests-members:
+    internal: true
+    deps:
+      - task: test-uncached
+      - task: gate-tests
+      - task: test-heavy
+      - task: pty
+
+  release-checks-part:
+    desc: "The other half of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
+    preconditions:
+      - sh: '[ "{{.CLI_FORCE}}" = true ]'
+        msg: "release-checks-part: run it as task --force release-checks-part, so no member is skipped as unchanged"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: tools-check
+        timeout: 1m
+      - task: release-guard
+        timeout: 2m
+      - task: warm
+        timeout: 17m
+      - task: release-checks-members
+      - task: self-check
+
+  release-checks-members:
+    internal: true
+    deps:
+      - task: push-checks
+        vars: {SKIP_UNCHANGED: "0"}
+      - task: full-checks
+        vars: {SKIP_UNCHANGED: "0"}
+      - task: names
+      - task: secrets-full
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
 
@@ -1601,7 +1652,7 @@ tasks:
       - task: wide-packages
 
   ci-explorer-test:
-    desc: explorer-test in Chromium alone, as the caller's extra check until the shared web input holds it (WebKit runs in release-tier.yml)
+    desc: explorer-test in Chromium alone, as the caller's extra check until the shared web input holds it (WebKit runs in the night's ci-release, the release tier)
     cmds:
       - task: explorer-test
         vars: {BROWSER_ENGINES: chromium}
@@ -1621,3 +1672,27 @@ tasks:
     cmds:
       - task: generated-files
         vars: {CALL_LIMIT: 4m0s}
+
+  # The night's release-tier rows (long-runs.yml's go-nightly extra-checks): each sets the runner up (gate/ci-release.sh) and runs the tier
+  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Ubuntu runs it whole; Windows and macOS each run its two halves side by side.
+  ci-release:
+    desc: the release tier whole, as the night's extra check on Linux
+    cmds:
+      - sh gate/ci-release.sh {{.TASK_EXE}} release
+
+  ci-release-tests:
+    desc: half the release tier, the tests, as the night's extra check on Windows and macOS
+    cmds:
+      - sh gate/ci-release.sh {{.TASK_EXE}} tests
+
+  ci-release-checks:
+    desc: the other half of the release tier, the checks, as the night's extra check on Windows and macOS
+    cmds:
+      - sh gate/ci-release.sh {{.TASK_EXE}} checks
+
+  ci-release-dry-run:
+    desc: the release's fetch and goreleaser builds as a snapshot, as the night's extra check; it publishes nothing
+    cmds:
+      - task: release-fetch
+      - task: release-build
+        vars: {SNAPSHOT: "1"}

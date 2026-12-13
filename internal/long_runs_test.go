@@ -27,6 +27,20 @@ type longRuns struct {
 	} `json:"jobs"`
 }
 
+// releaseRows are the extra checks the nightly runs in place of release-tier.yml: the tier whole on Linux, its two halves on Windows and macOS, and the release build as a dry run.
+var releaseRows = []string{"ci-release", "ci-release-tests", "ci-release-checks", "ci-release-dry-run"}
+
+// releaseRowProblems is each of releaseRows the text of long-runs.yml holds no extra-checks entry for.
+func releaseRowProblems(text string) []string {
+	var out []string
+	for _, task := range releaseRows {
+		if !strings.Contains(text, `"task": "`+task+`"`) {
+			out = append(out, "it runs no extra check "+task+", so the release tier or its dry run runs nowhere")
+		}
+	}
+	return out
+}
+
 var fullShaCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@[0-9a-f]{40}$`)
 
 // longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
@@ -47,9 +61,6 @@ func longRunsProblems(w longRuns) []string {
 	} else if !fullShaCall.MatchString(nightly.Uses) {
 		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at a full commit: "+nightly.Uses)
 	}
-	if tier, ok := w.Jobs["release-tier"]; !ok || tier.Uses != "./.github/workflows/release-tier.yml" {
-		out = append(out, "it has no release-tier job that calls release-tier.yml")
-	}
 	report, ok := w.Jobs["report"]
 	if !ok {
 		out = append(out, "it has no report job, so no red reaches the standing issue")
@@ -60,8 +71,6 @@ func longRunsProblems(w longRuns) []string {
 		switch name {
 		case "report":
 			want = map[string]string{"issues": "write", "actions": "write"}
-		case "release-tier":
-			want = nil
 		}
 		if !maps.Equal(job.Permissions, want) {
 			out = append(out, "job "+name+" has permissions "+strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ",")+", not the ones it needs")
@@ -89,11 +98,17 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		t.Error(p)
 	}
 	text := read(t, longRunsFile)
+	for _, p := range releaseRowProblems(text) {
+		t.Errorf("%s: %s", longRunsFile, p)
+	}
+	if got := releaseRowProblems(strings.Replace(text, `{"task": "ci-release-tests"`, `{"task": "ci-release-tests-gone"`, 1)); len(got) == 0 {
+		t.Error("a nightly without its release tests row is judged sound")
+	}
 	for _, plant := range []struct{ name, from, to string }{
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
 		{"a call at main", "go-nightly.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f", "go-nightly.yml@main"},
 		{"the job renamed", "  nightly:\n", "  night:\n"},
-		{"a job the report leaves out", "needs: [nightly, release-tier]", "needs: [nightly]"},
+		{"a job the report leaves out", "needs: [nightly]", "needs: []"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
 		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},
 	} {
@@ -159,30 +174,14 @@ func TestTheCITargetsRunOnMacOSBash(t *testing.T) {
 	}
 }
 
-// releasesFolderLine is the line by which a workflow, or the prepare script, names the rulebook release's folder,
-// GRAGAS_DEV_RELEASES (docs/checks.md), under the runner account's Go path.
-const releasesFolderLine = `echo "GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases" >> "$GITHUB_ENV"`
-
-// releasesFolderProblems is what is wrong with how the workflow text names its releases folder: no
-// "releases folder" step that writes releasesFolderLine, a step after it other than "tools", which
-// places the release there, or a step that hands the runner's disk to another owner, icacls
-// /setowner, in the place of the variable.
-func releasesFolderProblems(text string) []string {
-	var out []string
-	_, rest, ok := strings.Cut(text, "      - name: releases folder\n")
-	if !ok {
-		out = append(out, "it has no releases folder step")
-	} else {
-		step, next, _ := strings.Cut(rest, "\n      - name: ")
-		if !strings.Contains(step, releasesFolderLine) {
-			out = append(out, "its releases folder step does not write "+releasesFolderLine)
-		}
-		if !strings.HasPrefix(next, "tools\n") {
-			out = append(out, "its releases folder step is not followed by the tools step, which places the release")
-		}
-	}
-	return append(out, ownerProblems(text)...)
-}
+// The lines by which the prepare script names the rulebook release's folder, GRAGAS_DEV_RELEASES (docs/checks.md), under the runner
+// account's Go path: the assignment, its export, which the tools task that places the release in the same step reads, and the
+// write to $GITHUB_ENV, which the steps after it read.
+const (
+	releasesFolderLine   = `GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases`
+	releasesFolderExport = "export GRAGAS_DEV_RELEASES\n"
+	releasesFolderEnv    = `echo "GRAGAS_DEV_RELEASES=$GRAGAS_DEV_RELEASES" >> "$GITHUB_ENV"`
+)
 
 // preparedReleasesFolderProblems is what is wrong with the prepare script's naming of the releases folder: it
 // does not write releasesFolderLine, which the Windows legs of go-nightly's os-leg and go-lib's need, since the
@@ -191,8 +190,14 @@ func preparedReleasesFolderProblems(script string) []string {
 	var out []string
 	if !strings.Contains(script, releasesFolderLine) {
 		out = append(out, "it does not write "+releasesFolderLine)
-	} else if i, j := strings.Index(script, releasesFolderLine), strings.Index(script, "task tools"); j >= 0 && i > j {
-		out = append(out, "it names the releases folder after the tools task, which places the release there")
+	}
+	for _, need := range []string{releasesFolderExport, releasesFolderEnv} {
+		if !strings.Contains(script, need) {
+			out = append(out, "it does not hold "+strings.TrimSpace(need))
+		}
+	}
+	if i, j := strings.Index(script, releasesFolderExport), strings.Index(script, "task tools"); i >= 0 && j >= 0 && i > j {
+		out = append(out, "it exports the releases folder after the tools task, which places the release there")
 	}
 	return append(out, ownerProblems(script)...)
 }
@@ -206,19 +211,12 @@ func ownerProblems(text string) []string {
 	return nil
 }
 
-// TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: release-tier.yml, with a Windows leg whose checkout's
-// volume root another account owns, names the releases folder by GRAGAS_DEV_RELEASES before its tools step, and
-// gate/ci-prepare.sh, which test.yml's and long-runs.yml's shared calls run before the tests on every system,
-// names it before its tools task; none changes an owner on the runner's disk. Plants: release-tier.yml with no
-// releases folder step, one with a step between it and its tools step, the prepare script without the line or
-// with it after the tools task, and test.yml with an icacls /setowner step back. Risk: pin-place refused on the
+// TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: gate/ci-prepare.sh, which test.yml's and long-runs.yml's shared calls run before the tests on every system,
+// names it, and exports it, before its tools task, for the Windows legs whose checkout's volume root another account owns; none changes an owner on the runner's disk. Plants: the prepare script without the line, the export or the write to GITHUB_ENV, or
+// with the export after the tools task, and test.yml with an icacls /setowner step back. Risk: pin-place refused on the
 // Windows leg, or the trust walk's refusal answered by loosening the disk it walks.
 func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 	t.Parallel()
-	rel := read(t, ".github/workflows/release-tier.yml")
-	for _, p := range releasesFolderProblems(rel) {
-		t.Errorf(".github/workflows/release-tier.yml: %s", p)
-	}
 	prepare := read(t, "gate/ci-prepare.sh")
 	for _, p := range preparedReleasesFolderProblems(prepare) {
 		t.Errorf("gate/ci-prepare.sh: %s", p)
@@ -233,12 +231,12 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 		name, text, from, to string
 		problems             func(string) []string
 	}{
-		{"release-tier.yml with no releases folder step", rel, "      - name: releases folder\n", "      - name: releases\n", releasesFolderProblems},
-		{"release-tier.yml with a step between it and its tools step", rel, "      - name: tools\n", "      - name: go vet\n        run: go vet ./...\n      - name: tools\n", releasesFolderProblems},
 		{"the prepare script without the line", prepare, "gragas-releases", "releases", preparedReleasesFolderProblems},
-		{"the prepare script with the line after the tools task", prepare, "./.tools/bin/task tools\n", "./.tools/bin/task tools\n" + releasesFolderLine + "\n", func(s string) []string {
-			// the real line moved below the task: drop the first copy, keep the planted one
-			return preparedReleasesFolderProblems(strings.Replace(s, releasesFolderLine, "", 1))
+		{"the prepare script without the export", prepare, "export GRAGAS_DEV_RELEASES\n", "", preparedReleasesFolderProblems},
+		{"the prepare script without the write to GITHUB_ENV", prepare, "=$GRAGAS_DEV_RELEASES\"", "=$GRAGAS_DEV_RELEASES_\"", preparedReleasesFolderProblems},
+		{"the prepare script with the line after the tools task", prepare, "./.tools/bin/task tools\n", "./.tools/bin/task tools\n" + releasesFolderExport, func(s string) []string {
+			// the real export moved below the task: drop the first copy, keep the planted one
+			return preparedReleasesFolderProblems(strings.Replace(s, releasesFolderExport, "", 1))
 		}},
 		{"test.yml with the volume owner back", test, "  verdict:\n", "  owner:\n    runs-on: windows-latest\n    steps:\n      - run: icacls . /setowner $env:USERNAME\n  verdict:\n", ownerProblems},
 	}

@@ -3,7 +3,7 @@
 # waits for them. birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
 # on Linux, Windows and macOS (Intel macOS report-only, never a gate), each test three times in a shuffled
 # order, every package under the race detector, every Fuzz function for a minute, the live tests and the
-# known vulnerabilities of each system. release-tier.yml's release tier runs beside it. The report job, on
+# known vulnerabilities of each system. The release tier and the release build run in it as extra checks (ci-release*). The report job, on
 # the nightly alone, comments on the one standing issue birdtable/ci's nightly-report keeps: a red night
 # opens it, a green one closes it, and its keeper enables this workflow again each night, so GitHub's 60
 # days without repository activity never stop the schedule. No job holds a secret. The token reads the
@@ -57,6 +57,15 @@ jobs:
       fetch-depth: 0
       prepare: gate/ci-prepare.sh
       test-timeout: 45m
+      # The release tier, which no tag waits for, on each system, and the release build as a dry run: a row of its own for each, held by
+      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Windows and macOS run the tier in two halves side by side,
+      # the tests and the checks, which together are longer than an hour; Linux runs it whole. The release-tier record of a tag's gate is gone with
+      # release-tier.yml: a tag reads this workflow's nightly run.
+      extra-checks: |
+        [{"task": "ci-release", "timeout": 60},
+         {"task": "ci-release-tests", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-dry-run", "timeout": 12}]
       # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       no-test-packages: >-
@@ -73,19 +82,12 @@ jobs:
         "github.com/birdtable/gragas/internal/repo/nettest",
         "github.com/birdtable/gragas/internal/repo/repotest"]
 
-  # The release tier at the run's commit on every system, as release-tier.yml runs it by hand.
-  release-tier:
-    if: ${{ github.event_name != 'pull_request' || github.event.label.name == 'ci:full' }}
-    uses: ./.github/workflows/release-tier.yml # zizmor: ignore[self-repository] the pinned actionlint refuses $/
-    with:
-      sha: ${{ github.event.pull_request.head.sha || github.sha }}
-
   # A night's verdict on the standing issue, through birdtable/ci's nightly-report: a red night opens it
   # (or opens it again) and comments, the next green night comments and closes it. One result: green only
   # when each call passed, red when one failed or was skipped. A pull request's run never reports.
   report:
     if: ${{ always() && github.event_name == 'schedule' }}
-    needs: [nightly, release-tier]
+    needs: [nightly]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
