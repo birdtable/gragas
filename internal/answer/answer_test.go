@@ -55,16 +55,21 @@ func TestLimitFlagWinsThenProjectThenRulebook(t *testing.T) {
 	}
 }
 
-func TestEstimateIsBytesOverFourRoundedUp(t *testing.T) {
+func TestEstimateIsCharactersOverFourRoundedUp(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name, in string
 		want     int
 	}{
 		{"nothing is no tokens", "", 0},
-		{"one byte is one token", "a", 1},
-		{"four bytes are one token", "abcd", 1},
-		{"five bytes are two tokens", "abcde", 2},
+		{"one character is one token", "a", 1},
+		{"four characters are one token", "abcd", 1},
+		{"five characters are two tokens", "abcde", 2},
+		// characters, not bytes: four runes of two bytes each are one token, not two
+		{"four two-byte characters are one token", "éééé", 1},
+		{"five two-byte characters are two tokens", "ééééé", 2},
+		{"three three-byte characters are one token", "日本語", 1},
+		{"nine three-byte characters are three tokens", "日本語日本語日本語", 3},
 	} {
 		if got := answer.Estimate(c.in); got != c.want {
 			t.Errorf("%s: Estimate(%q) = %d, want %d", c.name, c.in, got, c.want)
@@ -125,7 +130,11 @@ func TestOverTheGuardListsEveryGroupThenTheRowsThatFitThenTheNextCommand(t *test
 		t.Errorf("the rows that fit are the first rows of the first group, after the index:\n%s", out)
 	}
 	m := strings.Count(out, ".r")
-	if want := fmt.Sprintf("rows 1 to %d of 112; the rest are cut: the answer is over the 400-token limit", m); !strings.Contains(out, want) {
+	var size int
+	if _, err := fmt.Sscanf(out[strings.Index(out, "cut: the answer is about "):], "cut: the answer is about %d tokens", &size); err != nil || size <= 400 {
+		t.Errorf("the cut does not say about how many tokens the answer is (%d, %v):\n%s", size, err, out)
+	}
+	if want := fmt.Sprintf("rows 1 to %d of 112; the rest are cut: the answer is about %d tokens, over the 400-token limit", m, size); !strings.Contains(out, want) {
 		t.Errorf("missing %q for %d shown rows:\n%s", want, m, out)
 	}
 	if want := fmt.Sprintf("next: gragas query --offset %d", m); !strings.HasSuffix(strings.TrimSpace(out), want) {
@@ -294,5 +303,94 @@ func TestJSONDoesNotEscapeTheTextItCarries(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"a <b> & c"`) || !strings.Contains(string(raw), `"x<y"`) {
 		t.Errorf("escaped:\n%s", raw)
+	}
+}
+
+// reasoned is one group of rules whose text is a long reasoning, each ending
+// in a marker, so that a cut inside a row cannot go unseen.
+func reasoned(n int) []answer.Group {
+	g := answer.Group{ID: "go-source", Description: "a Go source file", Level: answer.File}
+	for i := range n {
+		id := fmt.Sprintf("go.r%d", i)
+		g.Rows = append(g.Rows, answer.Row{ID: id, Text: strings.Repeat("because it reads better and breaks less, ", 12) + "END-" + id})
+	}
+	return []answer.Group{g}
+}
+
+func TestALongColumnIsKeptWholeAndACutDropsWholeRowsAndSaysSo(t *testing.T) {
+	t.Parallel()
+	gs := reasoned(20)
+	whole := func(out, label string) (shown int) {
+		t.Helper()
+		for _, r := range gs[0].Rows {
+			switch {
+			case strings.Contains(out, r.Text):
+				shown++
+			case strings.Contains(out, r.ID) && !strings.Contains(out, "next:"):
+				t.Errorf("%s: row %s is partly there", label, r.ID)
+			case strings.Contains(out, strings.TrimSuffix(r.Text, "END-"+r.ID)[:100]) || strings.Contains(out, "END-"+r.ID):
+				t.Errorf("%s: row %s is cut inside its text", label, r.ID)
+			}
+		}
+		return shown
+	}
+
+	// under the guard every reasoning is whole
+	under, err := answer.Text(gs, answer.Options{Limit: 100000, Next: next})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := whole(under, "text under"); got != 20 || strings.Contains(under, "cut") {
+		t.Errorf("under the guard: %d whole rows, want 20:\n%s", got, under)
+	}
+
+	// over it, whole rows go and the answer says so
+	out, err := answer.Text(gs, answer.Options{Limit: 600, Next: next})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := whole(out, "text cut")
+	if n < 1 || n >= 20 {
+		t.Fatalf("%d whole rows in a cut answer:\n%s", n, out)
+	}
+	if want := fmt.Sprintf("rows 1 to %d of 20; the rest are cut", n); !strings.Contains(out, want) {
+		t.Errorf("a cut answer does not say %q:\n%s", want, out)
+	}
+	if want := fmt.Sprintf("next: gragas query --offset %d", n); !strings.Contains(out, want) {
+		t.Errorf("missing %q:\n%s", want, out)
+	}
+	if strings.Contains(out, "...") || strings.Contains(out, "…") {
+		t.Errorf("a long column is shortened:\n%s", out)
+	}
+
+	// the same in JSON
+	raw, err := answer.JSON(gs, answer.Options{Limit: 600, Next: next})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a jsonAnswer
+	if err := json.Unmarshal(raw, &a); err != nil {
+		t.Fatal(err)
+	}
+	rules := a.Groups["go-source"].Rules
+	if len(rules) < 1 || len(rules) >= 20 || a.Groups["go-source"].Count != 20 {
+		t.Fatalf("%d rules shown, count %d:\n%s", len(rules), a.Groups["go-source"].Count, raw)
+	}
+	for i, r := range rules {
+		if r.Text != gs[0].Rows[i].Text {
+			t.Errorf("rule %s is not whole:\n%s", r.ID, r.Text)
+		}
+	}
+	if a.Cut == nil || a.Cut.To != len(rules) || a.Cut.Of != 20 || a.Cut.Reason == "" {
+		t.Errorf("cut: %+v", a.Cut)
+	}
+
+	// a row longer than the guard is still given whole, and the way on
+	one, err := answer.Text(gs, answer.Options{Limit: 1, Next: next})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(one, gs[0].Rows[0].Text) || strings.Contains(one, "go.r1 ") || !strings.Contains(one, "next: gragas query --offset 1") {
+		t.Errorf("one whole row and the way on, got:\n%s", one)
 	}
 }

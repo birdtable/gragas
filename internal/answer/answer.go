@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"unicode/utf8"
 )
 
 // DefaultLimit is the size guard when no rulebook, project or flag sets one,
@@ -77,9 +78,10 @@ func Limit(flag, project, rulebook int) int {
 	return DefaultLimit
 }
 
-// Estimate is the tokens of a text: its bytes over four, rounded up. It is an
-// estimate, the same one for every caller, and no tokenizer.
-func Estimate(s string) int { return (len(s) + 3) / 4 }
+// Estimate is the tokens of a text: its characters (runes, not bytes) over
+// four, rounded up. It is an estimate, the same one for every caller, and no
+// tokenizer; gragas knows no model.
+func Estimate(s string) int { return (utf8.RuneCountInString(s) + 3) / 4 }
 
 // ErrNoNext is the refusal of a cut answer given no command for the next rows.
 var ErrNoNext = errors.New("answer: a cut answer needs the command that gives the next rows")
@@ -92,6 +94,7 @@ type page struct {
 	from   int
 	to     int
 	limit  int
+	size   int  // the estimate of the whole answer, uncut
 	cut    bool // a continuation or an answer over the guard: the index and the range are shown
 	next   func(int) string
 }
@@ -128,7 +131,10 @@ func plan(groups []Group, o Options, r func(page) string) (page, error) {
 		return page{}, fmt.Errorf("answer: offset %d is outside the %d rows", p.from, p.total)
 	}
 	p.to = p.total
-	if p.from == 0 && Estimate(r(p)) <= p.limit {
+	whole := p
+	whole.from = 0
+	p.size = Estimate(r(whole))
+	if p.from == 0 && p.size <= p.limit {
 		return p, nil
 	}
 	p.cut = true
@@ -165,5 +171,5 @@ func (p page) shown(g Group, start int) []Row {
 
 // reason is why a page stops short.
 func (p page) reason() string {
-	return fmt.Sprintf("the answer is over the %d-token limit", p.limit)
+	return fmt.Sprintf("the answer is about %d tokens, over the %d-token limit", p.size, p.limit)
 }
