@@ -57,7 +57,7 @@ func pluginPresetCopy(t *testing.T) string {
 		copyTree(t, d, dir)
 	}
 	repotest.CopyTree(t, rels, filepath.ToSlash(release), filepath.Join(dir, filepath.FromSlash(pinned.Releases)))
-	for _, f := range []string{"tools.yaml", pinned.PinFile, "gate/exemptions.yaml"} {
+	for _, f := range []string{"tools.yaml", pinned.PinFile} {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			t.Fatal(err)
@@ -71,37 +71,6 @@ func pluginPresetCopy(t *testing.T) string {
 		}
 	}
 	return dir
-}
-
-// pluginOpensRow is the row of gate/exemptions.yaml that holds the opens of
-// the plugins tools.yaml pins while they are of a contract this gragas
-// refuses, with the path and exit it must state to hold (cmd/gragas-dev's
-// held.go). While it stands, the member prints heldWant and passes, and opens
-// no plugin, so no plant below can be red; when the change that re-pins the
-// plugins to their contract 2 tags removes the row, every case runs in full.
-const (
-	pluginOpensRow  = "plugin-contract-2-pins"
-	pluginOpensPath = "cmd/gragas-dev/"
-	pluginOpensExit = "tools.yaml"
-	heldWant        = "preset-plugins: the pinned plugins are not opened, so no preset is generated, held by gate/exemptions.yaml row " + pluginOpensRow + " until tools.yaml pins plugins of contract 2"
-)
-
-// pluginOpensHeld says whether the tree's exemptions file holds the row for
-// its path and exit, read from the text, since these tests read the gate's
-// files through the member and its exit codes, not the domain (arch.layers.1).
-// The row's expiry is the member's to judge: past it, the member is red.
-func pluginOpensHeld(t *testing.T) bool {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, "gate", "exemptions.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range strings.Split(string(data), "\n  - id: ")[1:] {
-		if strings.HasPrefix(row, pluginOpensRow+"\n") && strings.Contains(row, "\n    path: "+pluginOpensPath+"\n") && strings.Contains(row, "\n    exit: "+pluginOpensExit+"\n") {
-			return true
-		}
-	}
-	return false
 }
 
 // memberCallLimit is the time limit of one plugin call the gragas each run
@@ -198,20 +167,13 @@ func flipLast(b []byte) []byte {
 
 func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *testing.T) {
 	t.Parallel() // each case runs over a copy of its own, approved in a state folder of its run alone
-	if pluginOpensHeld(t) {
-		out, ok := presetRun(t, pluginPresetCopy(t))
-		if !ok || !strings.Contains(out, heldWant) {
-			t.Errorf("a clean copy while %s stands: ok %v, output %q, want a pass printing %q", pluginOpensRow, ok, out, heldWant)
-		}
-		return
-	}
 	m := builtMember(t)
 	// The rulebook binds changie, goreleaser and gragas too, and no plugin of
 	// theirs is released; the identity lists them in hand_written_presets, so
 	// preset --check names each as hand-written and does not compare it, and
 	// is not refused.
 	// golangci-lint is approved by its pin and served: its one file is
-	// compared, and golangci-lint@1.0.2 makes the committed one byte for byte
+	// compared, and golangci-lint@2.0.0 makes the committed one byte for byte
 	// (birdtable/gragas-plugins#33), so the member passes and is a member of
 	// generated-files.
 	t.Run("a clean copy", func(t *testing.T) {
@@ -260,7 +222,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	t.Run("one byte of the committed bundle", func(t *testing.T) {
 		t.Parallel()
 		dir := pluginPresetCopy(t)
-		out, ok := plantedPresetRun(t, m, dir, "plugins/golangci-lint/1.0.2/testdata/golden/preset.golden", flipLast)
+		out, ok := plantedPresetRun(t, m, dir, "plugins/golangci-lint/2.0.0/testdata/golden/preset.golden", flipLast)
 		if ok || !strings.Contains(out, "was not approved by its pin") {
 			t.Errorf("a changed bundle: ok %v, output %q, want a failure saying the plugin was not approved by its pin", ok, out)
 		}
@@ -287,14 +249,14 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	t.Run("a preset the plugin makes, taken away", func(t *testing.T) {
 		t.Parallel()
 		dir := pluginPresetCopy(t)
-		if err := os.Remove(filepath.Join(dir, "presets", "golangci-lint", ".golangci.yml")); err != nil {
+		if err := os.Remove(filepath.Join(dir, "presets", "golangci-lint", "golangci.yml")); err != nil {
 			t.Fatal(err)
 		}
 		if out, ok := m.run(t, dir); ok || !strings.Contains(out, "the presets are not what the installed plugins make") {
 			t.Errorf("no preset: ok %v, output %q, want a failure saying the presets are not what the plugins make", ok, out)
 		}
 	})
-	const preset = "presets/golangci-lint/.golangci.yml"
+	const preset = "presets/golangci-lint/golangci.yml"
 	// edited is the committed preset with its default linters turned off, the
 	// edit a reviewer planted, and the mark removed when unmark is set.
 	edited := func(t *testing.T, unmark bool) func([]byte) []byte {
@@ -327,7 +289,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 		t.Parallel()
 		dir := pluginPresetCopy(t)
 		out, ok := plantedPresetRun(t, m, dir, preset, edited(t, true))
-		if ok || !strings.Contains(out, preset+" does not open with the mark, and golangci-lint@1.0.2's manifest asks for it") {
+		if ok || !strings.Contains(out, preset+" does not open with the mark, and golangci-lint@2.0.0's manifest asks for it") {
 			t.Errorf("the mark removed: ok %v, output %q, want a failure naming the file and the mark its manifest asks for", ok, out)
 		}
 	})

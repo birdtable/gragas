@@ -1,7 +1,7 @@
 # Shared golangci-lint settings for Go projects, golangci-lint v2 pinned at
 # 2.15.0. The settings are written by hand, in presets/golangci-lint/settings.yml;
 # gragas merges them with the bindings of the rulebook's rules into
-# presets/golangci-lint/.golangci.yml, the file a project takes. Change the
+# presets/golangci-lint/golangci.yml, the file a project takes. Change the
 # settings in the hand-written file, never in the generated one. Each linter and
 # setting names the rule ids it holds; each of those rules names this preset in
 # its check. A project's .golangci.yml is made from the generated file and the
