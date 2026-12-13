@@ -124,6 +124,12 @@
       "points": 6
     },
     {
+      "command": "release",
+      "covers": ["release"],
+      "outside": "release --apply writes the release folder at <releases>/<version>/, outside every root, file by file under the lock of the releases folder with no journal record, then sums what it wrote against the plan: a crash mid-write leaves a part folder, which the next run refuses as a version written already and which the owner removes before writing again",
+      "exit": "when the release folder is staged beside the releases folder and placed by one rename, or written through the journalled path"
+    },
+    {
       "command": "history",
       "covers": ["history restart"],
       "seed": "restart",

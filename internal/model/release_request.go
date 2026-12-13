@@ -4,9 +4,9 @@ package model
 // the folder of the release before it, and the owner's inputs the folder
 // holds beside what gragas makes.
 type ReleaseRequest struct {
-	// Out is the folder releases are written in; the release is written to
-	// <Out>/<version>/.
-	Out string
+	// Releases is the folder releases are written in; the release is written to
+	// <Releases>/<version>/.
+	Releases string
 	// Previous is the folder the last release was written to, empty for a
 	// first release.
 	Previous string

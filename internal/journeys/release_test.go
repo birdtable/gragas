@@ -83,7 +83,7 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	// The fingerprint is a tree sum taken through git, so the settings name it.
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
 	env := map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}
-	plan := []string{"release", "--out", out,
+	plan := []string{"release", "--releases", out,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
 		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),
 		"--go-analyzers", filepath.Join(dir, "owner", "analyzers")}
@@ -109,7 +109,7 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 		t.Fatalf("the release folder holds no bundle.json: %v", err)
 	}
 
-	again := []string{"release", "--out", later, "--previous", folder,
+	again := []string{"release", "--releases", later, "--previous", folder,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
 		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),
 		"--go-analyzers", filepath.Join(dir, "owner", "analyzers")}
