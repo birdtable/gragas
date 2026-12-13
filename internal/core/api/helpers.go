@@ -55,3 +55,12 @@ func refusalOf(err error) (*model.Refusal, bool, error) {
 	}
 	return &r, true, nerr
 }
+
+// below is the file name below the book's folder dir, slash-separated from
+// the root.
+func below(dir, name string) string {
+	if dir == "" || dir == "." {
+		return name
+	}
+	return dir + "/" + name
+}

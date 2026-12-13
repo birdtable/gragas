@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -39,25 +37,6 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		return model.Book{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
 	}
 	book := bundleBook(got.doc)
-	if book.Identity.Extends != nil {
-		held, err := format.ExtendsOf(p.Tree, p.Schema, l.Rulebook)
-		if err != nil {
-			e := book.Identity.Extends
-			return model.Book{}, fmt.Errorf("%w: the release %s of %s names the parent %s %s, and the copy's own extends cannot be read: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, e.Rulebook, e.Version, err)
-		}
-		if err := withParentSource(&book, held); err != nil {
-			return model.Book{}, fmt.Errorf("%w: %w", ErrNotReady, err)
-		}
-	}
-	// The bundle holds a release's own rules, not the records an overlay or
-	// an importer keeps of a rule it borrows, from its parent or an import, so
-	// the copy's own are read from it: each is a file of the copy's digest
-	// list, held like the bundle.
-	if book.Identity.Extends != nil || slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return r.Origin == model.Imported }) {
-		if book.BindingRecords, err = format.RecordsOf(p.Tree, l.Rulebook); err != nil {
-			return model.Book{}, fmt.Errorf("%w: the release %s of %s holds no readable binding records: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
-		}
-	}
 	return book, bundleReady(book, l)
 }
 

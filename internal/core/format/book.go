@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -72,16 +71,7 @@ func (r reader) loadRest(st model.Structure) error {
 	if r.out.Book.Decisions, err = readList(r, DecisionsFile, decisionsSchema, "decisions", doubled(r, "decision", DecisionsFile, r.decisionRefs)); err != nil {
 		return err
 	}
-	if r.out.Book.Exclusions, err = readList(r, ExclusionsFile, exclusionsSchema, "exclusions", r.exclusionKeys()); err != nil {
-		return err
-	}
 	if err := r.history(); err != nil {
-		return err
-	}
-	if err := r.proposals(); err != nil {
-		return err
-	}
-	if err := r.bindingRecords(); err != nil {
 		return err
 	}
 	if err := r.ruleMaps(); err != nil {
@@ -93,28 +83,6 @@ func (r reader) loadRest(st model.Structure) error {
 	r.checkRefs()
 	r.lint()
 	return nil
-}
-
-// exclusionKeys reads the exclusions and lists a key written twice: two
-// branches that each excluded the rule took the same next number, and a
-// merge holds both records (S4). No command renumbers or removes a
-// record, and a hand renumber is a change with no line, so the finding
-// names the way through: one side's commit dropped, and its exclusion made again through
-// its command on the merge (A38).
-func (r reader) exclusionKeys() func(*ordered.Map) model.Exclusion {
-	first := map[string]int{}
-	return func(m *ordered.Map) model.Exclusion {
-		e := exclusionOf(m)
-		key := fmt.Sprintf("%s/%s/%d", e.Overlay, e.Rule, e.Number)
-		if line, ok := first[key]; ok {
-			r.out.Findings = append(r.out.Findings, Finding{File: join(r.dir, ExclusionsFile), Line: m.Line, Msg: fmt.Sprintf(
-				"the exclusion %s is written twice (first on line %d): two branches each took the number, and the merge that keeps both is refused", key, line),
-				Fix: "make the merge again: drop one side's commit that takes the number, merge again, then exclude the rule again with gragas rule exclude on the merge, which takes the next number"})
-		} else {
-			first[key] = m.Line
-		}
-		return e
-	}
 }
 
 // doubled reads the entries of name with conv and lists a slug written
@@ -264,98 +232,6 @@ func (r reader) history() error {
 		}
 	}
 	return nil
-}
-
-// proposals reads each proposals/<slug>.yaml.
-func (r reader) proposals() error {
-	base := join(r.dir, ProposalsDir)
-	entries, err := r.tree.List(r.root, base, model.Every)
-	if err != nil {
-		return err
-	}
-	for _, e := range entries {
-		if e.Dir || path.Ext(e.Path) != ".yaml" {
-			continue
-		}
-		doc, bad, err := readFile(r.tree, r.schema, r.root, e.Path, proposalsSchema, migrations())
-		if err != nil {
-			return err
-		}
-		r.out.Findings = append(r.out.Findings, bad...)
-		if doc == nil {
-			continue
-		}
-		if want := strings.TrimSuffix(path.Base(e.Path), ".yaml"); doc.Str("slug") != want {
-			r.add(e.Path, lineOfKey(doc, "slug"), "slug is "+doc.Str("slug")+" and the file is named "+want)
-		}
-		r.agrees(e.Path, doc)
-		r.out.Book.Proposals = append(r.out.Book.Proposals, proposalOf(doc))
-	}
-	return nil
-}
-
-// agrees adds the findings of disagreements.
-func (r reader) agrees(file string, doc *ordered.Map) {
-	r.out.Findings = append(r.out.Findings, disagreements(file, doc)...)
-}
-
-// disagreements is a finding for a document that holds no proposal, and one
-// for each field the proposal file and its document hold differently: the
-// file's slug, target, state, link and opened are what the engine reads, and
-// the document is what a target's owner reads, so the two never say
-// different things.
-func disagreements(file string, doc *ordered.Map) []Finding {
-	if doc == nil {
-		return nil // the schema has refused the file
-	}
-	d := doc.Sub("document")
-	if d == nil {
-		return nil // the schema has refused a file with no document
-	}
-	p := d.Sub("proposal")
-	if p == nil {
-		return []Finding{{File: file, Line: lineOfKey(doc, "document"), Msg: "document holds no proposal: it is the proposal document propose printed, with its contract and its proposal"}}
-	}
-	var out []Finding
-	for _, k := range []string{"slug", "target", "state", "link", "opened"} {
-		if p.Str(k) != doc.Str(k) {
-			line := p.KeyLine(k)
-			if line == 0 {
-				line = lineOfKey(d, "proposal") // the key is missing from the document
-			}
-			out = append(out, Finding{File: file, Line: line, Msg: fmt.Sprintf("document.proposal.%s is %q and the file's %s is %q: write the same in both", k, p.Str(k), k, doc.Str(k))})
-		}
-	}
-	return out
-}
-
-// bindingRecords keeps each file of bindings/ as path, digest and bytes: no
-// schema, nothing interpreted (link owns what a record means, the overlay
-// contract reads its subject).
-func (r reader) bindingRecords() error {
-	records, err := recordsIn(r.tree, r.root, r.dir)
-	r.out.Book.BindingRecords = append(r.out.Book.BindingRecords, records...)
-	return err
-}
-
-// recordsIn is each file of bindings/ under dir, as path, digest and bytes.
-func recordsIn(tree port.Tree, root model.Root, dir string) ([]model.Opaque, error) {
-	entries, err := tree.List(root, join(dir, BindingsDir), model.Every)
-	if err != nil {
-		return nil, err
-	}
-	var out []model.Opaque
-	for _, e := range entries {
-		if e.Dir {
-			continue
-		}
-		data, err := tree.Read(root, e.Path)
-		if err != nil {
-			return out, err
-		}
-		out = append(out, model.Opaque{Path: strings.TrimPrefix(e.Path, join(dir, "")), Digest: digestOf(data), Data: data})
-	}
-	return out, nil
 }
 
 func (r reader) exists(file string) bool {
