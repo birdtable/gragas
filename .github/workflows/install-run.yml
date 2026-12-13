@@ -57,10 +57,10 @@ jobs:
       # once for the rebuild), since DuckDB needs cgo and cgo has no cross build. The Linux rows are ubuntu-22.04 and
       # ubuntu-22.04-arm, so the glibc floor of the archives is 2.35 (D24).
       engine-targets: >-
-        [{"target": "linux_amd64", "os": "ubuntu-22.04"},
-        {"target": "linux_arm64", "os": "ubuntu-22.04-arm"},
-        {"target": "darwin_arm64", "os": "macos-latest"},
-        {"target": "windows_amd64", "os": "windows-latest"}]
+        [{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true},
+        {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true},
+        {"target": "darwin_arm64", "os": "macos-latest", "cgo": true},
+        {"target": "windows_amd64", "os": "windows-latest", "cgo": true}]
       engine-command: bash .github/scripts/release-build.sh engine
       prebuild-command: bash .github/scripts/release-build.sh prebuild
       build-command: bash .github/scripts/release-build.sh build
