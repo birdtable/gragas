@@ -1,0 +1,16 @@
+[
+  {"name": "an unknown key", "patch": [{"op": "add", "path": "/0/surprise", "value": 1}], "problem": "Additional properties are not allowed"},
+  {"name": "no wasm", "patch": [{"op": "remove", "path": "/0/wasm"}], "problem": "'wasm' is a required property"},
+  {"name": "contract 2", "patch": [{"op": "replace", "path": "/0/contract", "value": 2}], "problem": "value must be 3"},
+  {"name": "no delivery", "patch": [{"op": "remove", "path": "/1/delivery"}], "problem": "'delivery' is a required property"},
+  {"name": "a delivery that is not one", "patch": [{"op": "replace", "path": "/1/delivery", "value": "copy"}], "problem": "is not one of"},
+  {"name": "a run line with a semicolon", "patch": [{"op": "replace", "path": "/1/wiring/run_line", "value": "go vet; rm x"}], "problem": "does not match"},
+  {"name": "an install that raises what is not named", "patch": [{"op": "replace", "path": "/1/wiring/install_raises/0", "value": "node"}], "problem": "is not one of"},
+  {"name": "merge with no project file", "patch": [{"op": "remove", "path": "/2/merge/project"}], "problem": "'project' is a required property"},
+  {"name": "a harness with no folder", "patch": [{"op": "remove", "path": "/3/harness/folder"}], "problem": "'folder' is a required property"},
+  {"name": "a harness with a tool's key", "patch": [{"op": "add", "path": "/3/tool", "value": "x"}], "problem": "Additional properties are not allowed"},
+  {"name": "a pattern field of another form", "patch": [{"op": "replace", "path": "/3/harness/file_pattern/form", "value": "map"}], "problem": "is not one of"},
+  {"name": "a hook with no words", "patch": [{"op": "replace", "path": "/3/harness/hook/argv", "value": []}], "problem": "should be non-empty"},
+  {"name": "a hook word with a placeholder that is not one", "patch": [{"op": "replace", "path": "/3/harness/hook/argv/2", "value": "{shell}"}], "problem": "does not match"},
+  {"name": "a kind that is not one", "patch": [{"op": "replace", "path": "/3/kind", "value": "agent"}], "problem": "value must be"}
+]
