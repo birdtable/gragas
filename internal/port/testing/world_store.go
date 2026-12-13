@@ -100,7 +100,9 @@ func writeWords() map[string]bool {
 	return map[string]bool{"insert": true, "update": true, "delete": true, "drop": true, "create": true,
 		"alter": true, "attach": true, "detach": true, "copy": true, "pragma": true, "call": true, "set": true,
 		"install": true, "load": true, "export": true, "import": true, "truncate": true, "replace": true,
-		"merge": true, "vacuum": true, "checkpoint": true, "use": true}
+		"merge": true, "vacuum": true, "checkpoint": true, "use": true,
+		"read_csv": true, "read_csv_auto": true, "read_json": true, "read_json_auto": true,
+		"read_ndjson": true, "read_parquet": true, "read_text": true, "read_blob": true, "glob": true}
 }
 
 // isSelect is whether q is one SELECT or WITH statement, as far as a fake that

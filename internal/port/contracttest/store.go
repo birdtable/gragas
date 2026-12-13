@@ -68,6 +68,13 @@ func storeRefusals(t *testing.T, build StoreMaker) {
 			"SELECT 1; DROP TABLE t",
 			"WITH d AS (DELETE FROM t RETURNING c) SELECT * FROM d",
 			"WITH i AS (INSERT INTO t VALUES (1) RETURNING 1) SELECT * FROM i",
+			"PRAGMA table_info('t')",
+			"PRAGMA database_list",
+			"SELECT * FROM read_csv('x.csv')",
+			"SELECT * FROM read_json('x.json')",
+			"SELECT * FROM read_parquet('x.parquet')",
+			"SELECT content FROM read_text('x.txt')",
+			"SELECT * FROM glob('*')",
 		} {
 			if _, err := rb.Select(t.Context(), q); !errors.Is(err, port.ErrNotSelect) {
 				t.Errorf("Select(%q) error = %v, want ErrNotSelect", q, err)
