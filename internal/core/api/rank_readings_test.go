@@ -2,13 +2,10 @@ package coreapi_test
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -49,50 +46,5 @@ func TestTheRankingPluginOfAToolIsTheOneThatServesTheTestedVersion(t *testing.T)
 				t.Errorf("a-lint serves %s: %s opened %d, closed %d; want once each", served, name, opened, closed)
 			}
 		}
-	}
-}
-
-// TestAMissingPluginDropsTheUnrankedValuesOfItsOwnToolAlone: with golangci-lint served by a plugin that
-// gives no word on errorlint's value and lint-z served by none, the record
-// that weakens errorlint's value is still a finding, while the one of lint-z
-// is not compared and the notice names lint-z. The plant is dropping every
-// unranked value once any tool is unserved, which loses the errorlint one.
-func TestAMissingPluginDropsTheUnrankedValuesOfItsOwnToolAlone(t *testing.T) {
-	t.Parallel()
-	overlay := strings.Replace(bookIdentity, "kind: base", "kind: overlay", 1) + "extends:\n  rulebook: std-base\n  version: 2.1.0\n"
-	lends := func(id, tool, key string) model.Rule {
-		return model.Rule{ID: model.RuleID(id), Status: model.Active, Bindings: []model.Binding{{
-			Tool: tool, Target: "source", Key: key, Value: "strict", Severity: "error", Rung: 1, RunPoint: "commit"}}}
-	}
-	parent := format.Composed{Parent: &format.Foreign{Rulebook: "std-base", Version: "2.1.0", Parts: []string{"std"},
-		Rules: []model.Rule{lends("std.errors.4", "golangci-lint", "errorlint"), lends("std.errors.6", "lint-z", "zcheck")}}}
-	record := func(id, tool, key string) string {
-		return "subject: " + id + "\ntool: " + tool + "\ntarget: source\nkey: " + key + "\nvalue: warn\nseverity: error\nrung: 1\nrun_point: commit\n"
-	}
-	w, root := checkersWorld(t, overlay, map[string]string{
-		"bindings/std-errors-4.yaml": record("std.errors.4", "golangci-lint", "errorlint"),
-		"bindings/std-errors-6.yaml": record("std.errors.6", "lint-z", "zcheck"),
-	})
-	p := servedBy(w, root, "go-lint", "1.0.0", "golangci-lint")
-	p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
-		return plugin.RankResponse{Words: []plugin.Word{plugin.WordUnknown}}, nil
-	}
-	r, err := coreapi.LoadBookComposed(t.Context(), w.Ports(), root, parent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []string
-	for _, f := range r.Findings {
-		if strings.Contains(f.Msg, "at its value") {
-			files = append(files, f.File)
-		}
-	}
-	if !slices.Equal(files, []string{"book/bindings/std-errors-4.yaml"}) {
-		t.Errorf("value findings in %v; want the served tool's alone: %+v", files, r.Findings)
-	}
-	if !slices.ContainsFunc(r.Notices, func(n model.Notice) bool {
-		return strings.Contains(n.Msg, "the binding records were not all compared") && strings.Contains(n.Msg, "no plugin is installed for lint-z")
-	}) {
-		t.Errorf("no notice names lint-z: %+v", r.Notices)
 	}
 }

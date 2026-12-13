@@ -209,8 +209,6 @@ func (b *builder) ruleChange(r RuleDiff, c RuleChange) (kind model.ChangeKind, a
 		return model.ChangeChanged, ActionRecheck, "", "A rule's statement is reworded."
 	case RuleExplanation:
 		return model.ChangeChanged, ActionNone, "", "A rule's explanation is reworded."
-	case RuleTranslation:
-		return model.ChangeChanged, ActionNone, "", "A translation of a rule is changed."
 	case RuleRemedy:
 		return model.ChangeChanged, ActionNone, "", "A rule names another fix."
 	}

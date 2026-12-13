@@ -95,7 +95,6 @@ func TestANameOffTheListOrTakenIsRefusedAndNothingIsWritten(t *testing.T) {
 		{[]string{"get"}, "refused"},
 		{[]string{"frobnicate"}, "base list"},
 		{[]string{"explain"}, "already declared"},
-		{[]string{"rule", "new"}, "already declared"},
 	} {
 		code, _, diag := do(t, append([]string{"command", "-C", dir, "--apply"}, c.args...)...)
 		if code != exit.Failed || !strings.Contains(diag, c.says) {

@@ -507,3 +507,5 @@ changes:
     reason: "check no longer judges each commit by replay: model.RulebookCheck loses Commits and model loses GateUnrecorded, the kind of a commit's hand-made lifecycle change; experimental"
   - step: "bd407b7da74a62fae5c954b3b24b9569a957373d54cb81c3976a418c0efd22bf"
     reason: "init's guard hook lines go with the guard command: coreapi loses GuardStagedLine, GuardEditLine, GuardMergeLine and GateRule, Init loses its Guard and Gate fields, ProjectWiringAsk loses Agents, and model loses TierAgent; the agent hook line returns with the new hook lines of the hook ticket; experimental"
+  - step: "a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599"
+    reason: "the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental"

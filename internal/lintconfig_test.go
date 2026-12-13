@@ -146,7 +146,7 @@ func TestOnlyAProgramsAdapterIsSparedG204(t *testing.T) {
 // of an Example (offSettings), the generated-file header and the exclusion presets (both read as nothing), the
 // issue caps and whether tests are linted (cli.process.1,
 // gates.exemptions.1, gates.plants.10). A project that copies
-// presets/golangci-lint/.golangci.yml gets these, so the preset holds the repository's
+// presets/golangci-lint/golangci.yml gets these, so the preset holds the repository's
 // own, which the planted modules of contexts_test.go run.
 func requiredSettings() []string {
 	return []string{
@@ -230,7 +230,7 @@ func silencersHeld(doc *ordered.Map) []string {
 // or true is refused, and false is not.
 func TestNoSilencerSettingIsHeld(t *testing.T) {
 	t.Parallel()
-	for _, rel := range []string{".golangci.yml", "presets/golangci-lint/.golangci.yml"} {
+	for _, rel := range []string{".golangci.yml", "presets/golangci-lint/golangci.yml"} {
 		doc := lintDoc(t, rel)
 		for _, p := range append(silencersHeld(doc), offNotHeld(doc)...) {
 			t.Error(rel + ": " + p)
@@ -407,13 +407,13 @@ func presetDrift(base, repo *ordered.Map) []string {
 	return out
 }
 
-// TestThePresetSilencesWhatTheRepositorySilences: presets/golangci-lint/.golangci.yml
+// TestThePresetSilencesWhatTheRepositorySilences: presets/golangci-lint/golangci.yml
 // holds each silencer setting as .golangci.yml does, enables the same
 // linters, and holds no exclusion rule it does not, so a project that copies
 // it reads no gosec suppression comment and no generated-file header either.
 func TestThePresetSilencesWhatTheRepositorySilences(t *testing.T) {
 	t.Parallel()
-	base, repo := lintDoc(t, "presets/golangci-lint/.golangci.yml"), lintDoc(t, ".golangci.yml")
+	base, repo := lintDoc(t, "presets/golangci-lint/golangci.yml"), lintDoc(t, ".golangci.yml")
 	for _, p := range []string{"linters.enable", "linters.exclusions.rules"} {
 		if len(items(base, p)) == 0 {
 			t.Fatalf("the preset holds no %s, so nothing is compared", p)
@@ -513,7 +513,7 @@ func TestRepotestIsSparedOnlyWhatATestFileIs(t *testing.T) {
 		{"internal/repo/repotest/repotest.go", true},
 		{"internal/repo/repotest/sub/copy.go", false},
 		{"internal/repo/repotestx/copy.go", false},
-		{"internal/core/lifecycle/copy.go", false},
+		{"internal/core/release/copy.go", false},
 	} {
 		for _, msg := range spared {
 			if got := silenced(t, rules, c.file, msg); got != c.spare {

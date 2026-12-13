@@ -19,7 +19,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -114,7 +113,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	slices.SortFunc(files, func(a, b model.File) int { return strings.Compare(a.Path, b.Path) })
 	for i := 1; i < len(files); i++ {
 		if was, at := files[i-1].Path, files[i].Path; was == at || strings.HasPrefix(at, was+"/") {
-			return nil, nil, &lifecycle.Refusal{
+			return nil, nil, &release.Refusal{
 				Msg:  fmt.Sprintf("two files of the release land at %s", was),
 				Hint: "rename the owner's input that is named as a file or folder gragas writes",
 			}
@@ -151,7 +150,7 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 			return nil, nil, fmt.Errorf("read the plugin of %s: %w", tool, err)
 		}
 		if pb.Read != pb.Locked {
-			return nil, nil, &lifecycle.Refusal{
+			return nil, nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the plugin of %s reads as %s, not the %s the lock holds", tool, pb.Read, pb.Locked),
 				Hint: "install the plugin again, so its files are the ones the lock names",
 			}
@@ -218,7 +217,7 @@ func fingerprintOf(ctx context.Context, p port.Ports, files []model.File) (sum s
 func writeFolder(ctx context.Context, p port.Ports, out, version string, files []model.File, want string) error {
 	root, err := p.Tree.Open(out)
 	if errors.Is(err, fs.ErrNotExist) {
-		return &lifecycle.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", out), Hint: "make the folder the releases are written in, then run this again"}
+		return &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", out), Hint: "make the folder the releases are written in, then run this again"}
 	}
 	if err != nil {
 		return fmt.Errorf("open %s: %w", out, err)
@@ -251,7 +250,7 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 // writeLocked is writeFolder's writes, under the lock of root.
 func writeLocked(p port.Ports, root model.Root, out, version string, files []model.File) error {
 	if _, err := p.Tree.Stat(root, version); err == nil {
-		return &lifecycle.Refusal{
+		return &release.Refusal{
 			Msg:  fmt.Sprintf("the release %s is written already at %s", version, path.Join(out, version)),
 			Hint: "a release folder is written once; make the next release, or write this one to another folder",
 		}

@@ -222,15 +222,3 @@ rules:
     review_by: "2027-03-01"
     origin: authored
 ```
-
-## A rebind record
-
-An overlay that changes a binding of its parent's rule writes a record under `bindings/`, named for the rule. No schema takes the record, so this page gives the one the base fixture has, in a `text` fence, and the fixture is the conformance suite for it. The record's fields are `subject` (the id of the parent's rule), `tool`, `key`, `value` and `severity`, the entry as the overlay sets it. It may only tighten, as a binding's `tightens` field says. The file is `internal/host/assets/fixture/base/bindings/std-errors-1.yaml`:
-
-```text
-subject: std.errors.1
-tool: golangci-lint
-key: wrapcheck
-value: true
-severity: error
-```

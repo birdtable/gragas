@@ -21,7 +21,7 @@ func fixtureBook(t *testing.T, dir string) model.Book {
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/rulemap.schema.json")
+		"v3/block.schema.json", "v3/rulemap.schema.json")
 	p := w.Ports()
 	loaded, err := format.Load(t.Context(), p.Tree, p.Schema, w.Seed("repo", filesBelow(t, dir)))
 	if err != nil || len(loaded.Findings) != 0 || len(loaded.Book.Rules) == 0 {

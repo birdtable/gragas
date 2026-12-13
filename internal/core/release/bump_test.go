@@ -88,7 +88,7 @@ func TestBumpTableOverEveryRowOfS11(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got := bumpOf(t, bundle("1.2.3", nil, c.old...), bundle("1.2.4", nil, c.now...))
+			got := bumpOf(t, bundle("1.2.3", c.old...), bundle("1.2.4", c.now...))
 			if got.Level != c.want || got.Version != c.version {
 				t.Fatalf("got %v %s, want %v %s (%v)", got.Level, got.Version, c.want, c.version, got.Behind)
 			}
@@ -99,22 +99,11 @@ func TestBumpTableOverEveryRowOfS11(t *testing.T) {
 	}
 }
 
-// TestBumpPatchForTranslationAndRemedy: a translation change and a remedy
-// change are patch.
-func TestBumpPatchForTranslationAndRemedy(t *testing.T) {
-	t.Parallel()
-	old := bundle("1.2.3", []model.Translation{tr("rule:a.b.1", "x", "h1")}, strRule("a.b.1", model.Must))
-	now := bundle("1.2.4", []model.Translation{tr("rule:a.b.1", "x", "h2")}, strRule("a.b.1", model.Must))
-	if got := bumpOf(t, old, now); got.Level != release.LevelPatch {
-		t.Fatalf("got %v", got.Level)
-	}
-}
-
 // TestBumpNamesTheRulesBehindIt: the reasons are those at the winning level.
 func TestBumpNamesTheRulesBehindIt(t *testing.T) {
 	t.Parallel()
-	old := bundle("1.2.3", nil, strRule("a.b.1", model.Must), strRule("a.b.2", model.Must))
-	now := bundle("1.2.4", nil, strRule("a.b.2", model.Must), strRule("a.b.3", model.Must))
+	old := bundle("1.2.3", strRule("a.b.1", model.Must), strRule("a.b.2", model.Must))
+	now := bundle("1.2.4", strRule("a.b.2", model.Must), strRule("a.b.3", model.Must))
 	got := bumpOf(t, old, now)
 	if len(got.Behind) != 1 || got.Behind[0].Rule != "a.b.1" || got.Behind[0].Why != release.WhyMustRemoved {
 		t.Fatalf("behind = %v", got.Behind)
@@ -124,7 +113,7 @@ func TestBumpNamesTheRulesBehindIt(t *testing.T) {
 // TestBumpBeforeOnePointOhIsNotSpecial: S11 has no such clause.
 func TestBumpBeforeOnePointOhIsNotSpecial(t *testing.T) {
 	t.Parallel()
-	d := release.Diff(bundle("0.3.1", nil, strRule("a.b.1", model.Must)), bundle("x", nil), bySeverity)
+	d := release.Diff(bundle("0.3.1", strRule("a.b.1", model.Must)), bundle("x"), bySeverity)
 	got, err := release.Bump(d, "0.3.1")
 	if err != nil || got.Version != "1.0.0" {
 		t.Fatalf("got %v %v", got.Version, err)

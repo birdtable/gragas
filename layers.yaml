@@ -1,7 +1,7 @@
 # gragas's layer table: the one place its Go packages, their layers and the
 # imports between them are written (arch.layers.1, .8, .9). `gragas-dev layers`
 # (task gen) renders from it docs/layers.md, the ESLint boundary golden and the
-# .golangci.yml (whole, from presets/golangci-lint/.golangci.yml and
+# .golangci.yml (whole, from presets/golangci-lint/golangci.yml and
 # lint/project.yml), and `task generated-files` fails
 # when any of them differs from this file. internal/layers_test.go holds the
 # tree to it with go list: every package in one row, every import on an edge a
@@ -19,7 +19,7 @@ module: github.com/birdtable/gragas
 renders:
   doc: docs/layers.md
   lint: .golangci.yml
-  lint-base: presets/golangci-lint/.golangci.yml
+  lint-base: presets/golangci-lint/golangci.yml
   lint-project: lint/project.yml
   eslint: docs/explorer-boundaries.json
 
@@ -168,7 +168,6 @@ layers:
       - internal/core/audit
       - internal/core/contract
       - internal/core/format
-      - internal/core/lifecycle
       - internal/core/link
       - internal/core/plugins
       - internal/core/plugintest
@@ -212,7 +211,6 @@ layers:
       - internal/core/format
       - internal/core/audit
       - internal/core/link
-      - internal/core/lifecycle
       - internal/core/project
       - internal/core/proof
       - internal/core/release
@@ -1519,7 +1517,6 @@ contexts:
     - link
     - proof
     - format
-    - lifecycle
     - release
     - project
     - audit

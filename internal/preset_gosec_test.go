@@ -30,13 +30,13 @@ type gosecPlant struct {
 // plantsGo is the go line of the modules the plants are linted in.
 const plantsGo = "1.23.0"
 
-// presetGosecRules are the gosec rules presets/golangci-lint/.golangci.yml turns on: its
+// presetGosecRules are the gosec rules presets/golangci-lint/golangci.yml turns on: its
 // includes, or every rule of gosecRules when it lists none, less its excludes.
 func presetGosecRules(t *testing.T) []string {
 	t.Helper()
-	settings := lintDoc(t, "presets/golangci-lint/.golangci.yml").Sub("linters").Sub("settings")
+	settings := lintDoc(t, "presets/golangci-lint/golangci.yml").Sub("linters").Sub("settings")
 	if settings == nil || settings.Sub("gosec") == nil {
-		t.Fatal("presets/golangci-lint/.golangci.yml has no linters.settings.gosec")
+		t.Fatal("presets/golangci-lint/golangci.yml has no linters.settings.gosec")
 	}
 	gosec := settings.Sub("gosec")
 	listed := func(key string) []string {
@@ -116,7 +116,7 @@ func gosecModules(preset string, rules []string, plants map[string]gosecPlant) (
 }
 
 // TestEachGosecRuleThePresetTurnsOnFindsItsPlantAndSparesItsControl runs the
-// pinned golangci-lint with presets/golangci-lint/.golangci.yml, as a project that
+// pinned golangci-lint with presets/golangci-lint/golangci.yml, as a project that
 // imports it would, over modules that break each gosec rule the preset
 // turns on, one for each go line a plant needs, and over one that does not: each plant is reported under its
 // rule's id in its own package, and the controls are reported by nothing. A
@@ -131,7 +131,7 @@ func gosecModules(preset string, rules []string, plants map[string]gosecPlant) (
 // rule, a rule held silent whose plant is reported, or a golangci-lint bump
 // that brings a gosec whose rules nobody has listed.
 func TestEachGosecRuleThePresetTurnsOnFindsItsPlantAndSparesItsControl(t *testing.T) {
-	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
+	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}

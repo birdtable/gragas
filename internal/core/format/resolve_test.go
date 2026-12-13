@@ -21,7 +21,6 @@ func loadWith(t *testing.T, errors, layout string) Loaded {
 	files["language/go/rules/errors.yaml"] = "format: 3\npart: go\nconcern: errors\nrules:\n" + errors
 	files["language/go/rules/layout.yaml"] = "format: 3\npart: go\nconcern: layout\nrules:\n" + layout
 	delete(files, "exclusions.yaml")
-	delete(files, "translations/fr/errors.yaml")
 	delete(files, "decisions.yaml")
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(schemaNames()...)

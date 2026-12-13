@@ -11,7 +11,7 @@ import (
 	"io/fs"
 
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -61,7 +61,7 @@ func readPrevious(p port.Ports, dir string, contracts port.Schema) (previousRele
 func previousFile(p port.Ports, root model.Root, dir, name string) ([]byte, error) {
 	data, err := p.Tree.Read(root, name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, &lifecycle.Refusal{
+		return nil, &release.Refusal{
 			Msg:  fmt.Sprintf("the previous release %s holds no %s, so it is not a release folder", dir, name),
 			Hint: "give --previous the folder gragas release wrote for the last release, or leave it out for a first release",
 		}

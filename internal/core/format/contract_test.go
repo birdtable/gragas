@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -105,17 +104,15 @@ func withRule(rule string) func(*testing.T, map[string]string) {
 // finding and no notice, though its own part go shares the id go.errors.1
 // with the import's: an import is namespaced by its rulebook's name.
 // Tightening an imported rule passes as tightening the parent's does.
+const errorsFile = "language/go/rules/errors.yaml"
+
 func TestTheFixtureOverlayHoldsItsContractsWithItsParentAndImportHandedIn(t *testing.T) {
 	t.Parallel()
 	for name, plant := range map[string]func(*testing.T, map[string]string){
-		"the fixture":             nil,
-		"tightening an import's":  replaceIn(errorsFile, "tightens: base.errors.1", "tightens: cli.flags.1"),
-		"tightening by an alias":  replaceIn(errorsFile, "tightens: base.errors.1", "tightens: base.errs.1"),
-		"a record of an import's": replaceIn("bindings/tighten-errors.yaml", "subject: base.errors.1", "subject: go.errors.5"),
-		"a rule in its own part":  withRule("  - id: go.errors.3\n    statement: x.\n    strength: must\n    status: active\n"),
-		"a record ended by no newline": func(_ *testing.T, files map[string]string) {
-			files["bindings/tighten-errors.yaml"] = "subject: base.errors.2"
-		},
+		"the fixture":            nil,
+		"tightening an import's": replaceIn(errorsFile, "tightens: base.errors.1", "tightens: cli.flags.1"),
+		"tightening by an alias": replaceIn(errorsFile, "tightens: base.errors.1", "tightens: base.errs.1"),
+		"a rule in its own part": withRule("  - id: go.errors.3\n    statement: x.\n    strength: must\n    status: active\n"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -159,14 +156,6 @@ func TestEachPlantedBreachOfTheContractsIsOneFinding(t *testing.T) {
 		{name: "a tightening two books hold", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: cli.flags.1"),
 			parent: func(p *Foreign) { p.Rules = append(p.Rules, model.Rule{ID: "cli.flags.1"}) },
 			at:     errorsFile + ":48", says: "tightens names cli.flags.1, which the parent base 2.1.0 and the import other 0.3.0 all hold"},
-		{name: "a record whose first line is no subject", plant: func(_ *testing.T, files map[string]string) {
-			files["bindings/tighten-errors.yaml"] = "not: a subject\nsubject: base.errors.1\n"
-		},
-			at: "bindings/tighten-errors.yaml:1", says: "a binding record names its subject on its first line"},
-		{name: "a record of its own rule", plant: replaceIn("bindings/tighten-errors.yaml", "subject: base.errors.1", "subject: go.errors.1"),
-			at: "bindings/tighten-errors.yaml:1", says: "subject names go.errors.1, this rulebook's own rule"},
-		{name: "a record of a rule no one holds", plant: replaceIn("bindings/tighten-errors.yaml", "subject: base.errors.1", "subject: base.errors.3"),
-			at: "bindings/tighten-errors.yaml:1", says: "subject names base.errors.3, which neither the parent nor an imported part holds"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -315,21 +304,6 @@ func TestABookHandedInThatIsNotThePinIsAnError(t *testing.T) {
 	}
 }
 
-// TestABaseBookThatTightensIsAFinding: a book that extends none and imports
-// none has no rule to tighten but its own, so a tightening of any other id
-// is a finding.
-func TestABaseBookThatTightensIsAFinding(t *testing.T) {
-	t.Parallel()
-	l := Loaded{Book: model.Book{
-		Identity:       model.RulebookIdentity{Name: "solo", Version: "1.0.0", Kind: model.KindBase},
-		BindingRecords: []model.Opaque{{Path: "bindings/x.yaml", Data: []byte("subject: base.errors.1\n")}},
-	}}
-	found, notices, err := Contracts(l, Composed{})
-	if err != nil || len(notices) != 0 || len(found) != 1 || !strings.Contains(found[0].Msg, "extends none and imports none") {
-		t.Errorf("Contracts = %v, %v, %v; want one finding", found, notices, err)
-	}
-}
-
 // TestABookHandedInThatHoldsAnIDTwiceIsOneHolder: a parent whose rules name
 // one id twice still holds it once, so a tightening of it says which rule is
 // meant and is no finding. Planted failure: a holder recorded at each name.
@@ -339,21 +313,6 @@ func TestABookHandedInThatHoldsAnIDTwiceIsOneHolder(t *testing.T) {
 	comp.Parent.Rules = append(comp.Parent.Rules, model.Rule{ID: "base.other.1", Aliases: []model.RuleID{"base.errors.1"}})
 	found, notices, err := Contracts(overlayWith(t, nil), comp)
 	if err != nil || len(found) != 0 || len(notices) != 0 {
-		t.Errorf("Contracts = %v, %v, %v; want nothing", found, notices, err)
-	}
-}
-
-// TestABookWhoseIdentityDidNotLoadIsNotChecked: with no identity there is
-// no pin to check against, so Contracts checks nothing, and the identity's
-// own findings are Load's to give. Planted failure: the check of the
-// identity taken out, which finds the record's subject held by none.
-func TestABookWhoseIdentityDidNotLoadIsNotChecked(t *testing.T) {
-	t.Parallel()
-	l := Loaded{Book: model.Book{
-		BindingRecords: []model.Opaque{{Path: "bindings/x.yaml", Data: []byte("subject: base.errors.1\n")}},
-	}}
-	found, notices, err := Contracts(l, Composed{})
-	if err != nil || found != nil || notices != nil {
 		t.Errorf("Contracts = %v, %v, %v; want nothing", found, notices, err)
 	}
 }
@@ -455,32 +414,4 @@ func FuzzAnOverlayNeverDefinesAParentsRule(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(anOverlayNeverDefinesAParentsRule)
-}
-
-// schemaID is a rule id as common.schema.json holds one.
-var schemaID = regexp.MustCompile(`^[a-z]+\.[a-z0-9]+(-[a-z0-9]+)*\.[1-9][0-9]*$`)
-
-// FuzzSubjectOf (tests.generated.1): whatever bytes a bindings/ record
-// holds, the read does not panic, and a subject it answers is a rule id the
-// schema holds, written exactly on the first line.
-func FuzzSubjectOf(f *testing.F) {
-	for _, s := range []string{"subject: base.errors.1\n", "subject: base.errors.1", "subject: base.errors.1\r\n", "subject:  base.errors.1\n", " subject: a.b.1\n",
-		"subject: a.b.0\n", "subject: a.b-c.12\nrest", "not: [a schema", "", "\n", "subject: a.b.1 # note\n", "subject: A.b.1\n"} {
-		f.Add([]byte(s))
-	}
-	f.Fuzz(func(t *testing.T, data []byte) {
-		id, ok := SubjectOf(data)
-		if !ok {
-			if id != "" {
-				t.Fatalf("SubjectOf(%q) = %q and no subject", data, id)
-			}
-			return
-		}
-		line := "subject: " + string(id)
-		rest, found := strings.CutPrefix(string(data), line)
-		rest = strings.TrimPrefix(rest, "\r") // a CR ends the line with its LF
-		if !schemaID.MatchString(string(id)) || !found || (rest != "" && rest[0] != '\n') {
-			t.Fatalf("SubjectOf(%q) = %q, which is not the first line's rule id", data, id)
-		}
-	})
 }

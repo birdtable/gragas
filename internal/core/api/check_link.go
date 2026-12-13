@@ -7,8 +7,8 @@ import (
 	"path"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -24,11 +24,11 @@ type linkChecked struct {
 // check: nothing where the history is gone, a value not available where
 // validate found anything, for the link reads no book with a finding, and
 // otherwise the link's findings and the presets it compared.
-func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport, in *lifecycle.GateIn, out *model.RulebookCheck) error {
+func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport, in *release.GateIn, out *model.RulebookCheck) error {
 	switch {
 	case in.Gone != "":
 	case len(out.Validation.Findings) > 0:
-		out.Unavailable = append(out.Unavailable, lifecycle.LinkNotRead())
+		out.Unavailable = append(out.Unavailable, release.LinkNotRead())
 	default:
 		l, err := checkLink(ctx, p, root, rep)
 		if err != nil {

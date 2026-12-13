@@ -16,10 +16,7 @@ import (
 // A layer sets the entries of its own rules. An overlay's binding that
 // tightens a parent's rule (Binding.Tightens) replaces the parent's entry of
 // the same tool, target and key, and the entry reads "changed" by that layer;
-// where the parent holds no such entry the binding is added as changed. A
-// layer's record in bindings/ of a rule it borrowed, from an earlier layer or
-// an import, does the same for its subject (S34, S70); a record that cannot be
-// read, or of a rule the layer did not borrow, is an error naming the layer.
+// where the parent holds no such entry the binding is added as changed.
 // An overlay's standing exclusion of a parent's rule marks each of its entries
 // "excluded" with the decision, and they stay in the listing. An exclusion of
 // a rule no earlier layer holds is an error naming the layer, and the entries
@@ -37,7 +34,6 @@ func Resolve(book model.Book, parents []model.ChainLayer) (model.Resolved, error
 	for _, l := range layers {
 		out.Layers = append(out.Layers, l.Name)
 		setEntries(&out, l)
-		refused = append(refused, records(&out, l, held)...)
 		for _, e := range l.Book.Exclusions {
 			if e.Lifted != nil || e.Overlay != l.Name {
 				continue
