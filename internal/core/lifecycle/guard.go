@@ -3,21 +3,21 @@ package lifecycle
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// A hint names a command the tree has built, or ends in " (not built yet)" while
-// the root registers no such command (the edit is refused either way; only the
-// hint waits for it). A test of the root walks the hints and fails on one that
-// names a command the root lacks, and on one that still says "not built" of a
-// command it has. None says it now that bind is built.
+// A hint names a command the tree has built. No command changes a rulebook's
+// files by hand now that the authoring commands are gone, so a change names
+// none and the guard says no command changes it, until the commands that come
+// back (rule new, edit and retire) give theirs. A test of the root walks
+// GuardCommands, which is built from the same functions the guard prints
+// from, and fails on a hint that names a command the root lacks.
 
 // The commands of the two files no field belongs to.
 const (
-	bindingsCommand   = "gragas bind or gragas rebind"
-	exclusionsCommand = "gragas rule exclude or gragas rule include"
+	bindingsCommand   = ""
+	exclusionsCommand = ""
 )
 
 // ruleField is one lifecycle field of a rule (S59): its name as the file
@@ -33,87 +33,59 @@ type ruleField struct {
 // relations, origin, replaced-by, the sources list and the bindings. The
 // statement, the reasoning and the pairs are prose, and free.
 func ruleFields() []ruleField {
-	edit := func(flag string) func(string, model.Rule, model.Rule) string {
-		return func(id string, _, _ model.Rule) string {
-			return strings.TrimSuffix("gragas rule edit "+id+" "+flag, " ")
-		}
-	}
-	fixed := func(line string) func(string, model.Rule, model.Rule) string {
-		return func(id string, _, _ model.Rule) string { return line + id }
-	}
+	none := func(string, model.Rule, model.Rule) string { return "" }
 	return []ruleField{
-		{"aliases", func(r model.Rule) any { return r.Aliases }, fixed("gragas rule renumber ")},
-		{"status", func(r model.Rule) any { return r.Status }, statusCommand},
-		{"strength", func(r model.Rule) any { return r.Strength }, func(id string, _, _ model.Rule) string { return "gragas rule replace " + id }},
-		{"scope", func(r model.Rule) any { return r.Scope }, edit("--scope-part, --scope-path or --scope-kind")},
-		{"exemptions", func(r model.Rule) any { return r.Exemptions }, edit("--exempt-kind with --exempt-reason")},
-		{"owner", func(r model.Rule) any { return r.Owner }, edit("--rule-owner")},
-		{"review_by", func(r model.Rule) any { return r.ReviewBy }, edit("--review-by")},
-		{"zero_by", func(r model.Rule) any { return r.ZeroBy }, edit("--zero-by")},
-		{"relations", func(r model.Rule) any { return r.Relations }, edit("--relates, --conflicts, --depends or --covers")},
-		{"origin", func(r model.Rule) any { return r.Origin }, func(string, model.Rule, model.Rule) string { return "" }},
-		{"replaced_by", func(r model.Rule) any { return r.ReplacedBy }, func(id string, _, _ model.Rule) string { return "gragas rule replace " + id }},
-		{"sources", func(r model.Rule) any { return r.Sources }, edit("--cite")},
-		{"bindings", func(r model.Rule) any { return r.Bindings }, func(id string, _, _ model.Rule) string { return "gragas bind " + id }},
+		{"aliases", func(r model.Rule) any { return r.Aliases }, none},
+		{"status", func(r model.Rule) any { return r.Status }, none},
+		{"strength", func(r model.Rule) any { return r.Strength }, none},
+		{"scope", func(r model.Rule) any { return r.Scope }, none},
+		{"exemptions", func(r model.Rule) any { return r.Exemptions }, none},
+		{"owner", func(r model.Rule) any { return r.Owner }, none},
+		{"review_by", func(r model.Rule) any { return r.ReviewBy }, none},
+		{"zero_by", func(r model.Rule) any { return r.ZeroBy }, none},
+		{"relations", func(r model.Rule) any { return r.Relations }, none},
+		{"origin", func(r model.Rule) any { return r.Origin }, none},
+		{"replaced_by", func(r model.Rule) any { return r.ReplacedBy }, none},
+		{"sources", func(r model.Rule) any { return r.Sources }, none},
+		{"bindings", func(r model.Rule) any { return r.Bindings }, none},
 	}
-}
-
-// statusCommand is the command a status change is made with: retire to
-// retired, restore from it, promote up between the others and demote down to
-// proposed. Active to trial has no command, so its hint is empty rather than a
-// command that leaves the rule as it is.
-func statusCommand(id string, before, after model.Rule) string {
-	switch {
-	case after.Status == model.Retired:
-		return "gragas rule retire " + id
-	case before.Status == model.Retired:
-		return "gragas rule restore " + id
-	case rank(after.Status) > rank(before.Status):
-		return "gragas rule promote " + id
-	case after.Status == model.Proposed && rank(before.Status) > 0:
-		return "gragas rule demote " + id
-	}
-	return ""
-}
-
-// rank orders the live statuses, lowest first.
-func rank(s model.Status) int {
-	switch s {
-	case model.Trial:
-		return 1
-	case model.Active:
-		return 2
-	case model.Proposed, model.Retired:
-		return 0
-	}
-	return 0
 }
 
 // newCommand is the hint for a rule that was not there.
-const newCommand = "gragas rule new"
+const newCommand = ""
 
 // probe is the id GuardCommands gives each hint, one no rule holds.
 const probe = "<id>"
 
 // GuardCommands is every hint the guard can give, as it gives it: each field's
-// command for a rule with a probe id, each way a status changes, and the
-// command of each whole file and of each entry list. A test of the root checks
-// each against the commands the root registers.
+// command for a rule with a probe id, the command of each way a binding
+// changes, of each whole file and of each entry list. A test of the root
+// checks each against the commands the root registers.
 func GuardCommands() []string {
 	var out []string
-	retired, live := model.Rule{Status: model.Retired}, model.Rule{Status: model.Active}
+	add := func(cs ...string) {
+		for _, c := range cs {
+			if c != "" {
+				out = append(out, c)
+			}
+		}
+	}
+	live := model.Rule{Status: model.Active}
 	for _, f := range ruleFields() {
-		out = append(out, f.command(probe, live, live))
+		add(f.command(probe, live, live))
 	}
-	up := model.Rule{Status: model.Proposed}
-	out = append(out, statusCommand(probe, live, retired), statusCommand(probe, retired, live), statusCommand(probe, up, live), statusCommand(probe, live, up))
 	for _, ba := range [][2]string{{"", "x"}, {"x", ""}, {"x", "y"}} {
-		out = append(out, BindingCommand(probe, bindingField(model.Binding{}), ba[0], ba[1]))
+		add(BindingCommand(probe, bindingField(model.Binding{}), ba[0], ba[1]))
 	}
-	out = append(out, bindingsCommand, exclusionsCommand, newCommand)
-	out = append(out, entriesCommands(sourceEntries(), model.Source{}, model.Source{})...)
-	return append(out, entriesCommands(termEntries(), model.Term{}, model.Term{Status: model.Retired})...)
+	add(bindingsCommand, exclusionsCommand, newCommand, retiredRuleCommand(probe))
+	add(entriesCommands(sourceEntries(), model.Source{}, model.Source{})...)
+	add(entriesCommands(decisionEntries(), model.Decision{Supersedes: "x"}, model.Decision{Supersedes: "y"})...)
+	add(entriesCommands(termEntries(), model.Term{}, model.Term{Status: model.Retired})...)
+	return out
 }
+
+// retiredRuleCommand is the hint for a rule that is gone.
+func retiredRuleCommand(string) string { return "" }
 
 // entriesCommands is each command a list of entries can name: the one that
 // adds an entry, the one that takes it away, and each field's.
@@ -224,20 +196,18 @@ type entries[T any] struct {
 // goes only through source remove, each of which writes the history entry. verified is the day someone last read it, set by
 // hand, and no command writes it.
 func sourceEntries() entries[model.Source] {
-	edit := func(flag string) func(string, model.Source, model.Source) string {
-		return func(slug string, _, _ model.Source) string { return "gragas source edit " + slug + " " + flag }
-	}
+	none := func(string, model.Source, model.Source) string { return "" }
 	return entries[model.Source]{
 		entity: "source",
 		slug:   func(s model.Source) string { return s.Slug },
 		fields: []entryField[model.Source]{
 			{"kind", func(s model.Source) any { return s.Kind }, func(string, model.Source, model.Source) string { return "" }},
-			{"title", func(s model.Source) any { return s.Title }, edit("--title")},
-			{"locator", func(s model.Source) any { return s.Locator }, edit("--locator")},
-			{"attribution", func(s model.Source) any { return s.Attribution }, edit("--attribution")},
+			{"title", func(s model.Source) any { return s.Title }, none},
+			{"locator", func(s model.Source) any { return s.Locator }, none},
+			{"attribution", func(s model.Source) any { return s.Attribution }, none},
 		},
-		added: func(string) string { return "gragas source new" },
-		gone:  func(slug string) string { return "gragas source remove " + slug },
+		added: func(string) string { return "" },
+		gone:  func(string) string { return "" },
 	}
 }
 
@@ -248,21 +218,16 @@ func sourceEntries() entries[model.Source] {
 // (S59); its title, text, rejected options, who and date are prose, and
 // rewording is a plain file edit.
 func decisionEntries() entries[model.Decision] {
-	supersede := func(slug string, _, _ model.Decision) string { return "gragas decision supersede " + slug }
+	none := func(string, model.Decision, model.Decision) string { return "" }
 	return entries[model.Decision]{
 		entity: "decision",
 		slug:   func(d model.Decision) string { return d.Slug },
 		fields: []entryField[model.Decision]{
-			{"supersedes", func(d model.Decision) any { return d.Supersedes }, func(_ string, _, after model.Decision) string {
-				if after.Supersedes != "" {
-					return "gragas decision supersede " + after.Supersedes
-				}
-				return ""
-			}},
-			{"superseded_by", func(d model.Decision) any { return d.SupersededBy }, supersede},
-			{"cites", func(d model.Decision) any { return d.Cites }, supersede},
+			{"supersedes", func(d model.Decision) any { return d.Supersedes }, none},
+			{"superseded_by", func(d model.Decision) any { return d.SupersededBy }, none},
+			{"cites", func(d model.Decision) any { return d.Cites }, none},
 		},
-		added: func(string) string { return "gragas decision new or gragas decision supersede" },
+		added: func(string) string { return "" },
 		// a superseded decision stays in the file
 		gone: func(string) string { return "" },
 	}
@@ -271,21 +236,17 @@ func decisionEntries() entries[model.Decision] {
 // termEntries are terms.yaml's: a term's literal and status change only
 // through term edit and term retire. The definition is prose (S59).
 func termEntries() entries[model.Term] {
+	none := func(string, model.Term, model.Term) string { return "" }
 	return entries[model.Term]{
 		entity: "term",
 		slug:   func(t model.Term) string { return t.Slug },
 		fields: []entryField[model.Term]{
-			{"literal", func(t model.Term) any { return t.Literal }, func(slug string, _, _ model.Term) string { return "gragas term edit " + slug + " --literal" }},
-			{"status", func(t model.Term) any { return t.Status }, func(slug string, _, after model.Term) string {
-				if after.Status == model.Retired {
-					return "gragas term retire " + slug
-				}
-				return ""
-			}},
+			{"literal", func(t model.Term) any { return t.Literal }, none},
+			{"status", func(t model.Term) any { return t.Status }, none},
 		},
-		added: func(string) string { return "gragas term new" },
+		added: func(string) string { return "" },
 		// a retired term stays in the file
-		gone: func(slug string) string { return "gragas term retire " + slug },
+		gone: func(string) string { return "" },
 	}
 }
 
@@ -425,20 +386,9 @@ func bindingValues(r model.Rule, show func(any) string, put func(entity, field, 
 }
 
 // BindingCommand is the command that makes a change of a binding Values holds
-// apart, from before to after as Values shows them: bind where there was none,
-// unbind where none is left, else rebind; "" where field is no binding's.
-func BindingCommand(id, field, before, after string) string {
-	if !strings.HasPrefix(field, "binding ") {
-		return ""
-	}
-	switch {
-	case before == "":
-		return "gragas bind " + id
-	case after == "":
-		return "gragas unbind " + id
-	}
-	return "gragas rebind " + id
-}
+// apart: none, as no command changes a binding by hand now. A change of a
+// field that is no binding's names none either.
+func BindingCommand(string, string, string, string) string { return "" }
 
 // entryValues puts each entry of e by its slug: the slug, as itself or as
 // the number of times it is held when that is more than once, and each
@@ -523,7 +473,7 @@ func guardRules(before, after []model.Rule, show func(any) string) []model.Guard
 	for _, r := range before {
 		if !seen[r.ID] {
 			id := string(r.ID)
-			out = append(out, model.Guarded{Entity: "rule:" + id, Field: "id", Before: id, Command: "gragas rule retire " + id})
+			out = append(out, model.Guarded{Entity: "rule:" + id, Field: "id", Before: id, Command: retiredRuleCommand(id)})
 		}
 	}
 	return out

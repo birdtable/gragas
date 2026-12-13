@@ -9,34 +9,6 @@
       "points": 6
     },
     {
-      "command": "rule",
-      "covers": ["rule confirm", "rule demote", "rule edit", "rule exclude", "rule include", "rule new", "rule pair", "rule promote", "rule renumber", "rule replace", "rule restore", "rule retire"],
-      "seed": "history",
-      "args": ["rule", "new", "--concern", "go.errors", "--statement", "Return errors, do not panic.", "--strength", "must", "--own", "--decision-title", "Errors are returned", "--decision-text", "Panics hide failures from the caller.", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "term",
-      "covers": ["term edit", "term new", "term retire"],
-      "seed": "history",
-      "args": ["term", "new", "--slug", "header", "--term-definition", "The name a request carries.", "--literal", "X-Request-Id", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "source",
-      "covers": ["source edit", "source new", "source remove"],
-      "seed": "history",
-      "args": ["source", "new", "--source-slug", "house-rule", "--source-kind", "own-decision", "--title", "What the owners decided", "--locator", "house-rule", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "decision",
-      "covers": ["decision new", "decision supersede"],
-      "seed": "history",
-      "args": ["decision", "new", "--decision-slug", "small", "--title", "Small", "--text", "Keep it small.", "--rejected", "big: slow", "--apply"],
-      "points": 6
-    },
-    {
       "command": "journal",
       "covers": ["journal recover"],
       "scripted": "TestACrashInsideTheRollBackIsRolledBackAgain",
@@ -68,48 +40,6 @@
       "exit": "when port.Trust's approval write is crash-tested and the row has a workload for plugin add, upgrade and record"
     },
     {
-      "command": "undo",
-      "covers": ["undo"],
-      "seed": "undo",
-      "args": ["undo", "--entry", "1", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "import",
-      "covers": ["import"],
-      "seed": "import",
-      "args": ["import", "guide", "--into-part", "go", "--into-concern", "style", "--guide-slug", "handler-guide", "--guide-title", "Handler guide", "--guide-url", "https://example.org/handlers", "--guide-tag", "v1.2.0", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "fix",
-      "covers": ["fix"],
-      "seed": "fix",
-      "args": ["fix", "--pick", "go.errors.1:renumber", "--pick", "go.errors.2:cite=effective-go", "--decision-slug", "own-ids", "--decision-title", "Two branches took one id", "--decision-text", "Give the later rule a number of its own.", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "bind",
-      "covers": ["bind"],
-      "seed": "bind",
-      "args": ["bind", "go.errors.2", "--tool", "golangci-lint", "--target", "source", "--key", "errorlint", "--value", "true", "--severity", "error", "--rung", "1", "--run-point", "commit", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "rebind",
-      "covers": ["rebind"],
-      "seed": "bound",
-      "args": ["rebind", "go.errors.2", "--tool", "golangci-lint", "--target", "source", "--key", "errorlint", "--to-key", "wrapcheck", "--decision", "wrap", "--apply"],
-      "points": 6
-    },
-    {
-      "command": "unbind",
-      "covers": ["unbind"],
-      "seed": "bound",
-      "args": ["unbind", "go.errors.2", "--tool", "golangci-lint", "--target", "source", "--key", "errorlint", "--apply"],
-      "points": 6
-    },
-    {
       "command": "preset",
       "covers": ["preset"],
       "seed": "unwritten",
@@ -128,13 +58,6 @@
       "covers": ["release", "release tag"],
       "outside": "release --apply writes the release folder at <releases>/<version>/, outside every root, file by file under the lock of the releases folder with no journal record, then sums what it wrote against the plan: a crash mid-write leaves a part folder, which the next run refuses as a version written already and which the owner removes before writing again; the records it writes after, rulebook.yaml's version and tested set and the history line, go through the journalled path inside the rulebook's root; release tag --apply writes no file of any root: it writes git objects and the one ref refs/tags/v<version> through go-gitrun, so a crash before the ref is written leaves objects no ref names, which git's own gc removes, and the ref is written whole or not at all",
       "exit": "when the release folder is staged beside the releases folder and placed by one rename, or written through the journalled path"
-    },
-    {
-      "command": "history",
-      "covers": ["history restart"],
-      "seed": "restart",
-      "args": ["history", "restart", "--reason", "the book goes public", "--decision-slug", "go-public", "--decision-title", "Go public", "--decision-text", "The history begins again at one line.", "--apply"],
-      "points": 6
     },
     {
       "command": "withdraw",

@@ -141,13 +141,13 @@ func TestAHandEditOfALifecycleFieldIsRefusedNamingTheFieldAndTheCommand(t *testi
 		name, field, command string
 		input                []byte
 	}{
-		{"status", "status", "gragas rule promote go.errors.1", edit(t, guardRuleAt, "status: proposed", "status: active")},
-		{"retire by hand", "status", "gragas rule retire go.errors.1", edit(t, guardRuleAt, "status: proposed", "status: retired")},
-		{"id", "id", "gragas rule", edit(t, guardRuleAt, "id: go.errors.1", "id: go.errors.7")},
-		{"scope", "scope", "gragas rule edit go.errors.1 --scope", edit(t, guardRuleAt, `paths: ["cmd/**"]`, `paths: ["internal/**"]`)},
-		{"binding record", "records", "gragas bind", edit(t, guardBinding, "value: 1", "value: 2")},
-		{"a new binding record", "records", "gragas bind", hook(t, "Write", map[string]any{"file_path": "/repo/book/bindings/go-errors-1b.yaml", "content": "subject: go.errors.1\nvalue: 3\n"})},
-		{"strength by MultiEdit", "strength", "gragas rule replace go.errors.1", hook(t, "MultiEdit", map[string]any{"file_path": guardRuleAt, "edits": []map[string]any{
+		{"status", "status", "", edit(t, guardRuleAt, "status: proposed", "status: active")},
+		{"retire by hand", "status", "", edit(t, guardRuleAt, "status: proposed", "status: retired")},
+		{"id", "id", "", edit(t, guardRuleAt, "id: go.errors.1", "id: go.errors.7")},
+		{"scope", "scope", "", edit(t, guardRuleAt, `paths: ["cmd/**"]`, `paths: ["internal/**"]`)},
+		{"binding record", "records", "", edit(t, guardBinding, "value: 1", "value: 2")},
+		{"a new binding record", "records", "", hook(t, "Write", map[string]any{"file_path": "/repo/book/bindings/go-errors-1b.yaml", "content": "subject: go.errors.1\nvalue: 3\n"})},
+		{"strength by MultiEdit", "strength", "", hook(t, "MultiEdit", map[string]any{"file_path": guardRuleAt, "edits": []map[string]any{
 			{"old_string": "An error says what failed.", "new_string": "An error says what failed, and why."},
 			{"old_string": "strength: must", "new_string": "strength: may"},
 		}})},
@@ -167,7 +167,7 @@ func TestAHandEditOfALifecycleFieldIsRefusedNamingTheFieldAndTheCommand(t *testi
 			if i < 0 {
 				t.Fatalf("no change of %s among %+v: %s", c.field, g.Changes, ref.Observed())
 			}
-			if !strings.Contains(g.Changes[i].Command, c.command) || !strings.Contains(ref.Observed(), c.field) || ref.Hint() == "" {
+			if !strings.Contains(g.Changes[i].Command, c.command) || !strings.Contains(ref.Observed(), c.field) || !strings.Contains(ref.Hint(), "no command changes it by hand") {
 				t.Fatalf("change %+v, why %q, hint %q", g.Changes[i], ref.Observed(), ref.Hint())
 			}
 			if got := refusals(t, w, root); len(got) != 1 || got[0]["outcome"] != "refused" || got[0]["path"] != g.Path {

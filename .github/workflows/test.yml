@@ -58,16 +58,12 @@ jobs:
       # No race job on a drain, and so no race-file: `off` is given because the race run is the nightly's
       # (long-runs.yml, over gate/race.txt). The drain's proof is the unit jobs and the checks.
       race: 'off'
-      # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
+      # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       no-test-packages: >-
-        ["github.com/birdtable/gragas/internal/cli/cmd/bind",
         "github.com/birdtable/gragas/internal/cli/cmd/cache",
         "github.com/birdtable/gragas/internal/cli/cmd/fetch",
-        "github.com/birdtable/gragas/internal/cli/cmd/history",
-        "github.com/birdtable/gragas/internal/cli/cmd/rebind",
         "github.com/birdtable/gragas/internal/cli/cmd/status",
-        "github.com/birdtable/gragas/internal/cli/cmd/unbind",
         "github.com/birdtable/gragas/internal/cli/cmd/upgrade",
         "github.com/birdtable/gragas/internal/dev/templates/command",
         "github.com/birdtable/gragas/internal/repo/archivetest",

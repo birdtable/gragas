@@ -76,7 +76,7 @@ jobs:
          {"task": "ci-release-tests", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-dry-run", "timeout": 12}]
-      # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
+      # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-
         [{"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
@@ -84,13 +84,9 @@ jobs:
         {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
         {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"}]
       no-test-packages: >-
-        ["github.com/birdtable/gragas/internal/cli/cmd/bind",
         "github.com/birdtable/gragas/internal/cli/cmd/cache",
         "github.com/birdtable/gragas/internal/cli/cmd/fetch",
-        "github.com/birdtable/gragas/internal/cli/cmd/history",
-        "github.com/birdtable/gragas/internal/cli/cmd/rebind",
         "github.com/birdtable/gragas/internal/cli/cmd/status",
-        "github.com/birdtable/gragas/internal/cli/cmd/unbind",
         "github.com/birdtable/gragas/internal/cli/cmd/upgrade",
         "github.com/birdtable/gragas/internal/dev/templates/command",
         "github.com/birdtable/gragas/internal/repo/archivetest",
