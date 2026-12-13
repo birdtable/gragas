@@ -15,6 +15,21 @@ import (
 // the Tree refuses a bigger one before it is read.
 const MaxTableFile = 4 << 20
 
+// MaxTableFiles is the most files the rulebook's tables are listed in. The
+// published rulebook's data holds 1,141 rules in 165 files, about seven rules
+// to a file; the ten thousand rules the spec sizes for (section 10) would be
+// about 1,450 files, and this is room for under three times that. A bigger
+// listing is refused before any file is read.
+const MaxTableFiles = 4096
+
+// MaxTableBytes is the most bytes the files of the rulebook's tables hold in
+// all. The published data holds about 1 KB a rule, so ten thousand rules would
+// be about 10.5 MB; this is the 64 MB the contract context lets a document
+// read from outside hold (contract.MaxDocument), which this context cannot
+// import. Each read is bounded by what is left of it, so no more than this is
+// ever held.
+const MaxTableBytes = 64 << 20
+
 // ErrBadTables is what LoadTables' error matches when the store's answer does
 // not make a book: a row for a rule the rules table lacks, a rule with no
 // standing or with two, a relation of an unknown kind, or a cell of the wrong
@@ -79,16 +94,23 @@ func tableFiles(tree port.Tree, root model.Root) ([]model.StoreFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listing the rulebook's tables: %w", err)
 	}
+	entries = slices.DeleteFunc(entries, func(e model.Entry) bool { return e.Dir })
+	if len(entries) > MaxTableFiles {
+		return nil, fmt.Errorf("the rulebook's tables are in %d files, over the %d they may be in", len(entries), MaxTableFiles)
+	}
 	slices.SortFunc(entries, func(a, b model.Entry) int { return strings.Compare(a.Path, b.Path) })
-	var files []model.StoreFile
+	files := make([]model.StoreFile, 0, len(entries))
+	var total int64
 	for _, e := range entries {
-		if e.Dir {
-			continue
+		limit := min(int64(MaxTableFile), MaxTableBytes-total)
+		data, err := tree.ReadSoleWithin(root, e.Path, limit)
+		if err != nil && limit < MaxTableFile {
+			return nil, fmt.Errorf("reading the rulebook's table file %s within the %d bytes left of the %d the tables hold in all: %w", e.Path, limit, MaxTableBytes, err)
 		}
-		data, err := tree.ReadSoleWithin(root, e.Path, MaxTableFile)
 		if err != nil {
 			return nil, fmt.Errorf("reading the rulebook's table file %s: %w", e.Path, err)
 		}
+		total += int64(len(data))
 		files = append(files, model.StoreFile{Name: e.Path, Data: data})
 	}
 	return files, nil

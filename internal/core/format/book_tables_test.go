@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -272,6 +273,65 @@ func TestATableFileIsReadAtItsCapAndRefusedOneOver(t *testing.T) {
 		_, w, err := loadTables(t, map[string]string{"r.jsonl": strings.Repeat("x", c.size)}, tablesOf(model.Book{}, "", nil))
 		if (err == nil) != c.ok || (c.ok && len(w.StoreLoaded()) != 1) || (!c.ok && len(w.StoreLoaded()) != 0) {
 			t.Errorf("%s: %v, %d loads; want loaded %v", c.name, err, len(w.StoreLoaded()), c.ok)
+		}
+	}
+}
+
+// TestTheTablesAreListedInAtMostTheirFileCap holds the most files the tables
+// are listed in: at the cap every file is handed to the store, and one over
+// is refused before a file is read.
+// boundary: MaxTableFiles
+// Risk: a root of any number of files read into memory before the store sees
+// one.
+func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		count int
+		ok    bool
+	}{{"at the cap", MaxTableFiles, true}, {"one over", MaxTableFiles + 1, false}} {
+		files := make(map[string]string, c.count)
+		for i := range c.count {
+			files[fmt.Sprintf("t/%05d.jsonl", i)] = "x"
+		}
+		_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
+		loads := w.StoreLoaded()
+		switch {
+		case c.ok && (err != nil || len(loads) != 1 || len(loads[0].Files) != c.count):
+			t.Errorf("%s: %v, %d loads; want every one of %d files loaded once", c.name, err, len(loads), c.count)
+		case !c.ok && (err == nil || !strings.Contains(err.Error(), fmt.Sprintf("in %d files, over the %d", c.count, MaxTableFiles)) || len(loads) != 0):
+			t.Errorf("%s: %v, %d loads; want the count refused and nothing loaded", c.name, err, len(loads))
+		}
+	}
+}
+
+// TestTheTablesHoldAtMostTheirByteCapInAll holds the most bytes the tables'
+// files hold together: files of MaxTableFile bytes that come to the cap are
+// all handed to the store, and one byte more in another file is refused.
+// boundary: MaxTableBytes
+// Risk: many files each under MaxTableFile that together are read into memory
+// without end.
+func TestTheTablesHoldAtMostTheirByteCapInAll(t *testing.T) {
+	t.Parallel()
+	whole := strings.Repeat("x", MaxTableFile)
+	atCap := make(map[string]string, MaxTableBytes/MaxTableFile)
+	for i := range MaxTableBytes / MaxTableFile {
+		atCap[fmt.Sprintf("t/%02d.jsonl", i)] = whole
+	}
+	over := maps.Clone(atCap)
+	over["u.jsonl"] = "x"
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		ok    bool
+	}{{"at the cap", atCap, true}, {"one over", over, false}} {
+		_, w, err := loadTables(t, c.files, tablesOf(model.Book{}, "", nil))
+		loads := w.StoreLoaded()
+		switch {
+		case c.ok && (err != nil || len(loads) != 1 || len(loads[0].Files) != len(c.files)):
+			t.Errorf("%s: %v, %d loads; want all %d files loaded once", c.name, err, len(loads), len(c.files))
+		case !c.ok && (err == nil || !strings.Contains(err.Error(), fmt.Sprintf("within the 0 bytes left of the %d", MaxTableBytes)) || len(loads) != 0):
+			t.Errorf("%s: %v, %d loads; want u.jsonl refused at the total and nothing loaded", c.name, err, len(loads))
 		}
 	}
 }
