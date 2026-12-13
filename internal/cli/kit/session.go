@@ -250,4 +250,8 @@ type Presets interface {
 	// file, --apply runs them and writes it, and the show mode prints the last
 	// grid and runs nothing.
 	Prove(ctx context.Context, cmd Cmd, req model.ProveRequest) int
+	// Release plans the release folder from the rulebook, the previous
+	// release's folder and the owner's inputs, and prints its fingerprint:
+	// the dry run is the plan, --apply writes <out>/<version>/.
+	Release(ctx context.Context, cmd Cmd, req model.ReleaseRequest) int
 }

@@ -17,15 +17,9 @@ import (
 // and one for each key is the proof context's to hold, not this reader's.
 func ReadGrid(data []byte, s Schemas) (model.ProofGrid, error) {
 	var doc mc.GridDocument
-	obj, ver, findings, err := read(Grid, data, s)
-	cur := Current()
-	switch {
-	case err != nil:
+	obj, err := readCurrent(Grid, data, s)
+	if err != nil {
 		return model.ProofGrid{}, err
-	case ver.Major == cur.Major && ver.Minor > cur.Minor:
-		return model.ProofGrid{}, &NotReady{Kind: Grid, Found: ver, Reads: cur}
-	case len(findings) > 0:
-		return model.ProofGrid{}, &Refused{Kind: Grid, Why: "it fails its contract", Findings: findings}
 	}
 	if err := strict(Grid, obj, &doc); err != nil {
 		return model.ProofGrid{}, err

@@ -22,7 +22,7 @@ func listedFiles(files map[string]string) map[string]string {
 		l.Files = append(l.Files, release.Entry{Path: p, Digest: digest.Hex([]byte(files[p]))})
 	}
 	out := maps.Clone(files)
-	out[release.ListPath] = string(release.MarshalList(l))
+	out[release.ListPath] = string(marshalList(l))
 	return out
 }
 

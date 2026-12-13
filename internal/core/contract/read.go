@@ -32,6 +32,24 @@ func limit(s Schemas) int {
 	return MaxDocument
 }
 
+// readCurrent is read for a document this engine reads only in its own minor
+// or an older one: a document in a newer major, or in a newer minor of this
+// major, is *NotReady naming both versions, and one with a finding is
+// *Refused. ReadGrid and ReadChangelog read through it.
+func readCurrent(k Kind, data []byte, s Schemas) (canon.Object, error) {
+	obj, ver, findings, err := read(k, data, s)
+	cur := Current()
+	switch {
+	case err != nil:
+		return nil, err
+	case ver.Major == cur.Major && ver.Minor > cur.Minor:
+		return nil, &NotReady{Kind: k, Found: ver, Reads: cur}
+	case len(findings) > 0:
+		return nil, &Refused{Kind: k, Why: "it fails its contract", Findings: findings}
+	}
+	return obj, nil
+}
+
 // read is the reading every document from outside takes, in this order: the
 // size cap, canon's decode, the contract version it names, the schema of that
 // version, and the deprecation windows. It answers the value and the version

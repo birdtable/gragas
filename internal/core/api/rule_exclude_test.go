@@ -84,7 +84,7 @@ func standIn(t *testing.T) string {
 // and the digest list of it, as the release writer writes them; and the
 // content hash that list has, the one its maintainer gives.
 func parentRelease(bundle string) (map[string]string, string) {
-	list := release.MarshalList(release.List{Format: model.FormatVersion, Contract: model.ContractVersion,
+	list := marshalList(release.List{Format: model.FormatVersion, Contract: model.ContractVersion,
 		Files: []release.Entry{{Path: coreapi.BundlePath, Digest: digest.Hex([]byte(bundle))}}})
 	return map[string]string{coreapi.BundlePath: bundle, release.ListPath: string(list)}, digest.Prefixed(list)
 }
