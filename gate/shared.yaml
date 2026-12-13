@@ -233,7 +233,7 @@ shared:
   # The published tables: go-sql's ddl.Table values, declared once in the
   # contract context, so a table is written in one place. No primitive is banned: a
   # declaration is a value, not a call. A hand-written CREATE TABLE or CREATE
-  # VIEW is refused by an arch test (TestNoCreateStatementOutsideGoSql), whose
+  # VIEW is refused by an arch test (TestNoCreateStatementIsWrittenOutsideTheContractContext), whose
   # list of the strings still standing only falls.
   - capability: table-declaration
     owner: internal/core/contract
@@ -247,11 +247,10 @@ shared:
   # the queries from there and no second copy of one is written by hand.
   - capability: table-references
     owner: internal/core/contract
-    export: Tables
+    export: References
     shared: {package: github.com/birdtable/go-sql/ddl, export: References}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.References
-      - call: github.com/birdtable/go-sql/ddl.Render
     status: shared
     since: 0.1.0
   # The golden files of the tables: ddl.CheckGoldens compares what the tables
