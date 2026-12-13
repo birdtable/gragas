@@ -152,13 +152,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash
 		}
-		lock, targets, pl, err = projectPlan(f, got.held, inputs)
-		if err == nil {
-			err = placeInPlan(p.Tree, got.held, f.Wiring, &lock, &targets, &pl)
-		}
-		if err == nil {
-			pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
-		}
+		lock, targets, pl, err = initPlan(p.Tree, f, got, inputs)
 		if err != nil {
 			return model.Plan{}, err
 		}

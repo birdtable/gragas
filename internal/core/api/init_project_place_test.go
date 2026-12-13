@@ -17,48 +17,26 @@ import (
 
 const placedBody = "rules:\n  wrap: error\n"
 
-// placeRelease is the stand-in release with the files ships as its own, each
-// listed with the digest of listed[path] when it is set and of its bytes
-// otherwise.
-func placeRelease(t *testing.T, ships, listed map[string]string) map[string]string {
+// placeRelease is the stand-in release with the files ships as its own.
+// The fetch holds the release to the fingerprint of this tree, and lists it.
+func placeRelease(t *testing.T, ships map[string]string) map[string]string {
 	t.Helper()
-	bundle := standIn(t)
-	files := map[string]string{coreapi.BundlePath: bundle}
-	entries := []release.Entry{{Path: coreapi.BundlePath, Digest: digest.Hex([]byte(bundle))}}
-	for p, b := range ships {
-		files[p] = b
-		if d, ok := listed[p]; ok {
-			b = d
-		}
-		entries = append(entries, release.Entry{Path: p, Digest: digest.Hex([]byte(b))})
-	}
-	slices.SortFunc(entries, func(a, b release.Entry) int { return strings.Compare(a.Path, b.Path) })
-	list := release.MarshalList(release.List{Format: model.FormatVersion, Contract: model.ContractVersion, Files: entries})
-	files[release.ListPath] = string(list)
+	files := map[string]string{coreapi.BundlePath: standIn(t)}
+	maps.Copy(files, ships)
 	return files
 }
 
-// placeInitWorld is projectInitWorld over a release that ships ships, the
-// form's wiring placing placed.
-func placeInitWorld(t *testing.T, ships, listed map[string]string, placed ...model.WiringPlaced) (*porttest.World, model.Root, coreapi.ProjectInit) {
+// placeInitWorld is projectInitWorldOf over a release that ships ships, in a
+// project that holds an AGENTS.md and a package.json, the form's wiring
+// placing placed.
+func placeInitWorld(t *testing.T, ships map[string]string, placed ...model.WiringPlaced) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
-	tag := placeRelease(t, ships, listed)
-	scratch := porttest.NewWorld(t)
-	scratch.SeedRelease(bookFrom, "v0.9.0", tag)
-	book, err := scratch.Ports().Remote.Fetch(t.Context(), bookFrom, "v0.9.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	hash, err := scratch.Ports().Remote.Sum(t.Context(), book)
-	if err != nil {
-		t.Fatal(err)
-	}
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v1/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
 	w.Seed(releasesCache, nil)
-	w.SeedRelease(bookFrom, "v0.9.0", tag)
+	hash := w.SeedAnnotatedRelease(bookFrom, "v0.9.0", "fixture-parent", placeRelease(t, ships))
 	root := w.Seed("proj", map[string]string{"AGENTS.md": "# agents\n", "package.json": "{}\n"})
 	f := coreapi.ProjectInit{Rulebook: "fixture-parent", Source: bookFrom, Version: "0.9.0", ContentHash: hash, Parts: []string{"base"}}
 	f.Wiring = model.ProjectWiring{Placed: placed}
@@ -95,7 +73,7 @@ func everyFile(t *testing.T, w *porttest.World, root model.Root, dir string) map
 // touched.
 func TestProjectInitPlacesTheFileAsTheReleaseShipsItAndLocksItsDigest(t *testing.T) {
 	t.Parallel()
-	w, root, f := placeInitWorld(t, map[string]string{"presets/vetter/vetter.yml": placedBody}, nil, vetterPlaced())
+	w, root, f := placeInitWorld(t, map[string]string{"presets/vetter/vetter.yml": placedBody}, vetterPlaced())
 	before := everyFile(t, w, root, "")
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
@@ -146,7 +124,7 @@ func planNames(pl model.Plan, path string) bool {
 // by the preview.
 func TestProjectInitPlacesNothingWithoutAYes(t *testing.T) {
 	t.Parallel()
-	w, root, f := placeInitWorld(t, map[string]string{"presets/vetter/vetter.yml": placedBody}, nil, vetterPlaced())
+	w, root, f := placeInitWorld(t, map[string]string{"presets/vetter/vetter.yml": placedBody}, vetterPlaced())
 	before := everyFile(t, w, root, "")
 	pl, _ := newProjectInit(t, w, root, f, true).Preview(t.Context())
 	if !planNames(pl.Plan, ".gragas/presets/vetter/vetter.yml") {
@@ -158,29 +136,28 @@ func TestProjectInitPlacesNothingWithoutAYes(t *testing.T) {
 }
 
 // TestProjectInitRefusesAFileToPlaceItCannotHoldToTheRelease: a path that is
-// not one name below .gragas/presets/<tool>/, a file the release does not
-// list, and one whose bytes are not the ones listed are each refused, and
-// nothing is written. Planted failure: any of them placed.
+// not one name below .gragas/presets/<tool>/ and a file the release does not
+// ship are each refused, and nothing is written; a copy changed in the cache
+// after the fetch is TestAFileToPlaceIsHeldToItsDigestAtTheWrite. Planted
+// failure: any of them placed.
 func TestProjectInitRefusesAFileToPlaceItCannotHoldToTheRelease(t *testing.T) {
 	t.Parallel()
 	ships := map[string]string{"presets/vetter/vetter.yml": placedBody}
 	for _, c := range []struct {
 		name   string
-		listed map[string]string
 		placed model.WiringPlaced
 		said   string
 	}{
-		{"a project file", nil, model.WiringPlaced{Tool: "vetter", Path: "AGENTS.md"}, "not one name below"},
-		{"a path that climbs", nil, model.WiringPlaced{Tool: "vetter", Path: ".gragas/presets/vetter/../../../AGENTS.md"}, "not one name below"},
-		{"a tool that climbs", nil, model.WiringPlaced{Tool: "..", Path: ".gragas/presets/../pin.yaml"}, "not one name below"},
-		{"a second folder", nil, model.WiringPlaced{Tool: "vetter", Path: ".gragas/presets/vetter/a/vetter.yml"}, "not one name below"},
-		{"another tool's folder", nil, model.WiringPlaced{Tool: "other", Path: ".gragas/presets/vetter/vetter.yml"}, "not one name below"},
-		{"a file the release does not ship", nil, model.WiringPlaced{Tool: "vetter", Path: ".gragas/presets/vetter/other.yml"}, "ships no"},
-		{"bytes that are not the ones listed", map[string]string{"presets/vetter/vetter.yml": "other bytes\n"}, vetterPlaced(), "file-changed"},
+		{"a project file", model.WiringPlaced{Tool: "vetter", Path: "AGENTS.md"}, "not one name below"},
+		{"a path that climbs", model.WiringPlaced{Tool: "vetter", Path: ".gragas/presets/vetter/../../../AGENTS.md"}, "not one name below"},
+		{"a tool that climbs", model.WiringPlaced{Tool: "..", Path: ".gragas/presets/../pin.yaml"}, "not one name below"},
+		{"a second folder", model.WiringPlaced{Tool: "vetter", Path: ".gragas/presets/vetter/a/vetter.yml"}, "not one name below"},
+		{"another tool's folder", model.WiringPlaced{Tool: "other", Path: ".gragas/presets/vetter/vetter.yml"}, "not one name below"},
+		{"a file the release does not ship", model.WiringPlaced{Tool: "vetter", Path: ".gragas/presets/vetter/other.yml"}, "ships no"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, root, f := placeInitWorld(t, ships, c.listed, c.placed)
+			w, root, f := placeInitWorld(t, ships, c.placed)
 			before := everyFile(t, w, root, "")
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 			if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), c.said) {
@@ -199,7 +176,7 @@ func TestProjectInitRefusesAFileToPlaceItCannotHoldToTheRelease(t *testing.T) {
 // follows it.
 func TestProjectInitFollowsNoLinkToPlaceAFile(t *testing.T) {
 	t.Parallel()
-	w, root, f := placeInitWorld(t, map[string]string{"presets/vetter/vetter.yml": placedBody}, nil, vetterPlaced())
+	w, root, f := placeInitWorld(t, map[string]string{"presets/vetter/vetter.yml": placedBody}, vetterPlaced())
 	away := w.Seed("away", map[string]string{"keep": ""})
 	w.Link(root, ".gragas/presets", "../../away")
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
