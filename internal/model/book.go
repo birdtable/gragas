@@ -29,8 +29,9 @@ type RuleID string
 
 // Book is one rulebook as the format context loads it: the identity and the
 // structure, and every entity of the other files. It is assembled, not read
-// from one file, so no schema describes it as a whole. Standing is not here:
-// it is derived from the status, the bindings and their proof.
+// from one file, so no schema describes it as a whole. A rule's standing is
+// not derived here: loaded from the tables, each rule carries the standing
+// the store's rule_standing view gives it.
 type Book struct {
 	// Identity is rulebook.yaml.
 	Identity RulebookIdentity

@@ -176,6 +176,20 @@ type Rule struct {
 	Bindings []Binding `json:"bindings,omitempty"`
 	// ReplacedBy is the rule that took this one's place. Decides.
 	ReplacedBy RuleID `json:"replaced_by,omitempty"`
+	// Tags is what the rule is about, as the tag rows the store gives it: a
+	// context asks a rule's tags, never a layer, part or concern of it. Like
+	// Standing it comes from the tables, so no file format writes it.
+	Tags []RuleTag `json:"-"`
+	// Standing is the rule's standing as the store's rule_standing view gives
+	// it, read and never derived here; it is empty in a book not loaded from
+	// the tables.
+	Standing string `json:"-"`
+}
+
+// RuleTag is one tag a rule carries, with the dimension the tag is of.
+type RuleTag struct {
+	Tag       string
+	Dimension string
 }
 
 // RuleScope is where a rule applies. A field given must hold and an absent field
