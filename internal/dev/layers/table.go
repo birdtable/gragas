@@ -182,6 +182,11 @@ type External struct {
 	// Within are patterns (folder/...) whose every package may import the
 	// library beside the owner.
 	Within []string
+	// Modules are the folders of modules of their own (a go.mod in the
+	// folder, joined to the root by no go.work and no replace) that hold the
+	// library: a file under one is spared the ban, since the module that holds
+	// a library cannot refuse itself. A root file anywhere else stays refused.
+	Modules []string
 	// Also are the other owners: packages that import the library beside the
 	// owner. One that is going names the task that moves it off (Until, as
 	// M0a-19); one that stays says why. An also that no longer imports the
@@ -755,13 +760,13 @@ func (p *parser) sourceTable(doc *ordered.Map) Source {
 func (p *parser) externals(doc *ordered.Map, t *Table) {
 	seen := map[string]bool{}
 	for _, m := range ordered.Maps(doc.List("external")) {
-		p.keys(m, []string{"path", "owner", "also", "within", "why", "pure", "replaces", "tests"}, []string{"path"})
+		p.keys(m, []string{"path", "owner", "also", "within", "modules", "why", "pure", "replaces", "tests"}, []string{"path"})
 		if path := m.Str("path"); seen[path] {
 			p.add(m.Line, "external: %s is listed twice: a library has one owner row, and a second owner is an also of it with its why", path)
 		} else {
 			seen[path] = true
 		}
-		ext := External{Path: m.Str("path"), Owner: m.Str("owner"), Why: m.Str("why"), Pure: m.Val("pure") == true, Within: ordered.Strings(m.List("within")), Replaces: ordered.Strings(m.List("replaces"))}
+		ext := External{Path: m.Str("path"), Owner: m.Str("owner"), Why: m.Str("why"), Pure: m.Val("pure") == true, Within: ordered.Strings(m.List("within")), Modules: ordered.Strings(m.List("modules")), Replaces: ordered.Strings(m.List("replaces"))}
 		p.also(m, &ext)
 		p.testsOnly(m, &ext)
 		t.External = append(t.External, ext)

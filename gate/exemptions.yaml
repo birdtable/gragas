@@ -139,3 +139,10 @@ exemptions:
     exit: Taskfile.yml
     owner: gate
     expires: "2027-01-31"
+  - id: go-layout-4-store
+    rule: go.layout.4
+    path: "Taskfile.yml:vuln-store,licences-store,lint-store"
+    reason: "the store module (store/, G15) links DuckDB through cgo, whose driver has no pure-Go build, so its three Taskfile members vuln-store, licences-store and lint-store run with CGO_ENABLED=1 on the host's own system (ci-store, which tests and measures it with cgo on, sets it in its env and builds in gate/ci-store.sh, which no recipe check reads); the path names those three members and no others, so a root member that sets CGO_ENABLED=1 or builds with cgo on stays red, and no release recipe builds the store module; retired when the store's engine has a build go.layout.4 admits, or the cgo release builds of G16 reach the store module and the rule takes a cgo module; the exit is Taskfile.yml, whose three store members go then"
+    exit: Taskfile.yml
+    owner: gate
+    expires: "2027-03-31"
