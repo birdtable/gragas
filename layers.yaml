@@ -609,6 +609,7 @@ layers:
     carves:
       - internal/host/clock
       - internal/host/plugin
+      - internal/host/store
       - internal/host/trust
     may:
       - internal/canon
@@ -657,6 +658,18 @@ layers:
       - internal/pluginbundle
       - internal/port
     why: "arch.layers.7, arch.ports.6: wazero is this package's library alone (the external table below); it imports the port, the leaves of the messages and the one bundle judge, and never the core: the codec, the features and the manifest judge are handed in by main; shared package of the row: internal/host/plugin"
+
+  - layer: host-store
+    kind: host
+    packages:
+      - internal/host/store
+    holds: "the adapter of port.Store and the one place the published tables become SQL (ddl.Render): it creates them in the store, loads the files' rows, runs the checks and the named SELECTs it is handed, and answers a protected SELECT with bound params; it reads no folder and takes no path"
+    template: "a host package that holds one thing of the system"
+    product: "gragas's: the store of the published tables; no platform home is named in this table"
+    may:
+      - internal/model
+      - internal/port
+    why: "arch.layers.7, arch.ports.6: the adapter imports the port and the model, never the core or another adapter; go-sql's ddl is its library beside the contract context (the external table below), and the tables, checks and definitions reach it as values through Load"
 
   - layer: host-trust
     kind: host
@@ -1080,8 +1093,9 @@ external:
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The store adapter that renders them is not
-  # in the tree yet; it takes the render and the reference queries when it is. The
-  # Store port takes the values as they are, so the port and its fake import ddl too.
+  # in the tree yet (internal/host/store holds its package doc alone); it takes
+  # the render and the reference queries, and the also row for ddl, when it is.
+  # The Store port takes the values as they are, so the port and its fake import ddl too.
   - path: github.com/birdtable/go-sql/ddl
     owner: internal/core/contract
     pure: true
