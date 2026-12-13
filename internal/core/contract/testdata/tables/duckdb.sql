@@ -20,6 +20,29 @@ CREATE TABLE IF NOT EXISTS exemptions (
   reason VARCHAR NOT NULL CHECK (reason <> ''),
   PRIMARY KEY (rule_id, scope_id)
 );
+CREATE TABLE IF NOT EXISTS lock (
+  only_row BIGINT DEFAULT 1 NOT NULL CHECK (only_row = 1),
+  release VARCHAR NOT NULL CHECK (release <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  fingerprint VARCHAR NOT NULL CHECK (fingerprint <> ''),
+  PRIMARY KEY (only_row)
+);
+CREATE TABLE IF NOT EXISTS lock_files (
+  path VARCHAR NOT NULL CHECK (path <> ''),
+  digest VARCHAR NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+);
+CREATE TABLE IF NOT EXISTS lock_plugins (
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  digest VARCHAR NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (name)
+);
+CREATE TABLE IF NOT EXISTS lock_tools (
+  path VARCHAR NOT NULL CHECK (path <> ''),
+  digest VARCHAR NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+);
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id VARCHAR NOT NULL,
   definition VARCHAR NOT NULL CHECK (definition <> ''),

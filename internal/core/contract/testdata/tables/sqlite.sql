@@ -23,6 +23,29 @@ CREATE TABLE IF NOT EXISTS exemptions (
   FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (scope_id) REFERENCES scopes (scope_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS lock (
+  only_row INTEGER NOT NULL DEFAULT 1 CHECK (only_row = 1),
+  "release" TEXT NOT NULL CHECK ("release" <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  fingerprint TEXT NOT NULL CHECK (fingerprint <> ''),
+  PRIMARY KEY (only_row)
+) STRICT;
+CREATE TABLE IF NOT EXISTS lock_files (
+  path TEXT NOT NULL CHECK (path <> ''),
+  digest TEXT NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+) STRICT;
+CREATE TABLE IF NOT EXISTS lock_plugins (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  digest TEXT NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (name)
+) STRICT;
+CREATE TABLE IF NOT EXISTS lock_tools (
+  path TEXT NOT NULL CHECK (path <> ''),
+  digest TEXT NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+) STRICT;
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT NOT NULL CHECK (definition <> ''),
