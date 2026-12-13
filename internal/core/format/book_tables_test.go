@@ -356,3 +356,43 @@ func TestTheTablesHoldAtMostTheByteCapTheyAreGiven(t *testing.T) {
 		}
 	}
 }
+
+// shrunk is a Tree whose listing gives one file a size below its real
+// length, as a file that grew after it was listed.
+type shrunk struct {
+	port.Tree
+	path string
+	size int64
+}
+
+func (s shrunk) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	entries, err := s.Tree.List(root, dir, scope)
+	for i := range entries {
+		if entries[i].Path == s.path {
+			entries[i].Size = s.size
+		}
+	}
+	return entries, err
+}
+
+// TestAFileThatGrewPastItsListingIsRefusedByTheRead: the byte cap is judged
+// first from the listed sizes, but the read itself is bounded by what is left
+// of it, so a file longer than its listing says is refused in the Tree's words
+// and never held.
+// Risk: a file that grew between the listing and the read is read past the
+// total the caller passed.
+func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{Selects: tablesOf(model.Book{}, "", nil)})
+	root := w.Seed("book", map[string]string{"a.jsonl": "xxxx", "c.jsonl": "xxxxxx"})
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, load, 8)
+	const want = "reading the rulebook's table file c.jsonl: read c.jsonl: it is over the 4 bytes allowed"
+	if err == nil || !strings.Contains(err.Error(), want) || len(w.StoreLoaded()) != 0 {
+		t.Errorf("%v, %d loads; want refused saying %q and nothing loaded", err, len(w.StoreLoaded()), want)
+	}
+}
