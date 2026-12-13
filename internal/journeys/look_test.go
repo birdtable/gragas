@@ -28,6 +28,7 @@ func TestTheGoldensHoldWhatAPersonReads(t *testing.T) {
 			args []string
 		}{
 			{"help", []string{"--help"}},
+			{"help-all", []string{"--help", "--all"}},
 			{"version", []string{"version"}},
 			{"init", []string{"init"}},
 			{"mistyped", []string{"chek"}},
