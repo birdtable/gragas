@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,12 +29,15 @@ const maxWithdrawn = 1 << 20
 
 var _ port.Medium = (*Git)(nil)
 
-// Versions answers the versions of a versions folder, each a subfolder named
-// major.minor.patch, sorted by number, with one note for each entry it leaves
-// out. A source that is no versions folder is answered with the form to give:
-// its tags are not listed here, so its version is named, as `gragas init
-// --version 1.2.3` and `gragas upgrade --version 1.2.3` take it.
-func (g *Git) Versions(_ context.Context, from string) ([]string, []string, error) {
+// Versions answers the versions of a source, sorted by number, with one note
+// for each entry it leaves out. A versions folder's are its subfolders named
+// major.minor.patch. A git source at a path has its tags listed in its git
+// dir, held as a fetch holds it, and each tag named v and major.minor.patch
+// is a version. A git source at a URL, or a bare repository, is refused,
+// naming the call it waits for and the form to give instead, a version
+// stated as `gragas init --version 1.2.3` and `gragas upgrade --version
+// 1.2.3` take it.
+func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, error) {
 	src, err := parseSource(from)
 	if err != nil {
 		return nil, nil, err
@@ -43,7 +47,7 @@ func (g *Git) Versions(_ context.Context, from string) ([]string, []string, erro
 		return nil, nil, err
 	}
 	if !folder {
-		return nil, nil, errNamedVersion(from)
+		return g.tagVersions(ctx, from)
 	}
 	entries, err := os.ReadDir(src.text)
 	if err != nil {
@@ -64,18 +68,62 @@ func (g *Git) Versions(_ context.Context, from string) ([]string, []string, erro
 	return versions, notes, nil
 }
 
+// tagVersions is Versions of a git source. A path's git dir is held as a
+// fetch holds it, so git runs in no folder another account owns, and never
+// looks past it for another, before go-gitrun's Tags lists it. A URL waits
+// for a listing over the transport pairs a fetch runs with, and a bare
+// repository for a Tags that reads one by its git dir: go-gitrun v0.4.0 has
+// neither, so each is refused, naming the call and the version form.
+func (g *Git) tagVersions(ctx context.Context, from string) ([]string, []string, error) {
+	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
+		return nil, nil, versionsWait(from, "a listing of a URL's tags over the transport pairs of its fetch")
+	}
+	gitDir, err := g.holdSource(ctx, from)
+	if err != nil {
+		return nil, nil, err
+	}
+	if filepath.Base(gitDir) != ".git" {
+		return nil, nil, versionsWait(from, "a listing of a bare repository's tags by its git dir")
+	}
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	tags, err := r.Tags(ctx, gitDir)
+	if err != nil {
+		return nil, nil, g.answer("git for-each-ref of the source failed", err)
+	}
+	var versions, notes []string
+	for _, t := range tags {
+		v, err := versionOf(value{text: t.Name})
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("the tag %s is no version tag (v and major.minor.patch) and is left out", clip([]byte(t.Name))))
+			continue
+		}
+		versions = append(versions, v)
+	}
+	sort.Slice(versions, func(i, j int) bool { return versionLess(versions[i], versions[j]) })
+	return versions, notes, nil
+}
+
+// versionsWait is the *Refused of a git source whose versions wait for
+// platform's call: the version is named instead.
+func versionsWait(from, call string) error {
+	r, err := model.NewRefusal(model.Refused,
+		fmt.Sprintf("the versions of the git source %s are not listed: they wait for platform: %s", clip([]byte(from)), call), nil,
+		"name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3")
+	if err != nil {
+		return fmt.Errorf("make the versions refusal: %w", err)
+	}
+	return &Refused{r}
+}
+
 // isFolder says whether from is a versions folder: a path, never a URL.
 func (g *Git) isFolder(from string, src value) (bool, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
 		return false, nil
 	}
 	return folderSource(from, src)
-}
-
-// errNamedVersion is the refusal of a git source's Versions: its tags are not
-// listed, so the version is named.
-func errNamedVersion(from string) error {
-	return fmt.Errorf("the versions of the git source %s are not listed: name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", clip([]byte(from)))
 }
 
 // number is the whole number s spells, 0 for one that is none: a version
