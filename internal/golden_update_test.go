@@ -94,7 +94,7 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"it pushes", last, last + "git push origin HEAD\n"},
 		{"it runs gh", last, last + "gh pr list\n"},
 		{"it runs gh in backticks", last, last + "n=`gh pr list`\n"},
-		{"it runs gh by its path", last, last + "./.tools/bin/gh pr list\n"},
+		{"it runs gh by its path", last, last + ".tools/bin/gh pr list\n"},
 		{"it runs -update itself", last, last + "go test ./... -update\n"},
 		{"it reads a secret", last, last + "echo \"${{ secrets.GITHUB_TOKEN }}\"\n"},
 		{"an error goes on", "set -euo pipefail\n", "set -u\n"},
