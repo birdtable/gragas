@@ -290,12 +290,12 @@ release.yml's go-release publishes a release, after every proving job; a person'
   the tag's, blob for blob; with no vuln job, or another graph, the tag is red and
   nothing is built. It is a job of its own because go-release reads no nightly,
   and its `guard-command` is given no token. Its release job, once record is green,
-  calls birdtable/ci's `go-release.yml`, pinned by commit (birdtable/ci
-  `docs/go-release.md`). Its guard holds the tag (`vX.Y.Z` or `vX.Y.Z-rc.N`,
-  annotated, on main, the latest) and its notes, `.changes/<tag>.md`. Its verdict is
-  the one verdict on a tag, since the test workflow runs on no tag: a tree no
-  whole-tree run of `test.yml` proved is red for the tag, and Linux is what that
-  run proves. Its build and rebuild build the tag twice on two runners at once,
+  calls birdtable/ci's go-release workflow, pinned by commit (its page is
+  docs/go-release.md in birdtable/ci). Its guard holds the tag (`vX.Y.Z` or
+  `vX.Y.Z-rc.N`, annotated, on main, the latest) and its notes, `.changes/<tag>.md`.
+  Its verdict is the one verdict on a tag, since the test workflow runs on no tag: a
+  tree no whole-tree run of `.github/workflows/test.yml` proved is red for the tag,
+  and Linux is what that run proves. Its build and rebuild build the tag twice on two runners at once,
   each from a clean checkout, by `.github/scripts/release-build.sh`: goreleaser held
   to its pin, the modules of every system of `CROSS`, the sources held to plain
   files, then goreleaser with the module proxy off, the rebuild with a cold build

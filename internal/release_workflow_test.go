@@ -174,6 +174,7 @@ func releaseBuildProblems(script string, cross []string) []string {
 	}
 	_, build, _ := strings.Cut(script, "\n  build)\n")
 	build, _, _ = strings.Cut(build, "\n    ;;\n")
+	build += "\n" // the cut takes the newline that ends the case's last line
 	if !strings.Contains(build, "GOPROXY=off GORELEASER_CURRENT_TAG=\"$TAG\" ./.tools/bin/goreleaser release --clean --skip=publish\n") || strings.Contains(build, "--snapshot") {
 		out = append(out, "release-build.sh's goreleaser is not the tag's build with publishing skipped and the module proxy off")
 	}
