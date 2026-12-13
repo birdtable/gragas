@@ -22,7 +22,7 @@ state: open   # moved by the engine
 link: https://example.test/pull/1
 opened: "2026-11-04"
 document:
-  contract: "1.0"
+  contract: "2.0"
   # what the target's owner reads
   proposal:
     slug: tighten-wrap

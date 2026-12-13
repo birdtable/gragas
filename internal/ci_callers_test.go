@@ -667,7 +667,7 @@ func goLibTimeoutProblem(given string, rowSeconds int) string {
 	return ""
 }
 
-// TestTheGoLibTestTimeoutIsItsBudgetRow holds the test-timeout of test.yml's go-lib call, the time each unit and race job
+// TestTheGoLibTestTimeoutIsItsBudgetRow holds the test-timeout of test.yml's go-lib call, the time each unit job
 // of the shared workflow runs its tests under, to the row job-go-lib-unit of gate/budgets.yaml: the unit jobs were the
 // ci-test-* targets, each held to a row, and this input is where their timeouts went. Planted failure: the input
 // deleted, changed to 60m, or given as a bare number. Risk: a hung test holding a runner for an hour, or a row that no job obeys.

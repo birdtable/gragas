@@ -2,7 +2,7 @@
   "consumer": "explorer",
   "reads": [
     {"document": "bundle", "fields": [
-      "contract", "versions.contract", "versions.format", "versions.engine", "released",
+      "contract", "format", "versions.contract", "versions.engine", "released",
       "release.version", "release.date", "release.release_note", "release.health.numbers[].name", "release.health.numbers[].value",
       "identity.name", "identity.kind", "identity.language", "identity.docs_url", "identity.explorer_url", "identity.owners[]",
       "structure.layers[].slug", "structure.parts[].slug", "structure.parts[].concerns[].slug", "structure.kinds[].slug",

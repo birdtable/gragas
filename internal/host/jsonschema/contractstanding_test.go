@@ -29,7 +29,7 @@ func TestARuleCarriesAStandingOfSixAndMarksOfThree(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := s.Check("v1/entity-rule.schema.json", rule(tc.standing, tc.marks))
+			got, err := s.Check("v2/entity-rule.schema.json", rule(tc.standing, tc.marks))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -99,8 +99,6 @@ export const defaultMessages = {
   "shell.skip": "Skip to content",
   "shell.unreleased": "Unreleased bundle: not a published release.",
   "shell.footer": "Rulebook {rulebook} · Engine {engine}",
-  "shell.previous-major":
-    "This bundle is contract {contract}, an older major than the {reader} this explorer reads whole. Some fields may be missing.",
   "shell.loading": "Loading the rulebook",
   "shell.data.failed": "{file} could not be read.",
   "shell.not-built": "This view is not built yet.",

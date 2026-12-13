@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/entity-tested-set.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-tested-set.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { Semver, Text } from "./common.gen.js";

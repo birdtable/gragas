@@ -53,7 +53,7 @@ const (
 // holds them; ReadBundle reads its deprecations from them.
 func realContractSchemas(t *testing.T) map[string]string {
 	t.Helper()
-	const dir = "../../host/assets/contract/schema/v1"
+	const dir = "../../host/assets/contract/schema/v2"
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func realContractSchemas(t *testing.T) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[contract.SchemaDir+"/v1/"+e.Name()] = string(b)
+		out[contract.SchemaDir+"/v2/"+e.Name()] = string(b)
 	}
 	return out
 }
@@ -107,7 +107,7 @@ func overlayWorld(t *testing.T, exclusions, bundle string) (*porttest.World, mod
 func overlayWorldAt(t *testing.T, exclusions, identity string, tag map[string]string) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v1/document-bundle.schema.json")...)
+	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v2/document-bundle.schema.json")...)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	files := map[string]string{
@@ -422,7 +422,7 @@ func TestAPinThatIsNotAVersionIsNeverFetched(t *testing.T) {
 // contract before a rule of it is read.
 func TestABundleThatIsNotOneIsAnErrorAndPlansNothing(t *testing.T) {
 	t.Parallel()
-	w, root := overlayWorld(t, "", "{\"contract\":\"1.5\",\"rules\":5}\n")
+	w, root := overlayWorld(t, "", "{\"contract\":\""+model.ContractVersion+"\",\"rules\":5}\n")
 	c, ref, err := coreapi.RuleExclude(context.Background(), w.Ports(), applying(w, cacheAsk(root, "gragas rule exclude std.errors.4")), excludeReq("std.errors.4"))
 	if c != nil || ref != nil || err == nil || errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "the bundle of the parent fixture-parent 0.9.0 in the releases cache") {
 		t.Errorf("change=%v ref=%v err=%v", c, ref, err)

@@ -16,7 +16,7 @@ const (
 	// TSDir is where the contract package's generated source lives.
 	TSDir = "explorer/packages/contract/src/"
 	// SchemaDir is where the schemas the generated files name are.
-	SchemaDir = "internal/host/assets/contract/schema/v1/"
+	SchemaDir = "internal/host/assets/contract/schema/v2/"
 )
 
 func tsFile(file string) string { return TSDir + stem(file) + ".gen.ts" }

@@ -1,9 +1,9 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/common.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/common.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 
-/** the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds a newer major stops and names both versions. */
-export const Contract = z.string().regex(new RegExp("^1\\.(0|[1-9][0-9]*)$"));
+/** the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions. */
+export const Contract = z.string().regex(new RegExp("^2\\.(0|[1-9][0-9]*)$"));
 export type Contract = z.infer<typeof Contract>;
 
 export const Version = z.string().regex(new RegExp("^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"));
@@ -12,10 +12,9 @@ export type Version = z.infer<typeof Version>;
 export const Semver = z.string().regex(new RegExp("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"));
 export type Semver = z.infer<typeof Semver>;
 
-/** the three versions every report and bundle carries. */
+/** the versions every report and bundle carries; the format is the document's own top-level key. */
 export const Versions = z.strictObject({
   contract: Contract,
-  format: z.number().int().min(1),
   engine: Semver,
 });
 export type Versions = z.infer<typeof Versions>;

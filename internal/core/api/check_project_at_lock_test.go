@@ -177,7 +177,7 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 			// the release is read by the one path that reads a pinned release, so its bundle is a real one
 			bundleJSON := standIn(t)
-			w.SeedSchemas("v1/document-bundle.schema.json")
+			w.SeedSchemas("v2/document-bundle.schema.json")
 			w.SeedAssets(realContractSchemas(t))
 			rel := releaseBook(testedAt("0.1.0"), "absent")
 			rel[coreapi.BundlePath] = bundleJSON

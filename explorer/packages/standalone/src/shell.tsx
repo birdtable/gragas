@@ -1,13 +1,11 @@
 // The chrome around every view: the skip control, the navigation of the views,
 // the marks and banners the bundle asks for, and the footer with the
 // versions. It holds no view logic: what a view draws is its manifest's page.
-import { CONTRACT_VERSION, CURRENT_MAJOR } from "@gragas/contract";
 import {
   bundleQuery,
   bundleRegion,
   missingFrame,
   notReadyFrame,
-  previousMajor,
   retryLoad,
   viewMarks,
   type DataSource,
@@ -67,10 +65,6 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
   );
 
   const marks = value === null ? null : viewMarks(value);
-  const older =
-    value === null
-      ? null
-      : previousMajor(value, CURRENT_MAJOR, CONTRACT_VERSION);
 
   return (
     <div data-shell="" data-embed={embed ? "" : undefined}>
@@ -151,14 +145,6 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
       {marks?.unreleased === true ? (
         <Banner tone="warning">{say("shell.unreleased")}</Banner>
       ) : null}
-      {older === null ? null : (
-        <Banner tone="info">
-          {say("shell.previous-major", {
-            contract: older.contract,
-            reader: older.reader,
-          })}
-        </Banner>
-      )}
       <main id="main" ref={main} tabIndex={-1}>
         {value !== null ? (
           <Outlet />
