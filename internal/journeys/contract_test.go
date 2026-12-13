@@ -148,7 +148,7 @@ func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 		{"contract-validate-findings", []string{"validate", "bad.json"}, 1, []string{"adapters_used"}},
 		{"contract-validate-usage", []string{"validate", "nokind.json"}, 2, []string{"bundle", "report", "changelog", "sarif", "plan", "proposal"}},
 		{"contract-validate-bad-kind", []string{"validate", "bundle.json", "--as", "nope"}, 2, []string{"bundle", "proposal"}},
-		{"contract-validate-not-ready", []string{"validate", "newer.json"}, 4, []string{"2.0", "1.5"}},
+		{"contract-validate-not-ready", []string{"validate", "newer.json"}, 4, []string{"3.0", "2.0"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
