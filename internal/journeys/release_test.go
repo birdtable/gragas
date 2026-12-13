@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,16 +69,20 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	dir := t.TempDir()
 	book := filepath.Join(dir, "book")
 	put(t, book, releasable(t))
-	write(t, dir, "owner/rulebook.pkg", "the owner's package\n")
-	write(t, dir, "owner/checker/main.wasm", "a checker's compiled output\n")
-	write(t, dir, "owner/analyzers/analyzers.wasm", "the Go analyzers' compiled output\n")
+	put(t, filepath.Join(dir, "owner"), map[string]string{
+		"rulebook.pkg":             "the owner's package\n",
+		"checker/main.wasm":        "a checker's compiled output\n",
+		"analyzers/analyzers.wasm": "the Go analyzers' compiled output\n",
+	})
 	out, later := filepath.Join(dir, "out"), filepath.Join(dir, "later")
 	for _, d := range []string{out, later} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	env := map[string]string{"COLUMNS": "80"}
+	// The fingerprint is a tree sum taken through git, so the settings name it.
+	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	env := map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}
 	plan := []string{"release", "--out", out,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
 		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),

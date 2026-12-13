@@ -21,8 +21,8 @@ func Row() kit.Command {
 		Name: "release", Order: Order, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Write the rulebook's release folder and print its fingerprint",
 		Examples: [2]kit.Example{
-			{Line: "gragas release --out <folder> --previous <folder>/<last>", Does: "show the plan"},
-			{Line: "gragas release --out <folder> --previous <folder>/<last> --apply", Does: "write the folder"},
+			{Line: "gragas release --out <folder>", Does: "show the plan"},
+			{Line: "gragas release --out <folder> --apply", Does: "write the folder"},
 		},
 		Writes:   []string{"<out>/<version>/"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady, model.Busy},

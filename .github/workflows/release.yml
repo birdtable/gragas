@@ -1,27 +1,29 @@
 # The release path of a tag: what a pushed v* tag must hold before it is published, and its publishing,
 # by birdtable/ci's go-release, pinned by commit, with GITHUB_TOKEN and no secret. Its token reads the
-# repository's contents; the record job's reads the Actions runs too, and the release job's, which
-# go-release's jobs take no more than, also writes contents, which go-release's publish job alone uses.
-# It runs no test again: the tree was proved before it was tagged. In order:
-# - the record job, the one job of this file with steps of its own, since go-release reads no nightly:
-#   the nightly's vuln job, read by .github/scripts/nightly-vuln.sh. It reads the newest completed run
-#   of long-runs.yml on main that a schedule or a dispatch started, which ran in the last two days. Its
-#   head commit's go.mod and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run
-#   with no vuln job, or at a different graph, is red: the tag fails closed, and nothing is built.
-# - the release job, go-release, once record is green. Its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N,
-#   annotated, on main, the latest) and its notes, .changes/<tag>.md. Its verdict finds the green
-#   whole-tree run of the tag's tree among test.yml's runs: a drain's, or the merge queue's once main has
-#   one, since a push to main runs no job and test.yml has no schedule, so a tree no drain ran fails
-#   closed. That is as go-release-proof did; test.yml runs Linux alone, so the verdict proves
-#   Linux. Its build and rebuild build the tag twice on two runners, each from its own clean checkout
-#   with the module proxy off, by .github/scripts/release-build.sh: goreleaser held to its pin, the
-#   modules of every system, the sources plain files, then goreleaser; build then runs the script's
-#   check (hatch release check, and gragas-release verify, supply.release.6). Its install installs
-#   the tag's own archive on Linux and macOS and runs .github/scripts/install-leg.sh, install-run.yml's
-#   leg, on each. Its check holds the two checksum files to each other (supply.release.11) and stages
-#   the archives and the checksum file; and its publish, the last, uploads them to a draft release
-#   with the notes, and undrafts it only once the draft holds each of them.
+# repository's contents; the release job's, which go-release's jobs take no more than, also reads the
+# Actions runs and writes contents, which go-release's publish job alone uses. It runs no test again:
+# the tree was proved before it was tagged. go-release's jobs, in order:
+# - its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N, annotated, on main, the latest) and its notes,
+#   .changes/<tag>.md.
+# - its verdict finds the green whole-tree run of the tag's tree among test.yml's runs: a drain's, or
+#   the merge queue's once main has one, since a push to main runs no job and test.yml has no schedule,
+#   so a tree no drain ran fails closed. test.yml runs Linux alone, so the verdict proves Linux. With
+#   nightly-vuln, it also reads the nightly's vuln job: the newest completed run of long-runs.yml on
+#   main that a schedule or a dispatch started, in the last two days, whose job nightly / deps passed
+#   at the tag's Go files and module files, path for path and blob for blob. Any doubt is red: the tag
+#   fails closed, and nothing is built.
+# - its build and rebuild build the tag twice on two runners, each from its own clean checkout with the
+#   module proxy off, by .github/scripts/release-build.sh: goreleaser held to its pin, the modules of
+#   every system, the sources plain files, then goreleaser; build then runs the script's check (hatch
+#   release check, and gragas-release verify, supply.release.6).
+# - its install installs the tag's own archive on Linux and macOS and runs
+#   .github/scripts/install-leg.sh, install-run.yml's leg, on each; each leg writes the digest it
+#   approved.
+# - its check holds the two legs' digests to each other and the two checksum files to each other
+#   (supply.release.11), and stages the archives and the checksum file; and its publish, the last,
+#   uploads them to a draft release with the notes, and undrafts it only once the draft holds each.
 # The release tier and the full-history secrets scan are the nightly's, not the tag's.
+# What each job does and every setting: birdtable/ci docs/go-release.md
 # internal/release_workflow_test.go holds this file.
 name: release
 
@@ -29,46 +31,27 @@ on:
   push:
     tags: ['v*']
 
-# Each tag's run is a group of its own, and never cancels.
+# birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name, so each tag's run is a group of its own. What it reads:
+# birdtable/ci docs/own-ci.md
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('release-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('release-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('release-ci-full-{0}', github.ref)
+    || format('release-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  # The nightly's vulnerability scan, read by .github/scripts/nightly-vuln.sh at the tag's own tree:
-  # go-nightly gives vuln and vuln-sha as outputs of its own run, and a job's output is not readable
-  # from another run, so the script reads what a run keeps. go-release has no step that could: its
-  # guard-command is given no token. internal/release_workflow_test.go runs it against fixtures.
-  record:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: the nightly found no known vulnerability at the tag's module graph
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          NIGHTLY: long-runs.yml
-        run: bash .github/scripts/nightly-vuln.sh
-
   # The release: birdtable/ci's go-release at a commit of its main. A called workflow's jobs get no
-  # more than this job holds: contents: write for its publish, actions: read for its verdict.
+  # more than this job holds: contents: write for its publish, actions: read for its verdict and the
+  # nightly's read.
   release:
-    needs: [record]
-    uses: birdtable/ci/.github/workflows/go-release.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@990c6b0b2907c90817bb96ee4dffab2722e3abfd # main
     permissions:
       contents: write
       actions: read
@@ -76,13 +59,16 @@ jobs:
       tag: ${{ github.ref_name }}
       workflow-paths: '[".github/workflows/test.yml"]'
       batch-branch: drain-*
+      nightly-vuln: long-runs.yml
       prebuild-command: bash .github/scripts/release-build.sh prebuild
       build-command: bash .github/scripts/release-build.sh build
       check-command: bash .github/scripts/release-build.sh check
       assets: '*.tar.gz'
       # The release builds no darwin/amd64 archive, so macOS is macos-latest alone. Each archive is the
-      # runner's system; install-leg.sh names the tag's archive of it, gragas_<version>_<os>_<arch>.tar.gz.
+      # runner's system; install-leg.sh names the tag's archive of it, gragas_<version>_<os>_<arch>.tar.gz,
+      # and writes the digest it approved to DIGEST_FILE.
       install: >-
         [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"},
         {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
+      install-digest: '["ubuntu-latest", "macos-latest"]'

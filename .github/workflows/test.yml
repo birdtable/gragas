@@ -28,8 +28,10 @@ on:
   push:
     branches: [main]
 
-# Each pull request that runs has a group of its own, and a newer run in it cancels the one before it: a drain's is
-# test-<ref>, any other labelled ci:full ci-full-<branch>. So a label added to a running one, or a push to one
+# birdtable/ci's standard concurrency block (docs/own-ci.md), which own-ci holds this file to. Each pull request that
+# runs has a group of its own, and a newer run in it cancels the one before it: a drain's is test-<ref>, any other
+# labelled ci:full test-ci-full-<ref>, keyed on github.ref, so a fork's pull request of the same branch name cancels
+# only its own runs. So a label added to a running one, or a push to one
 # labelled ci:full, starts its proof again. A run takes its group before a job's if, so a run that will skip every
 # job, a push to a drain without ci:full among them, has a group of its own and cancels nothing, as have main and the
 # merge queue, which nothing cancels.
@@ -37,7 +39,7 @@ concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
-    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('test-ci-full-{0}', github.ref)
     || format('test-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
@@ -49,7 +51,7 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@41e3f4f6849c977f1d4f623a30801591d0f552df # main
     with:
       select: domain
       domains-file: gate/domains.txt
@@ -92,9 +94,9 @@ jobs:
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 
-  # The run's one verdict: red unless the call passed. No ruleset requires it, and its green where the call was meant
-  # to skip is no test, so a lander reads the drain's ci job, never this green alone. call-skipped is true where the
-  # call is meant to skip (a builder's pull request without ci:full, a draft drain), and there a skipped call is
+  # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. Its green where
+  # the call was meant to skip is no test, so a lander reads the drain's ci job, never this green alone.
+  # call-skipped is true where the call is meant to skip (a builder's pull request without ci:full, a draft drain), and there a skipped call is
   # green; a ready drain pushed to without ci:full is not one, so its skipped call is red. No verdict on a push.
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
@@ -104,8 +106,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main
+      - uses: birdtable/ci/actions/verdict@d3328abd2cc74948ca3e2ce303bdc7c6221e8713 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
           proof: true
+          own-ci: true

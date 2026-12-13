@@ -78,6 +78,9 @@ $ gragas --help
   cases that would run and the file
     gragas prove --show                        print the
   last proof grid, running nothing
+    gragas release --out <folder>              show the plan
+    gragas release --out <folder> --apply      write the
+  folder
     gragas withdraw <v> --reason <why>         show the plan
     gragas withdraw <v> --apply --confirm <v>  withdraw it,
   for good
@@ -207,6 +210,9 @@ $ gragas --help
     rebind <id> [--flags]             Move a rule's binding
                                       to another tool
                                       setting
+    release [--flags]                 Write the rulebook's
+                                      release folder and
+                                      print its fingerprint
     resolve                           List the rulebook a
                                       chain resolves to, and
                                       where each entry came
