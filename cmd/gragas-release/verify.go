@@ -108,6 +108,9 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 		if err := heldToBuilt(bin.Data, built[s]); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
+		if err := heldToEngine(bin.Data, req.engine, s); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
 		rec.Checked = append(rec.Checked, recordArchive{Name: name, System: s.String(), SHA256: sums[name], Binary: sum(bin.Data)})
 		if s == host {
 			rec.Network = tc.Network()

@@ -108,3 +108,27 @@ func heldToBuilt(unpacked []byte, path string) error {
 	}
 	return nil
 }
+
+// heldToEngine holds the bytes an archive's binary unpacked to against the
+// binary the engine built for s, <os>_<arch>/gragas (gragas.exe on windows) in
+// engine, by digest: an archive carries exactly the engine's build of its
+// target, and no other binary in its place. With no engine folder it holds
+// nothing.
+func heldToEngine(unpacked []byte, engine string, s system) error {
+	if engine == "" {
+		return nil
+	}
+	name := "gragas"
+	if s.OS == "windows" {
+		name += ".exe"
+	}
+	path := filepath.Join(engine, s.OS+"_"+s.Arch, name)
+	built, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("the engine's binary for %s could not be read, so the unpacked one cannot be held to it: %w", s, err)
+	}
+	if got, want := sum(unpacked), sum(built); got != want {
+		return fmt.Errorf("the binary it unpacks to is not the engine's build of %s: unpacked %s, engine %s (%s)", s, got, want, path)
+	}
+	return nil
+}

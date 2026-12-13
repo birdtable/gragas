@@ -329,3 +329,51 @@ func TestTheNetworkTextSaysWhatTheBlockCloses(t *testing.T) {
 		}
 	}
 }
+
+// An archive carries exactly the engine's build of its target: with -engine, the binary an archive
+// unpacks to is held to the engine's file for the system, and a different binary in its place, or no
+// engine file, is red. The control is the engine folder that holds each system's binary.
+func TestEachArchiveCarriesTheEnginesBuildOfItsTarget(t *testing.T) {
+	t.Parallel()
+	engine := func(fx *fixture, edit func(dir string)) string {
+		dir := t.TempDir()
+		for _, s := range testSystems() {
+			name := "gragas"
+			if s.OS == "windows" {
+				name += ".exe"
+			}
+			write(fx.t, filepath.Join(dir, s.OS+"_"+s.Arch, name), "binary for "+s.String())
+		}
+		edit(dir)
+		return dir
+	}
+	verify := func(fx *fixture, dir string) (int, string) {
+		var out, errs bytes.Buffer
+		code := run(t.Context(), []string{"verify", "-C", fx.repo, "-dist", fx.dist, "-tag", testTag, "-systems", systemsFlag(), "-engine", dir}, &out, &errs, goodChain())
+		return code, errs.String()
+	}
+	fx := newFixture(t)
+	if code, errs := verify(fx, engine(fx, func(string) {})); code != 0 {
+		t.Fatalf("verify with the engine's own builds = %d, %q; want it green", code, errs)
+	}
+	darwin := system{"darwin", "arm64"}
+	for name, c := range map[string]struct {
+		edit func(dir string)
+		says string
+	}{
+		"an archive that carries a different binary": {func(dir string) {
+			write(fx.t, filepath.Join(dir, "darwin_arm64", "gragas"), "another build")
+		}, archiveName(testTag, darwin) + ": the binary it unpacks to is not the engine's build of darwin/arm64"},
+		"no engine binary for a system": {func(dir string) {
+			if err := os.Remove(filepath.Join(dir, "darwin_arm64", "gragas")); err != nil {
+				t.Fatal(err)
+			}
+		}, archiveName(testTag, darwin) + ": the engine's binary for darwin/arm64 could not be read"},
+	} {
+		fx := newFixture(t)
+		code, errs := verify(fx, engine(fx, c.edit))
+		if code != exit.Failed || !strings.Contains(errs, c.says) {
+			t.Errorf("%s: verify = %d, %q; want it red with %q", name, code, errs, c.says)
+		}
+	}
+}

@@ -17,8 +17,11 @@ import (
 // for a publish the tag and the folder of its notes.
 type buildRequest struct {
 	repo, out, goreleaser string
-	publish               bool
-	tag, notes            string
+	// prebuilt is the folder of the engine's builds, <os>_<arch>/gragas in it, copied into each clone's
+	// .tools/engine before goreleaser runs: the release has no cgo cross build, so it joins binaries built elsewhere.
+	prebuilt   string
+	publish    bool
+	tag, notes string
 }
 
 // goreleaserRun is one start of goreleaser: the program at program, an
@@ -36,6 +39,7 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	repo := set.String("C", ".", "the repository whose HEAD is built")
 	out := set.String("out", "", "the folder the two clones are made in, emptied first")
 	goreleaser := set.String("goreleaser", "", "goreleaser, by its absolute path; refused unless its sha256 is the one tools.yaml pins for this host")
+	prebuilt := set.String("prebuilt", "", "the folder of the engine's builds, <os>_<arch>/gragas in it, which each clone is given as .tools/engine")
 	publish := set.Bool("publish", false, "make the first build a draft release")
 	tag := set.String("tag", "", "the tag of a publish, vX.Y.Z")
 	notes := set.String("notes", "", "the folder of a publish's release notes, <tag>.md in it")
@@ -60,7 +64,7 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	case !*publish && (*tag != "" || *notes != ""):
 		return bad("-tag and -notes are a publish's, and a snapshot takes neither")
 	}
-	return buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, publish: *publish, tag: *tag, notes: *notes}, true
+	return buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, prebuilt: *prebuilt, publish: *publish, tag: *tag, notes: *notes}, true
 }
 
 // buildStep is the release's build (supply.release.6, .11),
@@ -91,6 +95,11 @@ func buildStep(ctx context.Context, tc toolchain, req buildRequest, out, diag *s
 		return err
 	}
 	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	for _, clone := range []string{a, b} {
+		if err := giveEngine(req.prebuilt, filepath.Join(clone, engineFolder)); err != nil {
+			return err
+		}
+	}
 	first := goreleaserRun{dir: a, program: req.goreleaser, args: []string{"release", "--clean", "--snapshot"}, stdout: out.W, stderr: diag.W}
 	second := first
 	second.dir, second.extra = b, []string{"GOCACHE=" + filepath.Join(dir, "cache-b")}
@@ -200,4 +209,33 @@ func gitLine(ctx context.Context, tc toolchain, dir string, args ...string) (str
 		return "", fmt.Errorf("git %s printed %q, not one line", strings.Join(args, " "), line)
 	}
 	return line, nil
+}
+
+// engineFolder is where .goreleaser.yaml's tool (engine-copy.sh) reads the engine's builds, in a clone.
+const engineFolder = ".tools/engine"
+
+// giveEngine copies the files of from, the engine's builds, into to; with no from it does nothing, and
+// the build then refuses at engine-copy.sh for want of the binary.
+func giveEngine(from, to string) error {
+	if from == "" {
+		return nil
+	}
+	return filepath.WalkDir(from, func(p string, d os.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		rel, err := filepath.Rel(from, p)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return fmt.Errorf("read the engine's build: %w", err)
+		}
+		dst := filepath.Join(to, rel)
+		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+			return fmt.Errorf("make the engine folder: %w", err)
+		}
+		return os.WriteFile(dst, data, 0o755) //nolint:gosec // a binary the clone's goreleaser copies
+	})
 }

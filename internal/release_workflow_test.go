@@ -19,6 +19,37 @@ const (
 	goRelease = "birdtable/ci/.github/workflows/go-release.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015"
 )
 
+// engineTargets are the engine rows every caller of go-release gives: the cgo build of each target of the
+// release on a runner of its own system, the Linux rows on the oldest images, so the glibc floor is 2.35 (D24).
+const engineTargets = `[{"target": "linux_amd64", "os": "ubuntu-22.04"}, {"target": "linux_arm64", "os": "ubuntu-22.04-arm"}, {"target": "darwin_arm64", "os": "macos-latest"}, {"target": "windows_amd64", "os": "windows-latest"}]`
+
+// engineCopyScript is the gobinary-less tool .goreleaser.yaml names in place of go.
+const engineCopyScript = ".github/scripts/engine-copy.sh"
+
+// engineCopyProblems: engine-copy.sh takes only the arguments goreleaser gives it, and places a binary only
+// when it is there and is a cgo build of the system it is placed for.
+func engineCopyProblems(script string) []string {
+	var out []string
+	for _, c := range []struct{ want, why string }{
+		{`[ "${1:-}" = build ] || die`, "does not refuse a first argument that is not build"},
+		{`*) die "unexpected argument '$1'" ;;`, "does not refuse an argument it does not expect"},
+		{`[ "$main" = ./cmd/gragas ] || die`, "does not refuse a program other than ./cmd/gragas"},
+		{`[ -f "$src" ] || die`, "does not refuse a binary that is not there"},
+		{`for want in "GOOS=$goos" "GOARCH=$goarch" "CGO_ENABLED=1"; do`, "does not hold the binary to its GOOS, GOARCH and CGO_ENABLED=1"},
+		{`go version -m "$src"`, "does not read the binary's build settings with go version -m"},
+		{`|| die "$src is not built with $want"`, "does not refuse a binary built for another target"},
+		{"\ncp \"$src\" \"$out\"\n", "does not place the binary at the -o path"},
+	} {
+		if !strings.Contains(script, c.want) {
+			out = append(out, "engine-copy.sh "+c.why)
+		}
+	}
+	if strings.Contains(script, "go build") {
+		out = append(out, "engine-copy.sh builds: it only places the engine's binary")
+	}
+	return out
+}
+
 // releaseWorkflow is the parts of .github/workflows/release.yml the test reads.
 type releaseWorkflow struct {
 	On          map[string]json.RawMessage `json:"on"`
@@ -110,6 +141,8 @@ func releaseCallProblems(w releaseWorkflow) []string {
 		"workflow-paths":   `[".github/workflows/test.yml"]`,
 		"batch-branch":     "drain-*",
 		"nightly-vuln":     "long-runs.yml",
+		"engine-targets":   engineTargets,
+		"engine-command":   "bash " + releaseBuildScript + " engine",
 		"prebuild-command": "bash " + releaseBuildScript + " prebuild",
 		"build-command":    "bash " + releaseBuildScript + " build",
 		"check-command":    "bash " + releaseBuildScript + " check",
@@ -151,7 +184,7 @@ func releaseBuildProblems(script string, cross []string) []string {
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
 	last := -1
-	for _, want := range []string{"hatch release check --dist dist --wrapped", "gragas-release verify -C . -dist dist -tag"} {
+	for _, want := range []string{"hatch release check --dist dist --wrapped", "gragas-release verify -C . -dist dist -tag", `-systems "$SYSTEMS" -engine .tools/engine -record`} {
 		i := strings.Index(check, want)
 		if i < 0 || i < last {
 			out = append(out, "release-build.sh's check lacks "+want+", or runs it before the step ahead of it")
@@ -201,6 +234,7 @@ func installCallProblems(text string) []string {
 	}
 	for _, want := range []string{
 		"      tag: ${{ inputs.tag }}\n",
+		"      engine-command: bash " + releaseBuildScript + " engine\n",
 		"      install-command: DIR=\"$PWD/$DIST\" bash " + installLegScript + "\n",
 		"      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n",
 	} {
@@ -317,9 +351,31 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a system dropped":      {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"a warm rebuild":        {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
 		"verify ahead of check": {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
+		"no engine held":        {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
 		"no verify":             {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
 	} {
 		got := strings.Join(releaseBuildProblems(c.script, cross), "\n")
+		if !strings.Contains(got, c.says) {
+			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
+	}
+	copyScript := read(t, engineCopyScript)
+	if p := engineCopyProblems(copyScript); len(p) > 0 {
+		t.Errorf("engine-copy.sh:\n%s", strings.Join(p, "\n"))
+	}
+	for claim, c := range map[string]struct{ from, to, says string }{
+		"a first argument not build":     {`[ "${1:-}" = build ] || die`, `true`, "first argument that is not build"},
+		"an argument it does not expect": {`*) die "unexpected argument '$1'" ;;`, `*) shift ;;`, "an argument it does not expect"},
+		"another program":                {`[ "$main" = ./cmd/gragas ] || die`, `true`, "other than ./cmd/gragas"},
+		"a binary that is not there":     {`[ -f "$src" ] || die`, `true`, "binary that is not there"},
+		"a binary of another system":     {`for want in "GOOS=$goos" "GOARCH=$goarch" "CGO_ENABLED=1"; do`, `for want in "GOOS=$goos"; do`, "GOOS, GOARCH and CGO_ENABLED=1"},
+		"a binary not built with cgo":    {`|| die "$src is not built with $want"`, `|| true`, "binary built for another target"},
+		"a build in place of the copy":   {"\ncp \"$src\" \"$out\"\n", "\ngo build -o \"$out\" ./cmd/gragas\n", "does not place the binary"},
+	} {
+		if !strings.Contains(copyScript, c.from) {
+			t.Fatalf("the plant finds no %q in engine-copy.sh", c.from)
+		}
+		got := strings.Join(engineCopyProblems(strings.Replace(copyScript, c.from, c.to, 1)), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}
