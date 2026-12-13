@@ -23,20 +23,19 @@ import (
 )
 
 // createText is a CREATE of a table or a view, as the statement opens.
-var createText = regexp.MustCompile(`(?i)\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(?:TABLE|VIEW)\b`)
+var createText = regexp.MustCompile(`(?i)\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(TABLE|VIEW)\b`)
 
 // createStillStanding is each file of non-test Go code that holds CREATE TABLE
-// or CREATE VIEW text, with how many. All of it is store/'s, which is a module
-// of its own and cannot read the contract context: the published tables are
-// among them (ten of the sixteen), the views are the next changes' (the
-// rulebook's views, and the facts of a project), and the rest are tables no
-// published table covers (files, packages, settings and saved queries) and the
-// words table a build makes. Each entry leaves when the adapter takes its
-// statement from the published tables.
+// or CREATE VIEW text, by kind, with how many. All of it is store/'s, which is a
+// module of its own and cannot read the contract context. The 18 table strings
+// fall when the store adapter replaces store/'s code and renders its tables
+// from contract.Tables(); the 8 view strings fall with the views of the
+// rulebook, which the next change moves to the adapter.
 func createStillStanding() map[string]int {
 	return map[string]int{
-		"store/schema.go": 24,
-		"store/store.go":  2,
+		"store/schema.go tables": 16, // fall in the store adapter, which renders contract.Tables()
+		"store/store.go tables":  2,  // the rules table and the words table: fall in the store adapter
+		"store/schema.go views":  8,  // fall with the views of the rulebook
 	}
 }
 
@@ -63,8 +62,12 @@ func createCounts(t *testing.T, root string) map[string]int {
 		if err != nil {
 			return err
 		}
-		if n := createIn(t, path); n > 0 {
-			out[filepath.ToSlash(rel)] = n
+		tables, views := createIn(t, path)
+		if tables > 0 {
+			out[filepath.ToSlash(rel)+" tables"] = tables
+		}
+		if views > 0 {
+			out[filepath.ToSlash(rel)+" views"] = views
 		}
 		return nil
 	})
@@ -75,7 +78,7 @@ func createCounts(t *testing.T, root string) map[string]int {
 }
 
 // createIn counts the statements in the string literals of one file.
-func createIn(t *testing.T, path string) int {
+func createIn(t *testing.T, path string) (tables, views int) {
 	t.Helper()
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -84,13 +87,12 @@ func createIn(t *testing.T, path string) int {
 	return createInSource(t, path, string(src))
 }
 
-func createInSource(t *testing.T, name, src string) int {
+func createInSource(t *testing.T, name, src string) (tables, views int) {
 	t.Helper()
 	f, err := parser.ParseFile(token.NewFileSet(), name, src, 0)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
-	var n int
 	ast.Inspect(f, func(node ast.Node) bool {
 		lit, ok := node.(*ast.BasicLit)
 		if !ok || lit.Kind != token.STRING {
@@ -100,10 +102,16 @@ func createInSource(t *testing.T, name, src string) int {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		n += len(createText.FindAllString(s, -1))
+		for _, m := range createText.FindAllStringSubmatch(s, -1) {
+			if strings.EqualFold(m[1], "VIEW") {
+				views++
+			} else {
+				tables++
+			}
+		}
 		return true
 	})
-	return n
+	return tables, views
 }
 
 // TestNoCreateStatementIsWrittenOutsideTheContractContext holds the one
@@ -120,7 +128,7 @@ func TestNoCreateStatementIsWrittenOutsideTheContractContext(t *testing.T) {
 		want, listed := stillStanding[file]
 		switch {
 		case !listed:
-			t.Errorf("%s holds %d CREATE TABLE or CREATE VIEW statements and is not on the list: declare the table in internal/core/contract (go-sql's ddl.Table)", file, got[file])
+			t.Errorf("%s holds %d CREATE statements and is not on the list: declare the table in internal/core/contract (go-sql's ddl.Table)", file, got[file])
 		case got[file] > want:
 			t.Errorf("%s holds %d statements, the list %d: the list only falls", file, got[file], want)
 		}
@@ -150,7 +158,8 @@ func TestTheCreateCountSeesATableAndAViewWhenOneIsPlanted(t *testing.T) {
 		{"comment", "package p\n\n// CREATE TABLE x is not written here.\nconst a = \"none\"\n", 0},
 		{"another statement", "package p\n\nconst a = \"CREATE INDEX i ON t (c)\"\n", 0},
 	} {
-		if got := createInSource(t, c.name, c.src); got != c.want {
+		tables, views := createInSource(t, c.name, c.src)
+		if got := tables + views; got != c.want {
 			t.Errorf("%s: found %d statements, want %d", c.name, got, c.want)
 		}
 	}
