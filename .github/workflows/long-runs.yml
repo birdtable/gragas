@@ -50,6 +50,9 @@ jobs:
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
+      # cgo in the test legs: Linux and macOS runners carry a C compiler and Go turns cgo on by itself. The Windows leg
+      # stays cgo-off until go-lib takes the Windows C toolchain (birdtable/ci's input for it is not out yet); the release
+      # build of windows/amd64 is cgo on, through the engine job above.
       os-pr: '["ubuntu-latest", "windows-latest"]'
       os-extra: '["macos-latest", "macos-26-intel"]'
       macos-max-parallel: 2
