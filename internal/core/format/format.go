@@ -159,6 +159,23 @@ func skipped(file string) bool {
 // and nothing reports it. None is ErrNoBook, and two at the shallowest depth
 // are ErrTwoBooks naming both.
 func Find(tree port.Tree, root model.Root) (string, error) {
+	return findFolder(tree, root, IdentityFile)
+}
+
+// FindTables is Find for the store form: the folder that holds the one file
+// named file, which the caller takes from the contract context's TableFiles
+// for the rulebook table (this context does not name the tables, arch.ports.6).
+// Nothing reads a row to find the folder. The same folders are skipped and the
+// same errors answered as Find.
+func FindTables(tree port.Tree, root model.Root, file string) (string, error) {
+	if file == "" || strings.Contains(file, "/") {
+		return "", fmt.Errorf("the rulebook's table file %q is not a file name", file)
+	}
+	return findFolder(tree, root, file)
+}
+
+// findFolder is the folder, relative to root, of the one file named name.
+func findFolder(tree port.Tree, root model.Root, name string) (string, error) {
 	entries, err := tree.List(root, "", model.Every)
 	if err != nil {
 		return "", fmt.Errorf("list the repository: %w", err)
@@ -166,7 +183,7 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 	var found []string
 	depth := 0
 	for _, e := range entries {
-		if e.Dir || path.Base(e.Path) != IdentityFile || skipped(e.Path) {
+		if e.Dir || path.Base(e.Path) != name || skipped(e.Path) {
 			continue
 		}
 		d := strings.Count(e.Path, "/")
