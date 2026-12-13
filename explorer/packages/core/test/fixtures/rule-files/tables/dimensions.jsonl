@@ -1,0 +1,2 @@
+{"dimension_id":"language","description":"The language a rule is about.","is_required":true,"when_missing":"warn"}
+{"dimension_id":"surface","description":"Where the code runs.","is_required":false,"when_missing":"nothing"}

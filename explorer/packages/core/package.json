@@ -5,7 +5,7 @@
   "type": "module",
   "description": "The explorer's core package: the data client and selectors, the message module, the formatter, the markup funnel and the parts so far; the other modules land with their tickets.",
   "engines": {
-    "node": "24.22.1"
+    "node": "24.22.3"
   },
   "exports": {
     ".": "./index.ts",
@@ -41,7 +41,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0",
     "@storybook/react-vite": "10.6.6",
+    "@types/emscripten": "1.39.10",
     "@types/markdown-it": "14.1.2",
     "@types/node": "24.19.2",
     "@types/react-dom": "19.3.0",
