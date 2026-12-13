@@ -9,8 +9,8 @@
 # days without repository activity never stop the schedule. No job holds a secret. The token reads the
 # repository's contents and its runs alone, but in report (issues: write, actions: write).
 #
-# The run's title names the commit its jobs read, which the release workflow's record job checks: a
-# dispatch's run is accepted for a tag only when its title is "long runs at <head_sha>".
+# The run's title names the commit its jobs read. release.yml's go-release reads the run's job
+# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln).
 name: long-runs
 
 run-name: long runs at ${{ github.sha }}
@@ -40,7 +40,7 @@ jobs:
   # gate/race.txt, as test.yml's call runs them, on Linux, Windows and both macOS pools. Every night is the
   # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red:
   # gragas's tests skip through the kit and hold no allowed row. The job's id is nightly, so the scan is the
-  # run's job "nightly / deps", which .github/scripts/nightly-vuln.sh reads.
+  # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
   nightly:
     permissions:
       contents: read
