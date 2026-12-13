@@ -37,7 +37,7 @@ func (p pinned) want() release.Want {
 	if p.role == "previous release" {
 		name = "" // the rulebook's own name is not known to the pin
 	}
-	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit}
+	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit, NeedHash: p.role != "project" && p.role != "previous release"}
 }
 
 // lockCommit is the commit lock holds the tag of the release l pins at, ""

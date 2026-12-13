@@ -107,7 +107,7 @@ func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T)
 		hash  string
 		cause release.Cause
 	}{
-		"empty":               {`""`, release.TagNotAnnotated},
+		"empty":               {`""`, release.HashEmpty},
 		"another algorithm":   {"md5:" + strings.Repeat("a", 64), release.HashForm},
 		"the old sha256 form": {"sha256:" + strings.Repeat("a", 64), release.HashForm},
 	} {

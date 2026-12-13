@@ -44,6 +44,10 @@ type Want struct {
 	// Field is where the hash was read, as a person finds it: the file and
 	// key, such as "--content-hash". Display only.
 	Field string
+	// NeedHash says the caller must give the hash: a parent or an import is
+	// never used on its tag's word alone (S64, S67, S69). Without it, an
+	// empty ContentHash is read from the tag's message.
+	NeedHash bool
 	// Name is the rulebook's name, "" when the caller has none to give. When
 	// given, the tag's message must name it: a tag of another rulebook is
 	// refused.
@@ -191,6 +195,9 @@ func WantForm(want Want) error {
 	}
 	h := want.ContentHash
 	if h == "" {
+		if want.NeedHash {
+			return refuse(HashEmpty, "%s is empty: the maintainer gives the content hash of release %s of %s (S67 at init, S69 for an import added later), and no release is fetched or used without it", field, want.Version, clip(want.Source))
+		}
 		// the tag's message states it, or the release is refused once fetched
 		return nil
 	}
