@@ -499,3 +499,5 @@ changes:
     reason: "the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental."
   - step: "0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c"
     reason: "Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental."
+  - step: "e1e1cc379003c4c9ab14882e1dab410671cac991b7c0f3fbf87c6141d192371b"
+    reason: "model.Rule gains Tags (model.RuleTag, a tag and its dimension) and Standing, both from the tables and hidden from the JSON; model.Backing takes the published values, BacksStatement and BacksCheck, and BacksRule and BacksThreshold are deleted. Experimental."

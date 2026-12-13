@@ -134,7 +134,7 @@ func TestTheLinkJourney(t *testing.T) {
 	}
 
 	rules := read(t, dir, "language/go/rules/errors.yaml")
-	planted := strings.Replace(rules, "        backs: rule\n  - id: go.errors.3", "        backs: rule\n"+linkConflict+"  - id: go.errors.3", 1)
+	planted := strings.Replace(rules, "        backs: statement\n  - id: go.errors.3", "        backs: statement\n"+linkConflict+"  - id: go.errors.3", 1)
 	if planted == rules {
 		t.Fatalf("the conflict was not planted: go.errors.2 does not end before go.errors.3 as the fixture has it:\n%s", rules)
 	}

@@ -18,7 +18,7 @@ func projectBook() map[string]string {
 		"rulebook.yaml":                 "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
 		"structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
 		"sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n    attribution: The Go authors\n    verified: \"2026-11-01\"\n",
-		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.1\n    statement: Hold the gate task.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: task, target: config, key: gate, severity: error, rung: 0, run_point: push}\n",
+		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.1\n    statement: Hold the gate task.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: statement}\n    bindings:\n      - {tool: task, target: config, key: gate, severity: error, rung: 0, run_point: push}\n",
 	}
 }
 

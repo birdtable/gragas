@@ -26,7 +26,7 @@ rules:
     sources:
       - ref: wrap-errors   # the first
         where: section 2
-        backs: rule
+        backs: statement
     exemptions:
       - paths: [tools/**]
         reason: generated code
@@ -37,7 +37,7 @@ rules:
     strength: should
     status: active
     origin: authored
-    sources: [{ref: wrap-errors, backs: rule}]   # flow
+    sources: [{ref: wrap-errors, backs: statement}]   # flow
     exemptions:
     - kinds: [test]
       reason: tests may panic
@@ -65,12 +65,12 @@ func TestARecordIsAppendedToEachListInEachStyleAndTouchesNothingElse(t *testing.
 	cases := []struct{ name, id, field, record, want string }{
 		{"a source to a block list", "go.errors.1", "sources", "ref: rfc-9110\nbacks: check",
 			"+      - ref: rfc-9110\n+        backs: check\n"},
-		{"a source with a place to a block list", "go.errors.1", "sources", "ref: rfc-9110\nwhere: section 4\nbacks: rule",
-			"+      - ref: rfc-9110\n+        where: section 4\n+        backs: rule\n"},
-		{"a source to a flow list", "go.errors.2", "sources", "ref: rfc-9110\nbacks: rule",
-			"-    sources: [{ref: wrap-errors, backs: rule}]   # flow\n+    sources: [{ref: wrap-errors, backs: rule}, {ref: rfc-9110, backs: rule}]   # flow\n"},
-		{"a source to a rule with no list", "go.errors.3", "sources", "ref: rfc-9110\nbacks: rule",
-			"+    sources:\n+      - ref: rfc-9110\n+        backs: rule\n"},
+		{"a source with a place to a block list", "go.errors.1", "sources", "ref: rfc-9110\nwhere: section 4\nbacks: statement",
+			"+      - ref: rfc-9110\n+        where: section 4\n+        backs: statement\n"},
+		{"a source to a flow list", "go.errors.2", "sources", "ref: rfc-9110\nbacks: statement",
+			"-    sources: [{ref: wrap-errors, backs: statement}]   # flow\n+    sources: [{ref: wrap-errors, backs: statement}, {ref: rfc-9110, backs: statement}]   # flow\n"},
+		{"a source to a rule with no list", "go.errors.3", "sources", "ref: rfc-9110\nbacks: statement",
+			"+    sources:\n+      - ref: rfc-9110\n+        backs: statement\n"},
 		{"an exemption to a block list", "go.errors.1", "exemptions", "paths: [vendor/**]\nreason: not ours",
 			"+      - paths: [\"vendor/**\"]\n+        reason: not ours\n"},
 		{"an exemption to a list at the key's own column", "go.errors.2", "exemptions", "kinds: [bench]\nreason: benchmarks may panic",
@@ -97,8 +97,8 @@ func TestARecordIsAppendedToEachListInEachStyleAndTouchesNothingElse(t *testing.
 func TestARecordIsAppendedToAListInAGuideBlock(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ name, id, field, record, want string }{
-		{"a source to a rule with none", "go.layout.9", "sources", "ref: rfc-9110\nbacks: rule",
-			"+    sources:\n+      - ref: rfc-9110\n+        backs: rule\n"},
+		{"a source to a rule with none", "go.layout.9", "sources", "ref: rfc-9110\nbacks: statement",
+			"+    sources:\n+      - ref: rfc-9110\n+        backs: statement\n"},
 		{"an exemption to a rule with none", "go.layout.9", "exemptions", "paths: [x/**]\nreason: scratch",
 			"+    exemptions:\n+      - paths: [\"x/**\"]\n+        reason: scratch\n"},
 	}
@@ -121,22 +121,22 @@ type refusal struct{ name, body, id, field, before, record, says string }
 func recordRefusals() []refusal {
 	const flow = "rules:\n  - id: a.b.1\n    reasoning: {pros: [x]}\n"
 	return []refusal{
-		{"a key the schema does not name", "", "go.errors.1", "sources", "", "ref: rfc-9110\nbacks: rule\nnote: x", "invalid"},
+		{"a key the schema does not name", "", "go.errors.1", "sources", "", "ref: rfc-9110\nbacks: statement\nnote: x", "invalid"},
 		{"a source with no backs", "", "go.errors.3", "sources", "", "ref: rfc-9110", "invalid"},
 		{"an exemption with no reason", "", "go.errors.3", "exemptions", "", "paths: [x/**]", "invalid"},
-		{"a record already in a block list", "", "go.errors.1", "sources", "", "ref: wrap-errors\nwhere: section 2\nbacks: rule", "already holds"},
-		{"a record already in a flow list", "", "go.errors.2", "sources", "", "ref: wrap-errors\nbacks: rule", "already holds"},
+		{"a record already in a block list", "", "go.errors.1", "sources", "", "ref: wrap-errors\nwhere: section 2\nbacks: statement", "already holds"},
+		{"a record already in a flow list", "", "go.errors.2", "sources", "", "ref: wrap-errors\nbacks: statement", "already holds"},
 		{"a record already in a list at the key's own column", "", "go.errors.2", "exemptions", "", "kinds: [test]\nreason: tests may panic", "already holds"},
 		{"a record that is not a mapping", "", "go.errors.1", "sources", "", "- ref: x", "not a mapping"},
 		{"a record with no key", "", "go.errors.1", "sources", "", "{}", "not a mapping"},
 		{"a record that is not YAML", "", "go.errors.1", "sources", "", "ref: [", "it is not YAML"},
-		{"a record added to a field that is not a list", "", "go.errors.1", "owner", "", "ref: a\nbacks: rule", "owner is not a list"},
-		{"a record with an empty nested mapping", "", "go.errors.1", "sources", "", "ref: {}\nbacks: rule", "empty mapping"},
-		{"a record with an empty value", "", "go.errors.1", "sources", "", "ref: \"\"\nbacks: rule", "not a text"},
+		{"a record added to a field that is not a list", "", "go.errors.1", "owner", "", "ref: a\nbacks: statement", "owner is not a list"},
+		{"a record with an empty nested mapping", "", "go.errors.1", "sources", "", "ref: {}\nbacks: statement", "empty mapping"},
+		{"a record with an empty value", "", "go.errors.1", "sources", "", "ref: \"\"\nbacks: statement", "not a text"},
 		{"a record with an empty list", "", "go.errors.3", "exemptions", "", "paths: []\nreason: none", "holds an empty list"},
 		{"a record with an empty item in a list", "", "go.errors.3", "exemptions", "", "paths: [\"\"]\nreason: none", "holds an item that is not a text"},
 		{"a record with an empty mapping in a list", "", "go.errors.3", "exemptions", "", "paths: [{}]\nreason: none", "empty mapping"},
-		{"a record with a before value", "", "go.errors.1", "sources", "x", "ref: a\nbacks: rule", "not a mapping"},
+		{"a record with a before value", "", "go.errors.1", "sources", "x", "ref: a\nbacks: statement", "not a mapping"},
 		{"a record in a list inside a flow mapping", flow, "a.b.1", "reasoning.pros", "", "ref: a", "written in flow style"},
 	}
 }
@@ -168,7 +168,7 @@ func FuzzRenderRecord(f *testing.F) {
 	for _, c := range recordRefusals() {
 		f.Add(cmp.Or(c.body, recorded), c.id, c.field, c.before, c.record)
 	}
-	f.Add(recorded, "go.errors.1", "sources", "", "ref: rfc-9110\nbacks: rule")
+	f.Add(recorded, "go.errors.1", "sources", "", "ref: rfc-9110\nbacks: statement")
 	f.Fuzz(func(t *testing.T, body, id, field, before, record string) {
 		tx, err := newText("f.yaml", []byte(body))
 		if err != nil {

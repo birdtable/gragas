@@ -10,7 +10,7 @@ rules:
     review_by: "2027-06-01"
     origin: authored
     sources:
-      - {ref: effective-go, where: errors, backs: rule}
+      - {ref: effective-go, where: errors, backs: statement}
     bindings:
       - tool: golangci-lint
         target: config

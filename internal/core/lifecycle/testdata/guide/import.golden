@@ -37,7 +37,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#handler-guide"
-    backs: rule
+    backs: statement
 --- rule:go.style.3
 id: go.style.3
 statement: "Handlers MUST log once per request."
@@ -49,7 +49,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#logging"
-    backs: rule
+    backs: statement
 --- rule:go.style.4
 id: go.style.4
 statement: "Handlers MUST NOT log secrets."
@@ -61,7 +61,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#logging"
-    backs: rule
+    backs: statement
 --- rule:go.style.5
 id: go.style.5
 statement: "Handlers SHOULD log at the edge."
@@ -73,7 +73,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#logging"
-    backs: rule
+    backs: statement
 --- rule:go.style.6
 id: go.style.6
 statement: "An error MUST be wrapped with context."
@@ -85,7 +85,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#errors"
-    backs: rule
+    backs: statement
 --- rule:go.style.7
 id: go.style.7
 statement: "An error MUST be handled once."
@@ -97,7 +97,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#errors"
-    backs: rule
+    backs: statement
 --- rule:go.style.8
 id: go.style.8
 statement: "A retry MUST be bounded."
@@ -109,7 +109,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#retries"
-    backs: rule
+    backs: statement
 --- rule:go.style.9
 id: go.style.9
 statement: "A retry MAY use jitter."
@@ -123,7 +123,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#retries"
-    backs: rule
+    backs: statement
 bindings:
   - tool: golangci-lint
     target: go-code
@@ -143,7 +143,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#timeouts"
-    backs: rule
+    backs: statement
 --- rule:go.style.11
 id: go.style.11
 statement: "A deadline MUST come from the caller and SHOULD be short."
@@ -155,7 +155,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#timeouts"
-    backs: rule
+    backs: statement
 --- rule:go.style.12
 id: go.style.12
 statement: "Exported names MUST NOT stutter."
@@ -169,7 +169,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#naming"
-    backs: rule
+    backs: statement
 bindings:
   - tool: golangci-lint
     target: go-code
@@ -188,4 +188,4 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#naming"
-    backs: rule
+    backs: statement

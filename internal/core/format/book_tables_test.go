@@ -227,6 +227,10 @@ func TestBadTablesAreRefused(t *testing.T) {
 		{"a rule with no standing", edit(func(m map[string]model.StoreRows) { r := m[standingQuery]; r.Rows = r.Rows[:1]; m[standingQuery] = r }), `gives the rule "a.b.2" no standing`},
 		{"a rule with two standings", edit(func(m map[string]model.StoreRows) { push(m, standingQuery, "a.b.1", "draft") }), `"a.b.1" a second standing`},
 		{"an empty standing", edit(func(m map[string]model.StoreRows) { m[standingQuery].Rows[0][1] = nil }), `"a.b.1" a second standing or none`},
+		{"a backs of the old format", edit(func(m map[string]model.StoreRows) { push(m, sourcesQuery, "a.b.1", "house-call", "rule", nil, nil) }), `backing "rule", which is neither [statement check]`},
+		{"a backs of no kind", edit(func(m map[string]model.StoreRows) {
+			push(m, sourcesQuery, "a.b.1", "house-call", "threshold", nil, nil)
+		}), `backing "threshold"`},
 		{"a relation of no kind", edit(func(m map[string]model.StoreRows) { push(m, relationsQuery, "a.b.1", "a.b.2", "likes") }), `by "likes"`},
 		{"a cell that is not text", edit(func(m map[string]model.StoreRows) { m[rulesQuery].Rows[0][1] = int64(7) }), "has int64 in statement"},
 		{"columns in another order", edit(func(m map[string]model.StoreRows) {

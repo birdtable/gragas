@@ -52,7 +52,7 @@ func TestARuleWordRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne(t *testing.T) 
 	j := newJournal(t, map[string]string{
 		"rulebook.yaml":                 "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
 		"structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.2\n    statement: Log an error once.\n    strength: may\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n",
+		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.2\n    statement: Log an error once.\n    strength: may\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: statement\n",
 		"sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n",
 	}, "rule", "promote", "go.errors.2", "--decision-title", "Decide it", "--decision-text", "Because.", "--apply")
 	j.sc.out.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/common.schema.json")

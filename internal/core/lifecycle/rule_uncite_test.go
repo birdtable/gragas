@@ -15,10 +15,10 @@ func twoCites() model.Book {
 	b := book()
 	b.Sources = append(b.Sources, model.Source{Slug: "go-faq", Kind: model.SourceGuide, Title: "Go FAQ", Locator: "https://go.dev/doc/faq"})
 	b.Rules[0].Sources = []model.Citation{
-		{Ref: "effective-go", Backs: model.BacksRule},
+		{Ref: "effective-go", Backs: model.BacksStatement},
 		{Ref: "go-faq", Where: "Why: errors", Says: "it's \"values\"", Backs: model.BacksCheck},
 	}
-	b.Rules[2].Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksRule}}
+	b.Rules[2].Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}
 	return b
 }
 
@@ -73,7 +73,7 @@ func TestAnUnciteOfASourceAnotherRuleCitesDoesNotSayNoRuleCitesIt(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := changeFor(t, p, "rule:go.errors.1", "sources{}"); c.Before != "ref: effective-go\nbacks: rule" {
+	if c := changeFor(t, p, "rule:go.errors.1", "sources{}"); c.Before != "ref: effective-go\nbacks: statement" {
 		t.Errorf("change = %+v", c)
 	}
 	if strings.Contains(lines(p), "no rule cites") {
@@ -140,7 +140,7 @@ func TestAnUnciteTheBookOrTheRuleCannotMeanIsRefused(t *testing.T) {
 		t.Errorf("a source the rule does not cite: changes = %+v, err = %v; want nothing to do", p.Delta.Changes, err)
 	}
 	b := twoCites()
-	b.Rules[0].Sources = append(b.Rules[0].Sources, model.Citation{Ref: "gone", Backs: model.BacksRule})
+	b.Rules[0].Sources = append(b.Rules[0].Sources, model.Citation{Ref: "gone", Backs: model.BacksStatement})
 	r = editReq("go.errors.1")
 	r.Uncite = []string{"gone"}
 	if p, err := lifecycle.PlanRuleEdit(b, r, moment()); err != nil || len(p.Delta.Changes) != 1 {

@@ -162,8 +162,8 @@ func TestAMergeHoldsALineAndItsChangeTogether(t *testing.T) {
 			write(t, dir, "history.jsonl", strings.TrimSuffix(read(t, dir, "history.jsonl"), "\n"))
 		}, []string{"line 1 of history.jsonl is not ended by a newline"}},
 		{"a field neither side changed", func(dir string, _ map[string]string) {
-			edit(t, dir, "language/go/rules/errors.yaml", "strength: must\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:",
-				"strength: must\n    status: active\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:")
+			edit(t, dir, "language/go/rules/errors.yaml", "strength: must\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: statement\n    pairs:",
+				"strength: must\n    status: active\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: statement\n    pairs:")
 		}, []string{"the merge changes status of rule:go.errors.1 to active, and neither side's history records it"}},
 	} {
 		dir, env := sideMerged(t)

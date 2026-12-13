@@ -23,11 +23,11 @@ rules:
     sources:
       - ref: wrap-errors   # the first
         where: section 2
-        backs: rule
+        backs: statement
 
       # the standard
       - ref: rfc-9110
-        backs: rule
+        backs: statement
       - {ref: go-faq, backs: check}
     owner: team-a
 
@@ -36,14 +36,14 @@ rules:
     strength: should
     status: active
     origin: authored
-    sources: [{ref: wrap-errors, backs: rule}, {ref: rfc-9110, backs: rule}]   # flow
+    sources: [{ref: wrap-errors, backs: statement}, {ref: rfc-9110, backs: statement}]   # flow
 
   - id: go.errors.3
     statement: Log an error once.
     strength: may
     status: active
     origin: authored
-    sources: [{ref: go-faq, says: "a, b and [c]", backs: rule},{ref: rfc-9110, where: 'it''s 4, a', backs: rule}]
+    sources: [{ref: go-faq, says: "a, b and [c]", backs: statement},{ref: rfc-9110, where: 'it''s 4, a', backs: statement}]
 
   - id: go.errors.4
     statement: Wrap with the verb w.
@@ -52,7 +52,7 @@ rules:
     origin: authored
     sources:
       - ref: wrap-errors
-        backs: rule
+        backs: statement
     owner: team-b
 `
 
@@ -61,22 +61,22 @@ func dropRecord(id, field, before string) model.Delta { return setRule(id, field
 func TestARecordIsTakenOutOfEachListInEachStyleAndTouchesNothingElse(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ name, id, record, want string }{
-		{"the first of a block list, with its blank line", "go.errors.1", "ref: wrap-errors\nwhere: section 2\nbacks: rule",
-			"-      - ref: wrap-errors   # the first\n-        where: section 2\n-        backs: rule\n-\n"},
-		{"the middle of a block list, with the comment above it", "go.errors.1", "ref: rfc-9110\nbacks: rule",
-			"-      # the standard\n-      - ref: rfc-9110\n-        backs: rule\n"},
+		{"the first of a block list, with its blank line", "go.errors.1", "ref: wrap-errors\nwhere: section 2\nbacks: statement",
+			"-      - ref: wrap-errors   # the first\n-        where: section 2\n-        backs: statement\n-\n"},
+		{"the middle of a block list, with the comment above it", "go.errors.1", "ref: rfc-9110\nbacks: statement",
+			"-      # the standard\n-      - ref: rfc-9110\n-        backs: statement\n"},
 		{"the last of a block list, written in flow style", "go.errors.1", "ref: go-faq\nbacks: check",
 			"-      - {ref: go-faq, backs: check}\n"},
-		{"the first of a flow list", "go.errors.2", "ref: wrap-errors\nbacks: rule",
-			"-    sources: [{ref: wrap-errors, backs: rule}, {ref: rfc-9110, backs: rule}]   # flow\n+    sources: [{ref: rfc-9110, backs: rule}]   # flow\n"},
-		{"the last of a flow list", "go.errors.2", "ref: rfc-9110\nbacks: rule",
-			"-    sources: [{ref: wrap-errors, backs: rule}, {ref: rfc-9110, backs: rule}]   # flow\n+    sources: [{ref: wrap-errors, backs: rule}]   # flow\n"},
-		{"a flow item with commas and brackets in quotes", "go.errors.3", "ref: go-faq\nsays: a, b and [c]\nbacks: rule",
-			"-    sources: [{ref: go-faq, says: \"a, b and [c]\", backs: rule},{ref: rfc-9110, where: 'it''s 4, a', backs: rule}]\n+    sources: [{ref: rfc-9110, where: 'it''s 4, a', backs: rule}]\n"},
-		{"the second flow item, quoted with a doubled quote", "go.errors.3", "ref: rfc-9110\nwhere: it's 4, a\nbacks: rule",
-			"-    sources: [{ref: go-faq, says: \"a, b and [c]\", backs: rule},{ref: rfc-9110, where: 'it''s 4, a', backs: rule}]\n+    sources: [{ref: go-faq, says: \"a, b and [c]\", backs: rule}]\n"},
-		{"the only one, with its key", "go.errors.4", "ref: wrap-errors\nbacks: rule",
-			"-    sources:\n-      - ref: wrap-errors\n-        backs: rule\n"},
+		{"the first of a flow list", "go.errors.2", "ref: wrap-errors\nbacks: statement",
+			"-    sources: [{ref: wrap-errors, backs: statement}, {ref: rfc-9110, backs: statement}]   # flow\n+    sources: [{ref: rfc-9110, backs: statement}]   # flow\n"},
+		{"the last of a flow list", "go.errors.2", "ref: rfc-9110\nbacks: statement",
+			"-    sources: [{ref: wrap-errors, backs: statement}, {ref: rfc-9110, backs: statement}]   # flow\n+    sources: [{ref: wrap-errors, backs: statement}]   # flow\n"},
+		{"a flow item with commas and brackets in quotes", "go.errors.3", "ref: go-faq\nsays: a, b and [c]\nbacks: statement",
+			"-    sources: [{ref: go-faq, says: \"a, b and [c]\", backs: statement},{ref: rfc-9110, where: 'it''s 4, a', backs: statement}]\n+    sources: [{ref: rfc-9110, where: 'it''s 4, a', backs: statement}]\n"},
+		{"the second flow item, quoted with a doubled quote", "go.errors.3", "ref: rfc-9110\nwhere: it's 4, a\nbacks: statement",
+			"-    sources: [{ref: go-faq, says: \"a, b and [c]\", backs: statement},{ref: rfc-9110, where: 'it''s 4, a', backs: statement}]\n+    sources: [{ref: go-faq, says: \"a, b and [c]\", backs: statement}]\n"},
+		{"the only one, with its key", "go.errors.4", "ref: wrap-errors\nbacks: statement",
+			"-    sources:\n-      - ref: wrap-errors\n-        backs: statement\n"},
 	}
 	for _, c := range cases {
 		out := one(t, cited, dropRecord(c.id, "sources", c.record))
@@ -88,11 +88,11 @@ func TestARecordIsTakenOutOfEachListInEachStyleAndTouchesNothingElse(t *testing.
 
 func TestTwoRecordsAreTakenOutOfOneListInOneDelta(t *testing.T) {
 	t.Parallel()
-	d := dropRecord("go.errors.1", "sources", "ref: wrap-errors\nwhere: section 2\nbacks: rule")
+	d := dropRecord("go.errors.1", "sources", "ref: wrap-errors\nwhere: section 2\nbacks: statement")
 	d.Changes = append(d.Changes, dropRecord("go.errors.1", "sources", "ref: go-faq\nbacks: check").Changes...)
-	const was = "      - ref: wrap-errors   # the first\n        where: section 2\n        backs: rule\n\n" +
-		"      # the standard\n      - ref: rfc-9110\n        backs: rule\n      - {ref: go-faq, backs: check}\n"
-	want := strings.Replace(cited, was, "      # the standard\n      - ref: rfc-9110\n        backs: rule\n", 1)
+	const was = "      - ref: wrap-errors   # the first\n        where: section 2\n        backs: statement\n\n" +
+		"      # the standard\n      - ref: rfc-9110\n        backs: statement\n      - {ref: go-faq, backs: check}\n"
+	want := strings.Replace(cited, was, "      # the standard\n      - ref: rfc-9110\n        backs: statement\n", 1)
 	if got := one(t, cited, d); got != want {
 		t.Errorf("diff\n%s", diff(want, got))
 	}
@@ -100,11 +100,11 @@ func TestTwoRecordsAreTakenOutOfOneListInOneDelta(t *testing.T) {
 
 func TestARecordIsTakenOutOfAListInAGuideBlock(t *testing.T) {
 	t.Parallel()
-	added, err := guideRender(t, proseGuide, addRecord("go.layout.9", "sources", "ref: rfc-9110\nbacks: rule"))
+	added, err := guideRender(t, proseGuide, addRecord("go.layout.9", "sources", "ref: rfc-9110\nbacks: statement"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := guideRender(t, string(added), dropRecord("go.layout.9", "sources", "ref: rfc-9110\nbacks: rule"))
+	out, err := guideRender(t, string(added), dropRecord("go.layout.9", "sources", "ref: rfc-9110\nbacks: statement"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,15 +115,15 @@ func TestARecordIsTakenOutOfAListInAGuideBlock(t *testing.T) {
 
 func TestARecordTheListDoesNotHoldIsNotTakenOut(t *testing.T) {
 	t.Parallel()
-	const flowInFlow = "rules:\n  - id: a.b.1\n    reasoning: {sources: [{ref: a, backs: rule}]}\n"
+	const flowInFlow = "rules:\n  - id: a.b.1\n    reasoning: {sources: [{ref: a, backs: statement}]}\n"
 	cases := []struct{ name, body, id, field, record, says string }{
-		{"a record the list does not hold", cited, "go.errors.1", "sources", "ref: go-faq\nbacks: rule", "does not hold"},
-		{"a record with a place the list holds without it", cited, "go.errors.2", "sources", "ref: rfc-9110\nwhere: x\nbacks: rule", "does not hold"},
-		{"a rule with no list", recorded, "go.errors.3", "sources", "ref: wrap-errors\nbacks: rule", "does not hold"},
-		{"a field that is not a list", cited, "go.errors.1", "owner", "ref: a\nbacks: rule", "owner is not a list"},
+		{"a record the list does not hold", cited, "go.errors.1", "sources", "ref: go-faq\nbacks: statement", "does not hold"},
+		{"a record with a place the list holds without it", cited, "go.errors.2", "sources", "ref: rfc-9110\nwhere: x\nbacks: statement", "does not hold"},
+		{"a rule with no list", recorded, "go.errors.3", "sources", "ref: wrap-errors\nbacks: statement", "does not hold"},
+		{"a field that is not a list", cited, "go.errors.1", "owner", "ref: a\nbacks: statement", "owner is not a list"},
 		{"a record that is not a mapping", cited, "go.errors.1", "sources", "- ref: x", "not a mapping"},
-		{"a list inside a flow mapping", flowInFlow, "a.b.1", "reasoning.sources", "ref: a\nbacks: rule", "written in flow style"},
-		{"a rule not in the file", cited, "go.errors.9", "sources", "ref: a\nbacks: rule", "not in the file"},
+		{"a list inside a flow mapping", flowInFlow, "a.b.1", "reasoning.sources", "ref: a\nbacks: statement", "written in flow style"},
+		{"a rule not in the file", cited, "go.errors.9", "sources", "ref: a\nbacks: statement", "not in the file"},
 	}
 	for _, c := range cases {
 		tx, err := newText("f.yaml", []byte(c.body))
@@ -153,16 +153,16 @@ func TestARecordChangeWithABeforeAndAnAfterIsMadeInPlace(t *testing.T) {
 	change := func(before, after string) error {
 		return tx.apply(model.Change{Entity: "rule:go.errors.1", Field: "sources{}", Before: before, After: after})
 	}
-	if err := change("ref: wrap-errors\nbacks: rule", "ref: wrap-errors\nbacks: check"); err != nil {
+	if err := change("ref: wrap-errors\nbacks: statement", "ref: wrap-errors\nbacks: check"); err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Replace(cited, "        backs: rule\n\n      # the standard", "        backs: check\n\n      # the standard", 1)
+	want := strings.Replace(cited, "        backs: statement\n\n      # the standard", "        backs: check\n\n      # the standard", 1)
 	if want == cited || string(tx.bytes()) != want {
 		t.Errorf("the text after the change:\n%s\nwant:\n%s", tx.bytes(), want)
 	}
 	for name, c := range map[string][2]string{
 		"a key the record holds, added": {"ref: wrap-errors\nbacks: check", "ref: wrap-errors\nbacks: check\nwhere: here"},
-		"a record not held":             {"ref: nobody\nbacks: rule", "ref: nobody\nbacks: check"},
+		"a record not held":             {"ref: nobody\nbacks: statement", "ref: nobody\nbacks: check"},
 	} {
 		kept := string(tx.bytes())
 		if err := change(c[0], c[1]); err == nil || string(tx.bytes()) != kept {
@@ -201,9 +201,9 @@ func TestFlowItemsPartsAListOnlyAtItsOwnCommas(t *testing.T) {
 }
 
 func FuzzRemoveRecord(f *testing.F) {
-	f.Add(cited, "go.errors.1", "sources", "ref: rfc-9110\nbacks: rule")
-	f.Add(cited, "go.errors.3", "sources", "ref: go-faq\nsays: a, b and [c]\nbacks: rule")
-	f.Add(cited, "go.errors.4", "sources", "ref: wrap-errors\nbacks: rule")
+	f.Add(cited, "go.errors.1", "sources", "ref: rfc-9110\nbacks: statement")
+	f.Add(cited, "go.errors.3", "sources", "ref: go-faq\nsays: a, b and [c]\nbacks: statement")
+	f.Add(cited, "go.errors.4", "sources", "ref: wrap-errors\nbacks: statement")
 	f.Fuzz(func(t *testing.T, body, id, field, before string) {
 		tx, err := newText("f.yaml", []byte(body))
 		if err != nil || before == "" {
@@ -289,7 +289,7 @@ rules:
     origin: authored
     sources:
       - ref: wrap-errors
-        backs: rule
+        backs: statement
     bindings:
       - tool: lint-a
         target: config
@@ -340,7 +340,7 @@ rules:
     origin: authored
     sources:
       - ref: wrap-errors
-        backs: rule
+        backs: statement
     bindings:
       - tool: lint-a
         target: config

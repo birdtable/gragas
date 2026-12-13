@@ -261,6 +261,9 @@ func readSources(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
 		if err != nil {
 			return err
 		}
+		if !slices.Contains(model.Backings(), model.Backing(r[2])) {
+			return fmt.Errorf("%w: rule_sources has the rule %q backing %q, which is neither %v", ErrBadTables, r[0], r[2], model.Backings())
+		}
 		rule.Sources = append(rule.Sources, model.Citation{Ref: r[1], Backs: model.Backing(r[2]), Where: r[3], Says: r[4]})
 	}
 	return nil

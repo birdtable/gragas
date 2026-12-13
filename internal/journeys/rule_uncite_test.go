@@ -23,11 +23,11 @@ rules:
     review_by: "2027-06-30"
     sources:
       - ref: effective-go
-        backs: rule
+        backs: statement
       # the faq says it too
       - ref: go-faq
         where: "Why: errors"
-        backs: rule
+        backs: statement
 `
 
 const unciteSources = "format: 3\nsources:\n" +
@@ -59,7 +59,7 @@ func TestRuleEditUnciteTakesOneCiteOutAndRefusesTheLastOfAnActiveRule(t *testing
 	if r.code != 0 || !strings.Contains(r.stdout, "done") {
 		t.Fatalf("rule edit --uncite: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	want := strings.Replace(unciteRules, "      # the faq says it too\n      - ref: go-faq\n        where: \"Why: errors\"\n        backs: rule\n", "", 1)
+	want := strings.Replace(unciteRules, "      # the faq says it too\n      - ref: go-faq\n        where: \"Why: errors\"\n        backs: statement\n", "", 1)
 	if got := read(t, dir, "language/go/rules/errors.yaml"); got != want {
 		t.Errorf("the rules file is\n%s\nwant\n%s", got, want)
 	}

@@ -23,7 +23,7 @@ rules:
     review_by: "2027-06-30"
     sources:
       - ref: effective-go
-        backs: rule
+        backs: statement
 `
 
 // exemptRepo is the history rulebook with the kind platform-library declared

@@ -301,8 +301,8 @@ func TestDuringAMergeTheOtherSidesLinesAreTheirs(t *testing.T) {
 	if r := staged(t, dir, env); r.code != 0 {
 		t.Fatalf("the merge of a recorded change: exit %d, want done\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	edit(t, dir, "language/go/rules/errors.yaml", "strength: must\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:",
-		"strength: must\n    status: active\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:")
+	edit(t, dir, "language/go/rules/errors.yaml", "strength: must\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: statement\n    pairs:",
+		"strength: must\n    status: active\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: statement\n    pairs:")
 	gitIn(t, dir, env, "add", "-A")
 	refusedNaming(t, "a hand edit in a merge", staged(t, dir, env), "status", "rule:go.errors.1")
 }

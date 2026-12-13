@@ -237,7 +237,7 @@ func TestTheDryRunsOfRetireRestoreAndReplaceAreGoldensAtThreeWidths(t *testing.T
 
 // TestRuleEditCiteAppendsTheSourceAsARecordOnceAndValidateEndsDone: on the
 // fixture, with a source in the book, --cite --apply puts one record that
-// backs the rule under the rule's sources and one history line; validate ends
+// backs the statement under the rule's sources and one history line; validate ends
 // done after it; the same command again ends "nothing to do"; a source the book
 // lacks is refused naming it.
 // Risk: a citation written as text the schema refuses, or written twice.
@@ -262,7 +262,7 @@ func TestRuleEditCiteAppendsTheSourceAsARecordOnceAndValidateEndsDone(t *testing
 		t.Fatalf("rule edit --cite: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	rules := read(t, dir, "language/go/rules/errors.yaml")
-	if want := "    sources:\n      - ref: " + slug + "\n        backs: rule\n"; !strings.Contains(rules, want) {
+	if want := "    sources:\n      - ref: " + slug + "\n        backs: statement\n"; !strings.Contains(rules, want) {
 		t.Errorf("the rule lacks %q:\n%s", want, rules)
 	}
 	if got := hist(t, dir); got != before+1 {

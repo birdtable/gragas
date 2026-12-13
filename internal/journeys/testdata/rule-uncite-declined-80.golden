@@ -4,7 +4,7 @@ gragas  v1.2.3 (abc1234) go<version>
 
 What changes
   edit go.errors.1. Standing: active before, active after
-  sources of go.errors.1 loses go-faq, which backs the rule
+  sources of go.errors.1 loses go-faq, which backs the statement
   no rule cites go-faq now; it stays in the sources of the book
 
 What is written where
