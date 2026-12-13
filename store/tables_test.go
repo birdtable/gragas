@@ -37,7 +37,7 @@ func TestTheTablesRoundTripToTheSameBytesFilePerTable(t *testing.T) {
 	hostile := "x'); DROP TABLE tags; --"
 	mustExec(ctx, t, s.db, `INSERT INTO tags VALUES ('technology:odd', 'technology', ?)`, hostile)
 	mustExec(ctx, t, s.db, `INSERT INTO saved_queries VALUES ('why', 'what applies', 'SELECT 1')`)
-	mustExec(ctx, t, s.db, `INSERT INTO settings VALUES ('size_guard', '64MB')`)
+	mustExec(ctx, t, s.db, `INSERT INTO settings (size_guard) VALUES ('64MB')`)
 	mustExec(ctx, t, s.db, `INSERT INTO tag_relations VALUES ('kind:cli', 'technology:go', 'implies')`)
 	mustExec(ctx, t, s.db, `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('kind:cli', 'declared', 'cli')`)
 	mustExec(ctx, t, s.db, `INSERT INTO rule_tags VALUES ('r2', 'kind:cli'), ('r1', 'file:go')`)
@@ -153,5 +153,59 @@ func TestAnEmptiedTableLeavesNoFileAndNoRowsComeBack(t *testing.T) {
 	}
 	if n := column(ctx, t, again.db, `SELECT count(*)::VARCHAR FROM scope_tags`); n[0] != "0" {
 		t.Errorf("%s scope tags came back", n[0])
+	}
+}
+
+// A line the writer would write differently, or a key out of order, is refused
+// rather than loaded and silently rewritten.
+// Risk: a hand edit or a merge reorders, re-cases or re-escapes a file at the
+// next write, so a diff is not what was reviewed.
+func TestALineTheWriterWouldRewriteIsRefused(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const a = `{"dimension_id":"a","description":"d","is_required":false}`
+	const b = `{"dimension_id":"b","description":"d","is_required":false}`
+	for name, content := range map[string]string{
+		"rows out of key order": b + "\n" + a + "\n",
+		"a repeated key":        a + "\n" + a + "\n",
+		"another field order":   `{"description":"d","dimension_id":"a","is_required":false}` + "\n",
+		"another case":          `{"DIMENSION_ID":"a","description":"d","is_required":false}` + "\n",
+		"an escape":             `{"dimension_id":"\u0061","description":"d","is_required":false}` + "\n",
+		"a missing field":       `{"dimension_id":"a","description":"d"}` + "\n",
+		"spacing":               `{"dimension_id": "a","description":"d","is_required":false}` + "\n",
+		"a CRLF":                a + "\r\n",
+		"no final newline":      a,
+		"invalid UTF-8":         "{\"dimension_id\":\"a\xff\",\"description\":\"d\",\"is_required\":false}\n",
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "dimensions.jsonl"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := Open(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.LoadTables(ctx, dir); err == nil {
+			t.Errorf("%s was loaded", name)
+		}
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "dimensions.jsonl"), []byte(a+"\n"+b+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := s.LoadTables(ctx, dir); err != nil {
+		t.Errorf("the writer's own form was refused: %v", err)
 	}
 }

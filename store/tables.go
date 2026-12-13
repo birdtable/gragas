@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 
 	"github.com/birdtable/go-files/write"
 )
@@ -59,9 +60,9 @@ type savedQueryRow struct {
 	Query        string `json:"query"`
 }
 
+// settingRow is the one settings row; a later setting is a new field.
 type settingRow struct {
-	SettingID string `json:"setting_id"`
-	Value     string `json:"value"`
+	SizeGuard string `json:"size_guard"`
 }
 
 type scopeRow struct {
@@ -80,9 +81,25 @@ type ruleTagRow struct {
 	TagID  string `json:"tag_id"`
 }
 
+// encodeLine is a row as the writer writes it: compact, no HTML escaping, a
+// newline at the end.
+func encodeLine[T any](r T) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(r); err != nil {
+		return nil, fmt.Errorf("encode: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
 // readTable reads <dir>/<name>.jsonl into rows; a file that is not there is an
-// empty table, and a field the row does not name is refused.
-func readTable[T any](dir, name string) (rows []T, err error) {
+// empty table. A line is refused unless it is byte for byte what the writer
+// writes for the row it decodes to, and so is a key that is not above the one
+// before it: a field in another case or order, an escape, a missing field, a
+// CRLF, a repeated key and bad UTF-8 would each load and then be rewritten, so
+// a hand edit or a merge would be a silent change.
+func readTable[T any](dir, name string, key func(T) []string) (rows []T, err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
@@ -96,24 +113,36 @@ func readTable[T any](dir, name string) (rows []T, err error) {
 		return nil, fmt.Errorf("store: %w", err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 1<<16), 1<<24)
-	for n := 1; sc.Scan(); n++ {
-		dec := json.NewDecoder(bytes.NewReader(sc.Bytes()))
+	rd := bufio.NewReaderSize(f, 1<<16)
+	var last []string
+	for n := 1; ; n++ {
+		line, err := rd.ReadBytes('\n')
+		if errors.Is(err, io.EOF) && len(line) == 0 {
+			return rows, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("store: %s.jsonl line %d: %w (a line ends in a newline)", name, n, err)
+		}
+		dec := json.NewDecoder(bytes.NewReader(line))
 		dec.DisallowUnknownFields()
 		var r T
 		if err := dec.Decode(&r); err != nil {
 			return nil, fmt.Errorf("store: %s.jsonl line %d: %w", name, n, err)
 		}
-		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("store: %s.jsonl line %d: more than one value", name, n)
+		want, err := encodeLine(r)
+		if err != nil {
+			return nil, fmt.Errorf("store: %s.jsonl line %d: %w", name, n, err)
 		}
+		if !bytes.Equal(want, line) {
+			return nil, fmt.Errorf("store: %s.jsonl line %d is not in the form the writer writes: %s", name, n, want)
+		}
+		k := key(r)
+		if last != nil && slices.Compare(k, last) <= 0 {
+			return nil, fmt.Errorf("store: %s.jsonl line %d: its key is not above the line before it", name, n)
+		}
+		last = k
 		rows = append(rows, r)
 	}
-	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("store: %s.jsonl: %w", name, err)
-	}
-	return rows, nil
 }
 
 // writeTable writes rows as <dir>/<name>.jsonl, a compact line each and no
@@ -133,12 +162,12 @@ func writeTable[T any](dir, name string, rows []T) (err error) {
 		return nil
 	}
 	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
 	for _, r := range rows {
-		if err := enc.Encode(r); err != nil {
+		line, err := encodeLine(r)
+		if err != nil {
 			return fmt.Errorf("store: %s: %w", name, err)
 		}
+		buf.Write(line)
 	}
 	if err := write.FileIn(root, name+".jsonl", buf.Bytes()); err != nil {
 		return fmt.Errorf("store: %s: %w", name, err)
@@ -181,15 +210,42 @@ func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
 		rtags  []ruleTagRow
 	)
 	for _, r := range []func() error{
-		func() (e error) { dims, e = readTable[dimensionRow](dir, "dimensions"); return },
-		func() (e error) { tags, e = readTable[tagRow](dir, "tags"); return },
-		func() (e error) { rels, e = readTable[tagRelationRow](dir, "tag_relations"); return },
-		func() (e error) { ms, e = readTable[tagMatcherRow](dir, "tag_matchers"); return },
-		func() (e error) { qs, e = readTable[savedQueryRow](dir, "saved_queries"); return },
-		func() (e error) { sets, e = readTable[settingRow](dir, "settings"); return },
-		func() (e error) { scopes, e = readTable[scopeRow](dir, "scopes"); return },
-		func() (e error) { stags, e = readTable[scopeTagRow](dir, "scope_tags"); return },
-		func() (e error) { rtags, e = readTable[ruleTagRow](dir, "rule_tags"); return },
+		func() (e error) {
+			dims, e = readTable(dir, "dimensions", func(r dimensionRow) []string { return []string{r.DimensionID} })
+			return
+		},
+		func() (e error) {
+			tags, e = readTable(dir, "tags", func(r tagRow) []string { return []string{r.TagID} })
+			return
+		},
+		func() (e error) {
+			rels, e = readTable(dir, "tag_relations", func(r tagRelationRow) []string { return []string{r.TagID, r.RelatedTagID, r.Relation} })
+			return
+		},
+		func() (e error) {
+			ms, e = readTable(dir, "tag_matchers", func(r tagMatcherRow) []string { return []string{r.TagID, r.MatcherKind, r.Pattern, r.Name} })
+			return
+		},
+		func() (e error) {
+			qs, e = readTable(dir, "saved_queries", func(r savedQueryRow) []string { return []string{r.SavedQueryID} })
+			return
+		},
+		func() (e error) {
+			sets, e = readTable(dir, "settings", func(r settingRow) []string { return []string{r.SizeGuard} })
+			return
+		},
+		func() (e error) {
+			scopes, e = readTable(dir, "scopes", func(r scopeRow) []string { return []string{r.ScopeID} })
+			return
+		},
+		func() (e error) {
+			stags, e = readTable(dir, "scope_tags", func(r scopeTagRow) []string { return []string{r.ScopeID, r.TagID} })
+			return
+		},
+		func() (e error) {
+			rtags, e = readTable(dir, "rule_tags", func(r ruleTagRow) []string { return []string{r.RuleID, r.TagID} })
+			return
+		},
 	} {
 		if err := r(); err != nil {
 			return err
@@ -249,7 +305,7 @@ func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
 			return e
 		}},
 		{"setting", len(sets), func(i int) error {
-			e := exec(`INSERT INTO settings VALUES (?, ?)`, sets[i].SettingID, sets[i].Value)
+			e := exec(`INSERT INTO settings (size_guard) VALUES (?)`, sets[i].SizeGuard)
 			return e
 		}},
 		{"scope tag", len(stags), func(i int) error {
@@ -298,7 +354,7 @@ func (s *Store) WriteTables(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	ms, err := queryRows(ctx, db, `SELECT tag_id, matcher_kind, coalesce(pattern, ''), coalesce(name, '') FROM tag_matchers ORDER BY tag_id, matcher_kind, pattern, name`, func(r *sql.Rows) (x tagMatcherRow, e error) {
+	ms, err := queryRows(ctx, db, `SELECT tag_id, matcher_kind, coalesce(pattern, ''), coalesce(name, '') FROM tag_matchers ORDER BY tag_id, matcher_kind, coalesce(pattern, ''), coalesce(name, '')`, func(r *sql.Rows) (x tagMatcherRow, e error) {
 		e = r.Scan(&x.TagID, &x.MatcherKind, &x.Pattern, &x.Name)
 		return
 	})
@@ -312,8 +368,8 @@ func (s *Store) WriteTables(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	sets, err := queryRows(ctx, db, `SELECT setting_id, value FROM settings ORDER BY setting_id`, func(r *sql.Rows) (x settingRow, e error) {
-		e = r.Scan(&x.SettingID, &x.Value)
+	sets, err := queryRows(ctx, db, `SELECT size_guard FROM settings`, func(r *sql.Rows) (x settingRow, e error) {
+		e = r.Scan(&x.SizeGuard)
 		return
 	})
 	if err != nil {
