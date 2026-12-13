@@ -2,10 +2,11 @@ module github.com/birdtable/gragas/store
 
 go 1.27.5
 
+require github.com/duckdb/duckdb-go/v2 v2.20001.0
+
 require (
 	github.com/apache/arrow-go/v18 v18.5.2 // indirect
 	github.com/duckdb/duckdb-go-bindings v0.20001.0 // indirect
-	github.com/duckdb/duckdb-go/v2 v2.20001.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/google/flatbuffers v25.12.19+incompatible // indirect
