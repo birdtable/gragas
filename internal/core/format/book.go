@@ -19,6 +19,7 @@ const (
 	ExclusionsFile = "exclusions.yaml"
 	HistoryFile    = "history.jsonl"
 	BindingsDir    = "bindings"
+	ProposalsDir   = "proposals"
 
 	rulesSchema      = "v3/rules.schema.json"
 	termsSchema      = "v3/terms.schema.json"
@@ -69,6 +70,7 @@ func (r reader) loadRest(st model.Structure) error {
 	if r.out.Book.Decisions, err = readList(r, DecisionsFile, decisionsSchema, "decisions", doubled(r, "decision", DecisionsFile, r.decisionRefs)); err != nil {
 		return err
 	}
+	r.leftovers()
 	if err := r.history(); err != nil {
 		return err
 	}
@@ -192,6 +194,20 @@ func readList[T any](r reader, name, schemaName, key string, conv func(*ordered.
 		out = append(out, conv(m))
 	}
 	return out, nil
+}
+
+// leftovers is a finding for each file or folder of the deleted authoring
+// features that a rulebook still holds: exclusions.yaml, proposals/ and
+// bindings/. They are no longer read, so the release that follows would drop
+// what they hold without a word; the finding refuses it until the person
+// removes them or moves what they want kept.
+func (r reader) leftovers() {
+	for _, name := range []string{ExclusionsFile, ProposalsDir, BindingsDir} {
+		file := join(r.dir, name)
+		if r.exists(file) {
+			r.add(file, 0, "no longer read: its entries would be dropped by the next release; remove it, or move what it holds you want kept")
+		}
+	}
 }
 
 // history reads history.jsonl, one entry a line. A blank line is skipped; a
