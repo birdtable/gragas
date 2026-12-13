@@ -72,7 +72,7 @@ func listedIn(r kit.Registry, sub *cobra.Command, p Place, all bool) bool {
 // is hidden for this run, so the drawn COMMANDS list leaves it out. It
 // acts only where the root's help is printed: --help or no command at all.
 func (s *session) narrowRootHelp(tree *cobra.Command, args []string) {
-	if len(args) != 0 && !(wantsHelp(tree, args) && helpTarget(tree, args) == tree) {
+	if len(args) != 0 && (!wantsHelp(tree, args) || helpTarget(tree, args) != tree) {
 		return
 	}
 	all := slices.Contains(beforeDashes(args), "--all")
