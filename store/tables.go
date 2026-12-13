@@ -222,7 +222,13 @@ func queryRows[T any](ctx context.Context, db *sql.DB, q string, scan func(*sql.
 
 // LoadTables reads the vocabulary and scoping tables under dir. The rules they
 // point at are loaded first.
-func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
+func (s *Store) LoadTables(ctx context.Context, dir string) error {
+	return s.loadTables(ctx, dir, nil)
+}
+
+// loadTables is LoadTables; with rules, the rule lines go in too, in the one
+// transaction: the rule table, then what holds a rule and a scope together.
+func (s *Store) loadTables(ctx context.Context, dir string, rules []ruleLine) (err error) {
 	var (
 		dims   []dimensionRow
 		tags   []tagRow
@@ -291,11 +297,7 @@ func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
 		}
 		return nil
 	}
-	steps := []struct {
-		what string
-		n    int
-		do   func(i int) error
-	}{
+	steps := []loadStep{
 		{"scope", len(scopes), func(i int) error {
 			e := exec(`INSERT INTO scopes VALUES (?, ?)`, scopes[i].ScopeID, scopes[i].Description)
 			return e
@@ -337,11 +339,13 @@ func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
 			e := exec(`INSERT INTO scope_tags VALUES (?, ?, ?)`, stags[i].ScopeID, stags[i].TagID, stags[i].IsExcluded)
 			return e
 		}},
+		{"rule", len(rules), func(i int) error { return insertRule(exec, rules[i]) }},
 		{"rule tag", len(rtags), func(i int) error {
 			e := exec(`INSERT INTO rule_tags VALUES (?, ?)`, rtags[i].RuleID, rtags[i].TagID)
 			return e
 		}},
 	}
+	steps = append(steps, ruleSteps(exec, rules)...)
 	for _, st := range steps {
 		for i := range st.n {
 			if err := st.do(i); err != nil {
