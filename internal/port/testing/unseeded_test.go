@@ -31,7 +31,7 @@ type unseededCase struct {
 	pure bool
 }
 
-// unseededTable is every method of the twenty ports.
+// unseededTable is every method of the twenty-one ports.
 func unseededTable() []unseededCase {
 	root := model.Root("/x")
 	return []unseededCase{
@@ -327,7 +327,7 @@ var (
 	errWrongAnswer = errors.New("not the answer the port always gives")
 )
 
-// methodsOf is every "Port.Method" the twenty ports declare, and each of
+// methodsOf is every "Port.Method" the twenty-one ports declare, and each of
 // History's capability Bases (mergeBases), which every History of the
 // module answers, as History's own.
 func methodsOf() []string {
@@ -344,7 +344,7 @@ func methodsOf() []string {
 }
 
 // TestTheUnseededTableCoversEveryMethod: the table names each method of the
-// twenty ports once and no other, so a new method fails here until it has a
+// twenty-one ports once and no other, so a new method fails here until it has a
 // row. Planted: a table with one row gone.
 func TestTheUnseededTableCoversEveryMethod(t *testing.T) {
 	t.Parallel()

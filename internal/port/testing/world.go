@@ -28,7 +28,7 @@ type Reporter interface {
 	Errorf(format string, args ...any)
 }
 
-// World is one in-memory world that fills all twenty ports of internal/port
+// World is one in-memory world that fills all twenty-one ports of internal/port
 // (arch.ports.17). It serves only what a test seeded, answers every call
 // it was not seeded for with ErrUnseeded after failing the test with the port
 // and method named, and returns no constant: a commit's name comes from its

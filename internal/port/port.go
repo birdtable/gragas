@@ -2,10 +2,11 @@
 // it (arch.ports.1, arch.ports.10): every effect a run asks for, a file read
 // or replaced, a line journalled, a tag read, a tool run, the time, a
 // question asked, is a method of an interface here, and one package under
-// internal/host fills it. There are twenty ports: the sixteen declared in
+// internal/host fills it. There are twenty-one ports: the seventeen declared in
 // this file, which include Owned, FileNames, Trust, Steps and Bundles (Tool
 // went, its finds and runs being Steps'), Plugins, declared in plugin.go,
-// FileJournal, declared in filejournal.go, and Store, declared in store.go. Each is one
+// FileJournal, declared in filejournal.go, Dependencies, declared in
+// dependencies.go, and Store, declared in store.go. Each is one
 // subject, named by a singular noun, narrow, in the core's verbs. A method
 // says nothing about how an adapter does it, and no field or name here is one
 // platform's (arch.ports.5).
