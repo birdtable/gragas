@@ -78,6 +78,8 @@ jobs:
       os-label: '[]'
       macos: never
       fetch-depth: 0
+      # Reads the caches and writes none: go-lib's save gate lets only main's schedule or dispatch write (internal/golden_update_test.go).
+      cache: read
       draft: full
       test-timeout: 20m
       prepare: gate/ci-prepare.sh
