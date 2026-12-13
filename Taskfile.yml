@@ -370,14 +370,14 @@ tasks:
       - task: secrets
       - task: lint-diff
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      # standin and os-code are push members and full's too (push-checks): each is a seconds-long test run of ./internal that a
-      # drain went red on, measured on the Mac at 2 s and 4 s best under load 40 to 55, side by side with the slowest leak member, so
-      # the push's wall stays its 8 s floor. With SKIP_UNCHANGED an untouched area costs nothing. generated-files and the layer test stay in full.
+      # standin and os-code are push members and full's too (push-checks): each is a short test run of ./internal that a drain went
+      # red on, run side by side with the slowest leak member (the measured walls are in gate/budgets.yaml at tier-pre-push).
+      # With SKIP_UNCHANGED an untouched area costs nothing. generated-files and the layer test stay in full.
       - task: standin
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: os-code
         vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test: 1 s and 2 s warm, 12 s cold, on the Mac.
+      # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test (its walls are in gate/budgets.yaml at tier-pre-push).
       - task: gate-lists
 
   # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
