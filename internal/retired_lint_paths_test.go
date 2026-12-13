@@ -9,7 +9,7 @@ import (
 )
 
 // retiredLintPaths are the two lint files the generated preset replaced
-// (presets/golangci-lint/.golangci.yml, which the plugin writes, and
+// (presets/golangci-lint/golangci.yml, which the plugin writes, and
 // lint/project.yml, the project's own part). Each is written in two pieces so
 // this file does not name what it refuses.
 func retiredLintPaths() []string {
@@ -32,7 +32,7 @@ func retiredPathProblems(files fs.FS, tracked, retired []string) []string {
 		}
 		for _, p := range retired {
 			if strings.Contains(string(data), p) {
-				out = append(out, name+" names "+p+", which the generated preset replaced: read presets/golangci-lint/.golangci.yml and lint/project.yml")
+				out = append(out, name+" names "+p+", which the generated preset replaced: read presets/golangci-lint/golangci.yml and lint/project.yml")
 			}
 		}
 	}
@@ -68,7 +68,7 @@ func TestARetiredLintPathIsRedInAGoFileAndInTheTaskfile(t *testing.T) {
 		"a/note_test.go":  {Data: []byte("package a\n\n// reads " + second + " once.\n")},
 		"Taskfile.yml":    {Data: []byte("tasks:\n  x:\n    cmds:\n      - cat " + second + "\n")},
 		"docs/history.md": {Data: []byte("the file " + first + " was retired\n")},
-		"a/clean.go":      {Data: []byte("package a\n\nconst f = \"presets/golangci-lint/.golangci.yml\"\nconst g = \"lint/project.yml\"\n")},
+		"a/clean.go":      {Data: []byte("package a\n\nconst f = \"presets/golangci-lint/golangci.yml\"\nconst g = \"lint/project.yml\"\n")},
 		"a/other.yml":     {Data: []byte(second + "\n")},
 		"a/near.go":       {Data: []byte("package a\n\nconst f = \"presets/golangci/settings.yml\"\nconst g = \"lint/base.yaml\"\n")},
 	}
