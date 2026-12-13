@@ -25,12 +25,10 @@ func TestTheFormOfEachRuleWordAsksEachQuestionBesideTheFlagThatAnswersIt(t *test
 		answers []string
 		flags   []string
 	}{
-		{"new", []string{"rule", "new"}, []string{"go.errors", "Return errors.", "must", "own", "Panics", "Panics hide failures."},
-			[]string{"--concern", "--statement", "--strength", "--source", "--decision-title", "--decision-text"}},
+		{"new", []string{"rule", "new"}, []string{"go.errors", "Return errors.", "must"},
+			[]string{"--concern", "--statement", "--strength"}},
 		{"replace", []string{"rule", "replace", "go.errors.1"}, []string{"Wrap with the call.", "must", "Replace it", "It says more."},
 			[]string{"--statement", "--strength", "--decision-title", "--decision-text"}},
-		{"retire", []string{"rule", "retire", "go.errors.1"}, []string{"Retire it", "It no longer holds."},
-			[]string{"--decision-title", "--decision-text"}},
 		{"restore", []string{"rule", "restore", "go.errors.1"}, []string{"2027-01-31", "Back", "It holds again."},
 			[]string{"--review-by", "--decision-title", "--decision-text"}},
 		{"term retire", []string{"term", "retire", "spare"}, []string{"Retire it", "Nothing uses it."},
@@ -62,12 +60,12 @@ func TestTheFormOfEachRuleWordAsksEachQuestionBesideTheFlagThatAnswersIt(t *test
 // nobody; the flag that gives the answer is named.
 func TestARuleWordOffATerminalWithoutAFlagEndsUsageNamingIt(t *testing.T) {
 	t.Parallel()
-	p, _ := process(t, world(t), "rule", "retire", "go.errors.1")
+	p, _ := process(t, world(t), "rule", "restore", "go.errors.1")
 	p.History = func(string) (port.History, error) { return nil, ErrNoGit }
 	p, sc := attach(t, p)
 	code := Execute(context.Background(), p)
-	if code != exit.Usage || !strings.Contains(sc.output(), "--decision-title") {
-		t.Errorf("exit %d, said %q; want usage naming --decision-title", code, sc.output())
+	if code != exit.Usage || !strings.Contains(sc.output(), "--review-by") {
+		t.Errorf("exit %d, said %q; want usage naming --review-by", code, sc.output())
 	}
 	if len(sc.out.Asked) > 0 {
 		t.Errorf("a question was put to nobody: %q", sc.out.Asked)
@@ -79,7 +77,7 @@ func TestARuleWordOffATerminalWithoutAFlagEndsUsageNamingIt(t *testing.T) {
 // the two ways to name git, and not PATH, where gragas looks up nothing (exit 4).
 func TestARuleWordWhenTheSettingsNameNoGitEndsNotReadyNamingTheKey(t *testing.T) {
 	t.Parallel()
-	p, _ := process(t, world(t), "rule", "retire", "go.errors.1", "--decision", "taken")
+	p, _ := process(t, world(t), "rule", "retire", "go.errors.1")
 	p, sc := attach(t, p)
 	sc.out.Seed(".", map[string]string{"x": "y"})
 	p.World = sc.out.Ports()

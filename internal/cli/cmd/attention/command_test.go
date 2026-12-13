@@ -222,6 +222,9 @@ func (s *session) GuardStaged(context.Context, bool) (model.Guard, *model.Refusa
 	return model.Guard{}, nil, nil
 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
+func (s *session) RuleNew(context.Context, kit.Cmd, model.NewStoredRule) int               { return 0 }
+func (s *session) RuleEdit(context.Context, kit.Cmd, model.EditStoredRule) int             { return 0 }
+func (s *session) RuleRetire(context.Context, kit.Cmd, model.RetireStoredRule) int         { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int { return 0 }
 func (s *session) Undo(context.Context, kit.Cmd) int                                       { return 0 }
 func (s *session) Conflicts(context.Context) (model.ConflictsListing, error) {

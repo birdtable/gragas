@@ -43,37 +43,6 @@ func (d *decision) why() model.Why {
 	return model.Why{New: &model.NewDecision{Slug: d.slug, Title: d.title, Text: d.text}}
 }
 
-func (s *session) ruleRetire(ctx context.Context) *cobra.Command {
-	var successor string
-	var d decision
-	c := &cobra.Command{
-		Use:   "retire <id>",
-		Short: "Retire a rule and keep it in its file",
-		Long: `Retire a rule on a decision. The rule stays in its file with
-the status retired, and the id is never given again. Name the
-rule that takes its place with --successor, if there is one.
-A rule that is retired already is left as it is.
-
-  gragas rule retire <id> --decision-title "..." --decision-text "..."
-  gragas rule retire <id> --decision <slug> --successor <id> --apply`,
-		Args:        cobra.ExactArgs(1),
-		Annotations: map[string]string{writes: "with --apply"},
-	}
-	c.RunE = func(_ *cobra.Command, args []string) error {
-		if code, ok := s.asked(ctx, c, d.questions()); !ok {
-			return exitErr(code)
-		}
-		req := model.RetireRule{ID: args[0], Successor: model.RuleID(successor), Why: d.why()}
-		return exitErr(s.ruleChange(ctx, c, args, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
-			return coreapi.RuleRetire(ctx, w, ask, req)
-		}))
-	}
-	c.Flags().StringVar(&successor, "successor", "", "The rule that takes its place")
-	d.flags(c)
-	c.Flags().BoolVar(&s.applied, "apply", false, "Write the files")
-	return c
-}
-
 func (s *session) ruleRestore(ctx context.Context) *cobra.Command {
 	var reviewBy string
 	var d decision

@@ -1,0 +1,139 @@
+package coreapi_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttesting "github.com/birdtable/gragas/internal/port/testing"
+)
+
+func ruleStoreAt() time.Time { return time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC) }
+
+const ruleLineA = `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.1","statement":"Wrap errors.","status":"active","strength":"must"}` + "\n"
+const ruleLineB = `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.2","statement":"Name returns.","status":"active","strength":"should"}` + "\n"
+
+func ruleStoreWorld(t *testing.T, rules string) (*porttesting.World, port.Ports, model.Root) {
+	t.Helper()
+	w := porttesting.NewWorld(t)
+	w.SeedStore(porttesting.StoreSeed{})
+	files := map[string]string{"history.jsonl": ""}
+	if rules != "" {
+		files["rules.jsonl"] = rules
+	}
+	return w, w.Ports(), w.Seed("/book", files)
+}
+
+func ruleApplied(t *testing.T, p port.Ports, root model.Root, plan *model.RuleStorePlan, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := coreapi.ApplyRuleStore(context.Background(), p, root, plan); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestRuleNewAddsOneRuleLineAndOneHistoryEntry: a new rule is the next of its
+// concern, proposed and authored, and the plan writes one line to rules.jsonl
+// and one entry to history.jsonl; the store was loaded with both.
+// Risk: the plan rewrites the rules file, takes a number already in use, or
+// writes no entry, so the diff is more than one rule line and one entry.
+func TestRuleNewAddsOneRuleLineAndOneHistoryEntry(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA+ruleLineB)
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me@example.org", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	ruleApplied(t, p, root, plan, err)
+	rules, _ := w.File(root, "rules.jsonl")
+	want := ruleLineA + ruleLineB + `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.3","statement":"Wrap errors.","status":"proposed","strength":"must"}` + "\n"
+	if rules != want {
+		t.Errorf("rules.jsonl is\n%s\nwant\n%s", rules, want)
+	}
+	hist, _ := w.File(root, "history.jsonl")
+	if n := strings.Count(hist, "\n"); n != 1 {
+		t.Fatalf("history.jsonl has %d lines, want 1:\n%s", n, hist)
+	}
+	e := lifecycle.ReadFile([]byte(hist)).Entries
+	if len(e) != 1 || e[0].Kind != "new" || e[0].Entity != "rule:go.style.3" || e[0].Before != nil || e[0].After.Status != model.Proposed {
+		t.Errorf("the entry is %+v", e)
+	}
+	loads := w.StoreLoaded()
+	if len(loads) == 0 || !strings.Contains(string(loads[len(loads)-1].Files[0].Data)+string(loads[len(loads)-1].Files[len(loads[len(loads)-1].Files)-1].Data), "go.style.3") {
+		t.Errorf("the plan did not load the rulebook with the new rule: %d loads", len(loads))
+	}
+}
+
+// TestRuleEditAndRetireEachAppendTheirEntryAndTouchOneLine: edit and retire
+// rewrite the one line of their rule and leave every other line as it was, and
+// each appends an entry that names the entry before it.
+// Risk: a rewrite changes a neighbouring line, or an entry does not chain, so
+// the history guard refuses the book.
+func TestRuleEditAndRetireEachAppendTheirEntryAndTouchOneLine(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA+ruleLineB)
+	ctx := context.Background()
+	st := "Wrap every error."
+	plan, err := coreapi.PlanRuleEdit(ctx, p, root, "me", ruleStoreAt(), model.EditStoredRule{ID: "go.style.1", Statement: &st})
+	ruleApplied(t, p, root, plan, err)
+	plan, err = coreapi.PlanRuleRetire(ctx, p, root, "me", ruleStoreAt(), model.RetireStoredRule{ID: "go.style.2", ReplacedBy: "go.style.1"})
+	ruleApplied(t, p, root, plan, err)
+	rules, _ := w.File(root, "rules.jsonl")
+	lines := strings.SplitAfter(rules, "\n")
+	if len(lines) != 3 || !strings.Contains(lines[0], `"statement":"Wrap every error."`) || !strings.Contains(lines[1], `"status":"retired"`) || !strings.Contains(lines[1], `"replaced_by_rule_id":"go.style.1"`) {
+		t.Fatalf("rules.jsonl is\n%s", rules)
+	}
+	hist, _ := w.File(root, "history.jsonl")
+	chain := lifecycle.ReadFile([]byte(hist))
+	if len(chain.Entries) != 2 || len(chain.Findings) != 0 || chain.Entries[1].Previous != chain.Entries[0].Digest {
+		t.Fatalf("the chain is %+v", chain)
+	}
+	r := chain.Entries[1]
+	if r.Kind != "retire" || r.Before == nil || r.Before.Status != model.Active || r.After.Status != model.Retired {
+		t.Errorf("the retire entry is %+v", r)
+	}
+}
+
+// TestARulePlanIsAppliedOnlyToTheFilesItRead: a file that changed after the
+// plan was made refuses the apply and nothing is written.
+// Risk: the apply writes over a person's edit made since the plan.
+func TestARulePlanIsAppliedOnlyToTheFilesItRead(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA)
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "S.", Strength: model.May})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rules.jsonl": ruleLineA + ruleLineB})
+	var refused *model.RuleRefused
+	if err := coreapi.ApplyRuleStore(context.Background(), p, root, plan); !errors.As(err, &refused) {
+		t.Fatalf("apply answered %v, want a refusal", err)
+	}
+	if got, _ := w.File(root, "rules.jsonl"); got != ruleLineA+ruleLineB {
+		t.Errorf("rules.jsonl was written: %s", got)
+	}
+}
+
+// TestRuleRequestsTheStateDoesNotAllowAreRefused: a part that is not a slug,
+// a rule that is not there and a rule retired already are each a refusal that
+// writes nothing.
+// Risk: a request that cannot be planned plans anyway, or fails with no hint.
+func TestRuleRequestsTheStateDoesNotAllowAreRefused(t *testing.T) {
+	t.Parallel()
+	_, p, root := ruleStoreWorld(t, strings.Replace(ruleLineA, `"active"`, `"retired"`, 1))
+	ctx := context.Background()
+	_, e1 := coreapi.PlanRuleNew(ctx, p, root, "me", ruleStoreAt(), model.NewStoredRule{Part: "Go!", Concern: "style", Statement: "S.", Strength: model.May})
+	_, e2 := coreapi.PlanRuleRetire(ctx, p, root, "me", ruleStoreAt(), model.RetireStoredRule{ID: "go.style.9"})
+	_, e3 := coreapi.PlanRuleRetire(ctx, p, root, "me", ruleStoreAt(), model.RetireStoredRule{ID: "go.style.1"})
+	for i, err := range []error{e1, e2, e3} {
+		var r *model.RuleRefused
+		if !errors.As(err, &r) || r.Hint == "" {
+			t.Errorf("request %d answered %v, want a refusal with a hint", i+1, err)
+		}
+	}
+}

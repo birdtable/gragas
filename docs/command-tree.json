@@ -2420,88 +2420,16 @@
           "usage": "Write the files"
         },
         {
-          "name": "cite",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A source slug that backs it; repeatable"
-        },
-        {
-          "name": "conflicts",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "Add a rule it conflicts with; repeatable"
-        },
-        {
-          "name": "covers",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "Add a rule it covers; repeatable"
-        },
-        {
-          "name": "depends",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "Add a rule it depends on; repeatable"
-        },
-        {
-          "name": "exempt-kind",
+          "name": "statement",
           "type": "string",
           "default": "",
-          "usage": "A kind of the structure it stops applying to; with --exempt-reason"
+          "usage": "The rule in one sentence"
         },
         {
-          "name": "exempt-reason",
+          "name": "strength",
           "type": "string",
           "default": "",
-          "usage": "Why the kind is exempt; with --exempt-kind"
-        },
-        {
-          "name": "relates",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "Add a rule it relates to; repeatable"
-        },
-        {
-          "name": "review-by",
-          "type": "string",
-          "default": "",
-          "usage": "The date it is next confirmed, YYYY-MM-DD"
-        },
-        {
-          "name": "rule-owner",
-          "type": "string",
-          "default": "",
-          "usage": "Who owns the rule"
-        },
-        {
-          "name": "scope-kind",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A kind the rule applies to; repeatable"
-        },
-        {
-          "name": "scope-part",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A part the rule applies to; repeatable"
-        },
-        {
-          "name": "scope-path",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A glob the rule applies to; repeatable"
-        },
-        {
-          "name": "uncite",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A source slug it stops citing; repeatable"
-        },
-        {
-          "name": "zero-by",
-          "type": "string",
-          "default": "",
-          "usage": "The date its findings must reach zero, YYYY-MM-DD"
+          "usage": "How firmly it binds: must, should or may"
         }
       ],
       "exits": [
@@ -2675,76 +2603,10 @@
           "usage": "Write the files"
         },
         {
-          "name": "cite",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A source slug that backs it; repeatable"
-        },
-        {
           "name": "concern",
           "type": "string",
           "default": "",
           "usage": "The concern, as part.concern"
-        },
-        {
-          "name": "decision-text",
-          "type": "string",
-          "default": "",
-          "usage": "What was decided and why"
-        },
-        {
-          "name": "decision-title",
-          "type": "string",
-          "default": "",
-          "usage": "The title of the decision"
-        },
-        {
-          "name": "definition",
-          "type": "string",
-          "default": "",
-          "usage": "What the rule means"
-        },
-        {
-          "name": "own",
-          "type": "bool",
-          "default": "false",
-          "usage": "The owner's own decision is the source"
-        },
-        {
-          "name": "review-by",
-          "type": "string",
-          "default": "",
-          "usage": "The date it is next confirmed, YYYY-MM-DD"
-        },
-        {
-          "name": "rule-owner",
-          "type": "string",
-          "default": "",
-          "usage": "Who owns the rule"
-        },
-        {
-          "name": "scope-kind",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A kind the rule applies to; repeatable"
-        },
-        {
-          "name": "scope-part",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A part the rule applies to; repeatable"
-        },
-        {
-          "name": "scope-path",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A glob the rule applies to; repeatable"
-        },
-        {
-          "name": "source",
-          "type": "string",
-          "default": "",
-          "usage": "A source slug that backs it, or own"
         },
         {
           "name": "statement",
@@ -3161,31 +3023,7 @@
           "usage": "Write the files"
         },
         {
-          "name": "decision",
-          "type": "string",
-          "default": "",
-          "usage": "The slug of a decision the book holds"
-        },
-        {
-          "name": "decision-slug",
-          "type": "string",
-          "default": "",
-          "usage": "The slug of the new decision"
-        },
-        {
-          "name": "decision-text",
-          "type": "string",
-          "default": "",
-          "usage": "What was decided and why"
-        },
-        {
-          "name": "decision-title",
-          "type": "string",
-          "default": "",
-          "usage": "The title of the decision"
-        },
-        {
-          "name": "successor",
+          "name": "replaced-by",
           "type": "string",
           "default": "",
           "usage": "The rule that takes its place"

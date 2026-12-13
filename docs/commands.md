@@ -12,7 +12,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
 | validate | R | listing | nothing | done, findings | validate |
-| rule (new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include) | R | plan | the concern's rules file, history.jsonl | done, declined, refused | plan |
+| rule (new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include) | R | plan | rules.jsonl, history.jsonl | done, declined, refused | plan |
 | term (new, edit, retire) | R | plan | terms.yaml, history.jsonl | done, declined, refused | plan |
 | source (new, edit, remove) | R | plan | sources.yaml, history.jsonl | done, declined, refused | plan |
 | decision (new, supersede) | R | plan | decisions.yaml, the rules files of the rules that move (supersede), history.jsonl | done, declined, refused | plan |
