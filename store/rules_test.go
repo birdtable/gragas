@@ -205,7 +205,7 @@ func TestARuleIsWrittenToTheFileItsTagsNameAndAnAmbiguousOneIsRefused(t *testing
 			t.Errorf("%s: write gave %v, want a refusal naming go.b.1", name, err)
 		}
 	}
-	for _, bad := range []string{"..", "g/o", "g\\o", "."} {
+	for _, bad := range []string{"..", "g/o", "g" + string(rune(0x5c)) + "o", "."} {
 		s := loadRulebook(ctx, t, rules)
 		mustExec(ctx, t, s.db, `DELETE FROM tag_relations`)
 		mustExec(ctx, t, s.db, `INSERT INTO tags VALUES (?, 'part', 'd')`, bad)
