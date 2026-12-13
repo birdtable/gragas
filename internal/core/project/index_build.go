@@ -5,6 +5,7 @@ package project
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/digest"
@@ -47,7 +48,7 @@ func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolve
 		DocsURL: book.Identity.DocsURL, ExplorerURL: book.Identity.ExplorerURL}
 	for _, r := range book.Rules {
 		row := IndexRow{ID: string(r.ID), Statement: r.Statement, Standing: string(r.Status),
-			Aliases: []string{}, Entries: []string{}, Scope: []string{}}
+			Aliases: []string{}, Entries: []string{}, Scope: []string{}, ScopeParts: []string{}, ScopeKinds: []string{}, Exemptions: []IndexExemption{}}
 		for _, a := range r.Aliases {
 			row.Aliases = append(row.Aliases, string(a))
 		}
@@ -56,6 +57,11 @@ func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolve
 		}
 		if r.Scope != nil {
 			row.Scope = append(row.Scope, r.Scope.Paths...)
+			row.ScopeParts = append(row.ScopeParts, r.Scope.Parts...)
+			row.ScopeKinds = append(row.ScopeKinds, r.Scope.Kinds...)
+		}
+		for _, e := range r.Exemptions {
+			row.Exemptions = append(row.Exemptions, IndexExemption{Paths: slices.Clone(e.Paths), Kinds: slices.Clone(e.Kinds)})
 		}
 		idx.Rows = append(idx.Rows, row)
 	}

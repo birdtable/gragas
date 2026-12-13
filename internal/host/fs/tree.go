@@ -374,8 +374,8 @@ func (t *Tree) ReadWithin(root model.Root, path string, max int64, names port.Na
 	if max < 0 || max == math.MaxInt64 {
 		return nil, fmt.Errorf("read %s: the bound %d is outside [0, %d)", path, max, int64(math.MaxInt64))
 	}
-	if !names.Known() {
-		return nil, fmt.Errorf("read %s: %s is no rule of names", path, names)
+	if names != port.SoleName && names != port.AnyName {
+		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", path, names)
 	}
 	return t.read(root, path, names == port.SoleName, max)
 }

@@ -34,6 +34,11 @@ func (NoRemote) TipFile(context.Context, string, string) (model.TipFile, error) 
 	return model.TipFile{}, noGit("read a source's tip")
 }
 
+// TagInfo answers port.ErrUnavailable.
+func (NoRemote) TagInfo(context.Context, string, string) (model.TagInfo, error) {
+	return model.TagInfo{}, noGit("read a release's tag")
+}
+
 // Sum answers port.ErrUnavailable.
 func (NoRemote) Sum(context.Context, model.Root) (string, error) {
 	return "", noGit("sum a release")

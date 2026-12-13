@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "lock.schema.json",
-  "title": "A project's lock: .gragas/lock.yaml, what a yes decided and what the release fixed (lock format 1)",
+  "title": "A project's lock: .gragas/lock.yaml, what a yes decided and what the release fixed (lock format 2)",
   "description": "The lock pins no engine: the engine's minimum is the release's tested set's, and an engine key is refused. The yes entries are written under accepted. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
@@ -13,7 +13,7 @@
   "properties": {
     "format": {
       "type": "integer",
-      "const": 1,
+      "const": 2,
       "description": "the file's own version; the first is 1, and a newer one ends not ready"
     },
     "release": {
@@ -22,7 +22,6 @@
       "required": [
         "rulebook",
         "version",
-        "format",
         "contract"
       ],
       "properties": {
@@ -41,6 +40,34 @@
         "contract": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+          "description": "the commit the release's tag named when it was fetched: 40 or 64 lowercase hex digits"
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "each file of the release, with its digest",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "digest"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "sha256: and 64 lowercase hex digits"
+          }
         }
       }
     },

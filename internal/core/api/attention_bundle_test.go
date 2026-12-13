@@ -22,7 +22,7 @@ import (
 const (
 	fixtureBase   = "../../host/assets/fixture/base"
 	fixtureBundle = "../../host/assets/contract/fixture/bundle.json"
-	bundleSchemas = "../../host/assets/contract/schema/v1"
+	bundleSchemas = "../../host/assets/contract/schema/v2"
 	// The engine's missing decision listing for the base fixture rulebook, which
 	// the explorer's attention view test compares its own group with.
 	explorerListing = "../../../explorer/contract/go-missing-decision.json"
@@ -72,9 +72,9 @@ func fixtureBundleDoc(t *testing.T) mc.BundleDocument {
 	w := porttest.NewWorld(t)
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v1", name)] = body
+		assets[path.Join(contract.SchemaDir, "v2", name)] = body
 	}
-	w.SeedSchemas("v1/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json")
 	w.SeedAssets(assets)
 	data, err := os.ReadFile(filepath.FromSlash(fixtureBundle))
 	if err != nil {

@@ -116,10 +116,11 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json", "v1/document-grid.schema.json", "v1/document-bundle.schema.json")
+		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json",
+		"v2/document-changelog.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v1", name)] = body
+		assets[path.Join(contract.SchemaDir, "v2", name)] = body
 	}
 	assets["release/actions.json"] = actionsTable(t)
 	w.SeedAssets(assets)
@@ -182,13 +183,10 @@ func TestABundleIsTheSameFromTwoFolders(t *testing.T) {
 	}
 }
 
-// TestTheDigestListAndTheBundleAgreeOnCheckerCode: the base fixture's checker
-// code, assembled from two folders, is one record, under its publisher, at
-// the digest of its folder's files; and the base fixture's files, as a
-// release's, are a digest list Fetch reads back, which lists each of that
-// artifact's files at the digest of its bytes and names no folder of the
-// machine.
-func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
+// TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder: the base fixture's
+// checker code, assembled from two folders, is one record, under its
+// publisher, at the digest of its folder's files.
+func TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder(t *testing.T) {
 	t.Parallel()
 	one, _ := fixtureAssembled(t, "one/repo", true)
 	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
@@ -196,9 +194,8 @@ func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
 		t.Errorf("the checker code from one/repo is %+v, from two/deeper/repo %+v; want the same", one.Code, two.Code)
 	}
 	const folder = "checkers/wrapcheck-plugin/"
-	var files, code []model.File
+	var code []model.File
 	for p, s := range filesBelow(t, fixtureBase) {
-		files = append(files, model.File{Path: p, Data: []byte(s)})
 		if rest, ok := strings.CutPrefix(p, folder); ok {
 			code = append(code, model.File{Path: rest, Data: []byte(s)})
 		}
@@ -209,37 +206,6 @@ func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
 	}
 	if len(one.Code) != 1 || one.Code[0].Name != "wrapcheck-plugin" || one.Code[0].Publisher != "alex" || one.Code[0].Digest != d || !release.IsDigest(d) {
 		t.Errorf("control: the fixture's checker code is %+v; want wrapcheck-plugin by alex at %s, the digest of its %d files", one.Code, d, len(code))
-	}
-	l, err := release.DigestList(model.FormatVersion, one.Contract, files)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data := release.MarshalList(l)
-	if back, err := release.ParseList(data); err != nil || !reflect.DeepEqual(back, l) {
-		t.Fatalf("ParseList of the fixture's digest list is %+v, %v; want it as written", back, err)
-	}
-	listed := 0
-	for _, e := range l.Files {
-		if !strings.HasPrefix(e.Path, folder) {
-			continue
-		}
-		i := slices.IndexFunc(code, func(f model.File) bool { return folder+f.Path == e.Path })
-		if i < 0 {
-			t.Errorf("the digest list holds %s, which the artifact's folder does not", e.Path)
-			continue
-		}
-		if e.Digest != digest.Hex(code[i].Data) {
-			t.Errorf("the digest list holds %s at %s; want the sha256 of its bytes", e.Path, e.Digest)
-		}
-		listed++
-	}
-	if listed != len(code) || listed == 0 {
-		t.Errorf("the digest list holds %d of the artifact's %d files", listed, len(code))
-	}
-	for _, dir := range []string{"one/repo", "two/deeper/repo", "fixture/base", "assets"} {
-		if bytes.Contains(data, []byte(dir)) {
-			t.Errorf("the digest list names the folder %q", dir)
-		}
 	}
 }
 
@@ -315,29 +281,47 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 	}
 }
 
-// TestARuleOnTrialListsTheReleasesThatShippedItSo: go.errors.3 went on trial
-// at entry 11 of the base fixture's history. Of the release tags, v1.0.0's
-// history ends at entry 9, so it did not ship the rule on trial, and v1.1.0's
-// holds entry 11, so it did; this release, 1.2.0, ships it so too, once
-// though a tag of its version is there; a tag not of the release form is
-// not read. base.errors.2 is not on trial and lists none. Control: with no
-// tag, only this release.
+// shippedAssembled is the base fixture's bundle with shipped as the versions
+// the previous release's bundle lists for each rule shipped on trial.
+func shippedAssembled(t *testing.T, shipped map[model.RuleID][]string) model.Bundle {
+	t.Helper()
+	golden := fixtureBundleDoc(t)
+	p, root := fixtureWorldIn(t, "repo", nil, porttest.Repo{})
+	b, err := coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
+		Root:      root,
+		Engine:    string(golden.Versions.Engine),
+		Release:   model.BundleRelease{Version: string(golden.Release.Version), Date: string(golden.Release.Date), Note: string(golden.Release.ReleaseNote)},
+		Released:  true,
+		Contracts: p.Schema,
+		Derive:    true,
+		Toward:    fixtureToward(golden),
+		Shipped:   shipped,
+	})
+	if err != nil {
+		t.Fatalf("AssembleBundle of the base fixture: %v", err)
+	}
+	return b
+}
+
+// TestARuleOnTrialListsTheReleasesThatShippedItSo: go.errors.3 is on trial
+// in the base fixture's history, and the previous release's bundle lists it
+// shipped on trial in 1.1.0; this release, 1.2.0, lists 1.1.0 then itself,
+// and itself once though the previous list names it. base.errors.2, whose
+// history holds no entry that left it on trial, lists none. No git is read:
+// the earlier releases are the previous bundle's. Control: with no previous
+// list, only this release.
 func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
 	t.Parallel()
-	lines := strings.SplitAfter(filesBelow(t, fixtureBase)["history.jsonl"], "\n")
-	upTo := func(n int) map[string]string { return map[string]string{"history.jsonl": strings.Join(lines[:n], "")} }
-	repo := porttest.Repo{Tags: map[string]porttest.Rev{
-		"v1.0.0":  {Commit: "c100", Files: upTo(9)},
-		"v1.1.0":  {Commit: "c110", Files: upTo(11)},
-		"v1.2.0":  {Commit: "c120", Files: upTo(11)},
-		"nightly": {Commit: "c999", Files: upTo(11)},
-	}}
-	b, _ := fixtureAssembledIn(t, "repo", true, nil, repo)
+	b := shippedAssembled(t, map[model.RuleID][]string{"go.errors.3": {"1.1.0"}})
 	if got, want := b.TrialShipped["go.errors.3"], []string{"1.1.0", "1.2.0"}; !slices.Equal(got, want) {
 		t.Errorf("go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 	if got, ok := b.TrialShipped["base.errors.2"]; ok {
 		t.Errorf("base.errors.2, not on trial, lists %q", got)
+	}
+	once := shippedAssembled(t, map[model.RuleID][]string{"go.errors.3": {"1.1.0", "1.2.0"}})
+	if got, want := once.TrialShipped["go.errors.3"], []string{"1.1.0", "1.2.0"}; !slices.Equal(got, want) {
+		t.Errorf("with this release listed already, go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 	doc, err := contract.BundleDoc(b)
 	if err != nil {
@@ -354,7 +338,7 @@ func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
 	}
 	alone, _ := fixtureAssembled(t, "repo", true)
 	if got, want := alone.TrialShipped["go.errors.3"], []string{"1.2.0"}; !slices.Equal(got, want) {
-		t.Errorf("control: with no tag go.errors.3 shipped on trial in %q; want %q", got, want)
+		t.Errorf("control: with no previous list go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 }
 
@@ -420,7 +404,7 @@ func TestAReleaseListsEachPresetAPluginWrites(t *testing.T) {
 
 // bundleFields are the fields of docs/spec.md 16.9 by the contract's names:
 // versions is the contract's versions and release, and the content hash is
-// no field (it is computed over digests.txt).
+// no field (it is the fingerprint of the release's tree).
 func bundleFields() []string {
 	return []string{
 		"versions", "release", "identity", "structure", "terms", "rules", "released", "bindings",

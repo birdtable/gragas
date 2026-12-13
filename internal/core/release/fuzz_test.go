@@ -1,10 +1,8 @@
 package release_test
 
 import (
-	"bytes"
 	"errors"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/release"
@@ -19,43 +17,6 @@ func readable(err error) bool {
 	}
 	_, ok := errors.AsType[*release.NotReady](err)
 	return ok
-}
-
-// FuzzParseList holds ParseList to its format on any bytes: it refuses or
-// is not ready, or what it read MarshalList writes back byte for byte, so
-// no line was dropped, reordered or read loosely, and every path it read
-// stays in the tag.
-func FuzzParseList(f *testing.F) {
-	for _, s := range []string{
-		head,
-		head + sumA + "  a/b.yaml\n" + sumB + "  rulebook.yaml\n",
-		head + sumA + "  ../outside\n",
-		head + sumA + "  b\n" + sumA + "  a\n",
-		"gragas-digests 2\n",
-		"",
-	} {
-		f.Add([]byte(s))
-	}
-	f.Fuzz(func(t *testing.T, data []byte) {
-		l, err := release.ParseList(data)
-		if err != nil {
-			if !readable(err) {
-				t.Fatalf("ParseList(%q) = %v; want refused or not ready", data, err)
-			}
-			return
-		}
-		if back := release.MarshalList(l); !bytes.Equal(back, data) {
-			t.Fatalf("MarshalList(ParseList(%q)) = %q; want the bytes read", data, back)
-		}
-		for i, e := range l.Files {
-			if strings.HasPrefix(e.Path, "/") || e.Path == ".." || strings.HasPrefix(e.Path, "../") || strings.Contains(e.Path, "/../") || strings.ContainsAny(e.Path, "\\:\r\n") {
-				t.Fatalf("ParseList read the path %q, which leaves the tag", e.Path)
-			}
-			if i > 0 && l.Files[i-1].Path >= e.Path {
-				t.Fatalf("ParseList read %q after %q, out of strict order", e.Path, l.Files[i-1].Path)
-			}
-		}
-	})
 }
 
 var (

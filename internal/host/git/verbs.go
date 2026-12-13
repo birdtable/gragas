@@ -97,6 +97,22 @@ func verbCacheResolve() verb {
 		Max:  maxStdout, Objects: true, NoAccount: true, Bare: true}, kinds: []gitrun.Kind{commit}}
 }
 
+// verbCacheTagType prints the type of the object a tag of the cache names,
+// "tag" for an annotated tag and "commit" for a lightweight one.
+func verbCacheTagType() verb { return verbCacheTagCat("tag-type", maxStdout, "-t") }
+
+// verbCacheTagObject prints an annotated tag's object of the cache as stored.
+func verbCacheTagObject() verb { return verbCacheTagCat("tag-object", maxListing, "tag") }
+
+// verbCacheTagCat is a cat-file of a tag's ref in the cache, with the one
+// argument given before the ref.
+func verbCacheTagCat(name string, max int, arg string) verb {
+	ref := gitrun.NewKind("tag's ref", func(s string) error { _, err := parseRev(s); return err }, nil)
+	return verb{v: gitrun.Verb{Name: name,
+		Args: append(words("cat-file", arg, "--end-of-options"), gitrun.Slot(ref)),
+		Max:  max, Objects: true, NoAccount: true, Bare: true}, kinds: []gitrun.Kind{ref}}
+}
+
 // verbCacheTree lists a commit's tree in the cache, every file with its
 // size.
 func verbCacheTree() verb {
@@ -124,7 +140,7 @@ func verbCacheBlob() verb {
 func fetchVerb(name, transport string, pairs []gitrun.Arg, own []string, source gitrun.Kind, kinds []gitrun.Kind) verb {
 	spec := slotTagSpec()
 	args := slices.Concat(pairs, words("-c", "transfer.fsckObjects=true",
-		"fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-gc", "-q"),
+		"fetch", "--no-tags", "--no-write-fetch-head", "--no-auto-gc", "-q"),
 		words(own...), words("--end-of-options"), []gitrun.Arg{gitrun.Slot(source), gitrun.Slot(spec)})
 	return verb{v: gitrun.Verb{Name: name, Args: args, Max: maxStdout, Objects: true, Long: true, Writes: true,
 		NoAccount: true, Bare: true, Transports: []string{transport}},

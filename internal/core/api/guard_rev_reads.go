@@ -47,8 +47,8 @@ func (t *revTree) ReadWithin(root model.Root, p string, max int64, names port.Na
 	if root != t.root {
 		return t.Tree.ReadWithin(root, p, max, names)
 	}
-	if !names.Known() {
-		return nil, fmt.Errorf("read %s: %s is no rule of names", p, names)
+	if names != port.SoleName && names != port.AnyName {
+		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", p, names)
 	}
 	return t.within(root, p, max)
 }

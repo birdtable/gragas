@@ -70,17 +70,17 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		}, placing, "/place", "holds 17 names"},
 		{"a name that climbs", func(m *plugin.Manifest) { m.Place[1] = ".." }, placing, "/place/1", "is not one name"},
 		{"a name with a separator", func(m *plugin.Manifest) { m.Place[1] = "a/b" }, placing, "/place/1", "is not one name"},
-		{"a name with a backslash", func(m *plugin.Manifest) { m.Place[1] = `a\b` }, placing, "/place/1", "is not one name"},
-		{"an absolute name", func(m *plugin.Manifest) { m.Place[1] = "/etc" }, placing, "/place/1", "is not one name"},
+		{"a name with a backslash", func(m *plugin.Manifest) { m.Place[1] = "a" + `\` + "b" }, placing, "/place/1", "is not one name"},
+		{"an absolute name", func(m *plugin.Manifest) { m.Place[1] = "/lintel" }, placing, "/place/1", "is not one name"},
 		{"a name ending in a dot", func(m *plugin.Manifest) { m.Place[1] = "lintel." }, placing, "/place/1", "not ending in a dot"},
 		{"a name past 128 bytes", func(m *plugin.Manifest) { m.Place[1] = strings.Repeat("a", 129) }, placing, "/place/1", "at most 128 bytes"},
 		{"a name a folding disk holds as an earlier one", func(m *plugin.Manifest) { m.Place[1] = "LINTEL.yaml" }, placing, "/place/1", "is place 0's name"},
 		{"no setting where the tool cannot extend", func(m *plugin.Manifest) { m.Setting = nil }, placing, "/setting", "a setting must point"},
 		{"a setting with no place", func(m *plugin.Manifest) {
-			m.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel.yaml", At: "/c", Form: plugin.WiringFormString}}
+			m.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel.yaml", At: "/config", Form: plugin.WiringFormString}}
 		}, extending, "/setting", "place is not held"},
 		{"a setting of both forms", func(m *plugin.Manifest) {
-			m.Setting.At = &plugin.SettingAt{File: "lintel.yaml", At: "/c", Form: plugin.WiringFormString}
+			m.Setting.At = &plugin.SettingAt{File: "lintel.yaml", At: "/config", Form: plugin.WiringFormString}
 		}, placing, "/setting", "exactly one of its two forms"},
 		{"a setting of no form", func(m *plugin.Manifest) { m.Setting = &plugin.Setting{} }, placing, "/setting", "exactly one of its two forms"},
 		{"a setting of a file not placed", func(m *plugin.Manifest) { m.Setting.Argv.File = "other.yaml" }, placing, "/setting/file", "is not one of place"},
@@ -116,6 +116,77 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 			t.Parallel()
 			m := c.from()
 			c.edit(&m)
+			r := refusal(t, m)
+			if r.Path != c.path || !strings.Contains(r.Why, c.said) {
+				t.Errorf("refused at %s: %s; want %s saying %q", r.Path, r.Why, c.path, c.said)
+			}
+		})
+	}
+}
+
+// TestJudgeHoldsWiringAtItsBounds: each cap of contract 2's wiring is held
+// at its boundary: one under and the cap itself pass, one over is refused at
+// its pointer, saying so.
+//
+// boundary: maxPlace (15 and 16 names pass, 17 are refused)
+// boundary: maxPlaceName (127 and 128 bytes pass, 129 are refused)
+// boundary: maxSettingArgv (15 and 16 words pass, 17 are refused)
+// boundary: maxWaiveText (255 and 256 bytes pass, 257 are refused)
+func TestJudgeHoldsWiringAtItsBounds(t *testing.T) {
+	t.Parallel()
+	place := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) {
+			m.Place = nil
+			for i := range n {
+				m.Place = append(m.Place, "f"+strings.Repeat("x", i))
+			}
+			m.Setting.Argv.File = "f"
+		}
+	}
+	name := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) { m.Place[1] = strings.Repeat("a", n) }
+	}
+	argv := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) {
+			m.Setting.Argv.Argv = []string{"--config={file}"}
+			for range n - 1 {
+				m.Setting.Argv.Argv = append(m.Setting.Argv.Argv, "-v")
+			}
+		}
+	}
+	waive := func(n int) func(*plugin.Manifest) {
+		return func(m *plugin.Manifest) { m.Waive.Comment = "{waiver}" + strings.Repeat("x", n-len("{waiver}")) }
+	}
+	for _, c := range []struct {
+		name string
+		edit func(*plugin.Manifest)
+		from func() plugin.Manifest
+		path string
+		said string
+	}{
+		{"15 places", place(15), placing, "", ""},
+		{"16 places", place(16), placing, "", ""},
+		{"17 places", place(17), placing, "/place", "holds 17 names"},
+		{"a 127-byte name", name(127), placing, "", ""},
+		{"a 128-byte name", name(128), placing, "", ""},
+		{"a 129-byte name", name(129), placing, "/place/1", "at most 128 bytes"},
+		{"15 words of argv", argv(15), placing, "", ""},
+		{"16 words of argv", argv(16), placing, "", ""},
+		{"17 words of argv", argv(17), placing, "/setting/argv", "holds 17 words"},
+		{"a 255-byte comment", waive(255), extending, "", ""},
+		{"a 256-byte comment", waive(256), extending, "", ""},
+		{"a 257-byte comment", waive(257), extending, "/waive/comment", "holds 257 bytes"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			m := c.from()
+			c.edit(&m)
+			if c.path == "" {
+				if err := plugins.Judge(m); err != nil {
+					t.Errorf("Judge = %v, want nothing against it", err)
+				}
+				return
+			}
 			r := refusal(t, m)
 			if r.Path != c.path || !strings.Contains(r.Why, c.said) {
 				t.Errorf("refused at %s: %s; want %s saying %q", r.Path, r.Why, c.path, c.said)

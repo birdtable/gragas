@@ -61,8 +61,8 @@ back a withdrawal kept there is refused.
 
 In a rulebook, it fetches the release of the parent that
 rulebook.yaml extends, held to extends.content_hash and to
-the release's digest list as every command that reads the
-parent holds it, and reads no withdrawn list. A release
+the fingerprint of the release's tree as every command that
+reads the parent holds it, and reads no withdrawn list. A release
 refused is not kept. Without --apply it reads the cache
 alone, reaches no network and changes nothing.
 
@@ -182,7 +182,7 @@ func held(f model.Fetch) string {
 	if !f.Parent {
 		return ""
 	}
-	return " and match its digest list"
+	return " and match its fingerprint"
 }
 
 // release names the release f is about.

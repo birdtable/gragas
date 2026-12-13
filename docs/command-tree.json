@@ -21,6 +21,12 @@
       "usage": "Plain questions (ACCESSIBLE)"
     },
     {
+      "name": "all",
+      "type": "bool",
+      "default": "false",
+      "usage": "Help lists every command, not only those that run here"
+    },
+    {
       "name": "config",
       "type": "string",
       "default": "",
@@ -50,6 +56,7 @@
       "path": "gragas attention",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": null,
       "exits": [
         {
@@ -75,6 +82,7 @@
       "path": "gragas baseline",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "project",
       "flags": [
         {
           "name": "apply",
@@ -145,6 +153,7 @@
       "path": "gragas bind",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -263,6 +272,7 @@
       "path": "gragas cache",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": null,
       "exits": [
         {
@@ -292,6 +302,7 @@
       "path": "gragas cache clear",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": [
         {
           "name": "apply",
@@ -328,6 +339,7 @@
       "path": "gragas cache list",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": null,
       "exits": [
         {
@@ -357,6 +369,7 @@
       "path": "gragas check",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": [
         {
           "name": "fail-on",
@@ -403,6 +416,7 @@
       "path": "gragas conflicts",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "sarif",
@@ -439,6 +453,7 @@
       "path": "gragas contract",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": [
         {
           "name": "sarif",
@@ -475,6 +490,7 @@
       "path": "gragas contract fields",
       "state": "built",
       "positionals": "\u003centity\u003e",
+      "context": "anywhere",
       "flags": null,
       "exits": [
         {
@@ -504,6 +520,7 @@
       "path": "gragas contract fixture",
       "state": "built",
       "positionals": "--out \u003cdir\u003e",
+      "context": "anywhere",
       "flags": [
         {
           "name": "apply",
@@ -546,6 +563,7 @@
       "path": "gragas contract validate",
       "state": "built",
       "positionals": "\u003cfile\u003e",
+      "context": "anywhere",
       "flags": [
         {
           "name": "as",
@@ -582,6 +600,7 @@
       "path": "gragas coverage",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -607,6 +626,7 @@
       "path": "gragas decision",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": null,
       "exits": [
         {
@@ -640,6 +660,7 @@
       "path": "gragas decision new",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -722,6 +743,7 @@
       "path": "gragas decision supersede",
       "state": "built",
       "positionals": "\u003cslug\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -785,7 +807,8 @@
     {
       "path": "gragas explain",
       "state": "built",
-      "positionals": "\u003cid\u003e | \u003ctool\u003e \u003ckey\u003e",
+      "positionals": "\u003cid\u003e | \u003ctool\u003e \u003ckey\u003e | \u003cpath\u003e",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -811,6 +834,7 @@
       "path": "gragas fetch",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": [
         {
           "name": "apply",
@@ -847,6 +871,7 @@
       "path": "gragas fix",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": [
         {
           "name": "apply",
@@ -913,6 +938,7 @@
       "path": "gragas guard",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": null,
       "exits": [
         {
@@ -942,6 +968,7 @@
       "path": "gragas guard edit",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": null,
       "exits": [
         {
@@ -971,6 +998,7 @@
       "path": "gragas guard staged",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "merge-hook",
@@ -1007,6 +1035,7 @@
       "path": "gragas history",
       "state": "built",
       "positionals": "[id]",
+      "context": "rulebook",
       "flags": [
         {
           "name": "at",
@@ -1053,6 +1082,7 @@
       "path": "gragas history restart",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -1123,6 +1153,7 @@
       "path": "gragas import",
       "state": "built",
       "positionals": "[\u003cfolder\u003e]",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -1219,6 +1250,7 @@
       "path": "gragas init",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": [
         {
           "name": "apply",
@@ -1230,7 +1262,7 @@
           "name": "content-hash",
           "type": "string",
           "default": "",
-          "usage": "A project: the hash the release's tree must have, t2:\u003c64 hex digits\u003e, as the maintainer states it"
+          "usage": "A project: the hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none (init shows the one it computes)"
         },
         {
           "name": "docs-url",
@@ -1385,6 +1417,7 @@
       "path": "gragas journal",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": null,
       "exits": [
         {
@@ -1414,6 +1447,7 @@
       "path": "gragas journal list",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": null,
       "exits": [
         {
@@ -1443,6 +1477,7 @@
       "path": "gragas journal recover",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": [
         {
           "name": "apply",
@@ -1479,6 +1514,7 @@
       "path": "gragas journal restore",
       "state": "built",
       "positionals": "\u003crun\u003e",
+      "context": "anywhere",
       "flags": null,
       "exits": [
         {
@@ -1508,6 +1544,7 @@
       "path": "gragas plugin",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -1545,6 +1582,7 @@
       "path": "gragas plugin add",
       "state": "built",
       "positionals": "\u003cfolder\u003e",
+      "context": "both",
       "flags": [
         {
           "name": "apply",
@@ -1589,6 +1627,7 @@
       "path": "gragas plugin approve",
       "state": "built",
       "positionals": "\u003cname\u003e[@\u003cversion\u003e]",
+      "context": "both",
       "flags": [
         {
           "name": "apply",
@@ -1639,6 +1678,7 @@
       "path": "gragas plugin contract",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -1676,6 +1716,7 @@
       "path": "gragas plugin list",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -1713,6 +1754,7 @@
       "path": "gragas plugin record",
       "state": "built",
       "positionals": "\u003cfolder\u003e",
+      "context": "both",
       "flags": [
         {
           "name": "apply",
@@ -1781,6 +1823,7 @@
       "path": "gragas plugin test",
       "state": "built",
       "positionals": "\u003cbundle\u003e",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -1818,6 +1861,7 @@
       "path": "gragas plugin upgrade",
       "state": "built",
       "positionals": "\u003csource\u003e \u003cname\u003e[@\u003cversion\u003e]",
+      "context": "both",
       "flags": [
         {
           "name": "apply",
@@ -1862,6 +1906,7 @@
       "path": "gragas preset",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": [
         {
           "name": "apply",
@@ -1912,6 +1957,7 @@
       "path": "gragas prove",
       "state": "built",
       "positionals": "[\u003cid\u003e ...]",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -1970,6 +2016,7 @@
       "path": "gragas rebind",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2097,9 +2144,81 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas release",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "checker",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A built checker as name=folder, held under checkers/\u003cname\u003e/; repeat it for each"
+        },
+        {
+          "name": "go-analyzers",
+          "type": "string",
+          "default": "",
+          "usage": "The folder of the Go analyzers' source, held under checkers/go-analyzers/"
+        },
+        {
+          "name": "package",
+          "type": "string",
+          "default": "",
+          "usage": "The package file, held at the folder's root"
+        },
+        {
+          "name": "previous",
+          "type": "string",
+          "default": "",
+          "usage": "The folder the last release was written to; leave it out for a first release"
+        },
+        {
+          "name": "releases",
+          "type": "string",
+          "default": "",
+          "usage": "The folder releases are written in; the release goes to \u003creleases\u003e/\u003cversion\u003e/"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas resolve",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -2129,6 +2248,7 @@
       "path": "gragas rule",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": null,
       "exits": [
         {
@@ -2162,6 +2282,7 @@
       "path": "gragas rule confirm",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2202,6 +2323,7 @@
       "path": "gragas rule demote",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2248,6 +2370,7 @@
       "path": "gragas rule edit",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2372,6 +2495,7 @@
       "path": "gragas rule exclude",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2436,6 +2560,7 @@
       "path": "gragas rule include",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2500,6 +2625,7 @@
       "path": "gragas rule new",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2624,6 +2750,7 @@
       "path": "gragas rule pair",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2688,6 +2815,7 @@
       "path": "gragas rule promote",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2752,6 +2880,7 @@
       "path": "gragas rule renumber",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2816,6 +2945,7 @@
       "path": "gragas rule replace",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2910,6 +3040,7 @@
       "path": "gragas rule restore",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -2980,6 +3111,7 @@
       "path": "gragas rule retire",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3050,6 +3182,7 @@
       "path": "gragas source",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": null,
       "exits": [
         {
@@ -3083,6 +3216,7 @@
       "path": "gragas source edit",
       "state": "built",
       "positionals": "\u003cslug\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3141,6 +3275,7 @@
       "path": "gragas source new",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3211,6 +3346,7 @@
       "path": "gragas source remove",
       "state": "built",
       "positionals": "\u003cslug\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3251,6 +3387,7 @@
       "path": "gragas status",
       "state": "built",
       "positionals": "",
+      "context": "project",
       "flags": null,
       "exits": [
         {
@@ -3276,6 +3413,7 @@
       "path": "gragas term",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": null,
       "exits": [
         {
@@ -3309,6 +3447,7 @@
       "path": "gragas term edit",
       "state": "built",
       "positionals": "\u003cslug\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3355,6 +3494,7 @@
       "path": "gragas term new",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3413,6 +3553,7 @@
       "path": "gragas term retire",
       "state": "built",
       "positionals": "\u003cslug\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3477,6 +3618,7 @@
       "path": "gragas tools",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -3502,6 +3644,7 @@
       "path": "gragas unbind",
       "state": "built",
       "positionals": "\u003cid\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3560,6 +3703,7 @@
       "path": "gragas undo",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",
@@ -3606,6 +3750,7 @@
       "path": "gragas upgrade",
       "state": "built",
       "positionals": "",
+      "context": "both",
       "flags": null,
       "exits": [
         {
@@ -3639,6 +3784,7 @@
       "path": "gragas validate",
       "state": "built",
       "positionals": "",
+      "context": "rulebook",
       "flags": [
         {
           "name": "sarif",
@@ -3675,6 +3821,7 @@
       "path": "gragas version",
       "state": "built",
       "positionals": "",
+      "context": "anywhere",
       "flags": null,
       "exits": [
         {
@@ -3700,6 +3847,7 @@
       "path": "gragas waive",
       "state": "built",
       "positionals": "\u003crule\u003e",
+      "context": "project",
       "flags": [
         {
           "name": "apply",
@@ -3776,6 +3924,7 @@
       "path": "gragas withdraw",
       "state": "built",
       "positionals": "\u003crelease\u003e",
+      "context": "rulebook",
       "flags": [
         {
           "name": "apply",

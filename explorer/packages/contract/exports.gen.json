@@ -168,6 +168,12 @@
     "summary": ""
   },
   {
+    "name": "ContentHashOrEmpty",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "DigestOrEmpty",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

@@ -20,23 +20,22 @@ import (
 func projectInitWorld(t *testing.T, bundle string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
 	tag, _ := parentRelease(bundle)
+	return projectInitWorldOf(t, tag, "")
+}
+
+// projectInitWorldOf is projectInitWorld over the release tree given, whose
+// tag is annotated with the message a release has and names commit ("" for the
+// one the fake names). The form's content hash is the tree's fingerprint.
+func projectInitWorldOf(t *testing.T, tree map[string]string, commit string) (*porttest.World, model.Root, coreapi.ProjectInit) {
+	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v1/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
 	w.Seed(releasesCache, nil)
-	w.SeedRelease(bookFrom, "v0.9.0", tag)
-	// the sum is read in a world of its own, as a fetch into the cache would
-	// hold the release there.
-	scratch := porttest.NewWorld(t)
-	scratch.SeedRelease(bookFrom, "v0.9.0", tag)
-	book, err := scratch.Ports().Remote.Fetch(t.Context(), bookFrom, "v0.9.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	hash, err := scratch.Ports().Remote.Sum(t.Context(), book)
-	if err != nil {
-		t.Fatal(err)
+	hash := w.SeedAnnotatedRelease(bookFrom, "v0.9.0", "fixture-parent", tree)
+	if commit != "" {
+		w.SeedTag(bookFrom, "v0.9.0", commit, porttest.TagMessage("fixture-parent", "0.9.0", hash))
 	}
 	root := w.Seed("proj", map[string]string{})
 	return w, root, coreapi.ProjectInit{Rulebook: "fixture-parent", Source: bookFrom, Version: "0.9.0", ContentHash: hash, Parts: []string{"base"}}
@@ -175,7 +174,7 @@ func TestProjectInitNamesTheFlagOfAFormThatIsWrong(t *testing.T) {
 		"--rulebook":     func(f *coreapi.ProjectInit) { f.Rulebook = "" },
 		"--from":         func(f *coreapi.ProjectInit) { f.Source = "" },
 		"--version":      func(f *coreapi.ProjectInit) { f.Version = "v1" },
-		"--content-hash": func(f *coreapi.ProjectInit) { f.ContentHash = "" },
+		"--content-hash": func(f *coreapi.ProjectInit) { f.ContentHash = "sha256:" + strings.Repeat("a", 64) },
 		"--parts":        func(f *coreapi.ProjectInit) { f.Parts = nil },
 	} {
 		g := f
@@ -218,5 +217,137 @@ func TestProjectInitRefusesASourceThatHoldsASecretAndNeverShowsIt(t *testing.T) 
 		if err == nil || strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), src) {
 			t.Errorf("source %q gave %v, want a refusal that does not show it", src, err)
 		}
+	}
+}
+
+// releaseWithPlugins is the stand-in's release tree with two plugins' wasm
+// beside the bundle, and the tree's files by their digests as the lock holds
+// them.
+func releaseWithPlugins(t *testing.T) map[string]string {
+	t.Helper()
+	tree, _ := parentRelease(standIn(t))
+	tree["plugins/alpha.wasm"] = "alpha wasm bytes"
+	tree["plugins/beta.wasm"] = "beta wasm bytes"
+	return tree
+}
+
+// TestTheLockHoldsTheDigestsOfTheBundleAndEachPluginsWasmAndTheTagsCommit: the
+// lock a project init writes holds the digest of the release's bundle, every
+// file of the release by its path and digest, each plugin's wasm among them,
+// and the commit the release's tag named. Planted failure: a lock with the
+// bundle's digest alone, a wasm left out, or a commit not kept.
+func TestTheLockHoldsTheDigestsOfTheBundleAndEachPluginsWasmAndTheTagsCommit(t *testing.T) {
+	t.Parallel()
+	tree := releaseWithPlugins(t)
+	commit := strings.Repeat("c", 40)
+	w, root, f := projectInitWorldOf(t, tree, commit)
+	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
+		t.Fatalf("outcome = %+v", out)
+	}
+	text, _ := w.File(root, ".gragas/lock.yaml")
+	lock, err := project.ParseLock(".gragas/lock.yaml", []byte(text))
+	if err != nil {
+		t.Fatalf("the lock written does not read: %v", err)
+	}
+	if lock.BundleDigest != digest.Prefix+digest.Hex([]byte(tree[coreapi.BundlePath])) {
+		t.Errorf("bundle_digest = %s; want the bundle's", lock.BundleDigest)
+	}
+	if lock.Release.Commit != commit {
+		t.Errorf("release commit = %q; want the tag's %s", lock.Release.Commit, commit)
+	}
+	held := map[string]string{}
+	for _, d := range lock.Files {
+		held[d.Name] = d.Digest
+	}
+	if len(held) != len(tree) {
+		t.Errorf("the lock holds files %v; want each of the release's %d", held, len(tree))
+	}
+	for p, body := range tree {
+		if want := digest.Prefix + digest.Hex([]byte(body)); held[p] != want {
+			t.Errorf("the lock holds %s as %q; want %s", p, held[p], want)
+		}
+	}
+}
+
+// TestThePlanListsEachPluginWithItsDigest: the plan of a project init, which
+// the person says yes to, lists each plugin the release carries by its path
+// and the digest of its wasm, so the yes is to those bytes. Planted failure: a
+// plan that names no plugin, or one with another digest than the lock holds.
+func TestThePlanListsEachPluginWithItsDigest(t *testing.T) {
+	t.Parallel()
+	tree := releaseWithPlugins(t)
+	w, root, f := projectInitWorldOf(t, tree, "")
+	shown, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	if !ok {
+		t.Fatalf("preview = %+v", shown)
+	}
+	var lines []string
+	for _, s := range shown.Plan.Sections {
+		if s.Title == "plugins the release carries" {
+			lines = s.Lines
+		}
+	}
+	for _, p := range []string{"plugins/alpha.wasm", "plugins/beta.wasm"} {
+		want := p + " " + digest.Prefix + digest.Hex([]byte(tree[p]))
+		if !slices.Contains(lines, want) {
+			t.Errorf("the plan lists %q; want the line %q", lines, want)
+		}
+	}
+	if len(lines) != 2 {
+		t.Errorf("the plan lists %q; want the two plugins and no other file", lines)
+	}
+}
+
+// folderInitWorld is projectInitWorld over a versions folder: the release is a
+// folder the source holds, whose Remote.TagInfo names no commit and no message,
+// so nothing states its fingerprint.
+func folderInitWorld(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectInit, string) {
+	t.Helper()
+	w, root, f := projectInitWorld(t, standIn(t))
+	tree, _ := parentRelease(standIn(t))
+	w.SeedFolderRelease(bookFrom, "v0.9.0", tree)
+	hash := porttest.TreeSum(tree)
+	f.ContentHash = ""
+	return w, root, f, hash
+}
+
+// TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes: a folder states
+// no fingerprint, so a yes with no content hash pins the one computed from the
+// copy, and the lock keeps no commit.
+// Planted failure: a folder pinned at no hash, or a commit invented for it.
+func TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes(t *testing.T) {
+	t.Parallel()
+	w, root, f, hash := folderInitWorld(t)
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word != model.Done {
+		t.Fatalf("outcome = %+v", out)
+	}
+	pin, _ := w.File(root, ".gragas/pin.yaml")
+	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.yaml", []byte(pin))
+	if err != nil || got.ContentHash != hash {
+		t.Errorf("the pin holds %q, %v; want the computed %q", got.ContentHash, err, hash)
+	}
+	lockText, _ := w.File(root, ".gragas/lock.yaml")
+	lock, err := project.ParseLock(".gragas/lock.yaml", []byte(lockText))
+	if err != nil {
+		t.Fatalf("the lock does not read: %v", err)
+	}
+	if lock.Release.Commit != "" {
+		t.Errorf("the lock of a folder names the commit %q; want none", lock.Release.Commit)
+	}
+}
+
+// TestProjectInitRefusesAVersionsFolderAtAnotherHash: a content hash that is
+// not the folder's computed fingerprint writes nothing.
+func TestProjectInitRefusesAVersionsFolderAtAnotherHash(t *testing.T) {
+	t.Parallel()
+	w, root, f, _ := folderInitWorld(t)
+	f.ContentHash = "t2:" + strings.Repeat("0", 64)
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word == model.Done {
+		t.Fatalf("outcome = %+v, want a refusal", out)
+	}
+	if got := filesOf(t, w, root); len(got) != 0 {
+		t.Errorf("a refused folder left %v", got)
 	}
 }

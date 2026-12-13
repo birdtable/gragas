@@ -128,3 +128,18 @@ func ProjectBuildName(p port.Ports, f ProjectInit) func(context.Context, modelpl
 		return name, nil
 	}
 }
+
+// initPlan is the plan of the project form: the lock and the files init
+// writes, the files the wiring places among them, and the summary of the
+// release.
+func initPlan(tree port.Tree, f ProjectInit, got pinnedRelease, inputs []model.Input) (model.ProjectLock, []model.Target, model.Plan, error) {
+	lock, targets, pl, err := projectPlan(f, got.held, inputs)
+	if err == nil {
+		err = placeInPlan(tree, got.held, f.Wiring, &lock, &targets, &pl)
+	}
+	if err != nil {
+		return model.ProjectLock{}, nil, model.Plan{}, err
+	}
+	pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
+	return lock, targets, pl, nil
+}

@@ -242,7 +242,8 @@ type Tree interface {
 }
 
 // Names says by which names Tree.ReadWithin reads a file. The zero value is
-// SoleName, the stricter.
+// SoleName, the stricter. A value that is neither is refused by every adapter,
+// which compares it to the two itself: the port holds no method.
 type Names uint8
 
 const (
@@ -251,29 +252,6 @@ const (
 	// AnyName reads a file by any of its names.
 	AnyName
 )
-
-// String is the names as the port's methods are written, for a message.
-func (n Names) String() string {
-	switch n {
-	case SoleName:
-		return "SoleName"
-	case AnyName:
-		return "AnyName"
-	}
-	// The port imports no fmt or strconv (pure-port), so the at most three
-	// digits of a uint8 are written here.
-	digits := []byte{}
-	for v := uint8(n); ; v /= 10 {
-		digits = append([]byte{'0' + v%10}, digits...)
-		if v < 10 {
-			break
-		}
-	}
-	return "Names(" + string(digits) + ")"
-}
-
-// Known is whether n is SoleName or AnyName.
-func (n Names) Known() bool { return n == SoleName || n == AnyName }
 
 // Owned reads the one kind of file that lies outside every root: a file the
 // settings name by an absolute path, read whole, only when this account or
@@ -668,6 +646,13 @@ type Remote interface {
 	// one; online, that error is answered with nothing. A refusal is answered
 	// as it is, never with the cache's.
 	TipFile(ctx context.Context, from, path string) (model.TipFile, error)
+	// TagInfo answers what the tag of from says, read from the releases cache
+	// alone, as Fetched reads it: the full object name of the commit the tag
+	// names and, for an annotated tag, its message. A lightweight tag is
+	// answered with Annotated false and no message. A tag the cache holds no
+	// copy of is an error matching ErrNotFetched; a from Fetch would refuse is
+	// refused the same way. It never reaches from and never writes.
+	TagInfo(ctx context.Context, from, tag string) (model.TagInfo, error)
 	// Sum answers go-files' treesum digest of the tree at root, a folder
 	// Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase
 	// hex digits): every folder, file and link but .git, by path, in path

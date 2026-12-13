@@ -34,6 +34,45 @@ func toolsPin(t *testing.T, key string) string {
 	return m[1]
 }
 
+// contract1Held says whether gate/exemptions.yaml holds the row
+// plugin-contract-2-pins for its path and exit, read from the
+// text, since a journey imports none of gragas (tests.journeys.2). While it
+// stands, tools.yaml pins plugins of contract 1, which this gragas refuses,
+// so a journey over a real plugin asserts that refusal in place of its run;
+// the change that re-pins the plugins to their contract 2 tags removes the
+// row, and each runs in full. The row's expiry is the gate's and the held
+// members', which go red once it lapses.
+func contract1Held(t *testing.T) bool {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(moduleRoot(), "gate", "exemptions.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range strings.Split(string(b), "\n  - id: ")[1:] {
+		if !strings.HasPrefix(row, "plugin-contract-2-pins\n") || !strings.Contains(row, "\n    path: cmd/gragas-dev/\n") || !strings.Contains(row, "\n    exit: tools.yaml\n") {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// refusedAsContract1 asserts that plugin add of the real bundle of key ends
+// in exit 1, refused as a plugin of contract 1, and adds nothing.
+func refusedAsContract1(t *testing.T, dir string, env map[string]string, key, bundle string) {
+	t.Helper()
+	name, version, _ := strings.Cut(key, "@")
+	r := run(t, dir, env, "plugin", "add", bundle, "--apply")
+	said := strings.Join(strings.Fields(r.stdout), " ")
+	want := "plugin.yaml of " + name + " " + version + " is of contract 1, and this gragas reads contract 2"
+	if r.code != 1 || !strings.Contains(said, want) {
+		t.Errorf("plugin add %s while plugin-contract-2-pins stands: exit %d, want 1 saying %q\n%s%s", key, r.code, want, r.stdout, r.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "plugins", name, version)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("plugin add %s refused, yet its folder is there: %v", key, err)
+	}
+}
+
 // TestInstallingTheRealGolangciLintPluginAddsLocksApprovesAndListsIt: the
 // install commands the final run gives, run on the bundle this tree carries: plugin add
 // (dry run, then --apply) writes the folder and a lock row whose digest is the
@@ -47,6 +86,10 @@ func TestInstallingTheRealGolangciLintPluginAddsLocksApprovesAndListsIt(t *testi
 	pin := toolsPin(t, key)
 	dir := longName(t, rulebookFrom(t, fixtureCopy(t, "base")))
 	env := ruleEnv(t)
+	if contract1Held(t) {
+		refusedAsContract1(t, dir, env, key, golangciBundle("1.0.2"))
+		return
+	}
 	// The bundle is added from a copy below a test folder, as the other add
 	// journeys' bundles are: the closing hint breaks the path by its length,
 	// so a path that is long on every system breaks the same way everywhere.
@@ -189,6 +232,13 @@ func TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach(t *test
 			m[row.Name+"@"+row.Version] = row.Approved
 		}
 		return m
+	}
+	if contract1Held(t) {
+		for _, key := range keys {
+			name, version, _ := strings.Cut(key, "@")
+			refusedAsContract1(t, dir, env, key, filepath.Join(moduleRoot(), "plugins", name, version))
+		}
+		return
 	}
 	for _, key := range keys {
 		name, version, _ := strings.Cut(key, "@")

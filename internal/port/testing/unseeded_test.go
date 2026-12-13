@@ -129,6 +129,10 @@ func unseededTable() []unseededCase {
 			_, err := p.Remote.TipFile(ctx, "example.com/r", "withdrawn.yaml")
 			return err
 		}},
+		{method: "Remote.TagInfo", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Remote.TagInfo(ctx, "example.com/r", "v1")
+			return err
+		}},
 		{method: "Remote.Sum", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Remote.Sum(ctx, root)
 			return err

@@ -87,8 +87,9 @@ func EmptiedTreeListing(ctx context.Context, tree port.Tree, h port.History, roo
 
 // RowsAt is the rows an explain of a path asks, from the working folder here
 // below root, over rows, for the tests of the path's reading.
-func RowsAt(p port.Ports, root model.Root, here string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
-	r := &projectRead{p: p, l: project.Loaded{Root: root}, here: here, idx: project.Index{Rows: rows}}
+func RowsAt(p port.Ports, root model.Root, here string, parts []string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
+	r := &projectRead{p: p, l: project.Loaded{Root: root, Pin: model.Pin{Parts: parts}}, here: here, idx: project.Index{Rows: rows},
+		ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}}}
 	return r.rowsAt(asked)
 }
 
@@ -128,20 +129,11 @@ func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	return bookAtLock(ctx, p, l, ask)
 }
 
-// PreviousFor is the previous release's bundle, for the tests of what it reads
-// and refuses.
-func PreviousFor(ctx context.Context, p port.Ports, rs Releases, root model.Root, first bool) (*model.Bundle, error) {
-	return previousFor(ctx, p, rs, root, first)
-}
-
 // TowardBooks are the rulebooks the book's rule maps are made toward, for the
 // tests of what it reads and refuses.
 func TowardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book) ([]release.Toward, error) {
 	return towardBooks(ctx, p, rs, b, nil)
 }
-
-// LastReleaseTag is the tag the previous bundle is read at.
-func LastReleaseTag(tags []model.Tag) (model.Tag, bool) { return lastReleaseTag(tags) }
 
 // ProjectPresetOf is the join and the comparison of ReadProjectPreset over a
 // given preset, for the tests of what it answers without a release.
@@ -178,3 +170,6 @@ func PlaceFiles(t port.Tree, got release.Fetched, placed []model.WiringPlaced) (
 	targets, copied, _, err := placeFiles(t, got, placed)
 	return targets, copied, err
 }
+
+// PathRules is the answer of an explain of a path from the rows that apply.
+func PathRules(rows []project.IndexRow) []model.PathRule { return pathRules(rows) }

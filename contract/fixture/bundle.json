@@ -446,7 +446,7 @@
       "rule": "go.errors.1"
     }
   ],
-  "contract": "1.5",
+  "contract": "2.0",
   "coverage": {
     "bindings_to_rules": [
       "container-lint/one-process",
@@ -549,6 +549,7 @@
       "who": "alex"
     }
   ],
+  "format": 3,
   "health": {
     "numbers": [
       {
@@ -797,7 +798,7 @@
     "docs_url": "https://example.com/fixture-base/",
     "explorer_url": "https://example.org/fixture-base/explorer/",
     "extends": {
-      "content_hash": "sha256:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640",
+      "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640",
       "rulebook": "fixture-parent",
       "version": "0.9.0"
     },
@@ -810,7 +811,7 @@
     },
     "imports": [
       {
-        "content_hash": "sha256:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2",
+        "content_hash": "t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2",
         "parts": [
           "ui"
         ],
@@ -982,7 +983,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "1.5",
+    "contract": "2.0",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -1685,8 +1686,7 @@
     ]
   },
   "versions": {
-    "contract": "1.5",
-    "engine": "0.1.0",
-    "format": 3
+    "contract": "2.0",
+    "engine": "0.1.0"
   }
 }

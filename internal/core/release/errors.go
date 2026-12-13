@@ -16,23 +16,25 @@ const (
 	// maintainer gives it (S67 at init, S69 for an import added later), and
 	// nothing is fetched without it.
 	HashEmpty Cause = "hash-empty"
-	// HashForm is a content hash in no form this engine reads: neither
-	// "sha256:" (an identity entry's) nor "t2:" (a project pin's), each with 64
-	// lowercase hex digits.
+	// HashForm is a content hash in no form this engine reads: it is "t2:"
+	// (the tree's fingerprint) and 64 lowercase hex digits, and nothing else.
 	HashForm Cause = "hash-form"
-	// HashMismatch is a release whose content hash is not the one held.
+	// HashMismatch is a release whose tree has another fingerprint than the one
+	// its tag's message states or the maintainer's content hash gives.
 	HashMismatch Cause = "hash-mismatch"
-	// ListMissing is a release whose tag holds no digest list.
-	ListMissing Cause = "list-missing"
-	// ListMalformed is a digest list that breaks its format: an unknown line,
-	// a path that leaves the tag, a duplicate path or one out of byte order.
-	ListMalformed Cause = "list-malformed"
-	// FileChanged is a listed file whose bytes do not have its listed digest.
+	// TagMessageBad is a tag whose message is not a release's: a first line of
+	// another shape, or a fingerprint that is no tree sum.
+	TagMessageBad Cause = "tag-message-bad"
+	// TagNotAnnotated is a release tag that is lightweight, so it states
+	// nothing, and was given no content hash to hold it to.
+	TagNotAnnotated Cause = "tag-not-annotated"
+	// Legacy is a release in the layout this engine no longer reads: a tree
+	// with a release/ folder.
+	Legacy Cause = "legacy-layout"
+	// FileChanged is a file whose bytes are not those the release was held to.
 	FileChanged Cause = "file-changed"
-	// FileMissing is a listed file the tag does not hold.
+	// FileMissing is a file the release does not hold.
 	FileMissing Cause = "file-missing"
-	// FileUnlisted is a file of the tag the digest list does not name.
-	FileUnlisted Cause = "file-unlisted"
 	// FileNotPlain is an entry of the tag that is no plain file with one
 	// name: a link, a device, a pipe, a file with a second name, or one past
 	// the bound a release file is read to.

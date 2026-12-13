@@ -85,8 +85,8 @@ func (x treePort) Read(root model.Root, p string) ([]byte, error) {
 // answers. A max outside [0, MaxInt64), or a names that is neither, is refused
 // as host/fs refuses it.
 func (x treePort) ReadWithin(root model.Root, p string, max int64, names port.Names) ([]byte, error) {
-	if !names.Known() {
-		return nil, fmt.Errorf("read %s: %s is no rule of names", p, names)
+	if names != port.SoleName && names != port.AnyName {
+		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", p, names)
 	}
 	return x.within("Tree.ReadWithin", root, p, max, names == port.SoleName)
 }

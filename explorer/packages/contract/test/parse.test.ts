@@ -50,14 +50,14 @@ describe("a minor's added fields", () => {
     if (typeof pin !== "object" || pin === null) throw new Error("no pin");
     const newer = {
       ...doc,
-      contract: "1.7",
+      contract: "2.7",
       added_in_one_seven: true,
       pin: { ...pin, also_added: 1 },
     };
     const read = parse(ReportDocument, newer);
     expect(read.status).toBe("ok");
     if (read.status !== "ok") return;
-    expect(read.contract).toBe("1.7");
+    expect(read.contract).toBe("2.7");
     expect(read.value).not.toHaveProperty("added_in_one_seven");
   });
 
@@ -73,7 +73,7 @@ describe("a minor's added fields", () => {
     const without = Object.fromEntries(
       Object.entries(fixture("bundle")).filter(([key]) => key !== "released"),
     );
-    for (const contract of [CONTRACT_VERSION, "1.7"]) {
+    for (const contract of [CONTRACT_VERSION, "2.7"]) {
       const read = parse(BundleDocument, { ...without, contract });
       expect(read.status).toBe("error");
       if (read.status !== "error") continue;
@@ -87,23 +87,23 @@ describe("the major", () => {
   it("of the previous major is not ready either, naming both versions, and is not read", () => {
     const read = parse(ReportDocument, {
       ...fixture("report-clean"),
-      contract: "0.9",
+      contract: "1.5",
     });
     expect(read).toEqual({
       status: "not-ready",
-      documentVersion: "0.9",
+      documentVersion: "1.5",
       readerVersion: CONTRACT_VERSION,
     });
   });
 
   it("of a newer major is not ready, naming both versions, and is not read", () => {
     const read = parse(ReportDocument, {
-      contract: "2.0",
+      contract: "3.0",
       anything: ["at all"],
     });
     expect(read).toEqual({
       status: "not-ready",
-      documentVersion: "2.0",
+      documentVersion: "3.0",
       readerVersion: CONTRACT_VERSION,
     });
   });

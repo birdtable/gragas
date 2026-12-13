@@ -31,6 +31,8 @@ $ gragas history --help
   FLAGS
 
     --accessible       Plain questions (ACCESSIBLE)
+    --all              Help lists every command, not only
+                       those that run here
     --at               Read the history as it is at this
                        tag, commit or branch
     --config           The settings file (GRAGAS_CONFIG)
