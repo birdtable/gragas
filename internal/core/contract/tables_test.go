@@ -22,6 +22,7 @@ import (
 // Risk: a table changes and the files are not written again, so the store
 // creates tables no review has seen.
 func TestThePublishedTablesAreHeldByTheirGoldens(t *testing.T) {
+	t.Parallel()
 	files, err := ddl.Goldens(Tables())
 	if err != nil {
 		t.Fatal(err)
