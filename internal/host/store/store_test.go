@@ -138,7 +138,7 @@ func TestARuleWhosePartOrConcernTravelsIsRefused(t *testing.T) {
 }
 
 // quote makes a literal of any name that can be one, and refuses the rest, so a
-// name from data is never SQL text (D30). The literal is read back by DuckDB
+// name from data is never SQL text. The literal is read back by DuckDB
 // itself, and what comes back is the name.
 // Risk: a quote, a semicolon or a newline in a part, a concern or a path ends
 // the literal early and runs the rest as a statement.

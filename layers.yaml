@@ -656,7 +656,7 @@ layers:
       - internal/host/store
       - internal/model
       - internal/port
-    why: "arch.layers.7: the store imports no core and no other adapter, only the leaf packages its speed copy's cache needs: the lock and the writer as ports over the model, and the digest that names a copy; DuckDB is its library alone (the external table below)"
+    why: "arch.layers.7: internal/host/store imports no core and no other adapter, only the leaf packages its speed copy's cache needs: the lock and the writer as ports over the model, and the digest that names a copy; DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host
@@ -1077,7 +1077,7 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
-  # The store (G15) is a package of the root module, internal/host/store, linked
+  # The store is a package of the root module, internal/host/store, linked
   # through cgo: its package alone imports the driver, and no other file of the
   # root does.
   - path: github.com/duckdb

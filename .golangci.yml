@@ -2048,7 +2048,7 @@ linters:
           files: ["**/internal/host/store/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7: the store imports no core and no other adapter, only the leaf packages its speed copy's cache needs: the lock and the writer as ports over the model, and the digest that names a copy; DuckDB is its library alone (the external table below)"
+              desc: "arch.layers.7: internal/host/store imports no core and no other adapter, only the leaf packages its speed copy's cache needs: the lock and the writer as ports over the model, and the digest that names a copy; DuckDB is its library alone (the external table below)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/digest$
