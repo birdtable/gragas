@@ -57,8 +57,8 @@ func promoteCiting(t *testing.T, dir string, env map[string]string, id, slug str
 	}
 	ruleStatus(t, dir, id, "proposed", to)
 	handDecision(t, dir, slug)
-	handLine(t, dir, "promote", "rule:"+id, map[string]string{"status": "proposed"}, map[string]string{"status": to}, slug,
-		"gragas rule promote "+id+" --decision "+slug)
+	handLine(t, dir, handEntry{kind: "promote", entity: "rule:" + id, before: map[string]string{"status": "proposed"}, after: map[string]string{"status": to}, decision: slug,
+		command: "gragas rule promote " + id + " --decision " + slug})
 }
 
 // twoBranches is side made from main by onSide and committed, then onMain on
@@ -181,20 +181,5 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 		if !strings.Contains(flat(r.stdout), w) {
 			t.Errorf("the listing does not say %q:\n%s%s", w, r.stdout, r.stderr)
 		}
-	}
-}
-
-// appendedBoth resolves a merge where both sides appended to each named file:
-// HEAD's file, then what side added since the base, as guard staged's hint
-// says to take a file both sides only added to.
-func appendedBoth(t *testing.T, dir string, env map[string]string, names ...string) {
-	t.Helper()
-	for _, name := range names {
-		base, ours, theirs := gitIn(t, dir, env, "show", gateBase+":"+name), gitIn(t, dir, env, "show", "HEAD:"+name), gitIn(t, dir, env, "show", "side:"+name)
-		if !strings.HasPrefix(theirs, base) || !strings.HasPrefix(ours, base) {
-			t.Fatalf("a side's %s does not extend the base's", name)
-		}
-		write(t, dir, name, ours+theirs[len(base):])
-		gitIn(t, dir, env, "add", name)
 	}
 }

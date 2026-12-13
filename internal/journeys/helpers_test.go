@@ -45,23 +45,6 @@ func read(t *testing.T, dir, name string) string {
 	return string(b)
 }
 
-func why() []string {
-	return []string{"--decision-title", "It no longer holds", "--decision-text", "The rule says what the code stopped doing."}
-}
-
-func with(args []string, more ...string) []string {
-	return append(append([]string{}, args...), more...)
-}
-
-func hist(t *testing.T, dir string) int {
-	t.Helper()
-	b := strings.TrimSpace(read(t, dir, "history.jsonl"))
-	if b == "" {
-		return 0
-	}
-	return strings.Count(b, "\n") + 1
-}
-
 // fixtureParentPin is where fixture-base's rulebook.yaml says its parent,
 // fixture-parent 0.9.0, is fetched from and the content hash it is held to:
 // a host no journey reaches. A journey that fetches the parent points the
@@ -168,19 +151,6 @@ func fetchParent(t *testing.T, dir string, env map[string]string) {
 	}
 }
 
-// squeezed is s with no white space at all, so a check reads a message
-// whatever the width wrapped it at, a path longer than a line cut in two
-// among it.
-func squeezed(s string) string { return strings.Join(strings.Fields(s), "") }
-
-// says fails the journey unless r said want, wherever its lines broke.
-func says(t *testing.T, what string, r result, want string) {
-	t.Helper()
-	if !strings.Contains(squeezed(r.stdout+r.stderr), squeezed(want)) {
-		t.Fatalf("%s: lacks %q\n%s%s", what, want, r.stdout, r.stderr)
-	}
-}
-
 // cachedParent says whether the releases cache holds a release's bundle:
 // a folder a fetch kept.
 func cachedParent(t *testing.T, env map[string]string) bool {
@@ -199,24 +169,6 @@ func cachedParent(t *testing.T, env map[string]string) bool {
 		t.Fatal(err)
 	}
 	return found
-}
-
-// lastEnding is the closing word the run log holds for the last run.
-func lastEnding(t *testing.T, env map[string]string) string {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(appFolders(t, env).State, "runs.jsonl"))
-	if err != nil {
-		t.Fatalf("no run record: %v", err)
-	}
-	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-	// go-run's runlog calls the closing word outcome.
-	var r struct {
-		Ending string `json:"outcome"`
-	}
-	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &r); err != nil {
-		t.Fatal(err)
-	}
-	return r.Ending
 }
 
 // flat is s with every run of spaces and line breaks one space, so a check
@@ -269,15 +221,6 @@ func promoteRepo(t *testing.T) string {
 	return dir
 }
 
-func decide() []string {
-	return []string{"--decision-title", "Try it", "--decision-text", "Let it run a release."}
-}
-
-func newArgs() []string {
-	return []string{"rule", "new", "--concern", "go.errors", "--statement", "Return errors, do not panic.",
-		"--strength", "must", "--own", "--decision-title", "Errors are returned", "--decision-text", "Panics hide failures from the caller."}
-}
-
 // bindRepo is the promote book with go.errors.2 active, since a proposed rule
 // is in no preset and a binding of it moves no entry.
 func bindRepo(t *testing.T) string {
@@ -297,8 +240,17 @@ func bindRepo(t *testing.T) string {
 // space), and a plan digest that no command planned, so only a gate that
 // reads the line's fields, never one that makes the plan again, takes it as
 // one. before and after are the lifecycle fields as a status line holds them.
-func handLine(t *testing.T, dir, kind, entity string, before map[string]string, after map[string]string, decision, command string) {
+// handEntry is what handLine writes: the kind and entity of the line, the
+// lifecycle fields before and after, the decision slug and the command text.
+type handEntry struct {
+	kind, entity      string
+	before, after     map[string]string
+	decision, command string
+}
+
+func handLine(t *testing.T, dir string, e handEntry) {
 	t.Helper()
+	kind, entity, before, after, decision, command := e.kind, e.entity, e.before, e.after, e.decision, e.command
 	old := strings.TrimSpace(read2(dir, "history.jsonl"))
 	line := map[string]any{
 		"format": 3, "kind": kind, "entity": entity, "after": after,
@@ -423,7 +375,7 @@ func ruleIsMust(t *testing.T, dir, id string) bool {
 func handDecisionNew(t *testing.T, dir, slug string) {
 	t.Helper()
 	handDecision(t, dir, slug)
-	handLine(t, dir, "new", "decision:"+slug, nil, map[string]string{"literal": "head"}, "", "gragas decision new --decision-slug "+slug)
+	handLine(t, dir, handEntry{kind: "new", entity: "decision:" + slug, after: map[string]string{"literal": "head"}, command: "gragas decision new --decision-slug " + slug})
 }
 
 // historyRepo is a rulebook repository whose history is the named file of
