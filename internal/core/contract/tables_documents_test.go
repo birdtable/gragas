@@ -8,16 +8,6 @@ import (
 	"github.com/birdtable/go-sql/ddl"
 )
 
-// tableNamed is the table called name, and whether there is one.
-func tableNamed(tables []ddl.Table, name string) (ddl.Table, bool) {
-	for _, tb := range tables {
-		if tb.Name == name {
-			return tb, true
-		}
-	}
-	return ddl.Table{}, false
-}
-
 // refersTo reports whether table has a foreign key from column to ref.refColumn.
 func refersTo(tb ddl.Table, column, ref, refColumn string) bool {
 	for _, fk := range tb.ForeignKeys {
@@ -42,11 +32,7 @@ func TestADocumentIsFoundByTagAndAppliesWhereTheScopeOfARuleHolds(t *testing.T) 
 		{"document_tags", "tag_id", "tags"},
 		{"document_scopes", "scope_id", "scopes"},
 	} {
-		tb, ok := tableNamed(Tables(), c.table)
-		if !ok {
-			t.Errorf("no table %s is declared", c.table)
-			continue
-		}
+		tb := tableNamed(t, c.table)
 		if !slices.Equal(tb.PrimaryKey, []string{"document_id", c.other}) {
 			t.Errorf("%s has key %v, want document_id and %s", c.table, tb.PrimaryKey, c.other)
 		}
