@@ -261,7 +261,7 @@ shared:
   # of ddl.Render, held back until the adapter's code existed.
   - capability: table-render
     owner: internal/host/store
-    export: Load
+    export: New
     shared: {package: github.com/birdtable/go-sql/ddl, export: Render}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.Render

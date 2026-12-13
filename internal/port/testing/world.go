@@ -89,6 +89,9 @@ type World struct {
 	plugins Standin
 	// fileJournals is each root's file journal.
 	fileJournals map[model.Root]*fileJournal
+	// dependencies is the rows Dependencies.Read answers for each root.
+	dependencies map[depKey][]model.Dependency
+	depErrs      map[depKey]error
 	// store is what SeedStore said the rulebook holds, storeLoaded every Load
 	// the Store took, and storeAsked every Select a Rulebook took.
 	store       *StoreSeed
@@ -134,6 +137,7 @@ func (w *World) Ports() port.Ports {
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
 		Plugins: &w.plugins, FileJournal: fileJournalPort{w}, Store: storePort{w},
+		Dependencies: dependenciesPort{w},
 	}
 }
 

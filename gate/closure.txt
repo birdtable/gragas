@@ -1,6 +1,6 @@
 # The external modules the shipped binary may link (supply.intake.2), one per line.
 # The list only falls: a module linked and not listed fails, and a module listed and
-# no longer linked is taken off. Read with cgo off for each platform gate.ShippedPlatforms
+# no longer linked is taken off. Read with cgo on, as the release builds, for each platform gate.ShippedPlatforms
 # names (darwin/arm64, linux/amd64, linux/arm64 and windows/amd64), joined (A67).
 # 2026-12-04: go-landlock and libcap/psx, the Linux sandboxed level through go-proc/sandbox
 # (psx is go-landlock's all-threads helper, so the block is set on every thread).
