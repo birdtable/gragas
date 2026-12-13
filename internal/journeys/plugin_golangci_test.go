@@ -162,7 +162,7 @@ func approvedRows(answer string) ([]string, error) {
 }
 
 // TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach:
-// ast-grep 2.0.0, eslint 2.0.0 and tsc 2.0.0, from the folders
+// ast-grep 2.0.0, eslint 2.0.1 and tsc 2.0.0, from the folders
 // this tree carries, with golangci-lint 2.0.0: each is added by plugin add
 // and locked at the digest tools.yaml pins, is listed not approved, and is
 // listed approved after plugin approve with that digest; the screen of the
@@ -170,7 +170,7 @@ func approvedRows(answer string) ([]string, error) {
 // version that reads as another's.
 func TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach(t *testing.T) {
 	t.Parallel()
-	keys := []string{"ast-grep@2.0.0", "eslint@2.0.0", "golangci-lint@2.0.0", "tsc@2.0.0"}
+	keys := []string{"ast-grep@2.0.0", "eslint@2.0.1", "golangci-lint@2.0.0", "tsc@2.0.0"}
 	dir := rulebookFrom(t, fixtureCopy(t, "base"))
 	env := ruleEnv(t)
 	listed := func() map[string]bool {

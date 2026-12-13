@@ -12,9 +12,9 @@ plugins:
     digest: "sha256:6585a3ddde3a703d392b9f60c65b67e30a1c584d1b7a34ff8413c6c5f4c59a17"
   -
     name: eslint
-    version: 2.0.0
+    version: 2.0.1
     source: local
-    digest: "sha256:661da579eaf63c73a8fb5c90a3de15d65eb1852af4007f836c71832e047c6885"
+    digest: "sha256:ff40ca7f7e922c491120fd69cbbb6a899bbd422b091449095b2ceeffb76bae9e"
   -
     name: golangci-lint
     version: 2.0.0
