@@ -84,7 +84,7 @@ func unseededTable() []unseededCase {
 		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},
 		{method: "FileJournal.Forget", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Forget(root, "r") }},
 		{method: "Store.Load", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Store.Load(ctx, []ddl.Table{{Name: "t"}}, nil, nil)
+			_, err := p.Store.Load(ctx, []ddl.Table{{Name: "t"}}, nil, nil, nil)
 			return err
 		}},
 		{method: "History.Base", call: func(ctx context.Context, p port.Ports) error {

@@ -17,9 +17,10 @@ import (
 type StoreSetup struct {
 	S port.Store
 	// Tables and Checks are the definitions, and Files the bytes of the files.
-	Tables []ddl.Table
-	Checks []port.TableCheck
-	Files  []model.StoreFile
+	Tables      []ddl.Table
+	Checks      []port.TableCheck
+	Definitions []port.Definition
+	Files       []model.StoreFile
 	// Query is a SELECT with one placeholder, Params binds it, and Rows is its answer.
 	Query  string
 	Params []any
@@ -81,12 +82,23 @@ func storeLoad(t *testing.T, build StoreMaker) {
 	t.Run("Load refuses no tables", func(t *testing.T) {
 		t.Parallel()
 		s := build(t)
-		rb, err := s.S.Load(t.Context(), nil, s.Checks, s.Files)
+		rb, err := s.S.Load(t.Context(), nil, s.Checks, s.Definitions, s.Files)
 		if err == nil {
 			if cerr := rb.Close(); cerr != nil {
 				t.Errorf("Close() = %v", cerr)
 			}
 			t.Errorf("Load(no tables) error = <nil>, want an error")
+		}
+	})
+	t.Run("Load refuses a definition that is not one SELECT", func(t *testing.T) {
+		t.Parallel()
+		s := build(t)
+		rb, err := s.S.Load(t.Context(), s.Tables, s.Checks, []port.Definition{{Name: "bad", Query: "DROP TABLE t"}}, s.Files)
+		if err == nil {
+			if cerr := rb.Close(); cerr != nil {
+				t.Errorf("Close() = %v", cerr)
+			}
+			t.Errorf("Load(a definition that writes) error = <nil>, want an error")
 		}
 	})
 }
@@ -134,7 +146,7 @@ func storeCancelled(t *testing.T, build StoreMaker) {
 		s := build(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if _, err := s.S.Load(ctx, s.Tables, s.Checks, s.Files); !errors.Is(err, context.Canceled) {
+		if _, err := s.S.Load(ctx, s.Tables, s.Checks, s.Definitions, s.Files); !errors.Is(err, context.Canceled) {
 			t.Errorf("Load(cancelled) error = %v, want context.Canceled", err)
 		}
 	})
@@ -142,7 +154,7 @@ func storeCancelled(t *testing.T, build StoreMaker) {
 
 func mustLoad(t *testing.T, s StoreSetup) port.Rulebook {
 	t.Helper()
-	rb, err := s.S.Load(t.Context(), s.Tables, s.Checks, s.Files)
+	rb, err := s.S.Load(t.Context(), s.Tables, s.Checks, s.Definitions, s.Files)
 	if err != nil {
 		t.Fatalf("Load = %v", err)
 	}
