@@ -4,6 +4,16 @@ CREATE TABLE IF NOT EXISTS dimensions (
   when_missing VARCHAR DEFAULT 'nothing' NOT NULL CHECK (when_missing IN ('refuse', 'warn', 'nothing')),
   PRIMARY KEY (dimension_id)
 );
+CREATE TABLE IF NOT EXISTS document_scopes (
+  document_id VARCHAR NOT NULL,
+  scope_id VARCHAR NOT NULL,
+  PRIMARY KEY (document_id, scope_id)
+);
+CREATE TABLE IF NOT EXISTS document_tags (
+  document_id VARCHAR NOT NULL,
+  tag_id VARCHAR NOT NULL,
+  PRIMARY KEY (document_id, tag_id)
+);
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id VARCHAR NOT NULL,
   scope_id VARCHAR NOT NULL,

@@ -1,3 +1,7 @@
+-- document_scopes(scope_id) -> scopes(scope_id)
+SELECT count(*) FROM "document_scopes" AS c WHERE c."scope_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "scopes" AS p WHERE p."scope_id" = c."scope_id");
+-- document_tags(tag_id) -> tags(tag_id)
+SELECT count(*) FROM "document_tags" AS c WHERE c."tag_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "tags" AS p WHERE p."tag_id" = c."tag_id");
 -- exemption_sources(rule_id, scope_id) -> exemptions(rule_id, scope_id)
 SELECT count(*) FROM "exemption_sources" AS c WHERE c."rule_id" IS NOT NULL AND c."scope_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "exemptions" AS p WHERE p."rule_id" = c."rule_id" AND p."scope_id" = c."scope_id");
 -- exemptions(rule_id) -> rules(rule_id)
