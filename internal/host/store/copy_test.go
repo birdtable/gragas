@@ -205,9 +205,10 @@ func TestTwoBuildersAtOnceTakeTheLockAndBuildOnce(t *testing.T) {
 	c := cacheOf(t, 1, &builds)
 	l := &lock{waiting: make(chan struct{}, 2)}
 	c.Lock = l
-	second := make(chan struct{})
+	entered, second := make(chan struct{}, 2), make(chan struct{})
 	build := c.Build
 	c.Build = func(ctx context.Context, file, dir string) error {
+		entered <- struct{}{}
 		<-second
 		return build(ctx, file, dir)
 	}
@@ -218,8 +219,17 @@ func TestTwoBuildersAtOnceTakeTheLockAndBuildOnce(t *testing.T) {
 	for i := range 2 {
 		wg.Go(func() { paths[i], _, errs[i] = c.Path(t.Context(), dir) })
 	}
-	<-l.waiting
-	<-l.waiting
+	// One builder builds while the other reaches the lock; with no lock both
+	// build at once, which ends the wait too, so the test is red, not hung.
+	building, waits := 0, 0
+	for (building != 1 || waits != 2) && building < 2 {
+		select {
+		case <-entered:
+			building++
+		case <-l.waiting:
+			waits++
+		}
+	}
 	close(second)
 	wg.Wait()
 	if errs[0] != nil || errs[1] != nil || paths[0] != paths[1] {
