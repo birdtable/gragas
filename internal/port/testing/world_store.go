@@ -1,0 +1,188 @@
+package porttest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-sql/ddl"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// StoreSeed is what the rulebook holds, as the fake answers it: the rows each
+// query text gets. The fake runs no SQL, so a query it was not seeded for is a
+// call the test did not seed.
+type StoreSeed struct {
+	// Selects is the rows of each query, by its text with white space at both ends trimmed.
+	Selects map[string]model.StoreRows
+}
+
+// StoreLoad is one Load the fake took: the tables, the checks and the files as given.
+type StoreLoad struct {
+	Tables []ddl.Table
+	Checks []port.TableCheck
+	Files  []model.StoreFile
+}
+
+// StoreAsk is one Select the fake took: the query as given and its params.
+type StoreAsk struct {
+	Query  string
+	Params []any
+}
+
+// SeedStore says what the rulebook holds, and seeding it again replaces what it
+// held.
+func (w *World) SeedStore(s StoreSeed) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for what, rows := range seedRows(s) {
+		if err := rows.Check(); err != nil {
+			w.t.Errorf("SeedStore: %s: %v", what, err)
+			return
+		}
+	}
+	w.store = &StoreSeed{Selects: maps.Clone(s.Selects)}
+}
+
+// StoreLoaded is every Load the fake took, in order, each with its own copy of
+// the bytes.
+func (w *World) StoreLoaded() []StoreLoad {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.storeLoaded)
+}
+
+// StoreAsked is every Select the fake took, in order.
+func (w *World) StoreAsked() []StoreAsk {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.storeAsked)
+}
+
+type storePort struct{ w *World }
+
+// Load answers the seeded rulebook, once there are tables; an
+// unseeded store is an unseeded call.
+func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (port.Rulebook, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("Store.Load: %w", err)
+	}
+	w := p.w
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(tables) == 0 {
+		return nil, errors.New("Store.Load: no tables")
+	}
+	if w.store == nil {
+		return nil, w.unseeded("Store.Load", "no store is seeded")
+	}
+	kept := StoreLoad{Tables: slices.Clone(tables), Checks: slices.Clone(checks), Files: make([]model.StoreFile, len(files))}
+	for i, f := range files {
+		kept.Files[i] = model.StoreFile{Name: f.Name, Data: slices.Clone(f.Data)}
+	}
+	w.storeLoaded = append(w.storeLoaded, kept)
+	return &rulebook{w: w, seed: *w.store}, nil
+}
+
+type rulebook struct {
+	w      *World
+	seed   StoreSeed
+	closed bool
+}
+
+// writeWords are the words that make a statement more than a read, in any
+// place of it: a WITH that holds an INSERT or a DELETE is not a SELECT.
+func writeWords() map[string]bool {
+	return map[string]bool{"insert": true, "update": true, "delete": true, "drop": true, "create": true,
+		"alter": true, "attach": true, "detach": true, "copy": true, "pragma": true, "call": true, "set": true,
+		"install": true, "load": true, "export": true, "import": true, "truncate": true, "replace": true,
+		"merge": true, "vacuum": true, "checkpoint": true, "use": true}
+}
+
+// isSelect is whether q is one SELECT or WITH statement, as far as a fake that
+// runs no SQL can tell: it starts with SELECT or WITH, has no semicolon but a
+// last one, and names no write word outside a quoted string.
+func isSelect(q string) bool {
+	q = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(q), ";"))
+	low := strings.ToLower(q)
+	if !strings.HasPrefix(low, "select ") && !strings.HasPrefix(low, "with ") {
+		return false
+	}
+	inString := false
+	banned := writeWords()
+	word := strings.Builder{}
+	flush := func() bool {
+		w := word.String()
+		word.Reset()
+		return !banned[w]
+	}
+	for _, c := range low {
+		switch {
+		case c == '\'':
+			inString = !inString
+			if !flush() {
+				return false
+			}
+		case inString:
+		case c == ';':
+			return false
+		case c == '_' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9':
+			word.WriteRune(c)
+		default:
+			if !flush() {
+				return false
+			}
+		}
+	}
+	return flush()
+}
+
+func (r *rulebook) Select(ctx context.Context, query string, params ...any) (model.StoreRows, error) {
+	if err := ctx.Err(); err != nil {
+		return model.StoreRows{}, fmt.Errorf("Rulebook.Select: %w", err)
+	}
+	r.w.mu.Lock()
+	defer r.w.mu.Unlock()
+	if r.closed {
+		return model.StoreRows{}, fmt.Errorf("Rulebook.Select: %w", port.ErrClosed)
+	}
+	if !isSelect(query) {
+		return model.StoreRows{}, fmt.Errorf("Rulebook.Select: %w", port.ErrNotSelect)
+	}
+	r.w.storeAsked = append(r.w.storeAsked, StoreAsk{Query: query, Params: slices.Clone(params)})
+	rows, ok := r.seed.Selects[strings.TrimSpace(query)]
+	if !ok {
+		return model.StoreRows{}, r.w.unseeded("Rulebook.Select", "the query %q", query)
+	}
+	return cloneRows(rows), nil
+}
+
+func (r *rulebook) Close() error {
+	r.w.mu.Lock()
+	defer r.w.mu.Unlock()
+	r.closed = true
+	return nil
+}
+
+// cloneRows is rows with its own slices, so a caller that changes an answer
+// changes no seed.
+func cloneRows(in model.StoreRows) model.StoreRows {
+	out := model.StoreRows{Columns: slices.Clone(in.Columns), Rows: make([][]any, len(in.Rows))}
+	for i, row := range in.Rows {
+		out.Rows[i] = slices.Clone(row)
+	}
+	return out
+}
+
+// seedRows is every rows a seed holds, each named for a failure.
+func seedRows(s StoreSeed) map[string]model.StoreRows {
+	out := map[string]model.StoreRows{}
+	for q, r := range s.Selects {
+		out["the query "+q] = r
+	}
+	return out
+}

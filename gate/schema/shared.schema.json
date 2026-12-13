@@ -35,7 +35,7 @@
             "additionalProperties": false,
             "required": ["package", "export"],
             "properties": {
-              "package": {"type": "string", "pattern": "^github\\.com/birdtable/go-(console|files|run)(/[a-z0-9][a-z0-9._-]*)*$"},
+              "package": {"type": "string", "pattern": "^github\\.com/birdtable/go-(console|files|run|sql)(/[a-z0-9][a-z0-9._-]*)*$"},
               "export": {"$ref": "#/$defs/export"}
             }
           },

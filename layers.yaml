@@ -1080,6 +1080,18 @@ external:
   - path: github.com/duckdb
     owner: internal/host/store
     why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
+  # The published tables are go-sql ddl.Table values: the contract context
+  # declares them and holds their goldens, and ddl imports the standard library
+  # alone, so the package stays pure. The store adapter renders them and runs the
+  # reference queries. The Store port takes the values as they are, so the port and its fake import ddl too.
+  - path: github.com/birdtable/go-sql/ddl
+    owner: internal/core/contract
+    pure: true
+    also:
+      - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
+      - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
+      - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
+      - {owner: internal/host/store, why: "the adapter renders the handed tables and runs their reference queries", files: [adapter.go, tests]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1477,6 +1489,9 @@ ports:
     - port: FileJournal
       subject: "the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten"
       adapter: internal/host/fs
+    - port: Store
+      subject: "a rulebook folder read into a store the core asks: a protected SELECT with bound params, and the views over the rules, scopes and tags"
+      adapter: internal/host/store
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas

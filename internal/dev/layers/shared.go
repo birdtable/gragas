@@ -40,7 +40,7 @@ const (
 // SharedModules are the shared modules gragas imports, the platform's
 // libraries: a row's shared package is a package of one of them.
 func SharedModules() []string {
-	return []string{"github.com/birdtable/go-console", "github.com/birdtable/go-files", "github.com/birdtable/go-run"}
+	return []string{"github.com/birdtable/go-console", "github.com/birdtable/go-files", "github.com/birdtable/go-run", "github.com/birdtable/go-sql"}
 }
 
 // SharedModuleOf is the shared module pkg is a package of, "" when none.

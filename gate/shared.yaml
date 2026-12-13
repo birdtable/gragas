@@ -230,6 +230,42 @@ shared:
     export: Speaker
     status: local
     since: 0.1.0
+  # The published tables: go-sql's ddl.Table values, declared once in the
+  # contract context, so a table is written in one place and no hand-written
+  # CREATE TABLE stands anywhere else. No primitive is banned: a declaration
+  # is a value, not a call.
+  - capability: table-declaration
+    owner: internal/core/contract
+    export: Tables
+    shared: {package: github.com/birdtable/go-sql/ddl, export: Table}
+    status: shared
+    since: 0.1.0
+  # The dangling-reference queries: ddl.References gives one query for each
+  # foreign key, which a database that holds no key runs after a load. DuckDB
+  # holds none, and the store adapter that renders and runs them is not in the
+  # tree yet, so the row is later and bans nothing; it names the adapter as
+  # owner when the adapter lands.
+  - capability: table-references
+    owner: internal/core/contract
+    export: Tables
+    shared: {package: github.com/birdtable/go-sql/ddl, export: References}
+    primitives:
+      - call: github.com/birdtable/go-sql/ddl.References
+      - call: github.com/birdtable/go-sql/ddl.Render
+    status: later
+    until: "the store adapter lands and takes the published tables from the contract context to render and to check"
+    since: 0.1.0
+  # The golden files of the tables: ddl.CheckGoldens compares what the tables
+  # render to as each database gets them with the files held beside the
+  # declaration, so a change to a column is a diff in review.
+  - capability: table-goldens
+    owner: internal/core/contract
+    export: Tables
+    shared: {package: github.com/birdtable/go-sql/ddl, export: CheckGoldens}
+    primitives:
+      - call: github.com/birdtable/go-sql/ddl.CheckGoldens
+    status: shared
+    since: 0.1.0
 removed:
   - capability: common-git-dir
     decision: common-git-dir-read-where-used

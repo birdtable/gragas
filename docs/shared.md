@@ -27,3 +27,6 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - journal-copy: use `Journal.Keep` of `internal/host/fs`; later, until a go-files tag keeps and restores a file over two roots.
 - private-dir: use `Private` of `internal/host/trust` (trust.MkdirPrivate of go-files).
 - first-error-writer: use `Speaker` of `internal/dev/say`.
+- table-declaration: use `Tables` of `internal/core/contract` (ddl.Table of go-sql).
+- table-references: use `Tables` of `internal/core/contract` (ddl.References of go-sql); later, until the store adapter lands and takes the published tables from the contract context to render and to check, the lint will refuse github.com/birdtable/go-sql/ddl.References, github.com/birdtable/go-sql/ddl.Render.
+- table-goldens: use `Tables` of `internal/core/contract` (ddl.CheckGoldens of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.CheckGoldens.
