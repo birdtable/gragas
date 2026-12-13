@@ -459,7 +459,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | governance.review_days | integer | 1.0 | required | to be written |
 | governance.trial_releases | integer | 1.0 | required | to be written |
 | imports | array | 1.0 | `[]` | to be written |
-| imports[].content_hash | digestOrEmpty | 1.0 | `""` | to be written |
+| imports[].content_hash | contentHashOrEmpty | 1.0 | `""` | to be written |
 | imports[].parts | array | 1.0 | required | to be written |
 | imports[].rulebook | text | 1.0 | required | to be written |
 | imports[].version | semver | 1.0 | required | to be written |

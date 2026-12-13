@@ -1262,7 +1262,7 @@
           "name": "content-hash",
           "type": "string",
           "default": "",
-          "usage": "A project: the hash the release's tree must have, t2:\u003c64 hex digits\u003e, as the maintainer states it"
+          "usage": "A project: the hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line"
         },
         {
           "name": "docs-url",

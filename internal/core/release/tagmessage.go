@@ -1,0 +1,53 @@
+package release
+
+import (
+	"strings"
+)
+
+// TagMessage is what a release's annotated tag says of the release it names:
+// the rulebook and version of its first line, and the fingerprint of its tree.
+type TagMessage struct {
+	// Rulebook is the rulebook's name, from "release <name> <version>".
+	Rulebook string
+	// Version is the release, major.minor.patch with no v.
+	Version string
+	// Fingerprint is the value of the "fingerprint: " line, "" when the
+	// message has none. It is the tree sum as the release writer prints it,
+	// t2: and 64 lowercase hex digits.
+	Fingerprint string
+}
+
+// fingerprintLine is the prefix of the line that states the fingerprint.
+const fingerprintLine = "fingerprint: "
+
+// ParseTagMessage reads the message of a release's tag: a first line
+// "release <rulebook name> <version>" and a line "fingerprint: <value>", the
+// value exactly as the release writer prints it. Any other line is ignored.
+// A first line of another shape, a version that is not major.minor.patch, or a
+// fingerprint that is no tree sum (t2: and 64 lowercase hex digits), or one
+// stated twice, is refused as TagMessageBad. A message with no fingerprint line is
+// not refused here: it is answered with an empty Fingerprint, and Fetch refuses
+// it unless the maintainer's content hash is given.
+func ParseTagMessage(msg string) (TagMessage, error) {
+	lines := strings.Split(strings.ReplaceAll(msg, "\r\n", "\n"), "\n")
+	first := strings.Fields(lines[0])
+	if len(first) != 3 || first[0] != "release" || !semverRE.MatchString(first[2]) {
+		return TagMessage{}, refuse(TagMessageBad, "the tag's first line is %q, not \"release <rulebook name> <version>\" with the version major.minor.patch", clip(lines[0]))
+	}
+	out := TagMessage{Rulebook: first[1], Version: first[2]}
+	for _, l := range lines[1:] {
+		value, ok := strings.CutPrefix(l, fingerprintLine)
+		if !ok {
+			continue
+		}
+		if out.Fingerprint != "" {
+			return TagMessage{}, refuse(TagMessageBad, "the tag states its fingerprint twice")
+		}
+		rest, ok := strings.CutPrefix(value, TreeHash)
+		if !ok || !isHex64(rest) {
+			return TagMessage{}, refuse(TagMessageBad, "the tag's fingerprint is %q, which is no tree sum: it is %q and 64 lowercase hex digits", clip(value), TreeHash)
+		}
+		out.Fingerprint = value
+	}
+	return out, nil
+}
