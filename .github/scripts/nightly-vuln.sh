@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The nightly's vulnerability scan, read for a tag: the newest completed run of the nightly workflow on main
 # that a schedule or a dispatch started, its head_sha as the commit the scan read, and the conclusion of its
-# job named vuln. It is the whole of the read, so that an artifact the nightly publishes in its place changes
-# this script and no other. It reads through gh api alone and prints its verdict to the step summary.
+# job "nightly / deps": go-nightly's deps job, which runs govulncheck, called by long-runs.yml's job nightly. It is
+# the whole of the read, so that an artifact the nightly publishes in its place changes this script and no other.
+# It reads through gh api alone and prints its verdict to the step summary.
 #
 # Environment: GH_TOKEN (read by gh), REPO (owner/name), SHA (the tag's commit), NIGHTLY (the workflow's file
 # name), GITHUB_STEP_SUMMARY, and NOW, the epoch seconds the age is taken against (the clock when unset).
@@ -52,9 +53,10 @@ for f in go.mod go.sum tools/go.mod tools/go.sum; do
   b=$(blob "$f" "$SHA")
   [ "$a" = "$b" ] || fail "$f at the nightly's commit $night is not the tag's: run $id read another module graph, so the tag fails closed"
 done
-vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "vuln") | .conclusion] | join(",")')
+# A night's run holds a job for each part, leg and fuzz target, more than a page: the jobs are paged through.
+vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '.jobs[] | select(.name == "nightly / deps") | .conclusion' --paginate | paste -sd, -)
 case "$vuln" in
   success) echo "- vuln: passed in run $id of $NIGHTLY, $at, at $night, whose go.mod and go.sum, the root's and tools/'s, are the tag's" >> "$GITHUB_STEP_SUMMARY" ;;
-  '') fail "run $id (event $ev) of $NIGHTLY has no job named vuln, so the tag fails closed" ;;
-  *) fail "the vuln job of run $id (event $ev) ended $vuln" ;;
+  '') fail "run $id (event $ev) of $NIGHTLY has no job named nightly / deps, so the tag fails closed" ;;
+  *) fail "the nightly / deps job of run $id (event $ev) ended $vuln" ;;
 esac

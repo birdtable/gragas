@@ -3,12 +3,11 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 const longRunsFile = ".github/workflows/long-runs.yml"
@@ -23,13 +22,161 @@ type longRuns struct {
 	Permissions map[string]string `json:"permissions"`
 	Jobs        map[string]struct {
 		If          string            `json:"if"`
+		Uses        string            `json:"uses"`
 		Needs       []string          `json:"needs"`
 		Permissions map[string]string `json:"permissions"`
 	} `json:"jobs"`
 }
 
-// longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a job
-// the report does not read, a token with more than its job needs, or a keeper that is gone.
+// releaseRowSystems is where the nightly runs each release row, by task: the tier whole on Linux alone, its two halves on Windows
+// and the Apple-silicon macOS pool (never the Intel pool), and the release build as a dry run on Linux. An entry with no systems
+// runs on ubuntu-latest alone, so a row that loses its systems silently drops the tier from Windows and macOS.
+func releaseRowSystems() map[string][]string {
+	apple := []string{"windows-latest", "macos-latest"}
+	return map[string][]string{"ci-release": nil, "ci-release-tests": apple, "ci-release-checks": apple, "ci-release-dry-run": nil}
+}
+
+// nightlyEntries are the extra-checks entries of the nightly call of a long-runs.yml.
+func nightlyEntries(t *testing.T, doc string) []extraCheck {
+	t.Helper()
+	var f struct {
+		Jobs map[string]struct {
+			With map[string]json.RawMessage `json:"with"`
+		} `json:"jobs"`
+	}
+	ciDocInto(t, doc, &f)
+	raw := f.Jobs["nightly"].With["extra-checks"]
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		raw = json.RawMessage(text)
+	}
+	var entries []extraCheck
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatalf("the nightly's extra-checks is not a list of entries: %v", err)
+	}
+	return entries
+}
+
+// releaseRowProblems is what is wrong with the nightly's release rows: a row missing or given twice, and a row that does not run on
+// exactly the systems of releaseRowSystems, so the release tier runs nowhere, on Linux alone, or on the Intel pool.
+func releaseRowProblems(entries []extraCheck) []string {
+	var out []string
+	want := releaseRowSystems()
+	for _, task := range slices.Sorted(maps.Keys(want)) {
+		var found []extraCheck
+		for _, e := range entries {
+			if e.Task == task {
+				found = append(found, e)
+			}
+		}
+		if len(found) != 1 {
+			out = append(out, "it has "+strconv.Itoa(len(found))+" extra checks "+task+", not one, so the release tier or its dry run runs nowhere or twice")
+			continue
+		}
+		got := slices.Clone(found[0].Systems)
+		slices.Sort(got)
+		w := slices.Clone(want[task])
+		slices.Sort(w)
+		if !slices.Equal(got, w) {
+			out = append(out, task+" runs on "+strings.Join(found[0].Systems, ", ")+" (none: Linux alone), not on "+strings.Join(want[task], ", ")+" (none: Linux alone)")
+		}
+	}
+	return out
+}
+
+// releaseTfTask is a Taskfile task as far as its members go: the tasks its cmds and deps name.
+type releaseTfTask struct {
+	Cmds []json.RawMessage `json:"cmds"`
+	Deps []json.RawMessage `json:"deps"`
+}
+
+// releaseLeaves are the tasks release-body, or one half of the tier, runs: the lists named in lists are expanded into their members.
+func releaseLeaves(tasks map[string]releaseTfTask, name string, lists map[string]bool) map[string]int {
+	out := map[string]int{}
+	var walk func(n string)
+	walk = func(n string) {
+		for _, raw := range append(slices.Clone(tasks[n].Cmds), tasks[n].Deps...) {
+			var ref struct {
+				Task string `json:"task"`
+			}
+			if json.Unmarshal(raw, &ref) != nil || ref.Task == "" {
+				continue
+			}
+			if lists[ref.Task] {
+				walk(ref.Task)
+			} else {
+				out[ref.Task]++
+			}
+		}
+	}
+	walk(name)
+	return out
+}
+
+// releaseHalvesProblems is what is wrong with the two halves of the release tier against release-body, which the Linux row runs whole:
+// a task of release-body that neither half runs, one a half runs that release-body does not (gate-build, which a half builds the
+// gate with, aside), and a member of release-members that both halves run or one runs twice. Without it a member added to release-members
+// and to no half drops out of the Windows and macOS runs, red nowhere.
+func releaseHalvesProblems(tasks map[string]releaseTfTask) []string {
+	var out []string
+	lists := map[string]bool{"release-members": true, "release-tests-members": true, "release-checks-members": true}
+	body := releaseLeaves(tasks, "release-body", lists)
+	tests := releaseLeaves(tasks, "release-tests-part", lists)
+	checks := releaseLeaves(tasks, "release-checks-part", lists)
+	delete(tests, "gate-build")
+	delete(checks, "gate-build")
+	for task := range body {
+		if tests[task] == 0 && checks[task] == 0 {
+			out = append(out, task+" is run by release-body but by neither half of the tier")
+		}
+	}
+	for _, half := range []struct {
+		name string
+		got  map[string]int
+	}{{"release-tests-part", tests}, {"release-checks-part", checks}} {
+		for task := range half.got {
+			if body[task] == 0 {
+				out = append(out, task+" is run by "+half.name+" but not by release-body")
+			}
+		}
+	}
+	for task := range releaseLeaves(tasks, "release-members", lists) {
+		if n := tests[task] + checks[task]; n != 1 {
+			out = append(out, "member "+task+" of release-members is run "+strconv.Itoa(n)+" times by the two halves, not once")
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// releaseCallLimitProblems is what is wrong with how the ci-release* tasks hold CI's call limit: each sets CALL_LIMIT on the task and
+// hands it to gate/ci-release.sh as its third argument, and the script runs the tier with that argument, not a limit of its own.
+// callLimitTaskfileProblems reads only the whole tier's call (`{{.TASK_EXE}} release`); the halves name no task it knows.
+func releaseCallLimitProblems(taskfile, script string) []string {
+	var out []string
+	tasks := callLimitTasks(taskfile)
+	for _, name := range []string{"ci-release", "ci-release-tests", "ci-release-checks"} {
+		lines := tasks[name]
+		if !slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, "CALL_LIMIT: "+ciCallLimit) }) {
+			out = append(out, "task "+name+" does not set CALL_LIMIT: "+ciCallLimit)
+		}
+		if !slices.ContainsFunc(lines, func(l string) bool {
+			return strings.Contains(l, "gate/ci-release.sh") && strings.Contains(l, callLimitForward)
+		}) {
+			out = append(out, "task "+name+" does not hand"+callLimitForward+" to gate/ci-release.sh")
+		}
+	}
+	if !strings.Contains(script, `NAMES_NOT_ASKED=1 "$limit"`) || strings.Contains(script, "CALL_LIMIT=4m0s") {
+		out = append(out, "gate/ci-release.sh does not run the tier with the CALL_LIMIT it is given, or sets one of its own")
+	}
+	return out
+}
+
+var fullShaCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@[0-9a-f]{40}$`)
+
+// longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
+// not go-nightly at a full commit or whose job is not named nightly (the name the release's vulnerability read
+// takes, "nightly / deps"), a job the report does not read, or a token with more than its job needs.
 func longRunsProblems(w longRuns) []string {
 	var out []string
 	if len(w.On.Schedule) != 1 {
@@ -40,44 +187,40 @@ func longRunsProblems(w longRuns) []string {
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		out = append(out, "the workflow's permissions are not contents: read alone")
 	}
+	if nightly, ok := w.Jobs["nightly"]; !ok {
+		out = append(out, "it has no job named nightly, so the release's vulnerability read finds no job \"nightly / deps\"")
+	} else if !fullShaCall.MatchString(nightly.Uses) {
+		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at a full commit: "+nightly.Uses)
+	}
 	report, ok := w.Jobs["report"]
 	if !ok {
 		out = append(out, "it has no report job, so no red reaches the standing issue")
 	}
-	if _, ok := w.Jobs["keeper"]; !ok {
-		out = append(out, "it has no keeper job, so GitHub stops the schedule after 60 days without activity")
-	}
 	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
 		job := w.Jobs[name]
-		want := map[string]string(nil)
+		want := map[string]string{"contents": "read", "actions": "read"}
 		switch name {
 		case "report":
-			want = map[string]string{"issues": "write"}
-		case "keeper":
-			want = map[string]string{"actions": "write"}
+			want = map[string]string{"issues": "write", "actions": "write"}
 		}
 		if !maps.Equal(job.Permissions, want) {
-			out = append(out, "job "+name+" has permissions "+strings.TrimSpace(strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ","))+", not the ones it needs")
+			out = append(out, "job "+name+" has permissions "+strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ",")+", not the ones it needs")
 		}
-		if name != "plan" && name != "keeper" && !slices.Contains(job.Needs, "plan") {
-			out = append(out, "job "+name+" does not wait for plan, so a dispatch's set and a label's set do not reach it")
-		}
-		if name != "report" && name != "keeper" && !slices.Contains(report.Needs, name) {
+		if name != "report" && !slices.Contains(report.Needs, name) {
 			out = append(out, "the report does not read job "+name+", so its red is never reported")
 		}
 	}
-	for _, name := range []string{"report", "keeper"} {
-		if job, ok := w.Jobs[name]; ok && !strings.Contains(job.If, "github.event_name == 'schedule'") {
-			out = append(out, "job "+name+" runs off the nightly: a dispatch or a label run comments on the standing issue")
-		}
+	if ok && !strings.Contains(report.If, "github.event_name == 'schedule'") {
+		out = append(out, "job report runs off the nightly: a dispatch or a label run comments on the standing issue")
 	}
 	return out
 }
 
-// TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it
-// runs off the hour, every job's result reaches the report, only the report may write issues and
-// only the keeper may write actions. Plants: a schedule on the hour, a job the report leaves out, a
-// write token on a long run, and no keeper.
+// TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it runs off
+// the hour, its call is go-nightly at a full commit in a job named nightly, every job's result reaches the
+// report, and only the report may write issues and actions (its keeper enables the workflow each night).
+// Plants: a schedule on the hour, a call at main, the job renamed, a job the report leaves out, a write token
+// on the call, and a report that runs on a dispatch.
 func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	t.Parallel()
 	var w longRuns
@@ -86,12 +229,32 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		t.Error(p)
 	}
 	text := read(t, longRunsFile)
+	for _, p := range releaseRowProblems(nightlyEntries(t, text)) {
+		t.Errorf("%s: %s", longRunsFile, p)
+	}
+	for _, plant := range []struct{ name, from, to string }{
+		{"a release row gone", `{"task": "ci-release-tests"`, `{"task": "ci-release-tests-gone"`},
+		{"the tests half without its systems", `"ci-release-tests", "systems": ["windows-latest", "macos-latest"], `, `"ci-release-tests", `},
+		{"the checks half on the Intel pool", `"ci-release-checks", "systems": ["windows-latest", "macos-latest"]`, `"ci-release-checks", "systems": ["windows-latest", "macos-latest", "macos-26-intel"]`},
+		{"the whole tier on Windows too", `{"task": "ci-release", "timeout": 60}`, `{"task": "ci-release", "systems": ["ubuntu-latest", "windows-latest"], "timeout": 60}`},
+		{"a row given twice", `{"task": "ci-release-dry-run", "timeout": 12}`, `{"task": "ci-release-dry-run", "timeout": 12}, {"task": "ci-release-dry-run", "timeout": 12}`},
+	} {
+		planted := strings.Replace(text, plant.from, plant.to, 1)
+		if planted == text {
+			t.Errorf("release row plant %q changes nothing: its text is gone from %s", plant.name, longRunsFile)
+			continue
+		}
+		if len(releaseRowProblems(nightlyEntries(t, planted))) == 0 {
+			t.Errorf("release row plant %q: judged sound", plant.name)
+		}
+	}
 	for _, plant := range []struct{ name, from, to string }{
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
-		{"a job the report leaves out", " heavy, explorer,", " explorer,"},
-		{"a write token on a long run", "  heavy:\n    needs: [plan]\n", "  heavy:\n    needs: [plan]\n    permissions:\n      contents: write\n"},
-		{"no keeper", "  keeper:\n", "  keeperx:\n"},
-		{"a job that ignores the plan", "  heavy:\n    needs: [plan]\n", "  heavy:\n"},
+		{"a call at main", "go-nightly.yml@469dd91c8b5c4a27d2b87b4fee4e77bbfbfc0a43", "go-nightly.yml@main"},
+		{"the job renamed", "  nightly:\n", "  night:\n"},
+		{"a job the report leaves out", "needs: [nightly]", "needs: []"},
+		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
+		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
 		if planted == text {
@@ -99,146 +262,15 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 			continue
 		}
 		var pw longRuns
-		doc, err := ordered.ParseTextKeys([]byte(planted))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal([]byte(ordered.JSON(doc, 0)), &pw); err != nil {
-			t.Fatal(err)
-		}
+		ciDocInto(t, planted, &pw)
 		if len(longRunsProblems(pw)) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
 		}
 	}
 }
 
-// nightlyWorkflow reads only the steps of each job: the shared testWorkflow reads a job's matrix
-// os as a string, and the os job's matrix holds a list.
-type nightlyWorkflow struct {
-	Jobs map[string]nightlyJob `json:"jobs"`
-}
-
-type nightlyJob struct {
-	Steps []ciStep `json:"steps"`
-}
-
-// nightlyExplorerProblems are the findings on long-runs.yml's explorer job: it installs the system
-// libraries of both engines, WebKit's among them, then runs explorer-test through the landing's
-// members, with GRAGAS_BROWSER_ENGINES unset or naming webkit, so WebKit runs.
-func nightlyExplorerProblems(w nightlyWorkflow) []string {
-	job, ok := w.Jobs["explorer"]
-	if !ok {
-		return []string{"long-runs.yml has no explorer job, so no nightly run starts the explorer's browsers"}
-	}
-	var out []string
-	deps := slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
-	if deps < 0 || !strings.Contains(job.Steps[deps].Run, "install-deps") || !strings.Contains(job.Steps[deps].Run, "webkit") {
-		out = append(out, "the explorer job does not install WebKit's system libraries")
-	}
-	run := slices.IndexFunc(job.Steps, func(s ciStep) bool {
-		return strings.Contains(s.Run, "gragas-dev landing members") && strings.Contains(s.Run, "explorer-test:")
-	})
-	if run < 0 {
-		return append(out, "the explorer job does not run explorer-test through gragas-dev landing members")
-	}
-	if engines, set := job.Steps[run].Env["GRAGAS_BROWSER_ENGINES"]; set && !strings.Contains(engines, "webkit") {
-		out = append(out, "the explorer job runs explorer-test with GRAGAS_BROWSER_ENGINES="+engines+", which leaves WebKit out")
-	}
-	if deps >= 0 && deps > run {
-		out = append(out, "the explorer job runs explorer-test before it installs the browsers' system libraries")
-	}
-	return out
-}
-
-// TestTheNightlyRunsTheExplorerInBothEngines holds the nightly explorer run (docs/checks.md, On
-// demand). Plants: the engines set to chromium, webkit dropped from the libraries, the libraries
-// installed after the tests, and no job.
-func TestTheNightlyRunsTheExplorerInBothEngines(t *testing.T) {
-	t.Parallel()
-	var w nightlyWorkflow
-	workflowInto(t, longRunsFile, &w)
-	for _, p := range nightlyExplorerProblems(w) {
-		t.Error(p)
-	}
-	plant := func(change func(job *nightlyJob)) nightlyWorkflow {
-		job := w.Jobs["explorer"]
-		job.Steps = slices.Clone(job.Steps)
-		for i := range job.Steps {
-			job.Steps[i].Env = maps.Clone(job.Steps[i].Env)
-		}
-		change(&job)
-		return nightlyWorkflow{Jobs: map[string]nightlyJob{"explorer": job}}
-	}
-	librariesAt := func(job *nightlyJob) int {
-		return slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
-	}
-	plants := map[string]nightlyWorkflow{
-		"chromium": plant(func(job *nightlyJob) {
-			i := slices.IndexFunc(job.Steps, func(s ciStep) bool { return strings.Contains(s.Run, "landing members") })
-			if i >= 0 {
-				if job.Steps[i].Env == nil {
-					job.Steps[i].Env = ciTexts{}
-				}
-				job.Steps[i].Env["GRAGAS_BROWSER_ENGINES"] = "chromium"
-			}
-		}),
-		"webkit dropped from the libraries": plant(func(job *nightlyJob) {
-			if i := librariesAt(job); i >= 0 {
-				job.Steps[i].Run = strings.ReplaceAll(job.Steps[i].Run, "webkit", "")
-			}
-		}),
-		"libraries last": plant(func(job *nightlyJob) {
-			if i := librariesAt(job); i >= 0 {
-				s := job.Steps[i]
-				job.Steps = append(slices.Delete(job.Steps, i, i+1), s)
-			}
-		}),
-		"no job": {Jobs: map[string]nightlyJob{}},
-	}
-	for name, planted := range plants {
-		if len(nightlyExplorerProblems(planted)) == 0 {
-			t.Errorf("plant %q: the check found nothing", name)
-		}
-	}
-}
-
-// longRunsShaProblems is what is wrong with how long-runs.yml names a commit: a job checks out the
-// plan's sha, which on a dispatch or a label is not the run's own, so no script may print
-// GITHUB_SHA as the commit it ran. The report alone names the run's, in its comment, which only
-// the nightly writes.
-func longRunsShaProblems(text string) []string {
-	var out []string
-	for i, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "#") {
-			continue
-		}
-		if strings.Contains(line, "GITHUB_SHA") {
-			out = append(out, "line "+strconv.Itoa(i+1)+" names GITHUB_SHA, not the commit the job checked out: "+strings.TrimSpace(line))
-		}
-	}
-	return out
-}
-
-// TestTheNightlySummariesNameTheCommitThatRan: a summary says "at $(git rev-parse HEAD)". Plant: a
-// summary that prints GITHUB_SHA again.
-func TestTheNightlySummariesNameTheCommitThatRan(t *testing.T) {
-	t.Parallel()
-	text := read(t, longRunsFile)
-	for _, p := range longRunsShaProblems(text) {
-		t.Error(p)
-	}
-	planted := strings.Replace(text, "at $(git rev-parse HEAD)", "at $GITHUB_SHA", 1)
-	if planted == text {
-		t.Fatalf("%s holds no summary that names git rev-parse HEAD", longRunsFile)
-	}
-	if len(longRunsShaProblems(planted)) == 0 {
-		t.Error("a summary that prints GITHUB_SHA is judged sound")
-	}
-}
-
-// longRunsBashProblems is what is wrong with the shell long-runs.yml's scripts assume: a job on a
-// macOS runner runs /bin/bash, which is 3.2, so no script may use a builtin it lacks, mapfile or
-// readarray; race-macos died on mapfile there with exit 127.
+// longRunsBashProblems is what is wrong with the shell the Taskfile's ci-* targets assume: a macOS runner's
+// /bin/bash is 3.2, so no script may use a builtin it lacks, mapfile or readarray.
 func longRunsBashProblems(text string) []string {
 	var out []string
 	for i, line := range strings.Split(text, "\n") {
@@ -253,23 +285,6 @@ func longRunsBashProblems(text string) []string {
 		}
 	}
 	return out
-}
-
-// TestTheNightlyScriptsRunOnMacOSBash: no script uses mapfile or readarray. Plant: race-macos's own
-// line that read the packages with mapfile.
-func TestTheNightlyScriptsRunOnMacOSBash(t *testing.T) {
-	t.Parallel()
-	text := read(t, longRunsFile)
-	for _, p := range longRunsBashProblems(text) {
-		t.Error(p)
-	}
-	planted := strings.Replace(text, "pkgs=()\n", "mapfile -t pkgs < <(go run ./cmd/gragas-dev race-packages)\n", 1)
-	if planted == text {
-		t.Fatalf("%s holds no pkgs=() for race-macos", longRunsFile)
-	}
-	if len(longRunsBashProblems(planted)) == 0 {
-		t.Error("a script that uses mapfile is judged sound")
-	}
 }
 
 // ciTargetsText is the text of the Taskfile's ci-* targets, the caller's extra checks that run the tests: from each
@@ -303,29 +318,32 @@ func TestTheCITargetsRunOnMacOSBash(t *testing.T) {
 	}
 }
 
-// releasesFolderLine is the line by which a workflow names the rulebook release's folder,
-// GRAGAS_DEV_RELEASES (docs/checks.md), under the runner account's Go path.
-const releasesFolderLine = `echo "GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases" >> "$GITHUB_ENV"`
+// The lines by which the prepare script names the rulebook release's folder, GRAGAS_DEV_RELEASES (docs/checks.md), under the runner
+// account's Go path: the assignment, its export, which the tools task that places the release in the same step reads, and the
+// write to $GITHUB_ENV, which the steps after it read.
+const (
+	releasesFolderLine   = `GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases`
+	releasesFolderExport = "export GRAGAS_DEV_RELEASES\n"
+	releasesFolderEnv    = `echo "GRAGAS_DEV_RELEASES=$GRAGAS_DEV_RELEASES" >> "$GITHUB_ENV"`
+)
 
-// releasesFolderProblems is what is wrong with how the workflow text names its releases folder: no
-// "releases folder" step that writes releasesFolderLine, a step after it other than "tools", which
-// places the release there, or a step that hands the runner's disk to another owner, icacls
-// /setowner, in the place of the variable.
-func releasesFolderProblems(text string) []string {
+// preparedReleasesFolderProblems is what is wrong with the prepare script's naming of the releases folder: it
+// does not write releasesFolderLine, which the Windows legs of go-nightly's os-leg and go-lib's need, since the
+// shared workflows run it before any test and hold no step of the repository's own.
+func preparedReleasesFolderProblems(script string) []string {
 	var out []string
-	_, rest, ok := strings.Cut(text, "      - name: releases folder\n")
-	if !ok {
-		out = append(out, "it has no releases folder step")
-	} else {
-		step, next, _ := strings.Cut(rest, "\n      - name: ")
-		if !strings.Contains(step, releasesFolderLine) {
-			out = append(out, "its releases folder step does not write "+releasesFolderLine)
-		}
-		if !strings.HasPrefix(next, "tools\n") {
-			out = append(out, "its releases folder step is not followed by the tools step, which places the release")
+	if !strings.Contains(script, releasesFolderLine) {
+		out = append(out, "it does not write "+releasesFolderLine)
+	}
+	for _, need := range []string{releasesFolderExport, releasesFolderEnv} {
+		if !strings.Contains(script, need) {
+			out = append(out, "it does not hold "+strings.TrimSpace(need))
 		}
 	}
-	return append(out, ownerProblems(text)...)
+	if i, j := strings.Index(script, releasesFolderExport), strings.Index(script, "task tools"); i >= 0 && j >= 0 && i > j {
+		out = append(out, "it exports the releases folder after the tools task, which places the release there")
+	}
+	return append(out, ownerProblems(script)...)
 }
 
 // ownerProblems is what is wrong with how the workflow text treats the runner's disk: a step that hands it to
@@ -337,34 +355,33 @@ func ownerProblems(text string) []string {
 	return nil
 }
 
-// TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: test.yml, release-tier.yml and
-// long-runs.yml, each with a Windows leg whose checkout's volume root another account owns, name the
-// releases folder by GRAGAS_DEV_RELEASES before their tools step, and none changes an owner on the
-// runner's disk. Plants: release-tier.yml with no releases folder step, test.yml with a step between
-// it and its tools step, and test.yml with an icacls /setowner step back. Risk: pin-place refused on
-// the Windows leg, or the trust walk's refusal answered by loosening the disk it walks.
+// TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: gate/ci-prepare.sh, which test.yml's and long-runs.yml's shared calls run before the tests on every system,
+// names it, and exports it, before its tools task, for the Windows legs whose checkout's volume root another account owns; none changes an owner on the runner's disk. Plants: the prepare script without the line, the export or the write to GITHUB_ENV, or
+// with the export after the tools task, and test.yml with an icacls /setowner step back. Risk: pin-place refused on the
+// Windows leg, or the trust walk's refusal answered by loosening the disk it walks.
 func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 	t.Parallel()
-	texts := map[string]string{}
-	for _, name := range []string{".github/workflows/release-tier.yml", longRunsFile} {
-		texts[name] = read(t, name)
-		for _, p := range releasesFolderProblems(texts[name]) {
+	prepare := read(t, "gate/ci-prepare.sh")
+	for _, p := range preparedReleasesFolderProblems(prepare) {
+		t.Errorf("gate/ci-prepare.sh: %s", p)
+	}
+	test := read(t, ".github/workflows/test.yml")
+	for _, name := range []string{".github/workflows/test.yml", longRunsFile} {
+		for _, p := range ownerProblems(read(t, name)) {
 			t.Errorf("%s: %s", name, p)
 		}
 	}
-	// test.yml runs on Linux alone, through the shared workflow, and places no release of its own: it has no
-	// releases folder step to hold, and only the owner change is still refused in it.
-	test := read(t, ".github/workflows/test.yml")
-	for _, p := range ownerProblems(test) {
-		t.Errorf(".github/workflows/test.yml: %s", p)
-	}
-	rel := texts[".github/workflows/release-tier.yml"]
 	plants := []struct {
 		name, text, from, to string
 		problems             func(string) []string
 	}{
-		{"release-tier.yml with no releases folder step", rel, "      - name: releases folder\n", "      - name: releases\n", releasesFolderProblems},
-		{"release-tier.yml with a step between it and its tools step", rel, "      - name: tools\n", "      - name: go vet\n        run: go vet ./...\n      - name: tools\n", releasesFolderProblems},
+		{"the prepare script without the line", prepare, "gragas-releases", "releases", preparedReleasesFolderProblems},
+		{"the prepare script without the export", prepare, "export GRAGAS_DEV_RELEASES\n", "", preparedReleasesFolderProblems},
+		{"the prepare script without the write to GITHUB_ENV", prepare, "=$GRAGAS_DEV_RELEASES\"", "=$GRAGAS_DEV_RELEASES_\"", preparedReleasesFolderProblems},
+		{"the prepare script with the line after the tools task", prepare, "bin/task tools\n", "bin/task tools\n" + releasesFolderExport, func(s string) []string {
+			// the real export moved below the task: drop the first copy, keep the planted one
+			return preparedReleasesFolderProblems(strings.Replace(s, releasesFolderExport, "", 1))
+		}},
 		{"test.yml with the volume owner back", test, "  verdict:\n", "  owner:\n    runs-on: windows-latest\n    steps:\n      - run: icacls . /setowner $env:USERNAME\n  verdict:\n", ownerProblems},
 	}
 	for _, p := range plants {
@@ -374,6 +391,68 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 		}
 		if len(p.problems(planted)) == 0 {
 			t.Errorf("plant %q is judged sound: the test reads nothing", p.name)
+		}
+	}
+}
+
+// TestTheReleaseTierHalvesAreTheReleaseBody holds the two halves the night's Windows and macOS rows run to the whole tier the
+// Linux row runs: every task of release-body is run by a half, a half runs nothing release-body does not, and each member of
+// release-members is run by exactly one half. Plants: a member left out of each half, a member in both, a task only a half runs
+// and the self-check left out. Risk: a member added to release-members and to no half, which Windows and macOS then never run.
+func TestTheReleaseTierHalvesAreTheReleaseBody(t *testing.T) {
+	t.Parallel()
+	taskfile := read(t, "Taskfile.yml")
+	parse := func(text string) map[string]releaseTfTask {
+		var tf struct {
+			Tasks map[string]releaseTfTask `json:"tasks"`
+		}
+		ciDocInto(t, text, &tf)
+		return tf.Tasks
+	}
+	for _, p := range releaseHalvesProblems(parse(taskfile)) {
+		t.Error(p)
+	}
+	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached\n      - task: gate-tests\n      - task: test-heavy\n      - task: pty\n"
+	const checksMembers = "  release-checks-members:\n    internal: true\n    deps:\n      - task: push-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: full-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: names\n      - task: secrets-full\n"
+	for _, plant := range []struct{ name, from, to string }{
+		{"a member left out of the tests half", testsMembers, strings.Replace(testsMembers, "      - task: pty\n", "", 1)},
+		{"a member left out of the checks half", checksMembers, strings.Replace(checksMembers, "      - task: secrets-full\n", "", 1)},
+		{"a member in both halves", testsMembers, testsMembers + "      - task: names\n"},
+		{"a task only the checks half runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
+		{"the self-check left out of the checks half", "      - task: release-checks-members\n      - task: self-check\n", "      - task: release-checks-members\n"},
+	} {
+		planted := strings.Replace(taskfile, plant.from, plant.to, 1)
+		if planted == taskfile {
+			t.Errorf("plant %q changes nothing: its text is gone from Taskfile.yml", plant.name)
+			continue
+		}
+		if len(releaseHalvesProblems(parse(planted))) == 0 {
+			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
+}
+
+// TestTheReleaseRowsHoldCILimitOfACall holds the night's release targets to the call limit CI sets: each ci-release* task sets
+// CALL_LIMIT and hands it to gate/ci-release.sh, which runs the tier with it. callLimitTaskfileProblems sees the whole tier's call
+// alone, so the halves are read here. Plants: a task without the limit, one that does not hand it down, a script with a limit of its own.
+func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
+	t.Parallel()
+	taskfile, script := read(t, "Taskfile.yml"), read(t, "gate/ci-release.sh")
+	for _, p := range releaseCallLimitProblems(taskfile, script) {
+		t.Error(p)
+	}
+	for _, plant := range []struct{ name, tf, sh string }{
+		{"the tests half sets no limit", strings.Replace(taskfile, "    desc: half the release tier, the tests, as the night's extra check on Windows and macOS\n    vars: {CALL_LIMIT: 4m0s}\n", "    desc: half the release tier, the tests, as the night's extra check on Windows and macOS\n", 1), script},
+		{"the checks half hands none down", strings.Replace(taskfile, "checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "checks", 1), script},
+		{"the whole tier hands none down", strings.Replace(taskfile, "release CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "release", 1), script},
+		{"a script with a limit of its own", taskfile, strings.Replace(script, `NAMES_NOT_ASKED=1 "$limit"`, "NAMES_NOT_ASKED=1 CALL_LIMIT=4m0s", 1)},
+	} {
+		if plant.tf == taskfile && plant.sh == script {
+			t.Errorf("plant %q changes nothing", plant.name)
+			continue
+		}
+		if len(releaseCallLimitProblems(plant.tf, plant.sh)) == 0 {
+			t.Errorf("plant %q: judged sound", plant.name)
 		}
 	}
 }
