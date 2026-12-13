@@ -16,11 +16,11 @@ import (
 // refused, and a copy that fails a check is refused as Fetch refuses it,
 // and left in the cache, since a run that fetches nothing removes nothing:
 // the next Fetch removes it and fetches it again.
-func Held(ctx context.Context, remote port.Remote, tree port.Tree, cache string, want Want) (Fetched, error) {
+func Held(ctx context.Context, medium port.Medium, remote port.Remote, tree port.Tree, cache string, want Want) (Fetched, error) {
 	if want.Source == "" || !semverRE.MatchString(want.Version) {
 		return Fetched{}, WantForm(want)
 	}
-	root, err := remote.Fetched(ctx, want.Source, "v"+want.Version)
+	held, err := medium.Held(ctx, want.Source, want.Version)
 	if errors.Is(err, port.ErrNotFetched) {
 		return Fetched{}, err
 	}
@@ -30,5 +30,5 @@ func Held(ctx context.Context, remote port.Remote, tree port.Tree, cache string,
 	if err := WantForm(want); err != nil {
 		return Fetched{}, err
 	}
-	return verify(ctx, remote, tree, cache, root, want)
+	return verify(ctx, remote, tree, cache, held, want)
 }

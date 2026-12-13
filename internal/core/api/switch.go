@@ -102,7 +102,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err := ctx.Err(); err != nil {
 		return switching{}, err
 	}
-	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, sa.Start, sa.PinFile)
+	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Medium, p.Remote, sa.Start, sa.PinFile)
 	if err != nil {
 		return switching{}, projectNotReady(err)
 	}

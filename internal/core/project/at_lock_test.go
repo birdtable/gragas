@@ -33,7 +33,7 @@ func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded)
 	}
 	pin := strings.Replace(pinOfRelease(sum), "version: 1.0.0", "version: 1.1.0", 1)
 	w.Seed(repoDir, git(map[string]string{pinName: pin}))
-	l, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, r, repoDir, pinName)
+	l, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, w.Ports().Medium, r, repoDir, pinName)
 	if err != nil {
 		t.Fatalf("Load = %v", err)
 	}
@@ -51,7 +51,7 @@ func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 	t.Parallel()
 	w, l := bumpedPin(t, true)
 	p := w.Ports()
-	got, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lockOf("1.0.0"), held)
+	got, err := project.AtLock(t.Context(), p.Tree, p.Medium, p.Remote, l, lockOf("1.0.0"), held)
 	if err != nil {
 		t.Fatalf("AtLock = %v", err)
 	}
@@ -65,7 +65,7 @@ func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 		t.Errorf("the index key = %q, want the lock's release", key)
 	}
 	for name, lock := range map[string]*model.ProjectLock{"no lock": nil, "a lock at the pin": lockOf("1.1.0")} {
-		same, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lock, held)
+		same, err := project.AtLock(t.Context(), p.Tree, p.Medium, p.Remote, l, lock, held)
 		if err != nil || same.Pin.Version != "1.1.0" || same.Rulebook != l.Rulebook {
 			t.Errorf("%s: AtLock = %+v, %v, want the pin's release as Load read it", name, same.Pin, err)
 		}
@@ -78,7 +78,7 @@ func TestAtLockOfAReleaseNotInTheCacheIsNotReadAndNamesIt(t *testing.T) {
 	t.Parallel()
 	w, l := bumpedPin(t, false)
 	p := w.Ports()
-	_, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lockOf("1.0.0"), held)
+	_, err := project.AtLock(t.Context(), p.Tree, p.Medium, p.Remote, l, lockOf("1.0.0"), held)
 	notReady(t, err, "release 1.0.0", "which the lock names", "not in the releases cache")
 }
 
@@ -93,7 +93,7 @@ func TestAtLockOfACopyTheHoldRefusesIsNotRead(t *testing.T) {
 	w, l := bumpedPin(t, true)
 	p := w.Ports()
 	refuse := func(model.Root) error { return errors.New("digest sentinel differs") }
-	got, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lockOf("1.0.0"), refuse)
+	got, err := project.AtLock(t.Context(), p.Tree, p.Medium, p.Remote, l, lockOf("1.0.0"), refuse)
 	var pe *project.PinError
 	if !errors.As(err, &pe) || !strings.Contains(err.Error(), "digest sentinel differs") || !strings.Contains(err.Error(), "release 1.0.0") {
 		t.Fatalf("AtLock = %+v, %v, want a *project.PinError naming release 1.0.0 and the check's reason", got.Pin, err)
@@ -118,7 +118,7 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 			p := w.Ports()
 			lock := lockOf(version)
 			lock.Release.Rulebook = "other"
-			got, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lock, held)
+			got, err := project.AtLock(t.Context(), p.Tree, p.Medium, p.Remote, l, lock, held)
 			var pe *project.PinError
 			if !errors.As(err, &pe) || !strings.Contains(err.Error(), "the pin names the rulebook rulebook, and the lock holds a release of other") {
 				t.Fatalf("AtLock = %+v, %v, want a *project.PinError naming both rulebooks", got.Pin, err)
@@ -130,7 +130,7 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 	l.Pin.Version = ""
 	lock := lockOf("1.0.0")
 	lock.Release.Rulebook = "other"
-	if got, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lock, held); err != nil || got.Rulebook != l.Rulebook {
+	if got, err := project.AtLock(t.Context(), p.Tree, p.Medium, p.Remote, l, lock, held); err != nil || got.Rulebook != l.Rulebook {
 		t.Errorf("a folder pin: AtLock = %+v, %v, want it as Load read it", got.Pin, err)
 	}
 }

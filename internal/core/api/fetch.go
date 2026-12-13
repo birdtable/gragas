@@ -25,7 +25,7 @@ type FetchAsk struct {
 // releases cache alone. A pin that cannot be read, no repository or no pin,
 // and no git are ErrNotReady with project's words.
 func FetchPlanAt(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
-	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
+	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, p.Medium, p.Remote, start, pinFile)
 	return got, projectNotReady(err)
 }
 
@@ -35,7 +35,7 @@ func FetchPlanAt(ctx context.Context, p port.Ports, start, pinFile string) (mode
 // as FetchPlanAt says. The rulebook's withdrawn list is then read at the
 // tip of the release's source and kept in the state file (withdrawnAt).
 func FetchAt(ctx context.Context, p port.Ports, start, pinFile string, ask FetchAsk) (model.Fetch, error) {
-	got, err := project.Fetch(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
+	got, err := project.Fetch(ctx, p.Tree, p.FileNames, p.Medium, p.Remote, start, pinFile)
 	if err != nil || got.State == model.FetchFolder || ask.State == "" {
 		return got, projectNotReady(err)
 	}

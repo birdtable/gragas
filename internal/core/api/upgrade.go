@@ -122,7 +122,7 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 	if pask.Files.Lock == "" {
 		return upgrading{}, errors.New("the command names no lock file")
 	}
-	to, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, ua.Start, ua.PinFile)
+	to, err := project.Load(ctx, p.Tree, p.FileNames, p.Medium, p.Remote, ua.Start, ua.PinFile)
 	if err != nil {
 		return upgrading{}, loadedRefusal(err)
 	}
@@ -134,7 +134,7 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 	if err := movable(to, rec.Lock, lockFile); err != nil {
 		return upgrading{}, err
 	}
-	from, err := project.AtLock(ctx, p.Tree, p.Remote, to, rec.Lock, heldToLock(p.Tree, rec.Lock))
+	from, err := project.AtLock(ctx, p.Tree, p.Medium, p.Remote, to, rec.Lock, heldToLock(p.Tree, rec.Lock))
 	if err != nil {
 		return upgrading{}, loadedRefusal(err)
 	}

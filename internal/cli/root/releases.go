@@ -36,10 +36,22 @@ func (s *session) withRemote(w port.Ports, run string) (port.Ports, error) {
 	r, err := s.p.Remote(run)
 	if errors.Is(err, ErrNoGit) {
 		w.Remote = NoRemote{}
+		w.Medium = NoMedium{}
 		return w, nil
 	} else if err != nil {
 		return w, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)
 	}
 	w.Remote = r
+	if s.p.Medium == nil {
+		return w, nil // a test platform that names no Medium keeps the world's
+	}
+	m, err := s.p.Medium(run)
+	if errors.Is(err, ErrNoGit) {
+		w.Medium = NoMedium{}
+		return w, nil
+	} else if err != nil {
+		return w, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)
+	}
+	w.Medium = m
 	return w, nil
 }

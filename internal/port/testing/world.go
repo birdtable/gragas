@@ -125,7 +125,7 @@ func NewWorld(t Reporter) *World {
 func (w *World) Ports() port.Ports {
 	return port.Ports{
 		Tree: treePort{w}, Writer: writerPort{w}, Lock: lockPort{w}, Journal: journalPort{w},
-		History: historyPort{w}, Remote: remotePort{w}, Sandbox: sandboxPort{w},
+		History: historyPort{w}, Remote: remotePort{w}, Medium: mediumPort{w}, Sandbox: sandboxPort{w},
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
 		Plugins: &w.plugins, FileJournal: fileJournalPort{w},

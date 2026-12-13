@@ -59,14 +59,14 @@ type ProjectAsk struct {
 // at the pin's own where the lock holds it (heldAtPin), are each ErrNotReady,
 // in the project's own words: the caller ends the run on not ready.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
+	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Medium, p.Remote, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, l.Records.Lock, heldToLock(p.Tree, l.Records.Lock)); err != nil {
+	if l, err = project.AtLock(ctx, p.Tree, p.Medium, p.Remote, l, l.Records.Lock, heldToLock(p.Tree, l.Records.Lock)); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if err := heldAtPin(p.Tree, l); err != nil {

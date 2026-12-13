@@ -34,7 +34,7 @@ func TestResolveReadsTheParentFromTheCacheAloneAndNamesThePinWhenItCannot(t *tes
 	if cachedParent(t, w) {
 		t.Fatal("resolve fetched the parent")
 	}
-	if _, err := release.Fetch(ctx, w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
+	if _, err := release.Fetch(ctx, w.Ports().Medium, w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	r, err := coreapi.ResolveChain(ctx, w.Ports(), root, ask)

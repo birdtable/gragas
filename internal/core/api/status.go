@@ -59,7 +59,7 @@ type StatusAsk struct {
 // one file it writes is the state file, when that read found something new.
 func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk) (model.ProjectStatus, error) {
 	var none model.ProjectStatus
-	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
+	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Medium, p.Remote, start, pinFile)
 	if err != nil {
 		return none, projectNotReady(err)
 	}

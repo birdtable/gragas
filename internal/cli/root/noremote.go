@@ -125,3 +125,33 @@ func (h NoHistory) Merging(context.Context, model.Root) ([]string, error) { retu
 func (h NoHistory) Commits(context.Context, model.Root, string, string) ([]model.Commit, error) {
 	return nil, h.fail()
 }
+
+// NoMedium is the Medium port of a run whose settings name no git, and of a
+// build with none: every method answers port.ErrUnavailable.
+type NoMedium struct{}
+
+var _ port.Medium = NoMedium{}
+
+// Versions answers port.ErrUnavailable.
+func (NoMedium) Versions(context.Context, string) ([]string, []string, error) {
+	return nil, nil, noGit("list the versions of a source")
+}
+
+// Release answers port.ErrUnavailable.
+func (NoMedium) Release(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, noGit("fetch a release")
+}
+
+// Held answers port.ErrUnavailable.
+func (NoMedium) Held(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, noGit("read a fetched release")
+}
+
+// Withdrawn answers port.ErrUnavailable.
+func (NoMedium) Withdrawn(context.Context, string) (model.TipFile, error) {
+	return model.TipFile{}, noGit("read the withdrawn list")
+}
+
+// NoGitMedium is the Medium maker of a build with no git: every run's
+// answer is ErrNoGit.
+func NoGitMedium(string) (port.Medium, error) { return nil, ErrNoGit }

@@ -112,15 +112,15 @@ func TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject(t *te
 	}
 }
 
-// diesAfterTheStore is a remote whose fetch places the copy in the cache and
+// diesAfterTheStore is a medium whose release places the copy in the cache and
 // then ends in an error, as a run killed once the store was done.
-type diesAfterTheStore struct{ port.Remote }
+type diesAfterTheStore struct{ port.Medium }
 
-func (d diesAfterTheStore) Fetch(ctx context.Context, from, tag string) (model.Root, error) {
-	if _, err := d.Remote.Fetch(ctx, from, tag); err != nil {
-		return "", err
+func (d diesAfterTheStore) Release(ctx context.Context, from, version string) (model.Placed, error) {
+	if _, err := d.Medium.Release(ctx, from, version); err != nil {
+		return model.Placed{}, err
 	}
-	return "", errors.New("killed after the store")
+	return model.Placed{}, errors.New("killed after the store")
 }
 
 // TestAKillDuringTheDryRunsStoreLeavesTheProjectAsItWasAndTheNextRunWhole: a
@@ -135,7 +135,7 @@ func TestAKillDuringTheDryRunsStoreLeavesTheProjectAsItWasAndTheNextRunWhole(t *
 	f.Parts = []string{"std"}
 	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
 	p := w.Ports()
-	p.Remote = diesAfterTheStore{p.Remote}
+	p.Medium = diesAfterTheStore{p.Medium}
 	l := coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}
 	c, err := coreapi.InitProject(p, root, f, l, "run-1", "v0.0.0-test")
 	if err == nil {

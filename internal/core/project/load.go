@@ -76,7 +76,7 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 // through a link that leads out, matches port.ErrOutside.
 //
 // A pin of a release (a Version) is read from the releases cache alone,
-// through remote's Fetched for the tag v and the version, and never fetched:
+// through the medium's Held for the version, and never fetched:
 // a reading command does not reach the network. A remote that answers
 // port.ErrUnavailable, a run with no git named, is not ready. A tag the cache holds no copy of is
 // not ready, naming FetchLine. The copy's tree is summed by Remote.Sum, and a
@@ -87,13 +87,13 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 //
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
-func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (Loaded, error) {
+func Load(ctx context.Context, tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (Loaded, error) {
 	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return Loaded{}, err
 	}
 	if pin.Version != "" {
-		copied, err := cached(ctx, remote, r, pin)
+		copied, err := cached(ctx, medium, remote, r, pin)
 		if err != nil {
 			return Loaded{}, err
 		}
@@ -126,7 +126,7 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 // bundle_digest (this context imports no other), is given the copy's root once
 // the tree has opened it, and a copy it refuses is refused, as Load refuses a
 // pin mismatch.
-func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
+func AtLock(ctx context.Context, tree port.Tree, medium port.Medium, remote port.Remote, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
 	held := lock.ReleaseVersion()
 	if held == "" || l.Pin.Version == "" {
 		return l, nil
@@ -137,7 +137,8 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	if held == l.Pin.Version {
 		return l, nil
 	}
-	book, err := remote.Fetched(ctx, l.Pin.Source, "v"+held)
+	got, err := medium.Held(ctx, l.Pin.Source, held)
+	book := got.Root
 	switch {
 	case errors.Is(err, port.ErrUnavailable):
 		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, cannot be read: no git is named in the settings", l.PinPath, held, l.Pin.Rulebook), Err: err}
@@ -275,9 +276,9 @@ const FetchLine = "gragas fetch --apply"
 // cached answers the cache's copy of the release pin names, read by r, once
 // its tree's sum is the pin's content_hash. It fetches nothing. A Remote
 // that answers port.ErrUnavailable is a run whose settings name no git.
-func cached(ctx context.Context, remote port.Remote, r pinReader, pin model.Pin) (model.Root, error) {
-	tag := "v" + pin.Version
-	book, err := remote.Fetched(ctx, pin.Source, tag)
+func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinReader, pin model.Pin) (model.Root, error) {
+	got, err := medium.Held(ctx, pin.Source, pin.Version)
+	book := got.Root
 	if errors.Is(err, port.ErrUnavailable) {
 		return "", noGit(r, pin, err)
 	} else if errors.Is(err, port.ErrNotFetched) {

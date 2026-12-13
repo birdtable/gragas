@@ -661,6 +661,38 @@ type Remote interface {
 	Tag(ctx context.Context, root model.Root, name, commit, message string) error
 }
 
+// Medium is where a rulebook's releases are kept, and answers three things of
+// a source: which versions it holds, one release, and its withdrawn list.
+// There are two: a git repository, whose versions are its tags, and a
+// versions folder, <path>/<version>/ for each version with withdrawn.yaml
+// beside them. fetch, init, upgrade and status read a release through it and
+// never through git (internal/host/git is the git medium's alone for these
+// answers).
+type Medium interface {
+	// Versions answers the versions the source at from holds, each
+	// major.minor.patch with no v, sorted by number; none is an empty list.
+	// A folder that holds a subfolder named no version leaves it out and says
+	// so in notes, one line each. A git source answers an error that names the
+	// form to give instead, a version stated: its tags are not listed.
+	Versions(ctx context.Context, from string) (versions []string, notes []string, err error)
+	// Release brings the version of the source at from into the releases
+	// cache and answers what it placed: its folder and what the source says
+	// of it. An empty from or a version that is no major.minor.patch is an
+	// error; a version the source does not hold, or a source that cannot be
+	// reached, is an error and nothing already in the cache changes.
+	Release(ctx context.Context, from, version string) (model.Placed, error)
+	// Held answers what Release answered for the version of from, reading the
+	// releases cache alone: it never reaches from and never writes. A version
+	// the cache holds no copy of is an error matching ErrNotFetched.
+	Held(ctx context.Context, from, version string) (model.Placed, error)
+	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of
+	// a git source's default branch, beside the versions of a folder. It is
+	// read unsigned. A source with no such file answers no bytes and the
+	// error matching fs.ErrNotExist; one that cannot be reached answers the
+	// last copy the cache kept, marked Cached.
+	Withdrawn(ctx context.Context, from string) (model.TipFile, error)
+}
+
 // Sandbox prepares a folder for a run at a named level.
 type Sandbox interface {
 	// Prepare makes a scratch folder holding the fixtures and the config
@@ -774,12 +806,15 @@ type Terminal interface {
 // still filled, so no code tests a port for nil, and a port is never a stub
 // that pretends to work (arch.ports.5, arch.ports.17).
 type Ports struct {
-	Tree     Tree     `port:"required"`
-	Writer   Writer   `port:"required"`
-	Lock     Lock     `port:"required"`
-	Journal  Journal  `port:"required"`
-	History  History  `port:"required"`
-	Remote   Remote   `port:"required"`
+	Tree    Tree    `port:"required"`
+	Writer  Writer  `port:"required"`
+	Lock    Lock    `port:"required"`
+	Journal Journal `port:"required"`
+	History History `port:"required"`
+	Remote  Remote  `port:"required"`
+	// Medium is the storage medium a release is read through, git or a
+	// folder, served by the same adapter package as Remote.
+	Medium   Medium   `port:"required"`
 	Sandbox  Sandbox  `port:"optional"`
 	Schema   Schema   `port:"required"`
 	Clock    Clock    `port:"required"`

@@ -25,6 +25,7 @@ type (
 	noLock    struct{}
 	noSteps   struct{}
 	noRemote  struct{}
+	noMedium  struct{}
 	noSandbox struct{}
 )
 
@@ -63,6 +64,19 @@ func (noRemote) Tag(context.Context, model.Root, string, string, string) error {
 	return reached("Remote")
 }
 
+func (noMedium) Versions(context.Context, string) ([]string, []string, error) {
+	return nil, nil, reached("Medium")
+}
+func (noMedium) Release(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, reached("Medium")
+}
+func (noMedium) Held(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, reached("Medium")
+}
+func (noMedium) Withdrawn(context.Context, string) (model.TipFile, error) {
+	return model.TipFile{}, reached("Medium")
+}
+
 func (noSandbox) Prepare(context.Context, model.Prepare) (model.Scratch, error) {
 	return model.Scratch{}, reached("Sandbox")
 }
@@ -72,6 +86,6 @@ func (noSandbox) Left() (int, error)            { return 0, reached("Sandbox") }
 
 // refusing is p with every port a plan has no use for refusing.
 func refusing(p port.Ports) port.Ports {
-	p.Lock, p.Steps, p.Remote, p.Sandbox = noLock{}, noSteps{}, noRemote{}, noSandbox{}
+	p.Lock, p.Steps, p.Remote, p.Medium, p.Sandbox = noLock{}, noSteps{}, noRemote{}, noMedium{}, noSandbox{}
 	return p
 }

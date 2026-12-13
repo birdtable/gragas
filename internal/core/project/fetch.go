@@ -28,22 +28,22 @@ func (e *HashRefused) Hint() string { return FetchLine }
 
 // fetching is the pin fetch reads, the run's remote and what it answers.
 type fetching struct {
+	medium port.Medium
 	remote port.Remote
 	r      pinReader
 	pin    model.Pin
-	tag    string
 	out    model.Fetch
 }
 
 // readRelease finds the pin around start as Load does, reading a version
 // with no content_hash as a first pin, and answers what fetch reads. A pin
 // of a folder answers done with FetchFolder, and reaches no Remote.
-func readRelease(tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (fetching, bool, error) {
+func readRelease(tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (fetching, bool, error) {
 	_, pinPath, _, pin, r, err := readPin(tree, start, pinFile, pinReader{first: true, names: names})
 	if err != nil {
 		return fetching{}, false, err
 	}
-	f := fetching{remote: remote, r: r, pin: pin, tag: "v" + pin.Version,
+	f := fetching{medium: medium, remote: remote, r: r, pin: pin,
 		out: model.Fetch{Schema: model.FetchSchema, Pin: pinPath, Rulebook: pin.Rulebook}}
 	if pin.Version == "" {
 		f.out.State = model.FetchFolder
@@ -70,8 +70,8 @@ func Place(tree port.Tree, names port.FileNames, start, pinFile string) (model.R
 // A folder's pin is FetchFolder; a release the cache has no copy of is
 // FetchMissing; a copy with the pin's hash is FetchHeld, and one with
 // another, FetchChanged, naming its Sum.
-func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (model.Fetch, error) {
-	f, done, err := readRelease(tree, names, remote, start, pinFile)
+func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (model.Fetch, error) {
+	f, done, err := readRelease(tree, names, medium, remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
@@ -102,8 +102,8 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, remote
 // and refused, a *HashRefused at the content_hash line naming both. A first
 // pin's release is fetched, summed and removed, and its Sum is the
 // content_hash to write: fetch never writes the pin.
-func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (model.Fetch, error) {
-	f, done, err := readRelease(tree, names, remote, start, pinFile)
+func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (model.Fetch, error) {
+	f, done, err := readRelease(tree, names, medium, remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
@@ -122,10 +122,11 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, remote por
 		}
 		f.out.Again = f.pin.ContentHash != ""
 	}
-	book, err := f.remote.Fetch(ctx, f.pin.Source, f.tag)
+	placed, err := f.medium.Release(ctx, f.pin.Source, f.pin.Version)
 	if err != nil {
 		return model.Fetch{}, fmt.Errorf("%s: fetch release %s of %s from %s: %w", f.r.file, f.pin.Version, f.pin.Rulebook, f.pin.Source, err)
 	}
+	book := placed.Root
 	sum, err = f.sum(ctx, book)
 	if err != nil {
 		return model.Fetch{}, errors.Join(err, f.discard(ctx, book))
@@ -147,7 +148,8 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, remote por
 
 // held is the cache's copy of the tag and its sum, or "" when there is none.
 func (f fetching) held(ctx context.Context) (model.Root, string, error) {
-	book, err := f.remote.Fetched(ctx, f.pin.Source, f.tag)
+	got, err := f.medium.Held(ctx, f.pin.Source, f.pin.Version)
+	book := got.Root
 	if errors.Is(err, port.ErrNotFetched) {
 		return "", "", nil
 	} else if errors.Is(err, port.ErrUnavailable) {

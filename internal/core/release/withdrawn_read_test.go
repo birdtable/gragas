@@ -24,7 +24,7 @@ func tipWorld(t *testing.T, p, c string) *porttest.World {
 
 func readWithdrawn(t *testing.T, w *porttest.World, kept ...string) (release.WithdrawnRead, error) {
 	t.Helper()
-	return release.ReadWithdrawn(t.Context(), w.Ports().Remote, source, model.WithdrawnList{Releases: kept})
+	return release.ReadWithdrawn(t.Context(), w.Ports().Medium, source, model.WithdrawnList{Releases: kept})
 }
 
 // TestTheWithdrawnListIsReadAtTheSourcesTip: the list at the tip is read
@@ -140,7 +140,7 @@ func TestAWithdrawnListThatDropsAKeptArchiveIsRefused(t *testing.T) {
 				w = tipWorld(t, release.WithdrawnPath, c.list)
 				keptList.Releases = []string{"1.2.2"}
 			}
-			got, err := release.ReadWithdrawn(t.Context(), w.Ports().Remote, source, keptList)
+			got, err := release.ReadWithdrawn(t.Context(), w.Ports().Medium, source, keptList)
 			r, refused := errors.AsType[*release.Refused](err)
 			if refused != c.refused || refused && r.Cause != release.WithdrawnRewritten || !refused && err != nil {
 				t.Fatalf("ReadWithdrawn = %+v, %v; want refused %s: %v", got, err, release.WithdrawnRewritten, c.refused)
