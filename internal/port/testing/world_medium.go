@@ -19,10 +19,10 @@ type mediumPort struct{ w *World }
 
 var _ port.Medium = mediumPort{}
 
-// Versions answers the versions of a seeded folder source, sorted by number,
-// each a seeded tag v<version>; a tag that is no version is left out with a
-// note. A source seeded as a git remote is refused, as the git medium refuses
-// one: its version is named.
+// Versions answers the versions of a seeded source, sorted by number, each a
+// seeded tag v<version>; a tag that is no version is left out with a note, as
+// the git medium notes a folder or a git tag. A source at a URL is refused,
+// as the git medium refuses one: its version is named.
 func (x mediumPort) Versions(_ context.Context, from string) ([]string, []string, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
@@ -30,7 +30,7 @@ func (x mediumPort) Versions(_ context.Context, from string) ([]string, []string
 		return nil, nil, err
 	}
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
-		return nil, nil, fmt.Errorf("the versions of the git source %s are not listed: name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", from)
+		return nil, nil, fmt.Errorf("the versions of the git source %s are not listed: they wait for platform: a listing of a URL's tags over the transport pairs of its fetch; name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", from)
 	}
 	tags, ok := x.w.releases[from]
 	if !ok {
@@ -38,12 +38,13 @@ func (x mediumPort) Versions(_ context.Context, from string) ([]string, []string
 	}
 	var versions, notes []string
 	for _, t := range slices.Sorted(mapKeys(tags)) {
-		if !x.w.tagInfos[from][t].Folder {
-			return nil, nil, fmt.Errorf("the versions of the git source %s are not listed: name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", from)
-		}
 		v := strings.TrimPrefix(t, "v")
 		if model.Newest([]string{v}) == "" || v == t {
-			notes = append(notes, t+" is no version folder (a folder named major.minor.patch) and is left out")
+			if x.w.tagInfos[from][t].Folder {
+				notes = append(notes, t+" is no version folder (a folder named major.minor.patch) and is left out")
+			} else {
+				notes = append(notes, "the tag "+t+" is no version tag (v and major.minor.patch) and is left out")
+			}
 			continue
 		}
 		versions = append(versions, v)

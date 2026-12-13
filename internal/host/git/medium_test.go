@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
@@ -123,18 +125,110 @@ func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T)
 	}
 }
 
-// TestAGitSourcesVersionsAreNotListedAndTheRefusalNamesTheForm: until the
-// library lists a remote's tags, the versions of a git source are refused with
-// the form that names a version.
-// Planted failure: an empty list answered with no error, or a refusal that
-// does not say how to name the version.
-func TestAGitSourcesVersionsAreNotListedAndTheRefusalNamesTheForm(t *testing.T) {
+// TestAGitSourceAndAFolderGiveTheSameVersions: the same versions served as a
+// versions folder and as a git source at a path tagged v and each version
+// are one list, in number order; a tag that names no version is left out
+// with one note each, as a folder that names none is.
+// Planted failure: the tags listed in name order, so 1.10.0 before 1.9.0, a
+// tag that names no version listed, a version tag dropped, or a tag left out
+// with no note.
+func TestAGitSourceAndAFolderGiveTheSameVersions(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
 	g := w.adapter(t)
-	for _, from := range []string{w.src, "https://example.test/demo.git"} {
-		v, _, err := g.Versions(t.Context(), from)
-		if err == nil || v != nil || !strings.Contains(err.Error(), "gragas init --version 1.2.3") || !strings.Contains(err.Error(), "gragas upgrade --version 1.2.3") {
-			t.Errorf("Versions(%s) = %v, %v; want a refusal naming init and upgrade --version", from, v, err)
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
+	for _, v := range []string{"1.10.0", "1.9.0", "1.2.3", "drafts"} {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		story(t, w.home, w.src, "tag", "v"+v)
+	}
+	// the fixture's own tags, v1 and light, name no version
+	folder, folderNotes, err := g.Versions(t.Context(), dir)
+	if err != nil {
+		t.Fatalf("Versions of the folder: %v", err)
+	}
+	tags, tagNotes, err := g.Versions(t.Context(), w.src)
+	if err != nil {
+		t.Fatalf("Versions of the git source: %v", err)
+	}
+	if want := []string{"1.2.3", "1.9.0", "1.10.0"}; !slices.Equal(folder, want) || !slices.Equal(tags, folder) {
+		t.Errorf("Versions: the folder's %v, the git source's %v; want both %v", folder, tags, want)
+	}
+	if len(folderNotes) != 1 {
+		t.Errorf("the folder's notes = %q; want one, for drafts", folderNotes)
+	}
+	for _, name := range []string{"vdrafts", "v1", "light"} {
+		if !slices.ContainsFunc(tagNotes, func(n string) bool { return strings.Contains(n, "the tag "+name+" ") }) {
+			t.Errorf("the git source's notes = %q; want one for the tag %s", tagNotes, name)
+		}
+	}
+	if len(tagNotes) != 3 {
+		t.Errorf("the git source's notes = %q; want three, for vdrafts, v1 and light", tagNotes)
+	}
+}
+
+// TestAGitSourceWithNoVersionTagHasNoVersions: a git source whose tags name
+// no version answers an empty list and a note for each, never an error.
+// Planted failure: a source with no version answered as an error, or a tag
+// that names none listed.
+func TestAGitSourceWithNoVersionTagHasNoVersions(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	got, notes, err := w.adapter(t).Versions(t.Context(), w.src)
+	if err != nil || len(got) != 0 || len(notes) != 2 {
+		t.Errorf("Versions = %v, %q, %v; want none, with a note for v1 and light", got, notes, err)
+	}
+}
+
+// TestAGitSourcesVersionsAreListedOnlyFromItsHeldGitDir: a git source at a
+// path is held as a fetch holds it before its tags are listed, so a git dir
+// another account can write is refused, naming it, and git never runs.
+// Planted failure: the tags listed with no hold, or the hold's refusal lost.
+func TestAGitSourcesVersionsAreListedOnlyFromItsHeldGitDir(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	story(t, w.home, w.src, "tag", "v1.2.3")
+	gitDir := filepath.Join(w.src, ".git")
+	trusttest.Loosen(t, gitDir, trusttest.OthersWrite)
+	g := w.adapter(t)
+	got, _, err := g.Versions(t.Context(), w.src)
+	if rf, ok := errors.AsType[*git.Refused](err); !ok || got != nil || !strings.Contains(rf.Observed(), git.Walked(t, gitDir, git.WalkGitDir)) {
+		t.Errorf("Versions(%s) = %v, %v; want refused, naming its git dir", w.src, got, err)
+	}
+	if len(g.Ran()) != 0 {
+		t.Errorf("Versions(%s) ran %q", w.src, ran(g))
+	}
+}
+
+// TestAGitSourcesVersionsThatWaitForPlatformAreRefusedNamingTheCallAndTheForm:
+// a git source at a URL, and a bare repository at a path, are refused: each
+// names the call it waits for and how to name the version instead, and git
+// never runs.
+// Planted failure: a URL or a bare repository answered an empty list with no
+// error, git run on the bare repository, or a refusal that does not name the
+// call or the version form.
+func TestAGitSourcesVersionsThatWaitForPlatformAreRefusedNamingTheCallAndTheForm(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	bare := filepath.Join(w.base, "bare.git")
+	gitIn(t, w.home, w.base, "clone", "-q", "--bare", w.src, bare)
+	configtest.QuietRepo(t, bare)
+	cases := map[string]string{
+		"https://example.test/demo.git": "a listing of a URL's tags over the transport pairs of its fetch",
+		"ssh://git@example.test/demo":   "a listing of a URL's tags over the transport pairs of its fetch",
+		bare:                            "a listing of a bare repository's tags by its git dir",
+	}
+	for from, call := range cases {
+		g := w.adapter(t)
+		got, _, err := g.Versions(t.Context(), from)
+		rf, ok := errors.AsType[*git.Refused](err)
+		if !ok || got != nil || !strings.Contains(rf.Observed(), "wait for platform: "+call) ||
+			!strings.Contains(rf.Hint(), "gragas init --version 1.2.3") || !strings.Contains(rf.Hint(), "gragas upgrade --version 1.2.3") {
+			t.Errorf("Versions(%s) = %v, %v; want refused, waiting for %q, naming init and upgrade --version", from, got, err, call)
+		}
+		if len(g.Ran()) != 0 {
+			t.Errorf("Versions(%s) ran %q", from, ran(g))
 		}
 	}
 }

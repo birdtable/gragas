@@ -1436,7 +1436,7 @@ ports:
       subject: "releases from elsewhere, and the two writes release makes"
       adapter: internal/host/git
     - port: Medium
-      subject: "where a rulebook's releases are kept: the versions, one release and the withdrawn list of a git repository or a versions folder"
+      subject: "where a rulebook's releases are kept: the versions (a folder's version folders, a git repository's version tags), one release and the withdrawn list of a git repository or a versions folder"
       adapter: internal/host/git
     - port: Sandbox
       subject: "a prepared run at a named level"

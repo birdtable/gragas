@@ -46,14 +46,33 @@ func TestNewestIsTheHighestVersionTheWithdrawnListDoesNotName(t *testing.T) {
 	}
 }
 
-// TestNewestOfAGitSourceAsksForTheVersion: a git source lists no versions, so
-// Newest answers the medium's refusal, which names the version to give.
-func TestNewestOfAGitSourceAsksForTheVersion(t *testing.T) {
+// TestNewestOfAGitSourceIsItsHighestVersionTag: the tags of a git source are
+// its versions, so Newest answers the highest by number and notes a tag that
+// names none.
+// Planted failure: a git source refused as before, a text sort (1.9.0 above
+// 1.10.0), or a tag that names no version chosen or left out with no note.
+func TestNewestOfAGitSourceIsItsHighestVersionTag(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	w.SeedRelease("example.com/book", "v1.0.0", map[string]string{"rules.yaml": "r: 1\n"})
-	_, _, err := Newest(t.Context(), w.Ports().Medium, "example.com/book")
+	for _, tag := range []string{"v1.9.0", "v1.10.0", "light"} {
+		w.SeedRelease("example.com/book", tag, map[string]string{"rules.yaml": "r: 1\n"})
+	}
+	w.CommitTip("example.com/book", "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	got, notes, err := Newest(t.Context(), w.Ports().Medium, "example.com/book")
+	if err != nil || got != "1.10.0" || len(notes) != 1 || !strings.Contains(notes[0], "light") {
+		t.Fatalf("Newest of a git source = %q, %q, %v; want 1.10.0, with a note for light", got, notes, err)
+	}
+}
+
+// TestNewestOfAGitSourceAtAURLAsksForTheVersion: a git source at a URL lists
+// no versions until platform's listing, so Newest answers the medium's
+// refusal, which names the version to give.
+// Planted failure: a URL answered with no version and no error.
+func TestNewestOfAGitSourceAtAURLAsksForTheVersion(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	_, _, err := Newest(t.Context(), w.Ports().Medium, "https://example.com/book.git")
 	if err == nil || !strings.Contains(err.Error(), "name the version") {
-		t.Fatalf("Newest of a git source = %v; want the refusal naming the version", err)
+		t.Fatalf("Newest of a git source at a URL = %v; want the refusal naming the version", err)
 	}
 }
