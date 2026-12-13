@@ -103,10 +103,12 @@ func tableFiles(tree port.Tree, root model.Root, maxBytes int64) ([]model.StoreF
 	var total int64
 	for _, e := range entries {
 		limit := min(int64(MaxTableFile), maxBytes-total)
-		data, err := tree.ReadSoleWithin(root, e.Path, limit)
-		if err != nil && limit < MaxTableFile {
-			return nil, fmt.Errorf("reading the rulebook's table file %s within the %d bytes left of the %d the tables hold in all: %w", e.Path, limit, maxBytes, err)
+		if limit < MaxTableFile && e.Size > limit {
+			return nil, fmt.Errorf("the rulebook's table file %s is %d bytes, over the %d left of the %d the tables hold in all, and was not read", e.Path, e.Size, limit, maxBytes)
 		}
+		// A file that grew past its listed size is refused by the read
+		// itself, which says so.
+		data, err := tree.ReadSoleWithin(root, e.Path, limit)
 		if err != nil {
 			return nil, fmt.Errorf("reading the rulebook's table file %s: %w", e.Path, err)
 		}
