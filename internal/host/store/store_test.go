@@ -108,11 +108,21 @@ func TestARuleWhosePartOrConcernTravelsIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	for i, c := range [][2]string{{"../escape", "ok"}, {"ok", "../../escape"}, {"a/b", "ok"}, {"ok", "x.y"}, {"Upper", "ok"}, {"", "ok"}, {"ok", "-lead"}} {
+	i := 0
+	for claim, c := range map[string][2]string{
+		"a part that climbs out":       {"../escape", "ok"},
+		"a concern that climbs out":    {"ok", "../../escape"},
+		"a part with a slash":          {"a/b", "ok"},
+		"a concern with a dot":         {"ok", "x.y"},
+		"a part in upper case":         {"Upper", "ok"},
+		"an empty part":                {"", "ok"},
+		"a concern that starts a dash": {"ok", "-lead"},
+	} {
+		i++
 		_, err := s.db.ExecContext(ctx, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES (?, ?, ?, 's', 'must', 'active', 'authored', '{}')`,
 			fmt.Sprint("r", i), c[0], c[1])
 		if err == nil {
-			t.Errorf("part %q concern %q went in", c[0], c[1])
+			t.Errorf("%s: part %q concern %q went in", claim, c[0], c[1])
 		}
 	}
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES ('good', 'go-2', 'a-1', 's', 'must', 'active', 'authored', '{}')`); err != nil {
@@ -152,7 +162,7 @@ func TestQuoteKeepsAHostileNameAValueAndRefusesWhatItCannotQuote(t *testing.T) {
 			continue
 		}
 		var got string
-		if err := s.db.QueryRowContext(ctx, "SELECT "+lit).Scan(&got); err != nil || got != name {
+		if err := s.db.QueryRowContext(ctx, "SELECT "+string(lit)).Scan(&got); err != nil || got != name {
 			t.Errorf("%q came back as %q, %v", name, got, err)
 		}
 	}
