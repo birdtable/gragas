@@ -67,19 +67,15 @@ func plantOpen(t *testing.T, root model.Root, dir, state string, write func(port
 		if err != nil {
 			return err
 		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
 		to := filepath.Join(state, rel)
 		if d.IsDir() {
-			return os.MkdirAll(to, info.Mode().Perm())
+			return os.MkdirAll(to, 0o700)
 		}
 		b, err := os.ReadFile(p)
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(to, b, info.Mode().Perm())
+		return os.WriteFile(to, b, 0o600)
 	})
 	if err != nil {
 		t.Fatal(err)
