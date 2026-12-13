@@ -102,11 +102,9 @@ Exit codes: 0 done, 1 refused or failed, 2 usage,
 }
 
 // place is what the working folder is: the commands help and the menu offer
-// follow it. A session with no folder to read is in neither.
+// follow it. The Tree port is required, so it is read as given; a folder it
+// cannot open is neither (placeOf).
 func (s *session) place() Place {
-	if s.p.World.Tree == nil {
-		return PlaceNeither
-	}
 	return placeOf(s.p.World.Tree)
 }
 
