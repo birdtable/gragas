@@ -218,6 +218,23 @@ func TestLocateGoToolReadsTheRequireAndTheSum(t *testing.T) {
 	}
 }
 
+// TestLocateGoToolRefusesAModfileNotNamedGoMod: the adapter reads a go.mod and
+// no other name, so a modfile of another name is refused by that, not as one
+// that requires nothing.
+func TestLocateGoToolRefusesAModfileNotNamedGoMod(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	project := w.Seed("/proj", map[string]string{"tools/tools.sum": toolsSum})
+	w.SeedDependencies(project, "tools/tools.mod", toolsRows())
+	l := goLocate()
+	l.Modfile = "tools/tools.mod"
+	p := w.Ports()
+	got, err := plugins.LocateGoTool(p.Tree, p.Dependencies, project, l)
+	if !errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "not named go.mod") || got != (plugins.Located{}) {
+		t.Errorf("located = %+v, %v; want refused saying not named go.mod", got, err)
+	}
+}
+
 // TestLocateGoToolRefuses: a modfile that does not say the version, or says
 // it of a replaced module, or that the port cannot read, or a go.sum without
 // the hash, is refused, naming what.

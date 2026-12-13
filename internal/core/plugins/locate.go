@@ -121,8 +121,13 @@ func wordAt(t port.Tree, root model.Root, file, pointer, what string) (string, e
 // beside it. The port's row says if the modfile replaces the module, and a
 // replace of the module is refused by name, since the build would then be
 // other than the version required. The go.sum is read by Tree.Read, which
-// follows no link. It reads and runs nothing else.
+// follows no link. A modfile is a go.mod by name: the port's adapter reads no
+// other name, and the go.sum is looked for as go.sum beside it, so a modfile
+// of another name is refused by that. It reads and runs nothing else.
 func LocateGoTool(t port.Tree, d port.Dependencies, project model.Root, l plugin.LocateGoTool) (Located, error) {
+	if path.Base(l.Modfile) != "go.mod" {
+		return Located{}, fmt.Errorf("%w: the modfile at %s is not named go.mod, the only name read", ErrNotLocated, plugin.Shown(l.Modfile))
+	}
 	rows, err := d.Read(project, l.Modfile)
 	if err != nil {
 		return Located{}, fmt.Errorf("%w: the modfile at %s: %w", ErrNotLocated, plugin.Shown(l.Modfile), err)
