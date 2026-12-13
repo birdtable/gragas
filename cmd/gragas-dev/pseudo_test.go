@@ -19,6 +19,7 @@ func pseudoMod(m string, require ...string) string {
 const (
 	pseudoRootTag  = "example.com/a v1.4.0"
 	pseudoToolsTag = "example.com/t v0.9.1"
+	pseudoStoreTag = "example.com/s v1.2.0"
 	pseudoIndirect = "example.com/i v0.0.0-20240722160745-212f7b056ed0 // indirect"
 )
 
@@ -97,6 +98,7 @@ func TestAPseudoVersionOnADirectRequireIsRefused(t *testing.T) {
 			if c.tools != "" {
 				fsys["tools/go.mod"] = &fstest.MapFile{Data: []byte(c.tools)}
 			}
+			fsys["store/go.mod"] = &fstest.MapFile{Data: []byte(pseudoMod("s", pseudoStoreTag))}
 			got, _ := pseudoFindings(fsys)
 			if len(got) != len(c.want) {
 				t.Fatalf("findings %q, want %d like %q", got, len(c.want), c.want)
@@ -119,6 +121,7 @@ func TestTheIndirectMarkIsReadAsGoReadsIt(t *testing.T) {
 		fsys := fstest.MapFS{
 			"go.mod":       {Data: []byte(pseudoMod("r", "example.com/p v0.0.0-20250305212735-054e65f0b394 "+mark))},
 			"tools/go.mod": {Data: []byte(pseudoMod("t", pseudoToolsTag))},
+			"store/go.mod": {Data: []byte(pseudoMod("s", pseudoStoreTag))},
 		}
 		if got, _ := pseudoFindings(fsys); len(got) != 1 {
 			t.Errorf("a pseudo-version marked %q gave findings %q, want it held", mark, got)
@@ -165,7 +168,7 @@ func TestPseudoVersionsReadsTheRepositoryAlone(t *testing.T) {
 func TestPseudoVersionsEndsOnItsCount(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	for name, text := range map[string]string{"go.mod": pseudoMod("r", pseudoRootTag, pseudoIndirect), "tools/go.mod": pseudoMod("t", pseudoToolsTag)} {
+	for name, text := range map[string]string{"go.mod": pseudoMod("r", pseudoRootTag, pseudoIndirect), "tools/go.mod": pseudoMod("t", pseudoToolsTag), "store/go.mod": pseudoMod("s", pseudoStoreTag)} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -178,12 +181,51 @@ func TestPseudoVersionsEndsOnItsCount(t *testing.T) {
 	if code := run(t.Context(), []string{"pseudo-versions", "-C", dir}, &stdout, &stderr); code != exitDone {
 		t.Fatalf("exit %d, want %d; stdout %q, stderr %q", code, exitDone, stdout.String(), stderr.String())
 	}
-	if want := "no module requires a pseudo-version or a prerelease directly\ncount: 2 requires\n"; stdout.String() != want {
+	if want := "no module requires a pseudo-version or a prerelease directly\ncount: 3 requires\n"; stdout.String() != want {
 		t.Errorf("stdout %q, want %q", stdout.String(), want)
 	}
 	stdout.Reset()
 	stderr.Reset()
 	if code := run(t.Context(), []string{"pseudo-versions", "-C", dir, "extra"}, &stdout, &stderr); code != exitUsage {
 		t.Errorf("an extra argument: exit %d, want %d", code, exitUsage)
+	}
+}
+
+// TestTheStoreModuleIsHeldLikeTheOthers: store/go.mod is one of the files the
+// check holds, so a pseudo-version, a prerelease or a replace to either on a
+// direct require of it is red, naming its path, and a store/go.mod that is not
+// there is red, never green. The rest of the tree is clean in each plant.
+func TestTheStoreModuleIsHeldLikeTheOthers(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		store string // "" is a file that is not there
+		want  string
+	}{
+		{"a tag", pseudoMod("s", pseudoStoreTag), ""},
+		{"an indirect pseudo-version", pseudoMod("s", pseudoStoreTag, pseudoIndirect), ""},
+		{"a pseudo-version", pseudoMod("s", pseudoStoreTag, "example.com/p v0.0.0-20250305212735-054e65f0b394"), "store/go.mod:7: example.com/p requires v0.0.0-20250305212735-054e65f0b394, a pseudo-version"},
+		{"a prerelease", pseudoMod("s", pseudoStoreTag, "example.com/p v0.4.0-beta.2"), "store/go.mod:7: example.com/p requires v0.4.0-beta.2, a prerelease"},
+		{"a replace to a pseudo-version", pseudoMod("s", pseudoStoreTag) + "\nreplace example.com/s => example.com/fork v0.0.0-20250305212735-054e65f0b394\n", "store/go.mod:9: example.com/s is replaced by example.com/fork v0.0.0-20250305212735-054e65f0b394, a pseudo-version"},
+		{"no store go.mod", "", "store/go.mod: missing, so nothing it requires is held"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{
+				"go.mod":       {Data: []byte(pseudoMod("r", pseudoRootTag))},
+				"tools/go.mod": {Data: []byte(pseudoMod("t", pseudoToolsTag))},
+			}
+			if c.store != "" {
+				fsys["store/go.mod"] = &fstest.MapFile{Data: []byte(c.store)}
+			}
+			got, _ := pseudoFindings(fsys)
+			switch {
+			case c.want == "" && len(got) != 0:
+				t.Errorf("findings %q, want none", got)
+			case c.want != "" && (len(got) != 1 || !strings.HasPrefix(got[0], c.want)):
+				t.Errorf("findings %q, want one starting %q", got, c.want)
+			}
+		})
 	}
 }
