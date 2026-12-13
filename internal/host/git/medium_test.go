@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
@@ -184,9 +185,7 @@ func TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(outside, "secret.yaml"), filepath.Join(dir, "withdrawn.yaml")); err != nil {
-		t.Fatalf("a link in the versions folder: %v", err)
-	}
+	testenv.Link(t, filepath.Join(outside, "secret.yaml"), filepath.Join(dir, "withdrawn.yaml"))
 	if got, err := g.Withdrawn(t.Context(), dir); err == nil {
 		t.Errorf("Withdrawn through a link out of the folder = %q, nil; want an error", got.Bytes)
 	}
