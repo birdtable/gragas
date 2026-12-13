@@ -24,7 +24,7 @@ The file a project takes is `.golangci.yml` in this folder: the shared golangci-
 | godoclint | code.comments.4 |
 | gomoddirectives (`replace-local` refused, `go-version-pattern` and `toolchain-pattern` name a release to the patch) | go.layout.3, go.cycle.3 |
 | gomodguard_v2 (`blocked`: each module a chosen row of the register of libraries replaces and bans, with the row's why as `reason` and its module as `recommendations`; a repo's own rows go in its own config) | supply.intake.6 |
-| gosec, every rule with no `includes` or `excludes` list, so G201, G202, G204 and G404 run; each exclusion names its rule ids in `text` with its paths and reason; every `#nosec` and `gosec:disable` comment ignored (`config.global.nosec`), and a generated-file header silencing nothing (`exclusions.generated: disable`) | cli.process.1, gates.exemptions.1, supply.scans.3 |
+| gosec, every rule with no `includes` or `excludes` list, so G201, G202, G204, G404 and G701 run; each exclusion names its rule ids in `text` with its paths and reason; every `#nosec` and `gosec:disable` comment ignored (`config.global.nosec`), and a generated-file header silencing nothing (`exclusions.generated: disable`) | cli.process.1, gates.exemptions.1, supply.scans.3 |
 | iface | arch.ports.10 |
 | interfacebloat 10 | go.style.1 |
 | nolintlint | gates.exemptions.1, gates.exemptions.2 |
