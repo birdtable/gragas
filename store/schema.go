@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
-	"strings"
 )
 
 // vocabularySchema is the tables a rule is scoped by. A name from data is a row
@@ -31,10 +29,9 @@ CREATE TABLE IF NOT EXISTS tag_matchers (
   tag_id VARCHAR NOT NULL REFERENCES tags (tag_id),
   matcher_kind VARCHAR NOT NULL CHECK (matcher_kind IN ('path', 'file_present', 'dependency', 'declared')),
   pattern VARCHAR,
-  pattern_regex VARCHAR,
   name VARCHAR,
   CHECK ((matcher_kind IN ('dependency', 'declared') AND name IS NOT NULL AND name <> '')
-      OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> '' AND pattern_regex IS NOT NULL)));
+      OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> '')));
 CREATE TABLE IF NOT EXISTS saved_queries (
   saved_query_id VARCHAR PRIMARY KEY CHECK (saved_query_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
@@ -86,7 +83,8 @@ CREATE TABLE IF NOT EXISTS dependencies (
 CREATE TABLE IF NOT EXISTS package_tags (
   package_id BIGINT NOT NULL REFERENCES packages (package_id),
   tag_id VARCHAR NOT NULL REFERENCES tags (tag_id),
-  origin VARCHAR NOT NULL CHECK (origin <> ''),
+  matcher_id BIGINT NOT NULL REFERENCES tag_matchers (matcher_id),
+  evidence VARCHAR NOT NULL CHECK (evidence <> ''),
   PRIMARY KEY (package_id, tag_id));
 CREATE TABLE IF NOT EXISTS files (
   path VARCHAR PRIMARY KEY CHECK (path <> ''),
@@ -95,6 +93,7 @@ CREATE TABLE IF NOT EXISTS file_tags (
   path VARCHAR NOT NULL REFERENCES files (path),
   tag_id VARCHAR NOT NULL REFERENCES tags (tag_id),
   matcher_id BIGINT NOT NULL REFERENCES tag_matchers (matcher_id),
+  evidence VARCHAR NOT NULL CHECK (evidence <> ''),
   PRIMARY KEY (path, tag_id));`
 
 // viewSchema answers which rules apply. The level of a tag comes from the
@@ -141,56 +140,6 @@ CREATE OR REPLACE VIEW package_rules AS
 SELECT ps.package_id, rs.rule_id, ps.scope_id
 FROM package_scopes ps JOIN rule_scopes rs USING (scope_id)
 WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN package_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id);`
-
-// GlobRegex is the regular expression for a path pattern in the meaning the
-// harnesses use: a * stops at a /, a ? is one character that is no /, **/
-// matches no directory or more, and a ** that ends the pattern matches the
-// rest. DuckDB's own GLOB treats a / as an ordinary character, so a root file
-// is missed by **/go.mod and a/b/c.go is held by *.go; the pattern is turned
-// into this expression and matched with regexp_full_match.
-func GlobRegex(pattern string) string {
-	var b strings.Builder
-	for i := 0; i < len(pattern); i++ {
-		switch c := pattern[i]; {
-		case strings.HasPrefix(pattern[i:], "**/"):
-			b.WriteString(`(?:.*/)?`)
-			i += 2
-		case strings.HasPrefix(pattern[i:], "**"):
-			b.WriteString(`.*`)
-			i++
-		case c == '*':
-			b.WriteString(`[^/]*`)
-		case c == '?':
-			b.WriteString(`[^/]`)
-		default:
-			b.WriteString(regexp.QuoteMeta(pattern[i : i+1]))
-		}
-	}
-	return b.String()
-}
-
-// AddMatcher adds a tag matcher of the kind path or file_present for a pattern,
-// with its expression made by GlobRegex.
-func (s *Store) AddMatcher(ctx context.Context, tagID, kind, pattern string) error {
-	if kind == "dependency" {
-		return errors.New("store: a dependency matcher is named, not patterned")
-	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO tag_matchers (tag_id, matcher_kind, pattern, pattern_regex) VALUES (?, ?, ?, ?)`,
-		tagID, kind, pattern, GlobRegex(pattern)); err != nil {
-		return fmt.Errorf("store: add matcher %q: %w", pattern, err)
-	}
-	return nil
-}
-
-// TagFiles gives each file the tags of the path matchers its path matches.
-func (s *Store) TagFiles(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO file_tags
-		SELECT f.path, m.tag_id, m.matcher_id FROM files f
-		JOIN tag_matchers m ON m.matcher_kind = 'path' AND regexp_full_match(f.path, m.pattern_regex)`); err != nil {
-		return fmt.Errorf("store: tag files: %w", err)
-	}
-	return nil
-}
 
 // Check lists what the table constraints cannot say, one line each; none is a
 // pass: a scope that requires no tag (D33), a tag whose matchers are of two

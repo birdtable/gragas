@@ -13,6 +13,7 @@ charm.land/huh/v2
 charm.land/lipgloss/v2
 charm.land/log/v2
 github.com/atotto/clipboard
+github.com/bmatcuk/doublestar/v4
 github.com/birdtable/go-console
 github.com/birdtable/go-files
 github.com/birdtable/go-gitrun

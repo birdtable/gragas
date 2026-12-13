@@ -163,6 +163,9 @@ func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (
 	}
 	ex := holdExemptions(root.FS(), book, berr, today)
 	rep.Findings = append(rep.Findings, ex.findings...)
+	if berr == nil {
+		rep.Findings = append(rep.Findings, holdPathMatchers(book)...)
+	}
 	for _, l := range append(rep.Lengths, ex.line) {
 		out.Text(reportMark + l + "\n")
 	}

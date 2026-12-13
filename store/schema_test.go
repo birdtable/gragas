@@ -61,22 +61,19 @@ func project(ctx context.Context, t *testing.T) *Store {
 	for _, tg := range [][2]string{{"file:go", "file"}, {"file:generated", "file"}, {"technology:go", "technology"}, {"kind:cli", "kind"}} {
 		mustExec(ctx, t, db, `INSERT INTO tags VALUES (?, ?, ?)`, tg[0], tg[1], "tag "+tg[0])
 	}
-	if err := s.AddMatcher(ctx, "file:go", "path", "**/*.go"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.AddMatcher(ctx, "file:generated", "path", "**/*.gen.go"); err != nil {
-		t.Fatal(err)
-	}
+	mustExec(ctx, t, db, `INSERT INTO tag_matchers (matcher_id, tag_id, matcher_kind, pattern) VALUES (101, 'file:go', 'path', '**/*.go'), (102, 'file:generated', 'path', '**/*.gen.go'), (103, 'technology:go', 'file_present', 'go.mod'), (104, 'kind:cli', 'file_present', 'cmd/**')`)
 	mustExec(ctx, t, db, `INSERT INTO packages VALUES (1, '.')`)
 	for _, tg := range []string{"technology:go", "kind:cli"} {
-		mustExec(ctx, t, db, `INSERT INTO package_tags VALUES (1, ?, 'declared')`, tg)
+		mustExec(ctx, t, db, `INSERT INTO package_tags VALUES (1, ?, (SELECT matcher_id FROM tag_matchers WHERE tag_id = ?), 'the matcher''s file')`, tg, tg)
 	}
 	for _, p := range []string{"main.go", "cmd/tool/root.go", "cmd/tool/zz.gen.go", "Taskfile.yml"} {
 		mustExec(ctx, t, db, `INSERT INTO files VALUES (?, 1)`, p)
 	}
-	if err := s.TagFiles(ctx); err != nil {
-		t.Fatal(err)
-	}
+	// The files' tags are given by the Go matchers (core/project), one row each
+	// naming its matcher and what it read.
+	mustExec(ctx, t, db, `INSERT INTO file_tags VALUES
+		('main.go', 'file:go', 101, 'main.go'), ('cmd/tool/root.go', 'file:go', 101, 'cmd/tool/root.go'),
+		('cmd/tool/zz.gen.go', 'file:go', 101, 'cmd/tool/zz.gen.go'), ('cmd/tool/zz.gen.go', 'file:generated', 102, 'cmd/tool/zz.gen.go')`)
 	for _, id := range []string{"r1", "r2", "r3"} {
 		mustExec(ctx, t, db, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES (?, 'p', 'c', 's', 'must', 'active', 'authored', '{}')`, id)
 	}
@@ -115,46 +112,6 @@ func TestFileRulesAndPackageRulesDivideByTheScopesFileTags(t *testing.T) {
 	}
 	if got := column(ctx, t, s.db, `SELECT rule_id FROM package_rules WHERE package_id = 1 ORDER BY rule_id`); !slices.Equal(got, []string{"r2"}) {
 		t.Errorf("the package holds %v, want only r2", got)
-	}
-}
-
-// The patterns mean what the harnesses mean: a * stops at a /, and **/ matches
-// no directory or more, so a root file is matched.
-// Risk: DuckDB's GLOB (no / separator) answers false for a root go.mod against
-// **/go.mod and true for a/b/c.go against *.go.
-func TestAPatternMeansWhatTheHarnessesMean(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	s := project(ctx, t)
-	for _, c := range []struct {
-		pattern, path string
-		want          bool
-	}{
-		{"**/go.mod", "go.mod", true},
-		{"**/go.mod", "a/go.mod", true},
-		{"**/go.mod", "a/b/go.mod", true},
-		{"**/go.mod", "ago.mod", false},
-		{"**/go.mod", "a/xgo.mod", false},
-		{"*.go", "c.go", true},
-		{"*.go", "a/b/c.go", false},
-		{"cmd/*/main.go", "cmd/x/main.go", true},
-		{"cmd/*/main.go", "cmd/x/y/main.go", false},
-		{"docs/**", "docs/a/b.md", true},
-		{"docs/**", "doc/a.md", false},
-		{"docs/é.md", "docs/é.md", true},
-		{"docs/*.md", "docs/日本.md", true},
-		{"docs/é.md", "docs/Ã©.md", false},
-		{"a?c", "abc", true},
-		{"a?c", "a/c", false},
-		{"a.c", "abc", false},
-	} {
-		var got bool
-		if err := s.db.QueryRowContext(ctx, `SELECT regexp_full_match(?, ?)`, c.path, GlobRegex(c.pattern)).Scan(&got); err != nil {
-			t.Fatal(err)
-		}
-		if got != c.want {
-			t.Errorf("%q against %q is %v, want %v", c.pattern, c.path, got, c.want)
-		}
 	}
 }
 
@@ -206,7 +163,7 @@ func TestCheckNamesWhatAProjectMustDeclareAndWhatCrossesLevels(t *testing.T) {
 	}
 	mustExec(ctx, t, s.db, `UPDATE dimensions SET is_required = true WHERE dimension_id = 'kind'`)
 	mustExec(ctx, t, s.db, `INSERT INTO packages VALUES (2, 'internal/x')`)
-	mustExec(ctx, t, s.db, `INSERT INTO package_tags VALUES (2, 'technology:go', 'detected')`)
+	mustExec(ctx, t, s.db, `INSERT INTO package_tags VALUES (2, 'technology:go', 103, 'go.mod')`)
 	mustExec(ctx, t, s.db, `INSERT INTO tag_relations VALUES ('file:go', 'kind:cli', 'implies')`)
 	mustExec(ctx, t, s.db, `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('file:go', 'declared', 'go')`)
 	got, err := s.Check(ctx)
