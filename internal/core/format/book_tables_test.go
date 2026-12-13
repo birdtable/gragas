@@ -71,7 +71,7 @@ func nullable(s string) any {
 // records them without reading them; the caller in the operations hands
 // contract.Tables().
 func oneTable[T any](_ interface {
-	Load(context.Context, []T, []port.TableCheck, []model.StoreFile) (port.Rulebook, error)
+	Load(context.Context, []T, []port.TableCheck, []port.Definition, []model.StoreFile) (port.Rulebook, error)
 }) []T {
 	return make([]T, 1)
 }
@@ -84,7 +84,7 @@ func loadTables(t *testing.T, files map[string]string, rows map[string]model.Sto
 	root := w.Seed("book", files)
 	p := w.Ports()
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
-		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, files)
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
 	b, err := LoadTables(context.Background(), p.Tree, root, load)
 	return b, w, err

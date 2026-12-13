@@ -37,10 +37,11 @@ const (
 
 // StoreLoad hands the files of the rulebook's tables to the Store port with
 // the tables and checks the contract context gives, which only the contract
-// context names (arch.ports.6). A caller binds it as
+// context names (arch.ports.6), and the named SELECTs kept over them. A
+// caller binds it as
 //
 //	func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
-//		return store.Load(ctx, contract.Tables(), contract.TableChecks(), files)
+//		return store.Load(ctx, contract.Tables(), contract.TableChecks(), definitions, files)
 //	}
 type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error)
 

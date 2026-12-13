@@ -208,7 +208,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `FileJournal` | the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten | `internal/host/fs` |
 | `Store` | the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path | `internal/host/store` |
 
-`internal/port/testing` fills every port in memory. The port package's other interfaces are the values a port hands back: `Bundles`, `FileChange`, `Plugin`, `Plugins`, `Run`, `Runs`, `StepRunner`, `TOML`, `Trial`.
+`internal/port/testing` fills every port in memory. The port package's other interfaces are the values a port hands back: `Bundles`, `FileChange`, `Plugin`, `Plugins`, `Rulebook`, `Run`, `Runs`, `StepRunner`, `TOML`, `Trial`.
 
 ## The outside programs
 

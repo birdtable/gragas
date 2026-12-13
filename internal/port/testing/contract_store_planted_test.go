@@ -50,8 +50,8 @@ type plantedStore struct {
 	plant func(port.Rulebook) port.Rulebook
 }
 
-func (p plantedStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (port.Rulebook, error) {
-	rb, err := p.Store.Load(ctx, tables, checks, files)
+func (p plantedStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	rb, err := p.Store.Load(ctx, tables, checks, definitions, files)
 	if err != nil {
 		return nil, err
 	}
@@ -61,9 +61,17 @@ func (p plantedStore) Load(ctx context.Context, tables []ddl.Table, checks []por
 // takesNone: a store that makes itself from no tables, by handing its own.
 type takesNone struct{ port.Store }
 
-func (t takesNone) Load(ctx context.Context, _ []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (port.Rulebook, error) {
+func (t takesNone) Load(ctx context.Context, _ []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
 	tables, _, _ := storeInputs()
-	return t.Store.Load(ctx, tables, checks, files)
+	return t.Store.Load(ctx, tables, checks, definitions, files)
+}
+
+// takesAnyDefinition: a store that takes the definitions as given or none: it
+// loads with none, so a definition that writes is never looked at.
+type takesAnyDefinition struct{ port.Store }
+
+func (t takesAnyDefinition) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, _ []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	return t.Store.Load(ctx, tables, checks, nil, files)
 }
 
 // passesAny: any query is the good query, so a write is answered with rows.
@@ -124,6 +132,7 @@ func TestAStoreThatBreaksAPromiseFailsTheStoreSuite(t *testing.T) {
 		{"a []byte cell", "answered a cell of a type that is not the port's: row 0, cell 0 is a []uint8", func(r port.Rulebook) port.Rulebook { return oddCell{r, []byte("x")} }, nil},
 		{"a time.Time cell", "row 0, cell 0 is a time.Time", func(r port.Rulebook) port.Rulebook { return oddCell{r, time.Unix(0, 0)} }, nil},
 		{"shares its answer", "after a change", func(r port.Rulebook) port.Rulebook { return sharesItsAnswer{r, map[string]model.StoreRows{}} }, nil},
+		{"loads a definition that writes", "Load(a definition that writes) error = <nil>", nil, func(s port.Store) port.Store { return takesAnyDefinition{s} }},
 		{"loads with no tables", "Load(no tables) error = <nil>", nil, func(s port.Store) port.Store { return takesNone{s} }},
 	}
 	for _, p := range plants {

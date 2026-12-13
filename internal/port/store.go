@@ -26,6 +26,16 @@ type TableCheck struct {
 	Query   string // the rows that break it, each the id of the one that does
 }
 
+// A Definition is a named SELECT the core keeps over the tables, so a question
+// it asks often is written once and read by its name. Name is what the core
+// calls it by and Query the one SELECT that makes its rows; the store makes it
+// after the tables and refuses a Query that is not one SELECT or reads what
+// is not there.
+type Definition struct {
+	Name  string // what the core calls it by
+	Query string // the one SELECT that makes its rows
+}
+
 // Store makes a store the core asks questions of from table values and the
 // bytes of files, both handed over by the caller: the port reads no folder,
 // takes no path and holds no table, view or rule of the product (D15, D30). The
@@ -33,13 +43,13 @@ type TableCheck struct {
 // the Rulebook is open (D16, D19).
 type Store interface {
 	// Load makes the store from tables, the ddl values the contract context
-	// declares, checks, the rules over them that a table cannot hold, and files,
-	// the bytes of the files the Tree adapter listed and judged. No tables is
+	// declares, checks, the rules over them that a table cannot hold,
+	// definitions, the named SELECTs kept over them, and files, the bytes of the files the Tree adapter listed and judged. No tables is
 	// refused, and so is a file that is not in the form the tables name,
 	// naming the file and the line; nothing is answered then. A check that
 	// returns a row refuses the load. No files is an empty rulebook, not an
 	// error.
-	Load(ctx context.Context, tables []ddl.Table, checks []TableCheck, files []model.StoreFile) (Rulebook, error)
+	Load(ctx context.Context, tables []ddl.Table, checks []TableCheck, definitions []Definition, files []model.StoreFile) (Rulebook, error)
 }
 
 // Rulebook is one store, loaded and read only: nothing a caller sends changes
