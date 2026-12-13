@@ -126,6 +126,8 @@ func pathSet(paths []string, within map[string]bool) (map[string]bool, error) {
 		switch {
 		case p == "":
 			return nil, fmt.Errorf("%w: an empty path", ErrBadAsk)
+		case control(p, ""):
+			return nil, fmt.Errorf("%w: the path %q holds a control character, so it could print a line of its own", ErrBadAsk, p)
 		case within != nil && !within[p]:
 			return nil, fmt.Errorf("%w: the path %q is known but was not asked", ErrBadAsk, p)
 		}
@@ -164,7 +166,7 @@ func checkRow(r FileRule, asked, known map[string]bool) error {
 // paths not understood. Those lines count against the guard.
 func (g Grouped) Text(o Options) (string, error) {
 	tail := g.textTail()
-	o.Limit = less(o.Limit, Estimate(tail))
+	o.reserve = Estimate(tail)
 	body, err := Text(g.Groups, o)
 	if err != nil {
 		return "", err
@@ -178,7 +180,7 @@ func (g Grouped) Text(o Options) (string, error) {
 // against the guard.
 func (g Grouped) JSON(o Options) ([]byte, error) {
 	tail := g.jsonTail()
-	o.Limit = less(o.Limit, Estimate(tail))
+	o.reserve = Estimate(tail)
 	body, err := JSON(g.Groups, o)
 	if err != nil {
 		return nil, err
@@ -216,13 +218,4 @@ func (g Grouped) jsonTail() string {
 		b.Write(enc(g.Unknown))
 	}
 	return b.String()
-}
-
-// less is the guard limit, resolved as plan resolves it, less n tokens, and
-// never below one.
-func less(limit, n int) int {
-	if limit < 1 {
-		limit = DefaultLimit
-	}
-	return max(limit-n, 1)
 }

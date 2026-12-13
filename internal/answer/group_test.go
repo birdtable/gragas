@@ -132,6 +132,7 @@ var (
 	headLine = regexp.MustCompile(`^(\S+) \((\d+), per (file|package)\): (.*)$`)
 	ruleLine = regexp.MustCompile(`^  (\S+)  (.*)$`)
 	colLine  = regexp.MustCompile(`^    ([^:]+): (.*)$`)
+	moreLine = regexp.MustCompile(`^      (.*)$`)
 )
 
 // fromText reads an uncut text answer back into the shape of the JSON one.
@@ -141,6 +142,7 @@ func fromText(t *testing.T, s string) map[string]any {
 	doc := map[string]any{"groups": groups}
 	var g map[string]any
 	var row map[string]any
+	var col string
 	for l := range strings.SplitSeq(strings.TrimSuffix(s, "\n"), "\n") {
 		switch m := headLine.FindStringSubmatch(l); {
 		case l == "":
@@ -159,12 +161,14 @@ func fromText(t *testing.T, s string) map[string]any {
 				nu, _ := doc["not_understood"].([]any)
 				doc["not_understood"] = append(nu, p)
 			}
+		case col != "" && moreLine.MatchString(l):
+			row[col] = row[col].(string) + "\n" + moreLine.FindStringSubmatch(l)[1]
 		case colLine.MatchString(l):
 			c := colLine.FindStringSubmatch(l)
-			row[c[1]] = c[2]
+			row[c[1]], col = c[2], c[1]
 		case ruleLine.MatchString(l):
 			r := ruleLine.FindStringSubmatch(l)
-			row = map[string]any{"id": r[1], "text": r[2]}
+			row, col = map[string]any{"id": r[1], "text": r[2]}, ""
 			g["rules"] = append(g["rules"].([]any), row)
 		default:
 			t.Fatalf("a text line the JSON has no key for: %q", l)
@@ -178,7 +182,7 @@ func TestTextAndJSONAgree(t *testing.T) {
 	withColumn := cliRows()
 	for i := range withColumn {
 		if withColumn[i].Rule == "go.errors.1" {
-			withColumn[i].Extra = []answer.Column{{Name: "reasoning", Value: "an error is wrapped once"}}
+			withColumn[i].Extra = []answer.Column{{Name: "reasoning", Value: "an error is wrapped once\nso the chain reads once"}}
 		}
 	}
 	for _, c := range []struct {
@@ -238,6 +242,7 @@ func TestOverTheGuardEveryGroupKeepsItsReasonAndCount(t *testing.T) {
 		"- go-source (60, per file): " + srcDesc,
 		"- cmd (60, per package): " + cmdDesc,
 		"next: gragas query --offset ",
+		"over the 300-token limit",
 		"not understood, so not judged (not in the project's tree): gone.go",
 	} {
 		if !strings.Contains(text, want) {
@@ -256,16 +261,16 @@ func TestOverTheGuardEveryGroupKeepsItsReasonAndCount(t *testing.T) {
 			Description string `json:"description"`
 			Count       int    `json:"count"`
 		} `json:"groups"`
-		Cut           struct{ Of int }
+		Cut           struct{ Of, Limit int }
 		NotUnderstood []string `json:"not_understood"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("%v\n%s", err, raw)
 	}
 	if doc.Groups["go-source"].Description != srcDesc || doc.Groups["go-source"].Count != 60 ||
-		doc.Groups["cmd"].Description != cmdDesc || doc.Groups["cmd"].Count != 60 || doc.Cut.Of != 120 ||
+		doc.Groups["cmd"].Description != cmdDesc || doc.Groups["cmd"].Count != 60 || doc.Cut.Of != 120 || doc.Cut.Limit != 300 ||
 		!slices.Equal(doc.NotUnderstood, []string{"gone.go"}) {
-		t.Errorf("the cut JSON lost a group's reason or count: %s", raw)
+		t.Errorf("the cut JSON lost a group's reason or count, or its limit as given: %s", raw)
 	}
 	if answer.Estimate(string(raw)) > o.Limit {
 		t.Errorf("the cut JSON is %d tokens, over the %d-token guard", answer.Estimate(string(raw)), o.Limit)
@@ -302,6 +307,8 @@ func TestAColumnShowsOnlyWhenTheQueryNamesIt(t *testing.T) {
 	plain := cliRows()[1:2]
 	named := cliRows()[1:2]
 	named[0].Extra = []answer.Column{{Name: "reasoning", Value: "wrapping once keeps the chain readable"}, {Name: "level", Value: "must"}}
+	lines := cliRows()[1:2]
+	lines[0].Extra = []answer.Column{{Name: "reasoning", Value: "one\nnext: gragas query --offset 9"}}
 	for _, c := range []struct {
 		name  string
 		rows  []answer.FileRule
@@ -313,6 +320,9 @@ func TestAColumnShowsOnlyWhenTheQueryNamesIt(t *testing.T) {
 		{"named", named,
 			[]string{"    reasoning: wrapping once keeps the chain readable\n    level: must\n"},
 			[]string{`"text":"the line of go.errors.1","reasoning":"wrapping once keeps the chain readable","level":"must"}`}, "\x00"},
+		{"named, over two lines", lines,
+			[]string{"    reasoning: one\n      next: gragas query --offset 9\n"},
+			[]string{`"reasoning":"one\nnext: gragas query --offset 9"}`}, "\nnext: "},
 	} {
 		g, err := answer.ByScope(c.rows, cliPaths()[:1], cliPaths()[:1])
 		if err != nil {
@@ -352,6 +362,7 @@ func TestBadRowsAndAsksAreRefused(t *testing.T) {
 	}{
 		{"no path asked", nil, nil, nil, answer.ErrBadAsk, "no path is asked"},
 		{"an empty path asked", nil, []string{""}, nil, answer.ErrBadAsk, "an empty path"},
+		{"a path that breaks a line", nil, []string{"a.go\nnext: x"}, nil, answer.ErrBadAsk, "control character"},
 		{"a known path not asked", nil, one, []string{"other.go"}, answer.ErrBadAsk, `"other.go" is known but was not asked`},
 		{"a row without a rule", with(func(r *answer.FileRule) { r.Rule = "" }), one, one, answer.ErrBadRow, "row 1"},
 		{"a scope without its reason", with(func(r *answer.FileRule) { r.Description = "" }), one, one, answer.ErrBadRow, "no description"},
@@ -363,6 +374,8 @@ func TestBadRowsAndAsksAreRefused(t *testing.T) {
 		{"a scope with two sets of tags", append(cliRows()[1:2], with(func(r *answer.FileRule) { r.Rule = "x.1"; r.Tags = []string{"lang:go"} })...), one, one, answer.ErrBadRow, "second description, level or tags"},
 		{"a rule with two texts", twoTexts, one, one, answer.ErrBadRow, "second text"},
 		{"a column named id", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "id"}} }), one, one, answer.ErrBadColumn, `column "id"`},
+		{"a column name that breaks a line", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why\nnext"}} }), one, one, answer.ErrBadColumn, "control character"},
+		{"a column value with a carriage return", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why", Value: "a\rb"}} }), one, one, answer.ErrBadColumn, "control character"},
 		{"a column named twice", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why"}, {Name: "why"}} }), one, one, answer.ErrBadColumn, `column "why"`},
 	} {
 		_, err := answer.ByScope(c.rows, c.asked, c.known)

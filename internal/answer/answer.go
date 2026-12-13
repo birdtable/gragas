@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // DefaultLimit is the size guard when no rulebook, project or flag sets one,
@@ -67,8 +68,23 @@ func checkColumns(r Row) error {
 		if c.Name == "" || c.Name == "id" || c.Name == "text" || slices.ContainsFunc(r.Extra[:i], func(d Column) bool { return d.Name == c.Name }) {
 			return fmt.Errorf("%w: the rule %q has the column %q", ErrBadColumn, r.ID, c.Name)
 		}
+		// a name is one line; a value may run over lines, which text indents,
+		// but no other control character, such as a carriage return
+		if control(c.Name, "") || control(c.Value, "\n\t") {
+			return fmt.Errorf("%w: the rule %q has a control character in the column %q", ErrBadColumn, r.ID, c.Name)
+		}
 	}
 	return nil
+}
+
+// control is whether s holds a control character not in allowed.
+func control(s, allowed string) bool {
+	for _, r := range s {
+		if (r < 0x20 || r == 0x7f) && !strings.ContainsRune(allowed, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // Group is one reason: the scope that held, with the rules it gave.
@@ -90,6 +106,10 @@ type Options struct {
 	// Next is the exact command that gives the rows from offset on. A cut
 	// answer needs it, and Text and JSON refuse a cut without it.
 	Next func(offset int) string
+	// reserve is the tokens of what a caller in this package prints after
+	// the answer, such as Grouped's closing lines: the guard counts them, and
+	// the limit is still printed as given.
+	reserve int
 }
 
 // Limit is the size guard in tokens: the flag's if it is set, else the
@@ -170,7 +190,7 @@ func plan(groups []Group, o Options, r func(page) string) (page, error) {
 	p.to = p.total
 	whole := p
 	whole.from = 0
-	p.size = Estimate(r(whole))
+	p.size = Estimate(r(whole)) + o.reserve
 	if p.from == 0 && p.size <= p.limit {
 		return p, nil
 	}
@@ -185,7 +205,7 @@ func plan(groups []Group, o Options, r func(page) string) (page, error) {
 	for n := p.from + 1; n <= p.total; n++ {
 		q := p
 		q.to = n
-		if n > p.from+1 && Estimate(r(q)) > p.limit {
+		if n > p.from+1 && Estimate(r(q))+o.reserve > p.limit {
 			break
 		}
 		p.to = n

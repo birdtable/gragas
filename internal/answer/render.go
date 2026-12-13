@@ -46,7 +46,9 @@ func renderText(p page) string {
 		for _, r := range rows {
 			fmt.Fprintf(&b, "  %s  %s\n", r.ID, r.Text)
 			for _, c := range r.Extra {
-				fmt.Fprintf(&b, "    %s: %s\n", c.Name, c.Value)
+				// a value's later lines are indented under it, so none reads as
+				// a line of the answer's own, such as "next: "
+				fmt.Fprintf(&b, "    %s: %s\n", c.Name, strings.ReplaceAll(c.Value, "\n", "\n      "))
 			}
 		}
 	}
