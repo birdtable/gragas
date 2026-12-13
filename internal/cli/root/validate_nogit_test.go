@@ -30,6 +30,7 @@ committed_generated: [ids.lock]
 func TestValidateOnABookThatListsCommittedGeneratedReadsNoGit(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{})
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json")
 	w.Seed(".", map[string]string{
 		"rulebook.yaml":                 noGitIdentity,

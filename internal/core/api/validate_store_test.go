@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -42,5 +43,41 @@ func TestValidateHandsTheStoreTheTablesTheChecksAndTheViews(t *testing.T) {
 	}
 	if len(got[0].Definitions) == 0 {
 		t.Error("the load carries no definition")
+	}
+}
+
+// TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal: the files
+// the root holds are loaded in name order, one that is absent is left out, a
+// port set without a Store checks nothing, and the store's refusal is one
+// finding that carries its words.
+// Risk: validate never reaches the store, so a rulebook it refuses passes, or
+// a rulebook with no table files is refused for lacking them.
+func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.T) {
+	t.Parallel()
+	w := porttesting.NewWorld(t)
+	w.SeedStore(porttesting.StoreSeed{})
+	root := w.Seed("/book", map[string]string{"rules.jsonl": "{}\n", "bindings.jsonl": "{}\n", "notes.txt": "x"})
+	got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("findings %v, err %v; want none", got, err)
+	}
+	loads := w.StoreLoaded()
+	if len(loads) != 1 || len(loads[0].Files) != 2 || loads[0].Files[0].Name != "bindings.jsonl" || loads[0].Files[1].Name != "rules.jsonl" {
+		t.Errorf("the store was handed %+v, want bindings.jsonl then rules.jsonl", loads)
+	}
+
+	// a Load the store refuses (here, by a context that is over) is one
+	// finding that carries its words
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	p := w.Ports()
+	got, err = coreapi.ValidateTables(gone, p, root)
+	if err != nil || len(got) != 1 || !strings.Contains(got[0].Msg, "does not load") {
+		t.Errorf("findings %v, err %v; want one finding with the store's words", got, err)
+	}
+
+	p.Store = nil
+	if got, err := coreapi.ValidateTables(context.Background(), p, root); err != nil || got != nil {
+		t.Errorf("without a Store: findings %v, err %v; want none", got, err)
 	}
 }

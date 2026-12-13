@@ -2,7 +2,11 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -24,4 +28,30 @@ func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile
 		return fmt.Errorf("validate: close the store: %w", err)
 	}
 	return nil
+}
+
+// ValidateTables reads the rulebook's table files through the Tree and has
+// the Store check them (ValidateRulebook). A port set without a Store has no
+// tables to check, and a rulebook without the files holds empty tables. A
+// rulebook the store refuses is one finding that carries the store's words,
+// and a file that cannot be read is an error.
+func ValidateTables(ctx context.Context, p port.Ports, root model.Root) ([]model.Finding, error) {
+	if p.Store == nil {
+		return nil, nil
+	}
+	var files []model.StoreFile
+	for _, name := range slices.Sorted(maps.Values(contract.TableFiles())) {
+		data, err := p.Tree.Read(root, name)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return nil, fmt.Errorf("validate: read %s: %w", name, err)
+		default:
+			files = append(files, model.StoreFile{Name: name, Data: data})
+		}
+	}
+	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
+		return []model.Finding{{Entity: "rulebook tables", Msg: err.Error()}}, nil
+	}
+	return nil, nil
 }
