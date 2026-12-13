@@ -52,8 +52,8 @@ func lintBook(t *testing.T, env map[string]string) map[string]string {
 	if err != nil {
 		t.Fatalf("read the plugins the binary installed: %v", err)
 	}
-	if _, ok := files["plugins/lock.yaml"]; !ok {
-		t.Fatalf("the binary's install left no plugins/lock.yaml: %v", slices.Sorted(maps.Keys(files)))
+	if _, ok := files["plugins/lock.json"]; !ok {
+		t.Fatalf("the binary's install left no plugins/lock.json: %v", slices.Sorted(maps.Keys(files)))
 	}
 	return files
 }

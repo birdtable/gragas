@@ -64,7 +64,7 @@ func refusedAsContract1(t *testing.T, dir string, env map[string]string, key, bu
 	name, version, _ := strings.Cut(key, "@")
 	r := run(t, dir, env, "plugin", "add", bundle, "--apply")
 	said := strings.Join(strings.Fields(r.stdout), " ")
-	want := "plugin.yaml of " + name + " " + version + " is of contract 1, and this gragas reads contract 2"
+	want := "manifest.json of " + name + " " + version + " is of contract 1, and this gragas reads contract 3"
 	if r.code != 1 || !strings.Contains(said, want) {
 		t.Errorf("plugin add %s while plugin-contract-2-pins stands: exit %d, want 1 saying %q\n%s%s", key, r.code, want, r.stdout, r.stderr)
 	}
@@ -114,14 +114,14 @@ func TestInstallingTheRealGolangciLintPluginAddsLocksApprovesAndListsIt(t *testi
 		tr = strings.ReplaceAll(tr, pin, "<pin>")
 		uitest.Golden(t, s.name, tr)
 	}
-	body, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.yaml"))
+	body, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(body), "digest: \""+pin+"\"") {
+	if !strings.Contains(string(body), "\"digest\": \""+pin+"\"") {
 		t.Errorf("the lock does not hold the pin %s:\n%s", pin, body)
 	}
-	for _, p := range []string{"plugin.yaml", "plugin.wasm", "testdata/recordings/2.15.0/0-0.stdout"} {
+	for _, p := range []string{"manifest.json", "plugin.wasm", "testdata/recordings/2.15.0/0-0.stdout"} {
 		if _, err := os.Stat(filepath.Join(dir, "plugins", "golangci-lint", "1.0.2", filepath.FromSlash(p))); err != nil {
 			t.Errorf("the add left no %s: %v", p, err)
 		}
@@ -253,13 +253,13 @@ func TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach(t *test
 			t.Errorf("%s after the add: listed %v, approved %v, want listed and not approved", key, ok, approved)
 		}
 	}
-	body, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.yaml"))
+	body, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, key := range keys {
 		pin := toolsPin(t, key)
-		if !strings.Contains(string(body), "digest: \""+pin+"\"") {
+		if !strings.Contains(string(body), "\"digest\": \""+pin+"\"") {
 			t.Errorf("the lock does not hold the pin of %s, %s:\n%s", key, pin, body)
 		}
 		r := run(t, dir, env, "plugin", "approve", key, "--digest", pin, "--apply")

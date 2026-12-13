@@ -35,13 +35,13 @@ func servePresets(t *testing.T, dir string, do func(args ...string) result) {
 func servePresetsExtending(t *testing.T, dir string, do func(args ...string) result, extends bool) {
 	t.Helper()
 	module := configtest.StandinWasm(t)
-	manifest := "contract: 2\nneeds: []\nname: standin\nversion: 1.0.0\ntool: golangci-lint\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [preset]\nextends: " + strconv.FormatBool(extends) + "\nwarning: false\n" +
-		manifestPrograms + "\n  - id: golangci-lint\n    path: bin/golangci-lint\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\npreset:\n  path: " + presetFile + "\n  inputs: []\n  mark: true\nwasm: " + sha256Of(module) + "\n"
+	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], "delivery": "none", "extends": ` + strconv.FormatBool(extends) + `, "warning": false, ` +
+		`"programs": [{"id": "golangci-lint", "path": "bin/golangci-lint", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "` + presetFile + `", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	folder := filepath.Join(dir, authorFolder)
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	put(t, folder, map[string]string{"plugin.yaml": manifest, "plugin.wasm": string(module)})
+	put(t, folder, map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
 	if r := do("plugin", "add", authorFolder, "--apply"); r.code != 0 {
 		t.Fatalf("plugin add: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
