@@ -19,7 +19,7 @@
 set -euo pipefail
 
 # The Taskfile's CROSS, the systems an archive is built for; the test holds the two the same.
-SYSTEMS=linux/amd64,linux/arm64,darwin/arm64,windows/amd64,freebsd/amd64
+SYSTEMS=linux/amd64,linux/arm64,darwin/arm64,windows/amd64
 GOFLAGS=-mod=readonly
 GOWORK=off
 GOTOOLCHAIN=local

@@ -11,7 +11,7 @@
 <p align="center">
     <img src="https://img.shields.io/badge/licence-Apache%202.0-blue" alt="Apache 2.0 licence">
     <img src="https://img.shields.io/badge/go-1.27%2B-00ADD8" alt="Go 1.27+">
-    <img src="https://img.shields.io/badge/builds%20for-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20FreeBSD-4c1" alt="builds for Linux, macOS, Windows and FreeBSD">
+    <img src="https://img.shields.io/badge/builds%20for-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-4c1" alt="builds for Linux, macOS and Windows">
 </p>
 
 <p align="center">
