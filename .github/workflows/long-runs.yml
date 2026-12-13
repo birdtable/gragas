@@ -1,5 +1,5 @@
 # The long runs no tier holds (docs/checks.md, On demand): every night on main, by hand at a branch's
-# head, and on a pull request only when the ci:full label is added to it, never on a push, and nothing
+# head, never on a push, a pull request or a label (ci:full is the pull request's whole tree, not a long run), and nothing
 # waits for them. birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
 # on Linux, Windows and macOS (Intel macOS report-only, never a gate), each test three times in a shuffled
 # order, every package under the race detector, every Fuzz function for a minute, the live tests and the
@@ -13,13 +13,11 @@
 # dispatch's run is accepted for a tag only when its title is "long runs at <head_sha>".
 name: long-runs
 
-run-name: long runs at ${{ github.event.pull_request.head.sha || github.sha }}
+run-name: long runs at ${{ github.sha }}
 
 on:
   schedule:
     - cron: '17 2 * * *'
-  pull_request:
-    types: [labeled]
   workflow_dispatch:
 
 # birdtable/ci's standard concurrency block (tools/callers writes it; own-ci holds a caller to it): a pull request or a dispatch cancels
@@ -44,7 +42,6 @@ jobs:
   # gragas's tests skip through the kit and hold no allowed row. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which .github/scripts/nightly-vuln.sh reads.
   nightly:
-    if: ${{ github.event_name != 'pull_request' || github.event.label.name == 'ci:full' }}
     permissions:
       contents: read
       actions: read

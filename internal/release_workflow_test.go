@@ -667,7 +667,7 @@ func TestTheNightlyReadJudgesEachRunItMightTake(t *testing.T) {
 func TestTheLongRunsTitleNamesTheCommitItRead(t *testing.T) {
 	t.Parallel()
 	text := read(t, longRunsFile)
-	const want = "run-name: long runs at ${{ github.event.pull_request.head.sha || github.sha }}"
+	const want = "run-name: long runs at ${{ github.sha }}"
 	if !strings.Contains(text, want) {
 		t.Errorf("%s lacks %q, so a dispatch at another commit could stand for a tag", longRunsFile, want)
 	}
