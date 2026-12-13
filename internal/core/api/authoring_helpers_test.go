@@ -5,7 +5,6 @@ import (
 	"errors"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -63,21 +62,6 @@ func cachedParent(t *testing.T, w *porttest.World) bool {
 
 func changeAsk(root model.Root, cmd string) model.ChangeAsk {
 	return model.ChangeAsk{Root: root, Command: cmd, Applies: cmd + " --apply", Who: testWho, Run: "run-1", Engine: "v0.0.0-test"}
-}
-
-// engineMissingDecision is the rules the engine lists as missing decision for
-// the base fixture rulebook: the book as the format reads it, through Attend.
-func engineMissingDecision(t *testing.T) []string {
-	t.Helper()
-	book := fixtureBook(t, fixtureBase)
-	out := []string{}
-	for _, it := range lifecycle.Attend(book, nil, "2026-11-22").Items {
-		if it.Kind == model.AttentionNoDecision {
-			out = append(out, string(it.Rule))
-		}
-	}
-	slices.Sort(out)
-	return out
 }
 
 // filesBelow is every file below dir, by slash path below it. It fails the test

@@ -7,7 +7,7 @@ import (
 	"io/fs"
 
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -68,7 +68,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
-	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: lifecycle.NotAvailable()}
+	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: release.NotAvailable()}
 	if err := proofFindings(p, ask, rep, &out); err != nil {
 		return out, nil, err
 	}
@@ -99,30 +99,30 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	if err := gateLink(ctx, p, ask.Root, rep, &in, &out); err != nil {
 		return out, nil, err
 	}
-	out.Gate = lifecycle.Gate(in)
+	out.Gate = release.Gate(in)
 	return out, nil, ctx.Err()
 }
 
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
 // at the merge base, each commit since judged, and the releases.
-func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.RulebookCheck) (lifecycle.GateIn, *model.Refusal, error) {
+func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
 	base, err := p.History.Base(ctx, ask.Root, ask.BaseRef, "HEAD")
 	if r, ok := gitRefusal(err, ask.BaseRef); ok {
-		return lifecycle.GateIn{}, r, nil
+		return release.GateIn{}, r, nil
 	}
 	if err != nil {
-		return lifecycle.GateIn{}, nil, err
+		return release.GateIn{}, nil, err
 	}
 	out.Base = base
 	head, err := newRevTree(ctx, p.Tree, p.History, ask.Root, "HEAD", false)
 	if err != nil {
-		return lifecycle.GateIn{}, nil, err
+		return release.GateIn{}, nil, err
 	}
 	at, err := newRevTree(ctx, p.Tree, p.History, ask.Root, base, false)
 	if err != nil {
-		return lifecycle.GateIn{}, nil, err
+		return release.GateIn{}, nil, err
 	}
-	var in lifecycle.GateIn
+	var in release.GateIn
 	was, err := format.Load(ctx, at, p.Schema, ask.Root)
 	switch {
 	case noOneBook(err):
@@ -159,25 +159,25 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 	}
 	in.Releases, out.Releases, err = releases(ctx, p, ask.Root, hist)
 	if err == nil && out.Releases == 0 {
-		out.Unavailable = append(out.Unavailable, lifecycle.NoReleaseRead())
+		out.Unavailable = append(out.Unavailable, release.NoReleaseRead())
 	}
 	return in, nil, err
 }
 
 // releases are the repository's release tags, each with the digests of the
 // entries history.jsonl holds at it, and how many release tags it read. A tag
-// that is not of the release form (lifecycle.IsReleaseTag) is no release and
+// that is not of the release form (release.IsReleaseTag) is no release and
 // is not read; a release tag with no history.jsonl at that path shipped no
 // entry, and is read but left out of the list.
-func releases(ctx context.Context, p port.Ports, root model.Root, hist string) ([]lifecycle.Release, int, error) {
+func releases(ctx context.Context, p port.Ports, root model.Root, hist string) ([]release.Release, int, error) {
 	tags, err := p.History.Tags(ctx, root)
 	if err != nil {
 		return nil, 0, err
 	}
-	var out []lifecycle.Release
+	var out []release.Release
 	read := 0
 	for _, t := range tags {
-		if !lifecycle.IsReleaseTag(t.Name) {
+		if !release.IsReleaseTag(t.Name) {
 			continue
 		}
 		read++
@@ -188,8 +188,8 @@ func releases(ctx context.Context, p port.Ports, root model.Root, hist string) (
 		if err != nil {
 			return nil, 0, err
 		}
-		r := lifecycle.Release{Name: t.Name}
-		for _, e := range lifecycle.ReadFile(b).Entries {
+		r := release.Release{Name: t.Name}
+		for _, e := range release.ReadFile(b).Entries {
 			r.Entries = append(r.Entries, e.Digest)
 		}
 		out = append(out, r)

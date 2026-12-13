@@ -11,14 +11,6 @@ import (
 // presetsDir is the folder of a repository that holds its presets.
 const presetsDir = "presets"
 
-// orNone is a field's value as a refusal says it.
-func orNone(v string) string {
-	if v == "" {
-		return "none"
-	}
-	return v
-}
-
 // short is a commit's name as a refusal says it.
 func short(id string) string { return id[:min(12, len(id))] }
 
