@@ -20,7 +20,7 @@ const (
 )
 
 // engineTargets are the engine rows every caller of go-release gives: the cgo build of each target of the
-// release on a runner of its own system, the Linux rows on the oldest images, so the glibc floor is 2.35 (D24).
+// release on a runner of its own system, the Linux rows on the oldest images, so the glibc floor is 2.35.
 const engineTargets = `[{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true}, {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true}, {"target": "darwin_arm64", "os": "macos-latest", "cgo": true}, {"target": "windows_amd64", "os": "windows-latest", "cgo": true}]`
 
 // engineCopyScript is the gobinary-less tool .goreleaser.yaml names in place of go.
