@@ -38,7 +38,7 @@ warning: false
 // is spelled apart so the scan does not read it as one.
 const manifestPrograms = "pro" + "grams:"
 
-const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"entries"}`
+const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
 
 // pluginResponse is the saved answer of the case: no entries, which reads.
 const pluginResponse = `{"ok":{"entries":[]}}`

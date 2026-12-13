@@ -21,12 +21,12 @@ import (
 const pluginWasm = "\x00asm\x01\x00\x00\x00"
 
 const (
-	entriesRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"entries"}`
+	entriesRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
 	// runPlan is a plan for run of round 0, whose answer is one run step of
 	// the granted program lint-a: a step plugin test never runs.
-	runPlan    = `{"body":{"config":[],"fixtures":[],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"plan"}`
+	runPlan    = `{"body":{"config":[],"fixtures":[],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"plan"}`
 	runStep    = `{"ok":{"final":true,"steps":[{"argv":["--list"],"kind":"run","program":"lint-a"}]}}`
-	configPlan = `{"body":{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"plan"}`
+	configPlan = `{"body":{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"plan"}`
 	entryB     = `{"key":"b","on":true,"options":null,"severity":"error","value":1}`
 	entryA     = `{"key":"a","on":true,"options":null,"severity":"error","value":1}`
 )
@@ -35,22 +35,9 @@ const (
 // check this command runs, with the module pluginModule scripts.
 func pluginBundle() map[string]string {
 	return map[string]string{
-		"plugin.yaml": `contract: 2
-needs: []
-name: lint-a
-version: 2.0.0
-tool: lint-a
-tool_versions: ">=10.13.0 <11.0.0"
-targets: [source]
-provides: [entries, plan]
-extends: false
-warning: false
-programs:
-  - id: lint-a
-    path: bin/lint-a
-    version_argv: [--version]
-    versions: ">=10.13.0 <11.0.0"
-wasm: ` + digest.Prefixed([]byte(pluginWasm)) + "\n",
+		"manifest.json": `{"contract": 3, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries", "plan"], "delivery": "none", "extends": false, "warning": false,
+		"programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0"}],
+		"wasm": "` + digest.Prefixed([]byte(pluginWasm)) + `"}` + "\n",
 		"plugin.wasm":                            pluginWasm,
 		"testdata/cases/1-entries/request.json":  entriesRequest,
 		"testdata/cases/1-entries/response.json": `{"ok":{"entries":[]}}`,
@@ -231,7 +218,7 @@ func TestPluginTestNamesTheCheckThatFails(t *testing.T) {
 		said    string
 	}{
 		{name: "a need the engine lacks", change: func(f map[string]string) {
-			f["plugin.yaml"] = strings.Replace(f["plugin.yaml"], "needs: []", "needs: [describe]", 1)
+			f["manifest.json"] = strings.Replace(f["manifest.json"], `"needs": []`, `"needs": ["describe"]`, 1)
 		}, want: []int{2}, said: "describe"},
 		{name: "a module changed", change: func(f map[string]string) { f["plugin.wasm"] += "x" }, want: []int{3}, said: "plugin.wasm is sha256:"},
 		{name: "a request refused", change: func(f map[string]string) { f["testdata/cases/1-entries/request.json"] = `{}` }, want: []int{6, 18}, said: "1-entries"},
