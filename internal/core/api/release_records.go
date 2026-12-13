@@ -61,7 +61,7 @@ func ReleaseRecords(ctx context.Context, p port.Ports, ask model.ChangeAsk, plan
 		Render: func(model.Delta) ([]model.Target, error) {
 			t, err := format.IdentityAtRelease(p.Tree, ask.Root, cur, plan.Version, tested)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("write the release's version into %s: %w", format.IdentityFile, err)
 			}
 			return []model.Target{t}, nil
 		},
