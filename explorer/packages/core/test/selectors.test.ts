@@ -8,7 +8,6 @@ import {
   currentRuleId,
   indexById,
   joinById,
-  previousMajor,
   ruleTable,
   shown,
 } from "../index.ts";
@@ -211,7 +210,7 @@ describe("no selector joins by array position", () => {
   });
 });
 
-describe("currentRuleId and previousMajor", () => {
+describe("currentRuleId", () => {
   it("resolves a rule's id to itself and an alias to the current id", () => {
     const { bundle } = bundleAndReport();
     expect(currentRuleId(bundle, "go.errors.1")).toBe("go.errors.1");
@@ -221,14 +220,5 @@ describe("currentRuleId and previousMajor", () => {
   it("answers null for a name no rule has", () => {
     const { bundle } = bundleAndReport();
     expect(currentRuleId(bundle, "go.nothing.1")).toBeNull();
-  });
-
-  it("names the contract of a bundle from an older major, and none for the current", () => {
-    const { bundle } = bundleAndReport();
-    expect(previousMajor(bundle, 2, "2.0")).toBeNull();
-    expect(previousMajor(bundle, 3, "3.0")).toEqual({
-      contract: bundle.versions.contract,
-      reader: "3.0",
-    });
   });
 });

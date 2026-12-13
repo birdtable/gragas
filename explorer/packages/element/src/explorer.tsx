@@ -4,14 +4,12 @@
 // `gragas-navigate` event on the element; a host router that cancels it sets
 // `location` itself, and a host that does not leaves the element to move on
 // its own. The bundle is read from `src` only once the element is on a page.
-import { CONTRACT_VERSION, CURRENT_MAJOR } from "@gragas/contract";
 import {
   bundleQuery,
   createExplorerClient,
   createMessages,
   documentBase,
   missingFrame,
-  previousMajor,
   viewMarks,
   type DataSource,
 } from "@gragas/core";
@@ -59,17 +57,7 @@ export interface ExplorerProps {
   readonly full?: string | undefined;
   /** The shadow root r2wc draws into (an element, when a test mounts it). */
   readonly container?: HTMLElement | ShadowRoot | undefined;
-  /** The contract this reader reads; no attribute sets it (tests do). */
-  readonly reader?: Reader | undefined;
 }
-
-/** A reader's contract: its major, and the version it names in the notice. */
-export interface Reader {
-  readonly major: number;
-  readonly version: string;
-}
-
-const thisReader: Reader = { major: CURRENT_MAJOR, version: CONTRACT_VERSION };
 
 let sheet: CSSStyleSheet | undefined;
 
@@ -96,27 +84,11 @@ function refusalText(refusal: Refusal): string {
 
 function Notices({
   source,
-  reader,
-}: Readonly<{ source: DataSource; reader: Reader }>): ReactElement | null {
+}: Readonly<{ source: DataSource }>): ReactElement | null {
   const bundle = useQuery(bundleQuery(source));
   const value = bundle.data?.value ?? null;
-  if (value === null) return null;
-  const older = previousMajor(value, reader.major, reader.version);
-  return (
-    <>
-      {viewMarks(value).unreleased ? (
-        <p role="note">{say("shell.unreleased")}</p>
-      ) : null}
-      {older === null ? null : (
-        <p role="note" data-notice="previous-major">
-          {say("shell.previous-major", {
-            contract: older.contract,
-            reader: older.reader,
-          })}
-        </p>
-      )}
-    </>
-  );
+  if (value === null || !viewMarks(value).unreleased) return null;
+  return <p role="note">{say("shell.unreleased")}</p>;
 }
 
 function View({
@@ -145,7 +117,7 @@ function View({
 }
 
 export function Explorer(props: ExplorerProps): ReactElement {
-  const { src, view, location, full, container, reader = thisReader } = props;
+  const { src, view, location, full, container } = props;
   const { part, kind, rule, standing } = props;
   const root = useRef<HTMLDivElement>(null);
   const [client] = useState(createExplorerClient);
@@ -243,7 +215,7 @@ export function Explorer(props: ExplorerProps): ReactElement {
   else
     body = (
       <>
-        <Notices source={source} reader={reader} />
+        <Notices source={source} />
         <View place={resolved.place} full={full} navigate={navigate} />
       </>
     );
