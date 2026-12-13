@@ -37,7 +37,10 @@ on:
 # birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('release-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('release-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('release-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('release-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('release-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('release-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('release-ci-full-{0}', github.ref)
     || format('release-{0}', github.run_id) }}
@@ -51,7 +54,7 @@ jobs:
   # more than this job holds: contents: write for its publish, actions: read for its verdict and the
   # nightly's read.
   release:
-    uses: birdtable/ci/.github/workflows/go-release.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
     permissions:
       contents: write
       actions: read

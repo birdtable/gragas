@@ -25,7 +25,10 @@ on:
 # group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('long-runs-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('long-runs-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('long-runs-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('long-runs-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('long-runs-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('long-runs-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('long-runs-ci-full-{0}', github.ref)
     || format('long-runs-{0}', github.run_id) }}
@@ -46,7 +49,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main, 2026-12-13
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -105,7 +108,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-release.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main, 2026-12-13
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
