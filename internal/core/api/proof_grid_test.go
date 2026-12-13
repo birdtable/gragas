@@ -31,7 +31,7 @@ func gridWorld(t *testing.T, files map[string]string) (proof.Decode, *porttest.W
 		}
 		assets[contract.SchemaDir+"/v2/"+e.Name()] = string(b)
 	}
-	w.SeedSchemas("v1/document-grid.schema.json")
+	w.SeedSchemas("v2/document-grid.schema.json")
 	w.SeedAssets(assets)
 	p := w.Ports()
 	s := contract.Schemas{Check: p.Schema, Files: p.Assets}

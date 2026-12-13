@@ -61,7 +61,7 @@ func newProveWorldServing(t *testing.T, tool, rules string, more map[string]stri
 func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]string) proveWorld {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas(append(allSchemas(), "v1/document-grid.schema.json")...)
+	w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json")...)
 	seedGridAssets(t, w)
 	w.Instant(time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC))
 	files := map[string]string{

@@ -192,10 +192,10 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]str
 	tag[release.ListPath] = string(list)
 	hash := digest.Prefixed(list)
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v1/document-bundle.schema.json", "v3/identity.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json", "v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v1", name)] = body
+		assets[path.Join(contract.SchemaDir, "v2", name)] = body
 	}
 	w.SeedAssets(assets)
 	w.Seed(releasesCache, nil)

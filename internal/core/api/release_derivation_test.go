@@ -24,7 +24,7 @@ func nextRelease(t *testing.T, previous []byte, version string, change map[strin
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json", "v1/document-grid.schema.json", "v1/document-bundle.schema.json")
+		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json")
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[contract.SchemaDir+"/v2/"+name] = body

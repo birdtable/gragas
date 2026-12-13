@@ -21,7 +21,7 @@ func projectInitWorld(t *testing.T, bundle string) (*porttest.World, model.Root,
 	t.Helper()
 	tag, _ := parentRelease(bundle)
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v1/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
 	w.Seed(releasesCache, nil)

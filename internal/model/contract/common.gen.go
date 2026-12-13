@@ -4,8 +4,8 @@ package contract
 
 import "github.com/birdtable/gragas/internal/canon"
 
-// Contract is the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds a newer major stops and names both versions.
-// Constraints: matches ^1\.(0|[1-9][0-9]*)$.
+// Contract is the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions.
+// Constraints: matches ^2\.(0|[1-9][0-9]*)$.
 type Contract string
 
 // ToCanon is v as canon's value tree, as encoding/json wrote Contract.

@@ -134,7 +134,7 @@ func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 		}
 	}
 	bad := strings.Replace(files["bundle.json"], `"adapters_used": [`, `"adapters_used": "none", "was": [`, 1)
-	newer := strings.Replace(files["report-clean.json"], "\n  \"contract\": \"1.5\"", "\n  \"contract\": \"2.0\"", 1)
+	newer := strings.Replace(files["report-clean.json"], "\n  \"contract\": \"2.0\"", "\n  \"contract\": \"3.0\"", 1)
 	if bad == files["bundle.json"] || newer == files["report-clean.json"] {
 		t.Fatal("a plant did not change its document")
 	}

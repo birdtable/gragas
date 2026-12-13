@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path"
 	"slices"
@@ -25,7 +24,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 const realSchemas = "../../host/assets/contract/schema/v2"
 
 // golden is the minimal document of kind k, by hand: the fewest fields its
-// schema of contract 1.0 takes, in canon's Document layout. The fixture
+// schema of contract 2.0 takes, in canon's Document layout. The fixture
 // rulebook's documents replace them when they land.
 func golden(t testing.TB, k Kind) []byte {
 	t.Helper()
@@ -58,13 +57,13 @@ func schemaFiles(t testing.TB) map[string]string {
 	return out
 }
 
-// world is a fake whose Schema port compiled every document's schema of v1
+// world is a fake whose Schema port compiled every document's schema of v2
 // and passes what no Plant names, and whose Assets port holds files.
 func world(t testing.TB, files map[string]string) (*porttest.World, Schemas) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	for _, k := range Kinds() {
-		w.SeedSchemas(k.schema(1))
+		w.SeedSchemas(k.schema(2))
 	}
 	w.SeedAssets(files)
 	p := w.Ports()
@@ -185,9 +184,9 @@ func TestEncodeRefusesAValueThatIsNotTheDocument(t *testing.T) {
 		want string
 	}{
 		{"another document", Bundle, &mc.PlanDocument{}, "encode a bundle: the value is a plan"},
-		{"no document", Plan, map[string]any{"contract": "1.0"}, "the value is not a document of the contract"},
+		{"no document", Plan, map[string]any{"contract": "2.0"}, "the value is not a document of the contract"},
 		{"an unknown kind", "memo", &mc.PlanDocument{}, `"memo" is not a document of the contract`},
-		{"another contract", Plan, &mc.PlanDocument{Contract: "2.0"}, `it names contract "2.0", and this engine writes contract 1.5`},
+		{"another contract", Plan, &mc.PlanDocument{Contract: "3.0"}, `it names contract "3.0", and this engine writes contract 2.0`},
 		{"a nil pointer", Plan, (*mc.PlanDocument)(nil), "the value is not a JSON object"},
 	}
 	for _, c := range cases {
@@ -206,7 +205,7 @@ func TestValidateNamesBothVersionsOfANewerMajorAndEndsNotReady(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	for _, k := range Kinds() {
-		for _, found := range []string{"2.0", "10.3"} {
+		for _, found := range []string{"3.0", "10.3"} {
 			doc := []byte(`{"contract": "` + found + `", "anything": ["a later major may hold"]}`)
 			got, err := Validate(k, doc, s)
 			var nr *NotReady
@@ -215,7 +214,33 @@ func TestValidateNamesBothVersionsOfANewerMajorAndEndsNotReady(t *testing.T) {
 			}
 			msg := err.Error()
 			if nr.Found.String() != found || nr.Reads != Current() || !strings.Contains(msg, "contract "+found) ||
-				!strings.Contains(msg, "up to contract 1.5") || nr.Word() != model.NotReady || nr.Kind != k {
+				!strings.Contains(msg, "up to contract 2.0") || nr.Word() != model.NotReady || nr.Kind != k {
+				t.Errorf("Validate(%s, %s): %+v, %q, word %q", k, found, nr, msg, nr.Word())
+			}
+		}
+	}
+}
+
+// TestValidateEndsAnOlderMajorNotReadyAsUnsupported: the engine reads its own
+// major only. A document of an older major is neither checked against a
+// schema nor decoded: it ends "not ready", and the message says its contract
+// is one this engine does not support.
+// Plant: the major check in read taken out makes a 1.x document read against
+// the 2.x schema, and this goes red.
+func TestValidateEndsAnOlderMajorNotReadyAsUnsupported(t *testing.T) {
+	t.Parallel()
+	_, s := world(t, schemaFiles(t))
+	for _, k := range Kinds() {
+		for _, found := range []string{"1.5", "1.0"} {
+			doc := []byte(`{"contract": "` + found + `", "anything": ["an older major held"]}`)
+			got, err := Validate(k, doc, s)
+			var nr *NotReady
+			if !errors.As(err, &nr) {
+				t.Fatalf("Validate(%s, %s) = %+v, %v, want not ready", k, found, got, err)
+			}
+			msg := err.Error()
+			if nr.Found.String() != found || nr.Reads != Current() || nr.Word() != model.NotReady || nr.Kind != k ||
+				!strings.Contains(msg, "contract "+found+", which this engine does not support") || !strings.Contains(msg, "reads contract 2 only") {
 				t.Errorf("Validate(%s, %s): %+v, %q, word %q", k, found, nr, msg, nr.Word())
 			}
 		}
@@ -236,19 +261,18 @@ func TestValidateFindsWhatIsWrongWithADocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Plant(Plan.schema(1), body, model.Problem{Line: 3, Msg: "schema at /plan: planted"})
+	w.Plant(Plan.schema(2), body, model.Problem{Line: 3, Msg: "schema at /plan: planted"})
 	cases := []struct {
 		name string
 		k    Kind
 		doc  []byte
 		want string
 	}{
-		{"a repeated key", Changelog, []byte(`{"contract": "1.0", "contract": "1.0", "releases": [], "rulebook": "x"}`), "not one JSON value every reader reads alike (duplicate"},
-		{"not an object", Changelog, []byte(`["contract", "1.0"]`), "the changelog is not a JSON object"},
+		{"a repeated key", Changelog, []byte(`{"contract": "2.0", "contract": "2.0", "releases": [], "rulebook": "x"}`), "not one JSON value every reader reads alike (duplicate"},
+		{"not an object", Changelog, []byte(`["contract", "2.0"]`), "the changelog is not a JSON object"},
 		{"no contract", Changelog, []byte(`{"releases": [], "rulebook": "x"}`), "it has no contract field"},
-		{"a contract that is a number", Changelog, []byte(`{"contract": 1.0}`), "contract field is not a string"},
-		{"a contract with a leading zero", Changelog, []byte(`{"contract": "1.01"}`), `"1.01" is no contract version`},
-		{"a contract older than the previous major", Changelog, []byte(`{"contract": "0.9"}`), "older than 1.0, the oldest major"},
+		{"a contract that is a number", Changelog, []byte(`{"contract": 2.0}`), "contract field is not a string"},
+		{"a contract with a leading zero", Changelog, []byte(`{"contract": "2.01"}`), `"2.01" is no contract version`},
 		{"what the schema says", Plan, plan, "schema at /plan: planted"},
 	}
 	for _, c := range cases {
@@ -389,7 +413,7 @@ func TestReadBundleReadsTheMinimalBundle(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	got, err := ReadBundle(golden(t, Bundle), s)
-	if err != nil || got.Contract != "1.5" || got.Identity.Name != "example" || len(got.Health.Numbers) != 7 || got.Rules == nil {
+	if err != nil || got.Contract != "2.0" || got.Identity.Name != "example" || len(got.Health.Numbers) != 7 || got.Rules == nil {
 		t.Fatalf("ReadBundle(minimal) = %+v, %v", got, err)
 	}
 	again, err := Encode(Bundle, got)
@@ -423,7 +447,7 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Plant(Bundle.schema(1), body, model.Problem{Msg: "schema at /identity/name: planted"})
+	w.Plant(Bundle.schema(2), body, model.Problem{Msg: "schema at /identity/name: planted"})
 	cases := []struct {
 		name, step string
 		doc        []byte
@@ -447,21 +471,21 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 			t.Errorf("%s (step %s): ReadBundle = %v, want refused with %q", c.name, c.step, err, c.want)
 		}
 	}
-	for _, found := range []string{"2.0", "1.6"} {
+	for _, found := range []string{"3.0", "2.1", "1.5"} {
 		var nr *NotReady
-		_, err := ReadBundle(with(t, `"contract": "1.5",
+		_, err := ReadBundle(with(t, `"contract": "2.0",
   "decisions"`, `"contract": "`+found+`",
   "decisions"`), s)
 		if !errors.As(err, &nr) || nr.Found.String() != found || nr.Reads != Current() {
 			t.Errorf("ReadBundle of contract %s = %v, want not ready naming both versions", found, err)
 		}
 	}
-	// A later minor's new field fails the 1.5 schema, which closes every
+	// A later minor's new field fails the 2.0 schema, which closes every
 	// object; the bundle is still not ready, naming both versions, and not
 	// refused for the field it adds.
-	later := with(t, `"contract": "1.5",
-  "decisions"`, `"contract": "1.6",
-  "added_in_1_6": true,
+	later := with(t, `"contract": "2.0",
+  "decisions"`, `"contract": "2.1",
+  "added_in_2_1": true,
   "decisions"`)
 	lv, err := canon.Decode(later)
 	if err != nil {
@@ -471,17 +495,17 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Plant(Bundle.schema(1), lb, model.Problem{Msg: "schema at /added_in_1_6: planted"})
+	w.Plant(Bundle.schema(2), lb, model.Problem{Msg: "schema at /added_in_2_1: planted"})
 	if got, err := Validate(Bundle, later, s); err != nil || len(got.Findings) == 0 {
 		t.Fatalf("Validate of the later minor's bundle = %+v, %v, want the planted finding", got, err)
 	}
 	var nr *NotReady
-	if _, err := ReadBundle(later, s); !errors.As(err, &nr) || nr.Found.String() != "1.6" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 1.6") || !strings.Contains(err.Error(), "contract 1.5") {
-		t.Errorf("ReadBundle of a 1.6 bundle with a field 1.5 lacks = %v, want not ready naming 1.6 and 1.5", err)
+	if _, err := ReadBundle(later, s); !errors.As(err, &nr) || nr.Found.String() != "2.1" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 2.1") || !strings.Contains(err.Error(), "contract 2.0") {
+		t.Errorf("ReadBundle of a 2.1 bundle with a field 2.0 lacks = %v, want not ready naming 2.1 and 2.0", err)
 	}
 	// Validate reads a newer minor against its major's schema.
-	if got, err := Validate(Changelog, []byte(`{"contract": "1.6", "releases": [], "rulebook": "example"}`), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "1.6" {
-		t.Errorf("Validate of a changelog in contract 1.6 =%+v, %v, want valid", got, err)
+	if got, err := Validate(Changelog, []byte(`{"contract": "2.1", "releases": [], "rulebook": "example"}`), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "2.1" {
+		t.Errorf("Validate of a changelog in contract 2.1 =%+v, %v, want valid", got, err)
 	}
 }
 
@@ -510,32 +534,25 @@ func bundleNaming(t testing.TB, found string) []byte {
 	return b
 }
 
-// TestReadBundleRefusesAContractItWouldNotWrite: a whole, valid bundle in an
-// older minor of this major is refused by the step that checks the contract,
-// with both contracts named; the current one is read, and a newer minor is not
-// ready. Encode refuses what ReadBundle would otherwise have accepted
-// (FuzzReadBundle, an older minor).
+// TestReadBundleRefusesAContractItWouldNotWrite: the current contract is read;
+// a whole bundle of an older major, one main wrote before 2.0, ends not ready
+// as an unsupported contract and is never decoded; a newer minor is not ready.
 func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	cur := Current().String()
-	for _, found := range []string{"1.0", "1.3"} {
-		doc := bundleNaming(t, found)
-		if got, err := Validate(Bundle, doc, s); err != nil || len(got.Findings) != 0 {
-			t.Fatalf("the bundle naming contract %s: Validate = %+v, %v, want valid, so the refusal below is the contract check's", found, got, err)
-		}
-		want := fmt.Sprintf("it names contract %q, and this engine reads and writes a bundle in contract %s only", found, cur)
-		_, err := ReadBundle(doc, s)
-		var r *Refused
-		if !errors.As(err, &r) || r.Why != want {
-			t.Errorf("a bundle naming contract %s: %v, want refused with %q", found, err, want)
+	for _, found := range []string{"1.0", "1.5"} {
+		var nr *NotReady
+		got, err := ReadBundle(bundleNaming(t, found), s)
+		if !errors.As(err, &nr) || nr.Found.String() != found || got.Contract != "" || !strings.Contains(err.Error(), "which this engine does not support") {
+			t.Errorf("a bundle naming contract %s: %+v, %v, want not ready as unsupported and nothing decoded", found, got, err)
 		}
 	}
 	if _, err := ReadBundle(bundleNaming(t, cur), s); err != nil {
 		t.Errorf("a bundle naming the current contract %s: %v, want read", cur, err)
 	}
 	var nr *NotReady
-	if _, err := ReadBundle(bundleNaming(t, "1.99"), s); !errors.As(err, &nr) {
+	if _, err := ReadBundle(bundleNaming(t, "2.99"), s); !errors.As(err, &nr) {
 		t.Errorf("a bundle naming a newer minor: %v, want not ready", err)
 	}
 }
@@ -545,16 +562,16 @@ func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 func FuzzReadBundle(f *testing.F) {
 	files := schemaFiles(f)
 	f.Add(golden(f, Bundle))
-	f.Add(bundleNaming(f, "1.3")) // an older minor, whole: main read it and could not write it
-	f.Add([]byte(`{"contract": "1.5", "rules": [], "Rules": [{}]}`))
-	f.Add([]byte(`{"contract": "1.5", "identity": {"name": "a", "Name": "b"}}`))
-	f.Add([]byte(`{"contract": "2.0"}`))
-	f.Add([]byte(`{"contract": "1.4", "health": {"numbers": [{"name": "a", "value": 1.5e300}]}}`))
+	f.Add(bundleNaming(f, "1.5")) // an older major, whole: never decoded
+	f.Add([]byte(`{"contract": "2.0", "rules": [], "Rules": [{}]}`))
+	f.Add([]byte(`{"contract": "2.0", "identity": {"name": "a", "Name": "b"}}`))
+	f.Add([]byte(`{"contract": "3.0"}`))
+	f.Add([]byte(`{"contract": "2.0", "health": {"numbers": [{"name": "a", "value": 1.5e300}]}}`))
 	// a parent that pins a parent of its own (a third layer), and exclusions
 	hash := "sha256:" + strings.Repeat("a", 64)
-	f.Add([]byte(`{"contract": "1.5", "identity": {"kind": "overlay", "extends": {"rulebook": "p", "version": "1.0.0", "content_hash": "` + hash + `"}}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d"}]}`))
-	f.Add([]byte(`{"contract": "1.5", "identity": {"extends": {"rulebook": "p\u001b", "version": "1.0.0", "content_hash": "md5:0", "source": "../x"}}}`))
-	f.Add([]byte(`{"contract": "1.5", "identity": {"extends": null}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d", "lifted": {"decision": "e"}}]}`))
+	f.Add([]byte(`{"contract": "2.0", "identity": {"kind": "overlay", "extends": {"rulebook": "p", "version": "1.0.0", "content_hash": "` + hash + `"}}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d"}]}`))
+	f.Add([]byte(`{"contract": "2.0", "identity": {"extends": {"rulebook": "p\u001b", "version": "1.0.0", "content_hash": "md5:0", "source": "../x"}}}`))
+	f.Add([]byte(`{"contract": "2.0", "identity": {"extends": null}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d", "lifted": {"decision": "e"}}]}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, s := world(t, files)
 		first, err := ReadBundle(data, s)
@@ -588,7 +605,7 @@ func FuzzValidate(f *testing.F) {
 	for i, k := range Kinds() {
 		f.Add(uint8(i), golden(f, k))
 	}
-	f.Add(uint8(0), []byte(`{"contract": "1.9", "rules": [{"Id": 1}]}`))
+	f.Add(uint8(0), []byte(`{"contract": "2.9", "rules": [{"Id": 1}]}`))
 	f.Add(uint8(4), []byte(`{"contract": "3.0"}`))
 	f.Fuzz(func(t *testing.T, which uint8, data []byte) {
 		_, s := world(t, files)
@@ -597,8 +614,8 @@ func FuzzValidate(f *testing.F) {
 		var nr *NotReady
 		switch {
 		case errors.As(err, &nr):
-			if nr.Found.Major <= Current().Major {
-				t.Fatalf("not ready for contract %s", nr.Found)
+			if cur := Current(); nr.Found.Major == cur.Major && nr.Found.Minor <= cur.Minor {
+				t.Fatalf("not ready for contract %s, which this engine reads", nr.Found)
 			}
 		case err != nil:
 			t.Fatalf("Validate(%s) failed: %v", k, err)

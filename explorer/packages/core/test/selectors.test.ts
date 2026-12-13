@@ -225,10 +225,10 @@ describe("currentRuleId and previousMajor", () => {
 
   it("names the contract of a bundle from an older major, and none for the current", () => {
     const { bundle } = bundleAndReport();
-    expect(previousMajor(bundle, 1, "1.0")).toBeNull();
-    expect(previousMajor(bundle, 2, "2.0")).toEqual({
+    expect(previousMajor(bundle, 2, "2.0")).toBeNull();
+    expect(previousMajor(bundle, 3, "3.0")).toEqual({
       contract: bundle.versions.contract,
-      reader: "2.0",
+      reader: "3.0",
     });
   });
 });

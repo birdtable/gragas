@@ -2,8 +2,8 @@
 
 import { z } from "zod";
 
-/** the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds a newer major stops and names both versions. */
-export const Contract = z.string().regex(new RegExp("^1\\.(0|[1-9][0-9]*)$"));
+/** the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions. */
+export const Contract = z.string().regex(new RegExp("^2\\.(0|[1-9][0-9]*)$"));
 export type Contract = z.infer<typeof Contract>;
 
 export const Version = z.string().regex(new RegExp("^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"));
