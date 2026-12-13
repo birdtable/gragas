@@ -637,11 +637,19 @@ type Remote interface {
 	// path, or a path with no change, is an error and makes no commit; an
 	// empty message is refused.
 	Commit(ctx context.Context, root model.Root, paths []string, message string) (string, error)
-	// Tag creates the annotated tag name on commit, holding message, one text
-	// of lines. It is never signed: a release is pinned by its content hash
-	// (release-pin-by-hash). An empty message is an error. A tag that exists
-	// is an error and is left as it is.
-	Tag(ctx context.Context, root model.Root, name, commit, message string) error
+	// TagFolder stores folder, an absolute folder that may lie outside root's
+	// work tree, in the repository at root: one commit whose tree is every
+	// file under folder, whose one parent is the commit HEAD names (none when
+	// there is no commit yet), whose author and committer are the identity
+	// the repository commits as, and whose message is message; and the
+	// annotated tag name on that commit, holding message, by the same
+	// identity. It answers what it made. It changes no work tree, index,
+	// branch or HEAD, runs no hook, signs nothing and pushes nothing: the tag
+	// is the one ref it writes. A tag of that name already there is an error
+	// matching fs.ErrExist, and it is not moved; with no identity set it is
+	// an error naming what is missing, and nothing is made. An empty message
+	// is an error.
+	TagFolder(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)
 }
 
 // Readers is the two ports a release is read through: the Medium that answers
