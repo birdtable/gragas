@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -45,9 +46,17 @@ func (l *lock) Release(model.Hold) error {
 }
 
 // writer is a port.Writer whose Replace and Remove work on the disk, as the
-// wiring's do: Remove takes one plain file and refuses anything else. A Copy
+// wiring's do: Remove takes one plain file and refuses anything else. A Cache
 // calls nothing else, so the rest is left nil and would panic.
 type writer struct{ port.Writer }
+
+func (writer) Replace(root model.Root, path string, data []byte) error {
+	full := filepath.Join(string(root), path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(full, data, 0o600)
+}
 
 func (writer) Remove(root model.Root, path string) error {
 	full := filepath.Join(string(root), path)
@@ -63,36 +72,37 @@ func (writer) Remove(root model.Root, path string) error {
 	return os.Remove(full)
 }
 
-func (writer) Replace(root model.Root, path string, data []byte) error {
-	full := filepath.Join(string(root), path)
-	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(full, data, 0o600)
-}
-
-// copyOf is a Copy in a fresh folder whose Build answers "copy:" and the
+// cacheOf is a Cache in a fresh folder whose Build writes "copy:" and the
 // number of its calls so far, counted in builds.
-func copyOf(t *testing.T, threshold int, builds *atomic.Int32) *store.Copy {
+func cacheOf(t *testing.T, threshold int, builds *atomic.Int32) *store.Cache {
 	t.Helper()
-	return &store.Copy{
+	return &store.Cache{
 		Dir: t.TempDir(), Version: "v1", Threshold: threshold, Lock: &lock{}, Writer: writer{},
-		Build: func(context.Context, []store.File) ([]byte, error) {
-			return []byte("copy:" + string(rune('0'+builds.Add(1)))), nil
+		Build: func(_ context.Context, file, _ string) error {
+			return os.WriteFile(file, fmt.Appendf(nil, "copy:%d", builds.Add(1)), 0o600)
 		},
 	}
 }
 
-// twoRules is a rule file of two rules and a blank line, which is none.
-func twoRules(second string) []store.File {
-	return []store.File{{Path: "go/style.jsonl", Data: []byte("{\"id\":\"a\"}\n\n" + second + "\n")}}
+// twoRules is a folder of one rule file of two rules and a blank line, which
+// is none, the second rule given.
+func twoRules(t *testing.T, second string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "go"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go", "style.jsonl"), []byte("{\"id\":\"a\"}\n\n"+second+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 func TestBelowTheThresholdTheFilesAreReadAndNoCopyIsBuilt(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
-	c := copyOf(t, 3, &builds)
-	path, ok, err := c.Path(t.Context(), twoRules(`{"id":"b"}`))
+	c := cacheOf(t, 3, &builds)
+	path, ok, err := c.Path(t.Context(), twoRules(t, `{"id":"b"}`))
 	if err != nil || ok || path != "" {
 		t.Fatalf("Path below the threshold = %q, %v, %v; want no copy", path, ok, err)
 	}
@@ -107,19 +117,19 @@ func TestBelowTheThresholdTheFilesAreReadAndNoCopyIsBuilt(t *testing.T) {
 func TestAtTheThresholdTheCopyIsBuiltOnceAndFoundAfter(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
-	c := copyOf(t, 2, &builds)
-	files := twoRules(`{"id":"b"}`)
-	first, ok, err := c.Path(t.Context(), files)
+	c := cacheOf(t, 2, &builds)
+	dir := twoRules(t, `{"id":"b"}`)
+	first, ok, err := c.Path(t.Context(), dir)
 	if err != nil || !ok {
 		t.Fatalf("Path at the threshold = %q, %v, %v; want a copy", first, ok, err)
 	}
 	if got, _ := os.ReadFile(first); string(got) != "copy:1" {
-		t.Fatalf("the copy holds %q; want what Build answered, %q", got, "copy:1")
+		t.Fatalf("the copy holds %q; want what Build wrote, %q", got, "copy:1")
 	}
 	if filepath.Dir(first) != filepath.Join(c.Dir, "v1") {
 		t.Fatalf("the copy is at %s; want it in the version's folder %s", first, filepath.Join(c.Dir, "v1"))
 	}
-	again, _, err := c.Path(t.Context(), files)
+	again, _, err := c.Path(t.Context(), dir)
 	if err != nil || again != first || builds.Load() != 1 {
 		t.Fatalf("a second Path = %q, %v after %d builds; want %q and one build", again, err, builds.Load(), first)
 	}
@@ -127,13 +137,13 @@ func TestAtTheThresholdTheCopyIsBuiltOnceAndFoundAfter(t *testing.T) {
 
 func TestACallerPassingAnotherThresholdMovesTheLine(t *testing.T) {
 	t.Parallel()
-	files := twoRules(`{"id":"b"}`)
+	dir := twoRules(t, `{"id":"b"}`)
 	for _, tc := range []struct {
 		threshold int
 		want      bool
 	}{{1, true}, {2, true}, {3, false}, {10, false}} {
 		var builds atomic.Int32
-		_, ok, err := copyOf(t, tc.threshold, &builds).Path(t.Context(), files)
+		_, ok, err := cacheOf(t, tc.threshold, &builds).Path(t.Context(), dir)
 		if err != nil || ok != tc.want {
 			t.Errorf("two rules at threshold %d: copy %v, %v; want %v", tc.threshold, ok, err, tc.want)
 		}
@@ -143,12 +153,12 @@ func TestACallerPassingAnotherThresholdMovesTheLine(t *testing.T) {
 func TestAChangedRuleFileMakesTheCopyStaleAndRebuilt(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
-	c := copyOf(t, 1, &builds)
-	old, _, err := c.Path(t.Context(), twoRules(`{"id":"b"}`))
+	c := cacheOf(t, 1, &builds)
+	old, _, err := c.Path(t.Context(), twoRules(t, `{"id":"b"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	fresh, _, err := c.Path(t.Context(), twoRules(`{"id":"c"}`))
+	fresh, _, err := c.Path(t.Context(), twoRules(t, `{"id":"c"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,24 +173,20 @@ func TestAChangedRuleFileMakesTheCopyStaleAndRebuilt(t *testing.T) {
 func TestBuildingACopyRemovesTheOtherVersionsCopiesAndNothingElse(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
-	c := copyOf(t, 1, &builds)
+	c := cacheOf(t, 1, &builds)
 	oldVersion := filepath.Join(c.Dir, "v0")
 	if err := os.MkdirAll(oldVersion, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	oldCopy := filepath.Join(oldVersion, "x.duckdb")
-	if err := os.WriteFile(oldCopy, []byte("old"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	notACopy := filepath.Join(oldVersion, "notes.txt")
-	if err := os.WriteFile(notACopy, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	lockFile := filepath.Join(c.Dir, "lockfile")
-	if err := os.WriteFile(lockFile, nil, 0o600); err != nil {
-		t.Fatal(err)
+	for _, f := range []string{oldCopy, notACopy, lockFile} {
+		if err := os.WriteFile(f, []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, _, err := c.Path(t.Context(), twoRules(`{"id":"b"}`)); err != nil {
+	if _, _, err := c.Path(t.Context(), twoRules(t, `{"id":"b"}`)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(oldCopy); !os.IsNotExist(err) {
@@ -196,21 +202,21 @@ func TestBuildingACopyRemovesTheOtherVersionsCopiesAndNothingElse(t *testing.T) 
 func TestTwoBuildersAtOnceTakeTheLockAndBuildOnce(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
-	c := copyOf(t, 1, &builds)
+	c := cacheOf(t, 1, &builds)
 	l := &lock{waiting: make(chan struct{}, 2)}
 	c.Lock = l
 	second := make(chan struct{})
 	build := c.Build
-	c.Build = func(ctx context.Context, files []store.File) ([]byte, error) {
+	c.Build = func(ctx context.Context, file, dir string) error {
 		<-second
-		return build(ctx, files)
+		return build(ctx, file, dir)
 	}
-	files := twoRules(`{"id":"b"}`)
+	dir := twoRules(t, `{"id":"b"}`)
 	paths := make([]string, 2)
 	errs := make([]error, 2)
 	var wg sync.WaitGroup
 	for i := range 2 {
-		wg.Go(func() { paths[i], _, errs[i] = c.Path(t.Context(), files) })
+		wg.Go(func() { paths[i], _, errs[i] = c.Path(t.Context(), dir) })
 	}
 	<-l.waiting
 	<-l.waiting
@@ -226,12 +232,41 @@ func TestTwoBuildersAtOnceTakeTheLockAndBuildOnce(t *testing.T) {
 
 func TestAVersionThatIsNotAFolderNameIsRefused(t *testing.T) {
 	t.Parallel()
+	dir := twoRules(t, `{"id":"b"}`)
 	for _, v := range []string{"", ".", "..", "../v1", ".v1", "v 1"} {
 		var builds atomic.Int32
-		c := copyOf(t, 1, &builds)
+		c := cacheOf(t, 1, &builds)
 		c.Version = v
-		if _, _, err := c.Path(t.Context(), twoRules(`{"id":"b"}`)); err == nil || builds.Load() != 0 {
+		if _, _, err := c.Path(t.Context(), dir); err == nil || builds.Load() != 0 {
 			t.Errorf("version %q: %v after %d builds; want a refusal and no build", v, err, builds.Load())
 		}
+	}
+}
+
+func TestAQueryOnTheCopyAndOnTheFilesReturnsEqualRows(t *testing.T) {
+	t.Parallel()
+	c := &store.Cache{Dir: t.TempDir(), Version: "v1", Threshold: 1, Lock: &lock{}, Writer: writer{}, Build: store.Copy}
+	dir := filepath.Join("testdata", "rulebook")
+	path, ok, err := c.Path(t.Context(), dir)
+	if err != nil || !ok {
+		t.Fatalf("Path over the test rulebook = %q, %v, %v; want a copy", path, ok, err)
+	}
+	seen := 0
+	for _, p := range []string{"main.go", "internal/x/x_test.go", "README.md", "web/src/app.tsx"} {
+		files, err := store.ExplainFiles(t.Context(), dir, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		copied, err := store.ExplainCopy(t.Context(), path, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(files, copied) {
+			t.Errorf("rules holding %s: the files answer %d rows, the copy %d; want equal rows", p, len(files), len(copied))
+		}
+		seen += len(files)
+	}
+	if seen == 0 {
+		t.Fatal("no rule holds any of the paths asked, so equal rows prove nothing")
 	}
 }
