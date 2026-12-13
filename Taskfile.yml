@@ -69,6 +69,10 @@ vars:
   # The systems tools.yaml pins a go tool's sha256 on: cross-tools builds each go tool for every one of them on one runner
   # and holds it to its pin (internal/tools_cross_test.go holds this list to the pins).
   TOOL_PLATFORMS: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64]
+  # TOOL_PLATFORMS in three parts, one job each (ci-cross-tools-1 to -3): each system once, in one part (internal/tools_cross_test.go).
+  TOOL_PLATFORMS_1: [linux/amd64, linux/arm64]
+  TOOL_PLATFORMS_2: [darwin/amd64, darwin/arm64]
+  TOOL_PLATFORMS_3: [windows/amd64]
   # CROSS in two halves, the vet members of the static job and of CI's landing: each system once, in one half.
   VET_LINUX: [linux/amd64, linux/arm64, freebsd/amd64]
   VET_OTHER: [darwin/arm64, windows/amd64]
@@ -763,6 +767,33 @@ tasks:
       # of its own under .tools/cross, and runs tools-check over it for that system's pins. It is Go, as tools-go is.
       - cmd: '{{.GATE}} tools-cross --platforms {{join "," .TOOL_PLATFORMS}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin .tools/cross {{join " " .GO_TOOLS}}'
         timeout: 40m
+
+  # cross-tools for the systems of PLATFORMS (a comma-separated list), the target of each of the three parts: the same build, into the same folder.
+  cross-tools-part:
+    desc: cross-tools for PLATFORMS alone, the member of cross-tools-1 to cross-tools-3; needs the module cache or the network, as tools-go does
+    cmds:
+      - cmd: "{{.GOFLAGS_GUARD}}"
+        timeout: 20m
+      - cmd: '{{.GATE}} tools-cross --platforms {{.PLATFORMS}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin .tools/cross {{join " " .GO_TOOLS}}'
+        timeout: 40m
+
+  cross-tools-1:
+    desc: cross-tools for the first part of TOOL_PLATFORMS, TOOL_PLATFORMS_1
+    cmds:
+      - task: cross-tools-part
+        vars: {PLATFORMS: '{{join "," .TOOL_PLATFORMS_1}}'}
+
+  cross-tools-2:
+    desc: cross-tools for the second part of TOOL_PLATFORMS, TOOL_PLATFORMS_2
+    cmds:
+      - task: cross-tools-part
+        vars: {PLATFORMS: '{{join "," .TOOL_PLATFORMS_2}}'}
+
+  cross-tools-3:
+    desc: cross-tools for the third part of TOOL_PLATFORMS, TOOL_PLATFORMS_3
+    cmds:
+      - task: cross-tools-part
+        vars: {PLATFORMS: '{{join "," .TOOL_PLATFORMS_3}}'}
 
   tools-go:
     desc: The go tools' part of task tools, which runs it, with no download once the tools module is in the module cache. Each tool of GO_TOOLS that is missing from .tools/bin, is not built from tools/go.sum or is not the sha256 tools.yaml pins is removed and built again with the stated build, so a changed file whose build ID go still reads as current is replaced rather than kept (supply.install.10)
@@ -1615,10 +1646,20 @@ tasks:
     cmds:
       - task: os-code
 
-  ci-cross-tools:
-    desc: cross-tools, as the caller's extra check, which the caller runs only when a change touches what it reads
+  ci-cross-tools-1:
+    desc: cross-tools-1, as the caller's extra check, which the caller runs only when a change touches what it reads
     cmds:
-      - task: cross-tools
+      - task: cross-tools-1
+
+  ci-cross-tools-2:
+    desc: cross-tools-2, as the caller's extra check, which the caller runs only when a change touches what it reads
+    cmds:
+      - task: cross-tools-2
+
+  ci-cross-tools-3:
+    desc: cross-tools-3, as the caller's extra check, which the caller runs only when a change touches what it reads
+    cmds:
+      - task: cross-tools-3
 
   ci-gate-lists:
     desc: gate-lists, as the caller's extra check

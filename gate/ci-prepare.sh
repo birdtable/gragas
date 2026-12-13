@@ -20,10 +20,14 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   echo "GRAGAS_DEV_RELEASES=$GRAGAS_DEV_RELEASES" >> "$GITHUB_ENV"
 fi
 
-# The tools: go-task is built from the pinned tools module, then task tools fetches the module cache, builds the go
+# The tools: go-task is the release binary of tools.lock, which the shared tools folder (test.yml's tools-bin) holds from
+# the nightly's cache and puts on PATH before this runs; where it is not there (a run that has no shared folder) it is built
+# from the pinned tools module, as before. Then task tools fetches the module cache, builds the go
 # tools, fetches the pinned programs, runs the pnpm installs and installs the browsers. The tasks read all of it.
 exe=$(go env GOEXE)
-CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
+if [ ! -x ".tools/bin/task$exe" ]; then
+  CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
+fi
 ./.tools/bin/task tools
 go mod download
 
