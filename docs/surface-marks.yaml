@@ -483,3 +483,5 @@ changes:
     reason: "release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental."
   - step: "5cdf6efb641a6ffc979e14bac510f725d3c179f3f08aef41142958536fd0b0e6"
     reason: "the versions folder source: model.TagInfo gains Folder, true for a release fetched from a folder that holds no git dir, which states no commit and no fingerprint; experimental"
+  - step: "7409848374ed091906eb2272a57ae7bba1bb94fcfa9f2cc997a35f9bee0b66f8"
+    reason: "the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental"
