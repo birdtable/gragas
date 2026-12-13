@@ -78,7 +78,7 @@ func project(ctx context.Context, t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"r1", "r2", "r3"} {
-		mustExec(ctx, t, db, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES (?, 'p', 'c', 's', 'must', 'active', 'authored', '{}')`, id)
+		mustExec(ctx, t, db, `INSERT INTO rules (rule_id, statement, strength, status, origin, definition, pros, cons) VALUES (?, 's', 'must', 'active', 'authored', 'd', [], [])`, id)
 	}
 	// r1: a hand-written Go file of a Go program. r2: a command-line program (a package rule).
 	// r3: any Go file, except a generated one by exemption.
@@ -107,7 +107,7 @@ func TestFileRulesHoldFileAndPackageScopesWithTheirLevel(t *testing.T) {
 	ctx := context.Background()
 	s := project(ctx, t)
 	// r6 holds through the any-Go-file scope (s3, per file) and the program scope (s2, per package).
-	mustExec(ctx, t, s.db, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES ('r6', 'p', 'c', 's', 'must', 'active', 'authored', '{}')`)
+	mustExec(ctx, t, s.db, `INSERT INTO rules (rule_id, statement, strength, status, origin, definition, pros, cons) VALUES ('r6', 's', 'must', 'active', 'authored', 'd', [], [])`)
 	mustExec(ctx, t, s.db, `INSERT INTO rule_scopes VALUES ('r6', 's3'), ('r6', 's2')`)
 	q := `SELECT path || ' ' || scope_id || ' ' || level FROM file_rules WHERE rule_id = ? ORDER BY path, scope_id`
 	for rule, want := range map[string][]string{
@@ -244,5 +244,34 @@ func TestImpliesIsFollowedThroughTheClosure(t *testing.T) {
 	got := column(ctx, t, s.db, `SELECT c.implied_tag_id FROM rule_tags rt JOIN tag_closure c USING (tag_id) WHERE rt.rule_id = 'r1' ORDER BY 1`)
 	if !slices.Equal(got, []string{"kind:cli", "technology:go"}) {
 		t.Errorf("r1 implies %v, want both levels of the chain", got)
+	}
+}
+
+// reservedNames are the tables, views and columns of the database whose name
+// is a word DuckDB reserves, as "table", "table.column".
+func reservedNames(ctx context.Context, t *testing.T, db *sql.DB) []string {
+	t.Helper()
+	return column(ctx, t, db, `
+WITH reserved AS (SELECT keyword_name AS w FROM duckdb_keywords() WHERE keyword_category = 'reserved')
+SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' AND lower(table_name) IN (SELECT w FROM reserved)
+UNION ALL SELECT table_name || '.' || column_name FROM information_schema.columns WHERE table_schema = 'main' AND lower(column_name) IN (SELECT w FROM reserved)
+ORDER BY 1`)
+}
+
+// No table or column is named by a word DuckDB reserves (D37): a name that
+// needs quoting is one more thing a query written by hand gets wrong.
+// Risk: a column called where, order or group is added, and every query that
+// names it must be quoted, or fails at the first writer who forgets.
+func TestNoTableOrColumnIsNamedByAReservedWord(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	s := openStore(ctx, t)
+	if got := reservedNames(ctx, t, s.db); len(got) != 0 {
+		t.Errorf("the schema names %v, which DuckDB reserves", got)
+	}
+	// The plant: a column named where is found, so the check can fail.
+	mustExec(ctx, t, s.db, `CREATE TABLE planted ("where" VARCHAR)`)
+	if got := reservedNames(ctx, t, s.db); !slices.Equal(got, []string{"planted.where"}) {
+		t.Errorf("a column named where was found as %v, want planted.where", got)
 	}
 }

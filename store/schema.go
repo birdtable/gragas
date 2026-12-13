@@ -8,6 +8,41 @@ import (
 	"strings"
 )
 
+// ruleSchema is the rules themselves, as a rule line holds them: the reasoning
+// is four typed columns. What a rule is tagged with, scoped by, exempt from,
+// cites and relates to are tables of their own, split from its line at load. A
+// rule's part and concern are not columns: they are its rule_tags, and the
+// part comes by implies. rulebook is the one row that says how the rulebook is
+// laid out in files: rule_file_dimensions are the dimensions, in order, whose
+// tag names a rule's folder and file.
+const ruleSchema = `
+CREATE TABLE IF NOT EXISTS rules (
+  rule_id VARCHAR PRIMARY KEY CHECK (rule_id <> ''),
+  statement VARCHAR NOT NULL CHECK (statement <> ''),
+  strength VARCHAR NOT NULL CHECK (strength IN ('must', 'should', 'may')),
+  status VARCHAR NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
+  origin VARCHAR NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  definition VARCHAR NOT NULL CHECK (definition <> ''),
+  pros VARCHAR[] NOT NULL,
+  cons VARCHAR[] NOT NULL,
+  decision VARCHAR CHECK (decision <> ''),
+  replaced_by_rule_id VARCHAR CHECK (replaced_by_rule_id <> ''));
+CREATE TABLE IF NOT EXISTS rulebook (
+  only_row BOOLEAN PRIMARY KEY DEFAULT true CHECK (only_row),
+  rule_file_dimensions VARCHAR[] NOT NULL);
+CREATE TABLE IF NOT EXISTS rule_sources (
+  rule_id VARCHAR NOT NULL REFERENCES rules (rule_id),
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  backs VARCHAR NOT NULL CHECK (backs IN ('statement', 'check')),
+  location VARCHAR NOT NULL CHECK (location <> ''),
+  says VARCHAR NOT NULL CHECK (says <> ''),
+  PRIMARY KEY (rule_id, source_id, backs));
+CREATE TABLE IF NOT EXISTS rule_relations (
+  rule_id VARCHAR NOT NULL REFERENCES rules (rule_id),
+  related_rule_id VARCHAR NOT NULL REFERENCES rules (rule_id),
+  relation VARCHAR NOT NULL CHECK (relation <> ''),
+  PRIMARY KEY (rule_id, related_rule_id, relation))`
+
 // vocabularySchema is the tables a rule is scoped by. A name from data is a row
 // value, never a table or a column (D30), and every key is <entity>_id (D37).
 // A table is added by a new statement here, never by reshaping one that is there.
@@ -56,20 +91,28 @@ CREATE TABLE IF NOT EXISTS scope_tags (
   is_excluded BOOLEAN NOT NULL,
   PRIMARY KEY (scope_id, tag_id));
 CREATE TABLE IF NOT EXISTS rule_scopes (
-  rule_id VARCHAR NOT NULL REFERENCES rules (id),
+  rule_id VARCHAR NOT NULL REFERENCES rules (rule_id),
   scope_id VARCHAR NOT NULL REFERENCES scopes (scope_id),
   PRIMARY KEY (rule_id, scope_id));
 CREATE TABLE IF NOT EXISTS rule_tags (
-  rule_id VARCHAR NOT NULL REFERENCES rules (id),
+  rule_id VARCHAR NOT NULL REFERENCES rules (rule_id),
   tag_id VARCHAR NOT NULL REFERENCES tags (tag_id),
   PRIMARY KEY (rule_id, tag_id));
 CREATE SEQUENCE IF NOT EXISTS exemption_ids;
 CREATE TABLE IF NOT EXISTS exemptions (
   exemption_id BIGINT PRIMARY KEY DEFAULT nextval('exemption_ids'),
-  rule_id VARCHAR NOT NULL REFERENCES rules (id),
+  rule_id VARCHAR NOT NULL REFERENCES rules (rule_id),
   scope_id VARCHAR NOT NULL REFERENCES scopes (scope_id),
   reason VARCHAR NOT NULL CHECK (reason <> ''),
-  UNIQUE (rule_id, scope_id));`
+  UNIQUE (rule_id, scope_id));
+CREATE TABLE IF NOT EXISTS exemption_sources (
+  rule_id VARCHAR NOT NULL,
+  scope_id VARCHAR NOT NULL,
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  location VARCHAR NOT NULL CHECK (location <> ''),
+  says VARCHAR NOT NULL CHECK (says <> ''),
+  PRIMARY KEY (rule_id, scope_id, source_id),
+  FOREIGN KEY (rule_id, scope_id) REFERENCES exemptions (rule_id, scope_id));`
 
 // factSchema is what the adapters read from a project. It is derived, so it
 // lives in the machine-cache copy and is never the truth.

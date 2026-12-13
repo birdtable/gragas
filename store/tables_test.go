@@ -41,13 +41,13 @@ func TestTheTablesRoundTripToTheSameBytesFilePerTable(t *testing.T) {
 	mustExec(ctx, t, s.db, `INSERT INTO settings (size_guard) VALUES ('64MB')`)
 	mustExec(ctx, t, s.db, `INSERT INTO tag_relations VALUES ('kind:cli', 'technology:go', 'implies')`)
 	mustExec(ctx, t, s.db, `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('kind:cli', 'declared', 'cli')`)
-	mustExec(ctx, t, s.db, `INSERT INTO rule_tags VALUES ('r2', 'kind:cli'), ('r1', 'file:go')`)
+	mustExec(ctx, t, s.db, `INSERT INTO rulebook (rule_file_dimensions) VALUES (['kind', 'technology'])`)
 	first := t.TempDir()
 	if err := s.WriteTables(ctx, first); err != nil {
 		t.Fatal(err)
 	}
 	want := readAll(t, first)
-	for _, f := range []string{"dimensions", "tags", "tag_relations", "tag_matchers", "saved_queries", "settings", "scopes", "scope_tags", "rule_tags"} {
+	for _, f := range []string{"dimensions", "tags", "tag_relations", "tag_matchers", "saved_queries", "settings", "scopes", "scope_tags", "rulebook"} {
 		if want[f+".jsonl"] == "" {
 			t.Errorf("no %s.jsonl was written", f)
 		}
@@ -67,7 +67,7 @@ func TestTheTablesRoundTripToTheSameBytesFilePerTable(t *testing.T) {
 		}
 	})
 	for _, id := range []string{"r1", "r2", "r3"} {
-		mustExec(ctx, t, again.db, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES (?, 'p', 'c', 's', 'must', 'active', 'authored', '{}')`, id)
+		mustExec(ctx, t, again.db, `INSERT INTO rules (rule_id, statement, strength, status, origin, definition, pros, cons) VALUES (?, 's', 'must', 'active', 'authored', 'd', [], [])`, id)
 	}
 	if err := again.LoadTables(ctx, first); err != nil {
 		t.Fatal(err)

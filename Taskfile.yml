@@ -1771,11 +1771,9 @@ tasks:
       - task: explorer-lint
 
   # The store module (store/, G15) has no other proof: the root's tests never reach it, and it links DuckDB through cgo, which the
-  # ubuntu runner builds with its own C toolchain. It runs the module's tests, then the measurement the slice asks of a quiet machine:
-  # a 20,000-rule fixture, the DuckDB copy, the times of every case, and the peak memory of one explain from each form under
-  # /usr/bin/time -v, to be read against the 64 MB bound. The numbers are printed, as the run's record; nothing here asserts a time.
+  # ubuntu runner builds with its own C toolchain. It runs the module's tests; the 20,000-rule measurement is re-homed to the scale gate.
   ci-store:
-    desc: the store module's tests and its measurement, as the caller's extra check, on ubuntu-latest with cgo on
+    desc: the store module's tests, as the caller's extra check, on ubuntu-latest with cgo on
     dir: store
     env:
       CGO_ENABLED: "1"
@@ -1788,8 +1786,6 @@ tasks:
         timeout: 10m
       - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} ./...
         timeout: 30m
-      - cmd: sh ../gate/ci-store.sh
-        timeout: 8m
 
   ci-generated-files:
     desc: generated-files, as the caller's extra check until the shared generated input holds it

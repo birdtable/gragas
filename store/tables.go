@@ -23,8 +23,9 @@ import (
 // A scope's id is readable and assigned in the rulebook, like a rule's, so no
 // sequence number or position reaches a file. gragas reads nothing from a
 // file's name (D31): the same rows under other file names load to equal tables.
-// The rules, with their scope ids and exemptions, stay in <part>/<concern>.jsonl
-// (D16) and are split into rule_scopes and exemptions by the rule loader.
+// The rules stay in rule files (D16), each rule a line with the links it owns,
+// and the rule loader splits those into rule_tags, rule_scopes, exemptions,
+// rule_sources and rule_relations.
 
 type dimensionRow struct {
 	DimensionID string `json:"dimension_id"`
@@ -76,9 +77,11 @@ type scopeTagRow struct {
 	IsExcluded bool   `json:"is_excluded"`
 }
 
-type ruleTagRow struct {
-	RuleID string `json:"rule_id"`
-	TagID  string `json:"tag_id"`
+// rulebookRow is the one row about the rulebook itself: the dimensions, in
+// order, whose tag names the folder and file a rule is written to. The list is
+// data, so the engine names no dimension (D31); [] puts every rule in rules.jsonl.
+type rulebookRow struct {
+	RuleFileDimensions []string `json:"rule_file_dimensions"`
 }
 
 // maxLine is the longest line a table file may hold, as the scanner's cap was:
@@ -238,7 +241,7 @@ func (s *Store) loadTables(ctx context.Context, dir string, rules []ruleLine) (e
 		sets   []settingRow
 		scopes []scopeRow
 		stags  []scopeTagRow
-		rtags  []ruleTagRow
+		books  []rulebookRow
 	)
 	for _, r := range []func() error{
 		func() (e error) {
@@ -274,13 +277,16 @@ func (s *Store) loadTables(ctx context.Context, dir string, rules []ruleLine) (e
 			return
 		},
 		func() (e error) {
-			rtags, e = readTable(dir, "rule_tags", func(r ruleTagRow) []string { return []string{r.RuleID, r.TagID} })
+			books, e = readTable(dir, "rulebook", func(r rulebookRow) []string { return r.RuleFileDimensions })
 			return
 		},
 	} {
 		if err := r(); err != nil {
 			return err
 		}
+	}
+	if err := checkRulebook(books, dims); err != nil {
+		return err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -340,8 +346,8 @@ func (s *Store) loadTables(ctx context.Context, dir string, rules []ruleLine) (e
 			return e
 		}},
 		{"rule", len(rules), func(i int) error { return insertRule(exec, rules[i]) }},
-		{"rule tag", len(rtags), func(i int) error {
-			e := exec(`INSERT INTO rule_tags VALUES (?, ?)`, rtags[i].RuleID, rtags[i].TagID)
+		{"rulebook", len(books), func(i int) error {
+			e := exec(`INSERT INTO rulebook (rule_file_dimensions) VALUES (?)`, books[i].RuleFileDimensions)
 			return e
 		}},
 	}
@@ -355,6 +361,25 @@ func (s *Store) loadTables(ctx context.Context, dir string, rules []ruleLine) (e
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: load tables: %w", err)
+	}
+	return nil
+}
+
+// checkRulebook refuses a rulebook row that names no list (null), names a
+// dimension twice, or names one the dimensions table does not hold.
+func checkRulebook(books []rulebookRow, dims []dimensionRow) error {
+	for _, b := range books {
+		if b.RuleFileDimensions == nil {
+			return errors.New("store: rulebook: rule_file_dimensions is null, which is []")
+		}
+		seen := map[string]bool{}
+		for _, d := range b.RuleFileDimensions {
+			known := slices.ContainsFunc(dims, func(x dimensionRow) bool { return x.DimensionID == d })
+			if !known || seen[d] {
+				return fmt.Errorf("store: rulebook: rule_file_dimensions names %q, which is not a dimension or is named twice", d)
+			}
+			seen[d] = true
+		}
 	}
 	return nil
 }
@@ -418,8 +443,11 @@ func (s *Store) WriteTables(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	rtags, err := queryRows(ctx, db, `SELECT rule_id, tag_id FROM rule_tags ORDER BY rule_id, tag_id`, func(r *sql.Rows) (x ruleTagRow, e error) {
-		e = r.Scan(&x.RuleID, &x.TagID)
+	books, err := queryRows(ctx, db, `SELECT to_json(rule_file_dimensions)::VARCHAR FROM rulebook`, func(r *sql.Rows) (x rulebookRow, e error) {
+		var raw string
+		if e = r.Scan(&raw); e == nil {
+			e = json.Unmarshal([]byte(raw), &x.RuleFileDimensions)
+		}
 		return
 	})
 	if err != nil {
@@ -434,7 +462,7 @@ func (s *Store) WriteTables(ctx context.Context, dir string) error {
 		func() error { return writeTable(dir, "settings", sets) },
 		func() error { return writeTable(dir, "scopes", scopes) },
 		func() error { return writeTable(dir, "scope_tags", stags) },
-		func() error { return writeTable(dir, "rule_tags", rtags) },
+		func() error { return writeTable(dir, "rulebook", books) },
 	} {
 		if err := w(); err != nil {
 			return err
