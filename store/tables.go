@@ -81,6 +81,31 @@ type ruleTagRow struct {
 	TagID  string `json:"tag_id"`
 }
 
+// maxLine is the longest line a table file may hold, as the scanner's cap was:
+// a file with no newline is not read whole into memory.
+const maxLine = 1 << 24
+
+var errLineTooLong = errors.New("the line is longer than 16 MiB")
+
+// readLine reads one line with its newline, or fails past maxLine bytes.
+func readLine(rd *bufio.Reader) ([]byte, error) {
+	var line []byte
+	for {
+		part, err := rd.ReadSlice('\n')
+		line = append(line, part...)
+		if len(line) > maxLine {
+			return nil, errLineTooLong
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		if err != nil {
+			return line, fmt.Errorf("read: %w", err)
+		}
+		return line, nil
+	}
+}
+
 // encodeLine is a row as the writer writes it: compact, no HTML escaping, a
 // newline at the end.
 func encodeLine[T any](r T) ([]byte, error) {
@@ -116,7 +141,7 @@ func readTable[T any](dir, name string, key func(T) []string) (rows []T, err err
 	rd := bufio.NewReaderSize(f, 1<<16)
 	var last []string
 	for n := 1; ; n++ {
-		line, err := rd.ReadBytes('\n')
+		line, err := readLine(rd)
 		if errors.Is(err, io.EOF) && len(line) == 0 {
 			return rows, nil
 		}

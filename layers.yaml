@@ -1254,6 +1254,9 @@ external:
     owner: internal/host/treepin
   - path: github.com/birdtable/go-files/write
     owner: internal/host/fs
+    # The store module (store/) cannot import internal/host/fs, so it writes its
+    # table files whole through the package, as the atomic-write row says.
+    modules: [store]
     # The dev commands replace a file whole through the package, not a copy of
     # their own.
     also:

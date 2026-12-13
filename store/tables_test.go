@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,7 +53,7 @@ func TestTheTablesRoundTripToTheSameBytesFilePerTable(t *testing.T) {
 		}
 	}
 
-	if first := strings.SplitN(want["tags.jsonl"], "\n", 2)[0]; !strings.Contains(first, `"tag_id":"file:generated"`) {
+	if first, _, _ := strings.Cut(want["tags.jsonl"], "\n"); !strings.Contains(first, `"tag_id":"file:generated"`) {
 		t.Errorf("tags.jsonl does not start at the least key: %s", first)
 	}
 
@@ -207,5 +208,29 @@ func TestALineTheWriterWouldRewriteIsRefused(t *testing.T) {
 	}()
 	if err := s.LoadTables(ctx, dir); err != nil {
 		t.Errorf("the writer's own form was refused: %v", err)
+	}
+}
+
+// A line past the cap is refused before it is read whole.
+// Risk: a file with no newline, or a runaway line, is held in memory entire.
+func TestALineLongerThanTheCapIsRefused(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	long := `{"dimension_id":"a","description":"` + strings.Repeat("x", maxLine) + `","is_required":false}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "dimensions.jsonl"), []byte(long), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := s.LoadTables(ctx, dir); !errors.Is(err, errLineTooLong) {
+		t.Errorf("a line past the cap gave %v, want errLineTooLong", err)
 	}
 }
