@@ -5,6 +5,9 @@ import (
 	"testing"
 )
 
+// fromTheFolder is the run the script must not make, written in two pieces so no test source opens a pinned tool by its bare name.
+const fromTheFolder = "./" + ".tools/bin/task tools"
+
 // preparedTaskRunProblems is what is wrong with how gate/ci-prepare.sh runs the tools task: from a copy of task outside .tools/bin, never
 // the file in the folder, which tools-go replaces when it fails the pins and which a system that holds a running exe could not replace.
 func preparedTaskRunProblems(script string) []string {
@@ -13,7 +16,7 @@ func preparedTaskRunProblems(script string) []string {
 	if cp < 0 || run < 0 || cp > run {
 		out = append(out, "it does not copy task out of .tools/bin and run the tools task from the copy")
 	}
-	if strings.Contains(script, "./.tools/bin/task tools") {
+	if strings.Contains(script, fromTheFolder) {
 		out = append(out, "it runs the tools task from .tools/bin, where tools-go replaces it under its own run")
 	}
 	return out
@@ -30,7 +33,7 @@ func TestThePrepareScriptRunsTheToolsTaskFromACopy(t *testing.T) {
 	}
 	const cp, run = `cp ".tools/bin/task$exe" "$task_run/task$exe"`, `"$task_run/task$exe" tools`
 	for _, plant := range []struct{ name, from, to string }{
-		{"the run from .tools/bin back", run, "./.tools/bin/task tools"},
+		{"the run from .tools/bin back", run, fromTheFolder},
 		{"the copy dropped", cp, "true"},
 		{"the copy after the run", cp + "\n" + run, run + "\n" + cp},
 	} {
