@@ -571,14 +571,14 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 		out.ExplorerURL = &u
 	}
 	if e := id.Extends; e != nil {
-		out.Extends = &mc.RulebookExtends{Rulebook: mc.Text(e.Rulebook), Version: mc.Semver(e.Version), ContentHash: mc.DigestOrEmpty(e.ContentHash)}
+		out.Extends = &mc.RulebookExtends{Rulebook: mc.Text(e.Rulebook), Version: mc.Semver(e.Version), ContentHash: mc.ContentHashOrEmpty(e.ContentHash)}
 	}
 	out.Imports = mapped(id.Imports, func(i model.Import) mc.RulebookImports {
 		return mc.RulebookImports{
 			Rulebook:    mc.Text(i.Rulebook),
 			Version:     mc.Semver(i.Version),
 			Parts:       mapped(i.Parts, func(v string) mc.Slug { return mc.Slug(v) }),
-			ContentHash: mc.DigestOrEmpty(i.ContentHash),
+			ContentHash: mc.ContentHashOrEmpty(i.ContentHash),
 		}
 	})
 	return out

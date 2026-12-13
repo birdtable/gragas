@@ -24,18 +24,12 @@ func heldToLock(tree port.Tree, lock *model.ProjectLock) func(model.Root) error 
 			return nil
 		}
 		want := lock.BundleDigest
-		list, err := release.HoldList(tree, book)
+		data, err := tree.ReadSoleWithin(book, BundlePath, release.MaxFile)
 		if err != nil {
-			return fmt.Errorf("hold the copy to its digest list: %w", err)
+			return fmt.Errorf("read the copy's %s: %w", BundlePath, err)
 		}
-		listed := ""
-		for _, e := range list.Files {
-			if e.Path == BundlePath {
-				listed = digest.Prefix + e.Digest
-			}
-		}
-		if listed != want {
-			return fmt.Errorf("its list gives %s the digest %q, and the lock's bundle_digest is %s: the copy changed after it was fetched, or the lock names another release", BundlePath, listed, want)
+		if listed := digest.Prefixed(data); listed != want {
+			return fmt.Errorf("the copy's %s has the digest %s, and the lock's bundle_digest is %s: the copy changed after it was fetched, or the lock names another release", BundlePath, listed, want)
 		}
 		return nil
 	}

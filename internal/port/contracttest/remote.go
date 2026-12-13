@@ -18,7 +18,9 @@ type RemoteSetup struct {
 	Root model.Root
 	// Write sets the file at the slash path p of Root's work tree to c.
 	Write func(p, c string)
-	// From is a source that holds the tag v1, whose files are TheRelease.
+	// From is a source that holds the tags v1 and light, whose files are
+	// TheRelease: v1 is an annotated tag whose message is TheTagMessage, and light
+	// a lightweight tag. Both name a commit.
 	From string
 	// Read answers the file at the slash path p of a fetched root.
 	Read func(root model.Root, p string) (string, error)
@@ -41,6 +43,9 @@ const TipList = "withdrawn.yaml"
 // RemoteMaker makes the setup for one subtest.
 type RemoteMaker func(t *testing.T) RemoteSetup
 
+// TheTagMessage is the message of the annotated tag v1 of the suite's source.
+const TheTagMessage = "release rules 1.0.0\n\nfingerprint: t2:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
 // TheRelease is the files of the tag v1 of the suite's source.
 func TheRelease() map[string]string {
 	return map[string]string{"rules.yaml": "r: 1\n", "presets/a.json": "{}\n"}
@@ -55,6 +60,7 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Run("a fetched tag is a root holding its files", func(t *testing.T) { remoteFetch(t, build(t)) })
 	t.Run("a fetch with no source, no tag or a tag not there is an error", func(t *testing.T) { remoteFetchRefuses(t, build(t)) })
 	t.Run("a tag is fetched only once Fetch has fetched it", func(t *testing.T) { remoteFetched(t, build(t)) })
+	t.Run("a fetched tag answers its commit and message, annotated or not, and one not fetched is port.ErrNotFetched", func(t *testing.T) { remoteTagInfo(t, build(t)) })
 	t.Run("a fetched tree's sum is t2: and 64 hex digits, and a byte planted in the cached copy moves it", func(t *testing.T) { remoteSum(t, build(t)) })
 	t.Run("a discarded copy is fetched afresh, and a root outside the cache is refused", func(t *testing.T) { remoteDiscard(t, build(t)) })
 	t.Run("a tip file is read at the default branch's latest commit, never at the tag", func(t *testing.T) { remoteTip(t, build(t)) })
@@ -108,6 +114,41 @@ func remoteFetched(t *testing.T, s RemoteSetup) {
 	if got, err := s.R.Fetched(t.Context(), s.From, "v9"); !errors.Is(err, port.ErrNotFetched) || got != "" {
 		t.Errorf("Fetched(v9), a tag never fetched, = %q, %v; want port.ErrNotFetched and no root", got, err)
 	}
+}
+
+func remoteTagInfo(t *testing.T, s RemoteSetup) {
+	t.Helper()
+	if _, err := s.R.TagInfo(t.Context(), s.From, "v1"); !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("TagInfo(v1) before a Fetch = %v; want port.ErrNotFetched", err)
+	}
+	if _, err := s.R.Fetch(t.Context(), s.From, "v1"); err != nil {
+		t.Fatalf("Fetch(v1): %v", err)
+	}
+	annotated, err := s.R.TagInfo(t.Context(), s.From, "v1")
+	if err != nil {
+		t.Fatalf("TagInfo(v1): %v", err)
+	}
+	if !annotated.Annotated || strings.TrimSpace(annotated.Message) != strings.TrimSpace(TheTagMessage) || !isCommit(annotated.Commit) {
+		t.Errorf("TagInfo(v1) = %+v; want an annotated tag with the message %q and a commit of 40 lowercase hex digits", annotated, TheTagMessage)
+	}
+	if _, err := s.R.TagInfo(t.Context(), s.From, "light"); !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("TagInfo(light), a tag not fetched, = %v; want port.ErrNotFetched", err)
+	}
+	if _, err := s.R.Fetch(t.Context(), s.From, "light"); err != nil {
+		t.Fatalf("Fetch(light): %v", err)
+	}
+	light, err := s.R.TagInfo(t.Context(), s.From, "light")
+	if err != nil {
+		t.Fatalf("TagInfo(light): %v", err)
+	}
+	if light.Annotated || light.Message != "" || !isCommit(light.Commit) {
+		t.Errorf("TagInfo(light) = %+v; want a lightweight tag, no message, and a commit", light)
+	}
+}
+
+// isCommit is true for a full object name: 40 lowercase hex digits.
+func isCommit(c string) bool {
+	return len(c) == 40 && strings.Trim(c, "0123456789abcdef") == ""
 }
 
 func remoteSum(t *testing.T, s RemoteSetup) {

@@ -1,8 +1,6 @@
 package journeys
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"os"
@@ -11,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-files/treesum"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -19,7 +18,7 @@ import (
 // fixture-parent 0.9.0, is fetched from and the content hash it is held to:
 // a host no journey reaches. A journey that fetches the parent points the
 // pin at a release on this machine (localParent).
-const fixtureParentPin = "  source: https://example.com/fixture-parent.git\n  content_hash: sha256:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640\n"
+const fixtureParentPin = "  source: https://example.com/fixture-parent.git\n  content_hash: t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640\n"
 
 // overlayRepo is fixture-base, an overlay of fixture-parent 0.9.0 that
 // excludes std.errors.2 and has lifted its exclusion of std.errors.3.
@@ -40,36 +39,53 @@ func parentBundle(t *testing.T) string {
 	return string(b)
 }
 
-// parentRepo is a bare repository on this machine whose tag v0.9.0 holds a
-// release of fixture-parent as its publisher keeps one: bundle as
-// release/bundle.json, and its digest list as release/digests.txt. It
-// answers the bare repository's path as a pin's source spells it, and the
-// content hash of the list, the one the publisher gives. The journeys reach
-// gragas only as its binary, so the list is written here as the release
-// writer writes it: its header, the format and contract versions, and a
-// line of each file's digest and path.
-func parentRepo(t *testing.T, env map[string]string, bundle string) (source, hash string) {
+// fingerprintOf is the t2: tree sum of files, as the release holding them at
+// its root has: the content hash its publisher gives.
+func fingerprintOf(t *testing.T, files map[string]string) string {
 	t.Helper()
-	sum := sha256.Sum256([]byte(bundle))
-	list := "gragas-digests 1\nformat 3\ncontract 1.5\n" + hex.EncodeToString(sum[:]) + "  release/bundle.json\n"
-	work := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(work, "release"), 0o755); err != nil {
+	dir := t.TempDir()
+	for name, body := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, filepath.FromSlash(name))), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, dir, filepath.FromSlash(name), body)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, work, filepath.Join("release", "bundle.json"), bundle)
-	write(t, work, filepath.Join("release", "digests.txt"), list)
+	defer root.Close()
+	skip := func(rel string) bool { return rel == ".git" || strings.HasPrefix(rel, ".git/") }
+	sum, _, err := treesum.Sum(root, ".", treesum.Caps{Entries: 20_000, Bytes: 256 << 20, Skip: skip})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sum
+}
+
+// parentRepo is a bare repository on this machine whose tag v0.9.0 holds a
+// release of fixture-parent as its publisher keeps one: bundle as
+// bundle.json at the root of the tree, the tag annotated with the release's
+// name, version and fingerprint. It answers the bare repository's path as a
+// pin's source spells it, and the fingerprint, the content hash the publisher
+// gives. The journeys reach gragas only as its binary, so the fingerprint is
+// the tree sum of the files, worked out here by the package that links it.
+func parentRepo(t *testing.T, env map[string]string, bundle string) (source, hash string) {
+	t.Helper()
+	hash = fingerprintOf(t, map[string]string{"bundle.json": bundle})
+	work := t.TempDir()
+	write(t, work, "bundle.json", bundle)
 	gitIn(t, work, env, "init", "-q")
 	configtest.QuietRepo(t, work)
 	// the bytes committed are the bytes hashed, whatever core.autocrlf the
 	// machine's git has
 	gitIn(t, work, env, "-c", "core.autocrlf=false", "add", "-A")
 	gitIn(t, work, env, "-c", "core.autocrlf=false", "commit", "-q", "-m", "release")
-	gitIn(t, work, env, "tag", "v0.9.0")
+	gitIn(t, work, env, "tag", "-a", "-m", "release fixture-parent 0.9.0\n\nfingerprint: "+hash, "v0.9.0")
 	bare := filepath.Join(t.TempDir(), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
 	configtest.QuietRepo(t, bare)
-	held := sha256.Sum256([]byte(list))
-	return filepath.ToSlash(bare), "sha256:" + hex.EncodeToString(held[:])
+	return filepath.ToSlash(bare), hash
 }
 
 // pinParent points the extends of the overlay in dir at source, held to
@@ -316,7 +332,7 @@ func TestAParentNotAtThePinsHashIsRefusedAndOneNotReachedIsNotReady(t *testing.T
 		{"a wrong hash", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
 			source, _ := parentRepo(t, env, parentBundle(t))
-			pinParent(t, dir, source, "sha256:"+strings.Repeat("0", 64))
+			pinParent(t, dir, source, "t2:"+strings.Repeat("0", 64))
 		}, 5, []string{"refused", "parent not fetched: fixture-parent 0.9.0", "hash-mismatch", "extends.content_hash"}},
 		{"no network", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()

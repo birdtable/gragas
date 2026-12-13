@@ -180,7 +180,7 @@ type RulebookExtends struct {
 	// Decides: the content hash the parent's release must have, so whether the fetched parent is accepted.
 	// Since contract 1.0.
 	// Absent means "".
-	ContentHash DigestOrEmpty `json:"content_hash,omitempty"`
+	ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulebookExtends.
@@ -205,7 +205,7 @@ func (v *RulebookExtends) fromAt(c canon.Value, at string) error {
 	return first(
 		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
 		field(o, at, "version", &v.Version, readVia[Semver]),
-		field(o, at, "content_hash", &v.ContentHash, readVia[DigestOrEmpty]),
+		field(o, at, "content_hash", &v.ContentHash, readVia[ContentHashOrEmpty]),
 	)
 }
 
@@ -223,7 +223,7 @@ type RulebookImports struct {
 	// Decides: the content hash the import's release must have, so whether the fetched import is accepted.
 	// Since contract 1.0.
 	// Absent means "".
-	ContentHash DigestOrEmpty `json:"content_hash,omitempty"`
+	ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulebookImports.
@@ -250,7 +250,7 @@ func (v *RulebookImports) fromAt(c canon.Value, at string) error {
 		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
 		field(o, at, "version", &v.Version, readVia[Semver]),
 		field(o, at, "parts", &v.Parts, listRead(readVia[Slug])),
-		field(o, at, "content_hash", &v.ContentHash, readVia[DigestOrEmpty]),
+		field(o, at, "content_hash", &v.ContentHash, readVia[ContentHashOrEmpty]),
 	)
 }
 

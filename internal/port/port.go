@@ -629,6 +629,13 @@ type Remote interface {
 	// one; online, that error is answered with nothing. A refusal is answered
 	// as it is, never with the cache's.
 	TipFile(ctx context.Context, from, path string) (model.TipFile, error)
+	// TagInfo answers what the tag of from says, read from the releases cache
+	// alone, as Fetched reads it: the full object name of the commit the tag
+	// names and, for an annotated tag, its message. A lightweight tag is
+	// answered with Annotated false and no message. A tag the cache holds no
+	// copy of is an error matching ErrNotFetched; a from Fetch would refuse is
+	// refused the same way. It never reaches from and never writes.
+	TagInfo(ctx context.Context, from, tag string) (model.TagInfo, error)
 	// Sum answers go-files' treesum digest of the tree at root, a folder
 	// Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase
 	// hex digits): every folder, file and link but .git, by path, in path

@@ -229,6 +229,11 @@
       "type": "string",
       "description": "text whose absence means empty: the one text shape that takes the empty string"
     },
+    "contentHashOrEmpty": {
+      "type": "string",
+      "pattern": "^(t2:[0-9a-f]{64})?$",
+      "description": "a release's content hash, its tree fingerprint, whose absence means empty: none is given"
+    },
     "digestOrEmpty": {
       "type": "string",
       "pattern": "^(sha256:[0-9a-f]{64})?$",

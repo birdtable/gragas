@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -72,7 +73,35 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err := heldAtPin(p.Tree, l); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	return checkProject(ctx, p, l, ask)
+	out, err := checkProject(ctx, p, l, ask)
+	if err != nil {
+		return out, err
+	}
+	if w := movedTagWarning(ctx, p, l, ask); w != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: w})
+	}
+	return out, nil
+}
+
+// movedTagWarning is the warning that the tag of the release the lock holds
+// names another commit than the lock keeps, "" when it does not, when the
+// lock holds no commit, or when the cached copy cannot be read here (the
+// check says so itself). No command fetches the lock's own release, so the
+// cache's copy is read again as init reads a fetched one (release.Held), with
+// the lock's commit in the want. The fingerprint still holds the release, so
+// this warns and ends nothing.
+func movedTagWarning(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) string {
+	commit := lockCommit(l, l.Records.Lock)
+	if commit == "" || ask.Releases.Cache == "" {
+		return ""
+	}
+	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: commit,
+		field: l.PinPath + ": content_hash"}
+	got, err := release.Held(ctx, p.Remote, p.Tree, ask.Releases.Cache, pin.want())
+	if err != nil || got.Moved == nil {
+		return ""
+	}
+	return fmt.Sprintf("warning: the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", l.Pin.Version, got.Moved.Locked, got.Moved.Now)
 }
 
 // bookReady is ErrNotReady when the rulebook the pin names cannot judge the
