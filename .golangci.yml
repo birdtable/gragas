@@ -3143,6 +3143,7 @@ linters:
             - time$
             - unicode$
             - github.com/birdtable/gragas
+            - golang.org/x/mod/modfile
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4567,7 +4568,7 @@ linters:
             - pkg: golang.org/x/mod/semver/
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
         own-x-mod-modfile:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/core/project/deps_gomod.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/modfile$
               desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
