@@ -8,7 +8,8 @@
 //	measure files <dir> <path>       explain from the JSON lines
 //	measure db <db> <path>           explain from the copy
 //	measure find <db> <word>...      --find over the copy (a trailing * is a prefix)
-//	measure none                     start and exit (the process's own floor)
+//	measure bench <dir> <db> [runs]  all the cases, a process each, with times and peak memory
+//	measure none                    start and exit (the process's own floor)
 package main
 
 import (
@@ -42,6 +43,12 @@ func run(a []string) error {
 	case a[0] == "gen" && len(a) == 3:
 		n, _ := strconv.Atoi(a[2])
 		return gen(a[1], n)
+	case a[0] == "bench" && len(a) >= 3:
+		runs := 7
+		if len(a) == 4 {
+			runs, _ = strconv.Atoi(a[3])
+		}
+		return bench(a[1], a[2], runs)
 	case a[0] == "copy" && len(a) == 3:
 		if err := store.Copy(a[1], a[2]); err != nil {
 			return err
