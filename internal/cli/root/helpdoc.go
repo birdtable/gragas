@@ -1,6 +1,7 @@
 package root
 
 import (
+	"context"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"slices"
 	"strings"
@@ -67,15 +68,35 @@ func listedIn(r kit.Registry, sub *cobra.Command, p Place, all bool) bool {
 	return !ok || all || p == PlaceNeither || fits(row.Context, p)
 }
 
+// rootHelpAsked is whether args end in the root's own help: no command at
+// all, or --help, -h or the help command with no command after it. The
+// tree's own parser reads the line on a tree of its own (as ConfigFile
+// does), so the value of a flag such as --config is never taken for a
+// command.
+func rootHelpAsked(ctx context.Context, args []string) (all, asked bool) {
+	if len(args) == 0 {
+		return false, true
+	}
+	probe := (&session{}).newRoot(ctx)
+	probe.InitDefaultHelpFlag()
+	if probe.ParseFlags(args) != nil {
+		return false, false
+	}
+	help, _ := probe.Flags().GetBool("help")
+	rest := probe.Flags().Args()
+	all, _ = probe.Flags().GetBool("all")
+	return all, (help && len(rest) == 0) || (len(rest) == 1 && rest[0] == "help")
+}
+
 // narrowRootHelp makes the tree's root draw the help of this place: its text
 // carries the examples that run here, and a command that does not run here
 // is hidden for this run, so the drawn COMMANDS list leaves it out. It
-// acts only where the root's help is printed: --help or no command at all.
-func (s *session) narrowRootHelp(tree *cobra.Command, args []string) {
-	if len(args) != 0 && (!wantsHelp(tree, args) || helpTarget(tree, args) != tree) {
+// acts only where the root's help is printed.
+func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args []string) {
+	all, asked := rootHelpAsked(ctx, args)
+	if !asked {
 		return
 	}
-	all := slices.Contains(beforeDashes(args), "--all")
 	p := s.place()
 	tree.Long = rootLong(p, all)
 	for _, sub := range tree.Commands() {

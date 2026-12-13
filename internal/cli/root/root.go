@@ -230,7 +230,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 	if s.json || s.sarif {
 		tree.SetOut(tree.ErrOrStderr()) // help is for a person, and stdout is the answer
 	}
-	s.narrowRootHelp(tree, args)
+	s.narrowRootHelp(ctx, tree, args)
 	s.arrive(tree, args)
 	if s.json && wantsHelp(tree, args) {
 		code = s.helpAsJSON(tree, args)
