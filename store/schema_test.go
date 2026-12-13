@@ -95,26 +95,33 @@ func project(ctx context.Context, t *testing.T) *Store {
 	return s
 }
 
-// A scope that requires a file tag is judged for each file, and one with none for
-// each package; an excluded tag and an exemption each remove a file.
-// Risk: a root file is missed, a rule reaches a file it excludes, or a package
-// rule is answered for every file.
-func TestFileRulesAndPackageRulesDivideByTheScopesFileTags(t *testing.T) {
+// A scope that requires a file tag is judged for each file, and one with none
+// for each package; file_rules holds both, a row for each scope that held with
+// its level, and package_rules holds the package ones for an ask with no file.
+// An excluded tag and an exemption each remove a file.
+// Risk: a package rule is missing from the file, a rule that holds through two
+// scopes has one row or the wrong level, a root file is missed, or a rule
+// reaches a file it excludes.
+func TestFileRulesHoldFileAndPackageScopesWithTheirLevel(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	s := project(ctx, t)
-	q := `SELECT path FROM file_rules WHERE rule_id = ? ORDER BY path`
-	if got := column(ctx, t, s.db, q, "r1"); !slices.Equal(got, []string{"cmd/tool/root.go", "main.go"}) {
-		t.Errorf("r1 holds %v, want the two hand-written Go files, the root one among them", got)
+	// r6 holds through the any-Go-file scope (s3, per file) and the program scope (s2, per package).
+	mustExec(ctx, t, s.db, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES ('r6', 'p', 'c', 's', 'must', 'active', 'authored', '{}')`)
+	mustExec(ctx, t, s.db, `INSERT INTO rule_scopes VALUES ('r6', 's3'), ('r6', 's2')`)
+	q := `SELECT path || ' ' || scope_id || ' ' || level FROM file_rules WHERE rule_id = ? ORDER BY path, scope_id`
+	for rule, want := range map[string][]string{
+		"r1": {"cmd/tool/root.go s1 file", "main.go s1 file"},
+		"r3": {"cmd/tool/root.go s3 file", "main.go s3 file"},
+		"r2": {"Taskfile.yml s2 package", "cmd/tool/root.go s2 package", "cmd/tool/zz.gen.go s2 package", "main.go s2 package"},
+		"r6": {"Taskfile.yml s2 package", "cmd/tool/root.go s2 package", "cmd/tool/root.go s3 file", "cmd/tool/zz.gen.go s2 package", "cmd/tool/zz.gen.go s3 file", "main.go s2 package", "main.go s3 file"},
+	} {
+		if got := column(ctx, t, s.db, q, rule); !slices.Equal(got, want) {
+			t.Errorf("%s holds %v, want %v", rule, got, want)
+		}
 	}
-	if got := column(ctx, t, s.db, q, "r3"); !slices.Equal(got, []string{"cmd/tool/root.go", "main.go"}) {
-		t.Errorf("r3 holds %v, want the generated file exempted", got)
-	}
-	if got := column(ctx, t, s.db, q, "r2"); len(got) != 0 {
-		t.Errorf("a package rule answered for files: %v", got)
-	}
-	if got := column(ctx, t, s.db, `SELECT rule_id FROM package_rules WHERE package_id = 1 ORDER BY rule_id`); !slices.Equal(got, []string{"r2"}) {
-		t.Errorf("the package holds %v, want only r2", got)
+	if got := column(ctx, t, s.db, `SELECT rule_id FROM package_rules WHERE package_id = 1 ORDER BY rule_id`); !slices.Equal(got, []string{"r2", "r6"}) {
+		t.Errorf("the package holds %v, want r2 and r6", got)
 	}
 }
 

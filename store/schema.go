@@ -99,8 +99,10 @@ CREATE TABLE IF NOT EXISTS file_tags (
 // viewSchema answers which rules apply. The level of a tag comes from the
 // evidence of its matchers: a tag a path matcher gives is per file, any other
 // is per package. A scope with at least one per-file tag is judged for each
-// file and lands in file_rules; any other is judged for each package and lands
-// in package_rules. A scope holds when every required tag is in the context and
+// file; any other is judged for each package. file_rules holds every rule that
+// applies to a file, through a per-file scope or a per-package one, a row for
+// each scope that held and its level (derived, never stored); package_rules
+// holds the package-level ones for an ask with no file. A scope holds when every required tag is in the context and
 // no excluded tag is; a rule applies through one of its scopes unless the scope
 // of one of its exemptions holds there. tag_closure is what a tag implies.
 const viewSchema = `
@@ -130,12 +132,13 @@ FROM scope_tags st JOIN package_tags p USING (tag_id) JOIN scope_needs n USING (
 WHERE NOT n.is_file
 GROUP BY p.package_id, st.scope_id, n.required_count
 HAVING count(*) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0;
+CREATE OR REPLACE VIEW file_holds AS
+SELECT path, scope_id, 'file' AS level FROM file_scopes
+UNION ALL SELECT f.path, x.scope_id, 'package' FROM package_scopes x JOIN files f USING (package_id);
 CREATE OR REPLACE VIEW file_rules AS
-SELECT fs.path, rs.rule_id, fs.scope_id
-FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)
-WHERE NOT EXISTS (SELECT 1 FROM exemptions e WHERE e.rule_id = rs.rule_id AND (
-  EXISTS (SELECT 1 FROM file_scopes x WHERE x.path = fs.path AND x.scope_id = e.scope_id)
-  OR EXISTS (SELECT 1 FROM package_scopes x JOIN files f USING (package_id) WHERE f.path = fs.path AND x.scope_id = e.scope_id)));
+SELECT h.path, rs.rule_id, h.scope_id, h.level
+FROM file_holds h JOIN rule_scopes rs USING (scope_id)
+WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN file_holds x ON x.scope_id = e.scope_id AND x.path = h.path WHERE e.rule_id = rs.rule_id);
 CREATE OR REPLACE VIEW package_rules AS
 SELECT ps.package_id, rs.rule_id, ps.scope_id
 FROM package_scopes ps JOIN rule_scopes rs USING (scope_id)
