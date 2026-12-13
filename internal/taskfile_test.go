@@ -2012,6 +2012,110 @@ func TestTheTwoVetHalvesRunEverySystemOnce(t *testing.T) {
 	}
 }
 
+// TestSkipUnchangedReachesEveryMemberThatReadsIt holds that a call of a task that reads SKIP_UNCHANGED, directly
+// or through the tasks it calls, passes it: a vars: entry of the call, or SKIP_UNCHANGED= on a command line that
+// runs the task. The tier tests compare which tasks a tier calls, and a call that loses its var still names
+// the right task, so they pass while the member runs with SKIP_UNCHANGED at its default.
+// Planted failures: the var dropped from the call of a member in pre-push-members, from a call in
+// push-checks, and from the command line that runs pre-push-run, each red here.
+// Risk: a push or a full run that skips nothing, or skips what it was asked to run whole, with every tier test green.
+func TestSkipUnchangedReachesEveryMemberThatReadsIt(t *testing.T) {
+	t.Parallel()
+	text := read(t, "Taskfile.yml")
+	if bad := skipUnchangedProblems(text); len(bad) != 0 {
+		t.Errorf("the Taskfile drops SKIP_UNCHANGED:\n%s", strings.Join(bad, "\n"))
+	}
+	for _, p := range []struct{ what, from, to string }{
+		{"lint-diff's var dropped in pre-push-members", "      - task: lint-diff\n        vars: {SKIP_UNCHANGED: \"{{.SKIP_UNCHANGED}}\"}\n", "      - task: lint-diff\n"},
+		{"pre-push-members' var dropped in pre-push-run", "      - task: pre-push-members\n        vars: {SKIP_UNCHANGED: \"{{.SKIP_UNCHANGED}}\"}\n", "      - task: pre-push-members\n"},
+		{"build's var dropped in push-checks", "      - task: build\n        vars: {SKIP_UNCHANGED: \"{{.SKIP_UNCHANGED}}\"}\n", "      - task: build\n"},
+		{"pre-push-run's var dropped on its command line", " pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'", " pre-push-run'"},
+	} {
+		if !strings.Contains(text, p.from) {
+			t.Fatalf("%s: no %q", p.what, p.from)
+		}
+		if len(skipUnchangedProblems(strings.Replace(text, p.from, p.to, 1))) == 0 {
+			t.Errorf("plant: %s is not red", p.what)
+		}
+	}
+}
+
+// skipUnchangedProblems are the calls in the Taskfile's text, a `- task: X` entry or a command line that runs
+// `{{.TASK_EXE}} X`, of a task X that reads SKIP_UNCHANGED and passes none. A task reads it when it tests
+// `{{.SKIP_UNCHANGED}} = 1` itself or calls a task that reads it; only the calls made by pre-push, full and what they run are held.
+func skipUnchangedProblems(text string) []string {
+	_, tasks, ok := strings.Cut(text, "\ntasks:\n")
+	if !ok {
+		return []string{"the Taskfile has no tasks:"}
+	}
+	head := regexp.MustCompile(`(?m)^  ([a-z][a-z0-9-]*):\n`)
+	at := head.FindAllStringSubmatchIndex(tasks, -1)
+	sections := map[string]string{}
+	var names []string
+	for i, m := range at {
+		end := len(tasks)
+		if i+1 < len(at) {
+			end = at[i+1][0]
+		}
+		name := tasks[m[2]:m[3]]
+		sections[name] = tasks[m[0]:end]
+		names = append(names, name)
+	}
+	type call struct{ in, task, block string }
+	var calls []call
+	taskCall := regexp.MustCompile(`^(\s+)- task: ([a-z][a-z0-9-]*)$`)
+	exeCall := regexp.MustCompile(`TASK_EXE\}\} ([a-z][a-z0-9-]*)`)
+	for _, name := range names {
+		lines := strings.Split(sections[name], "\n")
+		for i, line := range lines {
+			if m := taskCall.FindStringSubmatch(line); m != nil {
+				block := line
+				for _, next := range lines[i+1:] {
+					if !strings.HasPrefix(next, m[1]+" ") {
+						break
+					}
+					block += "\n" + next
+				}
+				calls = append(calls, call{name, m[2], block})
+			} else if m := exeCall.FindStringSubmatch(line); m != nil {
+				calls = append(calls, call{name, m[1], line})
+			}
+		}
+	}
+	reads := map[string]bool{}
+	direct := regexp.MustCompile(`\[ "\{\{\.SKIP_UNCHANGED\}\}" = 1 \]`)
+	for name, section := range sections {
+		reads[name] = direct.MatchString(section)
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, c := range calls {
+			if reads[c.task] && !reads[c.in] {
+				reads[c.in], changed = true, true
+			}
+		}
+	}
+	// Only the tiers that take SKIP_UNCHANGED from a command line are held: what pre-push and full run. The
+	// release and the ci-* tasks run their members whole on purpose.
+	reach := map[string]bool{"pre-push": true, "full": true}
+	for changed := true; changed; {
+		changed = false
+		for _, c := range calls {
+			if reach[c.in] && !reach[c.task] {
+				reach[c.task], changed = true, true
+			}
+		}
+	}
+	var bad []string
+	for _, c := range calls {
+		if reach[c.in] && reads[c.task] && !strings.Contains(c.block, "SKIP_UNCHANGED") {
+			bad = append(bad, fmt.Sprintf("%s calls %s, which reads SKIP_UNCHANGED, without passing it", c.in, c.task))
+		}
+	}
+	slices.Sort(bad)
+	return bad
+}
+
 // vetHalvesProblem is what is wrong with two lists as the halves of cross: a system in neither or in both.
 func vetHalvesProblem(cross, a, b []string) string {
 	all := slices.Concat(a, b)
