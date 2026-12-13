@@ -491,3 +491,5 @@ changes:
     reason: "the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental"
   - step: "96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430"
     reason: "port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental"
+  - step: "e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350"
+    reason: "port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental."

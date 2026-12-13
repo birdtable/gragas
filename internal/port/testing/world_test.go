@@ -472,6 +472,21 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			return contracttest.FileJournalSetup{J: p.FileJournal, T: p.Tree, W: p.Writer, Root: w.Seed("/work/a", nil), Other: w.Seed("/work/b", nil)}
 		})
 	})
+	t.Run("Dependencies", func(t *testing.T) {
+		t.Parallel()
+		contracttest.Dependencies(t, func(t *testing.T) contracttest.DependenciesSetup {
+			t.Helper()
+			w := porttest.NewWorld(t)
+			want := []model.Dependency{
+				{Name: "github.com/spf13/cobra", Version: "v1.10.2", Ecosystem: model.EcosystemGo},
+				{Name: "react", Version: "^18.2.0", Ecosystem: model.EcosystemNode},
+			}
+			root, empty := w.Seed("/work/a", nil), w.Seed("/work/b", nil)
+			w.SeedDependencies(root, want)
+			w.SeedDependencies(empty, nil)
+			return contracttest.DependenciesSetup{D: w.Ports().Dependencies, Root: root, Want: want, Empty: empty}
+		})
+	})
 	t.Run("Lock", func(t *testing.T) {
 		t.Parallel()
 		contracttest.Lock(t, func(t *testing.T) contracttest.LockSetup {
@@ -821,8 +836,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 19 {
-		t.Errorf("Ports has %d fields, want 19", n)
+	if n := porttest.CountPorts(p); n != 20 {
+		t.Errorf("Ports has %d fields, want 20", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()
