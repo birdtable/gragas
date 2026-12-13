@@ -22,14 +22,6 @@ const MaxTableFile = 4 << 20
 // listing is refused before any file is read.
 const MaxTableFiles = 4096
 
-// MaxTableBytes is the most bytes the files of the rulebook's tables hold in
-// all. The published data holds about 1 KB a rule, so ten thousand rules would
-// be about 10.5 MB; this is the 64 MB the contract context lets a document
-// read from outside hold (contract.MaxDocument), which this context cannot
-// import. Each read is bounded by what is left of it, so no more than this is
-// ever held.
-const MaxTableBytes = 64 << 20
-
 // ErrBadTables is what LoadTables' error matches when the store's answer does
 // not make a book: a row for a rule the rules table lacks, a rule with no
 // standing or with two, a relation of an unknown kind, or a cell of the wrong
@@ -65,8 +57,16 @@ type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook
 // judged, and hands their bytes to the Store by load. The book holds each rule
 // with its tag rows and its standing. It holds no layer, part or concern, and
 // reads nothing from a path or from the spelling of an id.
-func LoadTables(ctx context.Context, tree port.Tree, root model.Root, load StoreLoad) (book model.Book, err error) {
-	files, err := tableFiles(tree, root)
+//
+// maxBytes is the most bytes the files hold in all. The caller passes the
+// contract context's contract.MaxDocument, the most a document read from
+// outside may hold, which this context cannot import. Each read is bounded by
+// what is left of it, so no more is ever held.
+func LoadTables(ctx context.Context, tree port.Tree, root model.Root, load StoreLoad, maxBytes int64) (book model.Book, err error) {
+	if maxBytes < 0 {
+		return model.Book{}, fmt.Errorf("the rulebook's tables were given a byte cap of %d, which is below zero", maxBytes)
+	}
+	files, err := tableFiles(tree, root, maxBytes)
 	if err != nil {
 		return model.Book{}, err
 	}
@@ -89,7 +89,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, load Store
 
 // tableFiles is every file under root, in path order, each read once and
 // judged by the Tree: one name, no link, and no bigger than MaxTableFile.
-func tableFiles(tree port.Tree, root model.Root) ([]model.StoreFile, error) {
+func tableFiles(tree port.Tree, root model.Root, maxBytes int64) ([]model.StoreFile, error) {
 	entries, err := tree.List(root, "", model.Every)
 	if err != nil {
 		return nil, fmt.Errorf("listing the rulebook's tables: %w", err)
@@ -102,10 +102,10 @@ func tableFiles(tree port.Tree, root model.Root) ([]model.StoreFile, error) {
 	files := make([]model.StoreFile, 0, len(entries))
 	var total int64
 	for _, e := range entries {
-		limit := min(int64(MaxTableFile), MaxTableBytes-total)
+		limit := min(int64(MaxTableFile), maxBytes-total)
 		data, err := tree.ReadSoleWithin(root, e.Path, limit)
 		if err != nil && limit < MaxTableFile {
-			return nil, fmt.Errorf("reading the rulebook's table file %s within the %d bytes left of the %d the tables hold in all: %w", e.Path, limit, MaxTableBytes, err)
+			return nil, fmt.Errorf("reading the rulebook's table file %s within the %d bytes left of the %d the tables hold in all: %w", e.Path, limit, maxBytes, err)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("reading the rulebook's table file %s: %w", e.Path, err)

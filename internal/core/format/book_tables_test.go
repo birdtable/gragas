@@ -80,6 +80,16 @@ func oneTable[T any](_ interface {
 // loadTables loads files from a fresh world whose store answers rows.
 func loadTables(t *testing.T, files map[string]string, rows map[string]model.StoreRows) (model.Book, *porttest.World, error) {
 	t.Helper()
+	return loadTablesWithin(t, files, rows, roomyTotal)
+}
+
+// roomyTotal is a byte cap no test but the cap's own comes near: room for
+// many files of MaxTableFile.
+const roomyTotal = 64 * MaxTableFile
+
+// loadTablesWithin is loadTables with the byte cap the caller passes.
+func loadTablesWithin(t *testing.T, files map[string]string, rows map[string]model.StoreRows, maxBytes int64) (model.Book, *porttest.World, error) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedStore(porttest.StoreSeed{Selects: rows})
 	root := w.Seed("book", files)
@@ -87,7 +97,7 @@ func loadTables(t *testing.T, files map[string]string, rows map[string]model.Sto
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	b, err := LoadTables(context.Background(), p.Tree, root, load)
+	b, err := LoadTables(context.Background(), p.Tree, root, load, maxBytes)
 	return b, w, err
 }
 
@@ -305,33 +315,35 @@ func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
 	}
 }
 
-// TestTheTablesHoldAtMostTheirByteCapInAll holds the most bytes the tables'
-// files hold together: files of MaxTableFile bytes that come to the cap are
-// all handed to the store, and one byte more in another file is refused.
-// boundary: MaxTableBytes
+// TestTheTablesHoldAtMostTheByteCapTheyAreGiven holds the bytes the tables'
+// files hold together to the cap the caller passes: files that come to it
+// are all handed to the store, one byte more in another file is refused, and
+// so is a cap below zero.
 // Risk: many files each under MaxTableFile that together are read into memory
-// without end.
-func TestTheTablesHoldAtMostTheirByteCapInAll(t *testing.T) {
+// without end, or a cap the loader takes from anywhere but its caller.
+func TestTheTablesHoldAtMostTheByteCapTheyAreGiven(t *testing.T) {
 	t.Parallel()
-	whole := strings.Repeat("x", MaxTableFile)
-	atCap := make(map[string]string, MaxTableBytes/MaxTableFile)
-	for i := range MaxTableBytes / MaxTableFile {
-		atCap[fmt.Sprintf("t/%02d.jsonl", i)] = whole
-	}
+	const most = 10
+	atCap := map[string]string{"a.jsonl": "xxxx", "b.jsonl": "xxxxxx"}
 	over := maps.Clone(atCap)
-	over["u.jsonl"] = "x"
+	over["c.jsonl"] = "x"
 	for _, c := range []struct {
-		name  string
-		files map[string]string
-		ok    bool
-	}{{"at the cap", atCap, true}, {"one over", over, false}} {
-		_, w, err := loadTables(t, c.files, tablesOf(model.Book{}, "", nil))
+		name     string
+		files    map[string]string
+		maxBytes int64
+		refusal  string
+	}{
+		{"at the cap", atCap, most, ""},
+		{"one over", over, most, fmt.Sprintf("c.jsonl within the 0 bytes left of the %d", most)},
+		{"a cap below zero", atCap, -1, "a byte cap of -1, which is below zero"},
+	} {
+		_, w, err := loadTablesWithin(t, c.files, tablesOf(model.Book{}, "", nil), c.maxBytes)
 		loads := w.StoreLoaded()
 		switch {
-		case c.ok && (err != nil || len(loads) != 1 || len(loads[0].Files) != len(c.files)):
+		case c.refusal == "" && (err != nil || len(loads) != 1 || len(loads[0].Files) != len(c.files)):
 			t.Errorf("%s: %v, %d loads; want all %d files loaded once", c.name, err, len(loads), len(c.files))
-		case !c.ok && (err == nil || !strings.Contains(err.Error(), fmt.Sprintf("within the 0 bytes left of the %d", MaxTableBytes)) || len(loads) != 0):
-			t.Errorf("%s: %v, %d loads; want u.jsonl refused at the total and nothing loaded", c.name, err, len(loads))
+		case c.refusal != "" && (err == nil || !strings.Contains(err.Error(), c.refusal) || len(loads) != 0):
+			t.Errorf("%s: %v, %d loads; want refused saying %q and nothing loaded", c.name, err, len(loads), c.refusal)
 		}
 	}
 }
