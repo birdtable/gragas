@@ -1095,7 +1095,7 @@ func TestACallersLoneGoFlagsPReachesTheGoCommandsOfAMember(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, flags := range []string{"-p=2", "-mod=readonly -p=2"} {
+	given := func(flags string) (string, string, error) {
 		log := filepath.Join(t.TempDir(), "goflags.log")
 		cmd := exec.CommandContext(t.Context(), pinned)
 		cmd.Args = append(cmd.Args, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
@@ -1103,14 +1103,18 @@ func TestACallersLoneGoFlagsPReachesTheGoCommandsOfAMember(t *testing.T) {
 		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
 		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+flags, "MAXPROCS_LOG="+filepath.Join(t.TempDir(), "m.log"), "GOFLAGS_LOG="+log, "PATH="+path)
 		out, _ := cmd.CombinedOutput()
-		if strings.Contains(string(out), "GOFLAGS is") {
+		b, err := os.ReadFile(log)
+		return string(out), strings.TrimSpace(string(b)), err
+	}
+	for _, flags := range []string{"-p=2", "-mod=readonly -p=2"} {
+		out, got, err := given(flags)
+		if strings.Contains(out, "GOFLAGS is") {
 			t.Errorf("GOFLAGS=%q was refused: %q", flags, out)
 		}
-		b, err := os.ReadFile(log)
 		if err != nil {
 			t.Fatalf("no go command ran under GOFLAGS=%q: %v\n%s", flags, err, out)
 		}
-		if got := strings.TrimSpace(string(b)); got != flags {
+		if got != flags {
 			t.Errorf("a go command of tools-check under GOFLAGS=%q was given %q: the cap must reach it whole", flags, got)
 		}
 	}
