@@ -3,7 +3,6 @@ package porttest
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -21,16 +20,13 @@ var _ port.Medium = mediumPort{}
 
 // Versions answers the versions of a seeded source, sorted by number, each a
 // seeded tag v<version>; a tag that is no version is left out with a note, as
-// the git medium notes a folder or a git tag. A source at a URL is refused,
-// as the git medium refuses one: its version is named.
+// the git medium notes a folder or a git tag. A source at a URL is listed as
+// one at a path is, as the git medium lists its host's tags.
 func (x mediumPort) Versions(_ context.Context, from string) ([]string, []string, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if err := x.w.unreadyRemote("Medium.Versions"); err != nil {
 		return nil, nil, err
-	}
-	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
-		return nil, nil, fmt.Errorf("the versions of the git source %s are not listed: they wait for platform: a listing of a URL's tags over the transport pairs of its fetch; name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", from)
 	}
 	tags, ok := x.w.releases[from]
 	if !ok {

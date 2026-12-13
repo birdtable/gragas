@@ -64,15 +64,27 @@ func TestNewestOfAGitSourceIsItsHighestVersionTag(t *testing.T) {
 	}
 }
 
-// TestNewestOfAGitSourceAtAURLAsksForTheVersion: a git source at a URL lists
-// no versions until platform's listing, so Newest answers the medium's
-// refusal, which names the version to give.
-// Planted failure: a URL answered with no version and no error.
-func TestNewestOfAGitSourceAtAURLAsksForTheVersion(t *testing.T) {
+// TestNewestOfAGitSourceAtAURLIsItsHighestVersionTag: a git source at a URL
+// is listed as one at a path is, so Newest answers its highest version tag,
+// and one whose tags name no version has none.
+// Planted failure: a URL refused before it is listed, or answered with no
+// version and no error.
+func TestNewestOfAGitSourceAtAURLIsItsHighestVersionTag(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	_, _, err := Newest(t.Context(), w.Ports().Medium, "https://example.com/book.git")
-	if err == nil || !strings.Contains(err.Error(), "name the version") {
-		t.Fatalf("Newest of a git source at a URL = %v; want the refusal naming the version", err)
+	const url = "https://example.com/book.git"
+	for _, tag := range []string{"v1.2.0", "v1.10.0"} {
+		w.SeedRelease(url, tag, map[string]string{"rules.yaml": "r: 1\n"})
+	}
+	w.CommitTip(url, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	if got, _, err := Newest(t.Context(), w.Ports().Medium, url); err != nil || got != "1.10.0" {
+		t.Fatalf("Newest of a git source at a URL = %q, %v; want 1.10.0", got, err)
+	}
+	// the control: a URL whose one tag names no version has none
+	const none = "https://example.com/none.git"
+	w.SeedRelease(none, "light", map[string]string{"rules.yaml": "r: 1\n"})
+	w.CommitTip(none, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	if got, notes, err := Newest(t.Context(), w.Ports().Medium, none); err != nil || got != "" || len(notes) != 1 {
+		t.Fatalf("Newest of a URL with no version tag = %q, %q, %v; want none, with a note for light", got, notes, err)
 	}
 }

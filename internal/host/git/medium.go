@@ -1,6 +1,7 @@
 package git
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -31,12 +34,10 @@ var _ port.Medium = (*Git)(nil)
 
 // Versions answers the versions of a source, sorted by number, with one note
 // for each entry it leaves out. A versions folder's are its subfolders named
-// major.minor.patch. A git source at a path has its tags listed in its git
-// dir, held as a fetch holds it, and each tag named v and major.minor.patch
-// is a version. A git source at a URL, or a bare repository, is refused,
-// naming the call it waits for and the form to give instead, a version
-// stated as `gragas init --version 1.2.3` and `gragas upgrade --version
-// 1.2.3` take it.
+// major.minor.patch. A git source's are its tags named v and
+// major.minor.patch: a URL's as its host advertises them, over the transport
+// its fetch runs with, and a path's from its git dir, held as a fetch holds
+// it, a work tree's or a bare repository's.
 func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, error) {
 	src, err := parseSource(from)
 	if err != nil {
@@ -47,7 +48,7 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 		return nil, nil, err
 	}
 	if !folder {
-		return g.tagVersions(ctx, from)
+		return g.tagVersions(ctx, from, src)
 	}
 	entries, err := os.ReadDir(src.text)
 	if err != nil {
@@ -68,36 +69,23 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 	return versions, notes, nil
 }
 
-// tagVersions is Versions of a git source. A path's git dir is held as a
-// fetch holds it, so git runs in no folder another account owns, and never
-// looks past it for another, before go-gitrun's Tags lists it. A URL waits
-// for a listing over the transport pairs a fetch runs with, and a bare
-// repository for a Tags that reads one by its git dir: go-gitrun v0.4.0 has
-// neither, so each is refused, naming the call and the version form.
-func (g *Git) tagVersions(ctx context.Context, from string) ([]string, []string, error) {
-	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
-		return nil, nil, versionsWait(from, "a listing of a URL's tags over the transport pairs of its fetch")
-	}
-	gitDir, err := g.holdSource(ctx, from)
+// tagVersions is Versions of a git source. A URL's tags are listed by
+// go-gitrun's RemoteRefsOf over the transport its fetch runs with (listing),
+// which reads no configuration of the account's, and no repository is made.
+// A path's git dir is held as a fetch holds it, so git runs in no folder
+// another account owns and never looks past it for another, before its tags
+// are listed: a work tree's by go-gitrun's Tags, and a bare repository's by
+// its TagsOf, which reads it by its git dir alone.
+func (g *Git) tagVersions(ctx context.Context, from string, src value) ([]string, []string, error) {
+	names, err := g.tagNames(ctx, from, src)
 	if err != nil {
 		return nil, nil, err
-	}
-	if filepath.Base(gitDir) != ".git" {
-		return nil, nil, versionsWait(from, "a listing of a bare repository's tags by its git dir")
-	}
-	r, err := g.runner(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	tags, err := r.Tags(ctx, gitDir)
-	if err != nil {
-		return nil, nil, g.answer("git for-each-ref of the source failed", err)
 	}
 	var versions, notes []string
-	for _, t := range tags {
-		v, err := versionOf(value{text: t.Name})
+	for _, name := range names {
+		v, err := versionOf(value{text: name})
 		if err != nil {
-			notes = append(notes, fmt.Sprintf("the tag %s is no version tag (v and major.minor.patch) and is left out", clip([]byte(t.Name))))
+			notes = append(notes, fmt.Sprintf("the tag %s is no version tag (v and major.minor.patch) and is left out", clip([]byte(name))))
 			continue
 		}
 		versions = append(versions, v)
@@ -106,16 +94,65 @@ func (g *Git) tagVersions(ctx context.Context, from string) ([]string, []string,
 	return versions, notes, nil
 }
 
-// versionsWait is the *Refused of a git source whose versions wait for
-// platform's call: the version is named instead.
-func versionsWait(from, call string) error {
-	r, err := model.NewRefusal(model.Refused,
-		fmt.Sprintf("the versions of the git source %s are not listed: they wait for platform: %s", clip([]byte(from)), call), nil,
-		"name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3")
-	if err != nil {
-		return fmt.Errorf("make the versions refusal: %w", err)
+// tagNames is the name of every tag of a git source, without refs/tags/.
+func (g *Git) tagNames(ctx context.Context, from string, src value) ([]string, error) {
+	if src.kind != kindPath {
+		return g.remoteTagNames(ctx, src)
 	}
-	return &Refused{r}
+	gitDir, err := g.holdSource(ctx, from)
+	if err != nil {
+		return nil, err
+	}
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var tags []gitrun.Tag
+	if filepath.Base(gitDir) == ".git" {
+		tags, err = r.Tags(ctx, gitDir)
+	} else {
+		tags, err = r.TagsOf(ctx, gitDir)
+	}
+	if err != nil {
+		return nil, g.answer("git for-each-ref of the source failed", err)
+	}
+	names := make([]string, len(tags))
+	for i, t := range tags {
+		names[i] = t.Name
+	}
+	return names, nil
+}
+
+// remoteTagNames lists the tags the host at the URL src advertises, each
+// annotated tag's peeled line left out, so each tag is named once. A host
+// key ssh does not know is refused with the known_hosts line that fixes it,
+// as a fetch's is.
+func (g *Git) remoteTagNames(ctx context.Context, src value) ([]string, error) {
+	t, err := g.listing(ctx, src)
+	if err != nil {
+		return nil, err
+	}
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := r.RemoteRefsOf(ctx, src.text, t, gitrun.AllTags())
+	if err != nil {
+		if strings.HasPrefix(src.text, "ssh://") && hostKeyUnknown(err) {
+			host, port := hostOf(src.text)
+			return nil, knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
+		}
+		return nil, g.answer("git ls-remote of the source's tags failed", err)
+	}
+	var names []string
+	for _, ref := range refs {
+		name, ok := strings.CutPrefix(ref.Name, "refs/tags/")
+		if !ok || strings.HasSuffix(name, "^{}") {
+			continue
+		}
+		names = append(names, name)
+	}
+	return names, nil
 }
 
 // isFolder says whether from is a versions folder: a path, never a URL.

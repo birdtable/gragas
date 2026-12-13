@@ -25,6 +25,5 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - marker-splice: use `Splice` of `internal/rendered`.
 - stale-compare: use `Compare` of `internal/rendered`.
 - journal-copy: use `Journal.Keep` of `internal/host/fs`; later, until a go-files tag keeps and restores a file over two roots.
-- git-source-tags: use `Git.Versions` of `internal/host/git`; later, until a go-gitrun tag lists a URL's tags over the caller's transport pairs, and a bare repository's tags by its git dir.
 - private-dir: use `Private` of `internal/host/trust` (trust.MkdirPrivate of go-files).
 - first-error-writer: use `Speaker` of `internal/dev/say`.

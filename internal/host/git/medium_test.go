@@ -202,34 +202,26 @@ func TestAGitSourcesVersionsAreListedOnlyFromItsHeldGitDir(t *testing.T) {
 	}
 }
 
-// TestAGitSourcesVersionsThatWaitForPlatformAreRefusedNamingTheCallAndTheForm:
-// a git source at a URL, and a bare repository at a path, are refused: each
-// names the call it waits for and how to name the version instead, and git
-// never runs.
-// Planted failure: a URL or a bare repository answered an empty list with no
-// error, git run on the bare repository, or a refusal that does not name the
-// call or the version form.
-func TestAGitSourcesVersionsThatWaitForPlatformAreRefusedNamingTheCallAndTheForm(t *testing.T) {
+// TestABareGitSourceListsItsOwnTagsByItsGitDir: a bare repository at a path
+// is listed by its git dir, as its work tree is, and a tag the bare
+// repository alone holds is in its list alone, so the list is its own.
+// Planted failure: a bare repository read by Tags (git's
+// safe.bareRepository=explicit refuses it), or refused before it is read.
+func TestABareGitSourceListsItsOwnTagsByItsGitDir(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
+	story(t, w.home, w.src, "tag", "v1.2.3")
 	bare := filepath.Join(w.base, "bare.git")
 	gitIn(t, w.home, w.base, "clone", "-q", "--bare", w.src, bare)
 	configtest.QuietRepo(t, bare)
-	cases := map[string]string{
-		"https://example.test/demo.git": "a listing of a URL's tags over the transport pairs of its fetch",
-		"ssh://git@example.test/demo":   "a listing of a URL's tags over the transport pairs of its fetch",
-		bare:                            "a listing of a bare repository's tags by its git dir",
+	gitIn(t, w.home, bare, "tag", "v1.9.0", "v1.2.3")
+	g := w.adapter(t)
+	got, notes, err := g.Versions(t.Context(), bare)
+	if want := []string{"1.2.3", "1.9.0"}; err != nil || !slices.Equal(got, want) || len(notes) != 2 {
+		t.Errorf("Versions(%s) = %v, %q, %v; want %v, with a note for v1 and light", bare, got, notes, err, want)
 	}
-	for from, call := range cases {
-		g := w.adapter(t)
-		got, _, err := g.Versions(t.Context(), from)
-		rf, ok := errors.AsType[*git.Refused](err)
-		if !ok || got != nil || !strings.Contains(rf.Observed(), "wait for platform: "+call) ||
-			!strings.Contains(rf.Hint(), "gragas init --version 1.2.3") || !strings.Contains(rf.Hint(), "gragas upgrade --version 1.2.3") {
-			t.Errorf("Versions(%s) = %v, %v; want refused, waiting for %q, naming init and upgrade --version", from, got, err, call)
-		}
-		if len(g.Ran()) != 0 {
-			t.Errorf("Versions(%s) ran %q", from, ran(g))
-		}
+	// the control: the work tree it was cloned from holds no v1.9.0
+	if got, _, err := g.Versions(t.Context(), w.src); err != nil || !slices.Equal(got, []string{"1.2.3"}) {
+		t.Errorf("Versions(%s) = %v, %v; want [1.2.3]", w.src, got, err)
 	}
 }
 
