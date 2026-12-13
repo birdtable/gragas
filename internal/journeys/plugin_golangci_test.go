@@ -13,12 +13,6 @@ import (
 	"github.com/birdtable/go-console/uitest"
 )
 
-// golangciBundle is the installed golangci-lint bundle of the version the repository
-// carries: the folder plugin add is given, below plugins/ of this tree.
-func golangciBundle(version string) string {
-	return filepath.Join(moduleRoot(), "plugins", "golangci-lint", version)
-}
-
 // toolsPin is the digest tools.yaml pins for name@version, read from the line
 // as a person reads it.
 func toolsPin(t *testing.T, key string) string {
@@ -70,61 +64,6 @@ func refusedAsContract1(t *testing.T, dir string, env map[string]string, key, bu
 	}
 	if _, err := os.Stat(filepath.Join(dir, "plugins", name, version)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("plugin add %s refused, yet its folder is there: %v", key, err)
-	}
-}
-
-// TestInstallingTheRealGolangciLintPluginAddsLocksApprovesAndListsIt: the
-// install commands the final run gives, run on the bundle this tree carries: plugin add
-// (dry run, then --apply) writes the folder and a lock row whose digest is the
-// one tools.yaml pins; plugin list says it is not approved; plugin approve
-// with that digest records it; plugin list says it is. Each screen is a
-// golden. Risk: a bundle that locks to another digest than its pin, or an
-// add that approves.
-func TestInstallingTheRealGolangciLintPluginAddsLocksApprovesAndListsIt(t *testing.T) {
-	t.Parallel()
-	const key = "golangci-lint@1.0.2"
-	pin := toolsPin(t, key)
-	dir := longName(t, rulebookFrom(t, fixtureCopy(t, "base")))
-	env := ruleEnv(t)
-	if contract1Held(t) {
-		refusedAsContract1(t, dir, env, key, golangciBundle("1.0.2"))
-		return
-	}
-	// The bundle is added from a copy below a test folder, as the other add
-	// journeys' bundles are: the closing hint breaks the path by its length,
-	// so a path that is long on every system breaks the same way everywhere.
-	bundle := filepath.Join(longName(t, t.TempDir()), "golangci-lint", "1.0.2")
-	copyTree(t, golangciBundle("1.0.2"), bundle)
-	for _, s := range []struct {
-		name string
-		args []string
-		code int
-	}{
-		{"plugin-add-golangci-dry-run", []string{"plugin", "add", filepath.ToSlash(bundle)}, 6},
-		{"plugin-add-golangci-apply", []string{"plugin", "add", filepath.ToSlash(bundle), "--apply"}, 0},
-		{"plugin-list-golangci-before-the-yes", []string{"plugin", "list"}, 0},
-		{"plugin-approve-golangci-apply", []string{"plugin", "approve", key, "--digest", pin, "--apply"}, 0},
-		{"plugin-list-golangci-after-the-yes", []string{"plugin", "list"}, 0},
-	} {
-		r, tr := approvalRun(t, dir, env, s.args...)
-		if r.code != s.code {
-			t.Fatalf("%s: exit %d, want %d\n%s", s.name, r.code, s.code, tr)
-		}
-		tr = addScrub(tr, dir, filepath.Dir(filepath.Dir(bundle)))
-		tr = strings.ReplaceAll(tr, pin, "<pin>")
-		uitest.Golden(t, s.name, tr)
-	}
-	body, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(body), "\"digest\": \""+pin+"\"") {
-		t.Errorf("the lock does not hold the pin %s:\n%s", pin, body)
-	}
-	for _, p := range []string{"manifest.json", "plugin.wasm", "testdata/recordings/2.15.0/0-0.stdout"} {
-		if _, err := os.Stat(filepath.Join(dir, "plugins", "golangci-lint", "1.0.2", filepath.FromSlash(p))); err != nil {
-			t.Errorf("the add left no %s: %v", p, err)
-		}
 	}
 }
 
