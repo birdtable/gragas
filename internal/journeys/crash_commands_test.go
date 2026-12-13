@@ -585,9 +585,9 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		read := r.runTo(t, nil, reader)
 		said := read.stdout + read.stderr
 		// a root put back before init or migrate holds no rulebook to read:
-		// the reader says so, and names no open run
-		noBook := read.code == 4 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
-		if read.code != 0 && read.code != 5 && !noBook {
+		// the reader refuses (exit 5) saying so, and names no open run
+		noBook := read.code == 5 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
+		if read.code != 0 && !noBook {
 			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s exited %d, want it read\n%s", stage, reader, read.code, said))
 		}
 	}
