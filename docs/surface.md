@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a1684cb69da633c0e99bd6898884e8b505114007b3d7ca86655de3f2bff52a18`
+Listing digest: `sha256:cb24c1e68560f05796ee259b1ea1ead3499f1428450d056264e6eb92208bc5dd`
 
-Listing sum: `66fe38549492e03b2337bcb338bfb959f02694827de85e4d7b09e3d24b6469ff`
+Listing sum: `aeef6b4ae109553f7e9f9699a0efae8eeffa7cdf22cc641c830aea707a55bd6e`
 
 ## internal/port
 
-175 exported names.
+176 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -66,6 +66,7 @@ Listing sum: `66fe38549492e03b2337bcb338bfb959f02694827de85e4d7b09e3d24b6469ff`
 - `ErrOwnedTooLong` (var) **experimental** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **experimental** - ErrOwnedWritable is a file its group or another account can write.
 - `ErrRefused` (var) **experimental** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
+- `ErrRulebookRefused` (var) **experimental** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **experimental** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
 - `ErrStepNotReady` (var) **experimental** - ErrStepNotReady is what a step's error matches when the tool it runs or the sandbox level it needs is missing on this machine: not ready, and no failure of the plugin's (host's step runner answers it).
 - `ErrTrap` (var) **experimental** - ErrTrap is what a call's error matches when the module crashed or left with a non-zero code.
@@ -1933,3 +1934,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b` the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental.
 - step `0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c` Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental.
 - step `bae50cc26db92f472d387325851bcf0bf0fd7c0ba7ab9511efad5166653df115` Store.Load takes the named SELECTs kept over the tables as port.Definition (a name and a query) beside the checks and before the files; port gains Definition. Experimental.
+- step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.

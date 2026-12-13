@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -82,9 +83,33 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 	if got, err := coreapi.ValidateTables(gone, w.Ports(), root); err == nil || got != nil {
 		t.Errorf("a context that is over: findings %v, err %v; want an error", got, err)
 	}
+	// a context that ends while the store loads is the same error, and not a
+	// finding about the rulebook
+	if got, err := coreapi.ValidateTables(&endsAfterOneLook{Context: context.Background()}, w.Ports(), root); !errors.Is(err, context.Canceled) || got != nil {
+		t.Errorf("a context that ends during Load: findings %v, err %v; want an error matching context.Canceled", got, err)
+	}
+	// the engine's own failure during the load is an error too, not a finding
+	w.SeedStore(porttesting.StoreSeed{Fails: errors.New("the store could not start")})
+	if got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root); err == nil || got != nil || errors.Is(err, port.ErrRulebookRefused) {
+		t.Errorf("an engine failure: findings %v, err %v; want an error that is not a refusal", got, err)
+	}
 	p := w.Ports()
 	p.Store = nil
 	if got, err := coreapi.ValidateTables(context.Background(), p, root); !errors.Is(err, port.ErrUnavailable) || got != nil {
 		t.Errorf("without a Store: findings %v, err %v; want an error matching ErrUnavailable", got, err)
 	}
+}
+
+// endsAfterOneLook is a context that is live the first time it is asked and
+// over every time after.
+type endsAfterOneLook struct {
+	context.Context
+	asked atomic.Bool
+}
+
+func (c *endsAfterOneLook) Err() error {
+	if c.asked.Swap(true) {
+		return context.Canceled
+	}
+	return nil
 }
