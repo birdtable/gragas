@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
 	"io/fs"
@@ -148,7 +149,7 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 			continue
 		}
 		target := filepath.Join(binDir, name)
-		if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := clearTarget(target, os.Remove); err != nil {
 			problems = append(problems, "tools-go: "+name+" fails its pins and cannot be removed before its build: "+err.Error())
 			continue
 		}
@@ -160,6 +161,23 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 		out.Text("tools-go: built " + name + "\n")
 	}
 	return problems
+}
+
+// clearTarget leaves no file at target, for a build that reads the build ID inside an existing one: it is removed with remove,
+// and when that fails (Windows refuses to delete an exe that is running, which is the release task that ran this very
+// command) it is renamed to target+".old", which Windows allows for a running exe, after a ".old" of an earlier run is removed
+// where it can be. A target that is not there is cleared. An error is the rename's, said with the removal's.
+func clearTarget(target string, remove func(string) error) error {
+	err := remove(target)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	aside := target + ".old"
+	_ = remove(aside)
+	if rerr := os.Rename(target, aside); rerr != nil {
+		return fmt.Errorf("%w, and it cannot be renamed aside: %v", err, rerr)
+	}
+	return nil
 }
 
 // goToolLdflags is the ldflags of the go tool id's row in tools.yaml, its one
