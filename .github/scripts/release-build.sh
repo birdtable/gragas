@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# The tag's build, in three parts, each one of release.yml's commands to birdtable/ci's go-release:
+# The tag's build, in four parts, each one of release.yml's commands to birdtable/ci's go-release:
+#   engine    one target's binary, built with cgo on a runner of that system (go-release's engine job,
+#             once for the build and once for the rebuild, on TARGET, <os>_<arch>): DuckDB needs cgo and
+#             cgo has no cross build, so build and rebuild only join the four binaries into the archives
+#             (engine-copy.sh). The flags that make two builds of one commit the same bytes are set here.
 #   prebuild  goreleaser, held to its pin; the modules of every system, the one step with the network
 #             open, each zip held to go.sum and the unpacked folders to it after (the Taskfile's
 #             release-fetch); and the sources held to be plain files, since goreleaser follows a
@@ -34,6 +38,30 @@ else
 fi
 
 case "${1:-}" in
+  engine)
+    : "${TARGET:?TARGET names no target}" "${VERSION:?VERSION is not set}"
+    here="$(go env GOOS)_$(go env GOARCH)"
+    [ "$TARGET" = "$here" ] || { echo "release-build.sh: the engine of $TARGET runs on a runner of $TARGET, not $here"; exit 1; }
+    root=$(pwd)
+    case "$here" in
+      windows_*) root=$(pwd -W 2>/dev/null || pwd) ;;
+    esac
+    SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+    ZERO_AR_DATE=1
+    CGO_ENABLED=1
+    CGO_CFLAGS="-O2 -ffile-prefix-map=$root=."
+    CGO_CXXFLAGS="-O2 -ffile-prefix-map=$root=."
+    export SOURCE_DATE_EPOCH ZERO_AR_DATE CGO_ENABLED CGO_CFLAGS CGO_CXXFLAGS
+    case "$here" in
+      linux_*) ext="-Wl,--build-id=none"; ldd --version | head -1 ;;
+      darwin_*) ext="-Wl,-no_uuid" ;;
+      windows_*) ext="-Wl,--no-insert-timestamp" ;;
+    esac
+    out=".tools/engine/$here/gragas$(go env GOEXE)"
+    go build -trimpath -buildvcs=false \
+      -ldflags "-buildid= -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
+      -o "$out" ./cmd/gragas
+    ;;
   prebuild)
     go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" goreleaser
     for s in ${SYSTEMS//,/ }; do
@@ -62,10 +90,10 @@ case "${1:-}" in
     done
     go tool -modfile=tools/go.mod hatch release check --dist dist --wrapped "${names[@]}"
     sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag "$TAG" -systems "$SYSTEMS" -record "$RUNNER_TEMP/unpack.json"
+    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag "$TAG" -systems "$SYSTEMS" -engine .tools/engine -record "$RUNNER_TEMP/unpack.json"
     ;;
   *)
-    echo "release-build.sh: prebuild, build or check, not '${1:-}'"
+    echo "release-build.sh: engine, prebuild, build or check, not '${1:-}'"
     exit 2
     ;;
 esac
