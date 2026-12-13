@@ -36,6 +36,8 @@ $ gragas
     gragas conflicts --json                    as one JSON document
     gragas prove                               show the cases that would run and the file
     gragas prove --show                        print the last proof grid, running nothing
+    gragas release --releases <path>           show the plan
+    gragas release --releases <path> --apply   write the folder
     gragas withdraw <v> --reason <why>         show the plan
     gragas withdraw <v> --apply --confirm <v>  withdraw it, for good
 
@@ -117,6 +119,7 @@ $ gragas
     preset [--flags]                      Write every tool's preset from the rulebook's bindings
     prove [<id> ...] [--flags]            Run every rule's pairs through its tool and write the proof grid
     rebind <id> [--flags]                 Move a rule's binding to another tool setting
+    release [--flags]                     Write the rulebook's release folder and print its fingerprint
     resolve                               List the rulebook a chain resolves to, and where each entry came from
     rule [command]                        Add or change a rule, with its history
     source [command]                      Record, change or remove a source, with its history

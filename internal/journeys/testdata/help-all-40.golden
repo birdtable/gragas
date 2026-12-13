@@ -102,6 +102,10 @@ $ gragas --help --all
     gragas prove --show
   print the last proof grid, running
   nothing
+    gragas release --releases <path>
+  show the plan
+    gragas release --releases <path>
+  --apply   write the folder
     gragas withdraw <v> --reason <why>
   show the plan
     gragas withdraw <v> --apply
@@ -284,6 +288,11 @@ $ gragas --help --all
                          binding to
                          another tool
                          setting
+    release [--flags]    Write the
+                         rulebook's
+                         release folder
+                         and print its
+                         fingerprint
     resolve              List the
                          rulebook a
                          chain resolves
