@@ -1,6 +1,8 @@
 package format
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 )
@@ -107,6 +109,36 @@ func TestANameHeldOnlyRunTogetherIsFoundWrittenInCamelCase(t *testing.T) {
 	for text, want := range map[string]string{"made by ExampleCorp": MaskedName, "made by example corp": ""} {
 		if got := n.Find(text); got != want {
 			t.Errorf("Find(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
+
+// TestANameIsFoundAtTheWordCapAndNotOneOver holds the most words a hashed name
+// holds: a name of MaxNameWords stand-in words is found by its hash, and one
+// of a word more is not, though its text is written out in full. The hash
+// lines are made here with SHA-256, not by this package.
+// boundary: MaxNameWords
+// Risk: a cap that drifts, so a long name on the list is never found, or every
+// text is hashed in runs of any length.
+func TestANameIsFoundAtTheWordCapAndNotOneOver(t *testing.T) {
+	t.Parallel()
+	stand := []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"}[:MaxNameWords+1]
+	for _, c := range []struct {
+		name  string
+		words []string
+		want  string
+	}{
+		{"at the cap", stand[:MaxNameWords], MaskedName},
+		{"one over", stand, ""},
+	} {
+		sum := sha256.Sum256([]byte(strings.Join(c.words, " ")))
+		n, err := ParseNames([]byte(hex.EncodeToString(sum[:]) + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := "made by " + strings.ToUpper(strings.Join(c.words, " ")[:1]) + strings.Join(c.words, " ")[1:]
+		if got := n.Find(text); got != c.want {
+			t.Errorf("%s: Find(%q) = %q, want %q", c.name, text, got, c.want)
 		}
 	}
 }
