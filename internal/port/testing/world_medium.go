@@ -73,6 +73,9 @@ func (x mediumPort) Release(ctx context.Context, from, version string) (model.Pl
 	if version == "" {
 		return model.Placed{}, errors.New("a release is named by a source and a version")
 	}
+	if err := x.seeded("Medium.Release", from); err != nil {
+		return model.Placed{}, err
+	}
 	r := remotePort{x.w}
 	root, err := r.Fetch(ctx, from, "v"+version)
 	if err != nil {
@@ -91,6 +94,9 @@ func (x mediumPort) Held(ctx context.Context, from, version string) (model.Place
 	if version == "" {
 		return model.Placed{}, errors.New("a fetched release is named by a source and a version")
 	}
+	if err := x.seeded("Medium.Held", from); err != nil {
+		return model.Placed{}, err
+	}
 	r := remotePort{x.w}
 	root, err := r.Fetched(ctx, from, "v"+version)
 	if err != nil {
@@ -105,5 +111,28 @@ func (x mediumPort) Held(ctx context.Context, from, version string) (model.Place
 
 // Withdrawn answers the file withdrawn.yaml as CommitTip put it for the source.
 func (x mediumPort) Withdrawn(ctx context.Context, from string) (model.TipFile, error) {
+	x.w.mu.Lock()
+	_, ok := x.w.tips[from]
+	unready := x.w.unreadyRemote("Medium.Withdrawn")
+	x.w.mu.Unlock()
+	if unready != nil {
+		return model.TipFile{}, unready
+	}
+	if !ok && from != "" {
+		return model.TipFile{}, x.w.unseeded("Medium.Withdrawn", "the source %q has no default branch; call CommitTip", from)
+	}
 	return remotePort{x.w}.TipFile(ctx, from, WithdrawnFile)
+}
+
+// seeded fails the test, naming call, when from has no seeded release.
+func (x mediumPort) seeded(call, from string) error {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote(call); err != nil {
+		return err
+	}
+	if _, ok := x.w.releases[from]; !ok && from != "" {
+		return x.w.unseeded(call, "the source %q has no seeded release; call SeedRelease", from)
+	}
+	return nil
 }

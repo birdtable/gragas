@@ -676,13 +676,13 @@ type Medium interface {
 	// form to give instead, a version stated: its tags are not listed.
 	Versions(ctx context.Context, from string) (versions []string, notes []string, err error)
 	// Release brings the version of the source at from into the releases
-	// cache and answers what it placed: its folder and what the source says
-	// of it. An empty from or a version that is no major.minor.patch is an
+	// cache and answers what it placed: its absolute folder and what the
+	// source says of it. An empty from or a version that is no major.minor.patch is an
 	// error; a version the source does not hold, or a source that cannot be
 	// reached, is an error and nothing already in the cache changes.
 	Release(ctx context.Context, from, version string) (model.Placed, error)
-	// Held answers what Release answered for the version of from, reading the
-	// releases cache alone: it never reaches from and never writes. A version
+	// Held answers what Release answered, an absolute folder and what the
+	// source says, for the version of from, reading the releases cache alone: it never reaches from and never writes. A version
 	// the cache holds no copy of is an error matching ErrNotFetched.
 	Held(ctx context.Context, from, version string) (model.Placed, error)
 	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of

@@ -40,11 +40,16 @@ func TestAFileWithASecondNameOrBehindALinkIsRefused(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := verify(t.Context(), p.Remote, p.Tree, cache, root, want); err != nil {
+			info, err := p.Remote.TagInfo(t.Context(), source, tag)
+			if err != nil {
+				t.Fatal(err)
+			}
+			held := model.Placed{Root: root, Info: info}
+			if _, err := verify(t.Context(), p.Remote, p.Tree, cache, held, want); err != nil {
 				t.Fatalf("verify of the copy as seeded = %v; want it to hold", err)
 			}
 			plant(w, root)
-			got, err := verify(t.Context(), p.Remote, p.Tree, cache, root, want)
+			got, err := verify(t.Context(), p.Remote, p.Tree, cache, held, want)
 			r, ok := errors.AsType[*Refused](err)
 			if !ok || r.Cause != FileNotPlain {
 				t.Fatalf("verify = %+v, %v; want it refused as %s", got, err, FileNotPlain)

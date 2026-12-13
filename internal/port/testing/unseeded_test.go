@@ -144,6 +144,22 @@ func unseededTable() []unseededCase {
 		{method: "Remote.Tag", call: func(ctx context.Context, p port.Ports) error {
 			return p.Remote.Tag(ctx, root, "v1", "abc", "m")
 		}},
+		{method: "Medium.Versions", call: func(ctx context.Context, p port.Ports) error {
+			_, _, err := p.Medium.Versions(ctx, "example.com/r")
+			return err
+		}},
+		{method: "Medium.Release", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Medium.Release(ctx, "example.com/r", "1.0.0")
+			return err
+		}},
+		{method: "Medium.Held", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Medium.Held(ctx, "example.com/r", "1.0.0")
+			return err
+		}},
+		{method: "Medium.Withdrawn", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Medium.Withdrawn(ctx, "example.com/r")
+			return err
+		}},
 		{method: "Sandbox.Prepare", answers: errAnswered, call: func(ctx context.Context, p port.Ports) error {
 			// A sandbox reports any level asked, with nothing seeded.
 			if _, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: model.Sandboxed}); err != nil {

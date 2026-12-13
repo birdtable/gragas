@@ -35,8 +35,11 @@ func TestTheSameRulebookAsAGitRemoteAndAsAFolderIsOneRelease(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "1.2.3"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn}) // write clears the folder first
+	if err := os.MkdirAll(filepath.Join(dir, "1.2.3"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	write(t, filepath.Join(dir, "1.2.3"), contracttest.TheRelease())
-	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
 
 	fromGit, err := g.Release(ctx, w.src, "1.2.3")
 	if err != nil {
@@ -92,12 +95,15 @@ func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T)
 	w := newRemote(t, map[string]string{"a": "a"})
 	g := w.adapter(t)
 	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn, "README": "x"}) // write clears the folder first
 	for _, v := range []string{"1.10.0", "1.9.0", "1.2.3", "drafts", "v1.0.0", "1.2"} {
 		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn, "README": "x"})
 	got, notes, err := g.Versions(t.Context(), dir)
 	if err != nil {
 		t.Fatalf("Versions: %v", err)

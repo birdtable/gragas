@@ -799,8 +799,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 18 {
-		t.Errorf("Ports has %d fields, want 18", n)
+	if n := porttest.CountPorts(p); n != 19 {
+		t.Errorf("Ports has %d fields, want 19", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()
