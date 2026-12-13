@@ -77,6 +77,19 @@ func TestReaderRefusesARequireGoRefuses(t *testing.T) {
 	}
 }
 
+// TestReaderReadsADotlessModuleAReplaceCovers: a local module that a replace
+// covers (require mylib v0.0.0, replace mylib => ./mylib) is a module the go
+// tool builds, though its path has no dot, so go's check of a path is not
+// held to it: it is a row, Replaced.
+func TestReaderReadsADotlessModuleAReplaceCovers(t *testing.T) {
+	t.Parallel()
+	rows, err := read(t, map[string]string{"go.mod": "module x\n\nrequire mylib v0.0.0\n\nreplace mylib => ./mylib\n"})
+	want := []model.Dependency{{Name: "mylib", Version: "v0.0.0", Ecosystem: model.EcosystemGo, Replaced: true}}
+	if err != nil || len(rows) != 1 || rows[0] != want[0] {
+		t.Errorf("rows = %v, err = %v; want %v", rows, err, want)
+	}
+}
+
 func TestReaderHoldsTheCapAtItsBoundary(t *testing.T) {
 	t.Parallel()
 	mod := "module x\n\nrequire a.b/c v1.0.0\n"
