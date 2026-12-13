@@ -3,7 +3,6 @@ package coreapi
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/digest"
@@ -104,7 +104,7 @@ func PlanRuleNew(ctx context.Context, p port.Ports, root model.Root, who string,
 		}
 	}
 	rule := model.StoredRule{RuleID: model.RuleID(prefix + strconv.Itoa(next)), Statement: req.Statement, Strength: req.Strength, Status: model.Proposed, Origin: model.Authored}
-	line, err := jsonLine(rule)
+	line, err := jsonl.Marshal(rule)
 	if err != nil {
 		return nil, fmt.Errorf("write the rule's line: %w", err)
 	}
@@ -232,53 +232,18 @@ func readRuleBook(p port.Ports, root model.Root) (*ruleStoreBook, error) {
 // rows are the rules of rules.jsonl, in the file's order.
 func (b *ruleStoreBook) rows() ([]model.StoredRule, error) {
 	var out []model.StoredRule
-	for i, line := range bytes.SplitAfter(b.rules, []byte("\n")) {
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
-		}
+	r := jsonl.NewReader(bytes.NewReader(b.rules))
+	for {
 		var row model.StoredRule
-		if err := readLine(line, &row); err != nil {
-			return nil, fmt.Errorf("%s line %d: %w", ruleStoreRules, i+1, err)
+		err := r.Next(&row)
+		if errors.Is(err, io.EOF) {
+			return out, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", ruleStoreRules, err)
 		}
 		out = append(out, row)
 	}
-	return out, nil
-}
-
-// readLine reads one line of a JSON-lines file into v, and refuses a member v
-// has no field for, and anything after the value.
-func readLine(line []byte, v any) error {
-	d := json.NewDecoder(bytes.NewReader(line))
-	d.DisallowUnknownFields()
-	if err := d.Decode(v); err != nil {
-		return fmt.Errorf("read the line: %w", err)
-	}
-	if _, err := d.Token(); !errors.Is(err, io.EOF) {
-		return errors.New("more than one value on the line")
-	}
-	return nil
-}
-
-// jsonLine is v as one line of a JSON-lines file: its members in the order of
-// their names at every depth, no space, no escaped <, > or &, and a newline.
-func jsonLine(v any) ([]byte, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, fmt.Errorf("write the line: %w", err)
-	}
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.UseNumber()
-	var tree any
-	if err := d.Decode(&tree); err != nil {
-		return nil, fmt.Errorf("order the line: %w", err)
-	}
-	var out bytes.Buffer
-	e := json.NewEncoder(&out)
-	e.SetEscapeHTML(false)
-	if err := e.Encode(tree); err != nil {
-		return nil, fmt.Errorf("write the line: %w", err)
-	}
-	return out.Bytes(), nil
 }
 
 // rewrite plans the change of one existing rule's row in place.
@@ -290,7 +255,7 @@ func (b *ruleStoreBook) rewrite(ctx context.Context, sg ruleSigned, target ruleT
 			continue
 		}
 		var row model.StoredRule
-		if err := readLine(line, &row); err != nil {
+		if err := jsonl.NewReader(bytes.NewReader(line)).Next(&row); err != nil {
 			return nil, fmt.Errorf("%s line %d: %w", ruleStoreRules, i+1, err)
 		}
 		if row.RuleID != id {
@@ -303,7 +268,7 @@ func (b *ruleStoreBook) rewrite(ctx context.Context, sg ruleSigned, target ruleT
 		if err := change(&row); err != nil {
 			return nil, err
 		}
-		fresh, err := jsonLine(row)
+		fresh, err := jsonl.Marshal(row)
 		if err != nil {
 			return nil, fmt.Errorf("write the rule's line: %w", err)
 		}
@@ -329,7 +294,7 @@ func (b *ruleStoreBook) plan(ctx context.Context, sg ruleSigned, ch ruleChange) 
 	entry.Who, entry.When = who, at.UTC().Format("2006-01-02T15:04:05Z")
 	h := sha256Of(command, w.Data)
 	entry.Plan, entry.Command = h, command
-	line, err := jsonLine(entry)
+	line, err := jsonl.Marshal(entry)
 	if err != nil {
 		return nil, fmt.Errorf("write the history entry: %w", err)
 	}
