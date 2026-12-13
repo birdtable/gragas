@@ -64,7 +64,7 @@ func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 // standinManifest is a manifest of standin 1.0.0 for module that the engine's
 // judgement passes.
 func standinManifest(module []byte) []byte {
-	return []byte(`contract: 1
+	return []byte(`contract: 2
 needs: []
 name: standin
 version: 1.0.0

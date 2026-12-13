@@ -41,9 +41,19 @@ func (f Finding) String() string {
 // Exemptions is what the check found: the findings, how many rows the file
 // holds, and the soonest expiry still ahead ("" when none is).
 type Exemptions struct {
-	Findings   []Finding
-	Rows       int
+	Findings []Finding
+	Rows     int
+	// Listed are the rows, in the file's order, so a member a row holds can
+	// find its own row by id and judge what it states.
+	Listed     []Listed
 	NextExpiry string
+}
+
+// Listed is one row as the file states it: its id, rule, path and exit, and
+// its expiry, which Expired says is before today or not a date.
+type Listed struct {
+	ID, Rule, Path, Exit, Expires string
+	Expired                       bool
 }
 
 // CheckExemptions holds the one exception format: each row names its rule and
@@ -96,7 +106,9 @@ func CheckExemptions(data []byte, active map[string]bool, today string, repo fs.
 			add(row.Line, "exemption %s is listed twice", id)
 		}
 		seen[id] = true
-		switch exp := dateOf(row, "expires"); {
+		exp := dateOf(row, "expires")
+		out.Listed = append(out.Listed, Listed{ID: id, Rule: rule, Path: row.Str("path"), Exit: row.Str("exit"), Expires: exp, Expired: !isDate(exp) || exp < today})
+		switch {
 		case !isDate(exp):
 			add(row.Line, "%s: its expiry %q is not a date (YYYY-MM-DD), so it would never expire", id, exp)
 		case exp < today:

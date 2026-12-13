@@ -165,3 +165,9 @@ func SoleLintOf(release string, paths ...string) (string, error) {
 	got, err := soleLint(release, out)
 	return got.Path, err
 }
+
+// SuppressionLines is the suppression section of waive's plan, for the test
+// of each tool's comment.
+func SuppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived) ([]string, error) {
+	return suppressionLines(ctx, plugins, root, g)
+}

@@ -209,6 +209,11 @@ const (
 	// GateUpgradeOwed is a lock that holds another release than the pin's: the
 	// pin moved and no upgrade's yes has moved the lock with it.
 	GateUpgradeOwed GateKind = "upgrade-owed"
+	// GateInstalledFileDiffers is a file init placed below .gragas/presets
+	// whose digest is no longer the one the lock holds for it, or that is
+	// gone: the project's copy differs from what was installed. The CI line
+	// init prints fails on it, as on GateUpgradeOwed.
+	GateInstalledFileDiffers GateKind = "installed-file-differs"
 	// GateUntestedVersion is a tool the run found at a version the pinned
 	// release's tested set does not hold.
 	GateUntestedVersion GateKind = "untested-version"
@@ -233,7 +238,7 @@ const (
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
-		GateArchived, GateUpgradeOwed, GateUntestedVersion,
+		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
 		GateBaselinePastZeroBy, GateBaselineGrown, GateEditedCopy, GateWiringMissing}
 }
 

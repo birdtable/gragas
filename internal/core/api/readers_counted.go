@@ -47,7 +47,7 @@ func countings(cs []Counting) []audit.Counting {
 }
 
 // The limits of a row's counted, the same as the manifest's counted
-// (contract/plugin/v1/manifest.schema.json), so a row and the
+// (contract/plugin/v2/manifest.schema.json), so a row and the
 // plugin that will give it hold one shape: a key is lower-case letters,
 // digits, - and _, starting with a letter or a digit; a word is lower-case
 // letters, digits and -, starting with a letter.

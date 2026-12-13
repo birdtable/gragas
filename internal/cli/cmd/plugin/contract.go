@@ -22,7 +22,8 @@ features it has, sorted, so an author, the SDK and the plugins
 repository's gate learn what this gragas speaks. It reads nothing
 else: no rulebook, no plugin and no approval, so it runs in any
 folder, and it writes nothing. --json gives the same as one JSON
-document; contract 1 has no features.
+document. A plugin of another contract is refused when it is
+opened, by a message that names both numbers.
 
   gragas plugin contract
   gragas plugin contract --json`,
