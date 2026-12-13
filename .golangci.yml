@@ -1068,11 +1068,11 @@ linters:
             - github.com/birdtable/gragas/internal/model/contract$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1795,11 +1795,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -1822,11 +1822,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -1849,11 +1849,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -1876,11 +1876,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -1903,11 +1903,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -1930,11 +1930,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -1957,11 +1957,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -1984,11 +1984,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -2010,11 +2010,11 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -2153,17 +2153,17 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
-        layer-readglob:
+        layer-pathglob:
           list-mode: lax
-          files: ["**/internal/readglob/**"]
+          files: ["**/internal/pathglob/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the contract's grammar says; internal/readglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire) and core/api's mirror of the files a read step matches"
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the grammar says; internal/pathglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire), core/api's mirror of the files a read step matches and core/project's tag matchers"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -2212,10 +2212,10 @@ linters:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/wire$
             - github.com/birdtable/gragas/internal/model/plugin$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -2234,9 +2234,9 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
@@ -4008,14 +4008,15 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
             - pkg: plugin
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-readglob:
+        pure-pathglob:
           list-mode: strict
-          files: ["**/internal/readglob/**", "!$test"]
+          files: ["**/internal/pathglob/**", "!$test"]
           allow:
             - errors$
             - fmt$
             - strings$
             - github.com/birdtable/gragas
+            - github.com/bmatcuk/doublestar/v4
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4372,6 +4373,13 @@ linters:
               desc: "arch.ports.6: github.com/spf13/pflag is imported by internal/cli/root only"
             - pkg: github.com/spf13/pflag/
               desc: "arch.ports.6: github.com/spf13/pflag is imported by internal/cli/root only"
+        own-bmatcuk-doublestar-v4:
+          files: ["$all", "!**/internal/pathglob/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/bmatcuk/doublestar/v4$
+              desc: "the one matcher of a path against a glob (open source, MIT, pinned in go.mod); internal/pathglob puts gragas's grammar check in front of it, so no second matcher exists"
+            - pkg: github.com/bmatcuk/doublestar/v4/
+              desc: "the one matcher of a path against a glob (open source, MIT, pinned in go.mod); internal/pathglob puts gragas's grammar check in front of it, so no second matcher exists"
         own-duckdb:
           files: ["$all", "!${base-path}/store/*.go", "!${base-path}/store/**/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4709,6 +4717,11 @@ linters:
           deny:
             - pkg: net/http
               desc: "arch.shared.8: fetch belongs to cmd/gragas-dev; use its FetchHTTPS"
+        shared-path-glob:
+          files: ["$all", "!**/internal/pathglob/*.go"]
+          deny:
+            - pkg: github.com/bmatcuk/doublestar/v4
+              desc: "arch.shared.8: path-glob belongs to internal/pathglob; use its Parse"
         # <<< generated by gragas gen: the shared primitives' imports
 
     dupl:

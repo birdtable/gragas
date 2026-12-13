@@ -183,9 +183,9 @@ layers:
       - internal/model/contract
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/pluginbundle
       - internal/port
-      - internal/readglob
       - internal/rendered
       - internal/slots
     std:
@@ -619,9 +619,9 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/pluginbundle
       - internal/port
-      - internal/readglob
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: an adapter imports the port, the leaves, the one bundle judge, the one trust walk and the table of endings (host/term hands it the kit), never another adapter or the core; internal/model/plugin is the plugin contract's types, which port.StepRunner carries and host/tool's step runner answers in, with the caps of a step it holds a read to; shared packages of the row: internal/host/toml and internal/host/treepin"
 
@@ -697,19 +697,19 @@ layers:
       - unicode
     why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
 
-  - layer: readglob
+  - layer: pathglob
     kind: pure
     packages:
-      - internal/readglob
-    holds: "plugin contract 2's read-glob grammar: the glob a plugin's read step names and the match of a path against it, moved from host/tool so that the host's read step, the plugin test (C23) and the engine's codec match by one matcher and none keeps a copy; contract/plugin/v2 holds the two schemas alone; pure, no I/O"
+      - internal/pathglob
+    holds: "the one home for path matching: gragas's glob grammar (a name that may hold * and ?, or ** alone, with [, ], {, } and the backslash refused) and the match of a path against it, on bmatcuk/doublestar, which this package alone imports; the host's read step, the plugin test (C23), the engine's codec, core/api's mirror and the project context's tag matchers match by it and none keeps a copy; pure, no I/O"
     template: "a leaf package"
-    product: "gragas's: the contract's read-glob grammar, which only gragas's schemas and plugins write; no platform home is named in this table"
+    product: "gragas's: the grammar of the globs only gragas's schemas, plugins and rulebooks write; the match is open source (doublestar), and no platform home is named in this table"
     may: []
     std:
       - errors
       - fmt
       - strings
-    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the contract's grammar says; internal/readglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire) and core/api's mirror of the files a read step matches"
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the grammar says; internal/pathglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire), core/api's mirror of the files a read step matches and core/project's tag matchers"
 
   - layer: contract-model
     kind: pure
@@ -757,8 +757,8 @@ layers:
     may:
       - internal/canon
       - internal/model/plugin
+      - internal/pathglob
       - internal/port
-      - internal/readglob
     std:
       - encoding/base64
       - errors
@@ -781,7 +781,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
-      - internal/readglob
+      - internal/pathglob
     std:
       - context
       - errors
@@ -1062,6 +1062,10 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
+  - path: github.com/bmatcuk/doublestar/v4
+    owner: internal/pathglob
+    pure: true
+    why: "the one matcher of a path against a glob (open source, MIT, pinned in go.mod); internal/pathglob puts gragas's grammar check in front of it, so no second matcher exists"
   # The store (G15) is a Go module of its own, store/, linked through cgo, which
   # the root module is not: no owner, so no file of the root imports the driver
   # or the store, and the root's CGO_ENABLED=0 builds and the release stay as
