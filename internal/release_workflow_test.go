@@ -306,7 +306,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	if p := testTagProblems(test); len(p) > 0 {
 		t.Errorf("test.yml:\n%s", strings.Join(p, "\n"))
 	}
-	const branches = "    branches: [main, 'red/**']\n"
+	const branches = "    branches: [main]\n"
 	if !strings.Contains(test, branches) {
 		t.Fatalf("the plant finds no %q in test.yml", branches)
 	}

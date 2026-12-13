@@ -212,8 +212,9 @@ func goldenUpdateBranchProblems(w goldenUpdateWorkflow) []string {
 	return out
 }
 
-// testWorkflowFile is the workflow that runs the tests: on a pull request, on main, and on a
-// push to a red/** branch, whose planted breaks prove a pull request's guards.
+// testWorkflowFile is the workflow that runs the tests: on a drain's pull request, the merge queue,
+// and a pull request labelled ci:full, a red/** branch's among them, whose planted breaks prove a
+// pull request's guards.
 const testWorkflowFile = ".github/workflows/test.yml"
 
 type redRunWorkflow struct {
@@ -236,12 +237,13 @@ type redRunWorkflow struct {
 	} `json:"jobs"`
 }
 
-// TestARedBranchRunsTheTestsAndKeepsNothing: a push to red/** runs test.yml, so a red branch's run is
-// the red line of the guards it breaks; the push branches are main and red/** alone. The run can keep
+// TestARedBranchRunsTheTestsAndKeepsNothing: a red/** branch's pull request labelled ci:full runs
+// test.yml's call, so its run is the red line of the guards it breaks; a push runs on main alone,
+// and runs no job there. The run can keep
 // nothing past itself: the workflow's token reads contents and no job's token writes, the file names
 // no secret, and no step saves a cache (no actions/cache, and setup-go's cache is off). With no write and no secret, a red run records nothing and pushes nothing,
 // and red/** is not main. Risk: a red
-// branch whose run never starts, so a guard is called proved on no run, or a run of planted breaks
+// branch whose labelled run never starts, so a guard is called proved on no run, or a run of planted breaks
 // that writes the repository, reads a secret or leaves a cache that a run on main restores.
 // Planted failures: each is judged unsound.
 func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
@@ -252,8 +254,9 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 	const never = "      macos: never\n"
 	const verdictStep = "    steps:\n      - uses: birdtable/ci/actions/verdict@"
 	for _, plant := range []struct{ name, old, new string }{
-		{"a push to red/** runs nothing", "branches: [main, 'red/**']", "branches: [main]"},
-		{"a push to any branch runs it", "branches: [main, 'red/**']", "branches: [main, '**']"},
+		{"a push to red/** runs it", "branches: [main]", "branches: [main, 'red/**']"},
+		{"a push to any branch runs it", "branches: [main]", "branches: [main, '**']"},
+		{"ci:full runs no call", "    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || ", "    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && ("},
 		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
 		{"a job's token writes", "    permissions:\n      contents: read\n", "    permissions:\n      contents: write\n"},
 		{"the shared call reads a secret", never, never + "      token: ${{ secrets.RELEASE_TOKEN }}\n"},
@@ -271,7 +274,8 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 	}
 }
 
-// redRunProblems is what is wrong with the text of test.yml for a run of a red/** branch.
+// redRunProblems is what is wrong with the text of test.yml for a run of a red/** branch's pull
+// request labelled ci:full.
 func redRunProblems(text string) []string {
 	doc, err := ordered.ParseTextKeys([]byte(text))
 	if err != nil {
@@ -282,8 +286,11 @@ func redRunProblems(text string) []string {
 		return []string{err.Error()}
 	}
 	var out []string
-	if b := slices.Sorted(slices.Values(w.On.Push.Branches)); !slices.Equal(b, []string{"main", "red/**"}) {
-		out = append(out, "a push runs it on "+fmt.Sprint(b)+", not on main and red/** alone")
+	if b := slices.Sorted(slices.Values(w.On.Push.Branches)); !slices.Equal(b, []string{"main"}) {
+		out = append(out, "a push runs it on "+fmt.Sprint(b)+", not on main alone")
+	}
+	if ci := w.Jobs["ci"].If; !strings.Contains(ci, "contains(github.event.pull_request.labels.*.name, 'ci:full')") {
+		out = append(out, "the ci job's if, "+fmt.Sprintf("%q", ci)+", does not run the call on a pull request labelled ci:full, so a red branch's run proves nothing")
 	}
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		out = append(out, "the workflow's permissions are "+fmt.Sprint(w.Permissions)+", not contents: read alone")
