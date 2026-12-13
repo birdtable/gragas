@@ -10,7 +10,7 @@
       "zero_by": "2026-10-01"
     }
   ],
-  "contract": "1.5",
+  "contract": "2.0",
   "drift": [
     {
       "entry": "errorlint",
@@ -33,6 +33,7 @@
       "kind": "edited copy"
     }
   ],
+  "format": 3,
   "last_change": null,
   "lock_digest": "sha256:a16fbd44a15a6ddda0439bf09bb988955be5d86b87c4dc070ae60386a363b8e4",
   "mismatches": [
@@ -61,7 +62,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "1.5",
+    "contract": "2.0",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -285,9 +286,8 @@
     "signature": "verified"
   },
   "versions": {
-    "contract": "1.5",
-    "engine": "0.1.0",
-    "format": 3
+    "contract": "2.0",
+    "engine": "0.1.0"
   },
   "waivers": [
     {

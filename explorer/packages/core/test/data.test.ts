@@ -183,35 +183,35 @@ describe("a missing bundle", () => {
 
 describe("the contract's majors", () => {
   it("a previous major is the same not-ready frame, naming both versions", async () => {
-    bundleAs({ contract: "0.9" });
+    bundleAs({ contract: "1.5" });
     const state = await bundleState();
     expect(state).toMatchObject({
       state: "error",
       retry: true,
       cause: {
         kind: "not-ready",
-        documentVersion: "0.9",
-        readerVersion: "1.5",
+        documentVersion: "1.5",
+        readerVersion: "2.0",
       },
     });
-    expect(notReadyFrame("bundle.json", "0.9", "1.5")).toContain("0.9");
+    expect(notReadyFrame("bundle.json", "1.5", "2.0")).toContain("1.5");
   });
 
   it("a newer major is the not-ready frame naming both versions", async () => {
-    bundleAs({ contract: "2.0" });
+    bundleAs({ contract: "3.0" });
     const state = await bundleState();
     expect(state).toMatchObject({
       state: "error",
       retry: true,
       cause: {
         kind: "not-ready",
-        documentVersion: "2.0",
-        readerVersion: "1.5",
+        documentVersion: "3.0",
+        readerVersion: "2.0",
       },
     });
-    const frame = notReadyFrame("bundle.json", "2.0", "1.5");
+    const frame = notReadyFrame("bundle.json", "3.0", "2.0");
+    expect(frame).toContain("3.0");
     expect(frame).toContain("2.0");
-    expect(frame).toContain("1.5");
   });
 });
 
@@ -274,7 +274,7 @@ describe("a failed load always offers Retry", () => {
       "a body that is not a bundle",
       () =>
         http.get(`${base}bundle.json`, () =>
-          HttpResponse.json({ contract: "1.0" }),
+          HttpResponse.json({ contract: "2.0" }),
         ),
       "error",
     ],

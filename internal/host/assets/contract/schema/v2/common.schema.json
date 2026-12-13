@@ -5,8 +5,8 @@
   "$defs": {
     "contract": {
       "type": "string",
-      "pattern": "^1\\.(0|[1-9][0-9]*)$",
-      "description": "the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds a newer major stops and names both versions"
+      "pattern": "^2\\.(0|[1-9][0-9]*)$",
+      "description": "the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions"
     },
     "version": {
       "type": "string",
@@ -17,26 +17,20 @@
       "additionalProperties": false,
       "required": [
         "contract",
-        "format",
         "engine"
       ],
       "properties": {
         "contract": {
           "$ref": "#/$defs/contract",
           "x-introduced": "1.0",
-          "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major"
-        },
-        "format": {
-          "type": "integer",
-          "minimum": 1,
-          "x-introduced": "1.0"
+          "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on another major"
         },
         "engine": {
           "$ref": "#/$defs/semver",
           "x-introduced": "1.0"
         }
       },
-      "description": "the three versions every report and bundle carries"
+      "description": "the versions every report and bundle carries; the format is the document's own top-level key"
     },
     "id": {
       "type": "string",
