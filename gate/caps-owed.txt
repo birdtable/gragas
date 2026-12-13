@@ -5,9 +5,6 @@
 # that has one, so a line leaves when its test lands. gate/baselines.yaml
 # counts the lines (owed-caps), so the list only falls: a cap added with no
 # test cannot be added here to stay green.
-internal/core/link.maxText  # has no test at its cap
-internal/core/link.maxRefusals  # has no test at its cap
-internal/core/format.MaxNameWords  # has no test at its cap
 internal/host/jsonschema.maxSchemaErrors  # has no test at its cap
 internal/host/jsonschema.maxMessage  # has no test at its cap
 internal/host/term.maxLine  # has no test at its cap

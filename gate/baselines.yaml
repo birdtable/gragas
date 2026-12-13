@@ -13,3 +13,7 @@ console_allow: []
 # internal/host/git on the capped-read row); the list only shrinks, and
 # a test holds the count to the registry.
 shared_allowances: 8
+
+# The exported types of internal/core/api (gate/api-types.txt): the count only
+# falls, and a test holds it to the list.
+api_types: 123
