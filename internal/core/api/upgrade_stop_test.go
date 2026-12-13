@@ -17,8 +17,8 @@ func upgradePin(version string) project.Loaded {
 	return project.Loaded{Pin: model.Pin{Rulebook: "acme", Version: version, Source: "https://example.test/acme"}, PinPath: ".gragas/pin.yaml"}
 }
 
-func upgradeLock(rulebook, version string) *model.ProjectLock {
-	return &model.ProjectLock{Release: model.LockRelease{Rulebook: rulebook, Version: version}}
+func upgradeLock(rulebook, version string) *model.LockRecord {
+	return &model.LockRecord{Release: rulebook, Version: version}
 }
 
 // TestAnUpgradeStopsWhereThereIsNothingToMoveForward: a lock at the pin's
@@ -33,7 +33,7 @@ func TestAnUpgradeStopsWhereThereIsNothingToMoveForward(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		pin      project.Loaded
-		lock     *model.ProjectLock
+		lock     *model.LockRecord
 		upToDate bool
 		word     model.Word
 		hint     string
@@ -42,13 +42,13 @@ func TestAnUpgradeStopsWhereThereIsNothingToMoveForward(t *testing.T) {
 		{name: "behind the pin", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.2.0")},
 		{name: "at the pin", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.3.0"), upToDate: true, says: "nothing to upgrade"},
 		{name: "a folder pin", pin: folder, lock: upgradeLock("acme", "1.2.0"), upToDate: true, says: "no release to upgrade"},
-		{name: "no lock", pin: upgradePin("1.3.0"), word: model.NotReady, hint: project.InitLine, says: "no .gragas/lock.yaml"},
+		{name: "no lock", pin: upgradePin("1.3.0"), word: model.NotReady, hint: project.InitLine, says: "no .gragas/lock.json"},
 		{name: "another rulebook", pin: upgradePin("1.3.0"), lock: upgradeLock("other", "1.2.0"), word: model.Refused, hint: statusLine, says: "a switch, not an upgrade"},
 		{name: "ahead of the pin", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.10.0"), word: model.Refused, hint: statusLine, says: "older than 1.10.0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := movable(tc.pin, tc.lock, ".gragas/lock.yaml")
+			err := movable(tc.pin, tc.lock, ".gragas/lock.json")
 			stop, isStop := errors.AsType[*upgradeStop](err)
 			switch {
 			case tc.upToDate:

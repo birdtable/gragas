@@ -22,7 +22,6 @@ const (
 	SwitchRules   = "Rule by rule"
 	SwitchWritten = "What is written where"
 	SwitchRekeyed = "Re-keyed or orphaned"
-	SwitchCopies  = "Copied presets"
 )
 
 // PresetDiff is what a switch with no rule map matches rules by, as the
@@ -48,7 +47,6 @@ type SwitchInput struct {
 	Guess     func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool)
 	Waivers   []model.Waiver
 	Baselines []model.Baseline
-	Copied    []model.Digested
 }
 
 // switchRow is what one rule of From becomes in To: the rule arrived at and
@@ -80,9 +78,6 @@ func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
 	}
 	if lines := switchRekeyed(in, rows); len(lines) > 0 {
 		out = append(out, model.Section{Title: SwitchRekeyed, Lines: lines})
-	}
-	if lines := switchCopies(in); len(lines) > 0 {
-		out = append(out, model.Section{Title: SwitchCopies, Lines: lines})
 	}
 	return delta, out
 }
@@ -255,14 +250,4 @@ func switchMoves(in SwitchInput, rows map[model.RuleID]switchRow, name, lost str
 		return "re-keyed to " + string(row.arrived) + ", a guess: no rule map says so", true
 	}
 	return "re-keyed to " + string(row.arrived), true
-}
-
-// switchCopies are the presets the lock holds as copied into the project:
-// each is written again from To's presets, so an edit to it is lost.
-func switchCopies(in SwitchInput) []string {
-	var out []string
-	for _, c := range in.Copied {
-		out = append(out, "copied preset "+c.Name+": written again from "+in.To.name()+"'s presets, so an edit to the copy is lost")
-	}
-	return out
 }

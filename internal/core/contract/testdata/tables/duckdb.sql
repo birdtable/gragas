@@ -25,7 +25,16 @@ CREATE TABLE IF NOT EXISTS lock (
   release VARCHAR NOT NULL CHECK (release <> ''),
   version VARCHAR NOT NULL CHECK (version <> ''),
   fingerprint VARCHAR NOT NULL CHECK (fingerprint <> ''),
+  commit VARCHAR CHECK (commit <> ''),
   PRIMARY KEY (only_row)
+);
+CREATE TABLE IF NOT EXISTS lock_accepted (
+  entry BIGINT NOT NULL CHECK (entry >= 1),
+  who VARCHAR NOT NULL CHECK (who <> ''),
+  day VARCHAR NOT NULL CHECK (day <> ''),
+  plan VARCHAR NOT NULL CHECK (plan <> ''),
+  command VARCHAR NOT NULL CHECK (command <> ''),
+  PRIMARY KEY (entry)
 );
 CREATE TABLE IF NOT EXISTS lock_files (
   path VARCHAR NOT NULL CHECK (path <> ''),

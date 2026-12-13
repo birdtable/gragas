@@ -1,0 +1,215 @@
+package project_test
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+func lockSum(s string) string { return digest.Prefixed([]byte(s)) }
+
+func aLock() model.LockRecord {
+	return model.LockRecord{
+		Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
+		Files:    []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
+		Tools:    []model.LockFile{{Path: ".gragas/tools/lint.json", Digest: lockSum("t")}},
+		Accepted: []model.LockAccepted{{Who: "ana", When: "2026-12-01", Plan: lockSum("plan"), Command: "init"}},
+		Plugins:  []model.LockPlugin{{Name: "docs", Version: "0.3.1", Digest: lockSum("p")}},
+	}
+}
+
+func lockRefused(t *testing.T, in []byte) *project.FileError {
+	t.Helper()
+	_, err := project.ReadLockRecord(project.LockPath, in)
+	var fe *project.FileError
+	if !errors.As(err, &fe) || fe.Path != project.LockPath {
+		t.Fatalf("read %q: %v, want a *FileError naming the lock", in, err)
+	}
+	return fe
+}
+
+// TestTheLockWritesAndReadsBackByteEqual: a record is written as one
+// canonical line, read to the same record, and written again to the same bytes.
+func TestTheLockWritesAndReadsBackByteEqual(t *testing.T) {
+	t.Parallel()
+	first, err := project.WriteLockRecord(aLock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := project.ReadLockRecord(project.LockPath, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, aLock()) {
+		t.Errorf("read %+v, want %+v", got, aLock())
+	}
+	second, err := project.WriteLockRecord(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first, second) {
+		t.Errorf("written again:\n%s\nwas first:\n%s", second, first)
+	}
+	if bytes.Count(first, []byte("\n")) != 1 || !bytes.HasSuffix(first, []byte("\n")) {
+		t.Errorf("the lock is not one line: %q", first)
+	}
+	if !strings.HasPrefix(string(first), `{"accepted":`) {
+		t.Errorf("members are not in key order: %s", first)
+	}
+}
+
+// TestAnEmptyListIsWrittenAsOneAndReadBack: a release with no tools and no
+// plugins holds [] for each, byte-equal on a round trip.
+func TestAnEmptyListIsWrittenAsOneAndReadBack(t *testing.T) {
+	t.Parallel()
+	l := aLock()
+	l.Tools, l.Plugins, l.Accepted = []model.LockFile{}, []model.LockPlugin{}, []model.LockAccepted{}
+	out, err := project.WriteLockRecord(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `"tools":[]`) || !strings.Contains(string(out), `"plugins":[]`) {
+		t.Errorf("empty lists are not written as []: %s", out)
+	}
+	got, err := project.ReadLockRecord(project.LockPath, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := project.WriteLockRecord(got); !bytes.Equal(out, again) {
+		t.Errorf("written again %s, was %s", again, out)
+	}
+}
+
+// TestAListGivenOutOfOrderIsWrittenInOrder: the writer holds the order the
+// reader requires, so no caller's order is written as it came.
+func TestAListGivenOutOfOrderIsWrittenInOrder(t *testing.T) {
+	t.Parallel()
+	l := aLock()
+	l.Files[0], l.Files[1] = l.Files[1], l.Files[0]
+	out, err := project.WriteLockRecord(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := project.ReadLockRecord(project.LockPath, out)
+	if err != nil || got.Files[0].Path != "rules/a.yaml" {
+		t.Errorf("read %v, %v", got.Files, err)
+	}
+}
+
+// TestTheLockNamesEveryFieldItHolds: each field of the record and of its rows
+// is named by a json tag spelling the lower-case field, so a field added with
+// no name fails here; and a lock holding a member the record does not name is
+// refused, at the top and in each row of each list.
+func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
+	t.Parallel()
+	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.LockAccepted]()} {
+		for i := range typ.NumField() {
+			f := typ.Field(i)
+			if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != strings.ToLower(f.Name) {
+				t.Errorf("%s.%s has the json name %q: name it %q", typ.Name(), f.Name, name, strings.ToLower(f.Name))
+			}
+		}
+	}
+	good, err := project.WriteLockRecord(aLock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, at := range map[string]string{"top": `{"bundle_digest":"x",`, "a file": `"files":[{"aaa":1,`, "a tool": `"tools":[{"aaa":1,`, "a plugin": `"plugins":[{"aaa":1,`, "an accepted": `"accepted":[{"aaa":1,`} {
+		in := strings.Replace(string(good), "{", at, 1)
+		if name != "top" {
+			key, _, _ := strings.Cut(at[1:], `"`)
+			in = strings.Replace(string(good), `"`+key+`":[{`, at, 1)
+		}
+		lockRefused(t, []byte(in))
+	}
+}
+
+func TestTheLockIsRefusedWhenItHoldsWhatIsWrong(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		mod  func(*model.LockRecord)
+		want string
+	}{
+		"no release":        {func(l *model.LockRecord) { l.Release = "" }, "release is empty"},
+		"a v version":       {func(l *model.LockRecord) { l.Version = "v1.4.0" }, "not a semantic version"},
+		"a short commit":    {func(l *model.LockRecord) { l.Commit = "abc" }, "not a commit in full"},
+		"no fingerprint":    {func(l *model.LockRecord) { l.Fingerprint = "" }, "fingerprint is empty"},
+		"a short digest":    {func(l *model.LockRecord) { l.Files[0].Digest = "sha256:ab" }, "not sha256:"},
+		"an upper digest":   {func(l *model.LockRecord) { l.Tools[0].Digest = "sha256:" + strings.Repeat("A", 64) }, "not sha256:"},
+		"an escaping path":  {func(l *model.LockRecord) { l.Files[0].Path = "../x" }, "not a slash path"},
+		"a repeated path":   {func(l *model.LockRecord) { l.Files[1].Path = l.Files[0].Path }, "once, in byte order"},
+		"a repeated plugin": {func(l *model.LockRecord) { l.Plugins = append(l.Plugins, l.Plugins[0]) }, "once, in byte order"},
+		"an accepted entry": {func(l *model.LockRecord) { l.Accepted[0].When = "yesterday" }, "accepted: entry 1"},
+		"a plugin version":  {func(l *model.LockRecord) { l.Plugins[0].Version = "latest" }, "not a semantic version"},
+	} {
+		l := aLock()
+		c.mod(&l)
+		if _, err := project.WriteLockRecord(l); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: written, or refused as %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+func TestTheLockIsRefusedWhenItIsNotOneCanonicalLine(t *testing.T) {
+	t.Parallel()
+	good, _ := project.WriteLockRecord(aLock())
+	for name, in := range map[string]string{
+		"empty":      "",
+		"two lines":  string(good) + string(good),
+		"spaced":     strings.Replace(string(good), `{"accepted"`, `{ "accepted"`, 1),
+		"duplicated": strings.Replace(string(good), `"release":"house"`, `"release":"house","release":"x"`, 1),
+		"not json":   "release: house\n",
+	} {
+		t.Run(name, func(t *testing.T) { lockRefused(t, []byte(in)) })
+	}
+}
+
+// FuzzReadLockRecord: any bytes are read to a lock that writes back to the
+// same bytes, or refused as a *FileError; never a panic, never a lock read
+// that the writer will not write.
+func FuzzReadLockRecord(f *testing.F) {
+	good, _ := project.WriteLockRecord(aLock())
+	for _, s := range []string{"", "{}", "[]", "null", string(good), string(good) + string(good), "\x00\xff", `{"release":"x"}`} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		l, err := project.ReadLockRecord(project.LockPath, data)
+		if err != nil {
+			if fe := new(project.FileError); !errors.As(err, &fe) {
+				t.Errorf("refused as %T, want a *FileError", err)
+			}
+			return
+		}
+		if out, err := project.WriteLockRecord(l); err != nil || !bytes.Equal(out, data) {
+			t.Errorf("read %q, writes back %q, %v", data, out, err)
+		}
+	})
+}
+
+// TestTheLockGoldensReadAndWriteBackByteEqual: the committed locks, the most
+// a lock holds and the least, are read and written to the bytes they have.
+func TestTheLockGoldensReadAndWriteBackByteEqual(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"full.json", "least.json", "../../../../host/assets/fixture/projects/clean/.gragas/lock.json", "../../../../host/assets/fixture/projects/weakened/.gragas/lock.json"} {
+		data, err := os.ReadFile(filepath.Join("testdata", "lock", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, err := project.ReadLockRecord(name, data)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if out, err := project.WriteLockRecord(l); err != nil || !bytes.Equal(out, data) {
+			t.Errorf("%s written back as %q, %v", name, out, err)
+		}
+	}
+}

@@ -41,12 +41,6 @@ func (k kind) head() string { return fmt.Sprintf("format: %d\n", k.n()) }
 func kinds() []kind {
 	return []kind{
 		{
-			name: "lock", file: "proj/.gragas/lock.yaml",
-			parse:  func(f string, d []byte) (any, error) { return project.ParseLock(f, d) },
-			render: func(v any) []byte { return project.RenderLock(v.(model.ProjectLock)) },
-			full:   fullLock(), zero: model.ProjectLock{}, reads: 2,
-		},
-		{
 			name: "state", file: "proj/.gragas/state.yaml",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseState(f, d) },
 			render: func(v any) []byte { return project.RenderState(v.(model.ProjectState)) },
@@ -80,24 +74,6 @@ func kinds() []kind {
 			render: func(v any) []byte { return project.RenderBaselines(v.(model.Baselines)) },
 			full:   fullBaselines(), zero: model.Baselines{},
 		},
-	}
-}
-
-func fullLock() model.ProjectLock {
-	return model.ProjectLock{
-		Format:       2,
-		Release:      model.LockRelease{Rulebook: "rulebook", Version: "1.2.0", Contract: "1.0", Commit: "0123456789abcdef0123456789abcdef01234567"},
-		BundleDigest: sum,
-		Files:        []model.Digested{{Name: "bundle.json", Digest: sum}},
-		Presets:      []model.Digested{{Name: "go-strict", Digest: sum}},
-		Copied:       []model.Digested{{Name: "tools/golangci.yml", Digest: sum}},
-		Checkers:     []model.LockChecker{{Name: "gragas-checks", Digest: sum, Publisher: "birdtable"}},
-		Adapters:     []model.LockAdapter{{Name: "golangci-lint", Version: "1.0.0"}},
-		Agents: model.LockAgents{Folders: []string{".claude"}, Reviewer: "review",
-			Hooks: []model.LockAgentHook{{Folder: ".claude", File: ".claude/settings.json"}}},
-		Renderings: []model.Digested{{Name: "AGENTS.md", Digest: sum}},
-		Yes:        []model.LockYes{{Who: "platform-team", When: "2026-11-30", Plan: sum, Command: "upgrade"}},
-		Provenance: &model.LockProvenance{From: "1.1.0", To: "1.2.0", When: "2026-11-30", Map: "preset diff"},
 	}
 }
 
@@ -271,19 +247,18 @@ func TestEachFileRefusesAnUnknownKeyByFileAndLine(t *testing.T) {
 			data := string(golden(t, k, "full.yaml"))
 			lines := strings.Count(data, "\n")
 			keys := map[string]string{
-				"lock":      "format, release, bundle_digest, files, presets, copied, checkers, adapters_used, agents, renderings, accepted and provenance",
 				"state":     "format, tools, last_fetch and withdrawn",
 				"manifest":  "format, parts, kinds and name",
 				"waivers":   "format and waivers",
 				"baselines": "format and baselines",
 			}
-			what := map[string]string{"lock": "the lock", "state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}
+			what := map[string]string{"state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}
 			refusedAt(t, k, data+"colour: blue\n", lines+1, "colour is not a key of "+what[k.name]+": it holds "+keys[k.name])
 		})
 	}
 	t.Run("waiver", func(t *testing.T) {
 		t.Parallel()
-		k := kinds()[3]
+		k := kinds()[2]
 		doc := "format: 1\nwaivers:\n  - id: w-1\n    rule: r\n    path: a.go\n    reason: Why.\n    kind: legacy\n    owner: o\n    expiry: 2027-01-01\n    created: {who: o, when: 2026-01-01}\n    state: active\n    severity: low\n"
 		refusedAt(t, k, doc, 12, "waiver w-1: severity is not a key of waiver w-1: it holds id, rule, path, reason, kind, owner, expiry, ticket, created, suppression, state and closed")
 	})
@@ -317,10 +292,9 @@ func edit(doc, key, value string) string {
 
 func TestWaiversAndBaselinesRefuseABadDateByFileAndLine(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[3], edit(waiverDoc, "expiry", "2027-02-30"), 9, `waiver w-1: expiry "2027-02-30" is not a date: write it YYYY-MM-DD, a real day`)
-	refusedAt(t, kinds()[3], edit(waiverDoc, "expiry", "soon"), 9, `waiver w-1: expiry "soon" is not a date: write it YYYY-MM-DD, a real day`)
-	refusedAt(t, kinds()[4], edit(baselineDoc, "zero_by", "2027-1-1"), 8, `baseline b-1: zero_by "2027-1-1" is not a date: write it YYYY-MM-DD, a real day`)
-	refusedAt(t, kinds()[0], strings.Replace(string(golden(t, kinds()[0], "full.yaml")), "2026-11-30", "2026-13-01", 1), lineOf(t, kinds()[0], "when:"), `accepted 1: when "2026-13-01" is not a date: write it YYYY-MM-DD, a real day`)
+	refusedAt(t, kinds()[2], edit(waiverDoc, "expiry", "2027-02-30"), 9, `waiver w-1: expiry "2027-02-30" is not a date: write it YYYY-MM-DD, a real day`)
+	refusedAt(t, kinds()[2], edit(waiverDoc, "expiry", "soon"), 9, `waiver w-1: expiry "soon" is not a date: write it YYYY-MM-DD, a real day`)
+	refusedAt(t, kinds()[3], edit(baselineDoc, "zero_by", "2027-1-1"), 8, `baseline b-1: zero_by "2027-1-1" is not a date: write it YYYY-MM-DD, a real day`)
 }
 
 // lineOf is the line of the first line of k's full golden that holds s.
@@ -337,13 +311,13 @@ func lineOf(t *testing.T, k kind, s string) int {
 
 func TestWaiversAndBaselinesRefuseAMissingOwnerByFileAndLine(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[3], edit(waiverDoc, "owner", ""), 3, "waiver w-1: has no owner: write it")
-	refusedAt(t, kinds()[4], edit(baselineDoc, "owner", ""), 3, "baseline b-1: has no owner: write it")
+	refusedAt(t, kinds()[2], edit(waiverDoc, "owner", ""), 3, "waiver w-1: has no owner: write it")
+	refusedAt(t, kinds()[3], edit(baselineDoc, "owner", ""), 3, "baseline b-1: has no owner: write it")
 }
 
 func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 	t.Parallel()
-	k := kinds()[3]
+	k := kinds()[2]
 	refusedAt(t, k, edit(waiverDoc, "kind", "nuisance"), 7, `waiver w-1: kind "nuisance" is not one of false-positive, planned-fix, accepted-risk and legacy`)
 	refusedAt(t, k, edit(waiverDoc, "state", "closed"), 11, "waiver w-1: is closed and has no closed: write who closed it, on which day, and why")
 	refusedAt(t, k, waiverDoc+strings.TrimPrefix(waiverDoc, "format: 1\nwaivers:\n"), 12, "waiver w-1: id w-1 is written twice: an id is a waiver's alone")
@@ -352,20 +326,7 @@ func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 
 func TestBaselinesRefuseANegativeCount(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[4], edit(baselineDoc, "count", "-1"), 6, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
-}
-
-func TestTheLockRefusesAnEngine(t *testing.T) {
-	t.Parallel()
-	doc := string(golden(t, kinds()[0], "least.yaml")) + "engine: 1.0.0\n"
-	refusedAt(t, kinds()[0], doc, strings.Count(doc, "\n"), "engine is not a key of the lock: the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out")
-	// The format is judged first: a newer lock that holds an engine is not
-	// ready, and a lock with no format is told to write one.
-	newer := strings.Replace(doc, "format: 2\n", "format: 7\n", 1)
-	if _, err := kinds()[0].parse(kinds()[0].file, []byte(newer)); !isNewer(err) {
-		t.Errorf("a format 7 lock with an engine: %v; want not ready", err)
-	}
-	refusedAt(t, kinds()[0], "engine: 1.0.0\n", 1, "has no format key: write format: 2")
+	refusedAt(t, kinds()[3], edit(baselineDoc, "count", "-1"), 6, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
 }
 
 func isNewer(err error) bool {
@@ -375,16 +336,16 @@ func isNewer(err error) bool {
 
 func TestTheManifestNeedsAPart(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[2], "format: 1\nparts: []\n", 2, "parts is empty: name at least one")
-	refusedAt(t, kinds()[2], "format: 1\nkinds: [service]\n", 1, "has no parts: write it")
-	refusedAt(t, kinds()[2], "format: 1\nparts: [base, base]\n", 2, "parts names base twice")
+	refusedAt(t, kinds()[1], "format: 1\nparts: []\n", 2, "parts is empty: name at least one")
+	refusedAt(t, kinds()[1], "format: 1\nkinds: [service]\n", 1, "has no parts: write it")
+	refusedAt(t, kinds()[1], "format: 1\nparts: [base, base]\n", 2, "parts names base twice")
 }
 
-// TestANewerFileIsNotReadyNamingBoth holds every file, the lock first, to a
+// TestANewerFileIsNotReadyNamingBoth holds every file to a
 // *NewerFile naming both formats and ending not ready.
 func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 	t.Parallel()
-	what := map[string]string{"lock": "the lock", "state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}
+	what := map[string]string{"state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
@@ -406,7 +367,6 @@ func TestAnEmptyListReadsAsNone(t *testing.T) {
 	for _, c := range []struct{ k, doc string }{
 		{"state", "format: 2\nwithdrawn: []\n"},
 		{"manifest", "format: 1\nparts: [base]\nkinds: []\n"},
-		{"lock", "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
 	} {
 		k := kindNamed(t, c.k)
 		got, err := k.parse(k.file, []byte(c.doc))
@@ -417,55 +377,6 @@ func TestAnEmptyListReadsAsNone(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(again, got) {
 			t.Errorf("%s: %+v reads back as %+v, %v", c.k, got, again, err)
 		}
-	}
-}
-
-// TestTheLockConfinesItsPaths: a copied preset's path, a rendering's path
-// and an agents folder are each refused by file and line when they leave the
-// project's root or name it another system's way (store.state-files.8).
-func TestTheLockConfinesItsPaths(t *testing.T) {
-	t.Parallel()
-	k := kindNamed(t, "lock")
-	head := "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
-	row := func(list, path string) string {
-		return head + list + ":\n  - {path: " + strconv.Quote(path) + ", digest: \"" + sum + "\"}\n"
-	}
-	const notPath = " is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step"
-	const notFolder = " is not a folder in the project: write it relative to the project's root, with no empty, . or .. step"
-	for _, c := range []struct {
-		doc  string
-		line int
-		want string
-	}{
-		{row("copied", "../x.json"), 5, `copied preset ../x.json: path "../x.json"` + notPath},
-		{row("copied", "/x.json"), 5, `copied preset /x.json: path "/x.json"` + notPath},
-		{row("copied", "a/../../x.json"), 5, `copied preset a/../../x.json: path "a/../../x.json"` + notPath},
-		{row("renderings", "../AGENTS.md"), 5, `rendering ../AGENTS.md: path "../AGENTS.md"` + notPath},
-		{row("renderings", `\AGENTS.md`), 5, `rendering \AGENTS.md: path "\\AGENTS.md"` + notPath},
-		{row("renderings", "x:AGENTS.md"), 5, `rendering x:AGENTS.md: path "x:AGENTS.md"` + notPath},
-		{row("renderings", "."), 5, `rendering .: path "."` + notPath},
-		{head + "agents: {folders: [../.claude]}\n", 4, `agents: folders: "../.claude"` + notFolder},
-		{head + "agents: {folders: [/.claude]}\n", 4, `agents: folders: "/.claude"` + notFolder},
-	} {
-		refusedAt(t, k, c.doc, c.line, c.want)
-	}
-}
-
-// TestTheLockHoldsOneDigestEach: a preset, copied path, checker or rendering
-// written twice in its list is refused at the second, by file and line.
-func TestTheLockHoldsOneDigestEach(t *testing.T) {
-	t.Parallel()
-	k := kindNamed(t, "lock")
-	head := "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
-	const once = " is written twice: the lock holds one digest for each"
-	for _, c := range []struct{ list, row, want string }{
-		{"presets", `{name: eslint, digest: "` + sum + `"}`, "preset eslint: name eslint" + once},
-		{"copied", `{path: a/b.json, digest: "` + sum + `"}`, "copied preset a/b.json: path a/b.json" + once},
-		{"checkers", `{name: c, digest: "` + sum + `", publisher: p}`, "checker c: name c" + once},
-		{"renderings", `{path: AGENTS.md, digest: "` + sum + `"}`, "rendering AGENTS.md: path AGENTS.md" + once},
-	} {
-		doc := head + c.list + ":\n  - " + c.row + "\n  - " + c.row + "\n"
-		refusedAt(t, k, doc, 6, c.want)
 	}
 }
 
@@ -487,7 +398,7 @@ func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
 			doc := string(golden(t, k, "full.yaml"))
-			what := map[string]string{"lock": "the lock", "state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}[k.name]
+			what := map[string]string{"state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}[k.name]
 			refusedAt(t, k, strings.Replace(doc, k.head(), "format: 0\n", 1), 1, "format 0 is not a format of "+what+", whose first is 1: write format: "+fmt.Sprint(k.n()))
 			refusedAt(t, k, strings.Replace(doc, k.head(), "format: one\n", 1), 1, "format must be a whole number, "+fmt.Sprint(k.n())+", and it is 'one'")
 			refusedAt(t, k, strings.Replace(doc, k.head(), "", 1), 1, "has no format key: write format: "+fmt.Sprint(k.n()))
@@ -527,11 +438,10 @@ func fuzzFile(f *testing.F, k kind) {
 	})
 }
 
-func FuzzLock(f *testing.F)      { fuzzFile(f, kinds()[0]) }
-func FuzzState(f *testing.F)     { fuzzFile(f, kinds()[1]) }
-func FuzzManifest(f *testing.F)  { fuzzFile(f, kinds()[2]) }
-func FuzzWaivers(f *testing.F)   { fuzzFile(f, kinds()[3]) }
-func FuzzBaselines(f *testing.F) { fuzzFile(f, kinds()[4]) }
+func FuzzState(f *testing.F)     { fuzzFile(f, kinds()[0]) }
+func FuzzManifest(f *testing.F)  { fuzzFile(f, kinds()[1]) }
+func FuzzWaivers(f *testing.F)   { fuzzFile(f, kinds()[2]) }
+func FuzzBaselines(f *testing.F) { fuzzFile(f, kinds()[3]) }
 
 // TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource: format 1 kept
 // one withdrawn list and one last fetch for the whole file, with no word of
@@ -593,63 +503,5 @@ func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 		if want = "proj/.gragas/state.yaml:5: the archive: " + want; err != want {
 			t.Errorf("archived: %s = %q; want %q", archived, err, want)
 		}
-	}
-}
-
-// TestTheLockNamesAnAgentHookFileOnlyInsideAnAllowedFolder: a hooks row is
-// for a folder folders allows, once, and its file is a path in the project
-// inside that folder. Each is refused by file and line otherwise, so no lock
-// points a check at a file the project did not open to its agents. Risk: a
-// lock steers a check's read outside the agent folder, or out of the
-// project. Planted failure: any one of the four checks dropped.
-func TestTheLockNamesAnAgentHookFileOnlyInsideAnAllowedFolder(t *testing.T) {
-	t.Parallel()
-	k := kindNamed(t, "lock")
-	head := "format: 2\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
-	hooks := func(folders string, rows ...string) string {
-		doc := head + "agents:\n  folders: [" + folders + "]\n  hooks:\n"
-		for _, r := range rows {
-			doc += "    - " + r + "\n"
-		}
-		return doc
-	}
-	const notPath = " is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step"
-	for _, c := range []struct {
-		doc  string
-		line int
-		want string
-	}{
-		{hooks(".claude", `{folder: .claude, file: "../settings.json"}`), 7, `agent hook .claude: file "../settings.json"` + notPath},
-		{hooks(".claude", `{folder: .claude, file: ".claude/../../etc/passwd"}`), 7, `agent hook .claude: file ".claude/../../etc/passwd"` + notPath},
-		{hooks(".claude", `{folder: .claude, file: "/.claude/settings.json"}`), 7, `agent hook .claude: file "/.claude/settings.json"` + notPath},
-		{hooks(".claude", `{folder: .claude, file: settings.json}`), 7,
-			"agent hook .claude: file settings.json is not inside the folder .claude: name a file in the agent folder the row is for"},
-		{hooks(".claude", `{folder: .claude, file: .claudex/settings.json}`), 7,
-			"agent hook .claude: file .claudex/settings.json is not inside the folder .claude: name a file in the agent folder the row is for"},
-		{hooks(".claude", `{folder: .cursor, file: .cursor/hooks.json}`), 7,
-			"agent hook .cursor: folder .cursor is not an agent folder the lock allows: allow it under folders, or take the row out"},
-		{hooks(".claude", `{folder: .claude, file: .claude/settings.json}`, `{folder: .claude, file: .claude/other.json}`), 8,
-			"agent hook .claude: folder .claude is written twice: the lock names one hook file for each folder"},
-	} {
-		refusedAt(t, k, c.doc, c.line, c.want)
-	}
-	if _, err := k.parse(k.file, []byte(hooks(".claude, .cursor", `{folder: .claude, file: .claude/settings.json}`, `{folder: .cursor, file: .cursor/hooks.json}`))); err != nil {
-		t.Errorf("the clean control is refused: %v", err)
-	}
-}
-
-// TestAFormatOneLockIsRefusedNamingItsFormatAndInit: a lock of format 1, which
-// holds no digest of the release's files and no commit of its tag, is refused
-// as a file fault that names the format and gragas init, which writes a fresh
-// lock, and is not migrated, whatever else it holds.
-//
-// Risk: a format 1 lock read as format 2 holds a release to no fingerprint.
-// Planted: the format check taken out of ParseLock reads the lock.
-func TestAFormatOneLockIsRefusedNamingItsFormatAndInit(t *testing.T) {
-	t.Parallel()
-	doc := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
-	_, err := project.ParseLock("proj/.gragas/lock.yaml", []byte(doc))
-	if _, ok := errors.AsType[*project.FileError](err); !ok || !strings.Contains(err.Error(), "lock format 1") || !strings.Contains(err.Error(), "gragas init") {
-		t.Errorf("parse of a format 1 lock = %v, want a file fault naming lock format 1 and gragas init", err)
 	}
 }

@@ -187,7 +187,7 @@ func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testi
 	if fetches.Load() != 1 {
 		t.Errorf("a run without --apply tried %d fetches, want the one for the plan", fetches.Load())
 	}
-	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"} {
+	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.json", ".gragas/state.yaml"} {
 		if j.has(p) {
 			t.Errorf("the dry run wrote %s", p)
 		}

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // upgradeDay is a day as the plan prints the date this machine's withdrawn
@@ -90,8 +92,15 @@ func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
 func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(bundle))
-	write(t, dir, filepath.Join(".gragas", "lock.yaml"), "format: 2\nrelease:\n  rulebook: "+rulebook+"\n  version: "+v+
-		"\n  contract: \"1.5\"\nbundle_digest: sha256:"+hex.EncodeToString(sum[:])+"\n")
+	data, err := project.WriteLockRecord(model.LockRecord{
+		Release: rulebook, Version: v, Fingerprint: "t2:" + strings.Repeat("0", 64),
+		Files: []model.LockFile{{Path: "bundle.json", Digest: "sha256:" + hex.EncodeToString(sum[:])}}, Tools: []model.LockFile{},
+		Accepted: []model.LockAccepted{}, Plugins: []model.LockPlugin{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, filepath.Join(".gragas", "lock.json"), string(data))
 }
 
 // TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing: the built binary in a

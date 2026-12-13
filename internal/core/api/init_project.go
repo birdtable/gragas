@@ -39,7 +39,7 @@ type ProjectInit struct {
 
 const (
 	projectPinPath   = ".gragas/pin.yaml"
-	projectLockPath  = ".gragas/lock.yaml"
+	projectLockPath  = ".gragas/lock.json"
 	projectStatePath = ".gragas/state.yaml"
 )
 
@@ -129,7 +129,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	}
 	var (
 		targets []model.Target
-		lock    model.ProjectLock
+		lock    model.LockRecord
 	)
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
@@ -169,8 +169,18 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := func(y model.Yes) (model.Target, error) {
 		l := lock
-		l.Yes = []model.LockYes{{Who: y.Who, When: p.Clock.Now().UTC().Format("2006-01-02"), Plan: string(y.Plan), Command: y.Command}}
-		return model.Target{Path: lockPath(), Data: project.RenderLock(l)}, nil
+		plan := string(y.Plan)
+		if plan == "" {
+			// the first call, made to count the record into the plan, before the plan has its digest:
+			// a digest's length of zeros, which the second call, with the digest, takes the place of
+			plan = digest.Prefix + strings.Repeat("0", 64)
+		}
+		l.Accepted = []model.LockAccepted{{Who: y.Who, When: p.Clock.Now().UTC().Format("2006-01-02"), Plan: plan, Command: y.Command}}
+		data, err := project.WriteLockRecord(l)
+		if err != nil {
+			return model.Target{}, err
+		}
+		return model.Target{Path: lockPath(), Data: data}, nil
 	}
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
@@ -226,29 +236,18 @@ func projectSummary(f ProjectInit, file string) string {
 }
 
 // projectPlan is the lock, the files and the plan for the release got.
-func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (model.ProjectLock, []model.Target, model.Plan, error) {
-	bundle := ""
-	for _, e := range got.List.Files {
-		if e.Path == BundlePath {
-			bundle = digest.Prefix + e.Digest
-		}
-	}
-	if bundle == "" {
-		return model.ProjectLock{}, nil, model.Plan{}, fmt.Errorf("the release %s lists no %s, so there is no bundle to record", f.Version, BundlePath)
-	}
-	var files []model.Digested
+func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (model.LockRecord, []model.Target, model.Plan, error) {
+	var files []model.LockFile
 	var plugins []string
 	for _, e := range got.List.Files {
-		files = append(files, model.Digested{Name: e.Path, Digest: digest.Prefix + e.Digest})
+		files = append(files, model.LockFile{Path: e.Path, Digest: digest.Prefix + e.Digest})
 		if strings.HasPrefix(e.Path, "plugins/") && strings.HasSuffix(e.Path, ".wasm") {
 			plugins = append(plugins, e.Path+" "+digest.Prefix+e.Digest)
 		}
 	}
-	lock := model.ProjectLock{
-		Format:       project.LockFormat,
-		Release:      model.LockRelease{Rulebook: f.Rulebook, Version: f.Version, Format: got.List.Format, Contract: got.List.Contract, Commit: got.Commit},
-		BundleDigest: bundle,
-		Files:        files,
+	lock := model.LockRecord{
+		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
+		Files: files, Tools: []model.LockFile{}, Accepted: []model.LockAccepted{}, Plugins: []model.LockPlugin{},
 	}
 	targets := []model.Target{
 		{Path: projectPinPath, Data: project.RenderPin(f.pin())},
@@ -258,7 +257,7 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 	for _, t := range targets {
 		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)})
 	}
-	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of its bundle " + bundle})
+	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of each of its files"})
 	pl.Sections = []model.Section{{Title: "what changes", Lines: []string{
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),

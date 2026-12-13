@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -16,7 +17,7 @@ import (
 // says so. A file that is there and says anything else is an error naming it,
 // as moving a pin is upgrade and switch. Files none of which are there answer
 // false, and a plan goes on.
-func heldAlready(tree port.Tree, root model.Root, inputs []model.Input, lock model.ProjectLock, targets []model.Target) (bool, error) {
+func heldAlready(tree port.Tree, root model.Root, inputs []model.Input, lock model.LockRecord, targets []model.Target) (bool, error) {
 	var there []string
 	for _, in := range inputs {
 		if in.Digest != "" {
@@ -45,11 +46,11 @@ func heldAlready(tree port.Tree, root model.Root, inputs []model.Input, lock mod
 	if err != nil {
 		return false, fmt.Errorf("%s could not be read: %w", lockPath(), err)
 	}
-	held, err := project.ParseLock(lockPath(), b)
+	held, err := project.ReadLockRecord(lockPath(), b)
 	if err != nil {
 		return false, fmt.Errorf("%s does not read: %w", lockPath(), err)
 	}
-	if held.Release != lock.Release || held.BundleDigest != lock.BundleDigest {
+	if held.Release != lock.Release || held.Version != lock.Version || held.Commit != lock.Commit || !slices.Equal(held.Files, lock.Files) {
 		return false, moved(lockPath())
 	}
 	return true, nil

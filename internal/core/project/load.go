@@ -127,14 +127,14 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Rea
 // bundle_digest (this context imports no other), is given the copy's root once
 // the tree has opened it, and a copy it refuses is refused, as Load refuses a
 // pin mismatch.
-func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
+func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock *model.LockRecord, hold func(book model.Root) error) (Loaded, error) {
 	medium, remote := rd.Medium, rd.Remote
 	held := lock.ReleaseVersion()
 	if held == "" || l.Pin.Version == "" {
 		return l, nil
 	}
-	if lock.Release.Rulebook != l.Pin.Rulebook {
-		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, lock.Release.Rulebook, lock.Release.Rulebook)}}
+	if lock.Release != l.Pin.Rulebook {
+		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, lock.Release, lock.Release)}}
 	}
 	if held == l.Pin.Version {
 		return l, nil

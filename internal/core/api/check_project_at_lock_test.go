@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -36,9 +37,23 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 }
 
 // lockOfRelease is a lock that holds release version of the book, with the
-// bundle digest given.
+// digest of its bundle given.
 func lockOfRelease(version, bundle string) string {
-	return "format: 2\nrelease: {rulebook: example, version: " + version + ", format: 1, contract: \"1.0\"}\nbundle_digest: \"" + bundle + "\"\n"
+	return lockJSON("example", version, bundle, "")
+}
+
+// lockJSON is the lock file of rulebook at version, holding the bundle's digest
+// and the release commit given, as the writer writes it.
+func lockJSON(rulebook, version, bundle, commit string) string {
+	data, err := project.WriteLockRecord(model.LockRecord{
+		Release: rulebook, Version: version, Commit: commit, Fingerprint: "t2:" + strings.Repeat("0", 64),
+		Files: []model.LockFile{{Path: coreapi.BundlePath, Digest: bundle}}, Tools: []model.LockFile{},
+		Accepted: []model.LockAccepted{}, Plugins: []model.LockPlugin{},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
 }
 
 // TestCheckReadsTheProjectAtTheReleaseItsLockNames: a project whose pin was
@@ -88,9 +103,9 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 				bundle = digest.Prefixed([]byte("{}\n"))
 			}
 			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
-			files[".gragas/lock.yaml"] = lockOfRelease(c.lock, bundle)
+			files[".gragas/lock.json"] = lockOfRelease(c.lock, bundle)
 			if c.otherBook {
-				files[".gragas/lock.yaml"] = strings.Replace(files[".gragas/lock.yaml"], "rulebook: example", "rulebook: other", 1)
+				files[".gragas/lock.json"] = lockJSON("other", c.lock, bundle, "")
 			}
 			w.Seed(string(l.Root), files)
 			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
@@ -193,7 +208,7 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			bundle := digest.Prefixed([]byte(bundleJSON))
 			w.SeedTag(bookFrom, "v1.1.0", c.at, "release example 1.1.0\n\nfingerprint: "+sum+"\n")
 			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
-			files[".gragas/lock.yaml"] = strings.Replace(lockOfRelease("1.1.0", bundle), "contract: \"1.0\"}", "contract: \"1.0\", commit: \""+locked+"\"}", 1)
+			files[".gragas/lock.json"] = lockJSON("example", "1.1.0", bundle, locked)
 			w.Seed(string(l.Root), files)
 			w.Seed(releasesCache, nil)
 			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}

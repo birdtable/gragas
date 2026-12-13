@@ -41,8 +41,8 @@ func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded)
 	return w, l
 }
 
-func lockOf(version string) *model.ProjectLock {
-	return &model.ProjectLock{Release: model.LockRelease{Rulebook: "rulebook", Version: version}}
+func lockOf(version string) *model.LockRecord {
+	return &model.LockRecord{Release: "rulebook", Version: version}
 }
 
 // TestAtLockReadsTheReleaseTheLockNamesNotThePins: a pin bumped past the lock
@@ -65,7 +65,7 @@ func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 	if key, _ := project.BookKey(got); key == "" || strings.Contains(key, "1.1.0") {
 		t.Errorf("the index key = %q, want the lock's release", key)
 	}
-	for name, lock := range map[string]*model.ProjectLock{"no lock": nil, "a lock at the pin": lockOf("1.1.0")} {
+	for name, lock := range map[string]*model.LockRecord{"no lock": nil, "a lock at the pin": lockOf("1.1.0")} {
 		same, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 		if err != nil || same.Pin.Version != "1.1.0" || same.Rulebook != l.Rulebook {
 			t.Errorf("%s: AtLock = %+v, %v, want the pin's release as Load read it", name, same.Pin, err)
@@ -118,7 +118,7 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 			w, l := bumpedPin(t, true)
 			p := w.Ports()
 			lock := lockOf(version)
-			lock.Release.Rulebook = "other"
+			lock.Release = "other"
 			got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 			var pe *project.PinError
 			if !errors.As(err, &pe) || !strings.Contains(err.Error(), "the pin names the rulebook rulebook, and the lock holds a release of other") {
@@ -130,7 +130,7 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 	p := w.Ports()
 	l.Pin.Version = ""
 	lock := lockOf("1.0.0")
-	lock.Release.Rulebook = "other"
+	lock.Release = "other"
 	if got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held); err != nil || got.Rulebook != l.Rulebook {
 		t.Errorf("a folder pin: AtLock = %+v, %v, want it as Load read it", got.Pin, err)
 	}

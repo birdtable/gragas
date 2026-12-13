@@ -35,7 +35,7 @@ func New(s kit.Session) *cobra.Command {
 	return &cobra.Command{
 		Use:   "upgrade",
 		Short: "Show the plan of moving a project's lock to the release its pin names",
-		Long: `Show the plan of moving the project's lock, .gragas/lock.yaml, from
+		Long: `Show the plan of moving the project's lock, .gragas/lock.json, from
 the release it holds to the release its pin, .gragas/pin.yaml, names:
 the rules that change, the waivers the move re-keys or leaves without
 a rule, and the checker code that changes; the changelog's consumer

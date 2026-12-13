@@ -156,14 +156,14 @@ func TestACheckThatCannotReadTheProjectNeverEndsDone(t *testing.T) {
 		}, 4, []string{"not ready", "pin.yaml"}},
 		{"a lock that cannot be read", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.yaml"), 0o755); err != nil {
+			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.json"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-		}, 4, []string{"not ready", "lock.yaml"}},
-		{"a lock that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
+		}, 4, []string{"not ready", "lock.json"}},
+		{"a lock that is not JSON", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "lock.yaml"), []byte("rulebook: [\n"))
-		}, 4, []string{"not ready", "lock.yaml"}},
+			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "lock.json"), []byte("{\n"))
+		}, 4, []string{"not ready", "lock.json"}},
 		{"a rule file that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			filestest.WriteFile(t, filepath.Join(dir, "book", "language", "go", "rules", "errors.yaml"), []byte("format: 3\nrules: [\n"))

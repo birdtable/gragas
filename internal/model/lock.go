@@ -11,8 +11,12 @@ type LockRecord struct {
 	Release string `json:"release"`
 	// Version is the release, a semantic version written whole with no v.
 	Version string `json:"version"`
-	// Fingerprint is the fingerprint of the release's signing key, as the
-	// pin names the key it trusts.
+	// Commit is the commit the release's tag names, in full lower-case hex,
+	// as it was when the release was fetched, or empty for a release read
+	// from a folder, which has no tag.
+	Commit string `json:"commit"`
+	// Fingerprint is the release's fingerprint, the sum of its tree that the
+	// pin's content hash names.
 	Fingerprint string `json:"fingerprint"`
 	// Files are the digest of each rule file of the release, by its path
 	// within the release, in byte order of the path, as computed when the
@@ -21,6 +25,9 @@ type LockRecord struct {
 	// Tools are the tool files installed for the release, each with its
 	// digest, in byte order of the path.
 	Tools []LockFile `json:"tools"`
+	// Accepted is every plan a person accepted, oldest first. It stays in the
+	// lock until the project's yes is held by the history.
+	Accepted []LockAccepted `json:"accepted"`
 	// Plugins are the plugin entries the release resolved, in byte order of
 	// the name.
 	Plugins []LockPlugin `json:"plugins"`
@@ -42,4 +49,24 @@ type LockPlugin struct {
 	Version string `json:"version"`
 	// Digest is the digest of the plugin's module.
 	Digest string `json:"digest"`
+}
+
+// LockAccepted is a plan accepted, with the command that carried it.
+type LockAccepted struct {
+	// Who is who accepted it.
+	Who string `json:"who"`
+	// When is the day, as 2006-01-02.
+	When string `json:"when"`
+	// Plan is the digest of the plan.
+	Plan string `json:"plan"`
+	// Command is the command that carried the plan.
+	Command string `json:"command"`
+}
+
+// ReleaseVersion is the release the lock holds, or "" when there is no lock.
+func (l *LockRecord) ReleaseVersion() string {
+	if l == nil {
+		return ""
+	}
+	return l.Version
 }
