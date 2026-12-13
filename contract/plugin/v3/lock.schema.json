@@ -16,7 +16,6 @@
     },
     "plugins": {
       "type": "array",
-      "maxItems": 256,
       "description": "sorted by name and then version, each once; the schema cannot see the order, so the reader holds it",
       "items": {
         "type": "object",

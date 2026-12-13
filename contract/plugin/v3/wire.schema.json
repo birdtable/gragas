@@ -654,12 +654,11 @@
    "required": [
     "contract",
     "features",
-    "op",
-    "body"
+    "op"
    ],
    "properties": {
     "contract": {
-     "const": 3
+     "enum": [2, 3]
     },
     "features": {
      "type": "array",
@@ -674,7 +673,8 @@
       "entries",
       "findings",
       "rank",
-      "preset"
+      "preset",
+      "describe"
      ]
     },
     "body": {
