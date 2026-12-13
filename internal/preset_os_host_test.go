@@ -64,7 +64,7 @@ func osHostPlants(preset string) map[string]string {
 }
 
 // TestThePresetShowsAnOperatingSystemPackageOutsideTheHostLayerRed runs the
-// pinned golangci-lint with presets/golangci-lint/.golangci.yml, a project's host layer
+// pinned golangci-lint with presets/golangci-lint/golangci.yml, a project's host layer
 // set in the os-host slot and in an exclusion of forbidigo, over a module of
 // plants: x/sys, flock, gopsutil and runtime.GOOS and runtime.GOARCH are
 // reported in each package outside the layer, and in none inside it, and the
@@ -72,7 +72,7 @@ func osHostPlants(preset string) map[string]string {
 // Planted failure: the preset drops the os-host row or the forbidigo pattern,
 // or its files line spares the plants outside the layer.
 func TestThePresetShowsAnOperatingSystemPackageOutsideTheHostLayerRed(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
+	raw, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
