@@ -191,6 +191,35 @@ func (s *Store) WriteRules(ctx context.Context, dir string) (err error) {
 			return fmt.Errorf("store: write rules: %w", err)
 		}
 	}
+	return removeStale(root, files)
+}
+
+// removeStale removes each rule file of the root that no rule is written to:
+// a concern whose last rule is gone would otherwise bring its rules back at
+// the next load.
+func removeStale(root *os.Root, files map[string][]byte) error {
+	folders, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return fmt.Errorf("store: write rules: %w", err)
+	}
+	for _, f := range folders {
+		if !f.IsDir() {
+			continue
+		}
+		entries, err := fs.ReadDir(root.FS(), f.Name())
+		if err != nil {
+			return fmt.Errorf("store: write rules: %w", err)
+		}
+		for _, e := range entries {
+			name := path.Join(f.Name(), e.Name())
+			if _, kept := files[name]; kept || e.IsDir() || !strings.HasSuffix(name, ".jsonl") {
+				continue
+			}
+			if err := root.Remove(name); err != nil {
+				return fmt.Errorf("store: write rules: %w", err)
+			}
+		}
+	}
 	return nil
 }
 

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -117,5 +118,29 @@ func TestARuleLineWithASecondSpellingIsRefused(t *testing.T) {
 		if err := s.Close(); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// A concern whose last rule is deleted has no file after the write, so its
+// rules do not come back at the next load.
+// Risk: a deleted rule returns at load from the file that was never removed.
+func TestDeletingAConcernsLastRuleLeavesNoFileAndNoRuleComesBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	rules := t.TempDir()
+	put(t, rules, "go/a.jsonl", lineA)
+	put(t, rules, "go/b.jsonl", lineB)
+	s := loadRulebook(ctx, t, rules)
+	mustExec(ctx, t, s.db, `DELETE FROM exemptions WHERE rule_id = 'go.b.1'`)
+	mustExec(ctx, t, s.db, `DELETE FROM rules WHERE id = 'go.b.1'`)
+	if err := s.WriteRules(ctx, rules); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(rules, "go", "b.jsonl")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("go/b.jsonl is still there (%v)", err)
+	}
+	want := []string{"go.a.1|go|a", "go.a.1>s1", "go.a.1>s2", "go.a.1>s2:generated code"}
+	if got := state(ctx, t, loadRulebook(ctx, t, rules)); !slices.Equal(got, want) {
+		t.Errorf("after the delete, the load gave %v, want %v", got, want)
 	}
 }
