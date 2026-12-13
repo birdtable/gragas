@@ -21,12 +21,12 @@ import (
 const pluginWasm = "\x00asm\x01\x00\x00\x00"
 
 const (
-	entriesRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":1,"features":[],"op":"entries"}`
+	entriesRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"entries"}`
 	// runPlan is a plan for run of round 0, whose answer is one run step of
 	// the granted program lint-a: a step plugin test never runs.
-	runPlan    = `{"body":{"config":[],"fixtures":[],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":1,"features":[],"op":"plan"}`
+	runPlan    = `{"body":{"config":[],"fixtures":[],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"plan"}`
 	runStep    = `{"ok":{"final":true,"steps":[{"argv":["--list"],"kind":"run","program":"lint-a"}]}}`
-	configPlan = `{"body":{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":1,"features":[],"op":"plan"}`
+	configPlan = `{"body":{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"plan"}`
 	entryB     = `{"key":"b","on":true,"options":null,"severity":"error","value":1}`
 	entryA     = `{"key":"a","on":true,"options":null,"severity":"error","value":1}`
 )
@@ -35,7 +35,7 @@ const (
 // check this command runs, with the module pluginModule scripts.
 func pluginBundle() map[string]string {
 	return map[string]string{
-		"plugin.yaml": `contract: 1
+		"plugin.yaml": `contract: 2
 needs: []
 name: lint-a
 version: 2.0.0

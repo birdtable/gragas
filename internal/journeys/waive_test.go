@@ -47,7 +47,7 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 	}
 	args := waiveArgs("2099-12-31", "--ticket", "TEAM-12")
 	plan := run(t, dir, env, args...)
-	ends(t, "waive without --apply", plan, 6, "waiver w-1", "go.errors.1 waived for internal/legacy", "no plugin of this release gives the text", ".gragas/waivers.yaml")
+	ends(t, "waive without --apply", plan, 6, "waiver w-1", "go.errors.1 waived for internal/legacy", "by hand, citing w-1", ".gragas/waivers.yaml")
 	unwritten("a dry run")
 	goldenShown(t, "waive-plan-80", createdOn.ReplaceAllString(scrub(transcript(args, plan), dir), "<today>"))
 

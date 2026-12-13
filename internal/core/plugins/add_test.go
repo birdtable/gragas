@@ -17,7 +17,7 @@ import (
 func addModule() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 
 func addManifest(wasm []byte) []byte {
-	return []byte(`contract: 1
+	return []byte(`contract: 2
 needs: []
 name: standin
 version: 1.0.0

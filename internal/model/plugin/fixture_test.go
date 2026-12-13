@@ -17,7 +17,7 @@ import (
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // fixtureDir is the contract's valid and invalid documents, read as files.
-const fixtureDir = "../../testdata/plugin-v1"
+const fixtureDir = "../../testdata/plugin-v2"
 
 // codec is a generated type seen from outside: it reads a Value and writes
 // one back.

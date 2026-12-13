@@ -86,7 +86,7 @@ func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) r
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := "contract: 1\nneeds: []\nname: standin\nversion: 1.0.0\ntool: standin\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries, findings, preset]\nextends: false\nwarning: false\n" +
+	manifest := "contract: 2\nneeds: []\nname: standin\nversion: 1.0.0\ntool: standin\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries, findings, preset]\nextends: false\nwarning: false\n" +
 		manifestPrograms + "\n  - id: standin\n    path: bin/standin\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\npreset:\n  path: standin.conf\n  inputs: []\n  mark: true\nwasm: " + sha256Of(module) + "\n"
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.yaml": manifest, "plugin.wasm": string(module)})
 	put(t, dir, provePair(bad))

@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "contract/plugin/v1/wire.schema.json",
+ "$id": "contract/plugin/v2/wire.schema.json",
  "$defs": {
   "key":      {"type": "string", "minLength": 1, "maxLength": 512},
   "path":     {"type": "string", "minLength": 1, "maxLength": 4096},
@@ -131,7 +131,7 @@
                 "path":    {"type": "string", "maxLength": 1024}}},
   "request":  {"type": "object", "required": ["contract","features","op","body"],
                "properties": {
-                "contract": {"const": 1},
+                "contract": {"const": 2},
                 "features": {"type": "array", "maxItems": 4096, "items": {"type": "string"}},
                 "op":       {"enum": ["plan","entries","findings","rank","preset"]},
                 "body":     {"type": "object"}}},

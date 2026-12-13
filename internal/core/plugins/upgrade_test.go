@@ -29,7 +29,7 @@ const (
 
 // upFiles is the standin bundle of version, its manifest asking for programs.
 func upFiles(version, programs string) []model.File {
-	manifest := `contract: 1
+	manifest := `contract: 2
 needs: []
 name: standin
 version: ` + version + `

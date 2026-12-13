@@ -1,6 +1,6 @@
 [
   {
-    "contract": 1,
+    "contract": 2,
     "needs": [],
     "name": "lint-a",
     "version": "2.0.0",
@@ -35,16 +35,25 @@
     "wiring": {
       "import": {
         "at": "/extends",
-        "form": "list"
+        "form": "list",
+        "target": "{build}"
       },
       "install": [
         "npm",
         "install",
         "--save-dev",
-        "lint-a"
+        "{source}@{version}"
       ]
     },
     "resolve_from": "node_modules",
+    "locate": {
+      "manifest": "package.json",
+      "name": "/name",
+      "version": "/version"
+    },
+    "waive": {
+      "comment": "// lint-a-disable-next-line {entry} -- gragas waiver {waiver}"
+    },
     "counted": {
       "fold_keys": true,
       "exclusions": [["linters", "exclusions", "rules"], ["issues", "exclude-dirs"], ["run", "skip_files"]],
@@ -82,7 +91,7 @@
     "wasm": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   },
   {
-    "contract": 1,
+    "contract": 2,
     "needs": [
       "describe",
       "cache-vars",
@@ -111,6 +120,24 @@
         "count"
       ]
     },
+    "place": [
+      "lint-b.toml",
+      "lint-b-extra.toml"
+    ],
+    "setting": {
+      "file": "lint-b.toml",
+      "argv": [
+        "--config",
+        "{file}"
+      ]
+    },
+    "locate": {
+      "modfile": "tools/go.mod",
+      "module": "example.com/lint-b/v2"
+    },
+    "waive": {
+      "comment": "# lint-b: ignore[{entry}] waiver {waiver}"
+    },
     "programs": [
       {
         "id": "lint-b",
@@ -126,5 +153,40 @@
       }
     ],
     "wasm": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  {
+    "contract": 2,
+    "needs": [],
+    "name": "lint-c",
+    "version": "1.0.0",
+    "tool": "lint-c",
+    "tool_versions": ">=1.0.0",
+    "targets": [
+      "config"
+    ],
+    "provides": [
+      "entries"
+    ],
+    "extends": false,
+    "warning": false,
+    "place": [
+      "lint-c.json"
+    ],
+    "setting": {
+      "file": "lint-c.json",
+      "at": "/lint-c/config",
+      "form": "string"
+    },
+    "programs": [
+      {
+        "id": "lint-c",
+        "path": "bin/lint-c",
+        "version_argv": [
+          "-V"
+        ],
+        "versions": ">=1.0.0"
+      }
+    ],
+    "wasm": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
   }
 ]

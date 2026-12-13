@@ -24,7 +24,7 @@ const (
 )
 
 func env(op, body string) string {
-	return `{"body":` + body + `,"contract":1,"features":[],"op":"` + op + `"}`
+	return `{"body":` + body + `,"contract":2,"features":[],"op":"` + op + `"}`
 }
 
 func kase(name, op, body, resp string) plugintest.Case {

@@ -18,10 +18,10 @@ import (
 // time, and a call of the real host gives a bad answer where the fake gives a
 // good one.
 func FuzzServe(f *testing.F) {
-	f.Add([]byte(`{"contract":1,"features":[],"op":"rank","body":{"tool_version":"1.0.0","pairs":[{"key":"k","aspect":"value","preset":2,"found":1}]}}`))
-	f.Add([]byte(`{"contract":1,"features":[],"op":"plan","body":{"tool_version":"1.0.0","config":[],"have":[],"for":"config","target":"source","round":0}}`))
-	f.Add([]byte(`{"contract":1,"features":[],"op":"entries","body":{"tool_version":"1.0.0","config":[{"path":"a","data":{"text":"b warning\n-c\n"}}],"have":[],"target":"source"}}`))
-	f.Add([]byte(`{"contract":1,"features":[],"op":"preset","body":{"tool_version":"1.0.0","inputs":[],"entries":[{"key":"bug","target":"source","trial":false,"rules":["r"]}]}}`))
+	f.Add([]byte(`{"contract":2,"features":[],"op":"rank","body":{"tool_version":"1.0.0","pairs":[{"key":"k","aspect":"value","preset":2,"found":1}]}}`))
+	f.Add([]byte(`{"contract":2,"features":[],"op":"plan","body":{"tool_version":"1.0.0","config":[],"have":[],"for":"config","target":"source","round":0}}`))
+	f.Add([]byte(`{"contract":2,"features":[],"op":"entries","body":{"tool_version":"1.0.0","config":[{"path":"a","data":{"text":"b warning\n-c\n"}}],"have":[],"target":"source"}}`))
+	f.Add([]byte(`{"contract":2,"features":[],"op":"preset","body":{"tool_version":"1.0.0","inputs":[],"entries":[{"key":"bug","target":"source","trial":false,"rules":["r"]}]}}`))
 	f.Add([]byte(`{"op":"nope","body":{}}`))
 	f.Add([]byte(`not json`))
 	f.Add([]byte(``))

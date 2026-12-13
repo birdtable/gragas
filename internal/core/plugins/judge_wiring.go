@@ -1,0 +1,185 @@
+package plugins
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// The bounds the manifest schema states on place and waive.comment, held here
+// for a value built in Go, which has met no schema. Of the wiring, Go holds
+// only these, the place names' characters and each template's holes; the
+// character sets of the argv words, the import target, the install words,
+// setting.at and the locate fields are the schema's alone, held when a
+// manifest is decoded. A value filled into a template (plugin.Fill) is the
+// project's or the lock's, so its caller holds it to its field's
+// characters again and prints it through plugin.Shown.
+const (
+	maxPlace       = 16
+	maxPlaceName   = 128
+	maxWaiveText   = 256
+	maxSettingArgv = 16
+)
+
+// placeName is one name of place: one step, starting with a letter, a digit
+// or _, and ending in one or in -, as the schema's placeName says.
+var placeName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
+
+// judgeWiring holds what contract 2 adds to a manifest to what no schema can
+// say: how place, setting, extends, locate and resolve_from stand together,
+// and which placeholders each text may hold. It refuses, the first it meets:
+//
+//   - a place that is empty or past 16 names, a name that is not one step
+//     of the schema's form or is past 128 bytes, or a name that one disk
+//     would hold as an earlier one (model.SameName), so two placed files
+//     could never be told apart;
+//   - a setting where place is not held, a setting that holds neither form
+//     or both, a setting whose file is not one of place, and argv words
+//     that are empty, past 16, or name no {file};
+//   - no setting where place is held and extends is false: the placed file
+//     would be pointed at by nothing;
+//   - an import whose target is empty or holds a placeholder but {build};
+//   - an install word that holds a placeholder but {source} and {version};
+//   - a locate that holds neither form or both, and an npm locate where
+//     resolve_from is not held, since the installed build is found below it;
+//   - a waive.comment that is empty, past 256 bytes, holds a character a
+//     screen does not show as written, holds a placeholder but {entry} and
+//     {waiver}, or cites no {waiver}.
+func judgeWiring(m plugin.Manifest) error {
+	if err := judgePlace(m.Place); err != nil {
+		return err
+	}
+	if err := judgeSetting(m); err != nil {
+		return err
+	}
+	if w := m.Wiring; w != nil {
+		if w.Import != nil {
+			if w.Import.Target == "" {
+				return &ManifestError{Path: "/wiring/import/target", Why: "an import names its target, which is what the extends line names"}
+			}
+			if _, err := plugin.Holes(w.Import.Target, plugin.HoleBuild); err != nil {
+				return &ManifestError{Path: "/wiring/import/target", Why: err.Error()}
+			}
+		}
+		for i, word := range w.Install {
+			if _, err := plugin.Holes(word, plugin.HoleSource, plugin.HoleVersion); err != nil {
+				return &ManifestError{Path: fmt.Sprintf("/wiring/install/%d", i), Why: err.Error()}
+			}
+		}
+	}
+	if err := judgeLocate(m); err != nil {
+		return err
+	}
+	if m.Waive != nil {
+		return judgeWaive(m.Waive.Comment)
+	}
+	return nil
+}
+
+// judgePlace holds each name of place to one step of the schema's form, and
+// no two to one name on a disk that folds names.
+func judgePlace(place []string) error {
+	if place == nil {
+		return nil
+	}
+	if len(place) == 0 || len(place) > maxPlace {
+		return &ManifestError{Path: "/place", Why: fmt.Sprintf("place holds %d names, and holds 1 to %d; leave it out to place nothing", len(place), maxPlace)}
+	}
+	for i, name := range place {
+		at := fmt.Sprintf("/place/%d", i)
+		if len(name) > maxPlaceName || !placeName.MatchString(name) {
+			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is not one name below the tool's presets folder: one step of letters, digits, ., _ and -, never . or .., starting with a letter, a digit or _, not ending in a dot, at most %d bytes", plugin.Shown(name), maxPlaceName)}
+		}
+		if j := slices.IndexFunc(place[:i], func(p string) bool { return model.SameName(p, name) }); j >= 0 {
+			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is place %d's name, %s, on a disk that folds names, and each placed file is its own", plugin.Shown(name), j, plugin.Shown(place[j]))}
+		}
+	}
+	return nil
+}
+
+// judgeSetting holds the setting to place and to extends.
+func judgeSetting(m plugin.Manifest) error {
+	s := m.Setting
+	if s == nil {
+		if m.Place != nil && !m.Extends {
+			return &ManifestError{Path: "/setting", Why: "place is held and extends is false, so a setting must point the tool at a placed file"}
+		}
+		return nil
+	}
+	if m.Place == nil {
+		return &ManifestError{Path: "/setting", Why: "a setting points the tool at a placed file, and place is not held"}
+	}
+	var file, form string
+	switch {
+	case s.At != nil && s.Argv == nil:
+		file, form = s.At.File, "at"
+	case s.Argv != nil && s.At == nil:
+		file, form = s.Argv.File, "argv"
+	default:
+		return &ManifestError{Path: "/setting", Why: "a setting holds exactly one of its two forms, at or argv"}
+	}
+	if !slices.Contains(m.Place, file) {
+		return &ManifestError{Path: "/setting/file", Why: fmt.Sprintf("%s is not one of place, and a setting points the tool at a placed file", plugin.Shown(file))}
+	}
+	if form == "at" {
+		return nil
+	}
+	argv := s.Argv.Argv
+	if len(argv) == 0 || len(argv) > maxSettingArgv {
+		return &ManifestError{Path: "/setting/argv", Why: fmt.Sprintf("argv holds %d words, and holds 1 to %d", len(argv), maxSettingArgv)}
+	}
+	named := false
+	for i, word := range argv {
+		holes, err := plugin.Holes(word, plugin.HoleFile)
+		if err != nil {
+			return &ManifestError{Path: fmt.Sprintf("/setting/argv/%d", i), Why: err.Error()}
+		}
+		named = named || len(holes) > 0
+	}
+	if !named {
+		return &ManifestError{Path: "/setting/argv", Why: "no word names {file}, so the words point the tool at no placed file"}
+	}
+	return nil
+}
+
+// judgeLocate holds locate to one form, and an npm locate to resolve_from.
+func judgeLocate(m plugin.Manifest) error {
+	l := m.Locate
+	if l == nil {
+		return nil
+	}
+	switch {
+	case l.Npm != nil && l.GoTool == nil:
+		if m.ResolveFrom == nil {
+			return &ManifestError{Path: "/locate", Why: "an npm locate reads the installed build below resolve_from, and resolve_from is not held"}
+		}
+	case l.GoTool != nil && l.Npm == nil:
+	default:
+		return &ManifestError{Path: "/locate", Why: "a locate holds exactly one of its two forms, npm or go-tool"}
+	}
+	return nil
+}
+
+// judgeWaive holds the waive comment to its bound, to the shown class, and
+// to its placeholders, of which {waiver} stands at least once.
+func judgeWaive(c string) error {
+	const at = "/waive/comment"
+	if c == "" || len(c) > maxWaiveText {
+		return &ManifestError{Path: at, Why: fmt.Sprintf("the comment holds %d bytes, and holds 1 to %d", len(c), maxWaiveText)}
+	}
+	if strings.IndexFunc(c, model.Unshowable) >= 0 {
+		return &ManifestError{Path: at, Why: fmt.Sprintf("%s holds a character a screen does not show as written", plugin.Shown(c))}
+	}
+	holes, err := plugin.Holes(c, plugin.HoleEntry, plugin.HoleWaiver)
+	if err != nil {
+		return &ManifestError{Path: at, Why: err.Error()}
+	}
+	if !slices.Contains(holes, plugin.HoleWaiver) {
+		return &ManifestError{Path: at, Why: fmt.Sprintf("%s cites no {waiver}, and the comment cites the waiver it writes for", plugin.Shown(c))}
+	}
+	return nil
+}

@@ -669,7 +669,22 @@ func (t *Table) PureMay(pkg, imp string) bool {
 		return true
 	}
 	e, ok := t.Owner(imp)
-	return ok && e.Pure && e.Owner == pkg
+	return ok && e.pureFor(pkg)
+}
+
+// pureFor says a non-test file of pkg may import the pure library e: pkg
+// owns it, or an also row names pkg for more than its test files. A pure
+// layer's allow list is the whole package's and leaves its test files out,
+// so an also of tests alone adds nothing to it, and an also that names some
+// files is held to them by the library's own-row deny, which spares only
+// those files.
+func (e External) pureFor(pkg string) bool {
+	if !e.Pure {
+		return false
+	}
+	return e.Owner == pkg || slices.ContainsFunc(e.Also, func(a Also) bool {
+		return a.Owner == pkg && !slices.Equal(a.Files, []string{"tests"})
+	})
 }
 
 // contextsTable reads the contexts: table.

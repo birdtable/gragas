@@ -229,7 +229,7 @@ type redRunWorkflow struct {
 // test.yml's call, so its run is the red line of the guards it breaks; a push runs on main alone,
 // and runs no job there. The run can keep
 // nothing past itself: the workflow's token reads contents and no job's token writes, the file names
-// no secret, and no step saves a cache (no actions/cache, and setup-go's cache is off). With no write and no secret, a red run records nothing and pushes nothing,
+// no secret, and no step saves a cache (no actions/cache, and the call's cache is off or read, which never write). With no write and no secret, a red run records nothing and pushes nothing,
 // and red/** is not main. Risk: a red
 // branch whose labelled run never starts, so a guard is called proved on no run, or a run of planted breaks
 // that writes the repository, reads a secret or leaves a cache that a run on main restores.
@@ -248,7 +248,8 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
 		{"a job's token writes", "    permissions:\n      contents: read\n", "    permissions:\n      contents: write\n"},
 		{"the shared call reads a secret", never, never + "      token: ${{ secrets.RELEASE_TOKEN }}\n"},
-		{"the shared call saves its cache", "      cache: off\n", "      cache: on\n"},
+		{"the shared call saves its cache", "      cache: read\n", "      cache: on\n"},
+		{"the shared call names no cache", "      cache: read\n", ""},
 		{"a step saves a cache", verdictStep, "    steps:\n      - uses: actions/cache/save@v4\n        with:\n          path: .tools\n          key: tools\n      - uses: birdtable/ci/actions/verdict@"},
 	} {
 		planted := strings.Replace(text, plant.old, plant.new, 1)
@@ -287,8 +288,10 @@ func redRunProblems(text string) []string {
 		out = append(out, "it names a secret")
 	}
 	for name, job := range w.Jobs {
-		if cache := fmt.Sprint(job.With["cache"]); job.Uses != "" && cache != "off" && cache != "false" {
-			out = append(out, "job "+name+"'s call of "+job.Uses+" does not set cache: off, so a red run may save a cache")
+		// off restores and saves nothing; read restores and saves nothing either, because go-lib's save writes only on main's schedule or
+		// dispatch and test.yml has neither trigger (the push is held to main above, and a pull request or merge group never writes).
+		if cache := fmt.Sprint(job.With["cache"]); job.Uses != "" && cache != "off" && cache != "false" && cache != "read" {
+			out = append(out, "job "+name+"'s call of "+job.Uses+" does not set cache: off or read, so a red run may save a cache")
 		}
 		for scope, level := range job.Permissions {
 			if level != "read" && level != "none" {

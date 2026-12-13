@@ -386,7 +386,7 @@ layers:
     kind: pure
     packages:
       - internal/dev/generate/pluginwire
-    holds: "the second generator of gragas-generate: plugin contract 1's Go types and their ToCanon and FromCanon, read from contract/plugin/v1/*.schema.json; it reads the two schemas and writes internal/model/plugin, and nothing else"
+    holds: "the second generator of gragas-generate: plugin contract 2's Go types and their ToCanon and FromCanon, read from contract/plugin/v2/*.schema.json; it reads the two schemas and writes internal/model/plugin, and nothing else"
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     product: "gragas's: internal/dev/generate/pluginwire turns the plugin contract, which only gragas's schemas describe, into the types the engine reads a plugin's messages with; it is the one place the schema's bounds are written down as code, so no copy of them is kept by hand, and no platform home is named in this table"
     may:
@@ -701,7 +701,7 @@ layers:
     kind: pure
     packages:
       - internal/readglob
-    holds: "plugin contract 1's read-glob grammar: the glob a plugin's read step names and the match of a path against it, moved from host/tool so that the host's read step, the plugin test (C23) and the engine's codec match by one matcher and none keeps a copy; contract/plugin/v1 holds the two schemas alone; pure, no I/O"
+    holds: "plugin contract 2's read-glob grammar: the glob a plugin's read step names and the match of a path against it, moved from host/tool so that the host's read step, the plugin test (C23) and the engine's codec match by one matcher and none keeps a copy; contract/plugin/v2 holds the two schemas alone; pure, no I/O"
     template: "a leaf package"
     product: "gragas's: the contract's read-glob grammar, which only gragas's schemas and plugins write; no platform home is named in this table"
     may: []
@@ -731,7 +731,7 @@ layers:
     kind: pure
     packages:
       - internal/model/plugin
-    holds: "plugin contract 1's types, generated from contract/plugin/v1/*.schema.json by gragas-generate's second generator (internal/dev/generate/pluginwire): types, constants and each type's ToCanon and FromCanon, which refuse what the schema says and a type can hold"
+    holds: "plugin contract 2's types, generated from contract/plugin/v2/*.schema.json by gragas-generate's second generator (internal/dev/generate/pluginwire): types, constants and each type's ToCanon and FromCanon, which refuse what the schema says and a type can hold"
     template: "a leaf package of generated types and their codec, as contract-model"
     product: "gragas's: the plugin contract's generated types, which only gragas's schemas describe; no platform home is named in this table"
     may:
@@ -752,7 +752,7 @@ layers:
     kind: pure
     packages:
       - internal/core/wire
-    holds: "the engine's codec of plugin contract 1: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
+    holds: "the engine's codec of plugin contract 2: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
     template: "a context as contract's row, with internal/model/plugin for its leaf"
     may:
       - internal/canon
@@ -804,6 +804,7 @@ layers:
       - internal/digest
       - internal/model
       - internal/model/plugin
+      - internal/ordered
       - internal/pluginbundle
       - internal/port
     std:
@@ -1077,7 +1078,7 @@ external:
     # the parent processes, is go-console/ui's.
     also:
       - {owner: internal/cli/root, why: "the plan, apply, way-back and next lines are quoted by shell.Quote, not by hand-written quoters; the root is the one line maker, and contract reaches it through the session"}
-      - {owner: internal/core/api, why: "test files only: its journal test reads the quoted line back"}
+      - {owner: internal/core/api, why: "test files only: its journal test reads the quoted line back", files: [tests]}
       - {owner: cmd/gragas, why: "its restore test hands JournalRestore the command tree's Liner over the host Journal, and main hands the root the dialect its lines are written for"}
       - {owner: internal/host/term, why: "HereDialect hands main go-console/ui's dialect of the shell gragas was started from, for the shell setting's auto"}
       - {owner: internal/host/tool, why: "a version run that exits non-zero is refused with its line to paste quoted by shell.Quote for the dialect main hands tool.Config, or, with none or an argv Quote refuses, the step in words; the hand-joined line it replaces quoted the path alone", files: [tool.go, locate.go, tests]}
@@ -1305,11 +1306,17 @@ external:
     # grant's versions (host/tool's step runner) are one reading.
   - path: golang.org/x/mod/modfile
     owner: cmd/gragas-dev
+    pure: true
+    also:
+      - {owner: internal/core/plugins, files: [locate.go], why: "a plugin's go-tool locate (plugin contract 2) reads the version of one module from the require line of the project's modfile as go reads it, by modfile.Parse (ParseLax drops the replace lines), and refuses a replace of it; it parses bytes the core was handed and reaches nothing"}
     # The commit tier's read of go.mod and tools/go.mod (supply.health.2):
     # each require, its // indirect mark and each replace as go itself
     # reads them, not a hand-written parse of the file.
   - path: golang.org/x/mod/module
     owner: cmd/gragas-dev
+    pure: true
+    also:
+      - {owner: internal/core/plugins, files: [locate.go], why: "a go-tool locate holds the module and version of a go.sum line to module.Check, as go names them, not a hand-written pattern"}
     # module.IsPseudoVersion: a pseudo-version in each of its three forms,
     # as go names it, not a hand-written pattern of the version.
   - path: golang.org/x/text
