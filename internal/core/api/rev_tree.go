@@ -61,15 +61,6 @@ func newRevTree(ctx context.Context, tree port.Tree, h port.History, root model.
 	return t, nil
 }
 
-// write lays data over the file at p, as a replay's plan leaves it.
-func (t *revTree) write(p string, data []byte) {
-	if _, ok := t.files[p]; !ok {
-		t.sorted = nil
-	}
-	t.files[p] = model.Entry{Path: p, Size: int64(len(data))}
-	t.data[p] = slices.Clone(data)
-}
-
 // paths are the tree's files, sorted. The slice is shared: do not change it.
 func (t *revTree) paths() []string {
 	if t.sorted == nil {

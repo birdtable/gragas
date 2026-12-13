@@ -30,13 +30,6 @@ type GateIn struct {
 	// since the merge base holds the branch to the restart.
 	TipRef     string
 	TipHistory []byte
-	// Unrecorded is what judging each commit since the merge base found, as
-	// guard staged judges a commit a merge brings in: each against its own
-	// parent, its lines' commands made again over that parent's tree. A
-	// commit is judged over its own tree, never over the other side's, so a
-	// branch that merged another holds each side's plans as they were made.
-	// The caller makes them with Unrecorded and UnrecordedCommit.
-	Unrecorded []model.GateFinding
 	// Releases are the rulebook's releases, each with the digests of the
 	// entries its history.jsonl holds.
 	Releases []Release
@@ -88,7 +81,6 @@ func Gate(in GateIn) []model.GateFinding {
 	}
 	out = append(out, twice(in.HistoryFile, now, since)...)
 	out = append(out, diverged(in.HistoryFile, now, since)...)
-	out = append(out, in.Unrecorded...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
 	out = append(out, trials(in, now)...)
@@ -273,35 +265,6 @@ func fieldMoves(before, after model.Lifecycle) []fieldMove {
 		{"replaced_by", string(before.ReplacedBy), string(after.ReplacedBy)},
 		{"literal", before.Literal, after.Literal},
 	}
-}
-
-// Unrecorded is a finding for each lifecycle field commit holds otherwise
-// than its own lines' commands leave it, as GuardEdit lists the changes:
-// a change made by hand and committed with no entry. history.jsonl itself is
-// held by the lines of the merge base and the chain. commit is the short
-// name of the commit, as a listing names it.
-func Unrecorded(commit string, changes []model.Guarded) []model.GateFinding {
-	var out []model.GateFinding
-	for _, c := range changes {
-		if c.Entity == "history.jsonl" {
-			continue
-		}
-		fix := c.Command
-		if fix == "" {
-			fix = "put " + c.Field + " back as it was: no command changes it by hand"
-		}
-		out = append(out, gateFinding(model.GateUnrecorded, "", 0, c.Entity,
-			fmt.Sprintf("commit %s makes %s of %s %s with no entry of its own (it was %s)", commit, c.Field, c.Entity, orNone(c.After), orNone(c.Before)), fix))
-	}
-	return out
-}
-
-// UnrecordedCommit is the finding of a commit that cannot be held to its own
-// lines, why, with the line that mends it: a line no command made, a plan
-// whose digest is not its command's, a rulebook it cannot read. file is the
-// history.jsonl it is about.
-func UnrecordedCommit(commit, file, why, fix string) model.GateFinding {
-	return gateFinding(model.GateUnrecorded, file, 0, "commit:"+commit, "commit "+commit+" cannot be held to its own entries: "+why, fix)
 }
 
 // entriesSince are the entries now holds that the merge base does not: the

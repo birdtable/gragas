@@ -14,7 +14,7 @@ TestFetchInARulebookPlansTheParentThenFetchesIt
 TestFieldsRuleGoldens
 TestHelpAndVersionJSONAtThreeWidths
 TestInitGoldens
-TestInitJSONCarriesTheGuardLines
+TestInitJSONCarriesTheIgnoreLine
 TestJSONIsOneDocumentWithASchemaNumber
 TestPluginAddDryRunApplyAndASecondRun
 TestPluginAddJSONApply
@@ -47,8 +47,6 @@ TestTheCrashGoldens
 TestTheExplainGoldens
 TestExplainShowsTheProofGridsCells
 TestTheGoldensHoldWhatAPersonReads
-TestTheGuardEditGoldens
-TestTheGuardStagedGoldens
 TestTheJournalGoldens
 TestTheJournalJSONDocuments
 TestTheOwnersGateTranscripts
@@ -61,7 +59,6 @@ TestThePtyHelp
 TestThePtyJourneysHoldAtNarrowWidths
 TestThePtyLink
 TestThePtyMenuInEachContext
-TestThePtyOwnerFlow
 TestThePtyProve
 TestThePtyRefusal
 TestTheStatusCaseGoldens

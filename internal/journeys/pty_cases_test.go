@@ -112,30 +112,12 @@ func ptyCases() []ptyCase {
 		{journey: "happy-path", name: "journal-list", args: []string{"journal", "list"}, world: closedRun},
 		{journey: "refusal", name: "journal-restore-refused", args: []string{"journal", "restore", "r1"}, code: 5, world: movedFile},
 		{journey: "prove", name: "prove-apply", args: []string{"prove", "--apply"}, world: proving},
-		{journey: "owner", name: "owner-hand-edit-refused", args: []string{"guard", "staged"}, code: 5, world: ownerWorld(func(t *testing.T, dir string, env map[string]string) {
-			t.Helper()
-			handPromote(t, dir)
-			gitIn(t, dir, env, "add", "-A")
-		})},
 		{journey: "link", name: "link-explain", args: []string{"explain", "go.errors.1"}, world: linked},
 	}
 }
 
 // day is a date as the binary writes one from its clock, which no test sets.
 var day = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`)
-
-// ownerWorld is the owner's rulebook as check reads it: guard staged's promote
-// rulebook under git, its one commit branched as the base the environment
-// names, then made by set. A date the clock gives is <day> in the transcript,
-// and the run a write ends with is run <id>, as init's goldens mask it.
-func ownerWorld(set func(t *testing.T, dir string, env map[string]string)) func(t *testing.T) ptyWorld {
-	return func(t *testing.T) ptyWorld {
-		t.Helper()
-		dir, env := gateRepo(t)
-		set(t, dir, env)
-		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return runMasked(day.ReplaceAllString(scrub(s, dir), "<day>")) }}
-	}
-}
 
 // transcriptPart is one part of a pty transcript: the title line that opens it
 // ("--- menu", "--- screen at the end", "--- exit 0") and the screen lines under

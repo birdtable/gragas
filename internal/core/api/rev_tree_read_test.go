@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 	"strings"
 	"testing"
@@ -172,28 +171,5 @@ func TestAHistoryThatAnswersAFileShortCannotMisassignTheOthers(t *testing.T) {
 	got, err := readOne(t, rev, &shapedHistory{short: true}, "d/a.yaml", "d/b.yaml", "d/c.yaml")
 	if err != nil || string(got[0]) != "a\n" || string(got[1]) != "b\n" || string(got[2]) != "c\n" {
 		t.Errorf("reading the folder = %q, %v; want a, b, c", got, err)
-	}
-}
-
-// TestAnEmptiedTreeListsNothingWhateverItsSourceListedFirst: the tree a
-// guard empties from the one it has listed holds no file, so its listing is
-// empty and it lacks the folders of the source.
-// Risk: the sorted-path cache copied into the emptied tree listed the source's
-// paths over files the tree no longer holds, as entries with no path.
-func TestAnEmptiedTreeListsNothingWhateverItsSourceListedFirst(t *testing.T) {
-	t.Parallel()
-	w := porttest.NewWorld(t)
-	root := w.Seed("repo", map[string]string{"x": "x\n"})
-	files := map[string]string{"fixture/base/rulebook.yaml": "a\n", "fixture/other/rulebook.yaml": "b\n", "note.txt": "n\n"}
-	w.SeedRepo(root, porttest.Repo{Tags: map[string]porttest.Rev{"v1": {Commit: "c1", Files: files}}})
-	got, err, serr := coreapi.EmptiedTreeListing(context.Background(), w.Ports().Tree, w.Ports().History, root, "v1", "fixture")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 0 {
-		t.Errorf("the emptied tree lists %d entries, want none: %v", len(got), got)
-	}
-	if !errors.Is(serr, fs.ErrNotExist) {
-		t.Errorf("the emptied tree says of fixture: %v, want it does not exist", serr)
 	}
 }

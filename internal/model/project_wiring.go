@@ -26,8 +26,6 @@ func WiringKinds() []WiringKind {
 
 // The tiers a hook line is for. A tier this set does not name gets no line.
 const (
-	// TierAgent is the agent's own hook, which calls gragas.
-	TierAgent = "agent"
 	// TierPreCommit is git's pre-commit hook.
 	TierPreCommit = "pre-commit"
 	// TierPrePush is git's pre-push hook.
@@ -35,7 +33,7 @@ const (
 )
 
 // WiringTiers is the closed set of hook tiers, in the order printed.
-func WiringTiers() []string { return []string{TierAgent, TierPreCommit, TierPrePush} }
+func WiringTiers() []string { return []string{TierPreCommit, TierPrePush} }
 
 // WiringLine is one line init prints for a person to add. It is printed and
 // never written.

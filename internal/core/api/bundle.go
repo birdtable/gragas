@@ -143,27 +143,6 @@ type pinnedRelease struct {
 	moved *release.Moved
 }
 
-// unwithdrawn says what readPinned does not read (the withdrawn list's own change
-// reads it).
-const unwithdrawn = "no withdrawn list was read, so whether this release is withdrawn is not known"
-
-// section is the plan's account of the release: fetched, when fresh says a
-// reading of this plan fetched it, or read from the cache and nothing
-// fetched.
-func (r pinnedRelease) section(fresh bool) model.Section {
-	held := "held to " + r.pin.field + " " + r.pin.hash
-	line := "read from the releases cache, " + held + "; nothing was fetched"
-	if fresh {
-		line = r.fetched() + ", " + held
-	}
-	return model.Section{Title: "The " + r.pin.role + " " + r.pin.name(), Lines: []string{line, unwithdrawn}}
-}
-
-// fetched says the release was fetched, from where and into what.
-func (r pinnedRelease) fetched() string {
-	return "fetched release " + r.pin.version + " of " + r.pin.rulebook + " from " + r.source + " into the releases cache"
-}
-
 // readPinned is the bundle of the release pin names, held to its content
 // hash and fingerprint. With rs.Fetch a release the cache does not hold is
 // fetched; without, it is a *ParentError matching port.ErrNotFetched that
@@ -276,14 +255,4 @@ func parentBundle(ctx context.Context, p port.Ports, rs Releases, b model.Book) 
 		return nil, err
 	}
 	return &r, nil
-}
-
-// planParent is parentBundle as a change's plan reads it: a parent refused
-// is the plan's refusal, which names the pin to mend.
-func planParent(ctx context.Context, p port.Ports, rs Releases, b model.Book) (*pinnedRelease, error) {
-	r, err := parentBundle(ctx, p, rs, b)
-	if pin, ok := parentPin(b); ok && err != nil {
-		return nil, planRefusal(err, pin, rs.Again)
-	}
-	return r, err
 }

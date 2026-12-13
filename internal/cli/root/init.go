@@ -162,7 +162,7 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 }
 
 // sayInitDoc holds doc as the run's document and says what to add to the
-// rulebook: the guard's three hooks, the gate and the ignore line, after
+// rulebook: the ignore line, after
 // applying on a dry run.
 func (s *session) sayInitDoc(cmd *cobra.Command, doc coreapi.Init) {
 	s.data = doc
@@ -171,10 +171,6 @@ func (s *session) sayInitDoc(cmd *cobra.Command, doc coreapi.Init) {
 		head = "Add these to the rulebook:"
 	}
 	s.say(head)
-	s.say("  pre-commit hook   " + doc.Guard[0])
-	s.say("  agent settings    " + doc.Guard[1])
-	s.say("  pre-merge-commit  " + doc.Guard[2])
-	s.say("  the gate runs     " + doc.Gate)
 	s.say("  git ignore        " + doc.Ignore)
 	if doc.HashNote != "" {
 		s.say(doc.HashNote)

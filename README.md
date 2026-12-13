@@ -46,7 +46,6 @@ Every command gragas has, from one registry. The full table, with where each run
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
-| `gragas guard` | Refuse a hand edit of a lifecycle field. Takes edit, staged |
 | `gragas coverage` | List the rules tools hold and those none hold |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |

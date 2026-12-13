@@ -36,38 +36,16 @@ func gateCheck(t *testing.T, dir string, env map[string]string, args ...string) 
 	return run(t, dir, env, append([]string{"check"}, args...)...)
 }
 
-// headShort is HEAD's commit as the gate names it: its first twelve digits.
-func headShort(t *testing.T, dir string, env map[string]string) string {
-	t.Helper()
-	return strings.TrimSpace(gitIn(t, dir, env, "rev-parse", "--short=12", "HEAD"))
-}
-
-// TestCheckPassesACommandsChangeAndListsAStatusCommittedByHand: a
-// withdraw committed with its line ends done; the same status committed by
-// hand, with no hook to refuse it, is a gate finding naming the commit, the
-// field and that no command changes it by hand (agents.guards.1).
-// Risk: a hand edit that bypassed the hook passes the gate, or a command's own
-// change is held to be one.
-func TestCheckPassesACommandsChangeAndListsAStatusCommittedByHand(t *testing.T) {
+// TestCheckPassesACommandsChange: a withdraw committed with its line ends
+// done over its one commit.
+// Risk: a command's own change is held to be a finding.
+func TestCheckPassesACommandsChange(t *testing.T) {
 	t.Parallel()
 	dir, env := gateRepo(t)
 	withdrawApplied(t, dir, env, "1.0.0")
 	commitAll(t, dir, env)
-	if r := gateCheck(t, dir, env); r.code != 0 || !strings.Contains(flat(r.stdout), "0 gate findings against base, 1 commit") {
-		t.Fatalf("a promote committed whole: exit %d, want done (0) over 1 commit\n%s%s", r.code, r.stdout, r.stderr)
-	}
-
-	dir, env = gateRepo(t)
-	handPromote(t, dir)
-	commitAll(t, dir, env)
-	r := gateCheck(t, dir, env)
-	if r.code != 1 {
-		t.Fatalf("a status committed by hand: exit %d, want findings (1)\n%s%s", r.code, r.stdout, r.stderr)
-	}
-	for _, w := range []string{"lifecycle field changed without its entry", "commit " + headShort(t, dir, env), "rule:go.errors.2", "no command changes it by hand"} {
-		if !strings.Contains(flat(r.stdout), flat(w)) {
-			t.Errorf("the listing does not name %q:\n%s%s", w, r.stdout, r.stderr)
-		}
+	if r := gateCheck(t, dir, env); r.code != 0 || !strings.Contains(flat(r.stdout), "0 gate findings against base") {
+		t.Fatalf("a promote committed whole: exit %d, want done (0)\n%s%s", r.code, r.stdout, r.stderr)
 	}
 }
 
@@ -117,15 +95,18 @@ func TestCheckIsNotReadyWithNoBaseToHoldTheHistoryTo(t *testing.T) {
 }
 
 // TestCheckUnderJSONIsOneDocumentWithTheGateAndWhatIsNotAvailable: the
-// status committed by hand, under --json, is check's document on findings:
-// the merge base, the commit counted, the gate finding of its kind, and each
+// history of the base rewritten, under --json, is check's document on findings:
+// the merge base, the gate finding of its kind, and each
 // value not available yet, null with why (cli.output.9).
 // Risk: a document that drops the gate, or says a value it cannot give.
 func TestCheckUnderJSONIsOneDocumentWithTheGateAndWhatIsNotAvailable(t *testing.T) {
 	t.Parallel()
 	dir, env := gateRepo(t)
+	withdrawApplied(t, dir, env, "1.0.0")
+	commitAll(t, dir, env)
+	gitIn(t, dir, env, "branch", "-f", gateBase)
 	base := strings.TrimSpace(gitIn(t, dir, env, "rev-parse", gateBase))
-	handPromote(t, dir)
+	filestest.WriteFile(t, filepath.Join(dir, "history.jsonl"), nil)
 	commitAll(t, dir, env)
 	r := gateCheck(t, dir, env, "--json")
 	if r.code != 1 {
@@ -134,7 +115,6 @@ func TestCheckUnderJSONIsOneDocumentWithTheGateAndWhatIsNotAvailable(t *testing.
 	var doc struct {
 		Command, Word, Base string
 		BaseRef             string `json:"base_ref"`
-		Commits             int
 		Gate                []struct{ Kind, Msg string }
 		NotAvailable        []struct {
 			Name   string
@@ -145,11 +125,11 @@ func TestCheckUnderJSONIsOneDocumentWithTheGateAndWhatIsNotAvailable(t *testing.
 	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
 		t.Fatalf("standard output is not one document: %v\n%s", err, r.stdout)
 	}
-	if doc.Command != "check" || doc.Word != "findings" || doc.BaseRef != gateBase || doc.Base != base || doc.Commits != 1 {
-		t.Errorf("the document: %+v; want check's, on findings, at the merge base %s over 1 commit", doc, base)
+	if doc.Command != "check" || doc.Word != "findings" || doc.BaseRef != gateBase || doc.Base != base {
+		t.Errorf("the document: %+v; want check's, on findings, at the merge base %s", doc, base)
 	}
-	if len(doc.Gate) == 0 || doc.Gate[0].Kind != "lifecycle field changed without its entry" || !strings.Contains(doc.Gate[0].Msg, headShort(t, dir, env)) {
-		t.Errorf("the gate: %+v; want the hand edit, naming its commit", doc.Gate)
+	if len(doc.Gate) == 0 || !strings.Contains(doc.Gate[0].Msg, "history.jsonl at the merge base is removed or rewritten") {
+		t.Errorf("the gate: %+v; want the rewritten history", doc.Gate)
 	}
 	if len(doc.NotAvailable) == 0 {
 		t.Error("nothing is said to be not available")

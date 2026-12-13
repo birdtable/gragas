@@ -69,8 +69,7 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 
 // CheckRulebook opens the working folder and asks the core to check the
 // rulebook in it: validate's findings, then the gate over HEAD's history
-// against the base ref the settings name, each history line replayed
-// through the command tree as guard staged replays it. The parent and the
+// against the base ref the settings name. The parent and the
 // imports are read from the releases cache alone: check fetches nothing.
 func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *model.Refusal, error) {
 	root, err := k.s.p.World.Tree.Open("")
@@ -81,7 +80,7 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
-	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
+	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile,
 		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract,
 		Cache: config.ReleasesDir(k.s.p.Config.CacheDir)}
 	got, ref, err := coreapi.CheckRulebook(ctx, world, ask)
@@ -334,28 +333,6 @@ func (k kitSession) Coverage(ctx context.Context) (model.Coverage, error) {
 // Aside writes line on standard error, under --json too: the hook hands it to
 // the agent whose edit is refused, beside the answer on stdout.
 func (k kitSession) Aside(line string) { k.s.diag("", line) }
-
-// GuardEdit reads the proposed edit from standard input and asks the core to
-// judge it in the working folder. A refusal is journalled under the run's
-// record, or a run of its own when this run writes none.
-func (k kitSession) GuardEdit(ctx context.Context) (model.Guard, *model.Refusal, error) {
-	root, err := k.s.p.World.Tree.Open("")
-	if err != nil {
-		return model.Guard{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
-	}
-	in, unread := hookInput(ctx, k.s.p.World.Terminal)
-	ask := coreapi.GuardAsk{Root: root, Input: in, Unread: unread, Run: k.s.rec.id(), Engine: k.s.build.String()}
-	// From here a crash of the guard has a root, so the root's crash path
-	// journals its refusal.
-	k.s.crashJournal = func() error {
-		return coreapi.JournalGuardCrash(context.WithoutCancel(ctx), k.s.p.World, ask, coreapi.GuardCommand)
-	}
-	g, ref, err := coreapi.GuardEdit(ctx, k.s.p.World, ask)
-	if err != nil {
-		return g, ref, fmt.Errorf("guard edit: %w", err)
-	}
-	return g, ref, nil
-}
 
 // ContractValidate checks one document against the contract's schemas.
 func (k kitSession) ContractValidate(_ context.Context, file, kind string) (model.ContractCheck, error) {

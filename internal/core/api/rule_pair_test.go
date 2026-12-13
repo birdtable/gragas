@@ -109,22 +109,3 @@ func TestRulePairRefusesExamplesItCannotPlace(t *testing.T) {
 		t.Error("with folder 2 there and unlisted, the next free pair is not 3")
 	}
 }
-
-// TestABindingsPairPathIsHeldToTheFixture: a pair path that climbs out of
-// the fixture is refused before anything is planned. Risk: a path prove
-// would refuse at its run, written into the rules file.
-func TestABindingsPairPathIsHeldToTheFixture(t *testing.T) {
-	t.Parallel()
-	w, root := ruleWorld(t)
-	b := model.Binding{Tool: "lint-a", Target: "config", Key: "wrap", Value: true, Severity: model.SeverityError, Rung: 1, RunPoint: "commit", Pair: 1, PairPath: "../bad.go"}
-	_, ref, err := coreapi.Bind(context.Background(), w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas bind")}, model.BindRule{ID: "go.errors.1", Binding: b})
-	if err != nil || ref == nil || !strings.Contains(ref.Observed(), "../bad.go") {
-		t.Errorf("ref = %v, err = %v; want a refusal naming the path", ref, err)
-	}
-	at := "/abs/bad.go"
-	_, ref, err = coreapi.Rebind(context.Background(), w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas rebind")},
-		model.RebindRule{ID: "go.errors.1", Tool: "lint-a", Target: "config", Key: "wrap", PairPath: &at})
-	if err != nil || ref == nil || !strings.Contains(ref.Observed(), at) {
-		t.Errorf("rebind: ref = %v, err = %v; want a refusal naming the path", ref, err)
-	}
-}

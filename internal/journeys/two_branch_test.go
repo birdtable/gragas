@@ -120,8 +120,7 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 // TestTwoBranchesThatEachPromoteARuleMergeAndEndDone (A38): main withdraws
 // 2.0.0 and side 1.0.0, each appending to the withdrawn list the base holds;
 // side merged, withdrawn.yaml taken as HEAD's with side's entry added and
-// history.jsonl resolved by union as guard staged's hint says, passes guard
-// staged and is committed; validate and check against the base then end done,
+// history.jsonl resolved by union, is committed; validate and check against the base then end done,
 // its listing at 80 columns the golden, and the history holds each withdraw.
 // Risk: two people who each change the rulebook by a command on their own
 // branch cannot merge and keep a rulebook the gate passes, or the merge loses
@@ -135,7 +134,6 @@ func TestTwoBranchesThatEachPromoteARuleMergeAndEndDone(t *testing.T) {
 		func() { withdrawApplied(t, dir, env, "1.0.0") },
 		func() { withdrawApplied(t, dir, env, "2.0.0") })
 	mergeSide(t, dir, env)
-	allowed(t, "guard staged on the merge", staged(t, dir, env))
 	commitAll(t, dir, env)
 
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))
@@ -167,9 +165,11 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 	dir, env := twoBranchRepo(t)
 	twoBranches(t, dir, env,
 		func() { withdrawApplied(t, dir, env, "1.0.0") },
-		func() { withdrawApplied(t, dir, env, "1.0.0") })
+		// the side gives its own reason, so its line differs from main's
+		// whatever second each is written in: two lines that are equal are
+		// one line to git, which merges them to one entry and no finding
+		func() { withdrawBecause(t, dir, env, "1.0.0", "the same release, withdrawn again on the side") })
 	mergeSide(t, dir, env)
-	allowed(t, "guard staged on the merge", staged(t, dir, env))
 	commitAll(t, dir, env)
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))
 

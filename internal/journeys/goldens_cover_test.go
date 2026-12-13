@@ -31,7 +31,6 @@ func knownGaps() []string {
 		"contract fixture",
 		"contract fixture --apply",
 		"contract fixture --out",
-		"guard staged --merge-hook",
 		"init --docs-url",
 		"init --import",
 		"init --language",

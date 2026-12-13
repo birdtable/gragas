@@ -8,7 +8,6 @@ internal/cli/cmd/contract
 internal/cli/cmd/coverage
 internal/cli/cmd/explain
 internal/cli/cmd/fetch
-internal/cli/cmd/guard
 internal/cli/cmd/journal
 internal/cli/cmd/plugin
 internal/cli/cmd/preset
