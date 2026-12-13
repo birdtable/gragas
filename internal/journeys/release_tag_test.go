@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -21,14 +22,10 @@ import (
 // that sees no mark after gragas ran knows the hooks could fire, and did not.
 func failingHooks(t *testing.T, repo, mark string, env map[string]string) {
 	t.Helper()
-	body := "#!/bin/sh\necho \"$(basename \"$0\")\" >> \"" + filepath.ToSlash(mark) + "\"\nexit 1\n"
+	folder := filepath.Join(repo, ".git", "hooks")
 	hooks := []string{"pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "reference-transaction", "pre-push", "post-rewrite"}
 	for _, h := range hooks {
-		p := filepath.Join(repo, ".git", "hooks", h)
-		filestest.WriteFile(t, p, []byte(body))
-		if err := os.Chmod(p, 0o755); err != nil {
-			t.Fatal(err)
-		}
+		fake.Program(t, folder, h, fake.AppendFile(mark, h+"\n"), fake.Exit(1))
 	}
 	c := configtest.GitCommand(t.Context(), "tag", "-a", "-m", "a tag the hooks refuse", "hooked")
 	c.Dir, c.Env = repo, gitEnv(env)

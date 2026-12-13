@@ -32,9 +32,20 @@ type TagAsk struct {
 }
 
 // TagPlan is a release folder read for its tag: the repository, the
-// folder as the root it opened as, and release.PlanTag's tag and message.
+// folder as the root it opened as, and release.PlanTag's tag and message,
+// stated here in plain fields so a command reaches no domain type.
 type TagPlan struct {
-	release.TagPlan
+	// Tag is v and the version the folder's bundle states.
+	Tag string
+	// Rulebook and Version are the message's: the bundle's name and
+	// version.
+	Rulebook, Version string
+	// Fingerprint is the tree sum taken again from the folder.
+	Fingerprint string
+	// Message is release.WriteTagMessage's text of the three above.
+	Message string
+	// Files is how many files the folder holds, each in the tag's tree.
+	Files  int
 	Root   model.Root
 	Folder string
 }
@@ -75,7 +86,11 @@ func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, err
 	if _, err := p.History.Who(ctx, ask.Root); err != nil {
 		return TagPlan{}, fmt.Errorf("read who tags the release: %w", err)
 	}
-	return TagPlan{TagPlan: plan, Root: ask.Root, Folder: string(folder)}, nil
+	return TagPlan{
+		Tag: plan.Tag, Rulebook: plan.Stated.Rulebook, Version: plan.Stated.Version,
+		Fingerprint: plan.Stated.Fingerprint, Message: plan.Message, Files: plan.Files,
+		Root: ask.Root, Folder: string(folder),
+	}, nil
 }
 
 // TagRelease makes plan's commit and tag through Remote.TagFolder, then sums
@@ -99,9 +114,9 @@ func TagRelease(ctx context.Context, p port.Ports, plan TagPlan) (model.FolderTa
 	if err != nil {
 		return made, fmt.Errorf("sum the release folder again: %w", err)
 	}
-	if sum != plan.Stated.Fingerprint {
+	if sum != plan.Fingerprint {
 		return made, fmt.Errorf("%w: the folder %s changed while it was tagged (%s, now %s), so the tag %s may not hold what its message states: remove it with git tag -d %s and tag again",
-			ErrTagMoved, plan.Folder, plan.Stated.Fingerprint, sum, plan.Tag, plan.Tag)
+			ErrTagMoved, plan.Folder, plan.Fingerprint, sum, plan.Tag, plan.Tag)
 	}
 	return made, nil
 }

@@ -50,7 +50,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 		return s.tagFailed(err)
 	}
 	s.change("make", "the tag "+made.Tag+" at the commit "+made.Commit)
-	return s.end(ending{word: model.Done, what: fmt.Sprintf("tagged %s as %s at %s", plan.Folder, made.Tag, plan.Stated.Fingerprint),
+	return s.end(ending{word: model.Done, what: fmt.Sprintf("tagged %s as %s at %s", plan.Folder, made.Tag, plan.Fingerprint),
 		next: "git push origin " + made.Tag}, blocks...)
 }
 
@@ -90,8 +90,8 @@ func tagBlocks(plan coreapi.TagPlan) []model.Block {
 			"no branch, work tree or HEAD moves, no hook runs, nothing is pushed",
 		}},
 		model.Heading{Text: "message"}, model.List{Items: []string{
-			"release " + plan.Stated.Rulebook + " " + plan.Stated.Version,
-			"fingerprint: " + plan.Stated.Fingerprint,
+			"release " + plan.Rulebook + " " + plan.Version,
+			"fingerprint: " + plan.Fingerprint,
 		}},
 	}
 }
