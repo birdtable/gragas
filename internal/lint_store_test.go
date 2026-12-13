@@ -53,12 +53,9 @@ func storeLintPlants(config string) map[string]string {
 func TestTheStoreLintIsRedOnAStoreHit(t *testing.T) {
 	bin := pinnedLint(t)
 	dir := writeModule(t, storeLintPlants(lintConfig(t)))
-	run := func(from string, args ...string) (string, bool) {
-		cmd := exec.CommandContext(t.Context(), "golangci-lint", append([]string{"run", "-c", dir + "/.golangci.yml",
-			"--enable-only=gosec,depguard", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners"}, args...)...)
-		return lint(t, bin, from, cmd)
-	}
-	out, ok := run(dir+"/store", "./...")
+	// the member's own command, from store/ with the config one folder up
+	out, ok := lint(t, bin, dir+"/store", exec.CommandContext(t.Context(), "golangci-lint", "run", "-c", "../.golangci.yml",
+		"--enable-only=gosec,depguard", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./..."))
 	if ok {
 		t.Fatalf("the store hit is not reported:\n%s", out)
 	}
@@ -75,7 +72,8 @@ func TestTheStoreLintIsRedOnAStoreHit(t *testing.T) {
 	if !found {
 		t.Errorf("the lint does not name hit.go by G202:\n%s", out)
 	}
-	rootOut, rootOK := run(dir, "./...")
+	rootOut, rootOK := lint(t, bin, dir, exec.CommandContext(t.Context(), "golangci-lint", "run", "-c", ".golangci.yml",
+		"--enable-only=gosec,depguard", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./..."))
 	if rootOK {
 		t.Fatalf("the root file that imports the driver is not reported:\n%s", rootOut)
 	}
