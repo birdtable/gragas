@@ -57,7 +57,7 @@ func pluginPresetCopy(t *testing.T) string {
 		copyTree(t, d, dir)
 	}
 	repotest.CopyTree(t, rels, filepath.ToSlash(release), filepath.Join(dir, filepath.FromSlash(pinned.Releases)))
-	for _, f := range []string{"tools.yaml", pinned.PinFile} {
+	for _, f := range []string{"tools.yaml", pinned.PinFile, "gate/exemptions.yaml"} {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			t.Fatal(err)
@@ -71,6 +71,37 @@ func pluginPresetCopy(t *testing.T) string {
 		}
 	}
 	return dir
+}
+
+// pluginOpensRow is the row of gate/exemptions.yaml that holds the opens of
+// the plugins tools.yaml pins while they are of a contract this gragas
+// refuses, with the path and exit it must state to hold (cmd/gragas-dev's
+// held.go). While it stands, the member prints heldWant and passes, and opens
+// no plugin, so no plant below can be red; when the change that re-pins the
+// plugins to their contract 2 tags removes the row, every case runs in full.
+const (
+	pluginOpensRow  = "plugin-contract-2-pins"
+	pluginOpensPath = "cmd/gragas-dev/"
+	pluginOpensExit = "tools.yaml"
+	heldWant        = "preset-plugins: the pinned plugins are not opened, so no preset is generated, held by gate/exemptions.yaml row " + pluginOpensRow + " until tools.yaml pins plugins of contract 2"
+)
+
+// pluginOpensHeld says whether the tree's exemptions file holds the row for
+// its path and exit, read from the text, since these tests read the gate's
+// files through the member and its exit codes, not the domain (arch.layers.1).
+// The row's expiry is the member's to judge: past it, the member is red.
+func pluginOpensHeld(t *testing.T) bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "gate", "exemptions.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range strings.Split(string(data), "\n  - id: ")[1:] {
+		if strings.HasPrefix(row, pluginOpensRow+"\n") && strings.Contains(row, "\n    path: "+pluginOpensPath+"\n") && strings.Contains(row, "\n    exit: "+pluginOpensExit+"\n") {
+			return true
+		}
+	}
+	return false
 }
 
 // memberCallLimit is the time limit of one plugin call the gragas each run
@@ -167,6 +198,13 @@ func flipLast(b []byte) []byte {
 
 func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *testing.T) {
 	t.Parallel() // each case runs over a copy of its own, approved in a state folder of its run alone
+	if pluginOpensHeld(t) {
+		out, ok := presetRun(t, pluginPresetCopy(t))
+		if !ok || !strings.Contains(out, heldWant) {
+			t.Errorf("a clean copy while %s stands: ok %v, output %q, want a pass printing %q", pluginOpensRow, ok, out, heldWant)
+		}
+		return
+	}
 	m := builtMember(t)
 	// The rulebook binds changie, goreleaser and gragas too, and no plugin of
 	// theirs is released; the identity lists them in hand_written_presets, so

@@ -98,6 +98,86 @@ func TestLocateNpmRefuses(t *testing.T) {
 	}
 }
 
+// TestLocateNpmHoldsAWordAtItsBound: a version of 213 and of 214 bytes is
+// read, and one of 215 is refused as over the bound.
+//
+// boundary: maxLocatedWord (213 and 214 bytes are read, 215 are refused)
+func TestLocateNpmHoldsAWordAtItsBound(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{213, 214, 215} {
+		w := porttest.NewWorld(t)
+		version := strings.Repeat("1", n)
+		release := w.Seed("/rel", map[string]string{"package.json": `{"name": "lintcfg"}`})
+		project := w.Seed("/proj", map[string]string{"node_modules/lintcfg/package.json": `{"version": "` + version + `"}`})
+		got, err := plugins.LocateNpm(w.Ports().Tree, release, project, "node_modules", npmLocate())
+		if n <= 214 {
+			if err != nil || got.Version != version {
+				t.Errorf("%d bytes: located = %+v, %v; want the version read", n, got, err)
+			}
+			continue
+		}
+		if !errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "over 214 bytes") || got != (plugins.Located{}) {
+			t.Errorf("%d bytes: located = %+v, %v; want refused as over 214 bytes", n, got, err)
+		}
+	}
+}
+
+// TestLocateHoldsEachFileReadAtItsBound: a build manifest and a modfile of
+// one byte under their bound and of the bound itself are read, and one byte
+// over is refused as over its bound, before anything of it is parsed.
+//
+// boundary: maxLocatedManifest (1 MiB less a byte and 1 MiB are read, a byte more is refused)
+// boundary: maxLocatedGoFile (8 MiB less a byte and 8 MiB are read, a byte more is refused)
+func TestLocateHoldsEachFileReadAtItsBound(t *testing.T) {
+	t.Parallel()
+	manifest := func(n int) string {
+		const head, tail = `{"version": "1.0.0", "pad": "`, `"}`
+		return head + strings.Repeat("x", n-len(head)-len(tail)) + tail
+	}
+	modfile := func(n int) string {
+		return toolsMod + "//" + strings.Repeat("x", n-len(toolsMod)-len("//\n")) + "\n"
+	}
+	for _, c := range []struct {
+		name string
+		n    int
+		read bool
+	}{
+		{"a manifest of 1 MiB less a byte", 1<<20 - 1, true},
+		{"a manifest of 1 MiB", 1 << 20, true},
+		{"a manifest of 1 MiB and a byte", 1<<20 + 1, false},
+	} {
+		w := porttest.NewWorld(t)
+		release := w.Seed("/rel", map[string]string{"package.json": `{"name": "lintcfg"}`})
+		project := w.Seed("/proj", map[string]string{"node_modules/lintcfg/package.json": manifest(c.n)})
+		got, err := plugins.LocateNpm(w.Ports().Tree, release, project, "node_modules", npmLocate())
+		if c.read && (err != nil || got.Version != "1.0.0") {
+			t.Errorf("%s: located = %+v, %v; want 1.0.0 read", c.name, got, err)
+		}
+		if !c.read && (!errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "over") || got != (plugins.Located{})) {
+			t.Errorf("%s: located = %+v, %v; want refused as over its bound", c.name, got, err)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		n    int
+		read bool
+	}{
+		{"a modfile of 8 MiB less a byte", 8<<20 - 1, true},
+		{"a modfile of 8 MiB", 8 << 20, true},
+		{"a modfile of 8 MiB and a byte", 8<<20 + 1, false},
+	} {
+		w := porttest.NewWorld(t)
+		project := w.Seed("/proj", map[string]string{"tools/go.mod": modfile(c.n), "tools/go.sum": toolsSum})
+		got, err := plugins.LocateGoTool(w.Ports().Tree, project, goLocate())
+		if c.read && (err != nil || got.Version != "v2.3.1") {
+			t.Errorf("%s: located = %+v, %v; want v2.3.1 read", c.name, got, err)
+		}
+		if !c.read && (!errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "over") || got != (plugins.Located{})) {
+			t.Errorf("%s: located = %+v, %v; want refused as over its bound", c.name, got, err)
+		}
+	}
+}
+
 // goLocate() is a Go tool's locate as a plugin of a Go linter states it.
 func goLocate() plugin.LocateGoTool {
 	return plugin.LocateGoTool{Modfile: "tools/go.mod", Module: "example.com/lint/v2"}
