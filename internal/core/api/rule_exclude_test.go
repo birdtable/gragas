@@ -54,7 +54,7 @@ const (
 // holds them; ReadBundle reads its deprecations from them.
 func realContractSchemas(t *testing.T) map[string]string {
 	t.Helper()
-	const dir = "../../host/assets/contract/schema/v1"
+	const dir = "../../host/assets/contract/schema/v2"
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func realContractSchemas(t *testing.T) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[contract.SchemaDir+"/v1/"+e.Name()] = string(b)
+		out[contract.SchemaDir+"/v2/"+e.Name()] = string(b)
 	}
 	return out
 }

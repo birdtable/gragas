@@ -27,7 +27,7 @@ func nextRelease(t *testing.T, previous []byte, version string, change map[strin
 		"v3/rulemap.schema.json", "v1/document-grid.schema.json", "v1/document-bundle.schema.json")
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[contract.SchemaDir+"/v1/"+name] = body
+		assets[contract.SchemaDir+"/v2/"+name] = body
 	}
 	w.SeedAssets(assets)
 	p := w.Ports()

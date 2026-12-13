@@ -114,7 +114,7 @@ func seedGridAssets(t *testing.T, w *porttest.World) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assets[contract.SchemaDir+"/v1/"+e.Name()] = string(b)
+		assets[contract.SchemaDir+"/v2/"+e.Name()] = string(b)
 	}
 	w.SeedAssets(assets)
 }

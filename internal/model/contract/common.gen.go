@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/common.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/common.schema.json; edits are lost, so edit the source and run task gen.
 
 package contract
 
@@ -44,15 +44,11 @@ func (v *Version) fromAt(c canon.Value, at string) error {
 	return err
 }
 
-// Versions is the three versions every report and bundle carries.
+// Versions is the versions every report and bundle carries; the format is the document's own top-level key.
 type Versions struct {
-	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
+	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on another major.
 	// Since contract 1.0.
 	Contract Contract `json:"contract"`
-	// Display only.
-	// Since contract 1.0.
-	// Constraints: at least 1.
-	Format int `json:"format"`
 	// Display only.
 	// Since contract 1.0.
 	Engine Semver `json:"engine"`
@@ -62,7 +58,6 @@ type Versions struct {
 func (v Versions) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["contract"] = v.Contract.ToCanon()
-	o["format"] = wholeOf(v.Format)
 	o["engine"] = v.Engine.ToCanon()
 	return o
 }
@@ -73,13 +68,12 @@ func (v *Versions) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Versions) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "contract", "format", "engine")
+	o, err := objectAt(c, at, "contract", "engine")
 	if o == nil {
 		return err
 	}
 	return first(
 		field(o, at, "contract", &v.Contract, readVia[Contract]),
-		field(o, at, "format", &v.Format, readWhole),
 		field(o, at, "engine", &v.Engine, readVia[Semver]),
 	)
 }

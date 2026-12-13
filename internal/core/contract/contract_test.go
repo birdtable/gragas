@@ -22,7 +22,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // realSchemas is the folder the Assets adapter embeds the contract schemas
 // from, read here as files only to seed the fake Assets port with them.
-const realSchemas = "../../host/assets/contract/schema/v1"
+const realSchemas = "../../host/assets/contract/schema/v2"
 
 // golden is the minimal document of kind k, by hand: the fewest fields its
 // schema of contract 1.0 takes, in canon's Document layout. The fixture
@@ -36,7 +36,7 @@ func golden(t testing.TB, k Kind) []byte {
 	return b
 }
 
-// schemaFiles is the real contract schemas of v1, by their path in the
+// schemaFiles is the real contract schemas of v2, by their path in the
 // Assets port.
 func schemaFiles(t testing.TB) map[string]string {
 	t.Helper()
@@ -50,7 +50,7 @@ func schemaFiles(t testing.TB) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[SchemaDir+"/v1/"+e.Name()] = string(b)
+		out[SchemaDir+"/v2/"+e.Name()] = string(b)
 	}
 	if len(out) < len(Kinds()) {
 		t.Fatalf("%s holds %d schemas, fewer than the documents", realSchemas, len(out))
@@ -270,31 +270,31 @@ func TestValidateFindsWhatIsWrongWithADocument(t *testing.T) {
 	}
 }
 
-// deprecatedFiles is a contract of v1 whose plan schema marks a shape
+// deprecatedFiles is a contract of v2 whose plan schema marks a shape
 // deprecated at each place the walk reaches one: a property, an item through
 // a reference into another file, and a member of a map through allOf, a
 // reference that comes back to itself, and anyOf. The root marks old twice,
 // once in its properties and once through allOf, and it is one finding.
 func deprecatedFiles() map[string]string {
 	return map[string]string{
-		SchemaDir + "/v1/document-plan.schema.json": `{
-  "allOf": [{"properties": {"old": {"x-deprecated": {"since": "1.0", "removed_in": "2.0"}}}}],
+		SchemaDir + "/v2/document-plan.schema.json": `{
+  "allOf": [{"properties": {"old": {"x-deprecated": {"since": "2.0", "removed_in": "3.0"}}}}],
   "properties": {
     "contract": {},
-    "old": {"x-deprecated": {"since": "1.0", "removed_in": "2.0"}},
+    "old": {"x-deprecated": {"since": "2.0", "removed_in": "3.0"}},
     "list": {"items": {"$ref": "common.schema.json#/$defs/thing"}},
     "map": {"additionalProperties": {"allOf": [{"$ref": "#/$defs/loop"}]}}
   },
   "$defs": {
     "loop": {"$ref": "#/$defs/again"},
-    "again": {"anyOf": [{"$ref": "#/$defs/loop"}, {"properties": {"gone": {"x-deprecated": {"since": "1.0", "removed_in": "2.0"}}}}]}
+    "again": {"anyOf": [{"$ref": "#/$defs/loop"}, {"properties": {"gone": {"x-deprecated": {"since": "2.0", "removed_in": "3.0"}}}}]}
   }
 }`,
-		SchemaDir + "/v1/common.schema.json": `{"$defs": {"thing": {"properties": {"was": {"$ref": "#/$defs/marked"}}}, "marked": {"x-deprecated": {"since": "1.1", "removed_in": "2.0"}}}}`,
+		SchemaDir + "/v2/common.schema.json": `{"$defs": {"thing": {"properties": {"was": {"$ref": "#/$defs/marked"}}}, "marked": {"x-deprecated": {"since": "2.1", "removed_in": "3.0"}}}}`,
 	}
 }
 
-// TestADeprecatedShapePastItsWindowIsAFinding: a shape deprecated since 1.x
+// TestADeprecatedShapePastItsWindowIsAFinding: a shape deprecated since 2.x
 // is emitted beside the new one for two minors; in a document naming a later
 // minor it is a finding, named by its place, and inside its window it is none.
 func TestADeprecatedShapePastItsWindowIsAFinding(t *testing.T) {
@@ -304,12 +304,12 @@ func TestADeprecatedShapePastItsWindowIsAFinding(t *testing.T) {
 		doc  string
 		want []string
 	}{
-		{`{"contract": "1.1", "old": 1}`, nil},
-		{`{"contract": "1.2", "old": 1}`, []string{"plan /old"}},
-		{`{"contract": "1.2", "list": [{"was": 1}]}`, nil},
-		{`{"contract": "1.5", "list": [{"was": 1}, {"was": 2}, {}]}`, []string{"plan /list/0/was", "plan /list/1/was"}},
-		{`{"contract": "1.2", "map": {"a/b": {"gone": 1}, "c": {}}}`, []string{"plan /map/a~1b/gone"}},
-		{`{"contract": "1.2", "old": 1, "map": {"x": {"gone": 1}}}`, []string{"plan /map/x/gone", "plan /old"}},
+		{`{"contract": "2.1", "old": 1}`, nil},
+		{`{"contract": "2.2", "old": 1}`, []string{"plan /old"}},
+		{`{"contract": "2.2", "list": [{"was": 1}]}`, nil},
+		{`{"contract": "2.5", "list": [{"was": 1}, {"was": 2}, {}]}`, []string{"plan /list/0/was", "plan /list/1/was"}},
+		{`{"contract": "2.2", "map": {"a/b": {"gone": 1}, "c": {}}}`, []string{"plan /map/a~1b/gone"}},
+		{`{"contract": "2.2", "old": 1, "map": {"x": {"gone": 1}}}`, []string{"plan /map/x/gone", "plan /old"}},
 	}
 	for _, c := range cases {
 		got, err := Validate(Plan, []byte(c.doc), s)
@@ -321,9 +321,9 @@ func TestADeprecatedShapePastItsWindowIsAFinding(t *testing.T) {
 			t.Errorf("Validate(%s) = %+v, %v, want findings at %q", c.doc, got.Findings, err, c.want)
 		}
 	}
-	got, _ := Validate(Plan, []byte(`{"contract": "1.2", "old": 1}`), s)
-	if len(got.Findings) == 1 && (!strings.Contains(got.Findings[0].Msg, "deprecated since contract 1.0, and its window of 2 minors ended before 1.2") ||
-		!strings.Contains(got.Findings[0].Fix, "contract 2.0 removes this one")) {
+	got, _ := Validate(Plan, []byte(`{"contract": "2.2", "old": 1}`), s)
+	if len(got.Findings) == 1 && (!strings.Contains(got.Findings[0].Msg, "deprecated since contract 2.0, and its window of 2 minors ended before 2.2") ||
+		!strings.Contains(got.Findings[0].Fix, "contract 3.0 removes this one")) {
 		t.Errorf("the finding reads %+v", got.Findings[0])
 	}
 }
@@ -358,12 +358,12 @@ func TestAShapeIsPastItsWindowTwoMinorsOnOrAtTheMajorThatRemovesIt(t *testing.T)
 // cannot read all of is an error, never a walk that quietly misses a mark.
 func TestTheDeprecationWalkFailsOnASchemaItCannotFollow(t *testing.T) {
 	t.Parallel()
-	file := SchemaDir + "/v1/document-plan.schema.json"
+	file := SchemaDir + "/v2/document-plan.schema.json"
 	cases := []struct {
 		name, schema, want string
 	}{
 		{"a keyword it does not follow", `{"properties": {"x": {"if": {}}}}`, "uses if, which the deprecation walk does not follow"},
-		{"a reference out of the folder", `{"properties": {"x": {"$ref": "../v2/common.schema.json"}}}`, `refers to "../v2/common.schema.json", which is not a file beside it`},
+		{"a reference out of the folder", `{"properties": {"x": {"$ref": "../v1/common.schema.json"}}}`, `refers to "../v1/common.schema.json", which is not a file beside it`},
 		{"a reference to another site", `{"properties": {"x": {"$ref": "https://example.org/a.json"}}}`, "which is not a file beside it"},
 		{"a reference to nothing", `{"properties": {"x": {"$ref": "#/$defs/none"}}}`, `refers to "#/$defs/none", which names nothing`},
 		{"a reference to a missing file", `{"properties": {"x": {"$ref": "gone.schema.json"}}}`, "read the schema gone.schema.json"},
@@ -372,7 +372,7 @@ func TestTheDeprecationWalkFailsOnASchemaItCannotFollow(t *testing.T) {
 	}
 	for _, c := range cases {
 		_, s := world(t, map[string]string{file: c.schema})
-		_, err := Validate(Plan, []byte(`{"contract": "1.0", "x": {}}`), s)
+		_, err := Validate(Plan, []byte(`{"contract": "2.0", "x": {}}`), s)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: Validate = %v, want an error with %q", c.name, err, c.want)
 		}

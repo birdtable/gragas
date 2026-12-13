@@ -22,7 +22,7 @@ import (
 const (
 	fixtureBase   = "../../host/assets/fixture/base"
 	fixtureBundle = "../../host/assets/contract/fixture/bundle.json"
-	bundleSchemas = "../../host/assets/contract/schema/v1"
+	bundleSchemas = "../../host/assets/contract/schema/v2"
 	// The engine's missing decision listing for the base fixture rulebook, which
 	// the explorer's attention view test compares its own group with.
 	explorerListing = "../../../explorer/contract/go-missing-decision.json"

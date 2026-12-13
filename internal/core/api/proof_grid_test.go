@@ -12,7 +12,7 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-const gridSchemas = "../../host/assets/contract/schema/v1"
+const gridSchemas = "../../host/assets/contract/schema/v2"
 
 // gridWorld is a world whose rulebook folder holds files, with the contract's
 // schemas for the grid seeded, and the contract's grid reader over it.
@@ -29,7 +29,7 @@ func gridWorld(t *testing.T, files map[string]string) (proof.Decode, *porttest.W
 		if err != nil {
 			t.Fatal(err)
 		}
-		assets[contract.SchemaDir+"/v1/"+e.Name()] = string(b)
+		assets[contract.SchemaDir+"/v2/"+e.Name()] = string(b)
 	}
 	w.SeedSchemas("v1/document-grid.schema.json")
 	w.SeedAssets(assets)
