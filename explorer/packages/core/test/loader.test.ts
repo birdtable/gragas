@@ -189,9 +189,9 @@ describe("loadRuleFiles", () => {
         columns: { scope_id: "VARCHAR" },
       },
     ]).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toBe("loader: table scopes did not load");
-    expect((error as Error).cause).toBeInstanceOf(Error);
+    if (!(error instanceof Error)) throw new Error("the load did not fail");
+    expect(error.message).toBe("loader: table scopes did not load");
+    expect(error.cause).toBeInstanceOf(Error);
   });
 
   it("refuses a file given twice, and registers nothing", async () => {
