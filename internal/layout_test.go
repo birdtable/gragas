@@ -436,7 +436,7 @@ func TestTheStoreMembersAreExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 		t.Fatal("the row is unused: no store member sets cgo on, so delete it")
 	}
 	// each named member is used: the row names no member that fires nothing
-	for _, member := range strings.Split(strings.TrimPrefix(rows[0].path, "Taskfile.yml:"), ",") {
+	for member := range strings.SplitSeq(strings.TrimPrefix(rows[0].path, "Taskfile.yml:"), ",") {
 		one := map[string][]string{"Taskfile.yml": slices.DeleteFunc(slices.Clone(waived["Taskfile.yml"]), func(m string) bool { return m == member })}
 		if got := releaseTagsExcept(files, one); len(got) == len(releaseTagsExcept(files, waived)) {
 			t.Errorf("the member %s fires nothing without the row: delete it from the path", member)
