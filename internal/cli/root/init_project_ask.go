@@ -39,7 +39,7 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model
 			f.version, versionAsked = got, true
 		}
 	}
-	ask(&f.contentHash, "--content-hash", "The hash the release's tree must have, t2: and 64 hex digits, as its maintainer states it")
+	ask(&f.contentHash, "--content-hash", "The hash the release's tree must have, t2: and 64 hex digits; leave it empty when the tag's message states it, or to be shown the one a versions folder computes")
 	found, err := coreapi.DetectKinds(s.p.World, root)
 	if err != nil {
 		found = nil

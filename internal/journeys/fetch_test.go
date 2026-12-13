@@ -36,7 +36,7 @@ func releaseRepoOf(t *testing.T, env map[string]string, book map[string]string) 
 		write(t, work, filepath.FromSlash(name), body)
 	}
 	commitAll(t, work, env)
-	gitIn(t, work, env, "tag", "v1.0.0")
+	gitIn(t, work, env, "tag", "-a", "-m", "release example 1.0.0\n\nfingerprint: "+fingerprintOf(t, book), "v1.0.0")
 	bare := filepath.Join(t.TempDir(), "book.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
 	configtest.QuietRepo(t, bare)

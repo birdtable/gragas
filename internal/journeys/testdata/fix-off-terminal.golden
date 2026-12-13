@@ -32,6 +32,7 @@ gragas  v1.2.3 (abc1234) go<version>
   FLAGS
 
     --accessible      Plain questions (ACCESSIBLE)
+    --all             Help lists every command, not only those that run here
     --apply           Write the files
     --config          The settings file (GRAGAS_CONFIG)
     --decision        The slug of a decision the book holds

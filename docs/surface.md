@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b22573bca8105964392b072923effd1cf6ea966b923c6ec0c75fdd7ed555b430`
+Listing digest: `sha256:c6d13d4f02136e1c795f0acb8ee13b54f8d8ac880c891f240ab57f20da8fd164`
 
-Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
+Listing sum: `0804d82c3f8ec3edcbbdd2f137a9a1bbc4e333e5676da8f08f6fceeaf2305348`
 
 ## internal/port
 
-162 exported names.
+163 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -127,6 +127,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `Remote.Fetched` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetched answers the root Fetch answered for the tag of from, an absolute folder, reading the releases cache alone: it never reaches from, and never writes.
 - `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.Tag` (method) **experimental**: `func(ctx context.Context, root model.Root, name, commit, message string) error` - Tag creates the annotated tag name on commit, holding message, one text of lines.
+- `Remote.TagInfo` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.TagInfo, error)` - TagInfo answers what the tag of from says, read from the releases cache alone, as Fetched reads it: the full object name of the commit the tag names and, for an annotated tag, its message.
 - `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
 - `Run` (type) **experimental**: `interface{}` - Run is one run's record, open until Finish.
 - `Run.Change` (method) **experimental**: `func(line string)` - Change records one change the run really made.
@@ -189,7 +190,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 
 ## internal/model
 
-743 exported names.
+747 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -320,7 +321,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `ContractFixture` (type) **experimental**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **experimental**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **experimental**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **experimental**: `= "1.5"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **experimental**: `= "2.0"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **experimental**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **experimental**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **experimental**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -500,6 +501,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `Held` (type) **experimental**: `struct{Rule RuleID; Standing Standing; Marks []Mark}` - Held is a rule's derived standing and its marks, in the order of Marks.
 - `Held.Has` (method) **experimental**: `func(m Mark) bool` - Has says whether the mark is shown beside the standing.
 - `Held.String` (method) **experimental**: `func() string` - String is the words as a person reads them: "enforced, trial".
+- `HeldBy` (type) **experimental**: `` struct{Tool string `json:"tool"`; Keys []string `json:"keys"`} `` - HeldBy is a tool and the entry keys of it that hold a rule.
 - `HistoryAsk` (type) **experimental**: `struct{Root Root; Rev string; Rule string; Entity string}` - HistoryAsk is what a history listing is asked for.
 - `HistoryEntry` (type) **experimental**: `` struct{Format int `json:"format"`; Number int `json:"number"`; Previous Digest `json:"previous,omitempty"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before,omitempty"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan Digest `json:"plan"`; Command string `json:"command,omitempty"`; Decision string `json:"decision,omitempty"`; Reverts Digest `json:"reverts,omitempty"`; Statements map[RuleID]Digest `json:"statements,omitempty"`; Restarts Digest `json:"restarts,omitempty"`; Tree Digest `json:"tree,omitempty"`; IDsLock Digest `json:"ids_lock,omitempty"`; Engine string `json:"engine,omitempty"`; Reason string `json:"reason,omitempty"`; Reviewed Digest `json:"reviewed,omitempty"`; Digest Digest `json:"-"`} `` - HistoryEntry is one line of history.jsonl.
 - `HistoryFinding` (type) **experimental**: `` struct{Kind string `json:"kind"`; Number int `json:"number"`; Line int `json:"line"`; Msg string `json:"msg"`} `` - HistoryFinding is a broken link or a gap in the chain.
@@ -566,7 +568,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string; Hooks []LockAgentHook}` - LockAgents is the opt-in of agent folders and the reviewer format.
 - `LockChecker` (type) **experimental**: `struct{Name string; Digest string; Publisher string}` - LockChecker is one artifact a tool loads.
 - `LockProvenance` (type) **experimental**: `struct{From string; To string; When string; Map string}` - LockProvenance is the last upgrade or switch.
-- `LockRelease` (type) **experimental**: `struct{Rulebook string; Version string; Format int; Contract string}` - LockRelease is the release a lock resolved.
+- `LockRelease` (type) **experimental**: `struct{Rulebook string; Version string; Format int; Contract string; Commit string}` - LockRelease is the release a lock resolved.
 - `LockYes` (type) **experimental**: `struct{Who string; When string; Plan string; Command string}` - LockYes is one plan accepted.
 - `LogLock` (const) **experimental**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
 - `MapMark` (type) **experimental**: `string` - MapMark is what the rule arrived at is against the rule left, on one row of a rule map (S28).
@@ -631,6 +633,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
+- `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
 - `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string; Kinds []string; KeyFingerprint string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
@@ -672,9 +675,9 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectCheckID` (func) **experimental**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
-- `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
+- `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Files []Digested; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
 - `ProjectLock.AgentOptIn` (method) **experimental**: `func() LockAgents` - AgentOptIn is the lock's agent opt-in: the folders allowed, the reviewer format and the hook files, or none when there is no lock.
 - `ProjectLock.CopiedPresets` (method) **experimental**: `func() []Digested` - CopiedPresets are the presets the lock holds as copied into the project, or none when there is no lock.
 - `ProjectLock.ReleaseVersion` (method) **experimental**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
@@ -728,6 +731,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `Refusal.Word` (method) **experimental**: `func() Word` - Word is the closing word the refusal ends on.
 - `Refused` (const) **experimental**: `Word = "refused"` - The eight closing words.
 - `Relations` (type) **experimental**: `` struct{Relates []RuleID `json:"relates,omitempty"`; Conflicts []RuleID `json:"conflicts,omitempty"`; Depends []RuleID `json:"depends,omitempty"`; Covers []RuleID `json:"covers,omitempty"`} `` - Relations are a rule's links to other rules, by id.
+- `ReleaseRequest` (type) **experimental**: `struct{Releases string; Previous string; Package string; Checkers []string; GoAnalyzers string}` - ReleaseRequest is the request of release: where the folder is written, the folder of the release before it, and the owner's inputs the folder holds beside what gragas makes.
 - `RemoveSource` (type) **experimental**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
 - `RenumberRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - RenumberRule is the request of rule renumber: the rule gets the next free number of its concern as its id, and keeps the id it had as an alias for good.
 - `ReplaceRule` (type) **experimental**: `struct{ID string; Successor NewRule; Why Why; Files PlanFiles}` - ReplaceRule is the request of rule replace: a successor rule in the same concern, a draft like any new rule, and the old rule retired with the successor named.
@@ -840,6 +844,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `SupersedeDecision` (type) **experimental**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
 - `Table` (type) **experimental**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
 - `Tag` (type) **experimental**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
+- `TagInfo` (type) **experimental**: `struct{Commit string; Message string; Annotated bool; Folder bool}` - TagInfo is what a fetched release's tag says: the commit it names and, for an annotated tag, its message.
 - `Target` (type) **experimental**: `struct{Path string; Before Digest; Data []byte; Append bool; Delete bool}` - A Target is one file a plan writes, as format.Render makes it.
 - `TargetAPISpec` (const) **experimental**: `TargetType = "api-spec"` - The twelve target types.
 - `TargetCommit` (const) **experimental**: `TargetType = "commit"` - The twelve target types.
@@ -937,7 +942,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 
 ## internal/model/contract
 
-574 exported names.
+577 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -958,7 +963,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `BumpMajor` (const) **experimental**: `Bump = "major"` - The values of Bump.
 - `BumpMinor` (const) **experimental**: `Bump = "minor"` - The values of Bump.
 - `BumpPatch` (const) **experimental**: `Bump = "patch"` - The values of Bump.
-- `BundleDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Versions Versions `json:"versions"`; Release Release `json:"release"`; Released bool `json:"released"`; Identity Rulebook `json:"identity"`; Structure Structure `json:"structure"`; Terms []Term `json:"terms"`; Rules []Rule `json:"rules"`; Exclusions []Exclusion `json:"exclusions,omitempty"`; Bindings []Binding `json:"bindings"`; AdaptersUsed []BundleDocumentAdaptersUsed `json:"adapters_used,omitempty"`; Presets []Preset `json:"presets,omitempty"`; CheckerCode []CheckerCode `json:"checker_code,omitempty"`; ProofGrid []ProofResult `json:"proof_grid,omitempty"`; Coverage *BundleDocumentCoverage `json:"coverage,omitempty"`; Conflicts []Finding `json:"conflicts,omitempty"`; Decisions []Decision `json:"decisions"`; Sources []Source `json:"sources"`; History []HistoryEntry `json:"history"`; Changelog []ChangelogEntry `json:"changelog"`; TestedSet TestedSet `json:"tested_set"`; Health Health `json:"health"`; RuleMap []RuleMap `json:"rule_map,omitempty"`; RenderingManifest []RenderingManifest `json:"rendering_manifest,omitempty"`} `` - BundleDocument is The rulebook bundle (document, spec 16.9).
+- `BundleDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Versions Versions `json:"versions"`; Release Release `json:"release"`; Released bool `json:"released"`; Identity Rulebook `json:"identity"`; Structure Structure `json:"structure"`; Terms []Term `json:"terms"`; Rules []Rule `json:"rules"`; Exclusions []Exclusion `json:"exclusions,omitempty"`; Bindings []Binding `json:"bindings"`; AdaptersUsed []BundleDocumentAdaptersUsed `json:"adapters_used,omitempty"`; Presets []Preset `json:"presets,omitempty"`; CheckerCode []CheckerCode `json:"checker_code,omitempty"`; ProofGrid []ProofResult `json:"proof_grid,omitempty"`; Coverage *BundleDocumentCoverage `json:"coverage,omitempty"`; Conflicts []Finding `json:"conflicts,omitempty"`; Decisions []Decision `json:"decisions"`; Sources []Source `json:"sources"`; History []HistoryEntry `json:"history"`; Changelog []ChangelogEntry `json:"changelog"`; TestedSet TestedSet `json:"tested_set"`; Health Health `json:"health"`; RuleMap []RuleMap `json:"rule_map,omitempty"`; RenderingManifest []RenderingManifest `json:"rendering_manifest,omitempty"`} `` - BundleDocument is The rulebook bundle (document, spec 16.9).
 - `BundleDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member BundleDocument has no field for, under its exact name, is refused.
 - `BundleDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote BundleDocument.
 - `BundleDocumentAdaptersUsed` (type) **experimental**: `` struct{Tool Text `json:"tool"`; AdapterVersion Text `json:"adapter_version"`; WaiverSyntax *Text `json:"waiver_syntax,omitempty"`} `` - BundleDocumentAdaptersUsed is has the shape the schema gives it.
@@ -989,7 +994,10 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `CheckerCode` (type) **experimental**: `` struct{Name Slug `json:"name"`; Publisher Text `json:"publisher"`; Digest Digest `json:"digest"`; Tool Text `json:"tool"`; TestsPresent bool `json:"tests_present"`; ReviewedBy []Text `json:"reviewed_by,omitempty"`; Licence TextOrEmpty `json:"licence,omitempty"`; ByReference bool `json:"by_reference,omitempty"`} `` - CheckerCode is Checker-code artifact (entity, spec 16.1).
 - `CheckerCode.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member CheckerCode has no field for, under its exact name, is refused.
 - `CheckerCode.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote CheckerCode.
-- `Contract` (type) **experimental**: `string` - Contract is the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds a newer major stops and names both versions.
+- `ContentHashOrEmpty` (type) **experimental**: `string` - ContentHashOrEmpty is a release's content hash, its tree fingerprint, whose absence means empty: none is given.
+- `ContentHashOrEmpty.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ContentHashOrEmpty has no field for, under its exact name, is refused.
+- `ContentHashOrEmpty.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ContentHashOrEmpty.
+- `Contract` (type) **experimental**: `string` - Contract is the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions.
 - `Contract.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Contract has no field for, under its exact name, is refused.
 - `Contract.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Contract.
 - `Date` (type) **experimental**: `string` - Date is has the shape the schema gives it.
@@ -1173,7 +1181,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `RenderingManifestRenderingsRules` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Standing Standing `json:"standing"`} `` - RenderingManifestRenderingsRules is has the shape the schema gives it.
 - `RenderingManifestRenderingsRules.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestRenderingsRules has no field for, under its exact name, is refused.
 - `RenderingManifestRenderingsRules.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestRenderingsRules.
-- `ReportDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Versions Versions `json:"versions"`; Pin ReportDocumentPin `json:"pin"`; Release Release `json:"release"`; RunTime Timestamp `json:"run_time"`; LockDigest Digest `json:"lock_digest"`; Sections []ReportDocumentSections `json:"sections"`; Waivers []Waiver `json:"waivers,omitempty"`; Baselines []Baseline `json:"baselines,omitempty"`; Drift []ReportDocumentDrift `json:"drift,omitempty"`; Mismatches []ReportDocumentMismatches `json:"mismatches,omitempty"`; Renderings []ReportDocumentRenderings `json:"renderings,omitempty"`; Wiring []ReportDocumentWiring `json:"wiring,omitempty"`; Trust ReportDocumentTrust `json:"trust"`; LastChange *ReportDocumentLastChange `json:"last_change,omitempty"`} `` - ReportDocument is The project report (document, spec 16.8): carries no project name, path, remote or author.
+- `ReportDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Versions Versions `json:"versions"`; Pin ReportDocumentPin `json:"pin"`; Release Release `json:"release"`; RunTime Timestamp `json:"run_time"`; LockDigest Digest `json:"lock_digest"`; Sections []ReportDocumentSections `json:"sections"`; Waivers []Waiver `json:"waivers,omitempty"`; Baselines []Baseline `json:"baselines,omitempty"`; Drift []ReportDocumentDrift `json:"drift,omitempty"`; Mismatches []ReportDocumentMismatches `json:"mismatches,omitempty"`; Renderings []ReportDocumentRenderings `json:"renderings,omitempty"`; Wiring []ReportDocumentWiring `json:"wiring,omitempty"`; Trust ReportDocumentTrust `json:"trust"`; LastChange *ReportDocumentLastChange `json:"last_change,omitempty"`} `` - ReportDocument is The project report (document, spec 16.8): carries no project name, path, remote or author.
 - `ReportDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocument has no field for, under its exact name, is refused.
 - `ReportDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocument.
 - `ReportDocumentDrift` (type) **experimental**: `` struct{Entry Text `json:"entry"`; Kind ReportDocumentDriftKind `json:"kind"`} `` - ReportDocumentDrift is has the shape the schema gives it.
@@ -1288,7 +1296,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `Rulebook` (type) **experimental**: `` struct{Name Slug `json:"name"`; Version Semver `json:"version"`; Kind RulebookKind `json:"kind"`; Licences RulebookLicences `json:"licences"`; Language Language `json:"language"`; DocsURL *URL `json:"docs_url,omitempty"`; ExplorerURL *URL `json:"explorer_url,omitempty"`; Extends *RulebookExtends `json:"extends,omitempty"`; Imports []RulebookImports `json:"imports,omitempty"`; Owners []Text `json:"owners"`; Governance RulebookGovernance `json:"governance"`; Format int `json:"format"`; Successor *Slug `json:"successor,omitempty"`} `` - Rulebook is Rulebook: the identity a document carries (entity, spec 16.1).
 - `Rulebook.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Rulebook has no field for, under its exact name, is refused.
 - `Rulebook.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Rulebook.
-- `RulebookExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; ContentHash DigestOrEmpty `json:"content_hash,omitempty"`} `` - RulebookExtends is has the shape the schema gives it.
+- `RulebookExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`} `` - RulebookExtends is has the shape the schema gives it.
 - `RulebookExtends.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulebookExtends has no field for, under its exact name, is refused.
 - `RulebookExtends.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulebookExtends.
 - `RulebookGovernance` (type) **experimental**: `` struct{Contribution RulebookGovernanceContribution `json:"contribution"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - RulebookGovernance is has the shape the schema gives it.
@@ -1300,7 +1308,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `RulebookGovernanceContributionClosed` (const) **experimental**: `RulebookGovernanceContribution = "closed"` - The values of RulebookGovernanceContribution.
 - `RulebookGovernanceContributionOpen` (const) **experimental**: `RulebookGovernanceContribution = "open"` - The values of RulebookGovernanceContribution.
 - `RulebookGovernanceContributionProposals` (const) **experimental**: `RulebookGovernanceContribution = "proposals"` - The values of RulebookGovernanceContribution.
-- `RulebookImports` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; Parts []Slug `json:"parts"`; ContentHash DigestOrEmpty `json:"content_hash,omitempty"`} `` - RulebookImports is has the shape the schema gives it.
+- `RulebookImports` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; Parts []Slug `json:"parts"`; ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`} `` - RulebookImports is has the shape the schema gives it.
 - `RulebookImports.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulebookImports has no field for, under its exact name, is refused.
 - `RulebookImports.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulebookImports.
 - `RulebookKind` (type) **experimental**: `string` - RulebookKind is has the shape the schema gives it.
@@ -1501,7 +1509,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `Version` (type) **experimental**: `string` - Version is has the shape the schema gives it.
 - `Version.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Version has no field for, under its exact name, is refused.
 - `Version.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Version.
-- `Versions` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Engine Semver `json:"engine"`} `` - Versions is the three versions every report and bundle carries.
+- `Versions` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Engine Semver `json:"engine"`} `` - Versions is the versions every report and bundle carries; the format is the document's own top-level key.
 - `Versions.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Versions has no field for, under its exact name, is refused.
 - `Versions.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Versions.
 - `Waiver` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Kind WaiverKind `json:"kind"`; AgeDays int `json:"age_days"`; Expires Date `json:"expires"`; OwnerPresent bool `json:"owner_present"`} `` - Waiver is Waiver as a report counts it (entity, spec 16.6): never the path.
@@ -1516,7 +1524,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 
 ## explorer/packages/contract
 
-146 exported names.
+147 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1530,6 +1538,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `ChangelogEntry` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Changelog entry (entity, spec 16.1)
 - `ChangelogEntryChange` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `CheckerCode` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Checker-code artifact (entity, spec 16.1)
+- `ContentHashOrEmpty` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Contract` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Date` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Decision` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Decision (entity, spec 16.1)
@@ -1892,3 +1901,9 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b23c47284bd4668c58a83048859b406e9b275546a2f7f4de38fdaff949093ccd` the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental
 - step `c24b4e0a8b0b245da0319b03ace03d6a1d3497a26ccc580107783884465b2771` the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental
 - step `a318ff7d0f73e23ecb04e042e13ab392d412cc657c2a90a60556c79563290328` plugin contract 2, a major: a plugin of contract 1 is refused when opened, by a message naming both numbers. The manifest types gain Place, Setting, Locate (LocateNpm, LocateGoTool), Waive and WiringImport.Target; model/plugin gains Holes, Fill and the Hole names of the templates; core/plugins gains LocateNpm, LocateGoTool, Located and ErrNotLocated, the locator of the installed build; model gains GateInstalledFileDiffers; coreapi gains PointerLine, the AGENTS.md line naming help, status and explain; project.Waived gains Bindings, so waive prints each tool's suppression comment. Experimental.
+- step `0f9b0337e0bed56490fd7b7eb9ddbc8c679f9b5d90b508a0beef4524005b5afb` a release is held by its tree's fingerprint, the git source: port.Remote gains TagInfo and model gains TagInfo (a tag's commit, message and whether it is annotated); LockRelease gains Commit and ProjectLock gains Files, the digests of the release's files; the release's digest list is gone, and the contract's content-hash type is the tree sum, t2: and 64 hex digits, as ContentHashOrEmpty; experimental
+- step `ea7390572389ce09c639ef615d0b9eb2a2bce7fa1977c8208dc54d03f6bfef21` explain <path> answers with every rule that applies to the file: model gains PathRule, a rule with its statement, status and the tools that hold it, and HeldBy, a tool with the entry keys that hold the rule; ProjectExplained gains Rules (json rules). Experimental.
+- step `ec12b63090991d30e1aa737fa31396fc273284d0a0c5f3de342799284a36ed1c` the release folder: release plans read the previous release from its folder and state the folder's fingerprint, the release command writes it, and the digest list writer goes; coreapi gains OwnerInputs, OwnerFile, OwnerFolder, ReleaseInput, WriteRelease and the folder's file names, ReleaseAsk gains Previous and Inputs and loses Named, ReleasePlan gains Inputs, Files and Fingerprint and loses Tag and Digest, BundleAsk gains Shipped, release.Derived gains Maps, contract gains ReadChangelog and EncodeHealth, model gains ReleaseRequest, and kit.Session gains Release; experimental
+- step `ca1d95daca37f2bdb29f255c2fbc220271ad5cf743f43781ce455dddf7808af0` model.ContractVersion is 2.0: the bundle and the report carry format at the top level, versions loses format, and the engine reads its own major only; experimental
+- step `895005e850413d99c262de80cce0be0c4c6a89d66dfc1b63f23173e79d3c9c6b` release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental.
+- step `5cdf6efb641a6ffc979e14bac510f725d3c179f3f08aef41142958536fd0b0e6` the versions folder source: model.TagInfo gains Folder, true for a release fetched from a folder that holds no git dir, which states no commit and no fingerprint; experimental

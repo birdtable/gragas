@@ -1,6 +1,6 @@
 # The fixture's documents
 
-Hand-authored goldens of the contract (v1.0), written from the input in
+Hand-authored goldens of the contract (v2.0), written from the input in
 `internal/host/assets/fixture/` (the YAML of `base/`, `other/` and
 `projects/*`; every name in it is a stand-in from `gate/standins.txt`). They
 are the spec the encoders reproduce byte for byte. Nothing here is
@@ -20,7 +20,7 @@ generated: the meaning of each field was written by hand, and `jq -S --indent
 
 `internal/host/jsonschema/contractschema_test.go` validates each against its real schema; `internal/core/contract/fixture_test.go` holds them to this page: each
 is its own canonical bytes (2-space indent,
-RFC 8785 key order, LF, one trailing LF), every field of the v1 schemas is in
+RFC 8785 key order, LF, one trailing LF), every field of the v2 schemas is in
 at least one document (the one exemption is named in the test and below), and
 the health numbers and the bump are recomputed from the bundle's own data.
 

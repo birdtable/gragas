@@ -460,6 +460,56 @@ func (w *World) SeedRelease(from, tag string, files map[string]string) {
 	w.releases[from][tag] = maps.Clone(files)
 }
 
+// SeedTag makes the tag of the source from an annotated tag at commit, a full
+// object name of 40 lowercase hex digits, holding message, so Remote.TagInfo
+// answers them. The tag's files are SeedRelease's; a tag SeedTag never made
+// is lightweight, at a commit the fake names from the files it holds.
+func (w *World) SeedTag(from, tag, commit, message string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.tagInfos == nil {
+		w.tagInfos = map[string]map[string]model.TagInfo{}
+	}
+	if w.tagInfos[from] == nil {
+		w.tagInfos[from] = map[string]model.TagInfo{}
+	}
+	w.tagInfos[from][tag] = model.TagInfo{Commit: commit, Message: message, Annotated: true}
+}
+
+// SeedAnnotatedRelease makes the tag of the source from fetchable, holding
+// files, as an annotated tag whose message is a release's:
+// "release <name> <version>", a blank line and the fingerprint of files, as
+// TreeSum gives it. It answers the fingerprint, so a test can name it. The
+// commit is named by the source and the tag.
+func (w *World) SeedAnnotatedRelease(from, tag, name string, files map[string]string) string {
+	sum := TreeSum(files)
+	w.SeedRelease(from, tag, files)
+	w.SeedTag(from, tag, digestOf("commit", from, tag)[:40], TagMessage(name, strings.TrimPrefix(tag, "v"), sum))
+	return sum
+}
+
+// SeedFolderRelease makes the version of the versions folder from fetchable,
+// holding files, as a folder source is: its Remote.TagInfo names no commit
+// and no message, and says Folder. Nothing states its fingerprint.
+func (w *World) SeedFolderRelease(from, tag string, files map[string]string) {
+	w.SeedRelease(from, tag, files)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.tagInfos == nil {
+		w.tagInfos = map[string]map[string]model.TagInfo{}
+	}
+	if w.tagInfos[from] == nil {
+		w.tagInfos[from] = map[string]model.TagInfo{}
+	}
+	w.tagInfos[from][tag] = model.TagInfo{Folder: true}
+}
+
+// TagMessage is the message of a release's annotated tag: the first line
+// "release <name> <version>" and the line "fingerprint: <fingerprint>".
+func TagMessage(name, version, fingerprint string) string {
+	return "release " + name + " " + version + "\n\nfingerprint: " + fingerprint + "\n"
+}
+
 // digestOf is a short stable name for parts, so nothing the fake makes is a
 // constant.
 func digestOf(parts ...string) string {
@@ -534,6 +584,36 @@ func (x remotePort) Fetched(_ context.Context, from, tag string) (model.Root, er
 	return root, nil
 }
 
+// TagInfo answers what SeedTag made of the tag of from, while the world holds
+// the release Fetch placed, and port.ErrNotFetched when no Fetch placed it. A
+// tag SeedTag never made is lightweight, at a commit named by its seeded
+// files, so a release re-seeded with other files is at another commit.
+func (x remotePort) TagInfo(_ context.Context, from, tag string) (model.TagInfo, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Remote.TagInfo"); err != nil {
+		return model.TagInfo{}, err
+	}
+	if from == "" || tag == "" {
+		return model.TagInfo{}, errors.New("a tag is named by a source and a tag")
+	}
+	files, ok := x.w.releases[from][tag]
+	if !ok {
+		return model.TagInfo{}, x.w.unseeded("Remote.TagInfo", "the source %q has no seeded release; call SeedRelease", from)
+	}
+	if x.w.roots[model.Root(releasesFolder+digestOf(from, tag)[:16])] == nil {
+		return model.TagInfo{}, fmt.Errorf("%w: the tag %q of %q was not fetched", port.ErrNotFetched, tag, from)
+	}
+	if info, ok := x.w.tagInfos[from][tag]; ok {
+		return info, nil
+	}
+	var parts []string
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		parts = append(parts, p, files[p])
+	}
+	return model.TagInfo{Commit: digestOf(parts...)[:40]}, nil
+}
+
 // Sum is the fake's digest of the tree at root: "t2:" and the hex of each
 // file's path and bytes, in path order, .git and what is beneath it left out.
 // It is not treesum's listing, which the host adapter's own test holds; it
@@ -548,14 +628,21 @@ func (x remotePort) Sum(_ context.Context, root model.Root) (string, error) {
 	if t == nil {
 		return "", x.w.unseeded("Remote.Sum", "the root %q is not seeded", root)
 	}
+	return TreeSum(t.files), nil
+}
+
+// TreeSum is the fingerprint Remote.Sum gives a tree of files: "t2:" and the
+// digest of each file's path and bytes, in path order, .git and what is
+// beneath it left out.
+func TreeSum(files map[string]string) string {
 	var parts []string
-	for _, p := range slices.Sorted(maps.Keys(t.files)) {
+	for _, p := range slices.Sorted(maps.Keys(files)) {
 		if p == ".git" || strings.HasPrefix(p, ".git/") {
 			continue
 		}
-		parts = append(parts, p, t.files[p])
+		parts = append(parts, p, files[p])
 	}
-	return "t2:" + digestOf(parts...), nil
+	return "t2:" + digestOf(parts...)
 }
 
 // Discard removes the root Fetch placed, a folder below /cache/releases/,

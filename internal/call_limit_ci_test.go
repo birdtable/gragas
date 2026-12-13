@@ -42,9 +42,9 @@ var (
 	// callLimitBuilds is a gragas-dev command that builds gragas for a real preset check, or runs members that do.
 	callLimitBuilds = regexp.MustCompile(`\{\{\.GATE\}\} (run-gragas|preset-plugins|landing members)\b`)
 	// callLimitReentry is a run of task in a child process, and the tier it runs.
-	callLimitReentry = regexp.MustCompile(`\{\{\.TASK_EXE\}\} ([a-z][a-z-]*)`)
-	callLimitTaskKey = regexp.MustCompile(`^  ([a-z][a-z-]*):$`)
-	callLimitCall    = regexp.MustCompile(`(?:task: |\{\{\.TASK_EXE\}\} )([a-z][a-z-]*)`)
+	callLimitReentry = regexp.MustCompile(`\{\{\.TASK_EXE\}\} ([a-z][a-z0-9-]*)`)
+	callLimitTaskKey = regexp.MustCompile(`^  ([a-z][a-z0-9-]*):$`)
+	callLimitCall    = regexp.MustCompile(`(?:task: |\{\{\.TASK_EXE\}\} )([a-z][a-z0-9-]*)`)
 	callLimitDeps    = regexp.MustCompile(`deps: \[([^\]]*)\]`)
 	// callLimitLanding is a workflow's call of task landing or landing-group (none now: test.yml's checks are birdtable/ci's go-lib call and its extra-checks).
 	callLimitLanding = regexp.MustCompile(`\.tools/bin/task(?:\.exe)?\s(?:.*\s)?(landing|landing-group)(?:\s|$)`)

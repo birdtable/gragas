@@ -1,6 +1,7 @@
 package root
 
 import (
+	"context"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"slices"
 	"strings"
@@ -32,13 +33,16 @@ func helpTarget(tree *cobra.Command, args []string) *cobra.Command {
 // helpDoc is the help of c as a document: what the screen says, with the
 // flags, their types and defaults, and the closing words the registry gives
 // the command.
-func helpDoc(r kit.Registry, tree, c *cobra.Command) coreapi.Help {
+func helpDoc(r kit.Registry, tree, c *cobra.Command, p Place, all bool) coreapi.Help {
 	d := coreapi.Help{Contract: model.ContractVersion, Command: strings.TrimSpace(strings.TrimPrefix(c.CommandPath(), tree.Name())),
 		Summary: c.Short, About: strings.TrimSpace(c.Long), Usage: c.UseLine(),
 		Commands: []coreapi.HelpCommand{}, Flags: flagsOf(c.NonInheritedFlags()), Global: flagsOf(tree.PersistentFlags())}
 	for _, sub := range c.Commands() {
 		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
 			continue
+		}
+		if c == tree && !listedIn(r, sub, p, all) {
+			continue // the root lists what runs here; --all lists the rest
 		}
 		d.Commands = append(d.Commands, coreapi.HelpCommand{Name: sub.Name(), Summary: sub.Short})
 	}
@@ -56,9 +60,58 @@ func helpDoc(r kit.Registry, tree, c *cobra.Command) coreapi.Help {
 	return d
 }
 
+// listedIn is whether the root's help lists sub in place p: every command in
+// neither or with all set, else the ones whose context fits the place. The
+// text help and the JSON help read it alike.
+func listedIn(r kit.Registry, sub *cobra.Command, p Place, all bool) bool {
+	row, ok := r.Find(sub.Name())
+	return !ok || all || p == PlaceNeither || fits(row.Context, p)
+}
+
+// rootHelpAsked is whether args end in the root's own help: no command at
+// all, or --help, -h or the help command with no command after it. The
+// tree's own parser reads the line on a tree of its own (as ConfigFile
+// does), so the value of a flag such as --config is never taken for a
+// command.
+func rootHelpAsked(ctx context.Context, args []string) (all, asked bool) {
+	if len(args) == 0 {
+		return false, true
+	}
+	probe := (&session{}).newRoot(ctx)
+	probe.InitDefaultHelpFlag()
+	if probe.ParseFlags(args) != nil {
+		return false, false
+	}
+	all, err := probe.Flags().GetBool("all")
+	if err != nil {
+		return false, false
+	}
+	rest := probe.Flags().Args()
+	return all, len(rest) == 0 || (len(rest) == 1 && rest[0] == "help")
+}
+
+// narrowRootHelp makes the tree's root draw the help of this place: its text
+// carries the examples that run here, and a command that does not run here
+// is hidden for this run, so the drawn COMMANDS list leaves it out. It
+// acts only where the root's help is printed.
+func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args []string) {
+	all, asked := rootHelpAsked(ctx, args)
+	if !asked {
+		return
+	}
+	p := s.place()
+	tree.Long = rootLong(p, all)
+	for _, sub := range tree.Commands() {
+		if !listedIn(commands(), sub, p, all) {
+			sub.Hidden = true
+		}
+	}
+}
+
 // helpAsJSON answers a help request under --json: the document on standard
 // output and nothing else. It returns the exit code.
 func (s *session) helpAsJSON(tree *cobra.Command, args []string) int {
-	s.document(helpDoc(commands(), tree, helpTarget(tree, args)))
+	all := slices.Contains(beforeDashes(args), "--all")
+	s.document(helpDoc(commands(), tree, helpTarget(tree, args), s.place(), all))
 	return exit.Done
 }

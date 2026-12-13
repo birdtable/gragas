@@ -134,7 +134,7 @@ func TestEncodeThenReadOfAnyGridIsTheIdentity(t *testing.T) {
 func TestAGridInANewerContractEndsNotReadyNamingBothVersions(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
-	for _, found := range []string{"2.0", "1.9"} {
+	for _, found := range []string{"3.0", "2.9"} {
 		_, err := ReadGrid([]byte(`{"contract": "`+found+`", "cells": [], "later": 1}`), s)
 		var nr *NotReady
 		if !errors.As(err, &nr) {
@@ -164,9 +164,9 @@ func FuzzReadGrid(f *testing.F) {
 	files := schemaFiles(f)
 	f.Add(fixtureGrid(f))
 	f.Add(golden(f, Grid))
-	f.Add([]byte(`{"contract": "1.0", "cells": [{"binding": "a", "tool_version": "1", "result": "pass", "Result": "fail"}]}`))
-	f.Add([]byte(`{"contract": "1.0", "cells": [{"binding": "a", "tool_version": "1", "result": "reviewed", "rung": 6, "run_level": "pair"}]}`))
-	f.Add([]byte(`{"contract": "1.0", "cells": [null]}`))
+	f.Add([]byte(`{"contract": "2.0", "cells": [{"binding": "a", "tool_version": "1", "result": "pass", "Result": "fail"}]}`))
+	f.Add([]byte(`{"contract": "2.0", "cells": [{"binding": "a", "tool_version": "1", "result": "reviewed", "rung": 6, "run_level": "pair"}]}`))
+	f.Add([]byte(`{"contract": "2.0", "cells": [null]}`))
 	f.Add([]byte(`{"contract": "2.0", "cells": 3}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, s := world(t, files)
@@ -196,10 +196,9 @@ func FuzzReadGrid(f *testing.F) {
 	})
 }
 
-// TestACellsReachedLevelIsReadAndWrittenAndAbsentIsNone: contract 1.4's
+// TestACellsReachedLevelIsReadAndWrittenAndAbsentIsNone: a cell's
 // reached_level reads to the cell's Reached and is written back only where a
-// cell has one. A cell with none, as in every grid written before 1.4, reads
-// as no level reached, never as isolated: it is below any requirement (fail
+// cell has one. A cell with none reads as no level reached, never as isolated: it is below any requirement (fail
 // closed, the ruling on the proof grid).
 // Plant: the read of reached_level in cellOf taken out makes the fixture's
 // run cells read no level, and this goes red.
@@ -216,14 +215,14 @@ func TestACellsReachedLevelIsReadAndWrittenAndAbsentIsNone(t *testing.T) {
 			t.Errorf("the fixture's %s cell reached %q, want %q", c.Result, c.Reached, want)
 		}
 	}
-	old := bytes.Replace(bytes.ReplaceAll(fixtureGrid(t), []byte("      \"reached_level\": \"isolated\",\n"), nil), []byte(`"contract": "1.5"`), []byte(`"contract": "1.3"`), 1)
-	before, err := ReadGrid(old, s)
+	none := bytes.ReplaceAll(fixtureGrid(t), []byte("      \"reached_level\": \"isolated\",\n"), nil)
+	before, err := ReadGrid(none, s)
 	if err != nil {
-		t.Fatalf("ReadGrid of a 1.3 grid = %v, want it read", err)
+		t.Fatalf("ReadGrid of a grid with no reached_level = %v, want it read", err)
 	}
 	for _, c := range before.Cells {
 		if c.Reached != "" {
-			t.Errorf("a 1.3 grid's %s cell reached %q, want no level", c.Result, c.Reached)
+			t.Errorf("a grid with no reached_level: its %s cell reached %q, want no level", c.Result, c.Reached)
 		}
 	}
 	out, err := EncodeGrid(model.ProofGrid{Cells: before.Cells})

@@ -447,7 +447,7 @@ func statusProblems(text string) []string {
 		bad = append(bad, "the Taskfile has "+strings.TrimSpace(key)+" on a member: go-task would write a checksum")
 	}
 	for _, loc := range regexp.MustCompile(`(?m)^    preconditions?:`).FindAllStringIndex(text, -1) {
-		heads := regexp.MustCompile(`\n  ([a-z][a-z-]*):\n`).FindAllStringSubmatch(text[:loc[0]]+"\n", -1)
+		heads := regexp.MustCompile(`\n  ([a-z][a-z0-9-]*):\n`).FindAllStringSubmatch(text[:loc[0]]+"\n", -1)
 		if len(heads) == 0 || (heads[len(heads)-1][1] != "release" && heads[len(heads)-1][1] != "release-body") {
 			bad = append(bad, "preconditions: on a task other than release and release-body")
 		}

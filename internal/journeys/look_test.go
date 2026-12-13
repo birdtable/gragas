@@ -28,6 +28,7 @@ func TestTheGoldensHoldWhatAPersonReads(t *testing.T) {
 			args []string
 		}{
 			{"help", []string{"--help"}},
+			{"help-all", []string{"--help", "--all"}},
 			{"version", []string{"version"}},
 			{"init", []string{"init"}},
 			{"mistyped", []string{"chek"}},
@@ -57,7 +58,7 @@ func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 		schema   float64
 		contract string
 	}{
-		{"version", []string{"version", "--json"}, 0, 0, "1.5"},
+		{"version", []string{"version", "--json"}, 0, 0, "2.0"},
 		{"init", []string{"init", "--json"}, 4, 2, ""},
 		{"mistyped", []string{"chek", "--json"}, 2, 2, ""},
 	} {

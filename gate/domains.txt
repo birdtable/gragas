@@ -3,4 +3,4 @@
 # cut by go test -list, so it replaces the hand-cut lists of gate/test-shards.txt.
 journeys internal/journeys parts=3
 internal internal parts=2
-core ...
+core ... parts=2

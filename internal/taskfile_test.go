@@ -30,7 +30,7 @@ func taskSection(t *testing.T, name string) string {
 		t.Fatalf("the Taskfile has no task %s", name)
 	}
 	body := text[i+1:]
-	if j := regexp.MustCompile(`\n  [a-z][a-z-]*:\n`).FindStringIndex(body); j != nil {
+	if j := regexp.MustCompile(`\n  [a-z][a-z0-9-]*:\n`).FindStringIndex(body); j != nil {
 		body = body[:j[0]+1]
 	}
 	return body
@@ -45,7 +45,7 @@ func taskNames(t *testing.T) []string {
 		t.Fatal("the Taskfile has no tasks")
 	}
 	var names []string
-	for _, m := range regexp.MustCompile(`(?m)^  ([a-z][a-z-]*):$`).FindAllStringSubmatch(tasks, -1) {
+	for _, m := range regexp.MustCompile(`(?m)^  ([a-z][a-z0-9-]*):$`).FindAllStringSubmatch(tasks, -1) {
 		names = append(names, m[1])
 	}
 	return names

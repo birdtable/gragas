@@ -49,8 +49,12 @@ type BundleAsk struct {
 	// for a caller that derives them itself.
 	Derive bool
 	// Previous is the last release's bundle, as its bytes, nil for a first
-	// release. The caller reads it from the last tag; nothing here opens it.
+	// release. The caller reads it from the last release's folder; nothing
+	// here opens it.
 	Previous []byte
+	// Shipped is the versions that shipped each rule on trial before this
+	// release, by its id, as the last release's bundle lists them.
+	Shipped map[model.RuleID][]string
 	// Words is the person's note and sentences over the proposed changelog.
 	Words BundleWords
 	// Toward are the books of the rulebooks the book declares a rule map
@@ -67,8 +71,8 @@ type BundleAsk struct {
 // run on its error (fail closed); a tool no plugin serves is compared as
 // written, as check compares it, and has no preset. The presets are the
 // files the plugins write, as gragas preset writes them; the releases that
-// shipped a rule on trial are read from the history at each release tag and
-// this release's own.
+// shipped a rule on trial are ask.Shipped and this release, when the history
+// in the tree left the rule on trial.
 func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bundle, error) {
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
@@ -101,6 +105,9 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("read the proof grid: %w", err)
 	}
+	// the release fixes the tested set from prove's proposal: the bundle
+	// ships it, and the yes writes it to the identity
+	book.Identity.Tested = release.FixedTested(book.Identity.Tested, g.TestedSet)
 	held, err := link.Derive(book, proof.Truths(book, g.Cells), model.Chain{Conflicts: conflicts})
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
@@ -127,7 +134,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	trial, err := trialShipped(ctx, p, ask, book, join(rep.Dir, format.HistoryFile))
+	trial, err := trialShipped(p, ask, book, join(rep.Dir, format.HistoryFile))
 	if err != nil {
 		return model.Bundle{}, err
 	}

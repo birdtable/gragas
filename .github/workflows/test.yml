@@ -1,7 +1,7 @@
 # gragas's tests and checks: birdtable/ci's go-lib.yml and its verdict, and nothing else. A job here has no steps
 # of its own. The tests are go-lib's unit job over the domains of gate/domains.txt (the journeys and the root
-# internal cut into parts) and its race job over the packages of gate/race.txt; a skip is red unless a row of
-# allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
+# internal cut into parts), with no race job (the race run is the nightly's, in long-runs.yml, over the packages of
+# gate/race.txt); a skip is red unless a row of allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
 # setting and every job: birdtable/ci docs/go-lib.md. Linux alone: Windows and macOS are tested in long-runs.yml's
 # go-nightly call and, for a tag's archives, in release.yml's go-release install.
 #
@@ -51,11 +51,13 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@41e3f4f6849c977f1d4f623a30801591d0f552df # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@2017b215fae659cfeaa3931371fd1ede05745ee6 # main
     with:
       select: domain
       domains-file: gate/domains.txt
-      race-file: gate/race.txt
+      # No race job on a drain, and so no race-file: `off` is given because the race run is the nightly's
+      # (long-runs.yml, over gate/race.txt). The drain's proof is the unit jobs and the checks.
+      race: 'off'
       # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       no-test-packages: >-
@@ -80,6 +82,8 @@ jobs:
       draft: full
       test-timeout: 20m
       prepare: gate/ci-prepare.sh
+      # The release binaries of tools.lock (task) in .tools/bin, from the nightly's cache; gate/ci-prepare.sh builds task only where it is not there.
+      tools-bin: .tools/bin
       # gragas's own checks of itself, a job each (the Taskfile's ci-<name>).
       extra-checks: |
         [{"task": "ci-os-code", "timeout": 8, "paths": ["**"]},
@@ -89,7 +93,9 @@ jobs:
          {"task": "ci-self-check", "timeout": 8, "paths": ["**"]},
          {"task": "ci-wide-packages", "timeout": 8, "paths": ["**"]},
          {"task": "ci-generated-files", "timeout": 8, "paths": ["**"]},
-         {"task": "ci-cross-tools", "timeout": 10, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
+         {"task": "ci-cross-tools-1", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
+         {"task": "ci-cross-tools-2", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
+         {"task": "ci-cross-tools-3", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
          {"task": "ci-explorer-test", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]

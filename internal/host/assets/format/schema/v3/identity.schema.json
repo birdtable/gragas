@@ -31,7 +31,7 @@
         "rulebook": {"$ref": "common.schema.json#/$defs/text", "description": "the short name, or a full location"},
         "version": {"$ref": "common.schema.json#/$defs/semver", "description": "the pin"},
         "source": {"$ref": "common.schema.json#/$defs/text"},
-        "content_hash": {"$ref": "common.schema.json#/$defs/digest", "description": "the content hash of the pinned release, given by the maintainer (init asks for it)"}
+        "content_hash": {"$ref": "common.schema.json#/$defs/contentHash", "description": "the content hash of the pinned release, given by the maintainer (init asks for it)"}
       }
     },
     "imports": {
@@ -46,7 +46,7 @@
           "version": {"$ref": "common.schema.json#/$defs/semver"},
           "source": {"$ref": "common.schema.json#/$defs/text"},
           "parts": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "common.schema.json#/$defs/part"}},
-          "content_hash": {"$ref": "common.schema.json#/$defs/digest", "description": "the content hash of the pinned release, given by the maintainer (init asks for it)"}
+          "content_hash": {"$ref": "common.schema.json#/$defs/contentHash", "description": "the content hash of the pinned release, given by the maintainer (init asks for it)"}
         }
       }
     },

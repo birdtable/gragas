@@ -115,10 +115,13 @@ function blank(
   };
 }
 
-// `rules[].reasoning_decision` arrived in contract 1.2. The parser defaults it to
-// null, so only the bundle's own version tells "no decision" from "not said".
-const statesDecisions = (contract: string): boolean =>
-  Number(contract.split(".")[1]) >= 2;
+// `rules[].reasoning_decision` arrived in contract 1.2, and every later major
+// carries it. The parser defaults it to null, so only the bundle's own version
+// tells "no decision" from "not said".
+const statesDecisions = (contract: string): boolean => {
+  const [major = 0, minor = 0] = contract.split(".").map(Number);
+  return major > 1 || minor >= 2;
+};
 
 function missingOf(
   rule: Bundle["rules"][number],

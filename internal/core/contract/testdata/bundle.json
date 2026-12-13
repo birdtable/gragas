@@ -1,8 +1,9 @@
 {
   "bindings": [],
   "changelog": [],
-  "contract": "1.5",
+  "contract": "2.0",
   "decisions": [],
+  "format": 1,
   "health": {
     "numbers": [
       {
@@ -55,7 +56,7 @@
   },
   "release": {
     "bump": "patch",
-    "contract": "1.5",
+    "contract": "2.0",
     "date": "2000-01-01",
     "format": 1,
     "version": "0.0.0"
@@ -74,8 +75,7 @@
     "tools": []
   },
   "versions": {
-    "contract": "1.5",
-    "engine": "0.0.0",
-    "format": 1
+    "contract": "2.0",
+    "engine": "0.0.0"
   }
 }
