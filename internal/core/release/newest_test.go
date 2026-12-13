@@ -33,9 +33,11 @@ func TestNewestIsTheHighestVersionTheWithdrawnListDoesNotName(t *testing.T) {
 			for _, v := range c.versions {
 				w.SeedFolderRelease(newestFolder, "v"+v, map[string]string{"rules.yaml": "r: 1\n"})
 			}
-			if c.list != "" {
-				w.CommitTip(newestFolder, "withdrawn.yaml", c.list)
+			list := c.list
+			if list == "" {
+				list = "format: 1\nwithdrawn: []\n"
 			}
+			w.CommitTip(newestFolder, "withdrawn.yaml", list)
 			got, _, err := Newest(t.Context(), w.Ports().Medium, newestFolder)
 			if err != nil || got != c.want {
 				t.Fatalf("Newest = %q, %v; want %q", got, err, c.want)

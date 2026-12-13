@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
 
@@ -147,5 +148,25 @@ func TestAFolderWithNoWithdrawnListHasNoneWithdrawn(t *testing.T) {
 	dir := versions(t, map[string]string{"bundle.json": "{}"})
 	if _, err := g.Withdrawn(t.Context(), dir); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Withdrawn = %v; want an error matching fs.ErrNotExist", err)
+	}
+}
+
+// boundary: maxWithdrawn
+// TestAFoldersWithdrawnListIsReadUpToItsCap: a withdrawn.yaml of maxWithdrawn
+// bytes is read, and one byte more is refused. Planted failure: the cap taken
+// out, or > made >=.
+func TestAFoldersWithdrawnListIsReadUpToItsCap(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	for name, size := range map[string]int{"at": git.MaxWithdrawn, "over": git.MaxWithdrawn + 1} {
+		dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		write(t, dir, map[string]string{"withdrawn.yaml": strings.Repeat("a", size)})
+		got, err := g.Withdrawn(t.Context(), dir)
+		if (size <= git.MaxWithdrawn) != (err == nil) || (err == nil && len(got.Bytes) != size) {
+			t.Errorf("Withdrawn of %s: %d bytes, %v; want it read only up to the cap", name, len(got.Bytes), err)
+		}
 	}
 }

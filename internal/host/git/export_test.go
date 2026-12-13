@@ -165,3 +165,6 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 func (g *Git) TagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
 	return g.tagInfo(ctx, from, tag)
 }
+
+// MaxWithdrawn is the cap a folder's withdrawn list is read to.
+const MaxWithdrawn = maxWithdrawn

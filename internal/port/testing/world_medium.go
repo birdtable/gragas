@@ -29,6 +29,9 @@ func (x mediumPort) Versions(_ context.Context, from string) ([]string, []string
 	if err := x.w.unreadyRemote("Medium.Versions"); err != nil {
 		return nil, nil, err
 	}
+	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
+		return nil, nil, fmt.Errorf("the versions of the git source %s are not listed: name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", from)
+	}
 	tags, ok := x.w.releases[from]
 	if !ok {
 		return nil, nil, x.w.unseeded("Medium.Versions", "the source %q has no seeded release; call SeedRelease or SeedFolderRelease", from)
