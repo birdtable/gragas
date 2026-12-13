@@ -35,7 +35,7 @@ func parallelPlants(preset string) map[string]string {
 }
 
 // TestThePresetShowsASerialTestRedAndOneWithItsReasonGreen runs the pinned
-// golangci-lint with presets/golangci-lint/.golangci.yml over a module of plants:
+// golangci-lint with presets/golangci-lint/golangci.yml over a module of plants:
 // a test with no t.Parallel is reported by paralleltest, a parent that is
 // parallel over a subtest that is not by tparallel, and the parallel test, the
 // one whose suppression of paralleltest gives a serial: reason and the second parallel test
@@ -43,7 +43,7 @@ func parallelPlants(preset string) map[string]string {
 // Planted failure: the preset drops paralleltest or tparallel, or lets a
 // serial test pass.
 func TestThePresetShowsASerialTestRedAndOneWithItsReasonGreen(t *testing.T) {
-	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
+	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,14 +133,14 @@ func absentLinters(enable, want []string) []string {
 }
 
 // TestThePresetEnablesBothParallelLinters reads linters.enable of
-// presets/golangci-lint/.golangci.yml, since the runner test's --enable-only turns the
+// presets/golangci-lint/golangci.yml, since the runner test's --enable-only turns the
 // linters on whatever the preset says.
 // Planted failure: either linter commented out of the preset's enable list.
 func TestThePresetEnablesBothParallelLinters(t *testing.T) {
 	t.Parallel()
-	enable := ordered.Strings(listAt(lintDoc(t, "presets/golangci-lint/.golangci.yml"), "linters.enable"))
+	enable := ordered.Strings(listAt(lintDoc(t, "presets/golangci-lint/golangci.yml"), "linters.enable"))
 	for _, l := range absentLinters(enable, parallelLinters()) {
-		t.Errorf("presets/golangci-lint/.golangci.yml does not enable %s", l)
+		t.Errorf("presets/golangci-lint/golangci.yml does not enable %s", l)
 	}
 	if got := absentLinters([]string{"paralleltest"}, parallelLinters()); !slices.Equal(got, []string{"tparallel"}) {
 		t.Errorf("a preset that drops tparallel is not seen: %v", got)
