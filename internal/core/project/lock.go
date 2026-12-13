@@ -39,8 +39,7 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 		jsonl.Decode(json.RejectUnknownMembers(true)))
 	var out model.LockRecord
 	if err := rd.Next(&out); err != nil {
-		var le *jsonl.LineError
-		if errors.As(err, &le) {
+		if le, ok := errors.AsType[*jsonl.LineError](err); ok {
 			return refuse(le.Line, "the lock is not the one canonical line of a lock: %v", le.Err)
 		}
 		return refuse(0, "the lock cannot be read: %v", err)
@@ -64,7 +63,11 @@ func WriteLockRecord(l model.LockRecord) ([]byte, error) {
 	if msg := lockFault(l); msg != "" {
 		return nil, fmt.Errorf("the lock cannot be written: %s", msg)
 	}
-	return jsonl.Marshal(l)
+	data, err := jsonl.Marshal(l)
+	if err != nil {
+		return nil, fmt.Errorf("the lock cannot be written: %w", err)
+	}
+	return data, nil
 }
 
 // normalLock puts every list in the order the lock holds it, and an empty
@@ -152,7 +155,7 @@ func isCommit(c string) bool {
 
 func isHex(h string) bool {
 	for _, c := range h {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
 			return false
 		}
 	}
@@ -168,7 +171,7 @@ func validLockPath(p string) bool {
 	if p == "" || strings.HasPrefix(p, "/") || strings.Contains(p, "\\") || strings.ContainsRune(p, 0) {
 		return false
 	}
-	for _, step := range strings.Split(p, "/") {
+	for step := range strings.SplitSeq(p, "/") {
 		if step == "" || step == "." || step == ".." {
 			return false
 		}

@@ -1,0 +1,228 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/birdtable/go-sql/ddl"
+
+	"github.com/birdtable/gragas/internal/host/trust"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// readOnlySettings open the file a load made as a database that nothing can
+// write to and that reads no file of the host: a query cannot change a row,
+// and a file-reading function or a bare path in a FROM is refused by the engine.
+const readOnlySettings = "?access_mode=read_only&enable_external_access=false"
+
+// New is the adapter of port.Store: each Load makes a store of its own.
+func New() port.Store { return adapter{} }
+
+type adapter struct{}
+
+// Load makes the tables in a database file inside a private folder, loads the
+// files into them, runs the keys and the checks, closes the handle that wrote,
+// and opens the file again for reading alone. Nothing it holds is shared with
+// another Load, and a Load that fails leaves no folder behind.
+func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (rb port.Rulebook, err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("store: load: %w", err)
+	}
+	if len(tables) == 0 {
+		return nil, fmt.Errorf("store: load: no tables: %w", port.ErrRulebookRefused)
+	}
+	dir, remove, err := trust.FreshFolder(nil, "store-")
+	if err != nil {
+		return nil, fmt.Errorf("store: load: the private folder: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, remove())
+		}
+	}()
+	file := filepath.Join(dir, "rulebook.duckdb")
+	if err := write(ctx, file, tables, checks, definitions); err != nil {
+		return nil, err
+	}
+	db, err := open(ctx, file+readOnlySettings)
+	if err != nil {
+		return nil, err
+	}
+	return &rulebook{db: db, dir: dir, remove: remove}, nil
+}
+
+// write is the one handle that writes: it makes the tables, loads the files,
+// verifies, and is closed before the store is read.
+func write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition) (err error) {
+	db, err := open(ctx, file)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	if err := apply(ctx, db, tables); err != nil {
+		return err
+	}
+	if err := define(ctx, db, definitions); err != nil {
+		return err
+	}
+	// The files' load goes here, between apply and verify: go-sql's JSON-lines
+	// load from bytes, which this package does not copy, waits for its tag.
+	return verify(ctx, db, tables, checks)
+}
+
+// rulebook is one loaded store. A Select holds the read lock and Close the
+// write lock, so no query runs on a closed database.
+type rulebook struct {
+	mu     sync.RWMutex
+	db     *sql.DB
+	dir    string
+	remove func() error
+	closed bool
+}
+
+// Select runs one SELECT with params bound and answers its rows.
+func (r *rulebook) Select(ctx context.Context, query string, params ...any) (model.StoreRows, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", port.ErrClosed)
+	}
+	if !oneSelect(query) {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", port.ErrNotSelect)
+	}
+	rows, err := r.db.QueryContext(ctx, query, params...)
+	if err != nil {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", err)
+	}
+	out, err := collect(rows)
+	if err != nil {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", err)
+	}
+	return out, nil
+}
+
+// Close releases the database and removes the private folder. A second Close
+// does nothing.
+func (r *rulebook) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return nil
+	}
+	r.closed = true
+	return errors.Join(r.db.Close(), r.remove())
+}
+
+// collect reads every row, with the cells the port names.
+func collect(rows *sql.Rows) (out model.StoreRows, err error) {
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	cols, err := rows.Columns()
+	if err != nil {
+		return model.StoreRows{}, err
+	}
+	out = model.StoreRows{Columns: cols, Rows: [][]any{}}
+	for rows.Next() {
+		cells := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range cells {
+			ptrs[i] = &cells[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return model.StoreRows{}, err
+		}
+		for i, c := range cells {
+			cells[i] = cell(c)
+		}
+		out.Rows = append(out.Rows, cells)
+	}
+	return out, rows.Err()
+}
+
+// cell is v as nil, a string, an int64, a float64 or a bool: the driver's own
+// types never cross the port.
+func cell(v any) any {
+	switch x := v.(type) {
+	case nil, string, int64, float64, bool:
+		return x
+	case int8:
+		return int64(x)
+	case int16:
+		return int64(x)
+	case int32:
+		return int64(x)
+	case int:
+		return int64(x)
+	case uint8:
+		return int64(x)
+	case uint16:
+		return int64(x)
+	case uint32:
+		return int64(x)
+	case float32:
+		return float64(x)
+	case []byte:
+		return string(x)
+	case interface{ Float64() float64 }: // the driver's decimal
+		return x.Float64()
+	default:
+		return fmt.Sprint(x)
+	}
+}
+
+// refused are the words that make a statement more than one plain read, wherever
+// they stand outside a quoted text: a write, a setting, an attach, a pragma, and
+// the functions that read a file of the host.
+var refused = map[string]bool{
+	"insert": true, "update": true, "delete": true, "drop": true, "create": true, "alter": true,
+	"attach": true, "detach": true, "copy": true, "pragma": true, "call": true, "set": true,
+	"install": true, "load": true, "export": true, "import": true, "truncate": true, "merge": true,
+	"vacuum": true, "checkpoint": true, "use": true,
+	"read_csv": true, "read_csv_auto": true, "read_json": true, "read_json_auto": true,
+	"read_ndjson": true, "read_parquet": true, "read_text": true, "read_blob": true, "glob": true,
+}
+
+// oneSelect is whether q is one SELECT or WITH statement: it starts with one of
+// the two, holds no semicolon but a last one, and names no refused word outside
+// a quoted text. It stands until go-sql's guarded runner takes its place.
+func oneSelect(q string) bool {
+	low := strings.ToLower(strings.TrimSpace(q))
+	low = strings.TrimSpace(strings.TrimSuffix(low, ";"))
+	if !strings.HasPrefix(low, "select ") && !strings.HasPrefix(low, "with ") {
+		return false
+	}
+	var quote rune
+	var word strings.Builder
+	ok := func() bool {
+		w := word.String()
+		word.Reset()
+		return !refused[w]
+	}
+	for _, c := range low {
+		switch {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			if !ok() {
+				return false
+			}
+			quote = c
+		case c == ';':
+			return false
+		case c == '_' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9':
+			word.WriteRune(c)
+		default:
+			if !ok() {
+				return false
+			}
+		}
+	}
+	return quote == 0 && ok()
+}

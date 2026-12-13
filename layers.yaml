@@ -609,6 +609,7 @@ layers:
     carves:
       - internal/host/clock
       - internal/host/plugin
+      - internal/host/store
       - internal/host/trust
     may:
       - internal/canon
@@ -642,6 +643,20 @@ layers:
       - internal/port
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
+
+  - layer: host-store
+    kind: host
+    packages:
+      - internal/host/store
+    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo, the adapter of the Store port: it makes the tables it is handed in a database file in a private folder, loads the bytes it is handed, refuses a load whose rows break a key or a check, and answers one SELECT; it holds no table, view or rule of the product"
+    template: "a host package that reads or runs one thing of the system"
+    product: "gragas's: the store of its rules; no platform home is named in this table"
+    may:
+      - internal/host/store
+      - internal/host/trust
+      - internal/model
+      - internal/port
+    why: "arch.layers.7: the store imports the port it implements, the values the port names and the trust folder its database file lives in, and DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host
@@ -1062,25 +1077,16 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
-  # The store (G15) is a Go module of its own, store/, linked through cgo, which
-  # the root module is not: no owner, so no file of the root imports the driver
-  # or the store, and the root's CGO_ENABLED=0 builds and the release stay as
-  # they are. Gragas links the store when the release form is decided.
-  # modules: the folder of the module that holds the library; its own lint run
-  # (lint-store, from store/) reads these rows, and the module that holds a
-  # library cannot refuse itself. Any other file is refused, as before.
+  # The store (G15) is a package of the root module, internal/host/store, linked
+  # through cgo: its package alone imports the driver, and no other file of the
+  # root does.
   - path: github.com/duckdb
-    modules:
-      - store
-    why: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
-  - path: github.com/birdtable/gragas/store
-    modules:
-      - store
-    why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+    owner: internal/host/store
+    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
-  # alone, so the package stays pure. The Store port takes the values as they
-  # are, so the port and its fake import ddl too.
+  # alone, so the package stays pure. The store adapter renders them and runs the
+  # reference queries. The Store port takes the values as they are, so the port and its fake import ddl too.
   - path: github.com/birdtable/go-sql/ddl
     owner: internal/core/contract
     pure: true
@@ -1088,6 +1094,7 @@ external:
       - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
+      - {owner: internal/host/store, why: "the adapter renders the handed tables and runs their reference queries", files: [adapter.go, tests]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1406,6 +1413,14 @@ external:
     also:
       - {owner: internal/ordered, why: "ordered writes the committed rules.json layout through the jsontext encoder (strings, separators, indent); canon writes the canonical bytes"}
     why: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
+  - path: encoding/json/v2
+    owner: internal/core/project
+    pure: true
+    why: "the lock's reader refuses a member the record does not name (RejectUnknownMembers), the one option the standard library's v2 decoder gives for it; the project's lock record alone reads JSON through it"
+  - path: github.com/birdtable/go-files/jsonl
+    owner: internal/core/project
+    pure: true
+    why: "the lock is one canonical JSON line (RFC 8785) written and read by go-files' jsonl, so the bytes the store holds and the bytes the project writes are the same"
   - path: github.com/russross/blackfriday
     why: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"
   - path: github.com/gomarkdown/markdown

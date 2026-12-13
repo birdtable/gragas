@@ -501,3 +501,7 @@ changes:
     reason: "Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental."
   - step: "bae50cc26db92f472d387325851bcf0bf0fd7c0ba7ab9511efad5166653df115"
     reason: "Store.Load takes the named SELECTs kept over the tables as port.Definition (a name and a query) beside the checks and before the files; port gains Definition. Experimental."
+  - step: "47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f"
+    reason: "port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental."
+  - step: "b90f9749489cebc6adeae86eb713c83c91f38526c4fda3aca3fc3116e10df24e"
+    reason: "the lock names its fields: model gains LockRecord with LockFile, LockPlugin and LockAccepted, and loses ProjectLock and its parts (LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockAgentHook, LockYes, LockProvenance), GateEditedCopy and GateWiringMissing and the switch plan's copied list; experimental"

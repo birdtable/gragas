@@ -169,16 +169,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := func(y model.Yes) (model.Target, error) {
 		l := lock
-		plan := string(y.Plan)
-		if plan == "" {
-			// the first call, made to count the record into the plan, before the plan has its digest:
-			// a digest's length of zeros, which the second call, with the digest, takes the place of
-			plan = digest.Prefix + strings.Repeat("0", 64)
-		}
+		plan := acceptedPlan(y)
 		l.Accepted = []model.LockAccepted{{Who: y.Who, When: p.Clock.Now().UTC().Format("2006-01-02"), Plan: plan, Command: y.Command}}
 		data, err := project.WriteLockRecord(l)
 		if err != nil {
-			return model.Target{}, err
+			return model.Target{}, fmt.Errorf("init: the lock: %w", err)
 		}
 		return model.Target{Path: lockPath(), Data: data}, nil
 	}
@@ -282,4 +277,15 @@ func DetectKinds(p port.Ports, root model.Root) ([]string, error) {
 		return nil, fmt.Errorf("read the kinds of the project's files: %w", err)
 	}
 	return kinds, nil
+}
+
+// acceptedPlan is the plan digest the lock's yes holds. The first call of the
+// record, made to count it into the plan, comes before the plan has its digest,
+// so it gets a digest's length of zeros, which the second call, with the digest,
+// takes the place of.
+func acceptedPlan(y model.Yes) string {
+	if y.Plan == "" {
+		return digest.Prefix + strings.Repeat("0", 64)
+	}
+	return string(y.Plan)
 }

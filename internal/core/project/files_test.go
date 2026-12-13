@@ -15,9 +15,6 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// sum is a digest of the right form.
-const sum = "sha256:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-
 // kind is one of the project's files beside the pin: its golden folder, the
 // path its refusals name, its parser, its renderer, and the model its golden
 // holds.
@@ -297,18 +294,6 @@ func TestWaiversAndBaselinesRefuseABadDateByFileAndLine(t *testing.T) {
 	refusedAt(t, kinds()[3], edit(baselineDoc, "zero_by", "2027-1-1"), 8, `baseline b-1: zero_by "2027-1-1" is not a date: write it YYYY-MM-DD, a real day`)
 }
 
-// lineOf is the line of the first line of k's full golden that holds s.
-func lineOf(t *testing.T, k kind, s string) int {
-	t.Helper()
-	for i, l := range strings.Split(string(golden(t, k, "full.yaml")), "\n") {
-		if strings.Contains(l, s) {
-			return i + 1
-		}
-	}
-	t.Fatalf("no line of %s's golden holds %q", k.name, s)
-	return 0
-}
-
 func TestWaiversAndBaselinesRefuseAMissingOwnerByFileAndLine(t *testing.T) {
 	t.Parallel()
 	refusedAt(t, kinds()[2], edit(waiverDoc, "owner", ""), 3, "waiver w-1: has no owner: write it")
@@ -327,11 +312,6 @@ func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 func TestBaselinesRefuseANegativeCount(t *testing.T) {
 	t.Parallel()
 	refusedAt(t, kinds()[3], edit(baselineDoc, "count", "-1"), 6, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
-}
-
-func isNewer(err error) bool {
-	_, ok := errors.AsType[*project.NewerFile](err)
-	return ok
 }
 
 func TestTheManifestNeedsAPart(t *testing.T) {

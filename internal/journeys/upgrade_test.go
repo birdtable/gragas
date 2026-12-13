@@ -10,8 +10,6 @@ import (
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/model"
 )
 
 // upgradeDay is a day as the plan prints the date this machine's withdrawn
@@ -92,15 +90,10 @@ func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
 func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(bundle))
-	data, err := project.WriteLockRecord(model.LockRecord{
-		Release: rulebook, Version: v, Fingerprint: "t2:" + strings.Repeat("0", 64),
-		Files: []model.LockFile{{Path: "bundle.json", Digest: "sha256:" + hex.EncodeToString(sum[:])}}, Tools: []model.LockFile{},
-		Accepted: []model.LockAccepted{}, Plugins: []model.LockPlugin{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	write(t, dir, filepath.Join(".gragas", "lock.json"), string(data))
+	// The canonical line of the record, its members in the order RFC 8785 gives.
+	line := `{"accepted":[],"commit":"","files":[{"digest":"sha256:` + hex.EncodeToString(sum[:]) + `","path":"bundle.json"}],` +
+		`"fingerprint":"t2:` + strings.Repeat("0", 64) + `","plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `"}` + "\n"
+	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 
 // TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing: the built binary in a

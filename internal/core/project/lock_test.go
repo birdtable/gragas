@@ -111,8 +111,7 @@ func TestAListGivenOutOfOrderIsWrittenInOrder(t *testing.T) {
 func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
 	t.Parallel()
 	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.LockAccepted]()} {
-		for i := range typ.NumField() {
-			f := typ.Field(i)
+		for f := range typ.Fields() {
 			if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != strings.ToLower(f.Name) {
 				t.Errorf("%s.%s has the json name %q: name it %q", typ.Name(), f.Name, name, strings.ToLower(f.Name))
 			}
@@ -168,7 +167,10 @@ func TestTheLockIsRefusedWhenItIsNotOneCanonicalLine(t *testing.T) {
 		"duplicated": strings.Replace(string(good), `"release":"house"`, `"release":"house","release":"x"`, 1),
 		"not json":   "release: house\n",
 	} {
-		t.Run(name, func(t *testing.T) { lockRefused(t, []byte(in)) })
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			lockRefused(t, []byte(in))
+		})
 	}
 }
 

@@ -69,6 +69,13 @@ func storeRefusals(t *testing.T, build StoreMaker) {
 			"SELECT 1; DROP TABLE t",
 			"WITH d AS (DELETE FROM t RETURNING c) SELECT * FROM d",
 			"WITH i AS (INSERT INTO t VALUES (1) RETURNING 1) SELECT * FROM i",
+			"PRAGMA table_info('t')",
+			"PRAGMA database_list",
+			"SELECT * FROM read_csv('x.csv')",
+			"SELECT * FROM read_json('x.json')",
+			"SELECT * FROM read_parquet('x.parquet')",
+			"SELECT content FROM read_text('x.txt')",
+			"SELECT * FROM glob('*')",
 		} {
 			if _, err := rb.Select(t.Context(), q); !errors.Is(err, port.ErrNotSelect) {
 				t.Errorf("Select(%q) error = %v, want ErrNotSelect", q, err)
@@ -88,6 +95,8 @@ func storeLoad(t *testing.T, build StoreMaker) {
 				t.Errorf("Close() = %v", cerr)
 			}
 			t.Errorf("Load(no tables) error = <nil>, want an error")
+		} else if !errors.Is(err, port.ErrRulebookRefused) {
+			t.Errorf("Load(no tables) error = %v, want one that matches ErrRulebookRefused", err)
 		}
 	})
 	t.Run("Load refuses a definition that is not one SELECT", func(t *testing.T) {
@@ -148,6 +157,8 @@ func storeCancelled(t *testing.T, build StoreMaker) {
 		cancel()
 		if _, err := s.S.Load(ctx, s.Tables, s.Checks, s.Definitions, s.Files); !errors.Is(err, context.Canceled) {
 			t.Errorf("Load(cancelled) error = %v, want context.Canceled", err)
+		} else if errors.Is(err, port.ErrRulebookRefused) {
+			t.Errorf("Load(cancelled) error = %v, is a refusal of the rulebook, want the engine's own error", err)
 		}
 	})
 }
