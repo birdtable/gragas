@@ -1243,7 +1243,7 @@ tasks:
           GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0 {{.TOOLS}}/govulncheck{{exeExt}} $pkgs || { echo "vuln: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 5m
 
-  # The store (internal/host/store, G15) links DuckDB through cgo, so every leg above that builds with CGO_ENABLED=0 or for another system
+  # The store (internal/host/store) links DuckDB through cgo, so every leg above that builds with CGO_ENABLED=0 or for another system
   # leaves out the store and each package that imports it (gate/cgo-free.sh, computed by go list at run time), and the store's own run is
   # the host's with CGO_ENABLED=1 and no cross build. It runs where the driver has prebuilt libraries and a runner has a C toolchain,
   # linux/amd64 and darwin/arm64, and on the nightly's Windows leg, where that toolchain is platform's; the other systems wait on the cgo
@@ -1253,7 +1253,7 @@ tasks:
     cmds:
       - cmd: |
           # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "vuln: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
+          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "vuln: the store builds where DuckDB ships a library and cgo has a compiler; the cgo release builds come after" >&2; exit 1; }
           CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./internal/host/store/... || { echo "vuln: store is red" >&2; exit 1; }
         timeout: 5m
 
@@ -1265,7 +1265,7 @@ tasks:
     cmds:
       - cmd: |
           # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "lint-store: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
+          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "lint-store: the store builds where DuckDB ships a library and cgo has a compiler; the cgo release builds come after" >&2; exit 1; }
           CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners ./internal/host/store/... || { echo "lint-store is red" >&2; exit 1; }
         timeout: 10m
 
@@ -1276,7 +1276,7 @@ tasks:
         for: {matrix: {PLATFORM: {ref: .CROSS}}}
         vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
-  # The store's licences (internal/host/store, G15), as vuln-store runs it: the host's own system with CGO_ENABLED=1, on the two systems that
+  # The store's licences (internal/host/store), as vuln-store runs it: the host's own system with CGO_ENABLED=1, on the two systems that
   # build it. The report must list the driver, or it read nothing. The root's own module is passed over as licences-system passes it, and
   # the other legs leave the store out (gate/cgo-free.sh), so this is the one that reads the driver's licence.
   licences-store:
@@ -1290,7 +1290,7 @@ tasks:
     cmds:
       - cmd: |
           # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "licences: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
+          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "licences: the store builds where DuckDB ships a library and cgo has a compiler; the cgo release builds come after" >&2; exit 1; }
           ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }
@@ -1649,7 +1649,7 @@ tasks:
         timeout: 2m
 
   release-build:
-    desc: "goreleaser twice, from two clean clones of HEAD, each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
+    desc: "goreleaser twice, from two clean clones of HEAD, joining the engine's cgo builds of each system (.tools/engine, built on a runner of each system by release-build.sh engine; there is no local cgo cross build), each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
     env:
       GOPROXY: "off"
       GOFLAGS: -mod=readonly
@@ -1657,7 +1657,7 @@ tasks:
       # gragas-release build (cmd/gragas-release/build.go) empties the folder,
       # clones, runs sources, goreleaser twice and compare; it was a sh script
       # of rm, mkdir and a clone loop
-      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
+      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -prebuilt '{{.ROOT_DIR}}/.tools/engine'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
         timeout: 20m
       # the first folder against its checksum file, both ways, and every entry a
       # plain file or a folder with a safe name under its archive's one folder:
@@ -1672,7 +1672,7 @@ tasks:
       - cmd: |
           set -eu
           tag={{if .PUBLISH}}$('{{.TOOLS}}/changie{{exeExt}}' latest){{else}}v0.0.0-snapshot{{end}}
-          go run -trimpath ./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -record '{{.RELEASE_DIR}}/unpack.json'
+          go run -trimpath ./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -engine '{{.ROOT_DIR}}/.tools/engine' -record '{{.RELEASE_DIR}}/unpack.json'
         timeout: 10m
 
   release-undraft:
@@ -1775,7 +1775,7 @@ tasks:
     cmds:
       - task: explorer-lint
 
-  # The store (internal/host/store, G15) links DuckDB through cgo, which the ubuntu runner builds with its own C toolchain, and the call's
+  # The store (internal/host/store) links DuckDB through cgo, which the ubuntu runner builds with its own C toolchain, and the call's
   # own tests and lint leave it out (gate/cgo-free.sh), so this job is its proof: its vuln, licences and lint members, and its tests.
   ci-store:
     desc: the store's tests, as the caller's extra check, on ubuntu-latest with cgo on

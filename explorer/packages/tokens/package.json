@@ -5,7 +5,7 @@
   "type": "module",
   "description": "The explorer's design tokens: tokens.json is written by hand, gragas-dev tokens generates the CSS custom properties and the Tailwind theme from it, and the status words, the tests and the vendored fonts sit beside them.",
   "engines": {
-    "node": "24.22.1"
+    "node": "24.22.3"
   },
   "exports": {
     ".": "./src/index.ts",

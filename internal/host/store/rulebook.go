@@ -27,7 +27,7 @@ func New() port.Store { return adapter{} }
 type adapter struct{}
 
 // Load makes the tables in a database file inside a private folder, loads the
-// files into them, runs the keys and the checks, closes the handle that wrote,
+// files into them, makes the definitions as views, runs the checks (the keys among them), closes the handle that wrote,
 // and opens the file again for reading alone. Nothing it holds is shared with
 // another Load, and a Load that fails leaves no folder behind.
 func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (rb port.Rulebook, err error) {
@@ -68,12 +68,12 @@ func write(ctx context.Context, file string, tables []ddl.Table, checks []port.T
 	if err := apply(ctx, db, tables); err != nil {
 		return err
 	}
+	// The files' load goes here, between apply and verify: go-sql's JSON-lines
+	// load from bytes, which this package does not copy, waits for its tag.
 	if err := define(ctx, db, definitions); err != nil {
 		return err
 	}
-	// The files' load goes here, between apply and verify: go-sql's JSON-lines
-	// load from bytes, which this package does not copy, waits for its tag.
-	return verify(ctx, db, tables, checks)
+	return verify(ctx, db, checks)
 }
 
 // rulebook is one loaded store. A Select holds the read lock and Close the
@@ -124,7 +124,7 @@ func collect(rows *sql.Rows) (out model.StoreRows, err error) {
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	cols, err := rows.Columns()
 	if err != nil {
-		return model.StoreRows{}, err
+		return model.StoreRows{}, fmt.Errorf("store: columns: %w", err)
 	}
 	out = model.StoreRows{Columns: cols, Rows: [][]any{}}
 	for rows.Next() {
@@ -134,14 +134,17 @@ func collect(rows *sql.Rows) (out model.StoreRows, err error) {
 			ptrs[i] = &cells[i]
 		}
 		if err := rows.Scan(ptrs...); err != nil {
-			return model.StoreRows{}, err
+			return model.StoreRows{}, fmt.Errorf("store: scan: %w", err)
 		}
 		for i, c := range cells {
 			cells[i] = cell(c)
 		}
 		out.Rows = append(out.Rows, cells)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return model.StoreRows{}, fmt.Errorf("store: rows: %w", err)
+	}
+	return out, nil
 }
 
 // cell is v as nil, a string, an int64, a float64 or a bool: the driver's own
@@ -178,13 +181,17 @@ func cell(v any) any {
 // refused are the words that make a statement more than one plain read, wherever
 // they stand outside a quoted text: a write, a setting, an attach, a pragma, and
 // the functions that read a file of the host.
-var refused = map[string]bool{
-	"insert": true, "update": true, "delete": true, "drop": true, "create": true, "alter": true,
-	"attach": true, "detach": true, "copy": true, "pragma": true, "call": true, "set": true,
-	"install": true, "load": true, "export": true, "import": true, "truncate": true, "merge": true,
-	"vacuum": true, "checkpoint": true, "use": true,
-	"read_csv": true, "read_csv_auto": true, "read_json": true, "read_json_auto": true,
-	"read_ndjson": true, "read_parquet": true, "read_text": true, "read_blob": true, "glob": true,
+func isRefused(w string) bool {
+	switch w {
+	case "insert", "update", "delete", "drop", "create", "alter",
+		"attach", "detach", "copy", "pragma", "call", "set",
+		"install", "load", "export", "import", "truncate", "merge",
+		"vacuum", "checkpoint", "use",
+		"read_csv", "read_csv_auto", "read_json", "read_json_auto",
+		"read_ndjson", "read_parquet", "read_text", "read_blob", "glob":
+		return true
+	}
+	return false
 }
 
 // oneSelect is whether q is one SELECT or WITH statement: it starts with one of
@@ -201,7 +208,7 @@ func oneSelect(q string) bool {
 	ok := func() bool {
 		w := word.String()
 		word.Reset()
-		return !refused[w]
+		return !isRefused(w)
 	}
 	for _, c := range low {
 		switch {
