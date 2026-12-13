@@ -268,7 +268,7 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 		calls++
 		raw, ok := j.With["extra-checks"]
 		if !ok {
-			out = append(out, name+": job "+job+" calls go-lib without extra-checks, so the tests and checks of this repository run nowhere")
+			out = append(out, name+": job "+job+" calls "+strings.TrimSuffix(lib, ".yml")+" without extra-checks, so the tests and checks of this repository run nowhere")
 			continue
 		}
 		// An input is a string at the workflow's edge, so a list may arrive as its JSON text.
@@ -624,6 +624,9 @@ func nightlyCheckTargets(t *testing.T) map[string]bool {
 			continue
 		}
 		raw := j.With["extra-checks"]
+		if len(raw) == 0 {
+			continue
+		}
 		var text string
 		if json.Unmarshal(raw, &text) == nil {
 			raw = json.RawMessage(text)
