@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -126,10 +127,13 @@ func TestProjectInitAPlanFetchesNothingAndWritesNothing(t *testing.T) {
 }
 
 // TestProjectInitTwiceIsDoneWithNothingToDo: a second run over the files the
-// first wrote ends done with nothing to change, and the lock, whose yes is the
-// first run's own, is as it was. Files that are there and say something else
-// are refused as already there, and nothing is changed.
-// Planted failure: a second run that is refused, or that rewrites the lock.
+// first wrote ends done with nothing to change, and the lock is as it was.
+// Files that are there and say something else are refused as already there,
+// and nothing is changed. The history is the record of yeses, not a file the
+// project is made of: a folder that kept its history and lost the rest is set
+// up again, its yes the history's next line.
+// Planted failure: a second run that is refused, that rewrites the lock, or
+// that takes a kept history for a file already there.
 func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 	t.Parallel()
 	again := func(w *porttest.World, root model.Root, f coreapi.ProjectInit) apply.Outcome {
@@ -165,6 +169,26 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 		}
 		if after, _ := w.File(root, ".gragas/pin.yaml"); after != before {
 			t.Error("a refused init changed the pin")
+		}
+	})
+	t.Run("a history kept and no other file", func(t *testing.T) {
+		t.Parallel()
+		w, root, f := projectInitWorld(t, standIn(t))
+		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+		for _, p := range []string{".gragas/pin.yaml", ".gragas/state.yaml", ".gragas/lock.yaml"} {
+			if err := w.Ports().Writer.Remove(root, p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out := again(w, root, f)
+		if out.Word != model.Done || out.Nothing {
+			t.Fatalf("an init over a kept history = %+v, want done with the files written", out)
+		}
+		if _, ok := w.File(root, ".gragas/lock.yaml"); !ok {
+			t.Error("an init over a kept history wrote no lock")
+		}
+		if h, _ := w.File(root, format.ProjectHistoryFile); strings.Count(h, "\n") != 2 || !strings.Contains(h, `"number":2`) {
+			t.Errorf("the history after a second yes =\n%s\nwant two lines, the second number 2", h)
 		}
 	})
 }
