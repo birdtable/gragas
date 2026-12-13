@@ -69,7 +69,8 @@ checksum:
   algorithm: sha256
 
 snapshot:
-  version_template: "0.0.0-snapshot"
+  # a dry run's VERSION (go-release's dry-run input), else the local snapshot's
+  version_template: '{{ if index .Env "VERSION" }}{{ .Env.VERSION }}{{ else }}0.0.0-snapshot{{ end }}'
 
 # The notes are changie's (.changes/<tag>.md), passed with --release-notes.
 # goreleaser reads that file in its changelog step, so the step stays on
