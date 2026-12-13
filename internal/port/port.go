@@ -842,7 +842,9 @@ type Ports struct {
 	// Store is the twentieth port: the published tables and rule files, handed
 	// to it as values and bytes and loaded into a store the core asks, declared
 	// in store.go. It reads no folder and takes no path. Optional until its
-	// adapter is filled in cmd/gragas; no command asks it yet.
+	// adapter is filled in cmd/gragas; gragas validate asks it through
+	// coreapi.ValidateTables, and a port set without one ends that run in an
+	// error that matches ErrUnavailable.
 	Store Store `port:"optional"`
 }
 

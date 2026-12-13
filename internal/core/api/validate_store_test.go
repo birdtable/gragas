@@ -2,12 +2,14 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -66,18 +68,23 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 		t.Errorf("the store was handed %+v, want bindings.jsonl then rules.jsonl", loads)
 	}
 
-	// a Load the store refuses (here, by a context that is over) is one
-	// finding that carries its words
-	gone, cancel := context.WithCancel(context.Background())
-	cancel()
-	p := w.Ports()
-	got, err = coreapi.ValidateTables(gone, p, root)
-	if err != nil || len(got) != 1 || !strings.Contains(got[0].Msg, "does not load") {
+	// a Load the store refuses is one finding that carries its words
+	w.SeedStore(porttesting.StoreSeed{Refuses: errors.New("a binding sets an option no binding declares")})
+	got, err = coreapi.ValidateTables(context.Background(), w.Ports(), root)
+	if err != nil || len(got) != 1 || !strings.Contains(got[0].Msg, "no binding declares") {
 		t.Errorf("findings %v, err %v; want one finding with the store's words", got, err)
 	}
 
+	// a context that is over, and a port set with no Store, are errors and
+	// not a rulebook that passed or one that failed
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got, err := coreapi.ValidateTables(gone, w.Ports(), root); err == nil || got != nil {
+		t.Errorf("a context that is over: findings %v, err %v; want an error", got, err)
+	}
+	p := w.Ports()
 	p.Store = nil
-	if got, err := coreapi.ValidateTables(context.Background(), p, root); err != nil || got != nil {
-		t.Errorf("without a Store: findings %v, err %v; want none", got, err)
+	if got, err := coreapi.ValidateTables(context.Background(), p, root); !errors.Is(err, port.ErrUnavailable) || got != nil {
+		t.Errorf("without a Store: findings %v, err %v; want an error matching ErrUnavailable", got, err)
 	}
 }
