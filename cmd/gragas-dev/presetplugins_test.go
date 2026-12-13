@@ -599,15 +599,17 @@ func TestTheMemberBuildsUnderThePinNotTheHostsGo(t *testing.T) {
 }
 
 // TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError plants a failing step after the run's folder is made
-// and its cleanup registered: gragas is to be built from a folder that holds no module. The error comes back, the
-// run is nil, and the cleanup takes the folder away without a panic.
+// and its cleanup registered: gragas is to be built from a folder that holds no module. The error comes back with no
+// run, the cleanup does not panic (a panic fails the test), and the folder is taken away.
 func TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError(t *testing.T) {
 	t.Parallel()
-	run, err := newApprovedRun(t.Context(), os.Environ(), t.TempDir(), filepath.Join("..", ".."), runOpts{prefix: "gragas-approved-run-test-"})
+	const prefix = "gragas-approved-run-removed-test-"
+	run, err := newApprovedRun(t.Context(), configtest.Inherited(), t.TempDir(), filepath.Join("..", ".."), runOpts{prefix: prefix})
 	if err == nil || run != nil {
 		t.Fatalf("run %v, error %v: the failed build is not returned as an error", run, err)
 	}
-	if strings.Contains(err.Error(), "nil pointer") {
-		t.Errorf("the error is a panic's: %v", err)
+	left, globErr := filepath.Glob(filepath.Join(os.TempDir(), prefix+"*"))
+	if globErr != nil || len(left) != 0 {
+		t.Errorf("the run's folder is left behind: %v (%v)", left, globErr)
 	}
 }
