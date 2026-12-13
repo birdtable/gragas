@@ -105,7 +105,7 @@ jobs:
          {"task": "ci-explorer-test", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
-         {"task": "ci-store", "timeout": 8, "paths": ["store/**", "Taskfile.yml", "gate/budgets.yaml", ".github/**"]}]
+         {"task": "ci-store", "timeout": 8, "paths": ["internal/host/store/**", "go.mod", "go.sum", "gate/ci-store.sh", "gate/cgo-free.sh", "Taskfile.yml", "gate/budgets.yaml", ".github/**"]}]
 
   # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. Its green where
   # the call was meant to skip is no test, so a lander reads the drain's ci job, never this green alone.

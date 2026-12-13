@@ -24,7 +24,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/gragas/store"
+	"github.com/birdtable/gragas/internal/host/store"
 )
 
 const letters = "abcdefghijklmnopqrstuvwxyz"

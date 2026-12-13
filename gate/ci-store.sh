@@ -1,9 +1,9 @@
 #!/bin/sh
-# The store measurement of ci-store (the Taskfile), run in store/ by that target alone: never by a member of a tier.
+# The store measurement of ci-store (the Taskfile), run from the root by that target alone: never by a member of a tier.
 set -e
 [ -x /usr/bin/time ] || { echo "ci-store: /usr/bin/time is not on the runner, so the peak memory cannot be measured" >&2; exit 1; }
 d="$(mktemp -d -p "${RUNNER_TEMP:-${TMPDIR:-/tmp}}")"
-go build -o "$d/measure" ./cmd/measure
+go build -o "$d/measure" ./internal/host/store/cmd/measure
 echo "store-measure: load average $(cut -d' ' -f1-3 /proc/loadavg), $(nproc) cpus"
 "$d/measure" gen "$d/rules" 20000
 "$d/measure" copy "$d/rules.db" "$d/rules"
