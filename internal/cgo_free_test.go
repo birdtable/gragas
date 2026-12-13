@@ -6,9 +6,10 @@ package internal
 
 import (
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestCgoFreeFailsWhenGoListFails runs the script with a flag in GOFLAGS that
@@ -17,13 +18,9 @@ import (
 // Planted failure: the go list in a pipe again, whose status the pipe drops.
 func TestCgoFreeFailsWhenGoListFails(t *testing.T) {
 	t.Parallel()
-	goBin, err := exec.LookPath("go")
-	if err != nil {
-		t.Fatal(err)
-	}
 	cmd := exec.CommandContext(t.Context(), "sh", "gate/cgo-free.sh")
 	cmd.Dir = ".."
-	cmd.Env = []string{"PATH=" + filepath.Dir(goBin) + ":/usr/bin:/bin", "GOFLAGS=-nosuchflag"}
+	cmd.Env = append(configtest.Inherited(), "GOFLAGS=-nosuchflag")
 	out, err := cmd.Output()
 	if err == nil {
 		t.Fatalf("the script ended green with a failed go list, printing %q", out)
