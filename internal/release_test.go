@@ -127,16 +127,18 @@ func crossList(t *testing.T) []string {
 // releaseTargets are the four systems the release builds, and no other: macOS
 // on arm64 alone, Linux on both architectures, Windows on amd64. A system that
 // is not one of them (freebsd, darwin/amd64) is no target of the release.
-var releaseTargets = []string{"darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64"}
+func releaseTargets() []string {
+	return []string{"darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64"}
+}
 
 // releaseMatrixProblem says what is wrong with a CROSS that is not the four
 // targets of the release.
 func releaseMatrixProblem(cross []string) string {
 	got := slices.Sorted(slices.Values(cross))
-	if slices.Equal(got, releaseTargets) {
+	if slices.Equal(got, releaseTargets()) {
 		return ""
 	}
-	return "the release matrix is " + strings.Join(got, ",") + "; the release builds " + strings.Join(releaseTargets, ",")
+	return "the release matrix is " + strings.Join(got, ",") + "; the release builds " + strings.Join(releaseTargets(), ",")
 }
 
 // TestTheReleaseMatrixIsTheFourTargetsAndNoOther holds the Taskfile's CROSS,
@@ -152,9 +154,9 @@ func TestTheReleaseMatrixIsTheFourTargetsAndNoOther(t *testing.T) {
 		name  string
 		cross []string
 	}{
-		{"a fifth system", append(slices.Clone(releaseTargets), "freebsd/amd64")},
+		{"a fifth system", append(releaseTargets(), "freebsd/amd64")},
 		{"an old system in place of one", []string{"darwin/amd64", "linux/amd64", "linux/arm64", "windows/amd64"}},
-		{"one left out", releaseTargets[:3]},
+		{"one left out", releaseTargets()[:3]},
 	} {
 		if releaseMatrixProblem(c.cross) == "" {
 			t.Errorf("%s: the matrix %q is not refused", c.name, c.cross)
