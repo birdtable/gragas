@@ -38,8 +38,9 @@ jobs:
   # The night's tests, race, fuzz, live and vulnerability scan, through go-nightly: the domains of
   # gate/domains.txt (the journeys and the root internal cut into parts) and the race packages of
   # gate/race.txt (the race run is the night's alone: test.yml's call has none), on Linux, Windows and both macOS pools. Every night is the
-  # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red:
-  # gragas's tests skip through the kit and hold no allowed row. The job's id is nightly, so the scan is the
+  # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red
+  # unless a row of allowed-skips names it: the four tests that run trusttest.BindRun, on Windows alone,
+  # since go-files' Bind mounts on Linux alone and no gragas code can make them run there. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
   nightly:
     permissions:
@@ -77,6 +78,11 @@ jobs:
          {"task": "ci-release-dry-run", "timeout": 12}]
       # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
       # templates, and the archive, network and repository test helpers.
+      allowed-skips: >-
+        [{"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
+        {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
+        {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
+        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"}]
       no-test-packages: >-
         ["github.com/birdtable/gragas/internal/cli/cmd/bind",
         "github.com/birdtable/gragas/internal/cli/cmd/cache",
