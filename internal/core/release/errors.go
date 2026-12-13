@@ -16,12 +16,21 @@ const (
 	// maintainer gives it (S67 at init, S69 for an import added later), and
 	// nothing is fetched without it.
 	HashEmpty Cause = "hash-empty"
-	// HashForm is a content hash in no form this engine reads: neither
-	// "sha256:" (an identity entry's) nor "t2:" (a project pin's), each with 64
-	// lowercase hex digits.
+	// HashForm is a content hash in no form this engine reads: it is "t2:"
+	// (the tree's fingerprint) and 64 lowercase hex digits, and nothing else.
 	HashForm Cause = "hash-form"
-	// HashMismatch is a release whose content hash is not the one held.
+	// HashMismatch is a release whose tree has another fingerprint than the one
+	// its tag's message states or the maintainer's content hash gives.
 	HashMismatch Cause = "hash-mismatch"
+	// TagMessageBad is a tag whose message is not a release's: a first line of
+	// another shape, or a fingerprint that is no tree sum.
+	TagMessageBad Cause = "tag-message-bad"
+	// TagNotAnnotated is a release tag that is lightweight, so it states
+	// nothing, and was given no content hash to hold it to.
+	TagNotAnnotated Cause = "tag-not-annotated"
+	// Legacy is a release in the layout this engine no longer reads: a tree
+	// with a release/ folder.
+	Legacy Cause = "legacy-layout"
 	// ListMissing is a release whose tag holds no digest list.
 	ListMissing Cause = "list-missing"
 	// ListMalformed is a digest list that breaks its format: an unknown line,

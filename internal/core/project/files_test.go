@@ -86,8 +86,9 @@ func kinds() []kind {
 func fullLock() model.ProjectLock {
 	return model.ProjectLock{
 		Format:       1,
-		Release:      model.LockRelease{Rulebook: "rulebook", Version: "1.2.0", Format: 1, Contract: "1.0"},
+		Release:      model.LockRelease{Rulebook: "rulebook", Version: "1.2.0", Contract: "1.0", Commit: "0123456789abcdef0123456789abcdef01234567"},
 		BundleDigest: sum,
+		Files:        []model.Digested{{Name: "bundle.json", Digest: sum}},
 		Presets:      []model.Digested{{Name: "go-strict", Digest: sum}},
 		Copied:       []model.Digested{{Name: "tools/golangci.yml", Digest: sum}},
 		Checkers:     []model.LockChecker{{Name: "gragas-checks", Digest: sum, Publisher: "birdtable"}},
@@ -270,7 +271,7 @@ func TestEachFileRefusesAnUnknownKeyByFileAndLine(t *testing.T) {
 			data := string(golden(t, k, "full.yaml"))
 			lines := strings.Count(data, "\n")
 			keys := map[string]string{
-				"lock":      "format, release, bundle_digest, presets, copied, checkers, adapters_used, agents, renderings, accepted and provenance",
+				"lock":      "format, release, bundle_digest, files, presets, copied, checkers, adapters_used, agents, renderings, accepted and provenance",
 				"state":     "format, tools, last_fetch and withdrawn",
 				"manifest":  "format, parts, kinds and name",
 				"waivers":   "format and waivers",
@@ -405,7 +406,7 @@ func TestAnEmptyListReadsAsNone(t *testing.T) {
 	for _, c := range []struct{ k, doc string }{
 		{"state", "format: 2\nwithdrawn: []\n"},
 		{"manifest", "format: 1\nparts: [base]\nkinds: []\n"},
-		{"lock", "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
+		{"lock", "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
 	} {
 		k := kindNamed(t, c.k)
 		got, err := k.parse(k.file, []byte(c.doc))
@@ -425,7 +426,7 @@ func TestAnEmptyListReadsAsNone(t *testing.T) {
 func TestTheLockConfinesItsPaths(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "lock")
-	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
 	row := func(list, path string) string {
 		return head + list + ":\n  - {path: " + strconv.Quote(path) + ", digest: \"" + sum + "\"}\n"
 	}
@@ -455,7 +456,7 @@ func TestTheLockConfinesItsPaths(t *testing.T) {
 func TestTheLockHoldsOneDigestEach(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "lock")
-	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
 	const once = " is written twice: the lock holds one digest for each"
 	for _, c := range []struct{ list, row, want string }{
 		{"presets", `{name: eslint, digest: "` + sum + `"}`, "preset eslint: name eslint" + once},
@@ -604,7 +605,7 @@ func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 func TestTheLockNamesAnAgentHookFileOnlyInsideAnAllowedFolder(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "lock")
-	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
 	hooks := func(folders string, rows ...string) string {
 		doc := head + "agents:\n  folders: [" + folders + "]\n  hooks:\n"
 		for _, r := range rows {

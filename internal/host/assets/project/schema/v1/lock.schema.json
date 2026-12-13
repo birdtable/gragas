@@ -22,7 +22,6 @@
       "required": [
         "rulebook",
         "version",
-        "format",
         "contract"
       ],
       "properties": {
@@ -41,6 +40,34 @@
         "contract": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+          "description": "the commit the release's tag named when it was fetched: 40 or 64 lowercase hex digits"
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "each file of the release, with its digest",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "digest"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "sha256: and 64 lowercase hex digits"
+          }
         }
       }
     },

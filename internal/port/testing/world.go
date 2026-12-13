@@ -53,6 +53,9 @@ type World struct {
 	journal  map[model.Root]*journal
 	repos    map[model.Root]Repo
 	releases map[string]map[string]map[string]string
+	// tagInfos are the tags SeedTag made, by source and tag; a tag only
+	// SeedRelease seeded is lightweight, at a commit named by its files.
+	tagInfos map[string]map[string]model.TagInfo
 	tips     map[string]*tipRepo // each source's default branch, by source
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
 	// unopened are the roots Remote.Fetch placed and no Tree.Open has opened

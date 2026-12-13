@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/birdtable/go-console v0.20.0
 	github.com/birdtable/go-files v0.27.3
-	github.com/birdtable/go-gitrun v0.3.1
+	github.com/birdtable/go-gitrun v0.4.0
 	github.com/birdtable/go-proc v0.26.2
 	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-socket v0.8.0

@@ -21,6 +21,10 @@ type ProjectLock struct {
 	Release LockRelease
 	// BundleDigest is the digest of the resolved release's bundle.
 	BundleDigest string
+	// Files are every file of the resolved release by its path and digest, as
+	// computed when it was fetched: the bundle, each plugin's wasm, the
+	// presets, pairs and checker files. A file read later is held to its digest.
+	Files []Digested
 	// Presets are the presets the project imports, by digest as shipped.
 	Presets []Digested
 	// Copied are the presets copied into the project, by path and digest as
@@ -76,10 +80,17 @@ type LockRelease struct {
 	Rulebook string
 	// Version is the release, a semantic version written whole with no v.
 	Version string
-	// Format is the rulebook format the release is written in.
+	// Format is the rulebook format the release is written in, the bundle's
+	// top-level format member; 0 until a bundle states one.
 	Format int
-	// Contract is the contract version, major.minor.
+	// Contract is the contract version, major.minor, the release's bundle
+	// states.
 	Contract string
+	// Commit is the commit the release's tag named when it was fetched, the
+	// full object name; "" for a release read from a folder, which has none.
+	// A tag that names another commit later is a warning, since the content
+	// hash is what holds the release.
+	Commit string
 }
 
 // Digested is a thing the lock holds by name or path and digest: "sha256:"

@@ -39,25 +39,20 @@ func nextBundle(t *testing.T, bundle string) string {
 
 // upgradeRepo is a bare repository on this machine whose tags v0.9.0 and
 // v1.0.0 each hold a release of fixture-parent as its publisher keeps one,
-// the bundle and its digest list, as parentRepo lays out one. It answers
+// the bundle at the root of the tree and the tag annotated, as parentRepo lays out one. It answers
 // the bare repository's path as a pin's source spells it.
 func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string) string {
 	t.Helper()
 	work := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(work, "release"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	gitIn(t, work, env, "init", "-q")
 	configtest.QuietRepo(t, work)
 	for _, v := range []string{"0.9.0", "1.0.0"} {
-		sum := sha256.Sum256([]byte(bundles[v]))
-		write(t, work, filepath.Join("release", "bundle.json"), bundles[v])
-		write(t, work, filepath.Join("release", "digests.txt"), "gragas-digests 1\nformat 3\ncontract 1.5\n"+hex.EncodeToString(sum[:])+"  release/bundle.json\n")
+		write(t, work, "bundle.json", bundles[v])
 		// the bytes committed are the bytes hashed, whatever core.autocrlf the
 		// machine's git has
 		gitIn(t, work, env, "-c", "core.autocrlf=false", "add", "-A")
 		gitIn(t, work, env, "-c", "core.autocrlf=false", "commit", "-q", "-m", "release "+v)
-		gitIn(t, work, env, "tag", "v"+v)
+		gitIn(t, work, env, "tag", "-a", "-m", "release fixture-parent "+v+"\n\nfingerprint: "+fingerprintOf(t, map[string]string{"bundle.json": bundles[v]}), "v"+v)
 	}
 	bare := filepath.Join(t.TempDir(), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
@@ -96,7 +91,7 @@ func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(bundle))
 	write(t, dir, filepath.Join(".gragas", "lock.yaml"), "format: 1\nrelease:\n  rulebook: "+rulebook+"\n  version: "+v+
-		"\n  format: 1\n  contract: \"1.5\"\nbundle_digest: sha256:"+hex.EncodeToString(sum[:])+"\n")
+		"\n  contract: \"1.5\"\nbundle_digest: sha256:"+hex.EncodeToString(sum[:])+"\n")
 }
 
 // TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing: the built binary in a

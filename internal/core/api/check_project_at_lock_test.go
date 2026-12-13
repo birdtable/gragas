@@ -20,7 +20,7 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 	b := "{\"release\": \"" + version + "\"}\n"
 	files := releaseBook(testedAt("0.1.0"), key)
 	files[coreapi.BundlePath] = b
-	w.SeedRelease(bookFrom, "v"+version, listedFiles(files))
+	w.SeedRelease(bookFrom, "v"+version, files)
 	if !fetch {
 		return "", digest.Prefixed([]byte(b))
 	}

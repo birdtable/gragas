@@ -3,13 +3,11 @@ package release_test
 import (
 	"errors"
 	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -17,59 +15,59 @@ import (
 
 const (
 	source  = "example.com/rulebook"
+	name    = "example"
 	version = "1.2.3"
 	tag     = "v" + version
 	cache   = "/cache/releases"
 	field   = "rulebook.yaml: extends.content_hash"
 )
 
-// releaseFiles are the files of the release the tests seed, all but its
-// digest list.
+// releaseFiles are the files of the release the tests seed, at the tree's
+// root: its bundle names the contract this engine reads.
 func releaseFiles() map[string]string {
 	return map[string]string{
-		"release/bundle.json":    "{}\n",
-		"release/changelog.json": "{\"releases\":[]}\n",
-		"rulebook.yaml":          "rulebook: example\n",
-		"go/errors/rules.yaml":   "rules: []\n",
+		"bundle.json":          "{\"contract\":\"" + model.ContractVersion + "\",\"format\":" + strconv.Itoa(model.FormatVersion) + "}\n",
+		"changelog.json":       "{\"releases\":[]}\n",
+		"rulebook.yaml":        "rulebook: example\n",
+		"go/errors/rules.yaml": "rules: []\n",
 	}
 }
 
-// listOf is the digest list of files as the release writer writes it, in
-// the format and contract given.
-func listOf(files map[string]string, format int, contract string) []byte {
-	l := release.List{Format: format, Contract: contract}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		l.Files = append(l.Files, release.Entry{Path: p, Digest: digest.Hex([]byte(files[p]))})
-	}
-	return release.MarshalList(l)
-}
-
-// current is the digest list of files in this engine's format and contract.
-func current(files map[string]string) []byte {
-	return listOf(files, model.FormatVersion, model.ContractVersion)
-}
-
-// tagged is the tag's tree: files, and list at ListPath.
-func tagged(files map[string]string, list []byte) map[string]string {
-	out := maps.Clone(files)
-	out[release.ListPath] = string(list)
-	return out
-}
+// fingerprintOf is the fingerprint the tag's message states of files: the
+// tree sum, which the world's Remote.Sum gives the fetched tree.
+func fingerprintOf(files map[string]string) string { return porttest.TreeSum(files) }
 
 // world is a world whose releases cache is seeded and whose source holds
-// the tag with the tree given.
+// the tag with the tree given, annotated with the message a release's tag
+// has, its fingerprint the tree's own.
 func world(t *testing.T, tree map[string]string) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Seed(cache, nil)
+	w.SeedAnnotatedRelease(source, tag, name, tree)
+	return w
+}
+
+// worldTagged is a world whose source holds the tag with the tree given and
+// the message given, whatever it states.
+func worldTagged(t *testing.T, tree map[string]string, message string) *porttest.World {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	w.Seed(cache, nil)
 	w.SeedRelease(source, tag, tree)
+	w.SeedTag(source, tag, strings.Repeat("a", 40), message)
 	return w
 }
 
 func fetch(t *testing.T, w *porttest.World, hash string, withdrawn []byte) (release.Fetched, error) {
 	t.Helper()
+	return fetchWant(t, w, release.Want{Source: source, Version: version, ContentHash: hash, Field: field}, withdrawn)
+}
+
+func fetchWant(t *testing.T, w *porttest.World, want release.Want, withdrawn []byte) (release.Fetched, error) {
+	t.Helper()
 	p := w.Ports()
-	return release.Fetch(t.Context(), p.Remote, p.Tree, cache, release.Want{Source: source, Version: version, ContentHash: hash, Field: field}, withdrawn)
+	return release.Fetch(t.Context(), p.Remote, p.Tree, cache, want, withdrawn)
 }
 
 // cached is the world's copy of the release, "" when it holds none.
@@ -82,48 +80,6 @@ func cached(t *testing.T, w *porttest.World) model.Root {
 		t.Fatal(err)
 	}
 	return root
-}
-
-// TestAReleaseWithTheHashGivenIsFetchedAndKept: a release whose digest
-// list has the content hash the maintainer gave, every file of its tag
-// listed with its digest, is fetched and answered with its list; a second
-// fetch holds the cached copy to the same checks and keeps it. The tree's
-// sum, a project pin's form, is read the same way. Planted failure: the
-// hash compared to anything but the list's digest, or the cached copy
-// fetched again on every run.
-func TestAReleaseWithTheHashGivenIsFetchedAndKept(t *testing.T) {
-	t.Parallel()
-	list := current(releaseFiles())
-	w := world(t, tagged(releaseFiles(), list))
-	hash := digest.Prefixed(list)
-	got, err := fetch(t, w, hash, nil)
-	if err != nil {
-		t.Fatalf("Fetch = %v; want the release", err)
-	}
-	if !got.Fresh || got.Hash != hash || len(got.List.Files) != len(releaseFiles()) || got.Root == "" {
-		t.Errorf("Fetch = %+v; want it fetched now, with the hash and every file listed", got)
-	}
-	if got.WithdrawnChecked || got.Withdrawn != nil || got.Archived != nil {
-		t.Errorf("Fetch = %+v; want no withdrawn list checked, since none was given", got)
-	}
-	again, err := fetch(t, w, hash, nil)
-	if err != nil || again.Fresh || again.Hash != hash {
-		t.Errorf("a second Fetch = %+v, %v; want the cached copy kept", again, err)
-	}
-
-	sumWorld := world(t, tagged(releaseFiles(), list))
-	root, err := sumWorld.Ports().Remote.Fetch(t.Context(), source, tag)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sum, err := sumWorld.Ports().Remote.Sum(t.Context(), root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	byTree := world(t, tagged(releaseFiles(), list))
-	if got, err := fetch(t, byTree, sum, nil); err != nil || got.Hash != sum {
-		t.Errorf("Fetch by the tree's sum %s = %+v, %v; want the release", sum, got, err)
-	}
 }
 
 // refusedAs wants err a *release.Refused of cause c whose words hold each
@@ -144,28 +100,55 @@ func refusedAs(t *testing.T, err error, c release.Cause, words ...string) {
 	}
 }
 
-// TestAHashThatIsEmptyOrNoHashIsRefusedBeforeAnythingIsFetched: the content
-// hash is the maintainer's (S67, S69), and nothing is fetched without one
-// in a form the engine reads. Planted failure: an empty hash taken as "any
-// release", or a hash of another form fetched and compared.
-func TestAHashThatIsEmptyOrNoHashIsRefusedBeforeAnythingIsFetched(t *testing.T) {
+// TestAReleaseWithTheHashGivenIsFetchedAndKept: a release whose tree has the
+// content hash the maintainer gave is fetched and answered with every file of
+// it listed by its digest, the contract of its bundle and the commit of its
+// tag; a second fetch holds the cached copy to the same checks and keeps it.
+// Planted failure: the hash compared to anything but the tree's sum, a file
+// left out of the list, or the cached copy fetched again on every run.
+func TestAReleaseWithTheHashGivenIsFetchedAndKept(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		hash  string
-		cause release.Cause
-	}{
-		"empty":                {"", release.HashEmpty},
-		"uppercase hex":        {"sha256:" + strings.Repeat("AB", 32), release.HashForm},
-		"short":                {"sha256:" + strings.Repeat("a", 63), release.HashForm},
-		"another algorithm":    {"md5:" + strings.Repeat("a", 64), release.HashForm},
-		"no prefix":            {strings.Repeat("a", 64), release.HashForm},
-		"a prefix and nothing": {"t2:", release.HashForm},
+	w := world(t, releaseFiles())
+	hash := fingerprintOf(releaseFiles())
+	got, err := fetch(t, w, hash, nil)
+	if err != nil {
+		t.Fatalf("Fetch = %v; want the release", err)
+	}
+	if !got.Fresh || got.Hash != hash || len(got.List.Files) != len(releaseFiles()) || got.Root == "" {
+		t.Errorf("Fetch = %+v; want it fetched now, with the hash and every file listed", got)
+	}
+	if got.List.Contract != model.ContractVersion || got.List.Format != model.FormatVersion || len(got.Commit) != 40 || got.Moved != nil {
+		t.Errorf("Fetch = %+v; want the bundle's contract and format and the tag's commit, and no moved tag", got)
+	}
+	if got.WithdrawnChecked || got.Withdrawn != nil || got.Archived != nil {
+		t.Errorf("Fetch = %+v; want no withdrawn list checked, since none was given", got)
+	}
+	again, err := fetch(t, w, hash, nil)
+	if err != nil || again.Fresh || again.Hash != hash {
+		t.Errorf("a second Fetch = %+v, %v; want the cached copy kept", again, err)
+	}
+}
+
+// TestAHashInNoFormIsRefusedBeforeAnythingIsFetched: the content hash is the
+// maintainer's (S67, S69), and nothing is fetched with one in a form the
+// engine does not read: only "t2:" and 64 lowercase hex digits is one.
+// Planted failure: a hash of another form, such as the old sha256 one,
+// fetched and compared.
+func TestAHashInNoFormIsRefusedBeforeAnythingIsFetched(t *testing.T) {
+	t.Parallel()
+	for name, hash := range map[string]string{
+		"the old sha256 form":  "sha256:" + strings.Repeat("a", 64),
+		"uppercase hex":        "t2:" + strings.Repeat("AB", 32),
+		"short":                "t2:" + strings.Repeat("a", 63),
+		"another algorithm":    "md5:" + strings.Repeat("a", 64),
+		"no prefix":            strings.Repeat("a", 64),
+		"a prefix and nothing": "t2:",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := world(t, tagged(releaseFiles(), current(releaseFiles())))
-			_, err := fetch(t, w, c.hash, nil)
-			refusedAs(t, err, c.cause, field)
+			w := world(t, releaseFiles())
+			_, err := fetch(t, w, hash, nil)
+			refusedAs(t, err, release.HashForm, field)
 			if cached(t, w) != "" {
 				t.Error("the release was fetched; want nothing fetched")
 			}
@@ -173,43 +156,165 @@ func TestAHashThatIsEmptyOrNoHashIsRefusedBeforeAnythingIsFetched(t *testing.T) 
 	}
 }
 
-// TestAReleaseHeldToItsDigestsIsRefusedAtEachFault: each plant in the
-// fetched tag is refused with its own cause, and the refused copy is not
-// kept. Each plant but the first has the hash the maintainer would have
-// given its digest list, so the check after the hash is the one that
-// refuses. Planted failure: any one check of holds or readList taken out.
-func TestAReleaseHeldToItsDigestsIsRefusedAtEachFault(t *testing.T) {
+// TestTheFingerprintIsReadFromTheTagMessage: with no content hash given, the
+// fingerprint the tag's message states holds the release, and it is the hash
+// the answer has; a message that states another fingerprint than the tree has
+// is refused as a mismatch naming the tag's message. Planted failure: a
+// message read with no hash compared, or its line ignored.
+func TestTheFingerprintIsReadFromTheTagMessage(t *testing.T) {
 	t.Parallel()
 	files := releaseFiles()
-	flipped := maps.Clone(files)
-	flipped["rulebook.yaml"] = "rulebook: exampld\n"
-	fewer := maps.Clone(files)
-	delete(fewer, "go/errors/rules.yaml")
-	extra := maps.Clone(files)
-	extra["go/errors/extra.yaml"] = "rules: [x]\n"
-	twice := []byte(strings.Replace(string(current(files)), "  rulebook.yaml\n", "  rulebook.yaml\n"+digest.Hex([]byte(files["rulebook.yaml"]))+"  rulebook.yaml\n", 1))
+	sum := fingerprintOf(files)
+	got, err := fetch(t, world(t, files), "", nil)
+	if err != nil || got.Hash != sum {
+		t.Fatalf("Fetch with no hash = %+v, %v; want the release, held to the message's %s", got, err, sum)
+	}
+	other := "t2:" + strings.Repeat("0", 64)
+	w := worldTagged(t, files, porttest.TagMessage(name, version, other))
+	_, err = fetch(t, w, "", nil)
+	refusedAs(t, err, release.HashMismatch, "the tag's message", other, sum)
+	if cached(t, w) != "" {
+		t.Error("the refused copy is kept in the cache; want it removed")
+	}
+}
+
+// TestATagWithNoFingerprintLineIsRefusedUnlessContentHashIsGiven: a lightweight
+// tag, and an annotated one whose message has no fingerprint line, state no
+// fingerprint, so each is refused when no content hash is given, and each is
+// used when the maintainer's hash is given and the tree has it. Planted
+// failure: a tag that states nothing used with no hash, or refused with one.
+func TestATagWithNoFingerprintLineIsRefusedUnlessContentHashIsGiven(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	sum := fingerprintOf(files)
+	lightweight := func(t *testing.T) *porttest.World {
+		t.Helper()
+		w := porttest.NewWorld(t)
+		w.Seed(cache, nil)
+		w.SeedRelease(source, tag, files)
+		return w
+	}
 	for name, c := range map[string]struct {
-		tree  map[string]string
-		hash  string // "" is the digest of the tree's list
+		world func(t *testing.T) *porttest.World
 		cause release.Cause
-		words []string
 	}{
-		"a hash of another release": {tree: tagged(files, current(files)), hash: digest.Prefixed([]byte("another list\n")), cause: release.HashMismatch, words: []string{field, version}},
-		"a flipped byte":            {tree: tagged(flipped, current(files)), cause: release.FileChanged, words: []string{"rulebook.yaml"}},
-		"a missing digest line":     {tree: tagged(files, current(fewer)), cause: release.FileUnlisted, words: []string{"go/errors/rules.yaml"}},
-		"an extra unlisted file":    {tree: tagged(extra, current(files)), cause: release.FileUnlisted, words: []string{"go/errors/extra.yaml"}},
-		"a listed file missing":     {tree: tagged(fewer, current(files)), cause: release.FileMissing, words: []string{"go/errors/rules.yaml"}},
-		"no digest list":            {tree: files, hash: digest.Prefixed(current(files)), cause: release.ListMissing, words: []string{release.ListPath}},
-		"a path named twice":        {tree: tagged(files, twice), cause: release.ListMalformed, words: []string{"rulebook.yaml", "named twice"}},
+		"a lightweight tag": {lightweight, release.TagNotAnnotated},
+		"a message with no fingerprint line": {func(t *testing.T) *porttest.World {
+			t.Helper()
+			return worldTagged(t, files, "release "+name+" "+version+"\n\nwhatever else\n")
+		}, release.HashEmpty},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := world(t, c.tree)
-			hash := c.hash
-			if hash == "" {
-				hash = digest.Prefixed([]byte(c.tree[release.ListPath]))
+			w := c.world(t)
+			_, err := fetch(t, w, "", nil)
+			refusedAs(t, err, c.cause, field)
+			if cached(t, w) != "" {
+				t.Error("the refused copy is kept in the cache; want it removed")
 			}
-			got, err := fetch(t, w, hash, nil)
+			got, err := fetch(t, c.world(t), sum, nil)
+			if err != nil || got.Hash != sum {
+				t.Errorf("Fetch with the content hash = %+v, %v; want the release", got, err)
+			}
+			_, err = fetch(t, c.world(t), "t2:"+strings.Repeat("0", 64), nil)
+			refusedAs(t, err, release.HashMismatch, field)
+		})
+	}
+}
+
+// TestATreeWithAReleaseFolderIsRefused: a tree that holds a release/ folder is
+// the layout of the releases before this one, and is refused as legacy, with
+// no fallback to what is in it, even when the tag and the hash are right.
+// Planted failure: the folder read as the old layout, or ignored.
+func TestATreeWithAReleaseFolderIsRefused(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	files["release/bundle.json"] = files["bundle.json"]
+	files["release/digests.txt"] = "gragas-digests 1\n"
+	w := world(t, files)
+	got, err := fetch(t, w, fingerprintOf(files), nil)
+	refusedAs(t, err, release.Legacy, "release/")
+	if got.Root != "" || cached(t, w) != "" {
+		t.Errorf("Fetch = %+v; want no release answered and none kept", got)
+	}
+}
+
+// TestAChangedByteIsRefusedAgainstTheTagMessage: the tag states the
+// fingerprint of the tree as it was tagged, so a byte changed in the tree
+// fetched is refused as a mismatch naming the message, and the copy is not
+// kept. Planted failure: the fingerprint taken from the tree fetched instead
+// of compared with the message's.
+func TestAChangedByteIsRefusedAgainstTheTagMessage(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	changed := maps.Clone(files)
+	changed["rulebook.yaml"] = "rulebook: exampld\n"
+	w := worldTagged(t, changed, porttest.TagMessage(name, version, fingerprintOf(files)))
+	got, err := fetch(t, w, "", nil)
+	refusedAs(t, err, release.HashMismatch, "the tag's message", fingerprintOf(files), fingerprintOf(changed))
+	if got.Root != "" || cached(t, w) != "" {
+		t.Errorf("Fetch = %+v; want no release answered and none kept", got)
+	}
+}
+
+// TestAMovedTagWarnsAndTheReleaseIsKept: a tag that now names another commit
+// than the lock holds it at is answered with the two commits, and the release
+// is used all the same, since its fingerprint holds; a tag at the locked
+// commit, and a lock with none, warn of nothing. Planted failure: a moved tag
+// refused, or its move not said.
+func TestAMovedTagWarnsAndTheReleaseIsKept(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	now, err := fetch(t, world(t, files), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	locked := strings.Repeat("b", 40)
+	got, err := fetchWant(t, world(t, files), release.Want{Source: source, Version: version, Field: field, Commit: locked}, nil)
+	if err != nil {
+		t.Fatalf("Fetch of a moved tag = %v; want the release kept", err)
+	}
+	if got.Moved == nil || got.Moved.Locked != locked || got.Moved.Now != now.Commit || got.Hash != fingerprintOf(files) {
+		t.Errorf("Fetch = %+v; want the move from %s to %s, and the release", got, locked, now.Commit)
+	}
+	same, err := fetchWant(t, world(t, files), release.Want{Source: source, Version: version, Field: field, Commit: now.Commit}, nil)
+	if err != nil || same.Moved != nil {
+		t.Errorf("Fetch of a tag at its locked commit = %+v, %v; want no move", same, err)
+	}
+}
+
+// TestAReleaseIsRefusedAtEachFault: each plant in the fetched tag is refused
+// with its own cause, and the refused copy is not kept. Planted failure: any
+// one check of verify taken out.
+func TestAReleaseIsRefusedAtEachFault(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	sum := fingerprintOf(files)
+	noBundle := maps.Clone(files)
+	delete(noBundle, "bundle.json")
+	badBundle := maps.Clone(files)
+	badBundle["bundle.json"] = "not json\n"
+	badContract := maps.Clone(files)
+	badContract["bundle.json"] = "{\"contract\":\"x.1\"}\n"
+	for name, c := range map[string]struct {
+		tree    map[string]string
+		message string
+		hash    string
+		cause   release.Cause
+		words   []string
+	}{
+		"a hash of another release":    {files, porttest.TagMessage(name, version, sum), "t2:" + strings.Repeat("1", 64), release.HashMismatch, []string{field, version}},
+		"a message of another version": {files, porttest.TagMessage(name, "9.9.9", sum), "", release.TagMessageBad, []string{"9.9.9"}},
+		"a message of no release":      {files, "just a tag\n", "", release.TagMessageBad, []string{"just a tag"}},
+		"a fingerprint of no form":     {files, "release " + name + " " + version + "\n\nfingerprint: sha256:" + strings.Repeat("a", 64) + "\n", "", release.TagMessageBad, []string{"fingerprint"}},
+		"no bundle":                    {noBundle, porttest.TagMessage(name, version, fingerprintOf(noBundle)), "", release.FileNotPlain, []string{"bundle.json"}},
+		"a bundle that is no JSON":     {badBundle, porttest.TagMessage(name, version, fingerprintOf(badBundle)), "", release.FileNotPlain, []string{"bundle.json"}},
+		"a contract of no version":     {badContract, porttest.TagMessage(name, version, fingerprintOf(badContract)), "", release.FileNotPlain, []string{"x.1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := worldTagged(t, c.tree, c.message)
+			got, err := fetch(t, w, c.hash, nil)
 			refusedAs(t, err, c.cause, c.words...)
 			if got.Root != "" {
 				t.Errorf("Fetch = %+v; want no release answered", got)
@@ -219,6 +324,46 @@ func TestAReleaseHeldToItsDigestsIsRefusedAtEachFault(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAReleaseOfAContractThisEngineDoesNotReadIsNotReady: a release whose
+// bundle names a contract of any other major ends not ready, naming both versions,
+// and nothing of it is answered; so does a run with no git. Planted failure: a
+// newer contract read as the current one, or refused as malformed.
+func TestAReleaseOfAContractThisEngineDoesNotReadIsNotReady(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	mine, _, _ := strings.Cut(model.ContractVersion, ".")
+	major, err := strconv.Atoi(mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newerContract := strconv.Itoa(major+1) + ".0"
+	for name, contract := range map[string]string{
+		"a newer contract major":  newerContract,
+		"an older contract major": strconv.Itoa(major-1) + ".9",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			other := maps.Clone(files)
+			other["bundle.json"] = "{\"contract\":\"" + contract + "\",\"format\":3}\n"
+			got, err := fetch(t, world(t, other), "", nil)
+			notReadyAs(t, err, "contract", contract, model.ContractVersion)
+			if got.Root != "" {
+				t.Errorf("Fetch = %+v; want no release answered", got)
+			}
+		})
+	}
+	t.Run("no git", func(t *testing.T) {
+		t.Parallel()
+		w := world(t, files)
+		w.RemoteMissing()
+		_, err := fetch(t, w, fingerprintOf(files), nil)
+		n, ok := errors.AsType[*release.NotReady](err)
+		if !ok || !errors.Is(err, port.ErrUnavailable) || n.Word() != model.NotReady {
+			t.Errorf("%v; want not ready, matching port.ErrUnavailable", err)
+		}
+	})
 }
 
 // notReadyAs wants err a *release.NotReady of what, naming theirs and ours.
@@ -236,73 +381,18 @@ func notReadyAs(t *testing.T, err error, what, theirs, ours string) {
 	}
 }
 
-// TestAReleaseOfAVersionThisEngineDoesNotReadIsNotReady: a release written
-// in a newer or older format, a newer contract major, or a newer digest
-// list ends not ready, naming both versions, and nothing of it is read; so
-// does a run with no git. Planted failure: a newer version read as the
-// current one, or refused as malformed.
-func TestAReleaseOfAVersionThisEngineDoesNotReadIsNotReady(t *testing.T) {
-	t.Parallel()
-	files := releaseFiles()
-	ours := model.FormatVersion
-	mine, _, _ := strings.Cut(model.ContractVersion, ".")
-	major, err := strconv.Atoi(mine)
-	if err != nil {
-		t.Fatal(err)
-	}
-	newerContract := strconv.Itoa(major+1) + ".0"
-	newerList := []byte(strings.Replace(string(current(files)), "gragas-digests 1\n", "gragas-digests 2\n", 1))
-	for name, c := range map[string]struct {
-		list               []byte
-		what, theirs, mine string
-	}{
-		"a newer format":         {listOf(files, ours+1, model.ContractVersion), "format", strconv.Itoa(ours + 1), strconv.Itoa(ours)},
-		"an older format":        {listOf(files, ours-2, model.ContractVersion), "format", strconv.Itoa(ours - 2), strconv.Itoa(ours)},
-		"a newer contract major": {listOf(files, ours, newerContract), "contract", newerContract, model.ContractVersion},
-		"a newer digest list":    {newerList, "digest list", "2", "1"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			w := world(t, tagged(files, c.list))
-			got, err := fetch(t, w, digest.Prefixed(c.list), nil)
-			notReadyAs(t, err, c.what, c.theirs, c.mine)
-			if got.Root != "" {
-				t.Errorf("Fetch = %+v; want no release answered", got)
-			}
-		})
-	}
-	t.Run("the format before this engine's is read", func(t *testing.T) {
-		t.Parallel()
-		list := listOf(files, ours-1, model.ContractVersion)
-		if _, err := fetch(t, world(t, tagged(files, list)), digest.Prefixed(list), nil); err != nil {
-			t.Errorf("Fetch of format %d = %v; want it read", ours-1, err)
-		}
-	})
-	t.Run("no git", func(t *testing.T) {
-		t.Parallel()
-		w := world(t, tagged(files, current(files)))
-		w.RemoteMissing()
-		_, err := fetch(t, w, digest.Prefixed(current(files)), nil)
-		n, ok := errors.AsType[*release.NotReady](err)
-		if !ok || !errors.Is(err, port.ErrUnavailable) || n.Word() != model.NotReady {
-			t.Errorf("%v; want not ready, matching port.ErrUnavailable", err)
-		}
-	})
-}
-
 // TestACachedCopyThatFailsIsFetchedAgainOnce: a byte planted in the cached
-// copy fails its digest, so the copy is removed and the release fetched
-// afresh, and the fresh copy passes. Planted failure: a cached copy that
-// fails refused with no fresh fetch, or kept.
+// copy changes its fingerprint, so the copy is removed and the release
+// fetched afresh, and the fresh copy passes. Planted failure: a cached copy
+// that fails refused with no fresh fetch, or kept.
 func TestACachedCopyThatFailsIsFetchedAgainOnce(t *testing.T) {
 	t.Parallel()
-	list := current(releaseFiles())
-	w := world(t, tagged(releaseFiles(), list))
-	hash := digest.Prefixed(list)
+	w := world(t, releaseFiles())
+	hash := fingerprintOf(releaseFiles())
 	if _, err := fetch(t, w, hash, nil); err != nil {
 		t.Fatal(err)
 	}
-	changed := tagged(releaseFiles(), list)
+	changed := maps.Clone(releaseFiles())
 	changed["rulebook.yaml"] = "rulebook: changed\n"
 	w.Seed(string(cached(t, w)), changed)
 	got, err := fetch(t, w, hash, nil)
@@ -320,11 +410,10 @@ func TestACachedCopyThatFailsIsFetchedAgainOnce(t *testing.T) {
 // out, or the folder discarded.
 func TestAReleaseFetchedOutsideTheCacheIsRefusedAndNotRemoved(t *testing.T) {
 	t.Parallel()
-	list := current(releaseFiles())
-	w := world(t, tagged(releaseFiles(), list))
+	w := world(t, releaseFiles())
 	w.Seed("/elsewhere", nil)
 	p := w.Ports()
-	_, err := release.Fetch(t.Context(), p.Remote, p.Tree, "/elsewhere", release.Want{Source: source, Version: version, ContentHash: digest.Prefixed(list), Field: field}, nil)
+	_, err := release.Fetch(t.Context(), p.Remote, p.Tree, "/elsewhere", release.Want{Source: source, Version: version, ContentHash: fingerprintOf(releaseFiles()), Field: field}, nil)
 	refusedAs(t, err, release.Outside, "/elsewhere")
 	if cached(t, w) == "" {
 		t.Error("the folder outside the cache was removed; want it left")
@@ -339,10 +428,9 @@ func TestAReleaseFetchedOutsideTheCacheIsRefusedAndNotRemoved(t *testing.T) {
 // another release answered, or the list read after the fetch.
 func TestTheWithdrawnListWarnsAndNeverRefuses(t *testing.T) {
 	t.Parallel()
-	list := current(releaseFiles())
-	hash := digest.Prefixed(list)
+	hash := fingerprintOf(releaseFiles())
 	withdrawn := []byte("format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: an older fault\n    date: 2026-11-01\n  - release: " + version + "\n    reason: a rule that refuses good code\n    date: 2026-12-01\narchived:\n  successor: example.com/next\n  date: 2026-12-02\n")
-	got, err := fetch(t, world(t, tagged(releaseFiles(), list)), hash, withdrawn)
+	got, err := fetch(t, world(t, releaseFiles()), hash, withdrawn)
 	if err != nil {
 		t.Fatalf("Fetch = %v; want the release, warned", err)
 	}
@@ -353,22 +441,22 @@ func TestTheWithdrawnListWarnsAndNeverRefuses(t *testing.T) {
 		t.Errorf("Fetch = %+v; want the archive and its successor", got)
 	}
 	other := []byte("format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: an older fault\n    date: 2026-11-01\n")
-	got, err = fetch(t, world(t, tagged(releaseFiles(), list)), hash, other)
+	got, err = fetch(t, world(t, releaseFiles()), hash, other)
 	if err != nil || !got.WithdrawnChecked || got.Withdrawn != nil || got.Archived != nil {
 		t.Errorf("Fetch with another release withdrawn = %+v, %v; want it checked and not withdrawn", got, err)
 	}
-	w := world(t, tagged(releaseFiles(), list))
+	w := world(t, releaseFiles())
 	_, err = fetch(t, w, hash, []byte("format: 1\nwithdrawn: []\nmirror: example.org\n"))
 	refusedAs(t, err, release.WithdrawnMalformed, "mirror")
 	if cached(t, w) != "" {
 		t.Error("the release was fetched; want the withdrawn list refused first")
 	}
-	_, err = fetch(t, world(t, tagged(releaseFiles(), list)), hash, []byte("format: 2\n"))
+	_, err = fetch(t, world(t, releaseFiles()), hash, []byte("format: 2\n"))
 	notReadyAs(t, err, "withdrawn list", "2", "1")
 }
 
-// TestAReleaseFileIsHeldToItsByteBound: a listed file of exactly MaxFile
-// bytes is read and held to its digest, and one of a byte more is refused
+// TestAReleaseFileIsHeldToItsByteBound: a file of exactly MaxFile
+// bytes is read and listed with its digest, and one of a byte more is refused
 // unread, its copy removed from the cache. Planted failure: the bound taken
 // out, or > made >=.
 // boundary: MaxFile
@@ -379,9 +467,8 @@ func TestAReleaseFileIsHeldToItsByteBound(t *testing.T) {
 			t.Parallel()
 			files := releaseFiles()
 			files["data/big.bin"] = strings.Repeat("a", size)
-			list := current(files)
-			w := world(t, tagged(files, list))
-			got, err := fetch(t, w, digest.Prefixed(list), nil)
+			w := world(t, files)
+			got, err := fetch(t, w, fingerprintOf(files), nil)
 			if size <= release.MaxFile {
 				if err != nil || len(got.List.Files) != len(files) {
 					t.Fatalf("Fetch with a file of %d bytes = %+v, %v; want the release", size, got, err)

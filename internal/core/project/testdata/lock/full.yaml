@@ -2,9 +2,13 @@ format: 1
 release:
   rulebook: rulebook
   version: 1.2.0
-  format: 1
   contract: "1.0"
+  commit: 0123456789abcdef0123456789abcdef01234567
 bundle_digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+files:
+  -
+    path: bundle.json
+    digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 presets:
   -
     name: go-strict

@@ -14,7 +14,7 @@ const LockFormat = 1
 
 // lockKeys are the keys of a lock beside format, in the order it is written.
 func lockKeys() []string {
-	return []string{"release", "bundle_digest", "presets", "copied", "checkers", "adapters_used", "agents", "renderings", "accepted", "provenance"}
+	return []string{"release", "bundle_digest", "files", "presets", "copied", "checkers", "adapters_used", "agents", "renderings", "accepted", "provenance"}
 }
 
 // ParseLock reads a project's lock: file is its path, for the refusals, and
@@ -36,14 +36,15 @@ func ParseLock(file string, data []byte) (model.ProjectLock, error) {
 	}
 	f := r.fields(m, "")
 	out := model.ProjectLock{Format: format}
-	if rel := f.sub("release", true, "release", []string{"rulebook", "version", "format", "contract"}); rel != nil {
+	if rel := f.sub("release", true, "release", []string{"rulebook", "version", "format", "contract", "commit"}); rel != nil {
 		out.Release = model.LockRelease{
 			Rulebook: rel.str("rulebook", true), Version: rel.version("version", true),
-			Format: rel.count("format", true), Contract: rel.str("contract", true),
+			Format: rel.count("format", false), Contract: rel.str("contract", true), Commit: rel.commit("commit", false),
 		}
 		f.done(rel)
 	}
 	out.BundleDigest = f.digest("bundle_digest", true)
+	out.Files = digested(f, "files", "path", "release file")
 	out.Presets = digested(f, "presets", "name", "preset")
 	out.Copied = digested(f, "copied", "path", "copied preset")
 	checkers := map[string]bool{}
@@ -112,10 +113,14 @@ func once(row *fields, seen map[string]bool, by, name string) {
 // RenderLock writes l as the lock's bytes, in the order ParseLock reads, an
 // empty list or field left out.
 func RenderLock(l model.ProjectLock) []byte {
+	rel := newDoc().put("rulebook", l.Release.Rulebook).put("version", l.Release.Version)
+	if l.Release.Format > 0 {
+		rel.put("format", int64(l.Release.Format))
+	}
 	d := newDoc().put("format", int64(l.Format)).
-		put("release", newDoc().put("rulebook", l.Release.Rulebook).put("version", l.Release.Version).
-			put("format", int64(l.Release.Format)).put("contract", l.Release.Contract).m).
+		put("release", rel.put("contract", l.Release.Contract).opt("commit", l.Release.Commit).m).
 		put("bundle_digest", l.BundleDigest).
+		rows("files", digestRows(l.Files, "path")).
 		rows("presets", digestRows(l.Presets, "name")).
 		rows("copied", digestRows(l.Copied, "path"))
 	var checkers, adapters, yes []any

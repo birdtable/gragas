@@ -27,8 +27,8 @@ import (
 )
 
 // BundlePath is where a release holds its bundle, relative to the tag's
-// root. The digest list names it, so it is read only once it has its digest.
-const BundlePath = "release/bundle.json"
+// root. The fetch lists it with its digest, so it is read only once it has it.
+const BundlePath = release.BundlePath
 
 // Releases is how a command reads the releases its rulebook pins.
 type Releases struct {

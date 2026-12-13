@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -158,8 +157,7 @@ func TestAParentsSourceIsTakenOnlyFromAnExtendsThatNamesTheBundlesParent(t *test
 }
 
 // releasePin is a project pinned to a release whose copy was fetched into
-// the releases cache: the fixture bundle, edited by edit, with the digest
-// list that holds it and each file of more, and no rule file at all.
+// the releases cache: the fixture bundle, edited by edit, with each file of more, and no rule file at all.
 func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
 	doc := fixtureBundleDoc(t)
@@ -170,13 +168,7 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]str
 	}
 	tag := map[string]string{coreapi.BundlePath: string(data)}
 	maps.Copy(tag, more)
-	var entries []release.Entry
-	for _, name := range slices.Sorted(maps.Keys(tag)) {
-		entries = append(entries, release.Entry{Path: name, Digest: digest.Hex([]byte(tag[name]))})
-	}
-	list := release.MarshalList(release.List{Format: model.FormatVersion, Contract: model.ContractVersion, Files: entries})
-	tag[release.ListPath] = string(list)
-	hash := digest.Prefixed(list)
+	hash := porttest.TreeSum(tag)
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v1/document-bundle.schema.json", "v3/identity.schema.json")
 	assets := map[string]string{}
@@ -230,7 +222,7 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 		t.Errorf("a release with an imported rule and no rulebook.yaml: %v, want ErrNotReady naming the binding records", err)
 	}
 	w, l, ask = releasePin(t, func(d *mc.BundleDocument) {
-		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "base", Version: "1.0.0", ContentHash: mc.DigestOrEmpty("t2:" + strings.Repeat("b", 64))}
+		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "base", Version: "1.0.0", ContentHash: mc.ContentHashOrEmpty("t2:" + strings.Repeat("b", 64))}
 	}, nil)
 	_, err = coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "base") {
@@ -251,7 +243,7 @@ func TestAReleasePinsBookKeepsTheRecordsItsCopyHoldsOfABorrowedRule(t *testing.T
 	record := "subject: std.errors.1\ntool: golangci-lint\ntarget: source\nkey: wrapcheck\nvalue: true\nseverity: error\nrung: 1\nrun_point: commit\n"
 	identity := strings.Replace(overlayIdentity(hash), "  version: 0.9.0\n", "  version: 0.9.0\n  source: "+parentSource+"\n", 1)
 	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
-		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "fixture-parent", Version: "0.9.0", ContentHash: mc.DigestOrEmpty(hash)}
+		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "fixture-parent", Version: "0.9.0", ContentHash: mc.ContentHashOrEmpty(hash)}
 	}, map[string]string{"rulebook.yaml": identity, "bindings/std-errors-1.yaml": record})
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if err != nil {

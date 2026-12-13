@@ -105,7 +105,7 @@
               "x-introduced": "1.0"
             },
             "content_hash": {
-              "$ref": "common.schema.json#/$defs/digestOrEmpty",
+              "$ref": "common.schema.json#/$defs/contentHashOrEmpty",
               "x-introduced": "1.0",
               "x-decides": "the content hash the parent's release must have, so whether the fetched parent is accepted",
               "default": ""
@@ -146,7 +146,7 @@
             "x-introduced": "1.0"
           },
           "content_hash": {
-            "$ref": "common.schema.json#/$defs/digestOrEmpty",
+            "$ref": "common.schema.json#/$defs/contentHashOrEmpty",
             "x-introduced": "1.0",
             "x-decides": "the content hash the import's release must have, so whether the fetched import is accepted",
             "default": ""

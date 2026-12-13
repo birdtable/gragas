@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -9,7 +10,6 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -144,66 +144,54 @@ func TestValidatesNoticeOfAParentNotFetchedNamesTheFetch(t *testing.T) {
 	}
 }
 
-// TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike: a rulebook
-// whose extends has no content_hash, with nothing in the releases cache, is
-// refused by the plan as by --apply, in the same words, naming the pin's
-// field and the line to run once it is mended, and nothing is fetched. The
-// identity schema allows such a pin, so validate, which needs no release,
-// gives the plain notice of a parent not fetched, naming no fetch, while
-// resolve, which needs the parent, names the refusal, not gragas fetch
-// --apply. Once the cache holds the release, validate refuses the empty hash,
-// as main does. Risk: a plan, a notice or a not-ready line that names a
-// fetch --apply refuses, or validate other than main for such a pin.
-func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) {
+// TestFetchParentOfAPinWithNoContentHashIsHeldToTheTagsMessageOrRefused: a
+// rulebook whose extends has no content_hash is held to what the parent's tag
+// states. With a lightweight tag, which states nothing, --apply refuses it as
+// tag-not-annotated, naming the pin's field, and nothing is kept in the cache;
+// the plan cannot know before the fetch, so it says the release is missing.
+// With an annotated tag whose message states the tree's fingerprint, the same
+// pin is fetched and placed. Risk: a pin with no hash that fetches a release
+// nothing holds it to, or one the tag does state refused.
+func TestFetchParentOfAPinWithNoContentHashIsHeldToTheTagsMessageOrRefused(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	w, _ := completed(t)
 	noHash := strings.Replace(overlayIdentity("HASH"), "  content_hash: HASH\n", "", 1)
-	root := w.Seed("book", map[string]string{
+	book := map[string]string{
 		"rulebook.yaml": noHash, "structure.yaml": ruleStructure,
 		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
-	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
-	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
-	for name, err := range map[string]error{"plan": planErr, "apply": applyErr} {
-		ref, ok := coreapi.AsRefusal(err)
-		if !ok || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), "hash-empty") ||
-			!strings.Contains(ref.Hint(), "extends.content_hash") || !strings.Contains(ref.Hint(), coreapi.FetchParentLine) {
-			t.Errorf("%s of a pin with no content hash: %v; want refused (hash-empty), naming the pin", name, err)
+	}
+	t.Run("a lightweight tag", func(t *testing.T) {
+		t.Parallel()
+		w, _ := completed(t)
+		root := w.Seed("book", book)
+		plan, err := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
+		if err != nil || plan.State != model.FetchMissing {
+			t.Errorf("plan = %+v, %v; want the release missing", plan, err)
 		}
-	}
-	if planErr != nil && applyErr != nil && planErr.Error() != applyErr.Error() {
-		t.Errorf("the plan says %q, the apply %q; want the same words", planErr, applyErr)
-	}
-	if cachedParent(t, w) {
-		t.Error("a pin with no content hash was fetched")
-	}
-	v, err := coreapi.ValidateReleased(ctx, w.Ports(), root, "", parentReleases(w))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := parentNotices(v); len(parentRefusals(v)) != 0 || len(n) != 1 || !strings.Contains(n[0], plainNotice) ||
-		strings.Contains(n[0], coreapi.FetchParentLine) {
-		t.Errorf("validate: findings %+v, notices %q; want the plain notice, naming no fetch", v.Findings, n)
-	}
-	ask := coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema}
-	_, err = coreapi.ResolveChain(ctx, w.Ports(), root, ask)
-	if !coreapi.RefusedRelease(err) || !strings.Contains(err.Error(), "refused (hash-empty)") || coreapi.NextOf(err, "") == coreapi.FetchParentLine {
-		t.Errorf("resolve: %v, next %q; want the refusal named, not %s", err, coreapi.NextOf(err, ""), coreapi.FetchParentLine)
-	}
-	// The cache holds the release, fetched for a pin with its hash: validate
-	// gives main's finding, the empty hash refused, and no notice.
-	if _, err := release.Fetch(ctx, w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
-		t.Fatal(err)
-	}
-	v, err = coreapi.ValidateReleased(ctx, w.Ports(), root, "", parentReleases(w))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
-		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
-		t.Errorf("validate with the release held: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
-	}
+		_, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
+		ref, ok := coreapi.AsRefusal(err)
+		if !ok || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), "tag-not-annotated") || !strings.Contains(ref.Hint(), "extends.content_hash") {
+			t.Errorf("apply of a pin with no content hash: %v; want refused (tag-not-annotated), naming the pin", err)
+		}
+		if cachedParentIn(ctx, t, w) {
+			t.Error("a pin with no content hash was fetched")
+		}
+		ask := coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema}
+		if _, err = coreapi.ResolveChain(ctx, w.Ports(), root, ask); !errors.Is(err, coreapi.ErrNotReady) {
+			t.Errorf("resolve: %v; want not ready", err)
+		}
+	})
+	t.Run("an annotated tag", func(t *testing.T) {
+		t.Parallel()
+		w, _ := completed(t)
+		tree, _ := parentRelease(standIn(t))
+		w.SeedAnnotatedRelease(parentSource, parentTag, "fixture-parent", tree)
+		root := w.Seed("book", book)
+		got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
+		if err != nil || got.State != model.FetchPlaced || !cachedParentIn(ctx, t, w) {
+			t.Errorf("fetch = %+v, %v; want the parent placed, held to the tag's message", got, err)
+		}
+	})
 }
 
 // parentList is the withdrawn list a parent's source holds at its tip.

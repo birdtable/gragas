@@ -102,6 +102,10 @@ export type Result = z.infer<typeof Result>;
 export const TextOrEmpty = z.string();
 export type TextOrEmpty = z.infer<typeof TextOrEmpty>;
 
+/** a release's content hash, its tree fingerprint, whose absence means empty: none is given. */
+export const ContentHashOrEmpty = z.string().regex(new RegExp("^(t2:[0-9a-f]{64})?$"));
+export type ContentHashOrEmpty = z.infer<typeof ContentHashOrEmpty>;
+
 /** a digest whose absence means empty: no digest. */
 export const DigestOrEmpty = z.string().regex(new RegExp("^(sha256:[0-9a-f]{64})?$"));
 export type DigestOrEmpty = z.infer<typeof DigestOrEmpty>;
