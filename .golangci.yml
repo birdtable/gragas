@@ -2304,7 +2304,7 @@ linters:
           files: ["**/internal/answer/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file and runs nothing, so what it prints is a function of the groups and the options handed in"
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file and runs nothing, so what it prints is a function of the groups and the options handed in; shared package of the row: internal/answer"
           allow:
             - github.com/birdtable/gragas/internal/answer$
             - github.com/birdtable/gragas/internal/config/testing$
