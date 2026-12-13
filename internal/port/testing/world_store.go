@@ -22,9 +22,10 @@ type StoreSeed struct {
 
 // StoreLoad is one Load the fake took: the tables, the checks and the files as given.
 type StoreLoad struct {
-	Tables []ddl.Table
-	Checks []port.TableCheck
-	Files  []model.StoreFile
+	Tables      []ddl.Table
+	Checks      []port.TableCheck
+	Definitions []port.Definition
+	Files       []model.StoreFile
 }
 
 // StoreAsk is one Select the fake took: the query as given and its params.
@@ -66,7 +67,7 @@ type storePort struct{ w *World }
 
 // Load answers the seeded rulebook, once there are tables; an
 // unseeded store is an unseeded call.
-func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (port.Rulebook, error) {
+func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("Store.Load: %w", err)
 	}
@@ -76,10 +77,15 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 	if len(tables) == 0 {
 		return nil, fmt.Errorf("Store.Load: no tables: %w", port.ErrRulebookRefused)
 	}
+	for _, d := range definitions {
+		if d.Name == "" || !isSelect(d.Query) {
+			return nil, fmt.Errorf("Store.Load: definition %q is not a name and one SELECT", d.Name)
+		}
+	}
 	if w.store == nil {
 		return nil, w.unseeded("Store.Load", "no store is seeded")
 	}
-	kept := StoreLoad{Tables: slices.Clone(tables), Checks: slices.Clone(checks), Files: make([]model.StoreFile, len(files))}
+	kept := StoreLoad{Tables: slices.Clone(tables), Checks: slices.Clone(checks), Definitions: slices.Clone(definitions), Files: make([]model.StoreFile, len(files))}
 	for i, f := range files {
 		kept.Files[i] = model.StoreFile{Name: f.Name, Data: slices.Clone(f.Data)}
 	}

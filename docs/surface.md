@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:e423ca4f210f3198defc668a2131f7bb006a132b6ec0d32349665a3ed7845209`
+Listing digest: `sha256:cb24c1e68560f05796ee259b1ea1ead3499f1428450d056264e6eb92208bc5dd`
 
-Listing sum: `f40a5e88735025f8516723741bd3df82fefd00d37b20cf0a935d990a1517cc59`
+Listing sum: `aeef6b4ae109553f7e9f9699a0efae8eeffa7cdf22cc641c830aea707a55bd6e`
 
 ## internal/port
 
-175 exported names.
+176 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -32,6 +32,7 @@ Listing sum: `f40a5e88735025f8516723741bd3df82fefd00d37b20cf0a935d990a1517cc59`
 - `Bundles.Read` (method) **experimental**: `func(ctx context.Context, root string, ref model.PluginRef) (model.PluginBundle, error)` - Read is the bundle the lock of root names under ref: the lock's digest, the bytes of plugin.yaml and plugin.wasm and of every other regular file of its folder, each whole, the others by path, and the digest of the bundle, pluginbundle.Digest of those very files, from the one read that answers them, never from a second read of the folder.
 - `Clock` (type) **experimental**: `interface{}` - Clock tells the time.
 - `Clock.Now` (method) **experimental**: `func() time.Time` - Now answers the present instant in UTC.
+- `Definition` (type) **experimental**: `struct{Name string; Query string}` - A Definition is a named SELECT the core keeps over the tables, so a question it asks often is written once and read by its name.
 - `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, Journal and Lock answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
 - `ErrChanged` (var) **experimental** - ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld matches when the file does not hold what the caller named.
 - `ErrClosed` (var) **experimental** - ErrClosed is what a method of a Rulebook answers after Close.
@@ -161,7 +162,7 @@ Listing sum: `f40a5e88735025f8516723741bd3df82fefd00d37b20cf0a935d990a1517cc59`
 - `Steps.CachesLeft` (method) **experimental**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
 - `Steps.SweepCaches` (method) **experimental**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
 - `Store` (type) **experimental**: `interface{}` - Store makes a store the core asks questions of from table values and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product (D15, D30).
-- `Store.Load` (method) **experimental**: `func(ctx context.Context, tables []ddl.Table, checks []TableCheck, files []model.StoreFile) (Rulebook, error)` - Load makes the store from tables, the ddl values the contract context declares, checks, the rules over them that a table cannot hold, and files, the bytes of the files the Tree adapter listed and judged.
+- `Store.Load` (method) **experimental**: `func(ctx context.Context, tables []ddl.Table, checks []TableCheck, definitions []Definition, files []model.StoreFile) (Rulebook, error)` - Load makes the store from tables, the ddl values the contract context declares, checks, the rules over them that a table cannot hold, definitions, the named SELECTs kept over them, and files, the bytes of the files the Tree adapter listed and judged.
 - `TOML` (type) **experimental**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
 - `TOML.Read` (method) **experimental**: `func(data []byte) (map[string]any, error)`
 - `TableCheck` (type) **experimental**: `struct{Name string; Comment string; Query string}` - A TableCheck is a rule of the tables that a CHECK cannot hold, because it reads a row of another table.
@@ -1933,3 +1934,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b` the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental.
 - step `0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c` Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental.
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
+- step `bae50cc26db92f472d387325851bcf0bf0fd7c0ba7ab9511efad5166653df115` Store.Load takes the named SELECTs kept over the tables as port.Definition (a name and a query) beside the checks and before the files; port gains Definition. Experimental.

@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"github.com/birdtable/go-sql/ddl"
 	_ "github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
@@ -62,22 +63,10 @@ func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
 	return nil
 }
 
-// verify runs every key of tables, which DuckDB is given none of, and every
-// check, after the load. It refuses on the first that finds a row, naming it.
-func verify(ctx context.Context, db *sql.DB, tables []ddl.Table, checks []port.TableCheck) error {
-	refs, err := ddl.References(tables)
-	if err != nil {
-		return fmt.Errorf("store: the keys: %w", err)
-	}
-	for _, r := range refs {
-		var n int64
-		if err := db.QueryRowContext(ctx, r.Query).Scan(&n); err != nil {
-			return fmt.Errorf("store: the key %s: %w", r.Name, err)
-		}
-		if n != 0 {
-			return fmt.Errorf("%w: the key %s: %d rows name no row", ErrBroken, r.Name, n)
-		}
-	}
+// verify runs every check after the load, the dangling-key queries of the
+// tables among them: DuckDB is given no key, so the caller hands each one over
+// as a check. It refuses on the first that finds a row, naming it.
+func verify(ctx context.Context, db *sql.DB, checks []port.TableCheck) error {
 	for _, c := range checks {
 		found, err := anyRow(ctx, db, c.Query)
 		if err != nil {
@@ -90,12 +79,36 @@ func verify(ctx context.Context, db *sql.DB, tables []ddl.Table, checks []port.T
 	return nil
 }
 
+// viewName is what a definition may be called: a lower-case word of letters,
+// digits and underscores, so a name from the caller is never SQL text.
+var viewName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// define makes each definition a view over the tables, after them, and refuses
+// a name that is no word or a query that is not one SELECT.
+func define(ctx context.Context, db *sql.DB, definitions []port.Definition) error {
+	for _, d := range definitions {
+		if !viewName.MatchString(d.Name) {
+			return fmt.Errorf("store: the definition %q is not a lower-case word: %w", d.Name, port.ErrRulebookRefused)
+		}
+		if !oneSelect(d.Query) {
+			return fmt.Errorf("store: the definition %q is not one SELECT: %w", d.Name, port.ErrRulebookRefused)
+		}
+		if _, err := db.ExecContext(ctx, "CREATE VIEW "+d.Name+" AS "+d.Query); err != nil {
+			return fmt.Errorf("store: the definition %q: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+		}
+	}
+	return nil
+}
+
 func anyRow(ctx context.Context, db *sql.DB, query string) (found bool, err error) {
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("store: query: %w", err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	found = rows.Next()
-	return found, rows.Err()
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("store: rows: %w", err)
+	}
+	return found, nil
 }

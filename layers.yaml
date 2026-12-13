@@ -584,7 +584,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the eighteen ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the twenty ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside
@@ -1085,8 +1085,8 @@ external:
     why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
-  # alone, so the package stays pure. The store adapter renders them and runs the
-  # reference queries. The Store port takes the values as they are, so the port and its fake import ddl too.
+  # alone, so the package stays pure. The Store port takes the values as they
+  # are, so the port and its fake import ddl too.
   - path: github.com/birdtable/go-sql/ddl
     owner: internal/core/contract
     pure: true
@@ -1094,7 +1094,7 @@ external:
       - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
-      - {owner: internal/host/store, why: "the adapter renders the handed tables and runs their reference queries", files: [adapter.go, tests]}
+      - {owner: internal/host/store, why: "the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract", files: [adapter.go, rulebook.go, tests]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1494,7 +1494,7 @@ ports:
       subject: "the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten"
       adapter: internal/host/fs
     - port: Store
-      subject: "a rulebook folder read into a store the core asks: a protected SELECT with bound params, and the views over the rules, scopes and tags"
+      subject: "the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path"
       adapter: internal/host/store
 
 # The outside programs, each with the one adapter package that starts it by

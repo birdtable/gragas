@@ -839,9 +839,10 @@ type Ports struct {
 	// that end whole, declared in filejournal.go. No command writes through it
 	// yet.
 	FileJournal FileJournal `port:"required"`
-	// Store is the twentieth port: a rulebook folder read into a store the
-	// core asks, declared in store.go. Optional until its adapter is filled in
-	// cmd/gragas; no command asks it yet.
+	// Store is the twentieth port: the published tables and rule files, handed
+	// to it as values and bytes and loaded into a store the core asks, declared
+	// in store.go. It reads no folder and takes no path. Optional until its
+	// adapter is filled in cmd/gragas; no command asks it yet.
 	Store Store `port:"optional"`
 }
 

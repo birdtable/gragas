@@ -15,7 +15,7 @@ import (
 
 func loaded(t *testing.T) port.Rulebook {
 	t.Helper()
-	rb, err := New().Load(t.Context(), testTables(), []port.TableCheck{onePlaceless}, nil)
+	rb, err := New().Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -24,6 +24,7 @@ func loaded(t *testing.T) port.Rulebook {
 }
 
 func TestASelectAnswersTheCellsThePortNames(t *testing.T) {
+	t.Parallel()
 	rb := loaded(t)
 	got, err := rb.Select(t.Context(), `SELECT count(*) AS n, 'a' AS s, ? AS p, NULL AS z, 1.5 AS f, true AS b FROM parents`, "bound")
 	want := model.StoreRows{
@@ -36,6 +37,7 @@ func TestASelectAnswersTheCellsThePortNames(t *testing.T) {
 }
 
 func TestASelectOfNoRowsAnswersItsColumns(t *testing.T) {
+	t.Parallel()
 	rb := loaded(t)
 	got, err := rb.Select(t.Context(), `SELECT parent_id FROM parents`)
 	if err != nil || !reflect.DeepEqual(got.Columns, []string{"parent_id"}) || len(got.Rows) != 0 {
@@ -44,6 +46,7 @@ func TestASelectOfNoRowsAnswersItsColumns(t *testing.T) {
 }
 
 func TestSelectRefusesWhatIsNotOneSelect(t *testing.T) {
+	t.Parallel()
 	rb := loaded(t)
 	for _, q := range []string{
 		"DELETE FROM parents",
@@ -71,6 +74,7 @@ func TestSelectRefusesWhatIsNotOneSelect(t *testing.T) {
 // a FROM reads a file of the host in DuckDB, and the database opened for
 // reading refuses it, and a write too.
 func TestTheEngineRefusesWhatTheTextCheckMissed(t *testing.T) {
+	t.Parallel()
 	rb := loaded(t).(*rulebook)
 	path := t.TempDir() + "/x.csv"
 	if err := os.WriteFile(path, []byte("a\n1\n"), 0o600); err != nil {
@@ -85,6 +89,7 @@ func TestTheEngineRefusesWhatTheTextCheckMissed(t *testing.T) {
 }
 
 func TestACloseRemovesTheFolderAndEveryCallAfterIsClosed(t *testing.T) {
+	t.Parallel()
 	rb := loaded(t).(*rulebook)
 	if _, err := os.Stat(rb.dir); err != nil {
 		t.Fatalf("the private folder before Close: %v", err)
@@ -104,23 +109,51 @@ func TestACloseRemovesTheFolderAndEveryCallAfterIsClosed(t *testing.T) {
 }
 
 func TestALoadRefusesNoTablesAndACancelledContext(t *testing.T) {
-	if _, err := New().Load(t.Context(), nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
+	t.Parallel()
+	if _, err := New().Load(t.Context(), nil, nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("Load of no tables = %v, want ErrRulebookRefused", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := New().Load(ctx, testTables(), nil, nil)
+	_, err := New().Load(ctx, testTables(), nil, nil, nil)
 	if !errors.Is(err, context.Canceled) || errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("Load on a cancelled context = %v, want context.Canceled and not ErrRulebookRefused", err)
 	}
 }
 
 func TestABrokenRuleAndATableGoSQLRefusesAreRefusalsOfTheRulebook(t *testing.T) {
+	t.Parallel()
 	if !errors.Is(ErrBroken, port.ErrRulebookRefused) {
 		t.Error("ErrBroken does not match ErrRulebookRefused")
 	}
 	bad := []ddl.Table{{Name: "Bad Name", Columns: []ddl.Column{{Name: "x", Type: ddl.Text}}}}
-	if _, err := New().Load(t.Context(), bad, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
+	if _, err := New().Load(t.Context(), bad, nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("Load of a table go-sql refuses = %v, want ErrRulebookRefused", err)
+	}
+}
+
+func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
+	t.Parallel()
+	good := port.Definition{Name: "all_parents", Query: "SELECT parent_id FROM parents"}
+	rb, err := New().Load(t.Context(), testTables(), nil, []port.Definition{good}, nil)
+	if err != nil {
+		t.Fatalf("Load with a definition: %v", err)
+	}
+	defer func() { _ = rb.Close() }()
+	if _, err := rb.Select(t.Context(), "SELECT count(*) FROM all_parents"); err != nil {
+		t.Errorf("Select over the view: %v", err)
+	}
+	for name, d := range map[string]port.Definition{
+		"a drop":       {Name: "v", Query: "DROP TABLE parents"},
+		"two":          {Name: "v", Query: "SELECT 1; SELECT 2"},
+		"a pragma":     {Name: "v", Query: "PRAGMA database_list"},
+		"a file read":  {Name: "v", Query: "SELECT * FROM read_csv('x.csv')"},
+		"a bad name":   {Name: "v; DROP TABLE parents", Query: "SELECT 1"},
+		"a capital":    {Name: "View", Query: "SELECT 1"},
+		"a missing id": {Name: "v", Query: "SELECT * FROM nothing_here"},
+	} {
+		if _, err := New().Load(t.Context(), testTables(), nil, []port.Definition{d}, nil); !errors.Is(err, port.ErrRulebookRefused) {
+			t.Errorf("Load with %s = %v, want ErrRulebookRefused", name, err)
+		}
 	}
 }

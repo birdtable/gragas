@@ -4399,7 +4399,7 @@ linters:
             - pkg: github.com/duckdb/
               desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
         own-birdtable-go-sql-ddl:
-          files: ["$all", "!**/internal/core/contract/*.go", "!**/internal/port/*.go", "!**/internal/port/testing/world_store.go", "!**/internal/port/testing/*_test.go", "!**/internal/port/contracttest/store.go", "!**/internal/host/store/adapter.go", "!**/internal/host/store/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/core/contract/*.go", "!**/internal/port/*.go", "!**/internal/port/testing/world_store.go", "!**/internal/port/testing/*_test.go", "!**/internal/port/contracttest/store.go", "!**/internal/host/store/adapter.go", "!**/internal/host/store/rulebook.go", "!**/internal/host/store/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-sql/ddl$
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
@@ -4837,6 +4837,9 @@ linters:
         - pattern: '^filepath\.WalkDir$'
           pkg: '^path/filepath$'
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"
+        - pattern: '^ddl\.Render$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-render belongs to internal/host/store; use its Load"
         - pattern: '^ddl\.CheckGoldens$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
           msg: "arch.shared.8: table-goldens belongs to internal/core/contract; use its Tables"
@@ -5334,6 +5337,10 @@ linters:
       - path: '_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk belongs to "
+      # internal/host/store owns table-render, so it makes the calls.
+      - path: '(^|/)internal/host/store/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: table-render belongs to "
       # internal/core/contract owns table-goldens, so it makes the calls.
       - path: '(^|/)internal/core/contract/[^/]+\.go$'
         linters: [forbidigo]
