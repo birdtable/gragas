@@ -230,25 +230,25 @@ tools:
   # carries the go-proc (v0.26.1) and go-files (v0.22.0) that hatch requires. It prints no version through a flag, so the build info is the read-back.
   # go-gitrun is raised to v0.3.3, so the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.19.2's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
-  # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are. Since v0.18.0 hatch reads a
-  # root .hatch-exempt entry the pushed head adds in that same push, streaming the blob against the patterns and the names
-  # list and checking it hashes to its id, so a plugin bundle past go-gitrun's 4 MiB read cap is exempted only on a clean
-  # read; go-gitrun is raised to v0.3.9 with it.
+  # v0.19.3's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
+  # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are. Since v0.19.3 hatch leak
+  # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
+  # so a plugin bundle past the 4 MiB cap of the diff read is read whole and needs no .hatch-exempt entry; a binary past
+  # 60 MiB is refused. go-gitrun stays at v0.3.9, as v0.19.3's go.mod is v0.19.2's.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.19.2
+    version: v0.19.3
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: ad6e25d7231a81b9e0c6b3b164c21257d0c48f7307da5b1d65745b57eeec1f66}
-      darwin/amd64: {sha256: b792050ebf09fe6622f691da31e133be1b959228545f6992b9c64d3a273817b5}
-      linux/amd64: {sha256: 9b5aaef230e06942189f8e78f59fff0611c96456385827673a386986e9fdf121}
-      linux/arm64: {sha256: a17fced432e98487567048ee9b7aee6fbf6df8f10d9bce8fef306dc88a907728}
+      darwin/arm64: {sha256: 68fe36209e08c358089bf48d8d4805cc009d81d3bb80e75c84f766bbde0112f4}
+      darwin/amd64: {sha256: 5faec08a915b927f5c69c6e54409885d61ba5e72d954db760033fc3a3b2533d2}
+      linux/amd64: {sha256: a8dc884c6843a6178b426f89f144ca7cf35653814b386842425c78be92edfda6}
+      linux/arm64: {sha256: 78428cfe7bad408188c699dadb6f98714108e60b3583bd35de048d685e3f0ea9}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
