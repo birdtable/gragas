@@ -245,6 +245,12 @@ func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File
 	var files []model.File
 	var inputs []ReleaseInput
 	if in.Package != (OwnerFile{}) {
+		if n := in.Package.Name; n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
+			return nil, nil, &lifecycle.Refusal{
+				Msg:  fmt.Sprintf("the package file %q is not one file name", n),
+				Hint: "give the package file's path; the release holds it at its root under its own name",
+			}
+		}
 		root, err := p.Tree.Open(in.Package.Dir)
 		if err != nil {
 			return nil, nil, fmt.Errorf("open the folder of the package file %s: %w", in.Package.Name, err)
@@ -322,7 +328,7 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 	if werr != nil {
 		return werr
 	}
-	written, err := p.Tree.Open(path.Join(out, version))
+	written, err := p.Tree.OpenIn(root, version)
 	if err != nil {
 		return fmt.Errorf("open the release folder written: %w", err)
 	}

@@ -1,0 +1,257 @@
+package coreapi_test
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"path"
+	"strings"
+	"testing"
+	"time"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// absentTree is a tree where the folder gone does not exist.
+type absentTree struct {
+	port.Tree
+	gone string
+}
+
+func (a absentTree) Open(dir string) (model.Root, error) {
+	if dir == a.gone {
+		return "", &fs.PathError{Op: "open", Path: dir, Err: fs.ErrNotExist}
+	}
+	return a.Tree.Open(dir)
+}
+
+const releaseOut = "/out"
+
+// ownerWorld is the base fixture with its blocked entry set apart, an empty
+// folder to write releases in, and the owner's inputs: a package file, the
+// built code of one ESLint checker, and the Go analyzers' source, whose
+// analyzer file holds analyzer.
+func ownerWorld(t *testing.T, analyzer string) (*porttest.World, coreapi.ReleaseAsk) {
+	t.Helper()
+	w, root := fixtureWorldOf(t, "repo", unblocked(t, nil), porttest.Repo{})
+	w.Seed("/owner", map[string]string{"package.json": "{\"name\":\"house\"}\n"})
+	w.Seed("/owner/eslint/dist", map[string]string{"index.js": "export default {}\n", "rules/no-x.js": "export const x = 1\n"})
+	w.Seed("/owner/analyzers", map[string]string{"go.mod": "module house/analyzers\n", "wrap/wrap.go": analyzer})
+	w.Seed(releaseOut, map[string]string{})
+	w.Instant(time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC))
+	ask := planAsk(t, root, coreapi.Releases{Contracts: w.Ports().Schema})
+	ask.Inputs = coreapi.OwnerInputs{
+		Package:     coreapi.OwnerFile{Dir: "/owner", Name: "package.json"},
+		Checkers:    []coreapi.OwnerFolder{{Name: "house-eslint", Dir: "/owner/eslint/dist"}},
+		GoAnalyzers: "/owner/analyzers",
+	}
+	return w, ask
+}
+
+// plannedOf is the plan of ask, which must be a release to write.
+func plannedOf(t *testing.T, w *porttest.World, ask coreapi.ReleaseAsk) coreapi.ReleasePlan {
+	t.Helper()
+	got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+	if err != nil {
+		t.Fatalf("PlanRelease: %v", err)
+	}
+	if got.Nothing || len(got.Refused) > 0 || got.Fingerprint == "" {
+		t.Fatalf("plan = nothing %v, refused %v, fingerprint %q; want a release to write", got.Nothing, got.Refused, got.Fingerprint)
+	}
+	return got
+}
+
+// TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint: a plan
+// writes nothing; the apply writes the plan's files, and only them, to
+// <out>/<version>/, the pairs as files and each owner input at its path; the
+// folder sums to the fingerprint the plan stated, and holds no fingerprint
+// file.
+func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.T) {
+	t.Parallel()
+	w, ask := ownerWorld(t, "package wrap\n")
+	plan := plannedOf(t, w, ask)
+	if _, ok := w.File(releaseOut, path.Join(plan.Version, coreapi.FolderBundle)); ok {
+		t.Fatal("the plan wrote the release folder; a plan writes nothing")
+	}
+	p := w.Ports()
+	if err := coreapi.WriteRelease(t.Context(), p, releaseOut, plan); err != nil {
+		t.Fatalf("WriteRelease: %v", err)
+	}
+	for _, f := range plan.Files {
+		got, ok := w.File(releaseOut, path.Join(plan.Version, f.Path))
+		if !ok || got != string(f.Data) {
+			t.Errorf("%s/%s is written %v, %d bytes; want the plan's %d", plan.Version, f.Path, ok, len(got), len(f.Data))
+		}
+		if strings.Contains(path.Base(f.Path), "fingerprint") {
+			t.Errorf("the release holds %s; the fingerprint is printed, never written", f.Path)
+		}
+	}
+	want := map[string]string{
+		"package.json":                        "{\"name\":\"house\"}\n",
+		"checkers/house-eslint/index.js":      "export default {}\n",
+		"checkers/house-eslint/rules/no-x.js": "export const x = 1\n",
+		"checkers/go-analyzers/go.mod":        "module house/analyzers\n",
+		"checkers/go-analyzers/wrap/wrap.go":  "package wrap\n",
+		coreapi.FolderBundle:                  "",
+		coreapi.FolderChangelog:               "",
+		coreapi.FolderHealth:                  "",
+		coreapi.FolderProof:                   "",
+	}
+	for at, body := range want {
+		got, ok := w.File(releaseOut, path.Join(plan.Version, at))
+		if !ok || (body != "" && got != body) {
+			t.Errorf("%s/%s is %q, written %v; want it written as the owner's input", plan.Version, at, got, ok)
+		}
+	}
+	pairs := 0
+	for _, f := range plan.Files {
+		if strings.HasPrefix(f.Path, "pairs/") {
+			pairs++
+		}
+	}
+	if pairs == 0 {
+		t.Error("the release holds no pairs/ files")
+	}
+	if len(plan.Inputs) != 3 {
+		t.Errorf("the plan states the inputs %+v; want the package file and two folders", plan.Inputs)
+	}
+	for _, in := range plan.Inputs {
+		if in.Digest == "" || in.At == "" || in.From == "" {
+			t.Errorf("the input %+v is stated without its digest or path", in)
+		}
+	}
+	written, err := p.Tree.OpenIn(model.Root(releaseOut), plan.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum, err := p.Remote.Sum(t.Context(), written); err != nil || sum != plan.Fingerprint {
+		t.Errorf("the folder written sums to %q, %v; want the plan's %q", sum, err, plan.Fingerprint)
+	}
+}
+
+// TestAChangedOwnerInputChangesTheFingerprint: the same rulebook with one
+// analyzer file changed is another folder, so another fingerprint; with
+// the same inputs it is the same.
+func TestAChangedOwnerInputChangesTheFingerprint(t *testing.T) {
+	t.Parallel()
+	wa, aska := ownerWorld(t, "package wrap\n")
+	wb, askb := ownerWorld(t, "package wrap\n")
+	wc, askc := ownerWorld(t, "package wrap // changed\n")
+	a, b, c := plannedOf(t, wa, aska), plannedOf(t, wb, askb), plannedOf(t, wc, askc)
+	if a.Fingerprint != b.Fingerprint || !sameFiles(a.Files, b.Files) {
+		t.Errorf("two plans over the same inputs: %q and %q; want one fingerprint and the same bytes", a.Fingerprint, b.Fingerprint)
+	}
+	if a.Fingerprint == c.Fingerprint {
+		t.Errorf("a changed analyzer left the fingerprint %q", a.Fingerprint)
+	}
+}
+
+// TestAReleaseThatIsWrittenAlreadyIsRefused: a version folder is written
+// once; the second apply of the plan is refused and changes nothing.
+func TestAReleaseThatIsWrittenAlreadyIsRefused(t *testing.T) {
+	t.Parallel()
+	w, ask := ownerWorld(t, "package wrap\n")
+	plan := plannedOf(t, w, ask)
+	if err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, plan); err != nil {
+		t.Fatalf("WriteRelease: %v", err)
+	}
+	err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, plan)
+	if r, ok := errors.AsType[*lifecycle.Refusal](err); !ok || !strings.Contains(r.Msg, "written already") {
+		t.Errorf("a second write: %v; want it refused as written already", err)
+	}
+}
+
+// TestAReleaseIsRefusedWhereItCannotBeWritten: no folder to write in, or a
+// plan with nothing to write, is refused before a file is written.
+func TestAReleaseIsRefusedWhereItCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	w, ask := ownerWorld(t, "package wrap\n")
+	plan := plannedOf(t, w, ask)
+	gone := w.Ports()
+	gone.Tree = absentTree{gone.Tree, "/elsewhere"}
+	err := coreapi.WriteRelease(t.Context(), gone, "/elsewhere", plan)
+	if r, ok := errors.AsType[*lifecycle.Refusal](err); !ok || !strings.Contains(r.Msg, "does not exist") {
+		t.Errorf("a write to a folder that does not exist: %v; want it refused", err)
+	}
+	empty := plan
+	empty.Fingerprint = ""
+	if _, ok := errors.AsType[*lifecycle.Refusal](coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, empty)); !ok {
+		t.Error("a plan with no fingerprint was written")
+	}
+	if _, ok := w.File(releaseOut, path.Join(plan.Version, coreapi.FolderBundle)); ok {
+		t.Error("a refused write wrote the release")
+	}
+}
+
+// TestAnOwnerInputNamedOutsideItsPlaceIsRefused: a checker or package name
+// that is not one path segment, the analyzers' own name, or a checker named
+// twice, is refused before anything is read.
+func TestAnOwnerInputNamedOutsideItsPlaceIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(*coreapi.OwnerInputs){
+		"a path":            func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = "../bundle" },
+		"upper case":        func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = "House" },
+		"the analyzers'":    func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = coreapi.GoAnalyzers },
+		"twice":             func(in *coreapi.OwnerInputs) { in.Checkers = append(in.Checkers, in.Checkers[0]) },
+		"a package path":    func(in *coreapi.OwnerInputs) { in.Package.Name = "sub/package.json" },
+		"a package of dots": func(in *coreapi.OwnerInputs) { in.Package.Name = ".." },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, ask := ownerWorld(t, "package wrap\n")
+			change(&ask.Inputs)
+			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+			if _, ok := errors.AsType[*lifecycle.Refusal](err); !ok {
+				t.Errorf("PlanRelease = fingerprint %q, %v; want the input refused", got.Fingerprint, err)
+			}
+		})
+	}
+}
+
+// TestALaterReleaseReadsItsVersionFromThePreviousFolder: the previous
+// release is the folder the last apply wrote, read by its bundle.json, not
+// by any history; with no change since, there is nothing to release, and a
+// folder that holds no bundle.json is refused.
+func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
+	t.Parallel()
+	w, ask := ownerWorld(t, "package wrap\n")
+	first := plannedOf(t, w, ask)
+	prev := map[string]string{}
+	for _, f := range first.Files {
+		prev[f.Path] = string(f.Data)
+	}
+	const other = "7.1.0"
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(prev[coreapi.FolderBundle]), &doc); err != nil {
+		t.Fatal(err)
+	}
+	rel, ok := doc["release"].(map[string]any)
+	if !ok || rel["version"] != first.Version {
+		t.Fatalf("control: the first bundle's release is %v; want its version %s", doc["release"], first.Version)
+	}
+	rel["version"] = other
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev[coreapi.FolderBundle] = string(data)
+	w.Seed("/releases/last", prev)
+	ask.Previous = "/releases/last"
+	got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+	if err != nil {
+		t.Fatalf("PlanRelease after a release: %v", err)
+	}
+	if got.First || got.Previous != other || !got.Nothing {
+		t.Errorf("plan = first %v, previous %q, nothing %v; want the previous %s read from its bundle and nothing to release", got.First, got.Previous, got.Nothing, other)
+	}
+	w.Seed("/releases/none", map[string]string{"notes.md": "x\n"})
+	ask.Previous = "/releases/none"
+	_, err = coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+	if r, ok := errors.AsType[*lifecycle.Refusal](err); !ok || !strings.Contains(r.Msg, "not a release folder") {
+		t.Errorf("a previous folder with no bundle.json: %v; want it refused", err)
+	}
+}
