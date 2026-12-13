@@ -1188,8 +1188,9 @@ tasks:
   # the workflow's commit, so a ci bump is one command and no copy is edited by hand (a test holds them to the workflow).
   public-text-patterns:
     desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit public-text.yml calls
+    deps: [gate-build]
     cmds:
-      - cmd: sh gate/public-text-refresh.sh .
+      - cmd: '{{.GATE}} public-text-patterns --apply'
         silent: true
         timeout: 2m
 

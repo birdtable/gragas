@@ -108,7 +108,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	git(t, empty, "init", "-q", "-b", "main")
 	git(t, empty, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, empty, "update-ref", "refs/remotes/origin/main", "HEAD")
-	git(t, empty, "update-ref", "-d", "refs/heads/main")
+	git(t, empty, "switch", "-q", "--detach", "refs/remotes/origin/main")
 	if code := runShapes(t.Context(), nil, []string{"-C", empty, "--base", "refs/remotes/origin/main", "--out", out}, &stdout, &stderr); code == 0 {
 		t.Errorf("nothing pushed is green")
 	}
