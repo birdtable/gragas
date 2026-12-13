@@ -40,7 +40,7 @@ func helpDoc(r kit.Registry, tree, c *cobra.Command, p Place, all bool) coreapi.
 		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
 			continue
 		}
-		if row, ok := r.Find(sub.Name()); c == tree && ok && !all && p != PlaceNeither && !fits(row.Context, p) {
+		if c == tree && !listedIn(r, sub, p, all) {
 			continue // the root lists what runs here; --all lists the rest
 		}
 		d.Commands = append(d.Commands, coreapi.HelpCommand{Name: sub.Name(), Summary: sub.Short})
@@ -57,6 +57,32 @@ func helpDoc(r kit.Registry, tree, c *cobra.Command, p Place, all bool) coreapi.
 	row, _ := r.Find(c.Name())
 	d.Exits = exitsOf(row)
 	return d
+}
+
+// listedIn is whether the root's help lists sub in place p: every command in
+// neither or with all set, else the ones whose context fits the place. The
+// text help and the JSON help read it alike.
+func listedIn(r kit.Registry, sub *cobra.Command, p Place, all bool) bool {
+	row, ok := r.Find(sub.Name())
+	return !ok || all || p == PlaceNeither || fits(row.Context, p)
+}
+
+// narrowRootHelp makes the tree's root draw the help of this place: its text
+// carries the examples that run here, and a command that does not run here
+// is hidden for this run, so the drawn COMMANDS list leaves it out. It
+// acts only where the root's help is printed: --help or no command at all.
+func (s *session) narrowRootHelp(tree *cobra.Command, args []string) {
+	if len(args) != 0 && !(wantsHelp(tree, args) && helpTarget(tree, args) == tree) {
+		return
+	}
+	all := slices.Contains(beforeDashes(args), "--all")
+	p := s.place()
+	tree.Long = rootLong(p, all)
+	for _, sub := range tree.Commands() {
+		if !listedIn(commands(), sub, p, all) {
+			sub.Hidden = true
+		}
+	}
 }
 
 // helpAsJSON answers a help request under --json: the document on standard

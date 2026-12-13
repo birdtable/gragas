@@ -25,16 +25,6 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.CompletionOptions.HiddenDefaultCmd = true
-	// The root's own help lists the commands that run in this place; --all asks
-	// for every one. The flag is read when help is drawn, after parsing.
-	plain := root.HelpFunc()
-	root.SetHelpFunc(func(c *cobra.Command, args []string) {
-		if c == root {
-			all, err := c.Flags().GetBool("all")
-			c.Long = rootLong(s.place(), err == nil && all)
-		}
-		plain(c, args)
-	})
 	// Args left unset: cobra's default names an unknown command and the
 	// nearest one, and the error handler says what to type.
 	root.RunE = func(c *cobra.Command, _ []string) error {
