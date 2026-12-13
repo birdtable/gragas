@@ -252,7 +252,7 @@ func gatedProblems(t *testing.T, paths []string) (out []string) {
 // timeout is not a whole number of minutes from 1 to 10 or its seconds are over its target's budget (budgets, in seconds, by task), and a ci-* target that no entry runs or an
 // entry that runs a target that is not ci-*, so the caller and the Taskfile hold the same set. calls is the number
 // of go-lib calls the doc holds.
-func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool, budgets map[string]int) (out []string, calls int) {
+func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool, budgets map[string]int, lib string, maxMinutes int, except map[string]bool) (out []string, calls int) {
 	t.Helper()
 	var f struct {
 		Jobs map[string]struct {
@@ -262,7 +262,7 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 	}
 	ciDocInto(t, doc, &f)
 	for job, j := range f.Jobs {
-		if !strings.Contains(j.Uses, "/go-lib.yml@") {
+		if !strings.Contains(j.Uses, "/"+lib+"@") {
 			continue
 		}
 		calls++
@@ -317,8 +317,8 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 				out = append(out, name+" job "+job+": the timeout of "+e.Task+" is "+string(e.Timeout)+", which is not a whole number of minutes")
 				continue
 			}
-			if minutes < 1 || minutes > 10 {
-				out = append(out, name+" job "+job+": the timeout of "+e.Task+" is "+strconv.Itoa(minutes)+" minutes, outside 1 to 10")
+			if minutes < 1 || minutes > maxMinutes {
+				out = append(out, name+" job "+job+": the timeout of "+e.Task+" is "+strconv.Itoa(minutes)+" minutes, outside 1 to "+strconv.Itoa(maxMinutes))
 				continue
 			}
 			if minutes*60 > limit {
@@ -326,7 +326,7 @@ func extraChecksProblems(t *testing.T, name, doc string, targets map[string]bool
 			}
 		}
 		for target := range targets {
-			if strings.HasPrefix(target, "ci-") && !named[target] {
+			if strings.HasPrefix(target, "ci-") && !named[target] && !except[target] {
 				out = append(out, name+": job "+job+": extra-checks does not run "+target)
 			}
 		}
@@ -390,7 +390,7 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		return call("[" + strings.Join(e, ", ") + "]")
 	}
 	fixtureTargets := targets
-	if got, n := extraChecksProblems(t, "sound", all("", ""), fixtureTargets, budgets); len(got) != 0 || n != 1 {
+	if got, n := extraChecksProblems(t, "sound", all("", ""), fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 || n != 1 {
 		t.Errorf("a sound caller is judged unsound: %v (%d calls)", got, n)
 	}
 	var someTarget string
@@ -423,31 +423,31 @@ func TestTheCallersExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 		"a narrow list on another target of two": {all(someTarget, `{"task": "`+someTarget+`", "paths": ["**", "tools/**"]}`), "which only " + pathGated + " and the explorer targets may carry"},
 		"a go-lib call with no extra-checks":     {"jobs:\n  ci:\n    uses: o/ci/.github/workflows/go-lib.yml@x\n    with:\n      unit: false\n", "without extra-checks"},
 	} {
-		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets)
+		got, _ := extraChecksProblems(t, "plant", tc.doc, fixtureTargets, budgets, "go-lib.yml", 10, nil)
 		if !strings.Contains(strings.Join(got, "\n"), tc.want) {
 			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
 		}
 	}
 	// The path-gated entry with every input is sound.
 	gated := all(pathGated, `{"task": "`+pathGated+`", "timeout": 1, "paths": ["`+strings.Join(gatedInputs(), `", "`)+`"]}`)
-	if got, _ := extraChecksProblems(t, "gated", gated, fixtureTargets, budgets); len(got) != 0 {
+	if got, _ := extraChecksProblems(t, "gated", gated, fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 {
 		t.Errorf("a path-gated entry with every input is judged unsound: %v", got)
 	}
 	// Every file, "**", is the same as no paths, on any entry.
 	for _, target := range []string{someTarget, pathGated} {
 		everything := all(target, `{"task": "`+target+`", "timeout": 1, "paths": ["**"]}`)
-		if got, _ := extraChecksProblems(t, "everything", everything, fixtureTargets, budgets); len(got) != 0 {
+		if got, _ := extraChecksProblems(t, "everything", everything, fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 {
 			t.Errorf("paths of every file on %s are judged unsound: %v", target, got)
 		}
 	}
 	// A timeout within the budget is sound.
 	within := all(someTarget, `{"task": "`+someTarget+`", "timeout": 1}`)
-	if got, _ := extraChecksProblems(t, "within", within, fixtureTargets, budgets); len(got) != 0 {
+	if got, _ := extraChecksProblems(t, "within", within, fixtureTargets, budgets, "go-lib.yml", 10, nil); len(got) != 0 {
 		t.Errorf("a timeout within its budget is judged over: %v", got)
 	}
 
-	// The real caller.
-	got, calls := extraChecksProblems(t, ".github/workflows/test.yml", read(t, ".github/workflows/test.yml"), targets, budgets)
+	// The real caller. The checks only the night runs are long-runs.yml's, so test.yml does not name them.
+	got, calls := extraChecksProblems(t, ".github/workflows/test.yml", read(t, ".github/workflows/test.yml"), targets, budgets, "go-lib.yml", 10, nightlyCheckTargets(t))
 	if calls != 1 {
 		t.Errorf("test.yml holds %d go-lib calls, want the one", calls)
 	}
@@ -605,5 +605,81 @@ func TestTheGoLibTestTimeoutIsItsBudgetRow(t *testing.T) {
 		if goLibTimeoutProblem(planted, row) == "" {
 			t.Errorf("a test-timeout %s is judged sound", name)
 		}
+	}
+}
+
+// nightlyCheckTargets is the Taskfile targets long-runs.yml's go-nightly call names in extra-checks: the checks only the night runs.
+func nightlyCheckTargets(t *testing.T) map[string]bool {
+	t.Helper()
+	var f struct {
+		Jobs map[string]struct {
+			Uses string                     `json:"uses"`
+			With map[string]json.RawMessage `json:"with"`
+		} `json:"jobs"`
+	}
+	ciDocInto(t, read(t, ".github/workflows/long-runs.yml"), &f)
+	out := map[string]bool{}
+	for _, j := range f.Jobs {
+		if !strings.Contains(j.Uses, "/go-nightly.yml@") {
+			continue
+		}
+		raw := j.With["extra-checks"]
+		var text string
+		if json.Unmarshal(raw, &text) == nil {
+			raw = json.RawMessage(text)
+		}
+		var entries []extraCheck
+		if err := json.Unmarshal(raw, &entries); err != nil {
+			t.Fatalf("long-runs.yml: extra-checks is not a list of {task, timeout}: %v", err)
+		}
+		for _, e := range entries {
+			out[e.Task] = true
+		}
+	}
+	return out
+}
+
+// TestTheNightlyExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets holds the go-nightly call of long-runs.yml to the
+// Taskfile as test.yml's go-lib call is held: every entry a ci-* target with a row in gate/budgets.yaml, a timeout a whole
+// number of minutes from 1 to 60, the night's budget (go-lib's pull request has 10), and its seconds within its row. The night
+// need not run every ci-* target: test.yml runs the rest. Planted failure: a timeout of 61, one over its row, and a target
+// that is no ci-* one. Risk: a night's check that runs past its row, or a target that is gone, and nothing says so.
+func TestTheNightlyExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *testing.T) {
+	targets, budgets := ciTargetsAndBudgets(t)
+	const base = "jobs:\n  nightly:\n    uses: o/ci/.github/workflows/go-nightly.yml@x\n    with:\n      extra-checks: |\n        "
+	var someTarget string
+	for _, target := range slices.Sorted(maps.Keys(targets)) {
+		if strings.HasPrefix(target, "ci-") && budgets[target] > 0 && budgets[target] < 3600 && !mayCarryPaths(target) {
+			someTarget = target
+			break
+		}
+	}
+	if someTarget == "" {
+		t.Fatal("no ci target has a budget under an hour: the plant of a timeout over its budget has none to plant on")
+	}
+	check := func(entry string) []string {
+		got, _ := extraChecksProblems(t, "plant", base+"["+entry+"]\n", targets, budgets, "go-nightly.yml", 60, targets)
+		return got
+	}
+	if got := check(`{"task": "` + someTarget + `", "timeout": 1}`); len(got) != 0 {
+		t.Errorf("a nightly entry within its row is judged red: %v", got)
+	}
+	for name, tc := range map[string]struct{ entry, want string }{
+		"a timeout over an hour": {`{"task": "` + someTarget + `", "timeout": 61}`, "outside 1 to 60"},
+		"a timeout over its row": {`{"task": "` + someTarget + `", "timeout": 60}`, "over its budget"},
+		"a target that is no ci": {`{"task": "build"}`, "not a ci-* target"},
+		"a target that is gone":  {`{"task": "ci-nowhere"}`, "no target of the Taskfile"},
+		"a Go duration":          {`{"task": "` + someTarget + `", "timeout": "5m"}`, "not a whole number of minutes"},
+	} {
+		if got := check(tc.entry); !strings.Contains(strings.Join(got, "\n"), tc.want) {
+			t.Errorf("with %s, the nightly entry is not red for %q: %v", name, tc.want, got)
+		}
+	}
+	got, calls := extraChecksProblems(t, ".github/workflows/long-runs.yml", read(t, ".github/workflows/long-runs.yml"), targets, budgets, "go-nightly.yml", 60, targets)
+	if calls != 1 {
+		t.Errorf("long-runs.yml holds %d go-nightly calls, want the one", calls)
+	}
+	for _, p := range got {
+		t.Error(p)
 	}
 }
