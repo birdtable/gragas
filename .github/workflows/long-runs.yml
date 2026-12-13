@@ -37,7 +37,7 @@ permissions:
 jobs:
   # The night's tests, race, fuzz, live and vulnerability scan, through go-nightly: the domains of
   # gate/domains.txt (the journeys and the root internal cut into parts) and the race packages of
-  # gate/race.txt, as test.yml's call runs them, on Linux, Windows and both macOS pools. Every night is the
+  # gate/race.txt (the race run is the night's alone: test.yml's call has none), on Linux, Windows and both macOS pools. Every night is the
   # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red:
   # gragas's tests skip through the kit and hold no allowed row. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
