@@ -108,3 +108,33 @@ func TestReaderTakesTheLastCopyOfARepeatedKey(t *testing.T) {
 		t.Errorf("rows %v error %v, want %v", rows, err, want)
 	}
 }
+
+// FuzzReaderAnswersRowsOrAnErrorNeverBoth: any bytes a package.json holds are
+// read to rows of the Node ecosystem with a name each once, or to an error and
+// no rows, and never to a panic.
+func FuzzReaderAnswersRowsOrAnErrorNeverBoth(f *testing.F) {
+	for _, s := range []string{
+		"", "{}", "[]", "null", pkgText, `{"dependencies":null}`, `{"dependencies":[]}`,
+		`{"dependencies":{"a":1}}`, `{"dependencies":{"a":"1"},"dependencies":{"b":"2"}}`,
+		`{"Dependencies":{"a":"1"}}`, `{"devDependencies":{"a":"1"},"dependencies":{"a":"2"}}`,
+		"\x00\xff{", `{"dependencies":{"":""}}`,
+	} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, data string) {
+		rows, err := read(t, data)
+		if err != nil {
+			if rows != nil {
+				t.Errorf("rows %v come with the error %v", rows, err)
+			}
+			return
+		}
+		seen := map[string]bool{}
+		for _, r := range rows {
+			if r.Ecosystem != model.EcosystemNode || seen[r.Name] {
+				t.Errorf("row %+v is of another ecosystem or repeats a name in %v", r, rows)
+			}
+			seen[r.Name] = true
+		}
+	})
+}
