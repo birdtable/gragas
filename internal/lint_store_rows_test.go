@@ -1,6 +1,6 @@
 package internal
 
-// The depguard row of layers.yaml that gives the store its driver (G15): the
+// The depguard row of layers.yaml that gives the store its driver: the
 // DuckDB driver is imported by the package internal/host/store alone, since
 // the store is a package of this module, linked through cgo. The row is the
 // external row with an owner, rendered into .golangci.yml.

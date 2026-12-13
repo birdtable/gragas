@@ -2048,7 +2048,7 @@ linters:
           files: ["**/internal/host/store/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
+              desc: "arch.layers.7: internal/host/store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/host/store$

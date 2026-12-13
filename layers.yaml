@@ -653,7 +653,7 @@ layers:
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
       - internal/host/store
-    why: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
+    why: "arch.layers.7: internal/host/store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host
@@ -1074,7 +1074,7 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
-  # The store (G15) is a package of the root module, internal/host/store, linked
+  # The store is a package of the root module, internal/host/store, linked
   # through cgo: its package alone imports the driver, and no other file of the
   # root does.
   - path: github.com/duckdb

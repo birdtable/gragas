@@ -1,7 +1,7 @@
-// Package store is the one package that touches data and speaks SQL (D15).
-// This slice reads and writes the rule files, which are JSON lines (D16): one
+// Package store is the one package that touches data and speaks SQL.
+// This slice reads and writes the rule files, which are JSON lines: one
 // rule a line, one file a concern, under <part>/<concern>.jsonl. The tables'
-// schema is SQL constraints (D17).
+// schema is SQL constraints.
 package store
 
 import (
@@ -219,7 +219,7 @@ func hits(ctx context.Context, db *sql.DB, from, path string) (out []Hit, err er
 }
 
 // ExplainFiles answers which rules hold path by reading the JSON lines under
-// dir directly, with no database kept (D19's first case).
+// dir directly, with no database kept.
 func ExplainFiles(ctx context.Context, dir, path string) (out []Hit, err error) {
 	db, err := connect("", false)
 	if err != nil {
@@ -234,7 +234,7 @@ func ExplainFiles(ctx context.Context, dir, path string) (out []Hit, err error) 
 }
 
 // Copy writes the database file at file from the JSON lines under dir: the
-// per-version speed copy of the machine cache (D19).
+// per-version speed copy of the machine cache.
 func Copy(ctx context.Context, file, dir string) error {
 	s, err := Open(ctx, file)
 	if err != nil {
@@ -247,7 +247,7 @@ func Copy(ctx context.Context, file, dir string) error {
 }
 
 // ExplainCopy answers which rules hold path from the copy at file, opened
-// read-only (D19's second case).
+// read-only.
 func ExplainCopy(ctx context.Context, file, path string) (out []Hit, err error) {
 	db, err := connect(file, true)
 	if err != nil {
@@ -259,7 +259,7 @@ func ExplainCopy(ctx context.Context, file, path string) (out []Hit, err error) 
 
 // BuildFind adds the --find index to the copy at file: one row for each
 // distinct word of a rule's id and statement (lowercase, letters and digits),
-// ordered by word, so a lookup reads the one run of rows (D11). It is built
+// ordered by word, so a lookup reads the one run of rows. It is built
 // when the copy is written, not when a word is asked for, and needs no
 // extension: the index is a table.
 func BuildFind(ctx context.Context, file string) (err error) {

@@ -1,6 +1,6 @@
 package internal
 
-// The store (internal/host/store, G15) links DuckDB through cgo, so `task lint`
+// The store (internal/host/store) links DuckDB through cgo, so `task lint`
 // runs the rest of the tree with cgo off and leaves it out (gate/cgo-free.sh).
 // The lint-store member of the Taskfile runs the pinned golangci-lint with the
 // repository's own .golangci.yml over the store's packages with cgo on, and
