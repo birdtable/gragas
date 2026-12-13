@@ -22,6 +22,7 @@ func encodeIndex(idx Index) (canon.Object, error) {
 		rows = append(rows, canon.Object{
 			"id": canon.String(r.ID), "aliases": canonStrs(r.Aliases), "entries": canonStrs(r.Entries),
 			"statement": canon.String(r.Statement), "standing": canon.String(r.Standing), "scope": canonStrs(r.Scope),
+			"scope_parts": canonStrs(r.ScopeParts), "scope_kinds": canonStrs(r.ScopeKinds), "exemptions": encodeExemptions(r.Exemptions),
 		})
 	}
 	preset := canon.Array{}
@@ -150,19 +151,55 @@ func decodeRow(v canon.Value) (IndexRow, bool) {
 		return IndexRow{}, false
 	}
 	var r IndexRow
-	oks := make([]bool, 6)
+	oks := make([]bool, 9)
 	r.ID, oks[0] = str(o["id"])
 	r.Statement, oks[1] = str(o["statement"])
 	r.Standing, oks[2] = str(o["standing"])
 	r.Aliases, oks[3] = strList(o["aliases"])
 	r.Entries, oks[4] = strList(o["entries"])
 	r.Scope, oks[5] = strList(o["scope"])
+	r.ScopeParts, oks[6] = strList(o["scope_parts"])
+	r.ScopeKinds, oks[7] = strList(o["scope_kinds"])
+	r.Exemptions, oks[8] = decodeExemptions(o["exemptions"])
 	for _, ok := range oks {
 		if !ok {
 			return IndexRow{}, false
 		}
 	}
 	return r, true
+}
+
+// encodeExemptions is a rule's exemptions as an array of objects.
+func encodeExemptions(es []IndexExemption) canon.Array {
+	out := canon.Array{}
+	for _, e := range es {
+		out = append(out, canon.Object{"paths": canonStrs(e.Paths), "kinds": canonStrs(e.Kinds)})
+	}
+	return out
+}
+
+// decodeExemptions is the exemptions v holds, and whether it is a whole list.
+func decodeExemptions(v canon.Value) ([]IndexExemption, bool) {
+	a, ok := v.(canon.Array)
+	if !ok {
+		return nil, false
+	}
+	out := []IndexExemption{}
+	for _, x := range a {
+		o, ok := x.(canon.Object)
+		if !ok {
+			return nil, false
+		}
+		var e IndexExemption
+		var ok1, ok2 bool
+		e.Paths, ok1 = strList(o["paths"])
+		e.Kinds, ok2 = strList(o["kinds"])
+		if !ok1 || !ok2 {
+			return nil, false
+		}
+		out = append(out, e)
+	}
+	return out, true
 }
 
 // encodeSets is the config file's body: each config set's digest and its

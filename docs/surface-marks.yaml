@@ -471,3 +471,5 @@ changes:
     reason: "the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental"
   - step: "c24b4e0a8b0b245da0319b03ace03d6a1d3497a26ccc580107783884465b2771"
     reason: "the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental"
+  - step: "ea7390572389ce09c639ef615d0b9eb2a2bce7fa1977c8208dc54d03f6bfef21"
+    reason: "explain <path> answers with every rule that applies to the file: model gains PathRule, a rule with its statement, status and the tools that hold it, and HeldBy, a tool with the entry keys that hold the rule; ProjectExplained gains Rules (json rules). Experimental."

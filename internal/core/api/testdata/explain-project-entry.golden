@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "contract": "1.5",
   "command": "explain",
   "word": "done",
@@ -96,5 +96,6 @@
       "page": "https://docs.example/rules/go.errors.1",
       "explorer": "https://explore.example/go.errors.1"
     }
-  ]
+  ],
+  "rules": []
 }

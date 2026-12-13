@@ -48,8 +48,11 @@ reads and changes nothing.
 In a project, where a pin and no rulebook is, it says how the project's
 effective config stands against the release the lock names: a tool
 and its entry key (a config line is named by its key), a rule by id
-or alias, or a path, which names the rules scoped to it. Each entry
-is as-set, tighter, weaker, absent, unmapped or excluded, with the
+or alias, or a path. A path names every rule that applies to the file by
+the pin's parts and kinds, enforced or not, and says for each which tool
+holds it by which keys, or that no tool does; the file need not exist yet,
+so a file can be asked about before it is written. A path no part covers
+answers with no rules. Each entry is as-set, tighter, weaker, absent, unmapped or excluded, with the
 layer, the decision and the switch behind it. An entry no rule
 explains is unmapped and names its tool; an excluded rule's overlay
 and decision are named. A newer pin changes nothing it says until
@@ -63,7 +66,7 @@ cache, which are no record, and nothing else.
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	return &cobra.Command{
-		Use: "explain <id> | <tool> <key>", Short: Row().Summary, Long: long, Args: cobra.RangeArgs(1, 2),
+		Use: "explain <id> | <tool> <key> | <path>", Short: Row().Summary, Long: long, Args: cobra.RangeArgs(1, 2),
 		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args)) },
 	}
 }
