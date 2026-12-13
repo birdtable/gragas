@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/birdtable/go-files/write"
 )
 
 // The vocabulary and scoping tables are the truth in files (D16, D25), one
@@ -48,6 +50,9 @@ type tagMatcherRow struct {
 	Name        string `json:"name,omitempty"`
 }
 
+// savedQueryRow is a query a rulebook names. No code runs a saved query yet; the
+// first code that does needs a read-only connection and a gate read, since the
+// text is SQL from data.
 type savedQueryRow struct {
 	SavedQueryID string `json:"saved_query_id"`
 	Description  string `json:"description"`
@@ -112,9 +117,19 @@ func readTable[T any](dir, name string) (rows []T, err error) {
 }
 
 // writeTable writes rows as <dir>/<name>.jsonl, a compact line each and no
-// HTML escaping; no rows is no file.
+// HTML escaping, replaced whole through go-files (a reader sees the old file or
+// the new one, never half). A table with no rows has no file, so an old one is
+// removed: left, its rows would come back at load.
 func writeTable[T any](dir, name string, rows []T) (err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
 	if len(rows) == 0 {
+		if err := root.Remove(name + ".jsonl"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("store: %w", err)
+		}
 		return nil
 	}
 	var buf bytes.Buffer
@@ -125,17 +140,7 @@ func writeTable[T any](dir, name string, rows []T) (err error) {
 			return fmt.Errorf("store: %s: %w", name, err)
 		}
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return fmt.Errorf("store: %w", err)
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	f, err := root.OpenFile(name+".jsonl", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return fmt.Errorf("store: %w", err)
-	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	if _, err := f.Write(buf.Bytes()); err != nil {
+	if err := write.FileIn(root, name+".jsonl", buf.Bytes()); err != nil {
 		return fmt.Errorf("store: %s: %w", name, err)
 	}
 	return nil
