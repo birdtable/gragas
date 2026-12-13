@@ -14,7 +14,14 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-const releaseWorkflowFile = ".github/workflows/release.yml"
+const (
+	releaseWorkflowFile = ".github/workflows/release.yml"
+	releaseBuildScript  = ".github/scripts/release-build.sh"
+	installLegScript    = ".github/scripts/install-leg.sh"
+	installRunFile      = ".github/workflows/install-run.yml"
+	// goRelease is birdtable/ci's release workflow at the commit release.yml pins.
+	goRelease = "birdtable/ci/.github/workflows/go-release.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f"
+)
 
 // releaseWorkflow is the parts of .github/workflows/release.yml the test reads.
 type releaseWorkflow struct {
@@ -27,12 +34,7 @@ type releaseWorkflow struct {
 		If          string            `json:"if"`
 		Uses        string            `json:"uses"`
 		With        ciTexts           `json:"with"`
-		Strategy    struct {
-			Matrix struct {
-				Build []string `json:"build"`
-			} `json:"matrix"`
-		} `json:"strategy"`
-		Steps []ciStep `json:"steps"`
+		Steps       []ciStep          `json:"steps"`
 	} `json:"jobs"`
 }
 
@@ -51,9 +53,8 @@ func decodeWorkflow(text string, v any) error {
 	return json.Unmarshal([]byte(ordered.JSON(doc, 0)), v)
 }
 
-// releaseWorkflowProblems is what is wrong with release.yml's text, for the systems of the
-// Taskfile's CROSS.
-func releaseWorkflowProblems(release string, cross []string) []string {
+// releaseWorkflowProblems is what is wrong with release.yml's text.
+func releaseWorkflowProblems(release string) []string {
 	var out []string
 	var w releaseWorkflow
 	if err := decodeWorkflow(release, &w); err != nil {
@@ -66,37 +67,136 @@ func releaseWorkflowProblems(release string, cross []string) []string {
 	if strings.Contains(release, "secrets.") {
 		out = append(out, "release.yml reads a secret: it publishes with GITHUB_TOKEN alone")
 	}
+	if got := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(got, []string{"record", "release"}) {
+		out = append(out, "release.yml's jobs are "+strings.Join(got, ", ")+", not record and release: every other job is go-release's")
+	}
 	out = append(out, releaseTokenProblems(w)...)
-	out = append(out, releasePublishProblems(w)...)
-	out = append(out, releaseBuildProblems(w, cross)...)
+	out = append(out, releaseCallProblems(w)...)
 	out = append(out, releaseReadProblems(w)...)
-	out = append(out, releaseInstallProblems(w)...)
 	slices.Sort(out)
 	return out
 }
 
-const installRunFile = ".github/workflows/install-run.yml"
+// releaseTokenProblems: the workflow's token reads contents alone; the record job's reads the Actions
+// runs too, and the release job's, which go-release's jobs take no more than, writes contents and
+// reads the Actions runs.
+func releaseTokenProblems(w releaseWorkflow) []string {
+	var out []string
+	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
+		out = append(out, "release.yml's token is not contents: read alone")
+	}
+	for name, j := range w.Jobs {
+		want := map[string]string(nil)
+		switch name {
+		case "record":
+			want = map[string]string{"contents": "read", "actions": "read"}
+		case "release":
+			want = map[string]string{"contents": "write", "actions": "read"}
+		}
+		if (j.Permissions != nil || want != nil) && !maps.Equal(j.Permissions, want) {
+			out = append(out, "release.yml's "+name+" job is given a token other than its own: only record and release read the Actions runs, and only release writes contents")
+		}
+	}
+	return out
+}
 
-// releaseInstallProblems: the install job calls install-run.yml once compare has held a's archives,
-// over those archives at the tagged commit, never a build of its own.
-func releaseInstallProblems(w releaseWorkflow) []string {
-	j, ok := w.Jobs["install"]
-	if !ok || j.Uses != "./"+installRunFile {
-		return []string{"release.yml's install job does not call install-run.yml"}
+// releaseCallProblems: the release job calls go-release at the pinned commit once record is green,
+// with the tag, the tree proof of test.yml's runs and the drains', the build of release-build.sh in
+// its three parts, the archives alone as assets, and install-leg.sh run on Linux and macOS over the
+// tag's own archives.
+func releaseCallProblems(w releaseWorkflow) []string {
+	j, ok := w.Jobs["release"]
+	if !ok || j.Uses != goRelease {
+		return []string{"release.yml's release job does not call " + goRelease}
 	}
 	var out []string
-	if !slices.Equal(j.Needs, []string{"compare"}) {
-		out = append(out, "release.yml's install job does not wait for compare alone")
+	if !slices.Equal(j.Needs, []string{"record"}) || j.If != "" {
+		out = append(out, "release.yml's release job does not wait for record alone, with no if of its own")
 	}
-	if !maps.Equal(j.With, map[string]string{"sha": "${{ github.sha }}", "tag": "${{ github.ref_name }}", "archives": "dist-a"}) {
-		out = append(out, "release.yml's install job does not install the tag's own archives, dist-a, at its commit")
+	install := `[{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"}, {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]`
+	want := ciTexts{
+		"tag":              "${{ github.ref_name }}",
+		"workflow-paths":   `[".github/workflows/test.yml"]`,
+		"batch-branch":     "drain-*",
+		"prebuild-command": "bash " + releaseBuildScript + " prebuild",
+		"build-command":    "bash " + releaseBuildScript + " build",
+		"check-command":    "bash " + releaseBuildScript + " check",
+		"assets":           "*.tar.gz",
+		"install":          install,
+		"install-command":  `DIR="$PWD/$DIST" bash ` + installLegScript,
+	}
+	for _, k := range slices.Sorted(maps.Keys(want)) {
+		if j.With[k] != want[k] {
+			out = append(out, "release.yml's release job gives go-release "+k+" '"+j.With[k]+"', not '"+want[k]+"'")
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(j.With)) {
+		if _, ok := want[k]; !ok {
+			out = append(out, "release.yml's release job gives go-release "+k+", which it does not take from this file")
+		}
+	}
+	return out
+}
+
+// releaseReadProblems: the record job waits for nothing, reads the nightly's vuln job at the tag's
+// module graph in one step, failing closed, checks out the tree without keeping its credentials, and
+// builds nothing and reads no run of the tests: the proof is go-release's verdict alone.
+func releaseReadProblems(w releaseWorkflow) []string {
+	var out []string
+	j := w.Jobs["record"]
+	if len(j.Needs) > 0 || j.If != "" {
+		out = append(out, "release.yml's record job waits for a job or has an if: it is the first")
+	}
+	record := runsOf(w, "record")
+	if !strings.Contains(record, "bash .github/scripts/nightly-vuln.sh") {
+		out = append(out, "release.yml's record job does not read bash .github/scripts/nightly-vuln.sh")
+	}
+	for _, bad := range []string{"drain-", "gragas-dev", "go build", "goreleaser", `select(.name == "test"`, `startswith("test (")`} {
+		if strings.Contains(record, bad) {
+			out = append(out, "release.yml's record job reads or runs "+bad+": the proof is go-release's verdict")
+		}
+	}
+	for _, st := range j.Steps {
+		if strings.HasPrefix(st.Uses, "actions/checkout@") && st.With["persist-credentials"] != "false" {
+			out = append(out, "release.yml's record job checks out the tree and keeps its credentials")
+		}
+	}
+	return out
+}
+
+// releaseBuildProblems: release-build.sh's systems are the Taskfile's CROSS; its build is the tag's,
+// with publishing skipped and the module proxy off, the rebuild's with a cold cache; and its check
+// runs hatch release check, then gragas-release verify.
+func releaseBuildProblems(script string, cross []string) []string {
+	var out []string
+	if !strings.Contains(script, "\nSYSTEMS="+strings.Join(cross, ",")+"\n") {
+		out = append(out, "release-build.sh's SYSTEMS is not the Taskfile's CROSS, "+strings.Join(cross, ","))
+	}
+	_, build, _ := strings.Cut(script, "\n  build)\n")
+	build, _, _ = strings.Cut(build, "\n    ;;\n")
+	build += "\n" // the cut takes the newline that ends the case's last line
+	if !strings.Contains(build, "GOPROXY=off GORELEASER_CURRENT_TAG=\"$TAG\" ./.tools/bin/goreleaser release --clean --skip=publish\n") || strings.Contains(build, "--snapshot") {
+		out = append(out, "release-build.sh's goreleaser is not the tag's build with publishing skipped and the module proxy off")
+	}
+	if !strings.Contains(build, `if [ "${GITHUB_JOB:-}" = rebuild ]; then`+"\n      GOCACHE=\"$RUNNER_TEMP/cache-rebuild\"\n") {
+		out = append(out, "release-build.sh's rebuild does not build with a cache of its own")
+	}
+	_, check, _ := strings.Cut(script, "\n  check)\n")
+	check, _, _ = strings.Cut(check, "\n    ;;\n")
+	last := -1
+	for _, want := range []string{"hatch release check --dist dist --wrapped", "gragas-release verify -C . -dist dist -tag"} {
+		i := strings.Index(check, want)
+		if i < 0 || i < last {
+			out = append(out, "release-build.sh's check lacks "+want+", or runs it before the step ahead of it")
+		}
+		last = max(last, i)
 	}
 	return out
 }
 
 // installCallProblems: install-run.yml is callable with a sha, a tag and the caller's archives; given
-// archives it builds nothing and installs them, the tag's archive by the tag's version; and a tag's
-// call is a concurrency group of its own that never cancels.
+// archives it builds nothing and installs them; each leg is install-leg.sh; and a tag's call is a
+// concurrency group of its own that never cancels.
 func installCallProblems(text string) []string {
 	var w struct {
 		On struct {
@@ -124,8 +224,8 @@ func installCallProblems(text string) []string {
 		out = append(out, "install-run.yml builds even when the caller hands its archives")
 	}
 	for _, want := range []string{
-		"name: ${{ inputs.archives || 'release' }}\n", "            version=${TAG#v}\n",
-		`archive="gragas_${version}_${os}_${arch}.tar.gz"`, "  cancel-in-progress: ${{ !inputs.tag }}\n",
+		"name: ${{ inputs.archives || 'release' }}\n", "        run: bash " + installLegScript + "\n",
+		"  cancel-in-progress: ${{ !inputs.tag }}\n",
 		"group: install-run-${{ inputs.tag && format('tag-{0}', inputs.tag) || inputs.sha || github.ref }}\n",
 	} {
 		if !strings.Contains(text, want) {
@@ -135,160 +235,25 @@ func installCallProblems(text string) []string {
 	return out
 }
 
-// releaseTokenProblems: the workflow's token reads contents alone, the record job's and the proof job's
-// the Actions runs too (a called workflow gets no more than the job that calls it holds), and the publish job's writes contents; no other job is given one of its own.
-func releaseTokenProblems(w releaseWorkflow) []string {
+// installLegProblems: install-leg.sh installs the tag's archive by the tag's version, and the
+// snapshot's when no tag is given, held to its line of the checksum file, and refuses a runner of
+// another system than the caller named.
+func installLegProblems(leg string) []string {
 	var out []string
-	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
-		out = append(out, "release.yml's token is not contents: read alone")
-	}
-	for name, j := range w.Jobs {
-		want := map[string]string(nil)
-		switch name {
-		case "record", "proof":
-			want = map[string]string{"contents": "read", "actions": "read"}
-		case "publish":
-			want = map[string]string{"contents": "write"}
-		}
-		if (j.Permissions != nil || want != nil) && !maps.Equal(j.Permissions, want) {
-			out = append(out, "release.yml's "+name+" job is given a token other than its own: only record and proof read the Actions runs, and only publish writes contents")
-		}
-	}
-	return out
-}
-
-// releasePublishProblems: the publish job waits for every proving job and runs only when each ended
-// success, by its own check of each result; it builds nothing, so it runs no build tool and sets up no
-// toolchain; it takes the release artifact compare uploaded; it creates the release a draft, checks
-// the draft's assets, and undrafts it after that check and once.
-func releasePublishProblems(w releaseWorkflow) []string {
-	j, ok := w.Jobs["publish"]
-	if !ok {
-		return []string{"release.yml has no publish job"}
-	}
-	var out []string
-	proving := []string{"record", "build", "compare", "install"}
-	got := slices.Sorted(slices.Values(j.Needs))
-	if !slices.Equal(got, slices.Sorted(slices.Values(proving))) {
-		out = append(out, "release.yml's publish job does not wait for record, build, compare and install")
-	}
-	if !strings.Contains(j.If, "success()") {
-		out = append(out, "release.yml's publish job does not run on success() alone")
-	}
-	for _, p := range proving {
-		if !strings.Contains(j.If, "needs."+p+".result == 'success'") {
-			out = append(out, "release.yml's publish job does not check that "+p+" ended success")
-		}
-	}
-	run := runsOf(w, "publish")
-	for _, s := range j.Steps {
-		if strings.HasPrefix(s.Uses, "actions/setup-") || strings.HasPrefix(s.Uses, "actions/checkout@") {
-			out = append(out, "release.yml's publish job sets up or checks out something: it builds nothing")
-		}
-	}
-	for _, b := range []string{"go build", "go run", "go tool", "goreleaser", "task "} {
-		if strings.Contains(run, b) {
-			out = append(out, "release.yml's publish job runs "+b+": it builds nothing")
-		}
-	}
-	if !slices.ContainsFunc(j.Steps, func(s ciStep) bool {
-		return s.Uses == "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333" && s.With["name"] == "release"
-	}) {
-		out = append(out, "release.yml's publish job does not take the release artifact compare uploaded")
-	}
-	create, check, undraft := strings.Index(run, "gh release create"), strings.Index(run, "isDraft"), strings.Index(run, "--draft=false")
-	createLine := ""
-	if create >= 0 {
-		createLine, _, _ = strings.Cut(run[create:], "\n")
-	}
-	switch {
-	case create < 0 || !strings.Contains(createLine, " --draft "):
-		out = append(out, "release.yml's publish job does not create the release a draft")
-	case check < create:
-		out = append(out, "release.yml's publish job does not check the draft's assets after it creates it")
-	case undraft < check:
-		out = append(out, "release.yml's publish job undrafts the release before it checks its assets, or never")
-	case strings.Count(run, "--draft=false") != 1:
-		out = append(out, "release.yml's publish job undrafts the release more than once")
-	}
-	return out
-}
-
-// releaseBuildProblems: two builds, a and b, of the tag for the Taskfile's systems, each with
-// publishing skipped and the module proxy off.
-func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
-	var out []string
-	if w.Env["SYSTEMS"] != strings.Join(cross, ",") {
-		out = append(out, "release.yml's SYSTEMS is "+w.Env["SYSTEMS"]+", not the Taskfile's CROSS")
-	}
-	if !slices.Equal(w.Jobs["build"].Strategy.Matrix.Build, []string{"a", "b"}) {
-		out = append(out, "release.yml does not build twice, a and b")
-	}
-	built := false
-	for _, s := range w.Jobs["build"].Steps {
-		if strings.Contains(s.Run, "goreleaser release") {
-			built = strings.Contains(s.Run, "goreleaser release --clean --skip=publish") && !strings.Contains(s.Run, "--snapshot") && s.Env["GOPROXY"] == "off"
-		}
-	}
-	if !built {
-		out = append(out, "release.yml's goreleaser is not the tag's build with publishing skipped and the module proxy off")
-	}
-	return out
-}
-
-// releaseReadProblems: the record job waits for the proof job, which calls go-release-proof.yml, and
-// reads its outputs (proved, proved-tree, proof-run, proof-source, proof-jobs, os-proof), never a job
-// name and never gragas-dev; Windows and macOS are named for information alone; it reads the nightly's
-// vuln job at the tag's module graph in one step, failing closed; and the compare job waits for it and
-// both builds, then compares, checks and verifies.
-func releaseReadProblems(w releaseWorkflow) []string {
-	var out []string
-	needs := w.Jobs["compare"].Needs
-	if !slices.Contains(needs, "record") || !slices.Contains(needs, "build") {
-		out = append(out, "release.yml's compare job does not wait for record and both builds")
-	}
-	if !slices.Equal(w.Jobs["record"].Needs, []string{"proof"}) {
-		out = append(out, "release.yml's record job does not wait for the proof job alone")
-	}
-	record := runsOf(w, "record")
 	for _, want := range []string{
-		`[ "$PROVED" = true ] || fail`, "case \"$PROOF_SOURCE\" in", "for information alone and no condition of this tag",
-		"bash .github/scripts/nightly-vuln.sh",
+		"  version=${TAG#v}\n", `archive="gragas_${version}_${os}_${arch}.tar.gz"`, "version=0.0.0-snapshot\n",
+		`if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`,
+		`if [ "$got" != "$want" ]; then`,
 	} {
-		if !strings.Contains(record, want) {
-			out = append(out, "release.yml's record job does not read "+want)
-		}
-	}
-	out = append(out, releaseProofProblems(w, record)...)
-	compare, last := runsOf(w, "compare"), -1
-	for _, want := range []string{"gragas-release compare ", "hatch release check --dist dist --wrapped", "gragas-release verify -C . -dist dist -tag"} {
-		i := strings.Index(compare, want)
-		if i < 0 || i < last {
-			out = append(out, "release.yml's compare job lacks "+want+", or runs it before the step ahead of it")
-		}
-		last = max(last, i)
-	}
-	return out
-}
-
-// releaseProofProblems: the record job reads the call's outputs and no job name, builds nothing, and
-// reads no run of the tests itself: the proof is go-release-proof's alone.
-func releaseProofProblems(w releaseWorkflow, record string) []string {
-	var out []string
-	for _, bad := range []string{"drain-", "gragas-dev", "go build", `select(.name == "test"`, `startswith("test (")`, `startswith("os (")`} {
-		if strings.Contains(record, bad) {
-			out = append(out, "release.yml's record job reads or runs "+bad+": the proof is the proof job's outputs alone")
-		}
-	}
-	for _, st := range w.Jobs["record"].Steps {
-		if strings.HasPrefix(st.Uses, "actions/checkout@") && st.With["persist-credentials"] != "false" {
-			out = append(out, "release.yml's record job checks out the tree and keeps its credentials")
+		if !strings.Contains(leg, want) {
+			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
 		}
 	}
 	return out
 }
 
-// testTagProblems: test.yml runs on no tag, so release.yml's record job is the one verdict on a tag.
+// testTagProblems: test.yml runs on no tag, so go-release's verdict on test.yml's runs is the one
+// verdict on a tag.
 func testTagProblems(test string) []string {
 	var w releaseWorkflow
 	if err := decodeWorkflow(test, &w); err != nil {
@@ -296,7 +261,7 @@ func testTagProblems(test string) []string {
 	}
 	var tp pushOn
 	if err := json.Unmarshal(w.On["push"], &tp); err != nil || len(tp.Tags) > 0 || w.On["release"] != nil || w.On["create"] != nil {
-		return []string{"test.yml runs on a tag: release.yml's record job alone judges a tag"}
+		return []string{"test.yml runs on a tag: release.yml's go-release alone judges a tag"}
 	}
 	return nil
 }
@@ -311,31 +276,32 @@ func runsOf(w releaseWorkflow, job string) string {
 }
 
 // TestTheReleaseWorkflowProvesATagAndPublishesItLast: release.yml runs on a v* tag's push alone and
-// runs no test, and test.yml runs on no tag, so the record job is the one verdict on a tag; its
-// token reads contents, the record job's the Actions runs too and the publish job's writes contents;
-// it reads no secret; it builds twice with goreleaser for the Taskfile's systems, publishing
-// nothing; the publish job waits for record, build, compare and install, checks each result,
-// builds nothing and undrafts its release only after the draft's assets are checked; and compare waits for the
-// record and both builds, then compares, checks and verifies in that order. The record job waits for the
-// proof job, whose call of go-release-proof.yml is the caller's, and reads its outputs, and holds the
-// nightly's module graph to the tag's. Last, the install job calls install-run.yml over a's archives
-// once compare has held them, and install-run.yml, so called, builds nothing and installs the tag's
-// own archive in a concurrency group that never cancels. Planted failures, each named: a token that
-// writes, a snapshot build, a system dropped, compare made to skip the record, the record made to skip
-// the proof, the vuln read taken out, gragas-dev run in place of the outputs, a red proof let pass, a
-// test job read by name, the nightly's graph held by go.mod alone, test.yml run on a tag
-// again, no install, an install ahead of compare or of a second build, and install-run.yml not
-// callable, building beside the caller's archives, naming the snapshot's archive, cancelling a tag's
-// run or reading its own artifact in place of the caller's.
+// runs no test, and test.yml runs on no tag, so go-release's verdict is the one verdict on a tag. It
+// has two jobs: record, which reads the nightly's module graph against the tag's, and release, which
+// calls go-release at the pinned commit once record is green, with release-build.sh's build and
+// install-leg.sh on Linux and macOS. Its token reads contents, record's the Actions runs too, and
+// release's writes contents; it reads no secret. release-build.sh builds for the Taskfile's systems,
+// publishing nothing, with a cold cache in the rebuild, and checks then verifies. install-run.yml,
+// called with archives, builds nothing, runs install-leg.sh, and holds a tag's run in a concurrency
+// group that never cancels; install-leg.sh installs the tag's own archive. Planted failures, each
+// named: a token that writes, a job of steps beside the call, go-release unpinned, the release ahead
+// of the record, a build-command of its own, no install on macOS, a snapshot build, a system dropped,
+// a warm rebuild, verify ahead of the check, the vuln read taken out, gragas-dev run in the record,
+// the record's checkout keeping its credentials, test.yml run on a tag again, install-run.yml not
+// callable, building beside the caller's archives, its leg not install-leg.sh, cancelling a tag's
+// run or reading its own artifact, and install-leg.sh naming the snapshot's archive on a tag.
 func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	t.Parallel()
-	release, test := read(t, releaseWorkflowFile), read(t, testWorkflowFile)
+	release, script, test := read(t, releaseWorkflowFile), read(t, releaseBuildScript), read(t, testWorkflowFile)
 	cross, err := systems()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := releaseWorkflowProblems(release, cross); len(p) > 0 {
+	if p := releaseWorkflowProblems(release); len(p) > 0 {
 		t.Errorf("release.yml:\n%s", strings.Join(p, "\n"))
+	}
+	if p := releaseBuildProblems(script, cross); len(p) > 0 {
+		t.Errorf("release-build.sh:\n%s", strings.Join(p, "\n"))
 	}
 	if p := testTagProblems(test); len(p) > 0 {
 		t.Errorf("test.yml:\n%s", strings.Join(p, "\n"))
@@ -354,47 +320,58 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		}
 		return strings.Replace(text, from, to, 1)
 	}
+	const stepsJob = "\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go build ./...\n"
 	for claim, c := range map[string]struct {
 		release, says string
 	}{
-		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\nenv:", "permissions:\n  contents: write\n\nenv:"), "token is not contents: read alone"},
-		"a snapshot build":               {plant(release, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
-		"a system dropped":               {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
-		"compare skips record":           {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
-		"a drain stands in":              {plant(release, `[ "$PROVED" = true ] || fail`, `[ "$PROVED" = true ] || gragas-dev proved --tree x || fail`), "reads or runs gragas-dev"},
-		"a red proof passes":             {plant(release, `[ "$PROVED" = true ] || fail`, `[ -n "$PROVED" ] || fail`), `does not read [ "$PROVED" = true ] || fail`},
-		"test jobs read by name":         {plant(release, "          set -euo pipefail\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [[", "          set -euo pipefail\n          gh api x --jq 'select(.name | startswith(\"test (\"))'\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [["), "reads or runs"},
-		"proof drops actions":            {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      contents: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
-		"proof drops contents":           {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      actions: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
-		"record skips the proof":         {plant(release, "  record:\n    needs: [proof]\n", "  record:\n    needs: [build]\n"), "does not wait for the proof job alone"},
+		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\ndefaults:", "permissions:\n  contents: write\n\ndefaults:"), "token is not contents: read alone"},
+		"a job of steps beside the call": {release + stepsJob, "not record and release"},
+		"go-release unpinned":            {plant(release, "go-release.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f", "go-release.yml@main"), "does not call birdtable/ci"},
+		"release ahead of the record":    {plant(release, "    needs: [record]\n", ""), "does not wait for record alone"},
+		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
+		"no install on macOS":            {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
+		"an input of its own":            {plant(release, "      assets: '*.tar.gz'\n", "      assets: '*.tar.gz'\n      os: '[\"windows-latest\"]'\n"), "gives go-release os, which"},
+		"the release reads no actions":   {plant(release, "      contents: write\n      actions: read\n", "      contents: write\n"), "release job is given a token other than its own"},
+		"the record writes":              {plant(release, "      contents: read\n      actions: read\n    steps:", "      contents: write\n      actions: read\n    steps:"), "record job is given a token other than its own"},
 		"the read dropped":               {plant(release, "run: bash .github/scripts/nightly-vuln.sh", "run: echo read"), "does not read bash .github/scripts/nightly-vuln.sh"},
-		"the checkout keeps credentials": {plant(release, "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - name: the nightly found", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - name: the nightly found"), "keeps its credentials"},
-		"no install":                     {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},
-		"install before compare":         {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
-		"a second build installed":       {plant(release, "      archives: dist-a\n", "      archives: ''\n"), "does not install the tag's own archives"},
-		"publish skips install":          {plant(release, "    needs: [record, build, compare, install]\n", "    needs: [record, build, compare]\n"), "publish job does not wait for record, build, compare and install"},
-		"publish skips a result":         {plant(release, " && needs.compare.result == 'success'", ""), "does not check that compare ended success"},
-		"another job writes":             {plant(release, "    timeout-minutes: 15\n    steps:\n", "    timeout-minutes: 15\n    permissions:\n      contents: write\n    steps:\n"), "compare job is given a token other than its own"},
-		"publish reads a secret":         {plant(release, "GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR", "GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR"), "reads a secret"},
-		"publish builds":                 {plant(release, "          v=${TAG#v}\n          want=(checksums.txt)\n", "          go build ./...\n          v=${TAG#v}\n          want=(checksums.txt)\n"), "publish job runs go build"},
-		"undraft before the check":       {plant(release, "          gh release create ", "          gh release edit \"$TAG\" --repo \"$REPO\" --draft=false\n          gh release create "), "undrafts the release before it checks"},
-		"not created a draft":            {plant(release, "--repo \"$REPO\" --draft --verify-tag", "--repo \"$REPO\" --verify-tag"), "does not create the release a draft"},
+		"a drain stands in":              {plant(release, "run: bash .github/scripts/nightly-vuln.sh", "run: bash .github/scripts/nightly-vuln.sh && gragas-dev proved"), "reads or runs gragas-dev"},
+		"the record waits":               {plant(release, "  record:\n    runs-on:", "  record:\n    needs: [release]\n    runs-on:"), "record job waits for a job"},
+		"the checkout keeps credentials": {plant(release, "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"), "keeps its credentials"},
+		"a secret read":                  {plant(release, "GH_TOKEN: ${{ github.token }}", "GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}"), "reads a secret"},
 	} {
-		got := strings.Join(releaseWorkflowProblems(c.release, cross), "\n")
+		got := strings.Join(releaseWorkflowProblems(c.release), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}
 	}
-	install := read(t, installRunFile)
+	for claim, c := range map[string]struct {
+		script, says string
+	}{
+		"a snapshot build":      {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
+		"the proxy on":          {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
+		"a system dropped":      {plant(script, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
+		"a warm rebuild":        {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
+		"verify ahead of check": {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
+		"no verify":             {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
+	} {
+		got := strings.Join(releaseBuildProblems(c.script, cross), "\n")
+		if !strings.Contains(got, c.says) {
+			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
+	}
+	install, leg := read(t, installRunFile), read(t, installLegScript)
 	if p := installCallProblems(install); len(p) > 0 {
 		t.Errorf("install-run.yml:\n%s", strings.Join(p, "\n"))
+	}
+	if p := installLegProblems(leg); len(p) > 0 {
+		t.Errorf("install-leg.sh:\n%s", strings.Join(p, "\n"))
 	}
 	for claim, c := range map[string]struct {
 		install, says string
 	}{
 		"not callable":                 {plant(install, "  workflow_call:\n", "  workflow_run:\n"), "is not callable"},
 		"a build beside archives":      {plant(install, "    if: ${{ !inputs.archives }}\n", ""), "builds even when the caller hands its archives"},
-		"the snapshot on a tag":        {plant(install, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
+		"a leg of its own":             {plant(install, "        run: bash "+installLegScript+"\n", "        run: gragas check\n"), "lacks run: bash .github/scripts/install-leg.sh"},
 		"a tag's install cancels":      {plant(install, "  cancel-in-progress: ${{ !inputs.tag }}\n", "  cancel-in-progress: true\n"), "lacks cancel-in-progress"},
 		"the caller's archives unread": {plant(install, "name: ${{ inputs.archives || 'release' }}\n", "name: release\n"), "lacks name: ${{ inputs.archives"},
 	} {
@@ -403,37 +380,18 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}
 	}
-}
-
-// recordProofStep is the record job's first step, the read of the proof job's outputs.
-func recordProofStep(t *testing.T, release string) string {
-	t.Helper()
-	var w releaseWorkflow
-	if err := decodeWorkflow(release, &w); err != nil {
-		t.Fatal(err)
+	for claim, c := range map[string]struct {
+		leg, says string
+	}{
+		"the snapshot on a tag": {plant(leg, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
+		"any runner taken":      {plant(leg, `if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`, `if false; then`), "lacks if [ -n \"$ARCHIVE\" ]"},
+		"the sum unchecked":     {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
+	} {
+		got := strings.Join(installLegProblems(c.leg), "\n")
+		if !strings.Contains(got, c.says) {
+			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
 	}
-	steps := w.Jobs["record"].Steps
-	if len(steps) == 0 || !strings.Contains(steps[0].Run, `"$PROVED"`) {
-		t.Fatalf("the record job's first step does not read the proof job's outputs: %+v", steps)
-	}
-	return steps[0].Run
-}
-
-// recordProofRun runs the proof step as written, with the proof job's outputs planted in its
-// environment, and returns whether it ended green and the summary and output it wrote.
-func recordProofRun(t *testing.T, step string, env ...string) (bool, string) {
-	t.Helper()
-	summary := filepath.Join(t.TempDir(), "summary")
-	// The script reaches bash on its stdin: the command line is constant.
-	cmd := exec.CommandContext(t.Context(), "bash", "-s")
-	cmd.Stdin = strings.NewReader(step)
-	cmd.Env = append(configtest.Inherited(), append(env, "GITHUB_STEP_SUMMARY="+summary)...)
-	out, err := cmd.CombinedOutput()
-	b, rerr := os.ReadFile(summary)
-	if rerr != nil && !os.IsNotExist(rerr) {
-		t.Fatal(rerr)
-	}
-	return err == nil, string(b) + string(out)
 }
 
 // recordLegJQ is "" when bash runs a script that calls jq, or why not.
@@ -449,83 +407,6 @@ func recordLegJQ(t *testing.T) string {
 		return "bash found no jq to run"
 	}
 	return ""
-}
-
-// TestTheRecordJobReadsTheProofJobsOutputs: the record job's first step, run as it is written, with
-// the proof job's outputs planted. A tree proved by a batch, a push, a nightly or a merge queue is
-// green, and its summary names the proving run and the nightly's Windows and macOS as they ended. A
-// proved of anything but true, a tree or run missing or malformed, a source the tag does not take,
-// no job listed, and a tag that is no version are each red. Windows and macOS red, absent or
-// unanswered never turn it red. Planted: the verdict read as proved or empty, which lets a
-// tree no run proved through; and the system read made a condition, which turns a green tag red.
-func TestTheRecordJobReadsTheProofJobsOutputs(t *testing.T) {
-	t.Parallel()
-	if why := recordLegJQ(t); why != "" {
-		t.Logf("the proof step is not run here: %s; the ubuntu leg runs it", why)
-		return
-	}
-	step := recordProofStep(t, read(t, releaseWorkflowFile))
-	const tree = "0123456789abcdef0123456789abcdef01234567"
-	const run = "https://github.com/owner/name/actions/runs/42"
-	good := map[string]string{
-		"PROVED": "true", "PROVED_TREE": tree, "PROOF_RUN": run, "PROOF_SOURCE": "batch",
-		"PROOF_JOBS": `{"unit":"success"}`, "OS_PROOF": `{"windows-latest":"green","macos-latest":"green"}`, "TAG": "v1.2.3",
-	}
-	with := func(k, v string) []string {
-		var env []string
-		for key, val := range good {
-			if key == k {
-				val = v
-			}
-			env = append(env, key+"="+val)
-		}
-		return env
-	}
-	type proofCase struct {
-		env   []string
-		says  string
-		green bool
-	}
-	cases := map[string]proofCase{
-		"proved by a batch":           {with("TAG", "v1.2.3"), "was proved by the batch run " + run, true},
-		"proved by a push":            {with("PROOF_SOURCE", "push"), "the push run", true},
-		"proved by the nightly":       {with("PROOF_SOURCE", "nightly"), "the nightly run", true},
-		"proved by a merge queue":     {with("PROOF_SOURCE", "merge_group"), "the merge_group run", true},
-		"a prerelease tag":            {with("TAG", "v1.2.3-rc.1"), "was proved", true},
-		"windows red":                 {with("OS_PROOF", `{"windows-latest":"red","macos-latest":"absent"}`), "windows-latest red, macos-latest absent", true},
-		"os-proof answered nothing":   {with("OS_PROOF", ""), "os-proof gave no answer", true},
-		"not proved":                  {with("PROVED", "false"), "proved is 'false'", false},
-		"proved empty":                {with("PROVED", ""), "proved is ''", false},
-		"proved yes":                  {with("PROVED", "yes"), "proved is 'yes'", false},
-		"no tree":                     {with("PROVED_TREE", ""), "named no tree", false},
-		"no proving run":              {with("PROOF_RUN", ""), "named no proving run", false},
-		"a source the tag refuses":    {with("PROOF_SOURCE", "label"), "not one the tag takes", false},
-		"no source":                   {with("PROOF_SOURCE", ""), "not one the tag takes", false},
-		"no job listed":               {with("PROOF_JOBS", "{}"), "listed no job", false},
-		"a branch where a tag stands": {with("TAG", "main"), "is not a release tag", false},
-	}
-	for name, c := range cases {
-		green, said := recordProofRun(t, step, c.env...)
-		if green != c.green || !strings.Contains(said, c.says) {
-			t.Errorf("%s: green %v, want %v, and it should say %q; it said:\n%s", name, green, c.green, c.says, said)
-		}
-	}
-	for plant, p := range map[string]struct {
-		from, to, under string
-	}{
-		"proved or empty lets an unproved tree through": {`[ "$PROVED" = true ] || fail`, `[ "$PROVED" != false ] || fail`, "proved empty"},
-		"a system made a condition":                     {`systems="unknown, os-proof gave no answer"`, `fail "os-proof gave no answer"`, "os-proof answered nothing"},
-	} {
-		planted := strings.Replace(step, p.from, p.to, 1)
-		if planted == step {
-			t.Fatalf("%s: the plant finds no %q", plant, p.from)
-		}
-		c := cases[p.under]
-		green, said := recordProofRun(t, planted, c.env...)
-		if green == c.green && strings.Contains(said, c.says) {
-			t.Errorf("%s: %s still reads as the real step does; the test reads nothing:\n%s", plant, p.under, said)
-		}
-	}
 }
 
 const nightlyScript = ".github/scripts/nightly-vuln.sh"

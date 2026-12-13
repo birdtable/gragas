@@ -1,35 +1,26 @@
-# The release path of a tag: what a pushed v* tag must hold before it is published, and its publishing.
-# Its token reads the repository's contents; in the record job alone it reads the Actions runs, and in
-# the publish job alone it writes contents, with GITHUB_TOKEN and no secret. The publish job
-# is last: it runs only when record, build, compare and install each ended success, builds nothing, and
-# uploads the archives compare held to a draft release, undrafting it only once the draft holds every
-# archive and the checksum file. task release-publish stays as the by-hand fallback (docs/checks.md,
-# Releases). It runs no test again. The tree was proved before it was tagged, so the record job reads
-# that proof instead:
-# - the verdict: the proof job's outputs. The proof job calls go-release-proof.yml, which finds the green
-#   whole-tree run of the tag's tree (a batch's, a push to main's, the nightly's or a merge queue's) and
-#   gives proved, proved-tree, proof-run, proof-source, proof-jobs and os-proof. The record job reads those
-#   outputs, never a job name. A tree no run proved is red for the tag. test.yml runs Linux alone, so the
-#   verdict proves Linux, and the step summary names the nightly's Windows and macOS legs and how they
-#   ended (os-proof), for information alone and never as a condition of the tag.
-# - the known vulnerabilities: the nightly's vuln job, in one step of the record job. It reads the newest
-#   completed run of long-runs.yml on main that a schedule or a dispatch started, which ran in the last two
-#   days. Its head commit's go.mod and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run
-#   with no vuln job, or at a different graph, is red: the tag fails closed.
-# Beside it, goreleaser builds the tag twice, a and b, on two runners at once, each from its own clean
-# checkout with the module proxy off, b with a cold build cache. The compare job then holds the two
-# checksum files to each other (supply.release.11), holds a's folder to its checksum file both ways with
-# the pinned hatch, an archive for each system of the Taskfile's CROSS, and runs gragas-release verify:
-# each archive unpacked, the licence and notices held to the tree's, each binary to the one built, and
-# the host's started behind the network block (supply.release.6). It uploads the archives, the
-# checksum file and what verify found as the run's release artifact. Last, the install job calls
-# install-run.yml over a's archives, the ones compare held: gragas installed from the tag's own
-# archive on Linux, Windows and macOS, each from a new, empty home, the golangci-lint plugin added
-# by path and approved once by digest, and gragas check over a fresh project ending green; its last
-# job holds the Linux and macOS legs to one digest and reports the Windows leg's.
-# The release tier and the full-history secrets scan are the nightly's, not the tag's. hatch and
-# goreleaser are the pinned ones: hatch is run by go tool at the version tools/go.mod pins, as the
-# hooks run it, and it fetches goreleaser held to the sha256 tools.yaml pins. No cache is restored.
+# The release path of a tag: what a pushed v* tag must hold before it is published, and its publishing,
+# by birdtable/ci's go-release, pinned by commit, with GITHUB_TOKEN and no secret. Its token reads the
+# repository's contents; the record job's reads the Actions runs too, and the release job's, which
+# go-release's jobs take no more than, also writes contents, which go-release's publish job alone uses.
+# It runs no test again: the tree was proved before it was tagged. In order:
+# - the record job, the one job of this file with steps of its own, since go-release reads no nightly:
+#   the nightly's vuln job, read by .github/scripts/nightly-vuln.sh. It reads the newest completed run
+#   of long-runs.yml on main that a schedule or a dispatch started, which ran in the last two days. Its
+#   head commit's go.mod and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run
+#   with no vuln job, or at a different graph, is red: the tag fails closed, and nothing is built.
+# - the release job, go-release, once record is green. Its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N,
+#   annotated, on main, the latest) and its notes, .changes/<tag>.md. Its verdict finds the green
+#   whole-tree run of the tag's tree among test.yml's runs (a drain's, a push to main's, the nightly's
+#   or a merge queue's), as go-release-proof did; test.yml runs Linux alone, so the verdict proves
+#   Linux. Its build and rebuild build the tag twice on two runners, each from its own clean checkout
+#   with the module proxy off, by .github/scripts/release-build.sh: goreleaser held to its pin, the
+#   modules of every system, the sources plain files, then goreleaser; build then runs the script's
+#   check (hatch release check, and gragas-release verify, supply.release.6). Its install installs
+#   the tag's own archive on Linux and macOS and runs .github/scripts/install-leg.sh, install-run.yml's
+#   leg, on each. Its check holds the two checksum files to each other (supply.release.11) and stages
+#   the archives and the checksum file; and its publish, the last, uploads them to a draft release
+#   with the notes, and undrafts it only once the draft holds each of them.
+# The release tier and the full-history secrets scan are the nightly's, not the tag's.
 # internal/release_workflow_test.go holds this file.
 name: release
 
@@ -45,83 +36,22 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # The Taskfile's CROSS, the systems an archive is built for; the test holds the two the same.
-  SYSTEMS: linux/amd64,linux/arm64,darwin/arm64,windows/amd64,freebsd/amd64
-  GOFLAGS: -mod=readonly
-  GOWORK: 'off'
-  GOTOOLCHAIN: local
-
 defaults:
   run:
     shell: bash
 
 jobs:
-  # The release proof, birdtable/ci's, pinned by commit: it refuses a tag not on main and finds the green
-  # whole-tree run of the tag's tree among test.yml's runs, a drain's (batch-branch). It runs no test.
-  # os-proof is off: it reads jobs named as the shared nightly's, which long-runs.yml's are not. api and
-  # build-targets are off: the release builds every system itself, twice.
-  proof:
-    uses: birdtable/ci/.github/workflows/go-release-proof.yml@263a346b2a84742756b03e2d749325d4c9e834b2 # main
-    permissions:
-      contents: read
-      actions: read
-    with:
-      workflow-paths: '[".github/workflows/test.yml"]'
-      batch-branch: drain-*
-      os-proof: 'off'
-      api: 'false'
-      build-targets: '[]'
-
-  # The tag's proof is the call's, read here as outputs and never as job names: the proof job (go-release-proof.yml,
-  # called by the caller this file holds) found the green whole-tree run of the tag's tree, and gave proved,
-  # proved-tree, proof-run, proof-source and proof-jobs, and os-proof. This job holds those, and reads the nightly's
-  # vulnerability scan. It builds nothing and checks nothing out.
+  # The nightly's vulnerability scan, read by .github/scripts/nightly-vuln.sh at the tag's own tree:
+  # go-nightly gives vuln and vuln-sha as outputs of its own run, and a job's output is not readable
+  # from another run, so the script reads what a run keeps. go-release has no step that could: its
+  # guard-command is given no token. internal/release_workflow_test.go runs it against fixtures.
   record:
-    needs: [proof]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
     steps:
-      - name: the tag's tree is proved
-        env:
-          PROVED: ${{ needs.proof.outputs.proved }}
-          PROVED_TREE: ${{ needs.proof.outputs.proved-tree }}
-          PROOF_RUN: ${{ needs.proof.outputs.proof-run }}
-          PROOF_SOURCE: ${{ needs.proof.outputs.proof-source }}
-          PROOF_JOBS: ${{ needs.proof.outputs.proof-jobs }}
-          OS_PROOF: ${{ needs.proof.outputs.os-proof }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          fail() { echo "::error::$1"; echo "- red: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
-          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
-            fail "$TAG is not a release tag, v and a semantic version"
-          fi
-          # The one proof of a tag: the call's own. Anything but the word true, an empty output included, is red.
-          [ "$PROVED" = true ] || fail "go-release-proof did not prove the tag's tree (proved is '$PROVED'): a tag runs no tests"
-          [[ "$PROVED_TREE" =~ ^[0-9a-f]{40}$ ]] || fail "go-release-proof named no tree for the tag ('$PROVED_TREE')"
-          [[ "$PROOF_RUN" =~ ^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/actions/runs/[0-9]+$ ]] || fail "go-release-proof named no proving run ('$PROOF_RUN')"
-          case "$PROOF_SOURCE" in
-            batch | push | nightly | merge_group) ;;
-            *) fail "go-release-proof named the source '$PROOF_SOURCE', not one the tag takes" ;;
-          esac
-          jq -e 'type == "object" and length > 0' <<< "$PROOF_JOBS" > /dev/null || fail "go-release-proof listed no job of the proving run"
-          echo "- verdict: tree $PROVED_TREE was proved by the $PROOF_SOURCE run $PROOF_RUN, a whole-tree run each of whose jobs ended green or skipped; it proves Linux, the one system the pull request's run tests" >> "$GITHUB_STEP_SUMMARY"
-          # Windows and macOS, for information alone and no condition of this tag: os-proof names each
-          # runner of the nightly green, red or absent at this tree. A failed read says so.
-          if jq -e 'type == "object"' <<< "$OS_PROOF" > /dev/null 2>&1; then
-            systems=$(jq -r 'to_entries | map("\(.key) \(.value)") | join(", ")' <<< "$OS_PROOF")
-          else
-            systems="unknown, os-proof gave no answer"
-          fi
-          echo "- Windows and macOS, for information alone and no condition of this tag: ${systems:-no system listed}" >> "$GITHUB_STEP_SUMMARY"
-
-      # The nightly's vulnerability scan, read by .github/scripts/nightly-vuln.sh at the tag's own tree: go-nightly
-      # gives vuln and vuln-sha as outputs of its own run, and a job's output is not readable from another run,
-      # so the script reads what a run keeps. internal/release_workflow_test.go runs it against fixtures.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -133,178 +63,25 @@ jobs:
           NIGHTLY: long-runs.yml
         run: bash .github/scripts/nightly-vuln.sh
 
-  build:
-    strategy:
-      fail-fast: true
-      matrix:
-        build: [a, b]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      # The whole history and its tags: goreleaser reads the tag from git.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: goreleaser, held to its pin
-        run: go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" goreleaser
-      # The Taskfile's release-fetch: the one step with the network open, each zip held to go.sum and
-      # the unpacked folders to it after.
-      - name: the modules of every system
-        run: |
-          set -euo pipefail
-          for s in ${SYSTEMS//,/ }; do
-            GOOS=${s%/*} GOARCH=${s#*/} go mod download
-          done
-          go mod verify
-      # goreleaser follows a source that is a link and ships what it points to, so a link in the tree would put
-      # a file from outside it into an archive.
-      - name: the sources are plain files
-        run: go run -trimpath ./cmd/gragas-release sources -C .
-      - name: goreleaser
-        env:
-          GOPROXY: 'off'
-          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
-          BUILD: ${{ matrix.build }}
-        run: |
-          set -euo pipefail
-          if [ "$BUILD" = b ]; then
-            GOCACHE="$RUNNER_TEMP/cache-b"
-            export GOCACHE
-          fi
-          ./.tools/bin/goreleaser release --clean --skip=publish
-      # a's whole folder, which verify reads; b's checksum file alone, which compare reads.
-      - if: matrix.build == 'a'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dist-a
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-      - if: matrix.build == 'b'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dist-b
-          path: dist/checksums.txt
-          if-no-files-found: error
-          retention-days: 7
-
-  compare:
-    needs: [record, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist-a
-          path: dist
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist-b
-          path: ${{ runner.temp }}/dist-b
-      - name: the two builds are the same bytes
-        run: go run -trimpath ./cmd/gragas-release compare dist/checksums.txt "$RUNNER_TEMP/dist-b/checksums.txt"
-      - name: hatch release check
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          v=${TAG#v}
-          names=()
-          for s in ${SYSTEMS//,/ }; do
-            names+=("gragas_${v}_${s%/*}_${s#*/}.tar.gz")
-          done
-          go tool -modfile=tools/go.mod hatch release check --dist dist --wrapped "${names[@]}"
-      - name: user namespaces
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: verify
-        env:
-          TAG: ${{ github.ref_name }}
-        run: go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag "$TAG" -systems "$SYSTEMS" -record unpack.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release
-          path: |
-            dist/*.tar.gz
-            dist/checksums.txt
-            unpack.json
-          if-no-files-found: error
-
-  # The tag's own archives installed, once compare has held them; no second build. It takes the
-  # workflow's token, contents: read, and install-run.yml's jobs ask no more.
-  install:
-    needs: [compare]
-    uses: ./.github/workflows/install-run.yml # zizmor: ignore[self-repository] the pinned actionlint refuses $/
-    with:
-      sha: ${{ github.sha }}
-      tag: ${{ github.ref_name }}
-      archives: dist-a
-
-  # The release: the archives compare held, uploaded as they are, no build and no checkout. needs
-  # does not fail closed on its own, so each proving job's result is read here, and a red or
-  # skipped one publishes nothing. The release is a draft until it holds every archive and the
-  # checksum file, and a draft that falls short stays one, the job red. The one job that writes.
-  publish:
-    needs: [record, build, compare, install]
-    if: ${{ success() && needs.record.result == 'success' && needs.build.result == 'success' && needs.compare.result == 'success' && needs.install.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  # The release: birdtable/ci's go-release at a commit of its main. A called workflow's jobs get no
+  # more than this job holds: contents: write for its publish, actions: read for its verdict.
+  release:
+    needs: [record]
+    uses: birdtable/ci/.github/workflows/go-release.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f # main
     permissions:
       contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-          path: ${{ runner.temp }}/release
-      - name: the draft holds every archive and the checksum file, then it is published
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          DIR: ${{ runner.temp }}/release/dist
-        run: |
-          set -euo pipefail
-          fail() { echo "::error::$1"; echo "- red: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
-          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
-            fail "$TAG is not a release tag, v and a semantic version"
-          fi
-          v=${TAG#v}
-          want=(checksums.txt)
-          for s in ${SYSTEMS//,/ }; do
-            want+=("gragas_${v}_${s%/*}_${s#*/}.tar.gz")
-          done
-          # The folder is the expected files and no other, each archive its line of the checksum file.
-          # shellcheck disable=SC2012 # the names are this release's own
-          have=$(cd "$DIR" && ls -1 | LC_ALL=C sort | tr '\n' ' ')
-          need=$(printf '%s\n' "${want[@]}" | LC_ALL=C sort | tr '\n' ' ')
-          [ "$have" = "$need" ] || fail "the release artifact holds '$have', not '$need'"
-          (cd "$DIR" && sha256sum --check --strict checksums.txt) || fail "an archive is not its line of checksums.txt"
-          for f in "${want[@]}"; do
-            if [ "$f" != checksums.txt ] && ! grep -q " $f\$" "$DIR/checksums.txt"; then
-              fail "checksums.txt has no line for $f"
-            fi
-          done
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
-            fail "a release of $TAG exists already: nothing is uploaded over it"
-          fi
-          gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "$TAG" --notes "gragas $TAG"
-          for f in "${want[@]}"; do
-            gh release upload "$TAG" --repo "$REPO" "$DIR/$f"
-          done
-          # The asset check: the draft holds every name and size, and is still a draft.
-          held=$(gh release view "$TAG" --repo "$REPO" --json assets,isDraft --jq 'select(.isDraft) | [.assets[] | "\(.name) \(.size)"] | sort | join(";")')
-          expect=$(for f in "${want[@]}"; do echo "$f $(wc -c < "$DIR/$f" | tr -d ' ')"; done | LC_ALL=C sort | paste -sd';' -)
-          [ "$held" = "$expect" ] || fail "the draft of $TAG holds '$held', not '$expect': it stays a draft"
-          gh release edit "$TAG" --repo "$REPO" --draft=false
-          echo "- published: $TAG, ${#want[@]} assets, each held to its checksum" >> "$GITHUB_STEP_SUMMARY"
+      actions: read
+    with:
+      tag: ${{ github.ref_name }}
+      workflow-paths: '[".github/workflows/test.yml"]'
+      batch-branch: drain-*
+      prebuild-command: bash .github/scripts/release-build.sh prebuild
+      build-command: bash .github/scripts/release-build.sh build
+      check-command: bash .github/scripts/release-build.sh check
+      assets: '*.tar.gz'
+      # The release builds no darwin/amd64 archive, so macOS is macos-latest alone. Each archive is the
+      # runner's system; install-leg.sh names the tag's archive of it, gragas_<version>_<os>_<arch>.tar.gz.
+      install: >-
+        [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"},
+        {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
+      install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
