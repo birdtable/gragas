@@ -1,3 +1,17 @@
+CREATE TABLE IF NOT EXISTS decisions (
+  decision_id VARCHAR NOT NULL CHECK (decision_id <> ''),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  text VARCHAR NOT NULL CHECK (text <> ''),
+  rejected VARCHAR[] NOT NULL,
+  cited_sources VARCHAR[] NOT NULL,
+  cited_rules VARCHAR[] NOT NULL,
+  cited_bindings VARCHAR[] NOT NULL,
+  who VARCHAR NOT NULL CHECK (who <> ''),
+  decided_on VARCHAR NOT NULL CHECK (decided_on <> ''),
+  supersedes VARCHAR CHECK (supersedes <> ''),
+  superseded_by VARCHAR CHECK (superseded_by <> ''),
+  PRIMARY KEY (decision_id)
+);
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
@@ -9,10 +23,23 @@ CREATE TABLE IF NOT EXISTS document_scopes (
   scope_id VARCHAR NOT NULL,
   PRIMARY KEY (document_id, scope_id)
 );
+CREATE TABLE IF NOT EXISTS document_sections (
+  document_id VARCHAR NOT NULL CHECK (document_id <> ''),
+  n BIGINT NOT NULL CHECK (n >= 1),
+  heading VARCHAR NOT NULL CHECK (heading <> ''),
+  body VARCHAR NOT NULL CHECK (body <> ''),
+  PRIMARY KEY (document_id, n)
+);
 CREATE TABLE IF NOT EXISTS document_tags (
   document_id VARCHAR NOT NULL,
   tag_id VARCHAR NOT NULL,
   PRIMARY KEY (document_id, tag_id)
+);
+CREATE TABLE IF NOT EXISTS documents (
+  document_id VARCHAR NOT NULL CHECK (document_id <> ''),
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  PRIMARY KEY (document_id)
 );
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id VARCHAR NOT NULL,
@@ -89,6 +116,15 @@ CREATE TABLE IF NOT EXISTS scopes (
   description VARCHAR NOT NULL CHECK (description <> ''),
   PRIMARY KEY (scope_id)
 );
+CREATE TABLE IF NOT EXISTS sources (
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  kind VARCHAR NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  locator VARCHAR NOT NULL CHECK (locator <> ''),
+  attribution VARCHAR CHECK (attribution <> ''),
+  verified VARCHAR CHECK (verified <> ''),
+  PRIMARY KEY (source_id)
+);
 CREATE SEQUENCE IF NOT EXISTS tag_matchers_matcher_id_seq;
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT DEFAULT nextval('tag_matchers_matcher_id_seq') NOT NULL,
@@ -114,4 +150,11 @@ CREATE TABLE IF NOT EXISTS tags (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
   PRIMARY KEY (tag_id)
+);
+CREATE TABLE IF NOT EXISTS terms (
+  term_id VARCHAR NOT NULL CHECK (term_id <> ''),
+  definition VARCHAR NOT NULL CHECK (definition <> ''),
+  literal VARCHAR CHECK (literal <> ''),
+  status VARCHAR DEFAULT 'active' NOT NULL CHECK (status IN ('active', 'retired')),
+  PRIMARY KEY (term_id)
 );

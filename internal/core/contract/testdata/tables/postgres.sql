@@ -1,3 +1,17 @@
+CREATE TABLE IF NOT EXISTS decisions (
+  decision_id TEXT NOT NULL CHECK (decision_id <> ''),
+  title TEXT NOT NULL CHECK (title <> ''),
+  text TEXT NOT NULL CHECK (text <> ''),
+  rejected TEXT NOT NULL,
+  cited_sources TEXT NOT NULL,
+  cited_rules TEXT NOT NULL,
+  cited_bindings TEXT NOT NULL,
+  who TEXT NOT NULL CHECK (who <> ''),
+  decided_on TEXT NOT NULL CHECK (decided_on <> ''),
+  supersedes TEXT CHECK (supersedes <> ''),
+  superseded_by TEXT CHECK (superseded_by <> ''),
+  PRIMARY KEY (decision_id)
+);
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id TEXT NOT NULL CHECK (dimension_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
@@ -9,10 +23,23 @@ CREATE TABLE IF NOT EXISTS document_scopes (
   scope_id TEXT NOT NULL,
   PRIMARY KEY (document_id, scope_id)
 );
+CREATE TABLE IF NOT EXISTS document_sections (
+  document_id TEXT NOT NULL CHECK (document_id <> ''),
+  n BIGINT NOT NULL CHECK (n >= 1),
+  heading TEXT NOT NULL CHECK (heading <> ''),
+  body TEXT NOT NULL CHECK (body <> ''),
+  PRIMARY KEY (document_id, n)
+);
 CREATE TABLE IF NOT EXISTS document_tags (
   document_id TEXT NOT NULL,
   tag_id TEXT NOT NULL,
   PRIMARY KEY (document_id, tag_id)
+);
+CREATE TABLE IF NOT EXISTS documents (
+  document_id TEXT NOT NULL CHECK (document_id <> ''),
+  source_id TEXT NOT NULL CHECK (source_id <> ''),
+  title TEXT NOT NULL CHECK (title <> ''),
+  PRIMARY KEY (document_id)
 );
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id TEXT NOT NULL,
@@ -89,6 +116,15 @@ CREATE TABLE IF NOT EXISTS scopes (
   description TEXT NOT NULL CHECK (description <> ''),
   PRIMARY KEY (scope_id)
 );
+CREATE TABLE IF NOT EXISTS sources (
+  source_id TEXT NOT NULL CHECK (source_id <> ''),
+  kind TEXT NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
+  title TEXT NOT NULL CHECK (title <> ''),
+  locator TEXT NOT NULL CHECK (locator <> ''),
+  attribution TEXT CHECK (attribution <> ''),
+  verified TEXT CHECK (verified <> ''),
+  PRIMARY KEY (source_id)
+);
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT GENERATED ALWAYS AS IDENTITY NOT NULL,
   tag_id TEXT NOT NULL,
@@ -114,9 +150,41 @@ CREATE TABLE IF NOT EXISTS tags (
   description TEXT NOT NULL CHECK (description <> ''),
   PRIMARY KEY (tag_id)
 );
+CREATE TABLE IF NOT EXISTS terms (
+  term_id TEXT NOT NULL CHECK (term_id <> ''),
+  definition TEXT NOT NULL CHECK (definition <> ''),
+  literal TEXT CHECK (literal <> ''),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
+  PRIMARY KEY (term_id)
+);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'decisions_supersedes_fkey' AND conrelid = 'decisions'::regclass) THEN
+    ALTER TABLE decisions ADD CONSTRAINT decisions_supersedes_fkey FOREIGN KEY (supersedes) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'decisions_superseded_by_fkey' AND conrelid = 'decisions'::regclass) THEN
+    ALTER TABLE decisions ADD CONSTRAINT decisions_superseded_by_fkey FOREIGN KEY (superseded_by) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_scopes_document_id_fkey' AND conrelid = 'document_scopes'::regclass) THEN
+    ALTER TABLE document_scopes ADD CONSTRAINT document_scopes_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_scopes_scope_id_fkey' AND conrelid = 'document_scopes'::regclass) THEN
     ALTER TABLE document_scopes ADD CONSTRAINT document_scopes_scope_id_fkey FOREIGN KEY (scope_id) REFERENCES scopes (scope_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_sections_document_id_fkey' AND conrelid = 'document_sections'::regclass) THEN
+    ALTER TABLE document_sections ADD CONSTRAINT document_sections_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_tags_document_id_fkey' AND conrelid = 'document_tags'::regclass) THEN
+    ALTER TABLE document_tags ADD CONSTRAINT document_tags_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN
@@ -125,8 +193,18 @@ DO $$ BEGIN
   END IF;
 END $$;
 DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'documents_source_id_fkey' AND conrelid = 'documents'::regclass) THEN
+    ALTER TABLE documents ADD CONSTRAINT documents_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exemption_sources_rule_id_scope_id_fkey' AND conrelid = 'exemption_sources'::regclass) THEN
     ALTER TABLE exemption_sources ADD CONSTRAINT exemption_sources_rule_id_scope_id_fkey FOREIGN KEY (rule_id, scope_id) REFERENCES exemptions (rule_id, scope_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exemption_sources_source_id_fkey' AND conrelid = 'exemption_sources'::regclass) THEN
+    ALTER TABLE exemption_sources ADD CONSTRAINT exemption_sources_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN
@@ -167,6 +245,11 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rule_sources_rule_id_fkey' AND conrelid = 'rule_sources'::regclass) THEN
     ALTER TABLE rule_sources ADD CONSTRAINT rule_sources_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rule_sources_source_id_fkey' AND conrelid = 'rule_sources'::regclass) THEN
+    ALTER TABLE rule_sources ADD CONSTRAINT rule_sources_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN
