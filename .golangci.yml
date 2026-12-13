@@ -2104,6 +2104,23 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-host-store:
+          list-mode: lax
+          files: ["**/internal/host/store/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.ports.6: the adapter imports the port and the model, never the core or another adapter; go-sql's ddl is its library beside the contract context (the external table below), and the tables, checks and definitions reach it as values through Load"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/host/store$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-host-trust:
           list-mode: lax
           files: ["**/internal/host/trust/**"]
@@ -4879,10 +4896,10 @@ linters:
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"
         - pattern: '^ddl\.References$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
-          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its Tables"
+          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its References"
         - pattern: '^ddl\.Render$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
-          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its Tables"
+          msg: "arch.shared.8: table-render belongs to internal/host/store; use its Load"
         - pattern: '^ddl\.CheckGoldens$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
           msg: "arch.shared.8: table-goldens belongs to internal/core/contract; use its Tables"
@@ -5384,6 +5401,10 @@ linters:
       - path: '(^|/)internal/core/contract/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: table-references belongs to "
+      # internal/host/store owns table-render, so it makes the calls.
+      - path: '(^|/)internal/host/store/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: table-render belongs to "
       # internal/core/contract owns table-goldens, so it makes the calls.
       - path: '(^|/)internal/core/contract/[^/]+\.go$'
         linters: [forbidigo]
