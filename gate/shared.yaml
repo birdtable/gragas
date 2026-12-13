@@ -144,12 +144,14 @@ shared:
   # The match of a path against a glob has one home, internal/pathglob: the
   # grammar check stands in front of doublestar, so a pattern that starts with a
   # name wildcard and not **/ is judged in one place, and no second matcher can
-  # appear beside it.
+  # appear beside it: path.Match and filepath.Match are refused outside it, and
+  # the layers table lets only this package import doublestar.
   - capability: path-glob
     owner: internal/pathglob
-    export: Parse
+    export: Matches
     primitives:
-      - import: github.com/bmatcuk/doublestar/v4
+      - call: path.Match
+      - call: path/filepath.Match
     status: local
     since: 0.1.0
   - capability: walk-fs

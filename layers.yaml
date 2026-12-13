@@ -305,6 +305,7 @@ layers:
       - internal/canon
       - internal/digest
       - internal/model
+      - internal/pathglob
       - internal/port
     std:
       - context
@@ -952,6 +953,7 @@ layers:
     product: "gragas's: its settings, its config, state and cache paths and its table of kept files; no platform home is named in this table"
     may:
       - internal/ordered
+      - internal/pathglob
     std:
       - embed
       - errors
