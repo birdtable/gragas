@@ -28,7 +28,8 @@ const suffix = ".duckdb"
 // neither "." nor "..", can be one.
 var versionName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// Cache finds the speed copy (D19) of the rule files under a folder, and
+// Cache finds the speed copy of the rule files under a folder, a DuckDB
+// database a large rulebook is queried from in place of the files, and
 // builds it when it is missing or stale. The copy is this adapter's own file
 // in the machine cache, one folder for each version of its format, never
 // inside a root and never committed or released; it can be rebuilt from the

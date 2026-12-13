@@ -656,7 +656,7 @@ layers:
       - internal/host/store
       - internal/model
       - internal/port
-    why: "arch.layers.7: the store imports no core and no other adapter, only the leaf packages its speed copy's cache needs: the lock and the writer as ports over the model, and the digest that names a copy (g18.1); DuckDB is its library alone (the external table below)"
+    why: "arch.layers.7: the store imports no core and no other adapter, only the leaf packages its speed copy's cache needs: the lock and the writer as ports over the model, and the digest that names a copy; DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host
