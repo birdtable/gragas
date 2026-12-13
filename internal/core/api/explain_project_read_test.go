@@ -11,8 +11,8 @@ import (
 )
 
 // TestAPathIsReadFromTheWorkingFolderNotTheRoot: in a/, `explain x.go` asks
-// for a/x.go, which the rules scoped to a hold, and a path that leaves the
-// project is none.
+// for a/x.go, which the rules scoped to a hold, a file not written yet answers
+// for the place it would be in, and a path that leaves the project is none.
 // Risk: a path stat'd under the repository's root, so a typed name answers for
 // another file or none.
 func TestAPathIsReadFromTheWorkingFolderNotTheRoot(t *testing.T) {
@@ -29,13 +29,13 @@ func TestAPathIsReadFromTheWorkingFolderNotTheRoot(t *testing.T) {
 		{"a dotted name is read from the folder", "a", "./x.go", "a.rule.1", true},
 		{"a sibling is reached through the parent", "a", "../b/y.go", "b.rule.1", true},
 		{"from the root a name is the root's", "", "a/x.go", "a.rule.1", true},
-		{"a name only the root has is none from the folder", "a", "y.go", "", false},
+		{"a name not written yet answers for its place", "a", "y.go", "a.rule.1", true},
 		{"a path above the root is none", "a", "../../x.go", "", false},
 		{"a path out of the root and back in is none", "", "../repo/a/x.go", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, found, err := coreapi.RowsAt(w.Ports(), root, tc.here, rows, tc.asked)
+			got, found, err := coreapi.RowsAt(w.Ports(), root, tc.here, []string{"a", "b"}, rows, tc.asked)
 			if err != nil || found != tc.found || (tc.found && (len(got) != 1 || got[0].ID != tc.want)) {
 				t.Errorf("from %q, asking %q: rows %v, found %v, err %v; want %q, found %v", tc.here, tc.asked, got, found, err, tc.want, tc.found)
 			}
@@ -62,5 +62,40 @@ func TestAChangedPluginChangesTheKeyOfAConfigSet(t *testing.T) {
 	}
 	if none, err := coreapi.PluginsInstalled(context.Background(), coreapi.AuditPlugins{}); err != nil || none != "" {
 		t.Errorf("installed with no root = %q, %v, want none", none, err)
+	}
+}
+
+// TestAPathNoPartCoversAnswersNoRulesAndIsFound: c/z.go lies under no part of
+// the pin, so no rule applies and the path is still a known subject.
+// Risk: an unknown-subject refusal where the answer is an empty list.
+func TestAPathNoPartCoversAnswersNoRulesAndIsFound(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/repo", map[string]string{"a/x.go": "package a\n", "c/z.go": "package c\n"})
+	rows := []project.IndexRow{{ID: "a.rule.1", Scope: []string{"a"}}}
+	got, found, err := coreapi.RowsAt(w.Ports(), root, "", []string{"a", "b"}, rows, "c/z.go")
+	if err != nil || !found || len(got) != 0 {
+		t.Errorf("rows %v, found %v, err %v; want none, found, no error", got, found, err)
+	}
+}
+
+// TestAPathAnswerSaysHowEachRuleIsHeld: a rule a tool holds names the tool and
+// its keys, grouped by tool; a rule no tool holds has no holder.
+// Risk: a rule no tool holds left out, or one tool listed once a key.
+func TestAPathAnswerSaysHowEachRuleIsHeld(t *testing.T) {
+	t.Parallel()
+	got := coreapi.PathRules([]project.IndexRow{
+		{ID: "a.rule.1", Statement: "s1", Standing: "active", Entries: []string{"eslint:no-var", "eslint:eqeqeq", "ruff:E1"}},
+		{ID: "a.rule.2", Statement: "s2", Standing: "proposed"},
+	})
+	if len(got) != 2 {
+		t.Fatalf("rules = %v, want 2", got)
+	}
+	h := got[0].HeldBy
+	if len(h) != 2 || h[0].Tool != "eslint" || len(h[0].Keys) != 2 || h[1].Tool != "ruff" || h[1].Keys[0] != "E1" {
+		t.Errorf("held by = %v, want eslint with two keys then ruff", h)
+	}
+	if got[1].HeldBy == nil || len(got[1].HeldBy) != 0 || got[1].Status != "proposed" {
+		t.Errorf("unheld rule = %+v, want an empty non-nil held_by", got[1])
 	}
 }

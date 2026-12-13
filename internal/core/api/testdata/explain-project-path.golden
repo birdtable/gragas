@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "contract": "1.5",
   "command": "explain",
   "word": "done",
@@ -102,5 +102,6 @@
       "tool": "eslint",
       "why": "its config loads code, which no plugin of the project allows"
     }
-  ]
+  ],
+  "rules": []
 }

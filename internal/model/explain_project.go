@@ -70,6 +70,28 @@ type ProjectExplained struct {
 	// NotRead are the tools whose config was not read, so what is said of
 	// their entries is not said.
 	NotRead []NotRead `json:"not_read,omitempty"`
+	// Rules are, for a path, every rule that applies to it by the pin's parts
+	// and kinds, enforced or not, each with how it is held. Empty for another
+	// subject, and for a path no part covers.
+	Rules []PathRule `json:"rules"`
+}
+
+// PathRule is a rule that applies to a path, and how it is held.
+type PathRule struct {
+	Rule RuleID `json:"rule"`
+	// Statement is what the rule says. Display only.
+	Statement string `json:"statement"`
+	// Status is the rule's status in the release: proposed, trial or active.
+	Status string `json:"status"`
+	// HeldBy are the tools that hold the rule and the entry keys each holds
+	// it by; none when no tool holds it.
+	HeldBy []HeldBy `json:"held_by"`
+}
+
+// HeldBy is a tool and the entry keys of it that hold a rule.
+type HeldBy struct {
+	Tool string   `json:"tool"`
+	Keys []string `json:"keys"`
 }
 
 // ProjectTool is one tool of a project: its config files and the observation
