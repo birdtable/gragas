@@ -7,8 +7,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
-
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 const exemptRules = `format: 3
@@ -38,7 +37,8 @@ func exemptRepo(t *testing.T) (dir string, env map[string]string) {
 	}
 	env["GRAGAS_NAMES_FILE"] = ""
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
 	env["GRAGAS_BASE_REF"] = gateBase

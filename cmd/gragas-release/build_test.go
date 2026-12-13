@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/exit"
@@ -79,7 +81,8 @@ func buildRepo(t *testing.T) (string, *buildChain) {
 	env := gitEnv(t)
 	work := t.TempDir()
 	repoGit(t, env, work, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, work)
+	gittest.SetConfig(t, work, "gc.auto", "0")
+	gittest.SetConfig(t, work, "maintenance.auto", "false")
 	write(t, filepath.Join(work, configName), realConfig(t))
 	for _, f := range carried() {
 		write(t, filepath.Join(work, filepath.FromSlash(f)), carriedText(f))

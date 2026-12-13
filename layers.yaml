@@ -1198,6 +1198,8 @@ external:
       - {owner: cmd/gragas-new, why: "the copy test runs git in gittest.Git's environment, no configuration of the account or the system reaching it", files: [tests]}
       - {owner: internal/journeys, why: "a journey's git runs in gittest.Git of the test's environment, so the identity is the test home's .gitconfig alone and no GIT_ of this process, GIT_CONFIG_GLOBAL among them, reaches it", files: [tests]}
       - {owner: internal/repo/docs, why: "the ignore test builds its repository, one commit on the default branch, through gittest.Repo", files: [tests]}
+      - {owner: internal/host/git, why: "a repository its tests make by a raw init or clone, as the story it plays needs, is set to gc.auto 0 and maintenance.auto false through gittest.SetConfig, so no git it starts after leaves a detached child", files: [tests]}
+      - {owner: cmd/gragas-release, why: "the build's test repositories, made by a raw init, are set to gc.auto 0 and maintenance.auto false through gittest.SetConfig, so no git it starts after leaves a detached child", files: [tests]}
   - path: github.com/birdtable/go-files/trust
     owner: internal/host/trust
     # The one trust walk is go-files': host/trust names

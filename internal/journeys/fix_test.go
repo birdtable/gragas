@@ -7,8 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
-
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // fixRepo is the fix journeys' rulebook: go.errors.1 taken by two rules, as
@@ -48,7 +47,8 @@ func TestFixMendsAClashAndAMissingSourceInOnePlan(t *testing.T) {
 	dir, env := fixRepo(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
 	env["GRAGAS_BASE_REF"] = gateBase

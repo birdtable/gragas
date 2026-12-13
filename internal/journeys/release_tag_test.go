@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -116,11 +117,13 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	book := filepath.Join(dir, "book")
 	put(t, book, releasable(t))
 	gitIn(t, book, env, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, book)
+	gittest.SetConfig(t, book, "gc.auto", "0")
+	gittest.SetConfig(t, book, "maintenance.auto", "false")
 	commitAll(t, book, env)
 	source := filepath.Join(t.TempDir(), "book.git")
 	gitIn(t, book, env, "clone", "-q", "--bare", book, source)
-	configtest.QuietRepo(t, source)
+	gittest.SetConfig(t, source, "gc.auto", "0")
+	gittest.SetConfig(t, source, "maintenance.auto", "false")
 	gitIn(t, book, env, "remote", "add", "origin", source)
 	mark := filepath.Join(dir, "hook-fired")
 	failingHooks(t, book, mark, env)

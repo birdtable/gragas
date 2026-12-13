@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/go-console/shell"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -77,7 +78,8 @@ func overlayBranched(t *testing.T, onSide, onMain func(dir string, env map[strin
 	localParent(t, dir, env)
 	fetchParent(t, dir, env)
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", "-M", "main")
 	gitIn(t, dir, env, "checkout", "-q", "-b", "side")

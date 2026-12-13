@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
-
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // releaseRepo is a bare repository on this machine whose tag v1.0.0 holds
@@ -27,7 +26,8 @@ func releaseRepoOf(t *testing.T, env map[string]string, book map[string]string) 
 	t.Helper()
 	work := t.TempDir()
 	gitIn(t, work, env, "init", "-q")
-	configtest.QuietRepo(t, work)
+	gittest.SetConfig(t, work, "gc.auto", "0")
+	gittest.SetConfig(t, work, "maintenance.auto", "false")
 	for name, body := range book {
 		p := filepath.Join(work, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -39,7 +39,8 @@ func releaseRepoOf(t *testing.T, env map[string]string, book map[string]string) 
 	gitIn(t, work, env, "tag", "-a", "-m", "release example 1.0.0\n\nfingerprint: "+fingerprintOf(t, book), "v1.0.0")
 	bare := filepath.Join(t.TempDir(), "book.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
-	configtest.QuietRepo(t, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	return filepath.ToSlash(bare)
 }
 

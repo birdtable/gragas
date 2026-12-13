@@ -315,31 +315,11 @@ func isGitArgs(e ast.Expr) bool {
 	return false
 }
 
-// TestQuietRepoWritesTheRepositorysOwnConfiguration: after QuietRepo, the
-// repository's local configuration file alone holds gc.auto 0 and
-// maintenance.auto false, so a git the product starts there, with none of
-// GitArgs' flags, runs no auto gc or maintenance either. Planted failure: a
-// QuietRepo that writes nothing leaves --local with no value.
-func TestQuietRepoWritesTheRepositorysOwnConfiguration(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	if out, err := GitCommand(t.Context(), "-C", dir, "init", "-q").CombinedOutput(); err != nil {
-		t.Fatalf("git init: %v: %s", err, out)
-	}
-	QuietRepo(t, dir)
-	for key, want := range map[string]string{"gc.auto": "0", "maintenance.auto": "false"} {
-		// --local reads the repository's file alone, never GitCommand's -c flags.
-		out, err := GitCommand(t.Context(), "-C", dir, "config", "--local", "--get", key).Output()
-		if got := strings.TrimSpace(string(out)); err != nil || got != want {
-			t.Errorf("git config --local --get %s after QuietRepo = %q, %v; want %q", key, got, err, want)
-		}
-	}
-}
-
 // TestNoTestMakesARepositoryItLeavesLoud: every repository a test file of the
-// module makes, by a git init or clone or by gittest, is quieted by a
-// QuietRepo later in the same function, so the product's own git in it runs no
-// auto gc or maintenance. loudRepos says what a making is, and
+// module makes by a raw git init or clone has gc.auto and maintenance.auto set
+// through gittest.SetConfig later in the same function, so the product's own
+// git in it runs no auto gc or maintenance. gittest's Init, Repo, Clone and
+// Pair write both keys themselves. loudRepos says what a making is, and
 // TestTheQuietGuardNamesEachPlantedRepository is its plant.
 func TestNoTestMakesARepositoryItLeavesLoud(t *testing.T) {
 	t.Parallel()
@@ -352,16 +332,17 @@ func TestNoTestMakesARepositoryItLeavesLoud(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(found) > 0 {
-		t.Errorf("these test files make a repository with no configtest.QuietRepo after, so the product's git in it keeps auto gc and maintenance on:\n%s", strings.Join(found, "\n"))
+		t.Errorf("these test files make a repository by a raw init or clone with no gittest.SetConfig of gc.auto and maintenance.auto after, so the product's git in it keeps auto gc and maintenance on:\n%s", strings.Join(found, "\n"))
 	}
 }
 
 // TestTheQuietGuardNamesEachPlantedRepository is the quiet guard's plant: in a
 // scratch module, a clone through a helper that calls a helper that calls
-// GitCommand, with no QuietRepo after, an init by GitCommand itself and a
-// gittest.Pair that one QuietRepo follows are named at their line; an init
-// through the same helper that QuietRepo follows, a quieted gittest.Repo and an
-// "init" handed to a function that starts no git are not.
+// GitCommand, with no SetConfig after, an init by GitCommand itself, and an init
+// that SetConfig follows for gc.auto alone, twice, are named at their line; an
+// init through the same helper that both keys follow, in either order,
+// gittest's Repo and Pair, and an "init" handed to a function that starts no
+// git are not.
 func TestTheQuietGuardNamesEachPlantedRepository(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -384,18 +365,20 @@ func journal(args ...string) {}
 
 func TestA(t *testing.T) {
 	gitIn(t, "o", "init", "-q")
-	configtest.QuietRepo(t, "o")
+	gittest.SetConfig(t, "o", "maintenance.auto", "false")
+	gittest.SetConfig(t, "o", "gc.auto", "0")
 	gitIn(t, "c", "clone", "-q", "o", ".")
 	_ = configtest.GitCommand(t.Context(), "init")
 	journal("init", "--apply")
 	r := gittest.Repo(t, nil, nil)
-	configtest.QuietRepo(t, r)
+	a, b := gittest.Pair(t)
+	_, _, _ = r, a, b
 }
 
 func TestB(t *testing.T) {
-	a, b := gittest.Pair(t)
-	configtest.QuietRepo(t, a)
-	_ = b
+	gitIn(t, "p", "init")
+	gittest.SetConfig(t, "p", "gc.auto", "0")
+	gittest.SetConfig(t, "p", "gc.auto", "0")
 }
 `,
 	}
@@ -412,21 +395,23 @@ func TestB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"a/a_test.go:19", "a/a_test.go:20", "a/a_test.go:27"}; !slices.Equal(found, want) {
+	if want := []string{"a/a_test.go:20", "a/a_test.go:21", "a/a_test.go:29"}; !slices.Equal(found, want) {
 		t.Errorf("the quiet guard named %q, want %q", found, want)
 	}
 }
 
 // loudRepos answers the calls in the test files paths, one package's, that
-// make a repository no later QuietRepo of the same function declaration
-// quiets. A making is a call of GitCommand or GitArgs, or of a function of the
-// package that calls either or calls such a function (a helper such as
-// git(t, dir, args...)), with "init" or "clone" among its arguments; or
-// gittest's Repo, one repository, or Pair, two. Each QuietRepo quiets the
-// latest making before it that none has quieted. What it cannot see: a making
-// through a method or a function value, an "init" held in a variable, and a
-// QuietRepo that names another repository than the one made; a Pair left loud
-// is named once for each of its repositories.
+// make a repository by a raw init or clone that no later gittest.SetConfig of
+// both keys whose local values keep git's own work off after a write, gc.auto
+// and maintenance.auto, in the same function declaration quiets. A making is a call of
+// GitCommand or GitArgs, or of a function of the package that calls either or
+// calls such a function (a helper such as git(t, dir, args...)), with "init"
+// or "clone" among its arguments. gittest's own constructors are not makings:
+// they write both keys. A SetConfig of both keys, in either order, quiets the
+// latest making before it that none has quieted, and a making between the two
+// starts the count again. What it cannot see: a making through a method or a
+// function value, an "init" or a key held in a variable, and a SetConfig that
+// names another repository than the one made.
 func loudRepos(paths []string) ([]start, error) {
 	fset := token.NewFileSet()
 	var files []*ast.File
@@ -438,6 +423,7 @@ func loudRepos(paths []string) ([]start, error) {
 		files = append(files, f)
 	}
 	starters := gitHelpers(files)
+	quietKeys := []string{`"gc.auto"`, `"maintenance.auto"`}
 	var out []start
 	for _, f := range files {
 		for _, decl := range f.Decls {
@@ -446,6 +432,7 @@ func loudRepos(paths []string) ([]start, error) {
 				continue
 			}
 			var loud []token.Pos
+			set := map[string]bool{}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				call, ok := n.(*ast.CallExpr)
 				if !ok {
@@ -453,16 +440,19 @@ func loudRepos(paths []string) ([]start, error) {
 				}
 				name, local := calledName(call)
 				switch {
-				case name == "QuietRepo":
-					if len(loud) > 0 {
-						loud = loud[:len(loud)-1]
+				case isGittest(call, "SetConfig") && len(call.Args) == 4:
+					if key, ok := call.Args[2].(*ast.BasicLit); ok && slices.Contains(quietKeys, key.Value) {
+						set[key.Value] = true
 					}
-				case isGittest(call, "Repo"):
-					loud = append(loud, call.Pos())
-				case isGittest(call, "Pair"):
-					loud = append(loud, call.Pos(), call.Pos())
+					if len(set) == len(quietKeys) {
+						clear(set)
+						if len(loud) > 0 {
+							loud = loud[:len(loud)-1]
+						}
+					}
 				case (name == "GitCommand" || name == "GitArgs" || local && starters[name]) && slices.ContainsFunc(call.Args, isMaking):
 					loud = append(loud, call.Pos())
+					clear(set)
 				}
 				return true
 			})

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // theAllowList is .gitleaks.toml's one allow-list, which ends the file. The
@@ -66,7 +66,8 @@ func allowClone(t *testing.T, path, text string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", secretsBase(t), dir)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	put(t, dir, path, []byte(text))
 	wideGit(t, dir, "add", "-A")
 	wideGit(t, dir, "commit", "-q", "-m", "plant")

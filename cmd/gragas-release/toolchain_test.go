@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -44,7 +45,8 @@ func TestTheToolchainsGitReadsTheFolderItIsGiven(t *testing.T) {
 	heads := make([]string, 2)
 	for i, dir := range []string{work, other} {
 		repoGit(t, env, dir, "init", "-q", "-b", "main")
-		configtest.QuietRepo(t, dir)
+		gittest.SetConfig(t, dir, "gc.auto", "0")
+		gittest.SetConfig(t, dir, "maintenance.auto", "false")
 		write(t, filepath.Join(dir, "f.txt"), dir+"\n")
 		repoGit(t, env, dir, "add", ".")
 		repoGit(t, env, dir, "commit", "-q", "-m", "base")

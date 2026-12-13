@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -18,12 +20,14 @@ func landingFixture(t *testing.T) (origin, clone string) {
 	t.Helper()
 	origin = fixture(t, map[string]string{"a.txt": "one\n"})
 	git(t, origin, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, origin)
+	gittest.SetConfig(t, origin, "gc.auto", "0")
+	gittest.SetConfig(t, origin, "maintenance.auto", "false")
 	git(t, origin, "add", "-A")
 	git(t, origin, "commit", "-q", "-m", "one")
 	clone = t.TempDir()
 	git(t, clone, "clone", "-q", origin, ".")
-	configtest.QuietRepo(t, clone)
+	gittest.SetConfig(t, clone, "gc.auto", "0")
+	gittest.SetConfig(t, clone, "maintenance.auto", "false")
 	git(t, clone, "checkout", "-q", "-b", "pr")
 	return origin, clone
 }

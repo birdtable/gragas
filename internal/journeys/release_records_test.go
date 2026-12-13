@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit: in a repository whose
@@ -34,7 +34,8 @@ func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	logged := gitIn(t, dir, env, "log", "--format=%H %s")
 

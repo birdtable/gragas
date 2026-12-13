@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -33,7 +34,8 @@ func newFolder(t *testing.T) string {
 			t.Fatalf("%v: %v\n%s", c.Args, err, out)
 		}
 	}
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	return dir
 }
 

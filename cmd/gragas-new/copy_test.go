@@ -381,7 +381,8 @@ func snapshotOf(t *testing.T, repo string) string {
 		t.Fatal(err)
 	}
 	gitIn(t, snap, configtest.GitCommand(t.Context(), "init", "--quiet"))
-	configtest.QuietRepo(t, snap)
+	gittest.SetConfig(t, snap, "gc.auto", "0")
+	gittest.SetConfig(t, snap, "maintenance.auto", "false")
 	// The pinned tools' link is left out of the index, as the copy leaves it
 	// out: git reads a junction as a folder and would walk the whole of
 	// .tools, past git's longest path.
@@ -410,7 +411,8 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	put("a.go", "package a\n")
 	put("pkg/b.go", "package b\n")
 	gitIn(t, repo, configtest.GitCommand(t.Context(), "init", "--quiet"))
-	configtest.QuietRepo(t, repo)
+	gittest.SetConfig(t, repo, "gc.auto", "0")
+	gittest.SetConfig(t, repo, "maintenance.auto", "false")
 	gitIn(t, repo, configtest.GitCommand(t.Context(), "add", "."))
 	put("explorer/node_modules/.pnpm-task-run-state-v1/run.jsonl", "{}\n")
 	put("dist/out.js", "x\n")

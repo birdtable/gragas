@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // upgradeDay is a day as the plan prints the date this machine's withdrawn
@@ -45,7 +45,8 @@ func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string)
 	t.Helper()
 	work := t.TempDir()
 	gitIn(t, work, env, "init", "-q")
-	configtest.QuietRepo(t, work)
+	gittest.SetConfig(t, work, "gc.auto", "0")
+	gittest.SetConfig(t, work, "maintenance.auto", "false")
 	for _, v := range []string{"0.9.0", "1.0.0"} {
 		write(t, work, "bundle.json", bundles[v])
 		// the bytes committed are the bytes hashed, whatever core.autocrlf the
@@ -56,7 +57,8 @@ func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string)
 	}
 	bare := filepath.Join(t.TempDir(), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
-	configtest.QuietRepo(t, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	return filepath.ToSlash(bare)
 }
 
@@ -120,7 +122,8 @@ func TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	fetchRelease(t, dir, source, "0.9.0", env)
 
 	ends(t, "upgrade with no lock", run(t, dir, env, "upgrade"), 4, "not ready", "gragas init")

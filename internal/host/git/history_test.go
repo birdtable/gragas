@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/trust/trusttest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -113,7 +114,8 @@ func makeHistory(t *testing.T, f contracttest.HistoryFixture) (home string, root
 		t.Fatal(err)
 	}
 	story(t, home, dir, "init", "-q", "--object-format=sha1", "-b", f.Commits[0].Branch)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	ids := map[string]string{}
 	branches := map[string]bool{f.Commits[0].Branch: true}
 	at := f.Commits[0].Branch
@@ -659,7 +661,8 @@ func TestAShallowCloneIsNotReady(t *testing.T) {
 	home, src := makeHistory(t, contracttest.TheHistory())
 	dir := filepath.Join(filepath.Dir(string(src)), "shallow")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--depth", "1", "--branch", "main", "file://"+string(src), dir)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	root := model.Root(dir)
 	g := adapter(t, configtest.Git(t), home)
 	_, err := g.Base(t.Context(), root, "main", "main")
@@ -695,7 +698,8 @@ func TestAPartialCloneFetchesNothing(t *testing.T) {
 	story(t, home, string(src), "config", "uploadpack.allowfilter", "true")
 	dir := filepath.Join(filepath.Dir(string(src)), "partial")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--no-checkout", "--filter=blob:none", "file://"+string(src), dir)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	g := adapter(t, configtest.Git(t), home)
 	_, err := g.Blob(t.Context(), model.Root(dir), "v1", "rules/a.yaml")
 	if f, ok := errors.AsType[*git.Failed](err); !ok || f.Run() != "run-1" {
