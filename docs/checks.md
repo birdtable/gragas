@@ -140,6 +140,7 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `tasks.*.vars` | `CALL_LIMIT` | `*` | the time one plugin call of a real preset check is held to: `generated-files` hands `ci-generated-files`'s value to `generated-presets`, the same limit `task landing-group` gives each member |
 | `tasks.*.vars` | `SCAN` | `*` | the range `secrets-scan` reads: the staged changes or the push's commits |
 | `tasks.*.vars` | `PLATFORM` | `*` | the system a cross member runs for, one call for each |
+| `tasks.*.vars` | `PLATFORMS` | `*` | the systems, comma-separated, that `cross-tools-1` to `cross-tools-3` each pass down to `cross-tools-part`: the one part of `TOOL_PLATFORMS` its job builds |
 | `tasks.*.vars` | `PUBLISH` | `*` | the release's build publishes; the release tier's call alone passes it |
 | `tasks.*.vars` | `SNAPSHOT` | `*` | the release dry run builds a snapshot: `ci-release-dry-run` passes `1` to `release-build` |
 
