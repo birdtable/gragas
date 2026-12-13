@@ -108,7 +108,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-release.yml@29024427851e812b3904ba542431fe55409d1f27 # main, 2026-12-13
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
