@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"unicode/utf8"
 )
 
 // DefaultLimit is the size guard when no rulebook, project or flag sets one,
@@ -81,7 +80,13 @@ func Limit(flag, project, rulebook int) int {
 // Estimate is the tokens of a text: its characters (runes, not bytes) over
 // four, rounded up. It is an estimate, the same one for every caller, and no
 // tokenizer; gragas knows no model.
-func Estimate(s string) int { return (utf8.RuneCountInString(s) + 3) / 4 }
+func Estimate(s string) int {
+	n := 0
+	for range s {
+		n++
+	}
+	return (n + 3) / 4
+}
 
 // ErrNoNext is the refusal of a cut answer given no command for the next rows.
 var ErrNoNext = errors.New("answer: a cut answer needs the command that gives the next rows")
