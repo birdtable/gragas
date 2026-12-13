@@ -65,7 +65,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		return s.usage(err.Error(), helpLine(cmd))
 	}
 	form.Releases = s.releases(true, line)
-	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
+	if form.Wiring, err = s.projectWiring(ctx, root, form, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}
 	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)

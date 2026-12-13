@@ -54,6 +54,13 @@ file, for the release you name by where it is (--from), its
 version and the hash its tree must have, as the maintainer
 states it. At a terminal it then asks which parts to follow, as
 a numbered list by layer, and the plan says how many rules apply.
+For each tool you name (--tools) it prints the lines to add: the
+extends line with its real target, or, for a tool that cannot
+extend, the setting that points it at the file init places below
+.gragas/presets/<tool>/, as the release ships it, its digest in
+the lock; then the install line, the hooks, one CI line that ends
+on installed-file-differs and upgrade-owed alone, and the AGENTS.md
+pointer. It installs nothing and edits no file outside .gragas/.
 
 Without --apply it prints the plan and writes nothing in the
 folder; to show what the release holds it fetches the release

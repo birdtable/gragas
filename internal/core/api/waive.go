@@ -81,7 +81,7 @@ func planWaive(w ledgerRead[project.Waived], suppression []string, command strin
 // through plugin.Shown and never written or run: gragas edits no file of the
 // project but the waivers file. A tool whose plugin gives no comment, or with
 // no plugin on this host, is a line that says to write the suppression by
-// hand. A plugin that cannot be opened ends the plan, as for every command
+// hand, in the path the waiver covers. A plugin that cannot be opened ends the plan, as for every command
 // that reads one.
 func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived) ([]string, error) {
 	x := g.Waiver
@@ -99,7 +99,7 @@ func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 			continue
 		}
 		seen[[2]string{b.Tool, b.Key}] = true
-		line, lerr := suppressionLine(by, b, x.ID)
+		line, lerr := suppressionLine(by, b, x)
 		if lerr != nil {
 			return nil, errors.Join(lerr, closePresetPlugins(by))
 		}
@@ -108,10 +108,12 @@ func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 	return out, closePresetPlugins(by)
 }
 
-// suppressionLine is the one line for the binding b of the waiver id.
-func suppressionLine(by map[string]port.Plugin, b model.Binding, id string) (string, error) {
+// suppressionLine is the one line for the binding b of the waiver x. A line
+// to write by hand names the path x covers, so the reader knows where.
+func suppressionLine(by map[string]port.Plugin, b model.Binding, x model.Waiver) (string, error) {
+	id := x.ID
 	tool := modelplugin.Shown(b.Tool)
-	byHand := tool + ": write its own suppression of " + modelplugin.Shown(b.Key) + " by hand, citing " + id + ", so a reader finds the waiver"
+	byHand := tool + ": write its own suppression of " + modelplugin.Shown(b.Key) + " in " + modelplugin.Shown(x.Path) + " by hand, citing " + id + ", so a reader finds the waiver"
 	pl, ok := by[b.Tool]
 	if !ok {
 		return byHand + " (no plugin on this host for " + tool + ")", nil

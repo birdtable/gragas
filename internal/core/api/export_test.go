@@ -171,3 +171,10 @@ func SoleLintOf(release string, paths ...string) (string, error) {
 func SuppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived) ([]string, error) {
 	return suppressionLines(ctx, plugins, root, g)
 }
+
+// PlaceFiles is the files a wiring places as a project init writes them,
+// read from got, for the tests of the check at the write.
+func PlaceFiles(t port.Tree, got release.Fetched, placed []model.WiringPlaced) ([]model.Target, []model.Digested, error) {
+	targets, copied, _, err := placeFiles(t, got, placed)
+	return targets, copied, err
+}

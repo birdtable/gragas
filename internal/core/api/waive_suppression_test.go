@@ -14,7 +14,8 @@ import (
 // binds, once, waive prints the comment the tool's plugin gives, with the
 // entry and the waiver's id filled in and a character the screen does not
 // show as written escaped; a tool whose plugin gives none, or with no plugin
-// here, is told to write it by hand. Nothing is written but the waivers file.
+// here, is told to write it by hand, in the path the waiver covers, shown
+// as the screen shows it. Nothing is written but the waivers file.
 func TestWaivePrintsEachToolsOwnSuppression(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
@@ -23,7 +24,7 @@ func TestWaivePrintsEachToolsOwnSuppression(t *testing.T) {
 	commented.Facts.Waive = &plugin.Waive{Comment: "// lint-a-disable-next-line {entry} -- gragas waiver {waiver}"}
 	st.Install(string(root), model.PluginRef{Name: "lint-a", Version: "1.0.0"}, commented)
 	g := project.Waived{
-		Waiver: model.Waiver{ID: "w-3", Rule: "go.errors.1"},
+		Waiver: model.Waiver{ID: "w-3", Rule: "go.errors.1", Path: "legacy/\x1b[2J"},
 		Bindings: []model.Binding{
 			{Tool: "lint-a", Key: "no-unused\x1b[2J"},
 			{Tool: "lint-a", Key: "no-unused\x1b[2J"},
@@ -37,8 +38,8 @@ func TestWaivePrintsEachToolsOwnSuppression(t *testing.T) {
 	}
 	want := []string{
 		`lint-a: // lint-a-disable-next-line no-unused\x1b[2J -- gragas waiver w-3`,
-		"bare: write its own suppression of unused by hand, citing w-3, so a reader finds the waiver (its plugin gives no suppression comment)",
-		"absent: write its own suppression of errcheck by hand, citing w-3, so a reader finds the waiver (no plugin on this host for absent)",
+		`bare: write its own suppression of unused in legacy/\x1b[2J by hand, citing w-3, so a reader finds the waiver (its plugin gives no suppression comment)`,
+		`absent: write its own suppression of errcheck in legacy/\x1b[2J by hand, citing w-3, so a reader finds the waiver (no plugin on this host for absent)`,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("SuppressionLines =\n%q\nwant\n%q", got, want)

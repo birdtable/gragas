@@ -1,6 +1,10 @@
 package check
 
-import "github.com/birdtable/gragas/internal/model"
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/model"
+)
 
 // NextRow is a row of the table of Next lines, as the tests read it.
 type NextRow struct {
@@ -18,3 +22,6 @@ func NextTable() []NextRow {
 	}
 	return out
 }
+
+// FailOnOf is the kinds --fail-on names on cmd, as a project check reads them.
+func FailOnOf(cmd *cobra.Command) ([]model.GateKind, error) { return failOnOf(cmd) }

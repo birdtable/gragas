@@ -132,7 +132,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		inputs, err := projectInitInputs(p.Tree, root)
+		placed, err := placedPaths(f.Wiring)
+		if err != nil {
+			return model.Plan{}, err
+		}
+		inputs, err := projectInitInputs(p.Tree, root, placed...)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -142,6 +146,9 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		var pl model.Plan
 		lock, targets, pl, err = projectPlan(f, got.held, inputs)
+		if err == nil {
+			err = placeInPlan(p.Tree, got.held, f.Wiring, &lock, &targets, &pl)
+		}
 		if err == nil {
 			pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
 		}
@@ -165,9 +172,13 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		l.Yes = []model.LockYes{{Who: y.Who, When: p.Clock.Now().UTC().Format("2006-01-02"), Plan: string(y.Plan), Command: y.Command}}
 		return model.Target{Path: lockPath(), Data: project.RenderLock(l)}, nil
 	}
+	scope := projectInitFiles()
+	if len(f.Wiring.Placed) > 0 {
+		scope = append(scope, placedScope)
+	}
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: projectInitFiles(), Plan: plan, Render: render, Record: record,
+		Scope: scope, Plan: plan, Render: render, Record: record,
 	}), nil
 }
 
@@ -193,11 +204,12 @@ func releaseBook(r pinnedRelease) model.Book {
 	return book
 }
 
-// projectInitInputs reads the files init would write, for the plan's input
-// set: the digest of each, the empty digest for one that is not there.
-func projectInitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
+// projectInitInputs reads the files init would write, the files it places
+// among them, for the plan's input set: the digest of each, the empty digest
+// for one that is not there.
+func projectInitInputs(tree port.Tree, root model.Root, placed ...string) ([]model.Input, error) {
 	var out []model.Input
-	for _, name := range projectInitFiles() {
+	for _, name := range append(projectInitFiles(), placed...) {
 		b, err := tree.Read(root, name)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):

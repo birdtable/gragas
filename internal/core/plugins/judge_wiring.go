@@ -29,6 +29,13 @@ const (
 // or _, and ending in one or in -, as the schema's placeName says.
 var placeName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
 
+// PlacedStep is whether s is one step of the form a name of place holds to,
+// of at most 128 bytes: the check a placed file's tool and name meet again
+// where init writes it, as the opener met them.
+func PlacedStep(s string) bool {
+	return len(s) <= maxPlaceName && placeName.MatchString(s)
+}
+
 // judgeWiring holds what contract 2 adds to a manifest to what no schema can
 // say: how place, setting, extends, locate and resolve_from stand together,
 // and which placeholders each text may hold. It refuses, the first it meets:
@@ -91,7 +98,7 @@ func judgePlace(place []string) error {
 	}
 	for i, name := range place {
 		at := fmt.Sprintf("/place/%d", i)
-		if len(name) > maxPlaceName || !placeName.MatchString(name) {
+		if !PlacedStep(name) {
 			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is not one name below the tool's presets folder: one step of letters, digits, ., _ and -, never . or .., starting with a letter, a digit or _, not ending in a dot, at most %d bytes", plugin.Shown(name), maxPlaceName)}
 		}
 		if j := slices.IndexFunc(place[:i], func(p string) bool { return model.SameName(p, name) }); j >= 0 {

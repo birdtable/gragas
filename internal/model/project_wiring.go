@@ -9,6 +9,9 @@ const (
 	WiringImport WiringKind = "import"
 	// WiringInstall is the line that installs a tool.
 	WiringInstall WiringKind = "install"
+	// WiringSetting is the setting that points a tool at a file init placed
+	// for it, below .gragas/presets/<tool>/.
+	WiringSetting WiringKind = "setting"
 	// WiringHook is a line a hook runs.
 	WiringHook WiringKind = "hook"
 	// WiringCI is the step the CI runs.
@@ -21,7 +24,7 @@ const (
 
 // WiringKinds is the closed set, in the order the lines are printed.
 func WiringKinds() []WiringKind {
-	return []WiringKind{WiringImport, WiringInstall, WiringHook, WiringCI, WiringPointer, WiringIgnore}
+	return []WiringKind{WiringImport, WiringInstall, WiringSetting, WiringHook, WiringCI, WiringPointer, WiringIgnore}
 }
 
 // The tiers a hook line is for. A tier this set does not name gets no line.
@@ -82,4 +85,16 @@ type ProjectWiring struct {
 	// Without are the tools that were named and have no adapter on this host,
 	// so that no import or install line was made for them.
 	Without []string `json:"without,omitempty"`
+	// Placed are the files init places for the tools whose config cannot
+	// extend an installed build, as their plugins name them, in the order of
+	// the tools and then of each plugin's place. Init writes each on a yes, as
+	// the release ships it, and records its digest in the lock.
+	Placed []WiringPlaced `json:"placed,omitempty"`
+}
+
+// WiringPlaced is one file init places: the tool it is for and its path,
+// .gragas/presets/<tool>/<name>, relative to the folder that holds .gragas/.
+type WiringPlaced struct {
+	Tool string `json:"tool"`
+	Path string `json:"path"`
 }

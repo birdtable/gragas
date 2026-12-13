@@ -72,12 +72,9 @@ type Located struct {
 // path, so no name climbs or names a second folder. It reads and runs
 // nothing else.
 func LocateNpm(t port.Tree, release, project model.Root, resolveFrom string, l plugin.LocateNpm) (Located, error) {
-	name, err := wordAt(t, release, l.Manifest, l.Name, "the release's manifest")
+	name, err := npmName(t, release, l)
 	if err != nil {
 		return Located{}, err
-	}
-	if !packageName.MatchString(name) {
-		return Located{}, fmt.Errorf("%w: the release's manifest names the package %s, which is not a package's name", ErrNotLocated, plugin.Shown(name))
 	}
 	dir, err := t.OpenIn(project, resolveFrom+"/"+name)
 	if err != nil {
@@ -91,6 +88,39 @@ func LocateNpm(t port.Tree, release, project model.Root, resolveFrom string, l p
 		return Located{}, fmt.Errorf("%w: the manifest of %s states the version %s, which is not a version", ErrNotLocated, plugin.Shown(name), plugin.Shown(version))
 	}
 	return Located{Name: name, Version: version}, nil
+}
+
+// BuildName is the build's package name, the value of {build} in an
+// import's target, as the release states it, so it is answered before any
+// build is installed: for an npm locate, the name at l.Npm.Name in the
+// manifest at l.Npm.Manifest of release, held to a package's name; for a Go
+// tool, its module, held to a module path go accepts. It reads the release
+// alone, by Tree.Read, which follows no link, and nothing of the project.
+func BuildName(t port.Tree, release model.Root, l plugin.Locate) (string, error) {
+	switch {
+	case l.Npm != nil && l.GoTool == nil:
+		return npmName(t, release, *l.Npm)
+	case l.GoTool != nil && l.Npm == nil:
+		if err := module.CheckPath(l.GoTool.Module); err != nil {
+			return "", fmt.Errorf("%w: the module %s is not a module path go accepts", ErrNotLocated, plugin.Shown(l.GoTool.Module))
+		}
+		return l.GoTool.Module, nil
+	}
+	return "", fmt.Errorf("%w: the plugin states no one form of locate", ErrNotLocated)
+}
+
+// npmName is the package name at l.Name in the manifest at l.Manifest of
+// release, held to a package's name, so it is one folder or a scope and a
+// folder below resolve_from and nothing else.
+func npmName(t port.Tree, release model.Root, l plugin.LocateNpm) (string, error) {
+	name, err := wordAt(t, release, l.Manifest, l.Name, "the release's manifest")
+	if err != nil {
+		return "", err
+	}
+	if !packageName.MatchString(name) {
+		return "", fmt.Errorf("%w: the release's manifest names the package %s, which is not a package's name", ErrNotLocated, plugin.Shown(name))
+	}
+	return name, nil
 }
 
 // wordAt is the string at pointer, of at most maxLocatedWord bytes, in the

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b22573bca8105964392b072923effd1cf6ea966b923c6ec0c75fdd7ed555b430`
+Listing digest: `sha256:98efca9b8faf6d27fde351c63d963973d946465869c77f876b485ab51ddb715a`
 
-Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
+Listing sum: `66fe95b6fd0606d2a5fb38fc932fc588890f081d2c10e73fda99f4353547ccb9`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 
 ## internal/model
 
-743 exported names.
+745 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -686,7 +686,7 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **experimental**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **experimental**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
-- `ProjectWiring` (type) **experimental**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
+- `ProjectWiring` (type) **experimental**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`; Placed []WiringPlaced `json:"placed,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
 - `ProjectWiringSchema` (const) **experimental**: `= 1` - ProjectWiringSchema is the schema number of ProjectWiring, the document the project form of init answers with under --json.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `ProofCheck` (func) **experimental**: `func(k GateKind) string` - ProofCheck is the id SARIF names a proof finding of kind k by, one for each kind, and "" for a kind that is not a proof kind.
@@ -926,8 +926,10 @@ Listing sum: `719683ae2c1962fa863bdbf9bbfed84c017acafb79ffa22a39f37981ac5043cf`
 - `WiringKind` (type) **experimental**: `string` - WiringKind is what one printed wiring line is for.
 - `WiringKinds` (func) **experimental**: `func() []WiringKind` - WiringKinds is the closed set, in the order the lines are printed.
 - `WiringLine` (type) **experimental**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Files []string `json:"files,omitempty"`} `` - WiringLine is one line init prints for a person to add.
+- `WiringPlaced` (type) **experimental**: `` struct{Tool string `json:"tool"`; Path string `json:"path"`} `` - WiringPlaced is one file init places: the tool it is for and its path, .gragas/presets/<tool>/<name>, relative to the folder that holds .gragas/.
 - `WiringPointer` (const) **experimental**: `WiringKind = "pointer"` - WiringPointer is the one line AGENTS.md carries to point at the rules.
 - `WiringSeen` (type) **experimental**: `` struct{Line string `json:"line"`; File string `json:"file"`; Present bool `json:"present"`} `` - WiringSeen is one line of the wiring a check of the project read for: the line, the file it was read in, and whether that file holds it.
+- `WiringSetting` (const) **experimental**: `WiringKind = "setting"` - WiringSetting is the setting that points a tool at a file init placed for it, below .gragas/presets/<tool>/.
 - `WiringTiers` (func) **experimental**: `func() []string` - WiringTiers is the closed set of hook tiers, in the order printed.
 - `WithdrawRelease` (type) **experimental**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
 - `WithdrawnList` (type) **experimental**: `struct{Source string; Read string; Releases []string; Archived *StateArchive}` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
@@ -1892,3 +1894,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b23c47284bd4668c58a83048859b406e9b275546a2f7f4de38fdaff949093ccd` the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental
 - step `c24b4e0a8b0b245da0319b03ace03d6a1d3497a26ccc580107783884465b2771` the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental
 - step `a318ff7d0f73e23ecb04e042e13ab392d412cc657c2a90a60556c79563290328` plugin contract 2, a major: a plugin of contract 1 is refused when opened, by a message naming both numbers. The manifest types gain Place, Setting, Locate (LocateNpm, LocateGoTool), Waive and WiringImport.Target; model/plugin gains Holes, Fill and the Hole names of the templates; core/plugins gains LocateNpm, LocateGoTool, Located and ErrNotLocated, the locator of the installed build; model gains GateInstalledFileDiffers; coreapi gains PointerLine, the AGENTS.md line naming help, status and explain; project.Waived gains Bindings, so waive prints each tool's suppression comment. Experimental.
+- step `f5681208d0eca3d81fbf5d02d730ed3c87943d21b2114515a0a67ab388f788ea` init places the files of a tool that cannot extend a build and prints the lines around them: model gains WiringSetting, the setting that points a tool at its placed file, and ProjectWiring.Placed with WiringPlaced, the files below .gragas/presets/<tool>/ init writes on a yes and records in the lock's copied list; coreapi gains PresetsDir, CIFailOn, CIArgv and ProjectBuildName, and ProjectWiringAsk gains Source, Version and Build, so the extends line names its real target and the CI line ends on installed-file-differs and upgrade-owed alone; core/plugins gains BuildName and PlacedStep. Experimental.

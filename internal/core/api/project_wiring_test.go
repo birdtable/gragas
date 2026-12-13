@@ -20,6 +20,7 @@ func wiringPlugin(tool string, w *plugin.Wiring) *porttest.StandinPlugin {
 	p.Facts.Name, p.Facts.Tool = tool, tool
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "presets/" + tool + ".json", Mark: true}
 	p.Facts.Wiring = w
+	p.Facts.Extends = w != nil && w.Import != nil
 	return p
 }
 
@@ -32,7 +33,7 @@ func wiringWorld(t *testing.T) (*porttest.World, model.Root) {
 	root := w.Seed("proj", map[string]string{})
 	st := w.PluginsOf()
 	st.Install(string(root), model.PluginRef{Name: "eslint", Version: "1.0.0"}, wiringPlugin("eslint", &plugin.Wiring{
-		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormList},
+		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormList, Target: "eslint-config-book"},
 		Install: []string{"npm", "install", "--save-dev", "eslint"},
 	}))
 	st.Install(string(root), model.PluginRef{Name: "bare", Version: "1.0.0"}, wiringPlugin("bare", nil))
@@ -54,12 +55,12 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []model.WiringLine{
-		{Kind: model.WiringImport, Tool: "eslint", Text: "presets/eslint.json", Where: "the config of eslint at /extends, as a list"},
+		{Kind: model.WiringImport, Tool: "eslint", Text: "eslint-config-book", Where: "the config of eslint at /extends, as a list"},
 		{Kind: model.WiringInstall, Tool: "eslint", Text: "line<npm install --save-dev eslint>", Where: "a shell, run once, to get eslint"},
 		{Kind: model.WiringHook, Tier: model.TierAgent, Text: coreapi.GuardEditLine, Where: "the agent's settings, as the hook that reads each edit"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
-		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI"},
+		{Kind: model.WiringCI, Text: "line<gragas check --fail-on installed-file-differs,upgrade-owed>", Where: "one step of your CI, which ends on installed-file-differs and upgrade-owed alone"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.yaml", Where: ".gitignore"},
 	}
