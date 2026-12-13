@@ -21,7 +21,7 @@ func publicTextPinProblems(workflow, pin string, copies map[string][]byte) []str
 		return []string{"public-text.yml calls no birdtable/ci public-text.yml at a full commit"}
 	}
 	have := map[string]string{}
-	for _, line := range strings.Split(pin, "\n") {
+	for line := range strings.SplitSeq(pin, "\n") {
 		f := strings.Fields(line)
 		if len(f) == 2 && !strings.HasPrefix(line, "#") {
 			have[f[0]] = f[1]
