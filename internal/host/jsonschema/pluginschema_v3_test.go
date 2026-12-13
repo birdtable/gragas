@@ -30,6 +30,7 @@ func pluginKindsV3() map[string]string {
 	return map[string]string{
 		"manifest":       "contract/plugin/v3/manifest.schema.json",
 		"lock":           "contract/plugin/v3/lock.schema.json",
+		"request":        "contract/plugin/v3/check-request.json",
 		"merge.request":  "contract/plugin/v3/check-merge.request.json",
 		"merge.response": "contract/plugin/v3/check-merge.response.json",
 	}
@@ -45,7 +46,7 @@ func pluginSchemaV3(t *testing.T) port.Schema {
 		}
 		files = append(files, model.File{Path: "contract/plugin/v3/" + n, Data: b})
 	}
-	for _, k := range []string{"merge.request", "merge.response"} {
+	for _, k := range []string{"request", "merge.request", "merge.response"} {
 		files = append(files, model.File{Path: "contract/plugin/v3/check-" + k + ".json", Data: []byte(`{"$ref": "wire.schema.json#/$defs/` + k + `"}`)})
 	}
 	s, err := jsonschema.New(files)
@@ -56,7 +57,8 @@ func pluginSchemaV3(t *testing.T) port.Schema {
 }
 
 // TestThePluginContract3SchemasHoldTheirExamples: a tool, a go vet shaped
-// tool, a merging tool and a harness with its pattern field validate; each
+// tool, a merging tool, a harness with its pattern field and a wire request
+// with the merge operation validate; each
 // planted break is red with its problem: contract 2, a missing folder, an
 // unnamed delivery, a run line that is not printable words, a merge with no
 // project file, a lock with a digest that is not sha256.
