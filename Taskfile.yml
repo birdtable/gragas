@@ -214,9 +214,13 @@ vars:
   # may also be off, as pre-commit sets it), before any member runs. GOTOOLCHAIN is the toolchain go.mod asks for, named (a test holds the two
   # together): auto is no pin, and local would run the machine's older go (govulncheck found go1.27.3's net/http fault where
   # go1.27.4 is clean). A variable the caller sets empty is refused too: it beats env:.
+  # GOFLAGS may also be a lone -p=<n>, n a positive integer (skein's build and lint jobs set ' -p=2' to cap the load on the
+  # shared machine), alone or after -mod=readonly: -p changes how many builds run at once, never what is built or run, so
+  # it is the one flag a caller may bring. Every other flag, and -p=0 or -p=two, is refused as before.
   GOFLAGS_GUARD: |
     guard() { [ "$2" = "$3" ] || [ "$2" = "${4:-$3}" ] || { echo "$1 is '$2', not the Taskfile's '$3': a caller's go environment would reach every member and can empty the run; unset it" >&2; exit 1; }; }
-    guard GOFLAGS "${GOFLAGS:-}" -mod=readonly
+    goflags_p() { gf="${GOFLAGS:-}"; gf="${gf# }"; gf="${gf%% }"; gf="${gf#-mod=readonly }"; case "$gf" in -p=0*|-p=) return 1 ;; -p=*) case "${gf#-p=}" in *[!0-9]*) return 1 ;; esac; return 0 ;; esac; return 1; }
+    goflags_p || guard GOFLAGS "${GOFLAGS:-}" -mod=readonly
     guard GOTOOLCHAIN "${GOTOOLCHAIN:-}" go1.27.5
     guard GOWORK "${GOWORK:-}" off
     guard GOPROXY "${GOPROXY:-}" "https://proxy.golang.org,direct" off
