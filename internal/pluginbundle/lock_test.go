@@ -11,8 +11,8 @@ import (
 
 // lockWith is a lock of one entry, lint-a at version.
 func lockWith(version string) []byte {
-	return []byte("version: 1\nplugins:\n  - name: lint-a\n    version: " + version +
-		"\n    source: file:lint-a\n    digest: sha256:" + strings.Repeat("a", 64) + "\n")
+	return []byte(`{"contract": 3, "plugins": [{"name": "lint-a", "version": "` + version +
+		`", "source": "file:lint-a", "digest": "sha256:` + strings.Repeat("a", 64) + `"}]}` + "\n")
 }
 
 // TestALockReadsAVersionWithNoLeadingZero: each part 0 or a whole number
@@ -87,7 +87,7 @@ func TestALockEntryThatIsNoVersionIsRefusedAsBefore(t *testing.T) {
 	t.Parallel()
 	for _, v := range []string{"2.0", "v2.0.0", "2.0.0-rc.1", "-1.0.0"} {
 		_, err := pluginbundle.DecodePluginLock(lockWith(v))
-		if !errors.Is(err, fs.ErrInvalid) || err == nil || !strings.Contains(err.Error(), "is not a version of three whole numbers") || strings.Contains(err.Error(), "leading zero") {
+		if !errors.Is(err, fs.ErrInvalid) || err == nil || !strings.Contains(err.Error(), "/plugins/0/version does not match") || strings.Contains(err.Error(), "leading zero") {
 			t.Errorf("DecodePluginLock of %s = %v, want it refused as no version", v, err)
 		}
 	}

@@ -861,7 +861,7 @@ type Bundles interface {
 	// an error that names it.
 	List(ctx context.Context, root string) ([]model.PluginRef, error)
 	// Read is the bundle the lock of root names under ref: the lock's digest,
-	// the bytes of plugin.yaml and plugin.wasm and of every other regular file
+	// the bytes of manifest.json and plugin.wasm and of every other regular file
 	// of its folder, each whole, the others by path, and the digest of the
 	// bundle, pluginbundle.Digest of those very files, from the one read that
 	// answers them, never from a second read of the folder. A ref the lock does not

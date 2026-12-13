@@ -27,7 +27,7 @@ func TestTryRefusesEachModuleOpenRefuses(t *testing.T) {
 			t.Parallel()
 			r := newRig(t, manifestOf(t, f.module), f.module)
 			r.trust.no = true
-			tr, err := r.host.Try(t.Context(), plugin.Manifest{}, f.module)
+			tr, err := r.host.Try(t.Context(), plugin.Tool{}, f.module)
 			if err == nil {
 				t.Cleanup(func() { _ = tr.Close() })
 			}
@@ -65,7 +65,7 @@ func TestATrialIsHeldToTheLimitsOfACall(t *testing.T) {
 			t.Parallel()
 			module := row.module.bytes()
 			r := newRig(t, manifestOf(t, module), module)
-			tr, err := r.host.Try(t.Context(), plugin.Manifest{}, module)
+			tr, err := r.host.Try(t.Context(), plugin.Tool{}, module)
 			if err != nil {
 				t.Fatalf("Try = %v; want the module tried", err)
 			}
@@ -78,7 +78,7 @@ func TestATrialIsHeldToTheLimitsOfACall(t *testing.T) {
 	}
 	module := echo().bytes()
 	r := newRig(t, manifestOf(t, module), module)
-	tr, err := r.host.Try(t.Context(), plugin.Manifest{}, module)
+	tr, err := r.host.Try(t.Context(), plugin.Tool{}, module)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestTryRefusesAModulePastTheBundlesBoundBeforeItCompiles(t *testing.T) {
 			t.Parallel()
 			module := paddedTo(t, echo().bytes(), row.size)
 			r := newRig(t, manifestOf(t, module), module)
-			tr, err := r.host.Try(t.Context(), plugin.Manifest{}, module)
+			tr, err := r.host.Try(t.Context(), plugin.Tool{}, module)
 			if err == nil {
 				t.Cleanup(func() { _ = tr.Close() })
 			}

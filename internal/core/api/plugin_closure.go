@@ -85,7 +85,7 @@ func (c closing) mirror(glob string) error {
 // below the config's own folder the tool finds what the config imports in, and
 // whether there is one. The folder is the project's, so the path is absolute
 // and clean as the sandbox asks.
-func resolveLink(m plugin.Manifest, root model.Root, dir string) (model.Link, bool) {
+func resolveLink(m plugin.Tool, root model.Root, dir string) (model.Link, bool) {
 	if m.ResolveFrom == nil {
 		return model.Link{}, false
 	}

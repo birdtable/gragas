@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v2/manifest.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v3/manifest.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 
@@ -275,11 +275,32 @@ func (x *WiringImport) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Wiring is how a project wires a preset in; absent where the tool needs neither an import nor an install.
+// InstallRaise is one of the strings go lists.
+type InstallRaise string
+
+const (
+	// InstallRaiseGo is "go".
+	InstallRaiseGo InstallRaise = "go"
+)
+
+// Valid says whether InstallRaise is one of the values.
+func (e InstallRaise) Valid() bool {
+	switch e {
+	case InstallRaiseGo:
+		return true
+	}
+	return false
+}
+
+// Wiring is how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line.
 type Wiring struct {
 	Import *WiringImport `json:"import"`
 	// Install is the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it.
 	Install []string `json:"install"`
+	// RunLine is the run line gragas prints for a person to read, never runs: words, a space between them, and one command substitution such as $(go tool {tool}); {tool} is the tool's name, which gragas fills. Where the plugin's own run is not what a person is shown (go vet).
+	RunLine *string `json:"run_line"`
+	// InstallRaises is what the install changes in the consumer's project beyond adding the tool: go, it raises the project's go line. gragas words the sentence; the plugin gives only the fact.
+	InstallRaises []InstallRaise `json:"install_raises"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -291,6 +312,12 @@ func (x Wiring) ToCanon() canon.Value {
 	}
 	if x.Install != nil {
 		o["install"] = listOf(x.Install, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	if x.RunLine != nil {
+		o["run_line"] = canon.String((*x.RunLine))
+	}
+	if x.InstallRaises != nil {
+		o["install_raises"] = listOf(x.InstallRaises, func(x0 InstallRaise) canon.Value { return canon.String(x0) })
 	}
 	return o
 }
@@ -307,7 +334,7 @@ func (x *Wiring) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "import", "install"); err != nil {
+	if err := known(o, p, "import", "install", "run_line", "install_raises"); err != nil {
 		return err
 	}
 	if len(o) < 1 {
@@ -337,6 +364,41 @@ func (x *Wiring) read(v canon.Value, p string) error {
 					return err
 				}
 				x.Install[i1] = s2
+			}
+		}
+	}
+	{
+		m, ok := o["run_line"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "run_line"), 1, 256, pattern7)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.RunLine = &s
+		}
+	}
+	{
+		m, ok := o["install_raises"]
+		if ok {
+			a1, err := array(m, pointer(p, "install_raises"), 1, 4)
+			if err != nil {
+				return err
+			}
+			x.InstallRaises = make([]InstallRaise, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "install_raises"), i1), 0, -1, nil)
+				if err != nil {
+					return err
+				}
+				if !InstallRaise(s2).Valid() {
+					return fault(index(pointer(p, "install_raises"), i1), "is not one of go")
+				}
+				x.InstallRaises[i1] = InstallRaise(s2)
+			}
+			if err := distinct(x.InstallRaises, pointer(p, "install_raises")); err != nil {
+				return err
 			}
 		}
 	}
@@ -380,7 +442,7 @@ func (x *SettingAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member file")
 		}
-		s1, err := text(m, pointer(p, "file"), 1, 128, pattern7)
+		s1, err := text(m, pointer(p, "file"), 1, 128, pattern8)
 		if err != nil {
 			return err
 		}
@@ -453,7 +515,7 @@ func (x *SettingArgv) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member file")
 		}
-		s1, err := text(m, pointer(p, "file"), 1, 128, pattern7)
+		s1, err := text(m, pointer(p, "file"), 1, 128, pattern8)
 		if err != nil {
 			return err
 		}
@@ -470,7 +532,7 @@ func (x *SettingArgv) read(v canon.Value, p string) error {
 		}
 		x.Argv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern8)
+			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern9)
 			if err != nil {
 				return err
 			}
@@ -646,7 +708,7 @@ func (x *LocateGoTool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member module")
 		}
-		s1, err := text(m, pointer(p, "module"), 1, 256, pattern9)
+		s1, err := text(m, pointer(p, "module"), 1, 256, pattern10)
 		if err != nil {
 			return err
 		}
@@ -733,8 +795,8 @@ func (x *Waive) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern10.MatchString(s1) {
-			return fault(pointer(p, "comment"), "does not match %s", pattern10)
+		if !pattern11.MatchString(s1) {
+			return fault(pointer(p, "comment"), "does not match %s", pattern11)
 		}
 		x.Comment = s1
 	}
@@ -783,7 +845,7 @@ func (x *LooseningValues) read(v canon.Value, p string) error {
 		}
 		x.At = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern11)
+			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern12)
 			if err != nil {
 				return err
 			}
@@ -801,7 +863,7 @@ func (x *LooseningValues) read(v canon.Value, p string) error {
 		}
 		x.Values = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "values"), i1), 0, 32, pattern12)
+			s2, err := text(e1, index(pointer(p, "values"), i1), 0, 32, pattern13)
 			if err != nil {
 				return err
 			}
@@ -856,7 +918,7 @@ func (x *LooseningUnless) read(v canon.Value, p string) error {
 		}
 		x.At = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern11)
+			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern12)
 			if err != nil {
 				return err
 			}
@@ -868,7 +930,7 @@ func (x *LooseningUnless) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member unless")
 		}
-		s1, err := text(m, pointer(p, "unless"), 0, 32, pattern13)
+		s1, err := text(m, pointer(p, "unless"), 0, 32, pattern14)
 		if err != nil {
 			return err
 		}
@@ -983,7 +1045,7 @@ func (x *Counted) read(v canon.Value, p string) error {
 				}
 				x.Exclusions[i1] = make([]string, len(a2))
 				for i2, e2 := range a2 {
-					s3, err := text(e2, index(index(pointer(p, "exclusions"), i1), i2), 0, 128, pattern11)
+					s3, err := text(e2, index(index(pointer(p, "exclusions"), i1), i2), 0, 128, pattern12)
 					if err != nil {
 						return err
 					}
@@ -1011,7 +1073,7 @@ func (x *Counted) read(v canon.Value, p string) error {
 		m, ok := o["directive"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "directive"), 0, 32, pattern14)
+			s1, err := text(m, pointer(p, "directive"), 0, 32, pattern15)
 			if err != nil {
 				return err
 			}
@@ -1115,7 +1177,7 @@ func (x *ToolBaseline) read(v canon.Value, p string) error {
 		}
 		x.Each = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "each"), i1), 0, 128, pattern15)
+			s2, err := text(e1, index(pointer(p, "each"), i1), 0, 128, pattern16)
 			if err != nil {
 				return err
 			}
@@ -1131,7 +1193,7 @@ func (x *ToolBaseline) read(v canon.Value, p string) error {
 			}
 			x.Count = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "count"), i1), 0, 128, pattern16)
+				s2, err := text(e1, index(pointer(p, "count"), i1), 0, 128, pattern17)
 				if err != nil {
 					return err
 				}
@@ -1187,7 +1249,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern17)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern18)
 		if err != nil {
 			return err
 		}
@@ -1198,7 +1260,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern18)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern19)
 		if err != nil {
 			return err
 		}
@@ -1215,7 +1277,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		}
 		x.VersionArgv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "version_argv"), i1), 1, 256, pattern19)
+			s2, err := text(e1, index(pointer(p, "version_argv"), i1), 1, 256, pattern20)
 			if err != nil {
 				return err
 			}
@@ -1243,7 +1305,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern20)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern21)
 				if err != nil {
 					return err
 				}
@@ -1305,7 +1367,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern17)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern18)
 		if err != nil {
 			return err
 		}
@@ -1316,7 +1378,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern18)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern19)
 		if err != nil {
 			return err
 		}
@@ -1333,7 +1395,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		}
 		x.VersionArgv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "version_argv"), i1), 1, 256, pattern19)
+			s2, err := text(e1, index(pointer(p, "version_argv"), i1), 1, 256, pattern20)
 			if err != nil {
 				return err
 			}
@@ -1361,7 +1423,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern20)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern21)
 				if err != nil {
 					return err
 				}
@@ -1443,7 +1505,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern17)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern18)
 		if err != nil {
 			return err
 		}
@@ -1454,7 +1516,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern18)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern19)
 		if err != nil {
 			return err
 		}
@@ -1471,7 +1533,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		}
 		x.VersionArgv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "version_argv"), i1), 1, 256, pattern19)
+			s2, err := text(e1, index(pointer(p, "version_argv"), i1), 1, 256, pattern20)
 			if err != nil {
 				return err
 			}
@@ -1499,7 +1561,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern20)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern21)
 				if err != nil {
 					return err
 				}
@@ -1533,8 +1595,8 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern21.MatchString(s1) {
-			return fault(pointer(p, "script_at"), "does not match %s", pattern21)
+		if !pattern22.MatchString(s1) {
+			return fault(pointer(p, "script_at"), "does not match %s", pattern22)
 		}
 		x.ScriptAt = s1
 	}
@@ -1543,7 +1605,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member interpreter")
 		}
-		s1, err := text(m, pointer(p, "interpreter"), 0, 64, pattern17)
+		s1, err := text(m, pointer(p, "interpreter"), 0, 64, pattern18)
 		if err != nil {
 			return err
 		}
@@ -1600,8 +1662,86 @@ func (x *Program) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Manifest is a message or part of one of plugin contract 2.
-type Manifest struct {
+// Delivery is one of the strings extend, place, none lists.
+type Delivery string
+
+const (
+	// DeliveryExtend is "extend".
+	DeliveryExtend Delivery = "extend"
+	// DeliveryPlace is "place".
+	DeliveryPlace Delivery = "place"
+	// DeliveryNone is "none".
+	DeliveryNone Delivery = "none"
+)
+
+// Valid says whether Delivery is one of the values.
+func (e Delivery) Valid() bool {
+	switch e {
+	case DeliveryExtend, DeliveryPlace, DeliveryNone:
+		return true
+	}
+	return false
+}
+
+// Merge is the project-owned file merged with the preset, for a tool that cannot extend: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge.
+type Merge struct {
+	// Project is the project's own file below .gragas/presets/<tool>/, in the tool's own syntax; the plugin gives the extension (project.yml).
+	Project string `json:"project"`
+	// File is the merged file, which is one of place: the file the tool reads.
+	File string `json:"file"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Merge) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["project"] = canon.String(x.Project)
+	o["file"] = canon.String(x.File)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Merge) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Merge) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "project", "file"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["project"]
+		if !ok {
+			return fault(p, "has no member project")
+		}
+		s1, err := text(m, pointer(p, "project"), 1, 128, pattern8)
+		if err != nil {
+			return err
+		}
+		x.Project = s1
+	}
+	{
+		m, ok := o["file"]
+		if !ok {
+			return fault(p, "has no member file")
+		}
+		s1, err := text(m, pointer(p, "file"), 1, 128, pattern8)
+		if err != nil {
+			return err
+		}
+		x.File = s1
+	}
+	return nil
+}
+
+// Tool is a plugin of a tool: gragas wires the tool's preset in, runs it and reads what it finds.
+type Tool struct {
 	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it.
 	Needs []string `json:"needs"`
 	// Name is the bundle's folder.
@@ -1613,7 +1753,7 @@ type Manifest struct {
 	// ToolVersions is the tool versions served: one comparator, or a lower and an upper bound. It judges the grant whose id is tool, and no other; the opener refuses a manifest with no such grant.
 	ToolVersions string   `json:"tool_versions"`
 	Targets      []Target `json:"targets"`
-	// Provides is at least one; an op outside it is answered unsupported (C15).
+	// Provides is at least one; an op outside it is answered unsupported (C15). merge is the operation that merges the preset with the project's own file (a manifest that provides it holds merge, and one that holds merge provides it, or the opener refuses it).
 	Provides []Op `json:"provides"`
 	// Extends is true: the project's config extends the installed build, by the line wiring.import names; false: the tool cannot, so gragas places the files of place and setting points the tool at one.
 	Extends bool `json:"extends"`
@@ -1622,7 +1762,7 @@ type Manifest struct {
 	// ConfigLoadsCode is true: the tool's config can load code, a plugins key of a data config among them, so the engine reads every config of the tool at the sandboxed level, whatever its extension. It only tightens. Absent is false: a .json, .yml or .yaml config is read isolated, any other sandboxed.
 	ConfigLoadsCode *bool           `json:"config_loads_code"`
 	Preset          *ManifestPreset `json:"preset"`
-	// Wiring is how a project wires a preset in; absent where the tool needs neither an import nor an install.
+	// Wiring is how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line.
 	Wiring *Wiring `json:"wiring"`
 	// ResolveFrom is the folder, relative to the config set, that a run links into the scratch folder so the tool resolves what the config imports. A folder of the project the tool then loads code from: a trust input of its own, shown at approval Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.
 	ResolveFrom *string `json:"resolve_from"`
@@ -1642,14 +1782,19 @@ type Manifest struct {
 	Programs []Program `json:"programs"`
 	// Wasm is the digest of plugin.wasm.
 	Wasm string `json:"wasm"`
+	// Delivery is how the tool is given the rules, said outright so gragas can tell a person: extend, the project's config extends the installed build; place, gragas places the files of place; none, there is nothing to place and nothing to extend (go vet), which gragas says in a sentence of its own. extend is extends true, place is a place list, none is neither; the opener refuses a manifest whose delivery disagrees with them.
+	Delivery Delivery `json:"delivery"`
+	// Merge is the project-owned file merged with the preset, for a tool that cannot extend: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge.
+	Merge *Merge `json:"merge"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
 // left out.
-func (x Manifest) ToCanon() canon.Value {
+func (x Tool) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = canon.Int(2)
+	o["contract"] = canon.Int(3)
 	o["needs"] = listOf(x.Needs, func(x0 string) canon.Value { return canon.String(x0) })
+	o["kind"] = canon.String("tool")
 	o["name"] = canon.String(x.Name)
 	o["version"] = canon.String(x.Version)
 	o["tool"] = canon.String(x.Tool)
@@ -1690,6 +1835,10 @@ func (x Manifest) ToCanon() canon.Value {
 	}
 	o["programs"] = listOf(x.Programs, func(x0 Program) canon.Value { return x0.ToCanon() })
 	o["wasm"] = canon.String(x.Wasm)
+	o["delivery"] = canon.String(x.Delivery)
+	if x.Merge != nil {
+		o["merge"] = (*x.Merge).ToCanon()
+	}
 	return o
 }
 
@@ -1698,14 +1847,14 @@ func (x Manifest) ToCanon() canon.Value {
 // null, a member the object does not have when it is closed, a member it
 // requires and lacks, a value outside an enum, a pattern or a bound. The
 // *Fault names where, by JSON Pointer.
-func (x *Manifest) FromCanon(v canon.Value) error { return x.read(v, "") }
+func (x *Tool) FromCanon(v canon.Value) error { return x.read(v, "") }
 
-func (x *Manifest) read(v canon.Value, p string) error {
+func (x *Tool) read(v canon.Value, p string) error {
 	o, err := object(v, p)
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "contract", "needs", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "counted", "baseline", "programs", "wasm"); err != nil {
+	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "counted", "baseline", "programs", "wasm", "delivery", "merge"); err != nil {
 		return err
 	}
 	{
@@ -1713,8 +1862,8 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member contract")
 		}
-		if m != canon.Int(2) {
-			return fault(pointer(p, "contract"), "is not 2")
+		if m != canon.Int(3) {
+			return fault(pointer(p, "contract"), "is not 3")
 		}
 	}
 	{
@@ -1728,7 +1877,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern22)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern23)
 			if err != nil {
 				return err
 			}
@@ -1739,11 +1888,20 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		}
 	}
 	{
+		m, ok := o["kind"]
+		if !ok {
+			return fault(p, "has no member kind")
+		}
+		if m != canon.String("tool") {
+			return fault(pointer(p, "kind"), "is not tool")
+		}
+	}
+	{
 		m, ok := o["name"]
 		if !ok {
 			return fault(p, "has no member name")
 		}
-		s1, err := text(m, pointer(p, "name"), 0, 64, pattern17)
+		s1, err := text(m, pointer(p, "name"), 0, 64, pattern18)
 		if err != nil {
 			return err
 		}
@@ -1754,7 +1912,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern23)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern24)
 		if err != nil {
 			return err
 		}
@@ -1765,7 +1923,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member tool")
 		}
-		s1, err := text(m, pointer(p, "tool"), 0, 64, pattern17)
+		s1, err := text(m, pointer(p, "tool"), 0, 64, pattern18)
 		if err != nil {
 			return err
 		}
@@ -1776,7 +1934,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member tool_versions")
 		}
-		s1, err := text(m, pointer(p, "tool_versions"), 0, 256, pattern18)
+		s1, err := text(m, pointer(p, "tool_versions"), 0, 256, pattern19)
 		if err != nil {
 			return err
 		}
@@ -1822,7 +1980,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 				return err
 			}
 			if !Op(s2).Valid() {
-				return fault(index(pointer(p, "provides"), i1), "is not one of plan, entries, findings, rank, preset")
+				return fault(index(pointer(p, "provides"), i1), "is not one of plan, entries, findings, rank, preset, merge")
 			}
 			x.Provides[i1] = Op(s2)
 		}
@@ -1908,7 +2066,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 			}
 			x.Place = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "place"), i1), 1, 128, pattern7)
+				s2, err := text(e1, index(pointer(p, "place"), i1), 1, 128, pattern8)
 				if err != nil {
 					return err
 				}
@@ -1993,7 +2151,435 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern24)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern25)
+		if err != nil {
+			return err
+		}
+		x.Wasm = s1
+	}
+	{
+		m, ok := o["delivery"]
+		if !ok {
+			return fault(p, "has no member delivery")
+		}
+		s1, err := text(m, pointer(p, "delivery"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !Delivery(s1).Valid() {
+			return fault(pointer(p, "delivery"), "is not one of extend, place, none")
+		}
+		x.Delivery = Delivery(s1)
+	}
+	{
+		m, ok := o["merge"]
+		if ok {
+			var s Merge
+			if err := s.read(m, pointer(p, "merge")); err != nil {
+				return err
+			}
+			x.Merge = &s
+		}
+	}
+	return nil
+}
+
+// FilePatternForm is one of the strings list, string lists.
+type FilePatternForm string
+
+const (
+	// FilePatternFormList is "list".
+	FilePatternFormList FilePatternForm = "list"
+	// FilePatternFormString is "string".
+	FilePatternFormString FilePatternForm = "string"
+)
+
+// Valid says whether FilePatternForm is one of the values.
+func (e FilePatternForm) Valid() bool {
+	switch e {
+	case FilePatternFormList, FilePatternFormString:
+		return true
+	}
+	return false
+}
+
+// FilePattern is the harness's field that attaches a rule file by the file patterns of its rules; one rule file carries several patterns.
+type FilePattern struct {
+	// Field is the key of the rule file's front matter that holds the patterns.
+	Field string `json:"field"`
+	// Form is list: one item per pattern; string: the patterns joined by separator.
+	Form FilePatternForm `json:"form"`
+	// Separator is required where form is string, refused where it is list; the opener holds it.
+	Separator *string `json:"separator"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x FilePattern) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["field"] = canon.String(x.Field)
+	o["form"] = canon.String(x.Form)
+	if x.Separator != nil {
+		o["separator"] = canon.String((*x.Separator))
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *FilePattern) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *FilePattern) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "field", "form", "separator"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["field"]
+		if !ok {
+			return fault(p, "has no member field")
+		}
+		s1, err := text(m, pointer(p, "field"), 1, 64, pattern26)
+		if err != nil {
+			return err
+		}
+		x.Field = s1
+	}
+	{
+		m, ok := o["form"]
+		if !ok {
+			return fault(p, "has no member form")
+		}
+		s1, err := text(m, pointer(p, "form"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !FilePatternForm(s1).Valid() {
+			return fault(pointer(p, "form"), "is not one of list, string")
+		}
+		x.Form = FilePatternForm(s1)
+	}
+	{
+		m, ok := o["separator"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern27)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.Separator = &s
+		}
+	}
+	return nil
+}
+
+// Hook is the harness's before-edit hook, which gragas prints and never writes: the settings file it stands in, the event, and the words of its command.
+type Hook struct {
+	File    string  `json:"file"`
+	Event   string  `json:"event"`
+	Matcher *string `json:"matcher"`
+	// Argv is the words of the hook's command; {query} is the saved query the hook runs and {file} the file about to be edited, which gragas fills. It prints and exits 0.
+	Argv []string `json:"argv"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Hook) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["file"] = canon.String(x.File)
+	o["event"] = canon.String(x.Event)
+	if x.Matcher != nil {
+		o["matcher"] = canon.String((*x.Matcher))
+	}
+	o["argv"] = listOf(x.Argv, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Hook) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Hook) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "file", "event", "matcher", "argv"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["file"]
+		if !ok {
+			return fault(p, "has no member file")
+		}
+		s1, err := text(m, pointer(p, "file"), 0, 4096, pattern1)
+		if err != nil {
+			return err
+		}
+		if !pattern2.MatchString(s1) {
+			return fault(pointer(p, "file"), "does not match %s", pattern2)
+		}
+		x.File = s1
+	}
+	{
+		m, ok := o["event"]
+		if !ok {
+			return fault(p, "has no member event")
+		}
+		s1, err := text(m, pointer(p, "event"), 1, 64, pattern28)
+		if err != nil {
+			return err
+		}
+		x.Event = s1
+	}
+	{
+		m, ok := o["matcher"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern29)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.Matcher = &s
+		}
+	}
+	{
+		m, ok := o["argv"]
+		if !ok {
+			return fault(p, "has no member argv")
+		}
+		a1, err := array(m, pointer(p, "argv"), 1, 16)
+		if err != nil {
+			return err
+		}
+		x.Argv = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern30)
+			if err != nil {
+				return err
+			}
+			x.Argv[i1] = s2
+		}
+	}
+	return nil
+}
+
+// HarnessSpec is a message or part of one of plugin contract 2.
+type HarnessSpec struct {
+	// Folder is the folder below the project where the index and the rule files go: relative, no segment that is .. , no segment that is .git, .github, .gragas (gragas is its only writer), .husky or .githooks (hook folders run code at commit) in any case (.git, .GIT), and no segment that ends in a dot, which Windows drops (.git. names .git); the segment .harness and the segment ..x are names.
+	Folder string `json:"folder"`
+	// Index is the index's file name in folder, which is never config in any case: the tool's own file of that name is not the index.
+	Index string `json:"index"`
+	// FilePattern is the harness's field that attaches a rule file by the file patterns of its rules; one rule file carries several patterns.
+	FilePattern FilePattern `json:"file_pattern"`
+	// Hook is the harness's before-edit hook, which gragas prints and never writes: the settings file it stands in, the event, and the words of its command.
+	Hook Hook `json:"hook"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x HarnessSpec) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["folder"] = canon.String(x.Folder)
+	o["index"] = canon.String(x.Index)
+	o["file_pattern"] = x.FilePattern.ToCanon()
+	o["hook"] = x.Hook.ToCanon()
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *HarnessSpec) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *HarnessSpec) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "folder", "index", "file_pattern", "hook"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["folder"]
+		if !ok {
+			return fault(p, "has no member folder")
+		}
+		s1, err := text(m, pointer(p, "folder"), 0, 4096, pattern1)
+		if err != nil {
+			return err
+		}
+		if !pattern31.MatchString(s1) {
+			return fault(pointer(p, "folder"), "does not match %s", pattern31)
+		}
+		x.Folder = s1
+	}
+	{
+		m, ok := o["index"]
+		if !ok {
+			return fault(p, "has no member index")
+		}
+		s1, err := text(m, pointer(p, "index"), 1, 128, pattern8)
+		if err != nil {
+			return err
+		}
+		if !pattern32.MatchString(s1) {
+			return fault(pointer(p, "index"), "does not match %s", pattern32)
+		}
+		x.Index = s1
+	}
+	{
+		m, ok := o["file_pattern"]
+		if !ok {
+			return fault(p, "has no member file_pattern")
+		}
+		if err := x.FilePattern.read(m, pointer(p, "file_pattern")); err != nil {
+			return err
+		}
+	}
+	{
+		m, ok := o["hook"]
+		if !ok {
+			return fault(p, "has no member hook")
+		}
+		if err := x.Hook.read(m, pointer(p, "hook")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Harness is a plugin of an agent harness: it holds everything true of that harness, so gragas names none.
+type Harness struct {
+	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it.
+	Needs []string `json:"needs"`
+	// Name is the bundle's folder.
+	Name string `json:"name"`
+	// Version is the plugin's own version, its folder below the name: three whole numbers with no leading zero, so semver orders it.
+	Version string      `json:"version"`
+	Harness HarnessSpec `json:"harness"`
+	// Wasm is the digest of plugin.wasm.
+	Wasm string `json:"wasm"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Harness) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["contract"] = canon.Int(3)
+	o["needs"] = listOf(x.Needs, func(x0 string) canon.Value { return canon.String(x0) })
+	o["kind"] = canon.String("harness")
+	o["name"] = canon.String(x.Name)
+	o["version"] = canon.String(x.Version)
+	o["harness"] = x.Harness.ToCanon()
+	o["wasm"] = canon.String(x.Wasm)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Harness) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Harness) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "contract", "needs", "kind", "name", "version", "harness", "wasm"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["contract"]
+		if !ok {
+			return fault(p, "has no member contract")
+		}
+		if m != canon.Int(3) {
+			return fault(pointer(p, "contract"), "is not 3")
+		}
+	}
+	{
+		m, ok := o["needs"]
+		if !ok {
+			return fault(p, "has no member needs")
+		}
+		a1, err := array(m, pointer(p, "needs"), 0, 64)
+		if err != nil {
+			return err
+		}
+		x.Needs = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern23)
+			if err != nil {
+				return err
+			}
+			x.Needs[i1] = s2
+		}
+		if err := distinct(x.Needs, pointer(p, "needs")); err != nil {
+			return err
+		}
+	}
+	{
+		m, ok := o["kind"]
+		if !ok {
+			return fault(p, "has no member kind")
+		}
+		if m != canon.String("harness") {
+			return fault(pointer(p, "kind"), "is not harness")
+		}
+	}
+	{
+		m, ok := o["name"]
+		if !ok {
+			return fault(p, "has no member name")
+		}
+		s1, err := text(m, pointer(p, "name"), 0, 64, pattern18)
+		if err != nil {
+			return err
+		}
+		x.Name = s1
+	}
+	{
+		m, ok := o["version"]
+		if !ok {
+			return fault(p, "has no member version")
+		}
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern24)
+		if err != nil {
+			return err
+		}
+		x.Version = s1
+	}
+	{
+		m, ok := o["harness"]
+		if !ok {
+			return fault(p, "has no member harness")
+		}
+		if err := x.Harness.read(m, pointer(p, "harness")); err != nil {
+			return err
+		}
+	}
+	{
+		m, ok := o["wasm"]
+		if !ok {
+			return fault(p, "has no member wasm")
+		}
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern25)
 		if err != nil {
 			return err
 		}

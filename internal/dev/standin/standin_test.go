@@ -21,8 +21,8 @@ type inProcess struct {
 	codec *wire.Codec
 }
 
-func (inProcess) Manifest() plugin.Manifest { return plugin.Manifest{Name: "standin"} }
-func (inProcess) Close() error              { return nil }
+func (inProcess) Manifest() plugin.Tool { return plugin.Tool{Name: "standin"} }
+func (inProcess) Close() error          { return nil }
 
 func (p inProcess) Plan(_ context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
 	b, err := wire.Canonical(in.ToCanon())

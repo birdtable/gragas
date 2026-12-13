@@ -20,22 +20,21 @@ func wasm() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 // row replaces to plant one fault.
 func manifest(t *testing.T, replace ...string) []byte {
 	t.Helper()
-	m := `contract: 2
-needs: []
-name: standin
-version: 1.0.0
-tool: standin
-tool_versions: ">=1.0.0 <2.0.0"
-targets: [source]
-provides: [entries]
-extends: false
-warning: false
-programs:
-  - id: standin
-    path: bin/standin
-    version_argv: [--version]
-    versions: ">=1.0.0 <2.0.0"
-wasm: ` + digest.Prefixed(wasm()) + "\n"
+	m := `{
+"contract": 3,
+"needs": [],
+"kind": "tool",
+"name": "standin",
+"version": "1.0.0",
+"tool": "standin",
+"tool_versions": ">=1.0.0 <2.0.0",
+"targets": ["source"],
+"provides": ["entries"],
+"delivery": "none",
+"extends": false,
+"warning": false,
+"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}],
+"wasm": "` + digest.Prefixed(wasm()) + "\"\n}\n"
 	for i := 0; i+1 < len(replace); i += 2 {
 		if !strings.Contains(m, replace[i]) {
 			t.Fatalf("the plant %q is not in the manifest", replace[i])
@@ -57,7 +56,7 @@ func locked(manifest, module []byte, other ...model.File) model.PluginBundle {
 
 // sumOf is the digest of a bundle of the two files and the others.
 func sumOf(manifest, module []byte, other ...model.File) model.Digest {
-	return pluginbundle.Digest(append([]model.File{{Path: "plugin.yaml", Data: manifest}, {Path: "plugin.wasm", Data: module}}, other...))
+	return pluginbundle.Digest(append([]model.File{{Path: "manifest.json", Data: manifest}, {Path: "plugin.wasm", Data: module}}, other...))
 }
 
 // testdata is the other files of a bundle that carries its fixtures.
@@ -84,11 +83,11 @@ func many(n int) []model.File {
 	return out
 }
 
-// padded is the manifest of standin 1.0.0 grown by a comment to n bytes.
+// padded is the manifest of standin 1.0.0 grown by white space to n bytes.
 func padded(t *testing.T, n int) []byte {
 	t.Helper()
 	m := manifest(t)
-	return append(m, []byte("#"+strings.Repeat("x", n-len(m)-2)+"\n")...)
+	return append(m, []byte(strings.Repeat(" ", n-len(m)))...)
 }
 
 // TestABundleAsLockedIsJudgedWhole: a bundle read as it was locked, whose
@@ -123,8 +122,8 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 	changed := locked(manifest(t), wasm())
 	changed.Locked = sumOf(manifest(t), []byte("the module as it was locked"))
 	// A changed bundle is refused on its digest before its manifest is read,
-	// so even one that is no YAML at all is ErrDigest.
-	changedAndBroken := locked([]byte("{ not: [yaml"), wasm())
+	// so even one that is no JSON at all is ErrDigest.
+	changedAndBroken := locked([]byte("{ not: [json"), wasm())
 	changedAndBroken.Locked = changed.Locked
 	// A reader that reports the lock's digest over bytes that are not the
 	// lock's: the judge sums the bytes and does not take its word.
@@ -172,39 +171,36 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 		{"a path that is the folder", standin(), withOther(t, "."), port.ErrDigest, "not a clean path"},
 		{"a file of no path", standin(), withOther(t, ""), port.ErrDigest, "holds a file of no path"},
 		{"a path that paints the screen", standin(), withOther(t, "\x1b[31m/../x"), port.ErrDigest, "holds \\x1b[31m/../x"},
-		{"another file named plugin.yaml", standin(), withOther(t, "plugin.yaml"), port.ErrDigest, "holds plugin.yaml and plugin.yaml, which one folder cannot both hold"},
-		{"plugin.yaml again in another case", standin(), withOther(t, "Plugin.YAML"), port.ErrDigest, "holds plugin.yaml and Plugin.YAML"},
+		{"another file named manifest.json", standin(), withOther(t, "manifest.json"), port.ErrDigest, "holds manifest.json and manifest.json, which one folder cannot both hold"},
+		{"manifest.json again in another case", standin(), withOther(t, "Manifest.JSON"), port.ErrDigest, "holds manifest.json and Manifest.JSON"},
 		{"two folders that differ in case", standin(), withOther(t, "testdata/A/x", "testdata/a/y"), port.ErrDigest, "holds testdata/A/x and testdata/a/y"},
 		{"a name and that name with a dot after it", standin(), withOther(t, "testdata/x", "testdata/x."), port.ErrDigest, "which one folder cannot both hold"},
 		{"a file and a folder of one name", standin(), withOther(t, "testdata", "testdata/x"), port.ErrDigest, "holds testdata and testdata/x"},
 		{"a bundle changed since its lock", standin(), changed, port.ErrDigest, "and its lock holds " + string(changed.Locked)},
 		{"a changed bundle whose manifest is no YAML", standin(), changedAndBroken, port.ErrDigest, "reads as " + string(changedAndBroken.Read)},
 		{"a lock whose ref paints the screen", model.PluginRef{Name: painted, Version: "1.0.0"}, bareHex, port.ErrDigest, "the lock of stand\\x1b[31min 1.0.0"},
-		{"a manifest name with a control character", standin(), locked(manifest(t, "name: standin", "name: \"stand\\x1b[31min\""), wasm()), port.ErrManifest, "/name"},
-		{"a lock whose name paints the screen, and a manifest that is not it", model.PluginRef{Name: painted, Version: "1.0.0"}, locked(manifest(t), wasm()), port.ErrManifest, "plugin.yaml names standin 1.0.0, and the lock installs it as stand\\x1b[31min 1.0.0"},
+		{"a manifest name with a control character", standin(), locked(manifest(t, `"name": "standin"`, `"name": "stand\u001b[31min"`), wasm()), port.ErrManifest, "/name"},
+		{"a lock whose name paints the screen, and a manifest that is not it", model.PluginRef{Name: painted, Version: "1.0.0"}, locked(manifest(t), wasm()), port.ErrManifest, "manifest.json names standin 1.0.0, and the lock installs it as stand\\x1b[31min 1.0.0"},
 		{"a manifest a byte over its cap", standin(), locked(padded(t, pluginbundle.MaxManifest+1), wasm()), port.ErrManifest, "is 65537 bytes, over the 65536 a manifest may hold"},
-		{"a contract that is NaN", standin(), locked(manifest(t, "contract: 2", "contract: .nan"), wasm()), port.ErrManifest, "no JSON form (NaN)"},
-		{"a contract that is infinite", standin(), locked(manifest(t, "contract: 2", "contract: .inf"), wasm()), port.ErrManifest, "no JSON form (+Inf)"},
-		{"a value that is minus infinity", standin(), locked(manifest(t, "warning: false", "warning: -.inf"), wasm()), port.ErrManifest, "no JSON form (-Inf)"},
-		{"a manifest that is no YAML", standin(), locked([]byte("{ not: [yaml"), wasm()), port.ErrManifest, "is not one plain YAML document"},
-		{"no plugin.yaml", standin(), locked(nil, wasm()), port.ErrManifest, "the bundle of standin 1.0.0 holds no plugin.yaml"},
-		{"a plugin.yaml of no bytes", standin(), locked([]byte{}, wasm()), port.ErrManifest, "holds no plugin.yaml, or an empty one"},
+		{"a contract that is NaN", standin(), locked(manifest(t, `"contract": 3`, `"contract": NaN`), wasm()), port.ErrManifest, "is not one JSON document"},
+		{"a manifest that is no JSON", standin(), locked([]byte("{ not: [json"), wasm()), port.ErrManifest, "is not one JSON document"},
+		{"no manifest.json", standin(), locked(nil, wasm()), port.ErrManifest, "the bundle of standin 1.0.0 holds no manifest.json"},
+		{"a manifest.json of no bytes", standin(), locked([]byte{}, wasm()), port.ErrManifest, "holds no manifest.json, or an empty one"},
 		{"no plugin.wasm", standin(), locked(manifest(t), nil), port.ErrModule, "the bundle of standin 1.0.0 holds no plugin.wasm"},
-		{"a plugin.wasm of no bytes, which its manifest names", standin(), locked(manifest(t, "wasm: "+digest.Prefixed(wasm()), "wasm: "+digest.Prefixed(nil)), []byte{}), port.ErrModule, "holds no plugin.wasm, or an empty one"},
-		{"a manifest that is a comment alone", standin(), locked([]byte("# nothing\n"), wasm()), port.ErrManifest, "is not a mapping"},
-		{"a manifest that is a list", standin(), locked([]byte("- contract\n"), wasm()), port.ErrManifest, "is not a mapping"},
-		{"a manifest with an alias", standin(), locked(manifest(t, "tool: standin", "tool: &t standin\nwarning_tool: *t"), wasm()), port.ErrManifest, "plugin.yaml of standin 1.0.0 is not one plain YAML document"},
-		{"a painted key written twice, which the YAML error quotes", standin(), locked(manifest(t, "warning: false", "warning: false\n\"pa\\x1b[31mint\": 1\n\"pa\\x1b[31mint\": 2"), wasm()), port.ErrManifest, "pa\\x1b[31mint"},
-		{"a key written twice", standin(), locked(manifest(t, "tool: standin", "tool: standin\ntool: other"), wasm()), port.ErrManifest, "is not one plain YAML document"},
-		{"a timestamp", standin(), locked(manifest(t, "warning: false", "warning: 2026-11-23"), wasm()), port.ErrManifest, "no JSON form"},
-		{"a plugin of contract 1, which this gragas no longer reads", standin(), locked(manifest(t, "contract: 2", "contract: 1"), wasm()), port.ErrContract, "plugin.yaml of standin 1.0.0 is of contract 1, and this gragas reads contract 2"},
-		{"a later contract with a key contract 2 lacks", standin(), locked(manifest(t, "contract: 2", "contract: 3\nlater: true"), wasm()), port.ErrContract, "is of contract 3, and this gragas reads contract 2"},
-		{"no contract", standin(), locked(manifest(t, "contract: 2\n", ""), wasm()), port.ErrManifest, "contract"},
-		{"an unknown key", standin(), locked(manifest(t, "warning: false", "warning: false\nnetwork: true"), wasm()), port.ErrManifest, "network"},
-		{"another name", standin(), locked(manifest(t, "name: standin", "name: other"), wasm()), port.ErrManifest, "plugin.yaml names other 1.0.0, and the lock installs it as standin 1.0.0"},
-		{"another version", standin(), locked(manifest(t, "version: 1.0.0", "version: 1.0.1"), wasm()), port.ErrManifest, "names standin 1.0.1"},
+		{"a plugin.wasm of no bytes, which its manifest names", standin(), locked(manifest(t, `"wasm": "`+digest.Prefixed(wasm())+`"`, `"wasm": "`+digest.Prefixed(nil)+`"`), []byte{}), port.ErrModule, "holds no plugin.wasm, or an empty one"},
+		{"a manifest that is a list", standin(), locked([]byte("[\"contract\"]\n"), wasm()), port.ErrManifest, "is not an object"},
+		{"a painted key written twice, which the error quotes", standin(), locked(manifest(t, `"warning": false`, "\"warning\": false,\n\"pa\\u001b[31mint\": 1,\n\"pa\\u001b[31mint\": 2"), wasm()), port.ErrManifest, "pa\\\\x1b[31mint"},
+		{"a key written twice", standin(), locked(manifest(t, `"tool": "standin"`, "\"tool\": \"standin\",\n\"tool\": \"other\""), wasm()), port.ErrManifest, "is not one JSON document"},
+		{"a plugin of contract 1, which this gragas no longer reads", standin(), locked(manifest(t, `"contract": 3`, `"contract": 1`), wasm()), port.ErrContract, "manifest.json of standin 1.0.0 is of contract 1, and this gragas reads contract 3"},
+		{"a later contract with a key contract 3 lacks", standin(), locked(manifest(t, `"contract": 3`, "\"contract\": 4,\n\"later\": true"), wasm()), port.ErrContract, "is of contract 4, and this gragas reads contract 3"},
+		{"no contract", standin(), locked(manifest(t, "\"contract\": 3,\n", ""), wasm()), port.ErrManifest, "contract"},
+		{"an unknown key", standin(), locked(manifest(t, `"warning": false`, "\"warning\": false,\n\"network\": true"), wasm()), port.ErrManifest, "network"},
+		{"another name", standin(), locked(manifest(t, `"name": "standin"`, `"name": "other"`), wasm()), port.ErrManifest, "manifest.json names other 1.0.0, and the lock installs it as standin 1.0.0"},
+		{"another version", standin(), locked(manifest(t, `"version": "1.0.0"`, `"version": "1.0.1"`), wasm()), port.ErrManifest, "names standin 1.0.1"},
 		{"a module the manifest's wasm is not", standin(), locked(manifest(t), []byte("another module")), port.ErrDigest, "and the module's is " + digest.Prefixed([]byte("another module"))},
-		{"a wasm in bare hex", standin(), locked(manifest(t, "wasm: "+digest.Prefixed(wasm()), "wasm: "+digest.Hex(wasm())), wasm()), port.ErrManifest, "/wasm does not match"},
+		{"a wasm in bare hex", standin(), locked(manifest(t, `"wasm": "`+digest.Prefixed(wasm())+`"`, `"wasm": "`+digest.Hex(wasm())+`"`), wasm()), port.ErrManifest, "/wasm does not match"},
+		{"a plugin of contract 2, which holds a plugin.yaml and no manifest.json", standin(), locked(nil, wasm(), model.File{Path: "plugin.yaml", Data: []byte("contract: 2\n")}), port.ErrContract, "is of contract 2, with a plugin.yaml, and this gragas reads contract 3, with a manifest.json"},
+		{"a kind that is neither", standin(), locked(manifest(t, `"kind": "tool"`, `"kind": "other"`), wasm()), port.ErrManifest, "/kind is not tool or harness"},
 	}
 	sentinels := []error{port.ErrDigest, port.ErrManifest, port.ErrContract, port.ErrModule}
 	for _, r := range rows {
@@ -229,7 +225,7 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 	}
 }
 
-// TestAManifestAtItsCapIsJudgedWhole: a plugin.yaml of MaxManifest bytes is
+// TestAManifestAtItsCapIsJudgedWhole: a manifest.json of MaxManifest bytes is
 // read, and one a byte over is refused (the row above).
 //
 // boundary: MaxManifest
@@ -263,8 +259,8 @@ func TestABundleOfFilesAtItsBoundIsJudgedWhole(t *testing.T) {
 func TestTheDigestIsOfEveryFileInPathOrder(t *testing.T) {
 	t.Parallel()
 	y, w := []byte("name: x\n"), wasm()
-	want := model.Digest(digest.Prefixed([]byte("11:plugin.wasm" + strconv.Itoa(len(w)) + ":" + digest.Hex(w) + "\n11:plugin.yaml8:" + digest.Hex(y) + "\n")))
-	two := []model.File{{Path: "plugin.yaml", Data: y}, {Path: "plugin.wasm", Data: w}}
+	want := model.Digest(digest.Prefixed([]byte("13:manifest.json8:" + digest.Hex(y) + "\n11:plugin.wasm" + strconv.Itoa(len(w)) + ":" + digest.Hex(w) + "\n")))
+	two := []model.File{{Path: "manifest.json", Data: y}, {Path: "plugin.wasm", Data: w}}
 	if got := pluginbundle.Digest(two); got != want {
 		t.Errorf("Digest = %s, want %s", got, want)
 	}

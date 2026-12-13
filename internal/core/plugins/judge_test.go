@@ -12,9 +12,10 @@ import (
 // good is a manifest Judge has nothing against, with a grant of each form:
 // the tool as a script, its interpreter pinned, and a second program at a
 // path.
-func good() plugin.Manifest {
-	return plugin.Manifest{
+func good() plugin.Tool {
+	return plugin.Tool{
 		Needs:        []string{},
+		Delivery:     plugin.DeliveryNone,
 		Name:         "lintel",
 		Version:      "1.0.0",
 		Tool:         "lintel",
@@ -35,7 +36,7 @@ func good() plugin.Manifest {
 	}
 }
 
-func refusal(t *testing.T, m plugin.Manifest) *plugins.ManifestError {
+func refusal(t *testing.T, m plugin.Tool) *plugins.ManifestError {
 	t.Helper()
 	err := plugins.Judge(m)
 	var me *plugins.ManifestError
@@ -50,7 +51,7 @@ func refusal(t *testing.T, m plugin.Manifest) *plugins.ManifestError {
 // schema lets through with one thing wrong, unless the row says otherwise.
 func TestTheGoodManifestIsOneTheSchemaTakes(t *testing.T) {
 	t.Parallel()
-	var back plugin.Manifest
+	var back plugin.Tool
 	if err := back.FromCanon(good().ToCanon()); err != nil {
 		t.Fatalf("the generated types refuse the good manifest: %v", err)
 	}
@@ -91,31 +92,31 @@ func TestJudgeHasNothingAgainstAGoodManifest(t *testing.T) {
 func TestJudgeRefusesWhatTheSchemaCannotHold(t *testing.T) {
 	t.Parallel()
 	for name, row := range map[string]struct {
-		plant            func(m *plugin.Manifest)
+		plant            func(m *plugin.Tool)
 		path, form, says string
 	}{
 		"a grant id given twice": {
-			func(m *plugin.Manifest) { m.Programs[2].At.ID = "runtime" },
+			func(m *plugin.Tool) { m.Programs[2].At.ID = "runtime" },
 			"/programs/2/id", plugins.FormPath, "also grant 1's",
 		},
 		"the tool's id given twice, the second the weaker": {
-			func(m *plugin.Manifest) {
+			func(m *plugin.Tool) {
 				m.Programs = append(m.Programs, plugin.Program{Found: &plugin.ProgramFound{ID: "lintel", Versions: ">=0.0.0", VersionArgv: []string{"-v"}}})
 			},
 			"/programs/3/id", plugins.FormPinned, "also grant 0's",
 		},
 		"no grant whose id is the tool": {
-			func(m *plugin.Manifest) { m.Tool = "other" },
+			func(m *plugin.Tool) { m.Tool = "other" },
 			"/tool", "", "no grant's id is other",
 		},
 		"an exclusions path given twice": {
-			func(m *plugin.Manifest) {
+			func(m *plugin.Tool) {
 				m.Counted = &plugin.Counted{Exclusions: [][]string{{"a", "b"}, {"c"}, {"a", "b"}}}
 			},
 			"/counted/exclusions/2", "", "the path a.b is also exclusions 0's",
 		},
 		"a loosening at given twice, by values then unless": {
-			func(m *plugin.Manifest) {
+			func(m *plugin.Tool) {
 				m.Counted = &plugin.Counted{Loosening: []plugin.Loosening{
 					{Values: &plugin.LooseningValues{At: []string{"run", "tests"}, Values: []string{"false"}}},
 					{Unless: &plugin.LooseningUnless{At: []string{"run", "tests"}, Unless: "true"}},
@@ -124,71 +125,71 @@ func TestJudgeRefusesWhatTheSchemaCannotHold(t *testing.T) {
 			"/counted/loosening/1/at", "", "the at run.tests is also loosening 0's",
 		},
 		"the tool's grant with other versions": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.Versions = ">=8.0.0 <10.0.0" },
+			func(m *plugin.Tool) { m.Programs[0].Script.Versions = ">=8.0.0 <10.0.0" },
 			"/programs/0/versions", plugins.FormScript, ">=8.0.0 <10.0.0",
 		},
 		"a script's manifest under .bin": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.Manifest = "deps/.bin/package.json" },
+			func(m *plugin.Tool) { m.Programs[0].Script.Manifest = "deps/.bin/package.json" },
 			"/programs/0/manifest", plugins.FormScript, ".bin folder",
 		},
 		"a pattern RE2 does not compile: a look-ahead": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.VersionPattern = new(`v(?=[0-9])([0-9.]+)`) },
+			func(m *plugin.Tool) { m.Programs[0].Script.VersionPattern = new(`v(?=[0-9])([0-9.]+)`) },
 			"/programs/0/version_pattern", plugins.FormScript, "not a pattern of RE2",
 		},
 		"a pattern RE2 does not compile: a back-reference": {
-			func(m *plugin.Manifest) { m.Programs[1].Found.VersionPattern = new(`(v)\1`) },
+			func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new(`(v)\1`) },
 			"/programs/1/version_pattern", plugins.FormPinned, "not a pattern of RE2",
 		},
 		"a pattern that is not closed": {
-			func(m *plugin.Manifest) { m.Programs[1].Found.VersionPattern = new(`v([0-9.]+`) },
+			func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new(`v([0-9.]+`) },
 			"/programs/1/version_pattern", plugins.FormPinned, "not a pattern of RE2",
 		},
 		"a pattern with no group": {
-			func(m *plugin.Manifest) { m.Programs[1].Found.VersionPattern = new(`v[0-9.]+`) },
+			func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new(`v[0-9.]+`) },
 			"/programs/1/version_pattern", plugins.FormPinned, "has 0 groups",
 		},
 		"a pattern whose one group does not capture": {
-			func(m *plugin.Manifest) { m.Programs[1].Found.VersionPattern = new(`v(?:[0-9.]+)`) },
+			func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new(`v(?:[0-9.]+)`) },
 			"/programs/1/version_pattern", plugins.FormPinned, "has 0 groups",
 		},
 		"a pattern with two groups": {
-			func(m *plugin.Manifest) { m.Programs[2].At.VersionPattern = new(`(v)([0-9.]+)`) },
+			func(m *plugin.Tool) { m.Programs[2].At.VersionPattern = new(`(v)([0-9.]+)`) },
 			"/programs/2/version_pattern", plugins.FormPath, "has 2 groups",
 		},
 		// The schema asks one character at least; a value that came past
 		// no schema is refused all the same.
 		"an empty pattern": {
-			func(m *plugin.Manifest) { m.Programs[1].Found.VersionPattern = new("") },
+			func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new("") },
 			"/programs/1/version_pattern", plugins.FormPinned, "has 0 groups",
 		},
 		".git in the preset's path": {
-			func(m *plugin.Manifest) { m.Preset.Path = ".git/hooks/pre-commit" },
+			func(m *plugin.Tool) { m.Preset.Path = ".git/hooks/pre-commit" },
 			"/preset/path", "", ".git folder",
 		},
 		".git in a grant's path": {
-			func(m *plugin.Manifest) { m.Programs[2].At.Path = "vendor/.git/tidy" },
+			func(m *plugin.Tool) { m.Programs[2].At.Path = "vendor/.git/tidy" },
 			"/programs/2/path", plugins.FormPath, ".git folder",
 		},
 		".git in resolve_from": {
-			func(m *plugin.Manifest) { m.ResolveFrom = new(".git") },
+			func(m *plugin.Tool) { m.ResolveFrom = new(".git") },
 			"/resolve_from", "", ".git folder",
 		},
 		".git in a preset input": {
-			func(m *plugin.Manifest) { m.Preset.Inputs[1] = ".git/config" },
+			func(m *plugin.Tool) { m.Preset.Inputs[1] = ".git/config" },
 			"/preset/inputs/1", "", ".git folder",
 		},
 		".git in a script's manifest": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.Manifest = ".git/package.json" },
+			func(m *plugin.Tool) { m.Programs[0].Script.Manifest = ".git/package.json" },
 			"/programs/0/manifest", plugins.FormScript, ".git folder",
 		},
 		// Two values no schema read: the generated types hold a grant to
 		// exactly one form, and Judge does not lean on that.
 		"a grant of no form": {
-			func(m *plugin.Manifest) { m.Programs[1] = plugin.Program{} },
+			func(m *plugin.Tool) { m.Programs[1] = plugin.Program{} },
 			"/programs/1", "", "holds 0 of the three forms",
 		},
 		"a grant of two forms": {
-			func(m *plugin.Manifest) {
+			func(m *plugin.Tool) {
 				m.Programs[1].At = &plugin.ProgramAt{ID: "runtime", Versions: ">=20.0.0", VersionArgv: []string{"--version"}, Path: "deps/runtime"}
 			},
 			"/programs/1", "", "holds 2 of the three forms",
@@ -212,7 +213,7 @@ func TestJudgeRefusesWhatTheSchemaCannotHold(t *testing.T) {
 
 // cached is the good manifest with the feature cache-vars needed and a
 // cache_vars in a grant of each form.
-func cached() plugin.Manifest {
+func cached() plugin.Tool {
 	m := good()
 	m.Needs = []string{plugin.FeatureCacheVars}
 	m.Programs[0].Script.CacheVars = []string{"LINTEL_CACHE"}
@@ -228,7 +229,7 @@ func cached() plugin.Manifest {
 func TestJudgeHasNothingAgainstCacheVarsTheFeatureCovers(t *testing.T) {
 	t.Parallel()
 	m := cached()
-	var back plugin.Manifest
+	var back plugin.Tool
 	if err := back.FromCanon(m.ToCanon()); err != nil {
 		t.Fatalf("the generated types refuse the manifest with cache_vars: %v", err)
 	}
@@ -244,57 +245,57 @@ func TestJudgeHasNothingAgainstCacheVarsTheFeatureCovers(t *testing.T) {
 func TestJudgeHoldsCacheVarsToTheSchemaAndTheFeature(t *testing.T) {
 	t.Parallel()
 	for name, row := range map[string]struct {
-		plant            func(m *plugin.Manifest)
+		plant            func(m *plugin.Tool)
 		path, form, says string
 	}{
 		"cache_vars with no cache-vars in needs": {
-			func(m *plugin.Manifest) { m.Needs = []string{} },
+			func(m *plugin.Tool) { m.Needs = []string{} },
 			"/programs/0/cache_vars", plugins.FormScript, "needs does not name cache-vars",
 		},
 		"cache-vars in needs with no cache_vars": {
-			func(m *plugin.Manifest) {
+			func(m *plugin.Tool) {
 				m.Programs[0].Script.CacheVars, m.Programs[1].Found.CacheVars, m.Programs[2].At.CacheVars = nil, nil, nil
 			},
 			"/needs/0", "", "no grant gives cache_vars",
 		},
 		"an empty list": {
-			func(m *plugin.Manifest) { m.Programs[1].Found.CacheVars = []string{} },
+			func(m *plugin.Tool) { m.Programs[1].Found.CacheVars = []string{} },
 			"/programs/1/cache_vars", plugins.FormPinned, "is empty",
 		},
 		"nine names": {
-			func(m *plugin.Manifest) {
+			func(m *plugin.Tool) {
 				m.Programs[2].At.CacheVars = []string{"A_CACHE", "B_CACHE", "C_CACHE", "D_CACHE", "E_CACHE", "F_CACHE", "G_CACHE", "H_CACHE", "I_CACHE"}
 			},
 			"/programs/2/cache_vars", plugins.FormPath, "holds 9 names, and the bound is 8",
 		},
 		"a name given twice": {
-			func(m *plugin.Manifest) { m.Programs[1].Found.CacheVars = []string{"CACHE", "GOCACHE", "CACHE"} },
+			func(m *plugin.Tool) { m.Programs[1].Found.CacheVars = []string{"CACHE", "GOCACHE", "CACHE"} },
 			"/programs/1/cache_vars/2", plugins.FormPinned, "also cache_vars 0's",
 		},
 		"a name without CACHE": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.CacheVars = []string{"PATH"} },
+			func(m *plugin.Tool) { m.Programs[0].Script.CacheVars = []string{"PATH"} },
 			"/programs/0/cache_vars/0", plugins.FormScript, "no cache variable's name",
 		},
 		"a name in small letters": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.CacheVars = []string{"gocache"} },
+			func(m *plugin.Tool) { m.Programs[0].Script.CacheVars = []string{"gocache"} },
 			"/programs/0/cache_vars/0", plugins.FormScript, "no cache variable's name",
 		},
 		"a name starting with a digit": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.CacheVars = []string{"1_CACHE"} },
+			func(m *plugin.Tool) { m.Programs[0].Script.CacheVars = []string{"1_CACHE"} },
 			"/programs/0/cache_vars/0", plugins.FormScript, "no cache variable's name",
 		},
 		"a name that gives a value": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.CacheVars = []string{"GOCACHE=cache"} },
+			func(m *plugin.Tool) { m.Programs[0].Script.CacheVars = []string{"GOCACHE=cache"} },
 			"/programs/0/cache_vars/0", plugins.FormScript, "no cache variable's name",
 		},
 		"a name past 64 bytes": {
-			func(m *plugin.Manifest) {
+			func(m *plugin.Tool) {
 				m.Programs[0].Script.CacheVars = []string{"CACHE_" + strings.Repeat("X", 59)}
 			},
 			"/programs/0/cache_vars/0", plugins.FormScript, "no cache variable's name",
 		},
 		"an empty name": {
-			func(m *plugin.Manifest) { m.Programs[0].Script.CacheVars = []string{""} },
+			func(m *plugin.Tool) { m.Programs[0].Script.CacheVars = []string{""} },
 			"/programs/0/cache_vars/0", plugins.FormScript, "no cache variable's name",
 		},
 	} {
@@ -367,12 +368,12 @@ func TestJudgeAnswersTheFirstRefusalInTheManifestsOrder(t *testing.T) {
 // at every depth, in every path the manifest holds.
 func TestJudgeRefusesAReservedFolderByEverySpelling(t *testing.T) {
 	t.Parallel()
-	fields := map[string]func(m *plugin.Manifest, path string){
-		"/preset/path":         func(m *plugin.Manifest, p string) { m.Preset.Path = p },
-		"/preset/inputs/0":     func(m *plugin.Manifest, p string) { m.Preset.Inputs[0] = p },
-		"/resolve_from":        func(m *plugin.Manifest, p string) { m.ResolveFrom = new(p) },
-		"/programs/2/path":     func(m *plugin.Manifest, p string) { m.Programs[2].At.Path = p },
-		"/programs/0/manifest": func(m *plugin.Manifest, p string) { m.Programs[0].Script.Manifest = p },
+	fields := map[string]func(m *plugin.Tool, path string){
+		"/preset/path":         func(m *plugin.Tool, p string) { m.Preset.Path = p },
+		"/preset/inputs/0":     func(m *plugin.Tool, p string) { m.Preset.Inputs[0] = p },
+		"/resolve_from":        func(m *plugin.Tool, p string) { m.ResolveFrom = new(p) },
+		"/programs/2/path":     func(m *plugin.Tool, p string) { m.Programs[2].At.Path = p },
+		"/programs/0/manifest": func(m *plugin.Tool, p string) { m.Programs[0].Script.Manifest = p },
 	}
 	for _, spelling := range []string{".git", ".GIT", ".Git", ".gIt", ".git.", ".GIT.", ".git..", ".Git..."} {
 		for _, path := range []string{spelling, spelling + "/config", "a/" + spelling + "/hooks/x", "a/b/" + spelling} {
@@ -428,17 +429,17 @@ func TestJudgeLeavesANearNameAlone(t *testing.T) {
 func TestARefusalEscapesTheManifestsWords(t *testing.T) {
 	t.Parallel()
 	const esc, turn = "\x1b", "\u202e"
-	for name, plant := range map[string]func(m *plugin.Manifest){
-		"the tool": func(m *plugin.Manifest) { m.Tool = "lin" + esc + "[2Jtel" },
-		"an id twice": func(m *plugin.Manifest) {
+	for name, plant := range map[string]func(m *plugin.Tool){
+		"the tool": func(m *plugin.Tool) { m.Tool = "lin" + esc + "[2Jtel" },
+		"an id twice": func(m *plugin.Tool) {
 			m.Programs[1].Found.ID, m.Programs[2].At.ID = "run"+esc+"time", "run"+esc+"time"
 		},
-		"the versions":      func(m *plugin.Manifest) { m.Programs[0].Script.Versions = ">=9.0.0" + esc + "[2J" },
-		"the tool versions": func(m *plugin.Manifest) { m.ToolVersions = ">=9.0.0" + turn },
-		"a pattern":         func(m *plugin.Manifest) { m.Programs[1].Found.VersionPattern = new("(" + esc + "[2J") },
-		"two groups":        func(m *plugin.Manifest) { m.Programs[1].Found.VersionPattern = new("(" + esc + ")(a)") },
-		"a path":            func(m *plugin.Manifest) { m.ResolveFrom = new("a" + esc + "[2J/.git") },
-		"a .bin path":       func(m *plugin.Manifest) { m.Programs[0].Script.Manifest = "a" + turn + "/.bin/package.json" },
+		"the versions":      func(m *plugin.Tool) { m.Programs[0].Script.Versions = ">=9.0.0" + esc + "[2J" },
+		"the tool versions": func(m *plugin.Tool) { m.ToolVersions = ">=9.0.0" + turn },
+		"a pattern":         func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new("(" + esc + "[2J") },
+		"two groups":        func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new("(" + esc + ")(a)") },
+		"a path":            func(m *plugin.Tool) { m.ResolveFrom = new("a" + esc + "[2J/.git") },
+		"a .bin path":       func(m *plugin.Tool) { m.Programs[0].Script.Manifest = "a" + turn + "/.bin/package.json" },
 	} {
 		m := good()
 		plant(&m)
@@ -459,15 +460,15 @@ func TestARefusalEscapesTheManifestsWords(t *testing.T) {
 // boundary: maxDefaultKey (127 and 128 bytes pass, 129 are refused)
 func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 	t.Parallel()
-	with := func(r plugin.PresetReadback) func(m *plugin.Manifest) {
-		return func(m *plugin.Manifest) { m.Preset.Readback = &r }
+	with := func(r plugin.PresetReadback) func(m *plugin.Tool) {
+		return func(m *plugin.Tool) { m.Preset.Readback = &r }
 	}
 	over := make([]string, 65)
 	for i := range over {
 		over[i] = string(rune('a'+i/26)) + string(rune('a'+i%26))
 	}
 	for name, row := range map[string]struct {
-		plant     func(m *plugin.Manifest)
+		plant     func(m *plugin.Tool)
 		path, say string
 	}{
 		"a readback with no member":               {with(plugin.PresetReadback{}), "/preset/readback", "holds no member"},

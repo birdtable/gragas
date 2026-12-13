@@ -219,7 +219,7 @@ type recordIn struct {
 	level model.Level
 }
 
-func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugin.Manifest) (recordIn, func() error, error) {
+func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugin.Tool) (recordIn, func() error, error) {
 	var in recordIn
 	in.floor, in.level = configsFloor(ask.Config, loadsCode(m))
 	root := ask.Ask.Root

@@ -137,11 +137,11 @@ func Run(ctx context.Context, e Engine, b Bundle) []model.PluginCheck {
 // ManifestOf is the manifest of a bundle as its generated type, and whether
 // C1 reads it as one: what the core hands the host with the module it tries,
 // the grants a plan's step is held to.
-func ManifestOf(manifest []byte) (plugin.Manifest, bool) {
+func ManifestOf(manifest []byte) (plugin.Tool, bool) {
 	o, c1 := readManifest(Bundle{Manifest: manifest})
-	var m plugin.Manifest
+	var m plugin.Tool
 	if c1.Status != model.CheckPassed || m.FromCanon(o) != nil {
-		return plugin.Manifest{}, false
+		return plugin.Tool{}, false
 	}
 	return m, true
 }
@@ -197,14 +197,14 @@ func readManifest(b Bundle) (canon.Object, model.PluginCheck) {
 	// reads and writes; check 2 judges the number itself, so check 1 reads
 	// the rest of the manifest at the number the type writes.
 	if _, ok := o["contract"].(canon.Int); ok {
-		if w, ok := (plugin.Manifest{}).ToCanon().(canon.Object); ok {
+		if w, ok := (plugin.Tool{}).ToCanon().(canon.Object); ok {
 			read["contract"] = w["contract"]
 		}
 	}
 	if a, ok := o["provides"].(canon.Array); ok && len(a) == 0 {
 		read["provides"] = canon.Array{canon.String(plugin.OpPlan)}
 	}
-	var m plugin.Manifest
+	var m plugin.Tool
 	if err := m.FromCanon(read); err != nil {
 		return o, result(1, []string{err.Error()})
 	}

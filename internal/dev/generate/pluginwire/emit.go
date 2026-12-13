@@ -175,7 +175,7 @@ func (e *emitter) fromCanon(b *bytes.Buffer, t *typ) {
 		for _, k := range w.require {
 			ks = append(ks, strconv.Quote(k))
 		}
-		fmt.Fprintf(b, "\tif err := needs(o, p, %q, canon.String(%q), %s); err != nil {\n\t\treturn err\n\t}\n", w.prop, w.is, strings.Join(ks, ", "))
+		fmt.Fprintf(b, "\tif err := needs(o, p, %q, %s, %s); err != nil {\n\t\treturn err\n\t}\n", w.prop, w.is, strings.Join(ks, ", "))
 	}
 	for _, f := range t.fields {
 		e.member(b, f)

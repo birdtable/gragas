@@ -17,29 +17,32 @@ import (
 func addModule() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 
 func addManifest(wasm []byte) []byte {
-	return []byte(`contract: 2
-needs: []
-name: standin
-version: 1.0.0
-tool: standin
-tool_versions: ">=1.0.0 <2.0.0"
-targets: [source]
-provides: [entries]
-extends: false
-warning: false
-programs:
-  - id: standin
-    path: bin/standin
-    version_argv: [--version]
-    versions: ">=1.0.0 <2.0.0"
-wasm: ` + string(digest.Prefixed(wasm)) + "\n")
+	return []byte(`{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "standin",
+  "version": "1.0.0",
+  "tool": "standin",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": ["source"],
+  "provides": ["entries"],
+  "delivery": "none",
+  "extends": false,
+  "warning": false,
+  "programs": [
+    {"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}
+  ],
+  "wasm": "` + string(digest.Prefixed(wasm)) + `"
+}
+`)
 }
 
 func addFiles() []model.File {
 	return []model.File{
 		{Path: "testdata/b", Data: []byte("b")},
 		{Path: "plugin.wasm", Data: addModule()},
-		{Path: "plugin.yaml", Data: addManifest(addModule())},
+		{Path: "manifest.json", Data: addManifest(addModule())},
 		{Path: "testdata/a", Data: []byte("a")},
 	}
 }
@@ -65,7 +68,7 @@ func TestPlanAddWritesTheBundleFirstAndTheLockLast(t *testing.T) {
 	for _, tg := range plan.Targets {
 		paths = append(paths, tg.Path)
 	}
-	want := "plugins/standin/1.0.0/plugin.wasm plugins/standin/1.0.0/plugin.yaml plugins/standin/1.0.0/testdata/a plugins/standin/1.0.0/testdata/b plugins/lock.yaml"
+	want := "plugins/standin/1.0.0/manifest.json plugins/standin/1.0.0/plugin.wasm plugins/standin/1.0.0/testdata/a plugins/standin/1.0.0/testdata/b plugins/lock.json"
 	if strings.Join(paths, " ") != want {
 		t.Fatalf("targets = %v, want %s", paths, want)
 	}
@@ -142,7 +145,7 @@ func TestPlanAddRefusesAFolderThatIsThereAndNotLocked(t *testing.T) {
 func TestPlanAddRefusesABundleTheJudgeRefusesAndALockItCannotWrite(t *testing.T) {
 	t.Parallel()
 	in := addInput()
-	in.Files = []model.File{{Path: "plugin.wasm", Data: []byte("other")}, {Path: "plugin.yaml", Data: addManifest(addModule())}}
+	in.Files = []model.File{{Path: "plugin.wasm", Data: []byte("other")}, {Path: "manifest.json", Data: addManifest(addModule())}}
 	if _, err := plugins.PlanAdd(in); !errors.Is(err, port.ErrDigest) {
 		t.Errorf("PlanAdd of a module the manifest does not name = %v, want port.ErrDigest", err)
 	}

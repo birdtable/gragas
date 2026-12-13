@@ -140,7 +140,7 @@ func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port
 
 // judge holds m to the engine's features, then to its judgement, then each
 // grant's cache_vars to the names a step's environment sets itself.
-func (h *Host) judge(m plugin.Manifest) error {
+func (h *Host) judge(m plugin.Tool) error {
 	for _, need := range m.Needs {
 		if !slices.Contains(h.cfg.Features, need) {
 			return fmt.Errorf("%w: it needs %s", port.ErrFeature, plugin.Shown(need))
@@ -157,7 +157,7 @@ func (h *Host) judge(m plugin.Manifest) error {
 // case, as Windows reads a name: the engine points a cache name at a folder
 // of its own, and one of the step's own would point the Home's, or the
 // search path, there.
-func (h *Host) reserved(m plugin.Manifest) error {
+func (h *Host) reserved(m plugin.Tool) error {
 	for i, p := range m.Programs {
 		for j, name := range p.CacheVars() {
 			if k := slices.IndexFunc(h.cfg.Reserved, func(r string) bool { return strings.EqualFold(r, name) }); k >= 0 {

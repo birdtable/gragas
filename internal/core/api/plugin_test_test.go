@@ -104,7 +104,7 @@ type rawCall struct {
 // answer to a case.
 func pluginModule(t *testing.T, files map[string]string, answer func(a rawCall, saved []byte) ([]byte, error)) *porttest.StandinPlugin {
 	t.Helper()
-	other, err := (&porttest.Standin{Trial: typed()}).Try(t.Context(), plugin.Manifest{}, nil)
+	other, err := (&porttest.Standin{Trial: typed()}).Try(t.Context(), plugin.Tool{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

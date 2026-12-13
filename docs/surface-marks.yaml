@@ -491,3 +491,5 @@ changes:
     reason: "the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental"
   - step: "96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430"
     reason: "port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental"
+  - step: "83690e450ed1a7659e1d8a1c91b7d25e44f8108634cb30ef04b5694c62d1b141"
+    reason: "plugin contract 3, a major, the manifest and the lock as JSON: the manifest type a tool reads is plugin.Tool (it was plugin.Manifest) and model/plugin gains Harness, Lock and a Manifest reader that tells a tool from a harness by its kind; ManifestJudge, Plugin.Manifest and Plugins.Try take and answer plugin.Tool; a bundle of contract 2, with a plugin.yaml, is refused with a plain line; experimental"

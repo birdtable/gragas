@@ -15,7 +15,7 @@ import (
 // anything is written: the host's writer stays confined to the root whatever
 // it is handed, and this is the engine's own check of what the manifest
 // promised.
-func JudgePreset(m plugin.Manifest, r plugin.PresetResponse) error {
+func JudgePreset(m plugin.Tool, r plugin.PresetResponse) error {
 	if m.Preset == nil {
 		return &plugin.AnswerError{Why: "the manifest names no preset, so there is no file to write"}
 	}

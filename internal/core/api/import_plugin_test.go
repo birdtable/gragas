@@ -43,7 +43,7 @@ func importThroughCtx(t *testing.T, ctx context.Context, file [2]string, reached
 
 // importThroughFacts is importThrough with the config as its name and its text,
 // and facts given the stand-in's manifest to change before it is installed.
-func importThroughFacts(t *testing.T, file [2]string, reached model.Level, facts func(*plugin.Manifest), plan func(plugin.PlanRequest) (plugin.PlanResponse, error), entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error)) pluginImport {
+func importThroughFacts(t *testing.T, file [2]string, reached model.Level, facts func(*plugin.Tool), plan func(plugin.PlanRequest) (plugin.PlanResponse, error), entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error)) pluginImport {
 	t.Helper()
 	return importRun(t, context.Background(), file, reached, standinAnswers{facts: facts, plan: plan, entries: entries})
 }
@@ -52,7 +52,7 @@ func importThroughFacts(t *testing.T, file [2]string, reached model.Level, facts
 // when it is not nil, changes its manifest before it is installed; plan and
 // entries answer its calls.
 type standinAnswers struct {
-	facts   func(*plugin.Manifest)
+	facts   func(*plugin.Tool)
 	plan    func(plugin.PlanRequest) (plugin.PlanResponse, error)
 	entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error)
 }
@@ -188,8 +188,8 @@ func TestAManifestWhoseConfigLoadsCodeRaisesEveryConfigReadToSandboxed(t *testin
 		}
 		return plugin.PlanResponse{Steps: []plugin.Step{{Run: &plugin.Run{Program: "ast-grep", Argv: []string{"scan"}}}}}, nil
 	}
-	loads := func(v bool) func(*plugin.Manifest) {
-		return func(m *plugin.Manifest) { m.ConfigLoadsCode = &v }
+	loads := func(v bool) func(*plugin.Tool) {
+		return func(m *plugin.Tool) { m.ConfigLoadsCode = &v }
 	}
 	for _, name := range []string{"a.json", "a.YAML", "a.yml", "a.js", "noext"} {
 		got := importThroughFacts(t, [2]string{name, "x\n"}, model.Isolated, loads(true), oneStep, someEntry)

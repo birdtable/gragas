@@ -28,7 +28,7 @@ func ref() model.PluginRef { return model.PluginRef{Name: "standin", Version: "1
 func installed(t *testing.T) (port.Plugin, *porttest.StandinPlugin) {
 	t.Helper()
 	p := &porttest.StandinPlugin{
-		Facts:     plugin.Manifest{Name: "standin", Version: "1.0.0", Provides: []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset}},
+		Facts:     plugin.Tool{Name: "standin", Version: "1.0.0", Provides: []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset}},
 		OnPlan:    func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil },
 		OnEntries: func(plugin.EntriesRequest) (plugin.EntriesResponse, error) { return plugin.EntriesResponse{}, nil },
 		OnFindings: func(plugin.FindingsRequest) (plugin.FindingsResponse, error) {

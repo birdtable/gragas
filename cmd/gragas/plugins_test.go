@@ -48,7 +48,7 @@ func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 		t.Fatal("world's Plugins is no *plugin.Host")
 	}
 	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
-	tr, err := host.Try(t.Context(), plugin.Manifest{}, []byte(spinningModule))
+	tr, err := host.Try(t.Context(), plugin.Tool{}, []byte(spinningModule))
 	if err != nil {
 		t.Fatalf("Try of an endless loop = %v; want it compiled", err)
 	}

@@ -286,7 +286,7 @@ Nineteen ports fill the `port.Ports` set: the sixteen above, Medium (where a rul
 
 gragas knows no tool. It embeds no description of one, and its non-test Go names none; a gate test refuses a tool's name there. What it knows is the plugin interface, and anything that fulfils the interface works with gragas (the plugin-interface decision). A plugin is code, in the author's language, for one tool; the one in this tree is `standin`, a fake the tests use. The plugins that serve golangci-lint, ESLint, the TypeScript compiler and ast-grep live in birdtable/gragas-plugins, beside the SDK. gragas always runs the tool itself: a plugin says what to run and reads what came out, and starts nothing.
 
-**The interface is five operations** over a versioned contract (`contract/plugin/v2/`):
+**The interface is five operations** over a versioned contract (`contract/plugin/v3/`):
 
 - `plan` says what to run: the steps gragas is to run, what to read, and whether the plan is final. It is the one operation that is called more than once, in rounds (below).
 - `entries` turns a tool's printed or read config into tool entries: tool, target, key → value, options, severity.
