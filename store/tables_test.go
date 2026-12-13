@@ -117,3 +117,41 @@ func TestATableFileWithAnUnknownFieldOrTwoValuesIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A table with no rows leaves no file, so rows removed from a table do not come
+// back at the next load.
+// Risk: the old file stays when a table is emptied, and its rows are loaded again.
+func TestAnEmptiedTableLeavesNoFileAndNoRowsComeBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := project(ctx, t)
+	dir := t.TempDir()
+	if err := s.WriteTables(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "scope_tags.jsonl")); err != nil {
+		t.Fatalf("scope_tags.jsonl was not written: %v", err)
+	}
+	mustExec(ctx, t, s.db, `DELETE FROM scope_tags`)
+	if err := s.WriteTables(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "scope_tags.jsonl")); !os.IsNotExist(err) {
+		t.Errorf("scope_tags.jsonl is still there: %v", err)
+	}
+	again, err := Open(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := again.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := again.LoadTables(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if n := column(ctx, t, again.db, `SELECT count(*)::VARCHAR FROM scope_tags`); n[0] != "0" {
+		t.Errorf("%s scope tags came back", n[0])
+	}
+}
