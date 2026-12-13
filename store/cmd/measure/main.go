@@ -7,6 +7,7 @@
 //	measure copy <db> <dir>          the DuckDB copy of a folder of JSON lines
 //	measure files <dir> <path>       explain from the JSON lines
 //	measure db <db> <path>           explain from the copy
+//	measure find <db> <word>...      --find over the copy (a trailing * is a prefix)
 //	measure none                     start and exit (the process's own floor)
 package main
 
@@ -42,7 +43,17 @@ func run(a []string) error {
 		n, _ := strconv.Atoi(a[2])
 		return gen(a[1], n)
 	case a[0] == "copy" && len(a) == 3:
-		return store.Copy(a[1], a[2])
+		if err := store.Copy(a[1], a[2]); err != nil {
+			return err
+		}
+		return store.BuildFind(a[1])
+	case a[0] == "find" && len(a) >= 3:
+		ids, err := store.Find(a[1], a[2:]...)
+		for _, id := range ids {
+			fmt.Println(id)
+		}
+		fmt.Fprintln(os.Stderr, len(ids), "rules hold the words")
+		return err
 	case a[0] == "files" && len(a) == 3:
 		hits, err = store.ExplainFiles(a[1], a[2])
 	case a[0] == "db" && len(a) == 3:

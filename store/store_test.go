@@ -69,3 +69,25 @@ func firstDiff(a, b []byte) string {
 	lo := max(i-40, 0)
 	return fmt.Sprintf("at byte %d: want %q got %q", i, a[lo:min(i+40, len(a))], b[lo:min(i+40, len(b))])
 }
+
+func TestFindAnswersWholeWordsAndPrefixes(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "copy.db")
+	if err := Copy(file, "testdata/rulebook"); err != nil {
+		t.Fatal(err)
+	}
+	if err := BuildFind(file); err != nil {
+		t.Fatal(err)
+	}
+	one, err := Find(file, "the")
+	if err != nil || len(one) == 0 {
+		t.Fatalf("find the: %v, %d ids", err, len(one))
+	}
+	both, err := Find(file, "the", "zzzznotaword")
+	if err != nil || len(both) != 0 {
+		t.Fatalf("a word nobody holds should end the answer: %v, %v", err, both)
+	}
+	pre, err := Find(file, "th*")
+	if err != nil || len(pre) < len(one) {
+		t.Fatalf("a prefix holds at least the whole word's rules: %v, %d < %d", err, len(pre), len(one))
+	}
+}

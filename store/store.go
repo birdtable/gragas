@@ -179,3 +179,60 @@ func ExplainCopy(file, path string) ([]Hit, error) {
 	defer db.Close()
 	return hits(db, "rules", path)
 }
+
+// BuildFind adds the --find index to the copy at file: one row for each
+// distinct word of a rule's id and statement (lowercase, letters and digits),
+// ordered by word, so a lookup reads the one run of rows (D11). It is built
+// when the copy is written, not when a word is asked for, and needs no
+// extension: the index is a table.
+func BuildFind(file string) error {
+	db, err := sql.Open("duckdb", file)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = db.Exec(`CREATE OR REPLACE TABLE words AS
+		SELECT DISTINCT w AS word, id FROM (
+			SELECT id, unnest(regexp_split_to_array(lower(id || ' ' || statement), '[^a-z0-9]+')) AS w FROM rules)
+		WHERE w <> '' ORDER BY word`)
+	return err
+}
+
+// Find answers --find <words>: the rules that hold every word, by whole word
+// or, for a word ending in *, by prefix. It reads the copy at file read-only.
+func Find(file string, words ...string) ([]string, error) {
+	db, err := sql.Open("duckdb", file+"?access_mode=read_only")
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	var sel []string
+	var args []any
+	for _, w := range words {
+		w = strings.ToLower(w)
+		if p, ok := strings.CutSuffix(w, "*"); ok {
+			sel = append(sel, `SELECT id FROM words WHERE word LIKE ?`)
+			args = append(args, p+"%")
+		} else {
+			sel = append(sel, `SELECT id FROM words WHERE word = ?`)
+			args = append(args, w)
+		}
+	}
+	if len(sel) == 0 {
+		return nil, fmt.Errorf("store: find needs a word")
+	}
+	rows, err := db.Query(strings.Join(sel, " INTERSECT ")+" ORDER BY id", args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: find: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
