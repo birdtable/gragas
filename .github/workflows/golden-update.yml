@@ -32,7 +32,9 @@ on:
 
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
-# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
+# group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
+# for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor
+# the body, run in a group of their own and cancel nothing. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('golden-update-release-{0}', github.ref_name)
@@ -50,7 +52,7 @@ permissions:
 jobs:
   # birdtable/ci's go-golden-update at a commit of its main. Its job holds contents: read alone.
   update:
-    uses: birdtable/ci/.github/workflows/go-golden-update.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+    uses: birdtable/ci/.github/workflows/go-golden-update.yml@29024427851e812b3904ba542431fe55409d1f27 # main
     permissions:
       contents: read
     with:

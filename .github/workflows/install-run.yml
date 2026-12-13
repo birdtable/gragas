@@ -27,7 +27,9 @@ on:
 
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
-# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
+# group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
+# for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor
+# the body, run in a group of their own and cancel nothing. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('install-run-release-{0}', github.ref_name)
@@ -48,7 +50,7 @@ jobs:
   # for its verdict.
   install-run:
     if: github.ref_type != 'tag'
-    uses: birdtable/ci/.github/workflows/go-release.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@29024427851e812b3904ba542431fe55409d1f27 # main
     permissions:
       contents: write
       actions: read
@@ -56,6 +58,15 @@ jobs:
       tag: ${{ inputs.tag }}
       workflow-paths: '[".github/workflows/test.yml"]'
       batch-branch: drain-*
+      # Each target's binary is built with cgo on a runner of its own system (the engine job, once for the build and
+      # once for the rebuild), since DuckDB needs cgo and cgo has no cross build. The Linux rows are ubuntu-22.04 and
+      # ubuntu-22.04-arm, so the glibc floor of the archives is 2.35.
+      engine-targets: >-
+        [{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true},
+        {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true},
+        {"target": "darwin_arm64", "os": "macos-latest", "cgo": true},
+        {"target": "windows_amd64", "os": "windows-latest", "cgo": true}]
+      engine-command: bash .github/scripts/release-build.sh engine
       prebuild-command: bash .github/scripts/release-build.sh prebuild
       build-command: bash .github/scripts/release-build.sh build
       check-command: bash .github/scripts/release-build.sh check

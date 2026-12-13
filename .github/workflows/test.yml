@@ -35,6 +35,9 @@ on:
 # labelled ci:full, starts its proof again. A run takes its group before a job's if, so a run that will skip every
 # job, a push to a drain without ci:full among them, has a group of its own and cancels nothing, as have main and the
 # merge queue, which nothing cancels.
+# A tag's runs share test-release-<tag>, so a second waits for the first. A label other than ci:full, ci:os or
+# ci:race-all, and an edit that changes neither the title nor the body, run in a group of their own, so neither
+# cancels a running proof.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('test-release-{0}', github.ref_name)
@@ -54,7 +57,7 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@29024427851e812b3904ba542431fe55409d1f27 # main
     with:
       select: domain
       domains-file: gate/domains.txt
@@ -122,7 +125,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+      - uses: birdtable/ci/actions/verdict@29024427851e812b3904ba542431fe55409d1f27 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
