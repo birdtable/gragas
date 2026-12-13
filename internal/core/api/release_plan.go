@@ -35,7 +35,8 @@ type ReleaseAsk struct {
 	Actions []byte
 	// Note and Sentences are the person's rewrite of the proposed release note
 	// and of the sentence of each change, by the entry's entity, a newline and
-	// its change kind; the plan's digest covers them.
+	// its change kind; the fingerprint covers them, as the changelog holds
+	// them.
 	Note      string
 	Sentences map[string]string
 	// Expected is the size of bump the person expects, patch, minor or major,

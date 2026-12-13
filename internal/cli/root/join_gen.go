@@ -23,6 +23,7 @@ import (
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
 	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
 	rebindcmd "github.com/birdtable/gragas/internal/cli/cmd/rebind"
+	releasecmd "github.com/birdtable/gragas/internal/cli/cmd/release"
 	resolvecmd "github.com/birdtable/gragas/internal/cli/cmd/resolve"
 	sourcecmd "github.com/birdtable/gragas/internal/cli/cmd/source"
 	statuscmd "github.com/birdtable/gragas/internal/cli/cmd/status"
@@ -60,6 +61,7 @@ func built() []builtCommand {
 		{Row: presetcmd.Row(), New: presetcmd.New},
 		{Row: provecmd.Row(), New: provecmd.New},
 		{Row: rebindcmd.Row(), New: rebindcmd.New},
+		{Row: releasecmd.Row(), New: releasecmd.New},
 		{Row: resolvecmd.Row(), New: resolvecmd.New},
 		{Row: sourcecmd.Row(), New: sourcecmd.New},
 		{Row: statuscmd.Row(), New: statuscmd.New},

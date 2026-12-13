@@ -255,3 +255,24 @@ func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
 		t.Errorf("a previous folder with no bundle.json: %v; want it refused", err)
 	}
 }
+
+// TestAReleaseReachesNoGit: with no history port at all, the release is
+// planned and written, so it reads no log, makes no commit or tag and
+// pushes nothing: the repository's log is as it was, and what the apply
+// leaves is files.
+func TestAReleaseReachesNoGit(t *testing.T) {
+	t.Parallel()
+	w, ask := ownerWorld(t, "package wrap\n")
+	p := w.Ports()
+	p.History = nil
+	plan, err := coreapi.PlanRelease(t.Context(), p, ask)
+	if err != nil || plan.Fingerprint == "" {
+		t.Fatalf("PlanRelease with no git: fingerprint %q, %v", plan.Fingerprint, err)
+	}
+	if err := coreapi.WriteRelease(t.Context(), p, releaseOut, plan); err != nil {
+		t.Fatalf("WriteRelease with no git: %v", err)
+	}
+	if _, ok := w.File(releaseOut, path.Join(plan.Version, coreapi.FolderBundle)); !ok {
+		t.Error("the release was not written")
+	}
+}

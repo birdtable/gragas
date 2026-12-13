@@ -2097,6 +2097,76 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas release",
+      "state": "built",
+      "positionals": "",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the folder"
+        },
+        {
+          "name": "checker",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A built checker as name=folder, held under checkers/\u003cname\u003e/; repeat it for each"
+        },
+        {
+          "name": "go-analyzers",
+          "type": "string",
+          "default": "",
+          "usage": "The folder of the Go analyzers' source, held under checkers/go-analyzers/"
+        },
+        {
+          "name": "out",
+          "type": "string",
+          "default": "",
+          "usage": "The folder releases are written in; the release goes to \u003cout\u003e/\u003cversion\u003e/"
+        },
+        {
+          "name": "package",
+          "type": "string",
+          "default": "",
+          "usage": "The package file, held at the folder's root"
+        },
+        {
+          "name": "previous",
+          "type": "string",
+          "default": "",
+          "usage": "The folder the last release was written to; leave it out for a first release"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas resolve",
       "state": "built",
       "positionals": "",
