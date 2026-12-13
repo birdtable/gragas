@@ -325,7 +325,7 @@ tasks:
         vars: {STAGED_ONLY: "{{.STAGED_ONLY}}", NO_NETWORK: "{{.NO_NETWORK}}"}
 
   pre-push:
-    desc: "What a push must pass, the leak tier: hatch leak, gofmt, the lint of the diff and the secrets; full has the rest, and CI runs it"
+    desc: "What a push must pass, the leak tier: hatch leak, gofmt, the lint of the diff and the secrets, with standin, os-code and gate-lists; full has the rest, and CI runs it"
     vars:
       START: '{{now | unixEpoch}}'
     cmds:
