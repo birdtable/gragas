@@ -47,7 +47,8 @@ func newRemote(t *testing.T, files map[string]string) remoteWorld {
 	gitIn(t, home, w.src, "init", "-q")
 	configtest.QuietRepo(t, w.src)
 	commitAll(t, w.home, w.src, contracttest.TheRelease(), "v1")
-	story(t, home, w.src, "tag", "-a", "-m", "v1", "v1")
+	story(t, home, w.src, "tag", "-a", "-m", contracttest.TheTagMessage, "v1")
+	story(t, home, w.src, "tag", "light")
 	w.rels = filepath.Join(w.base, "releases")
 	return w
 }

@@ -107,7 +107,7 @@
       "extends": {
         "rulebook": "parent",
         "version": "2.0.0",
-        "content_hash": "sha256:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"
+        "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"
       },
       "imports": [
         {
@@ -116,7 +116,7 @@
           "parts": [
             "go"
           ],
-          "content_hash": "sha256:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2"
+          "content_hash": "t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2"
         }
       ],
       "owners": [

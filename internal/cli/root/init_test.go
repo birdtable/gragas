@@ -98,11 +98,11 @@ func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 }
 
 // TestInitOfAProjectNamesTheFlagItLacks: each flag the project form needs, left
-// out, ends usage naming that flag, and nothing is written.
+// out (the content hash is not one: the release's tag states it), ends usage naming that flag, and nothing is written.
 // Planted failure: a project form that takes a default for the release.
 func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 	t.Parallel()
-	full := map[string]string{"--rulebook": "demo", "--from": "https://example.test/demo.git", "--version": "1.0.0", "--content-hash": "t2:" + strings.Repeat("ab", 32), "--parts": "core"}
+	full := map[string]string{"--rulebook": "demo", "--from": "https://example.test/demo.git", "--version": "1.0.0", "--parts": "core"}
 	for omit := range full {
 		args := []string{"--kind", "project"}
 		for flag, v := range full {

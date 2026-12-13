@@ -104,7 +104,7 @@ describe("the default story", () => {
     ).toContain("identity.imports[].content_hash");
     shown = render(draw(args("Default")));
     const hash = bundleOf().identity.imports[0]?.content_hash ?? "";
-    expect(hash).toMatch(/^sha256:/);
+    expect(hash).toMatch(/^t2:[0-9a-f]{64}$/);
     expect(
       shown.container.querySelector('[data-part="rulebooks-hash"]')
         ?.textContent,

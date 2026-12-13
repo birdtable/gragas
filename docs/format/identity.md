@@ -27,7 +27,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `extends.rulebook` | yes | The parent's short name or a full location |
 | `extends.version` | yes | The pin: the parent's version |
 | `extends.source` | no | Where to fetch the parent from |
-| `extends.content_hash` | no | The content hash of the pinned parent release, `sha256:` and 64 lower-case hexadecimal digits. You give it: `gragas init` asks for it (`--parent-hash`) and refuses an overlay without one. A fetched release that does not hash to it is refused. Absent only until that check is built |
+| `extends.content_hash` | no | The content hash of the pinned parent release, `t2:` and 64 lower-case hexadecimal digits, the release's fingerprint. You give it: `gragas init` asks for it (`--parent-hash`) and refuses an overlay without one. A fetched release that does not hash to it is refused. Absent only until that check is built |
 | `imports` | no | Parts taken from other rulebooks, each at a pin. Absent when nothing is imported |
 | `imports[].rulebook` | yes | The imported rulebook |
 | `imports[].version` | yes | The pin |
@@ -92,12 +92,12 @@ extends:
   rulebook: fixture-parent
   version: 0.9.0
   source: https://example.com/fixture-parent.git
-  content_hash: sha256:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640
+  content_hash: t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640
 imports:
   - rulebook: fixture-other
     version: 0.3.0
     source: https://example.org/fixture-other.git
-    content_hash: sha256:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2
+    content_hash: t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2
     parts: [ui]
 owners: [alex]
 governance:

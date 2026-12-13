@@ -9,7 +9,7 @@ package model
 // Bundle is one bundle of a rulebook: the book as it stands, what the
 // contexts derived from it, and the fields whose input is not built, each
 // named as a gap. It holds no clock reading but the release's date and no
-// signature: the content hash is computed over the digests.txt beside it.
+// signature: the content hash is the fingerprint of the release's tree, which holds it.
 type Bundle struct {
 	// Contract is the contract version the bundle is written in. Decides: the
 	// version a reader checks first.

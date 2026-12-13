@@ -67,6 +67,9 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err != nil {
 		return "", err
 	}
+	if root, ok, err := g.fetchedFolderSource(ctx, from, src, t); ok || err != nil {
+		return root, err
+	}
 	fetch, vals, err := g.transport(ctx, src)
 	if err != nil {
 		return "", err
@@ -172,6 +175,9 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 	if err != nil {
 		return "", fmt.Errorf("the releases cache: %w", err)
 	}
+	if root, ok, err := g.cachedFolder(from, src, t); ok || err != nil {
+		return root, err
+	}
 	sum := digest.Sum([]byte(src.text))
 	name := hex.EncodeToString(sum[:16])
 	repo := filepath.Join(rels.text, name+".git")
@@ -209,6 +215,65 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 		return "", g.failed("the releases cache holds what it does not hold", fmt.Errorf("%s is not a folder", folder))
 	}
 	return model.Root(folder), nil
+}
+
+// TagInfo answers the commit and the message of the tag of from, as the
+// releases cache holds them: the source is judged as Fetch judges it, and
+// the tag is read in the cache's own repository by gitrun's TagMessage, so
+// it reaches no host and writes nothing. A cache with no repository of from or
+// no such tag is port.ErrNotFetched. A lightweight tag is answered with
+// Annotated false and no message.
+func (g *Git) TagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
+	src, err := parseSource(from)
+	if err != nil {
+		return model.TagInfo{}, err
+	}
+	t, err := parseTag(tag)
+	if err != nil {
+		return model.TagInfo{}, err
+	}
+	if g.cfg.Releases == "" {
+		return model.TagInfo{}, errors.New("the adapter was made with no releases cache, so nothing was fetched into one")
+	}
+	if _, ok, err := g.cachedFolder(from, src, t); ok || err != nil {
+		return model.TagInfo{Folder: ok}, err
+	}
+	rels, err := parsePath(g.cfg.Releases)
+	if err != nil {
+		return model.TagInfo{}, fmt.Errorf("the releases cache: %w", err)
+	}
+	sum := digest.Sum([]byte(src.text))
+	repo := filepath.Join(rels.text, hex.EncodeToString(sum[:16])+".git")
+	if _, err := os.Lstat(filepath.Join(repo, "HEAD")); errors.Is(err, fs.ErrNotExist) {
+		return model.TagInfo{}, fmt.Errorf("%w: no release of %s is in the cache", port.ErrNotFetched, clip([]byte(from)))
+	}
+	ref, err := parseRev("refs/tags/" + t.text)
+	if err != nil {
+		return model.TagInfo{}, err
+	}
+	commit, err := g.cacheResolve(ctx, repo, ref)
+	if _, ok := errors.AsType[*Missing](err); ok {
+		return model.TagInfo{}, fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
+	}
+	if err != nil {
+		return model.TagInfo{}, err
+	}
+	typ, err := g.run(ctx, repo, verbCacheTagType(), input{}, ref)
+	if err != nil {
+		return model.TagInfo{}, g.answer("git cat-file of the releases cache failed", err)
+	}
+	if strings.TrimSpace(string(typ)) != "tag" {
+		return model.TagInfo{Commit: commit.text}, nil
+	}
+	raw, err := g.run(ctx, repo, verbCacheTagObject(), input{}, ref)
+	if err != nil {
+		return model.TagInfo{}, g.answer("git could not read the tag's message", err)
+	}
+	head, msg, ok := strings.Cut(string(raw), "\n\n")
+	if !ok || strings.ContainsRune(head+msg, 0) {
+		return model.TagInfo{}, g.failed("git cat-file printed what it does not print", errors.New("a tag object with no message or a NUL"))
+	}
+	return model.TagInfo{Commit: commit.text, Message: msg, Annotated: true}, nil
 }
 
 // The caps of a release's tree for Sum: a rulebook is some hundreds of
@@ -281,6 +346,9 @@ func (g *Git) Discard(_ context.Context, root model.Root) error {
 // in it the commit's full name, 40 or 64 of them.
 func placed(rel string) bool {
 	src, commit, ok := strings.Cut(filepath.ToSlash(rel), "/")
+	if ok && len(src) == 32 && lowerHex(src) && placedTree(commit) {
+		return true
+	}
 	return ok && len(src) == 32 && lowerHex(src) && (len(commit) == 40 || len(commit) == 64) && lowerHex(commit)
 }
 
@@ -1269,4 +1337,14 @@ func (g *Git) isCommit(ctx context.Context, dir string, c value) error {
 		return fmt.Errorf("%w: %s names no commit of this repository by that name", errBadRev, c.text)
 	}
 	return nil
+}
+
+// copyFolder replaces the folder of the cache named by name, below the
+// cache's own folder, with a copy of the folder at from that follows no link.
+// It is here because confine is imported by this file alone.
+func (g *Git) copyFolder(cache *os.Root, name, folder string, from *os.Root) error {
+	if err := confine.RemoveAll(cache, name+"/"+filepath.Base(folder)); err != nil {
+		return g.failed("the releases cache could not be written", err)
+	}
+	return g.unpack(cache, name, folder, func(made *os.Root) error { return confine.CopyTree(made, from) })
 }
