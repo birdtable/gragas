@@ -87,10 +87,10 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 |---|---|
 | `.gragas/pin.yaml` | the rulebook release gragas is held to (birdtable/rulebook), by its version and content hash; `task tools` places it in `.tools/releases` |
 | `.gragas/systems` | the systems gragas builds for, which `gragas check` asks a build and a lint member of |
-| `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/.golangci.yml, which is generated from the bindings of the pinned rulebook and presets/golangci-lint/settings.yml |
+| `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/golangci.yml, which is generated from the bindings of the pinned rulebook and presets/golangci-lint/settings.yml |
 | `cmd/gragas/` | the CLI's entry point |
 | `internal/` | the CLI's packages, in layers: `docs/layers.md` |
-| `layers.yaml` | the CLI's layer table; `docs/layers.md` and `.golangci.yml` (with `presets/golangci-lint/.golangci.yml` and `lint/project.yml`) are generated from it |
+| `layers.yaml` | the CLI's layer table; `docs/layers.md` and `.golangci.yml` (with `presets/golangci-lint/golangci.yml` and `lint/project.yml`) are generated from it |
 | `gate/` | the registry the checks and the landing read: members, budgets, baselines, verdicts |
 | `gate/exemptions.yaml` | the rules gragas does not meet, each with the file whose change retires it; the full tier's `self-check` member runs `gragas check` over gragas |
 

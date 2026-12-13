@@ -43,7 +43,7 @@ func repoFiles(t *testing.T) []string {
 	if err != nil || len(decisions) == 0 {
 		t.Fatalf("the decisions: %v, %v", decisions, err)
 	}
-	files := []string{"layers.yaml", "docs/layers.md", "docs/explorer-boundaries.json", ".golangci.yml", "presets/golangci-lint/.golangci.yml", "lint/project.yml", "gate/shared.yaml", "gate/schema/shared.schema.json", "docs/shared.md"}
+	files := []string{"layers.yaml", "docs/layers.md", "docs/explorer-boundaries.json", ".golangci.yml", "presets/golangci-lint/golangci.yml", "lint/project.yml", "gate/shared.yaml", "gate/schema/shared.schema.json", "docs/shared.md"}
 	for _, d := range decisions {
 		files = append(files, "docs/reasons/"+filepath.Base(d))
 	}
@@ -195,7 +195,7 @@ func TestRefusals(t *testing.T) {
 		}
 	}
 	nolint := copyRepo(t)
-	if err := os.Remove(filepath.Join(nolint, "presets/golangci-lint/.golangci.yml")); err != nil {
+	if err := os.Remove(filepath.Join(nolint, "presets/golangci-lint/golangci.yml")); err != nil {
 		t.Fatal(err)
 	}
 	escape := t.TempDir()
@@ -278,7 +278,7 @@ func TestAPathThroughALinkOutOfTheRepositoryIsRefusedAndNothingIsWritten(t *test
 // lint-project spelled to leave the repository is refused by name.
 func TestTheLintBaseAndProjectPathsMustBeInsideTheRepository(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{"lint-base: presets/golangci-lint/.golangci.yml", "lint-project: lint/project.yml"} {
+	for _, key := range []string{"lint-base: presets/golangci-lint/golangci.yml", "lint-project: lint/project.yml"} {
 		dir := copyRepo(t)
 		table := read(t, dir, "layers.yaml")
 		planted := strings.Replace(table, key, strings.Split(key, ":")[0]+": ../x", 1)
