@@ -39,8 +39,6 @@ exec-args internal/host/git/git_test.go # test: git with the case's words in a t
 exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
 exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
 exec-args internal/host/git/remote_ssh_test.go # test: the stand-in ssh runs git upload-pack of the temp repository
-exec-args internal/journeys/guard_merge_test.go # test: git with the journey's words in a temp repository
-exec-args internal/journeys/guard_staged_test.go # test: git with the journey's words in a temp repository
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
@@ -85,8 +83,6 @@ nolint internal/core/plugins/record.go wrapcheck # the plugin runner's CallError
 nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 nolint internal/core/wire/rules.go wrapcheck # the strict base64 error text feeds the plugin wire rule messages
-nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
-nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/core/api/plugin_add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 nolint internal/core/plugins/add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 nolint internal/core/api/plugin_approve.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them

@@ -6,6 +6,7 @@ package root
 
 import (
 	"errors"
+	"github.com/birdtable/gragas/internal/exit"
 	"io"
 	"strings"
 
@@ -17,7 +18,8 @@ import (
 // is left unprinted: the command printed its ending.
 func (s *session) errorHandler(tree *cobra.Command, args []string) func(io.Writer, error) {
 	return func(_ io.Writer, err error) {
-		if _, ok := errors.AsType[exitCode](err); ok {
+		// exitErr makes no error of exit.Done, so a code found is a failing one
+		if code, ok := errors.AsType[exitCode](err); ok && code != exit.Done {
 			return
 		}
 		msg, next := usageMessage(tree, args, err)

@@ -74,7 +74,7 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `sources[].ref` | yes | A slug in [sources](sources.md) |
 | `sources[].where` | no | The place inside the source |
 | `sources[].says` | no | What the source says there, at most 40 words |
-| `sources[].backs` | yes | What the source backs: `rule`, `threshold` or `check` |
+| `sources[].backs` | yes | What the source backs: `statement` or `check` |
 | `bindings` | no | The checks that hold the rule, one per tool entry |
 | `bindings[].tool` | yes | The tool's slug |
 | `bindings[].target` | yes | The target type the tool is run on |
@@ -137,7 +137,7 @@ rules:
     review_by: "2027-03-01"
     origin: authored
     sources:
-      - {ref: house-call, backs: rule}
+      - {ref: house-call, backs: statement}
     bindings:
       - tool: review
         target: prose
@@ -201,7 +201,7 @@ rules:
     review_by: "2027-03-01"
     origin: authored
     sources:
-      - {ref: house-call, backs: rule}
+      - {ref: house-call, backs: statement}
     bindings:
       - tool: stylelint
         target: source
@@ -221,16 +221,4 @@ rules:
     owner: alex
     review_by: "2027-03-01"
     origin: authored
-```
-
-## A rebind record
-
-An overlay that changes a binding of its parent's rule writes a record under `bindings/`, named for the rule. No schema takes the record, so this page gives the one the base fixture has, in a `text` fence, and the fixture is the conformance suite for it. The record's fields are `subject` (the id of the parent's rule), `tool`, `key`, `value` and `severity`, the entry as the overlay sets it. It may only tighten, as a binding's `tightens` field says. The file is `internal/host/assets/fixture/base/bindings/std-errors-1.yaml`:
-
-```text
-subject: std.errors.1
-tool: golangci-lint
-key: wrapcheck
-value: true
-severity: error
 ```

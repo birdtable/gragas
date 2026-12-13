@@ -168,7 +168,6 @@ layers:
       - internal/core/audit
       - internal/core/contract
       - internal/core/format
-      - internal/core/lifecycle
       - internal/core/link
       - internal/core/plugins
       - internal/core/plugintest
@@ -212,7 +211,6 @@ layers:
       - internal/core/format
       - internal/core/audit
       - internal/core/link
-      - internal/core/lifecycle
       - internal/core/project
       - internal/core/proof
       - internal/core/release
@@ -584,7 +582,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the eighteen ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the twenty ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside
@@ -609,6 +607,7 @@ layers:
     carves:
       - internal/host/clock
       - internal/host/plugin
+      - internal/host/store
       - internal/host/trust
     may:
       - internal/canon
@@ -642,6 +641,17 @@ layers:
       - internal/port
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
+
+  - layer: host-store
+    kind: host
+    packages:
+      - internal/host/store
+    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo; it reads and writes the rule files, which are JSON lines, under <part>/<concern>.jsonl, and holds the tables' schema as SQL constraints"
+    template: "a host package that reads or runs one thing of the system"
+    product: "gragas's: the store of its rules; no platform home is named in this table"
+    may:
+      - internal/host/store
+    why: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host
@@ -1062,21 +1072,23 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
-  # The store (G15) is a Go module of its own, store/, linked through cgo, which
-  # the root module is not: no owner, so no file of the root imports the driver
-  # or the store, and the root's CGO_ENABLED=0 builds and the release stay as
-  # they are. Gragas links the store when the release form is decided.
-  # modules: the folder of the module that holds the library; its own lint run
-  # (lint-store, from store/) reads these rows, and the module that holds a
-  # library cannot refuse itself. Any other file is refused, as before.
+  # The store (G15) is a package of the root module, internal/host/store, linked
+  # through cgo: its package alone imports the driver, and no other file of the
+  # root does.
   - path: github.com/duckdb
-    modules:
-      - store
-    why: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
-  - path: github.com/birdtable/gragas/store
-    modules:
-      - store
-    why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+    owner: internal/host/store
+    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
+  # The published tables are go-sql ddl.Table values: the contract context
+  # declares them and holds their goldens, and ddl imports the standard library
+  # alone, so the package stays pure. The Store port takes the values as they
+  # are, so the port and its fake import ddl too.
+  - path: github.com/birdtable/go-sql/ddl
+    owner: internal/core/contract
+    pure: true
+    also:
+      - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
+      - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
+      - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1257,6 +1269,7 @@ external:
     # The dev commands replace a file whole through the package, not a copy of
     # their own.
     also:
+      - {owner: internal/host/store, why: "the store writes its table files whole through the package, as the atomic-write row says"}
       - {owner: cmd/gragas-dev, why: "the stamp, the tools' programs and the generated files are replaced whole through go-files/write"}
       - {owner: cmd/gragas-generate, why: "judge-links-within: the generated files are replaced whole beneath the root through go-files/write's FileIn"}
       - {owner: cmd/gragas-release, why: "the binary the release check starts is written through go-files/write's Runnable, which holds the fork lock until the file is closed"}
@@ -1371,8 +1384,6 @@ external:
     # Counts with thousands commas and the word that goes with a count, where
     # its bytes are the ones gragas writes. gragas calls no function of it that
     # reads a clock.
-    also:
-      - {owner: internal/cli/cmd/history, why: "the history's counts take their word from english.PluralWord", files: [command.go]}
   - path: go.yaml.in/yaml/v3
     owner: internal/ordered
     pure: true
@@ -1411,6 +1422,7 @@ ports:
     - FileChange
     - Plugin
     - Plugins
+    - Rulebook
     - Run
     - Runs
     - StepRunner
@@ -1474,6 +1486,9 @@ ports:
     - port: FileJournal
       subject: "the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten"
       adapter: internal/host/fs
+    - port: Store
+      subject: "the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path"
+      adapter: internal/host/store
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas
@@ -1502,7 +1517,6 @@ contexts:
     - link
     - proof
     - format
-    - lifecycle
     - release
     - project
     - audit

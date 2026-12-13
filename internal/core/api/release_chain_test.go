@@ -66,7 +66,7 @@ func TestALaterReleaseKeepsTheActionsOfTheReleasesBeforeIt(t *testing.T) {
 	added := [2]string{"  - id: base.errors.2\n", "  - id: base.errors.3\n" +
 		"    statement: Wrap an error once, where it crosses a boundary.\n" +
 		"    strength: should\n    status: active\n    owner: alex\n    origin: authored\n" +
-		"    sources:\n      - {ref: outage-note, says: The outage message named no cause., backs: rule}\n" +
+		"    sources:\n      - {ref: outage-note, says: The outage message named no cause., backs: statement}\n" +
 		"  - id: base.errors.2\n"}
 	reworded := [2]string{"remedy: Return the error you were given.", "remedy: Return the error you were handed, wrapped once."}
 	steps := []struct {

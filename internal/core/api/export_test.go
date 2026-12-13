@@ -24,9 +24,6 @@ func RuleMapCompare(rank func(tool string) link.Rank) release.Compare {
 	return ruleMapCompare(rank)
 }
 
-// Shown is the guard's show function, for the table test of it.
-func Shown(v any) string { return shown(v) }
-
 // LoadBookComposed is the book load over the parent and the imports handed
 // in, for a test of the contract checks apart from the fetch.
 func LoadBookComposed(ctx context.Context, p port.Ports, root model.Root, c format.Composed) (BookReport, error) {
@@ -66,23 +63,6 @@ func ReadRevTree(ctx context.Context, tree port.Tree, h port.History, root model
 		out = append(out, b)
 	}
 	return out, nil
-}
-
-// EmptiedTreeListing lists the tree of rev first, as the merge guard's
-// format.Find does, then lists the tree emptied from it: what the emptied tree
-// lists and what it says of the folder named by stat.
-func EmptiedTreeListing(ctx context.Context, tree port.Tree, h port.History, root model.Root, rev, stat string) ([]model.Entry, error, error) {
-	t, err := newRevTree(ctx, tree, h, root, rev, false)
-	if err != nil {
-		return nil, err, nil
-	}
-	if _, err := t.List(root, "", model.Every); err != nil {
-		return nil, err, nil
-	}
-	e := t.empty()
-	got, err := e.List(root, "", model.Every)
-	_, serr := e.Stat(root, stat)
-	return got, err, serr
 }
 
 // RowsAt is the rows an explain of a path asks, from the working folder here

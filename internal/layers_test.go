@@ -339,12 +339,6 @@ func (w *world) walk() error {
 			if rel == "bin" || d.Name() == "dist" || d.Name() == "dist-embed" {
 				return filepath.SkipDir
 			}
-			// The store is a module of its own, linked through cgo, which go list over this one never reads: a walk
-			// that counted its files would find some go list did not. Only it is skipped by name: a nested module
-			// that is not named here still trips the count, so a new one cannot go unseen.
-			if rel == "store" {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		w.files = append(w.files, rel)
@@ -532,16 +526,16 @@ func TestAPackageMissingFromTheTableFails(t *testing.T) {
 func TestAnImportNoRowAllowsFails(t *testing.T) {
 	t.Parallel()
 	tb, w := planted(t, pkg{path: "internal/core/proof", name: "proof", files: []string{"gen.go"},
-		imports: []string{table(t).Module + "/internal/core/lifecycle"}})
-	fires(t, edges(tb, w), "internal/core/proof -> internal/core/lifecycle")
+		imports: []string{table(t).Module + "/internal/core/release"}})
+	fires(t, edges(tb, w), "internal/core/proof -> internal/core/release")
 }
 
 func TestATestReachingASiblingItsPackageMayNotFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"}, tests: []string{"book_test.go"},
+	tb, w := planted(t, pkg{path: "internal/core/release", name: "release", files: []string{"book.go"}, tests: []string{"book_test.go"},
 		testImports: []string{table(t).Module + "/internal/host/fs", table(t).Module + "/internal/port/testing"}})
 	f := edges(tb, w)
-	fires(t, f, "internal/core/lifecycle (its tests) -> internal/host/fs")
+	fires(t, f, "internal/core/release (its tests) -> internal/host/fs")
 	if slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "-> internal/port/testing") }) {
 		t.Errorf("a test taking a stand-in was refused: %q", f)
 	}

@@ -11,7 +11,7 @@ import (
 // TestABundleThatListsEachPathAndKindOnItsOwnReadsBackOneToAnExemption: the
 // writer lists each path and each kind of an exemption as an entry of its own,
 // so the book read from a bundle holds one path or one kind to an exemption,
-// the reason with it, and the reasoning, replacement and translations the
+// the reason with it, and the reasoning and replacement the
 // bundle carries.
 func TestABundleThatListsEachPathAndKindOnItsOwnReadsBackOneToAnExemption(t *testing.T) {
 	t.Parallel()

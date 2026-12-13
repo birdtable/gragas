@@ -24,16 +24,14 @@ import (
 // line to paste. A named file that is not there holds nothing. One that
 // cannot be read (not a regular file, past the read cap, refused) is a row
 // naming no tool, and the line is not said to be missing. The pre-commit,
-// pre-push and CI lines name no file, nor does the agent's hook when the lock
-// allows a folder and names no file for it: those are not read for, since
+// pre-push and CI lines name no file: those are not read for, since
 // gragas does not guess where a person keeps them, and one row naming no tool
 // says they were not checked.
 func wiringChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, line LineMaker, out model.ProjectCheck) model.ProjectCheck {
-	agents := l.Records.Lock.AgentOptIn()
 	if line == nil {
 		line = inWords
 	}
-	w, err := ProjectWiringOf(ctx, p, ProjectWiringAsk{Root: l.Root, Line: line, Agents: agents})
+	w, err := ProjectWiringOf(ctx, p, ProjectWiringAsk{Root: l.Root, Line: line})
 	if err != nil {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the wiring was not checked: " + err.Error()})
 		return out
@@ -43,10 +41,6 @@ func wiringChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 		switch {
 		case len(wl.Files) > 0 && wl.Text != "":
 			out = wiringLine(repo, l.Folder, wl, out)
-		case wl.Kind == model.WiringHook && wl.Tier == model.TierAgent:
-			if len(agents.Folders) > 0 {
-				unnamed = append(unnamed, wiringEntity(wl))
-			}
 		case wl.Kind == model.WiringHook, wl.Kind == model.WiringCI:
 			unnamed = append(unnamed, wiringEntity(wl))
 		}

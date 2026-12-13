@@ -20,7 +20,7 @@
     "who": {"$ref": "common.schema.json#/$defs/text"},
     "when": {"$ref": "common.schema.json#/$defs/timestamp"},
     "plan": {"$ref": "common.schema.json#/$defs/digest", "description": "the digest of the plan the yes accepted"},
-    "command": {"$ref": "common.schema.json#/$defs/text", "description": "the command the yes agreed to, as a person types it, without --apply; guard staged replays it to recompute the plan digest. Absent on a line written before it was recorded"},
+    "command": {"$ref": "common.schema.json#/$defs/text", "description": "the command the yes agreed to, as a person types it, without --apply; it recomputes the plan digest. Absent on a line written before it was recorded"},
     "decision": {"$ref": "common.schema.json#/$defs/slug", "description": "the decision the entry records, when the command takes one"},
     "reverts": {"$ref": "common.schema.json#/$defs/digest", "description": "the digest of the entry an undo takes back, as previous names one; absent on every other entry"},
     "statements": {"type": "object", "additionalProperties": {"$ref": "common.schema.json#/$defs/digest"}, "description": "the digest of each rule's statement as the conversion wrote it, keyed by rule id; on a migrate entry, and on a restart entry for each rule whose statement still has its migrate digest; empty when the rulebook held no rule; a key that names no rule holds nothing"},

@@ -58,11 +58,11 @@ func TestTheNamesCheckReadsEveryFileTheLoadReads(t *testing.T) {
 		{"a flow mapping", edit("sources.yaml", "sources:", "sources:\n  - {slug: flow-note, kind: guide, title: Notes by "+plant+", locator: flow-note}")},
 		{"an undefined reference", edit(rules, "statement: Wrap an error with", "statement: Ask {"+plant+"}, then wrap an error with")},
 		{"a comment", edit("terms.yaml", "terms:", "# kept by "+plant+"\nterms:")},
-		{"a translation", edit("translations/fr/errors.yaml", "format: 3", "# relu par "+plant+"\nformat: 3")},
 		{"a path", func(files map[string]string) (string, int) {
-			const from, to = "proposals/tighten-wrap.yaml", "proposals/tighten-" + plant + ".yaml"
+			const from, to = "language/go/rules/layout.yaml", "language/go/rules/" + plant + ".yaml"
 			files[to] = files[from]
 			delete(files, from)
+			files[StructureFile] = strings.Replace(files[StructureFile], "slug: layout", "slug: "+plant, 1)
 			return to, 0
 		}},
 	}
@@ -224,18 +224,6 @@ func TestANameAGuideBlockOrAHistoryLineHoldsInAValueIsFound(t *testing.T) {
 		{"history: a who with an escape", HistoryFile, func(s string) string {
 			return strings.Replace(s, `"who":"team-a"`, `"who":"`+bs+`u0071`+first[1:]+" "+second+`"`, 1)
 		}, map[string]string{`"who":"` + bs: NamesValueMsg}},
-		{"bindings: a record named with no .yaml ending", "bindings/zz-record", func(string) string {
-			return "reason: \"" + bs + "x71" + first[1:] + " " + second + "\"\n"
-		}, map[string]string{"reason: \"" + bs: NamesValueMsg}},
-		{"bindings: a record named guide.md, outside any fence", "bindings/guide.md", func(string) string {
-			return "reason: \"" + bs + "x71" + first[1:] + " " + second + "\"\n"
-		}, map[string]string{"reason: \"" + bs: NamesValueMsg}},
-		{"bindings: a record named history.jsonl, a value over two lines", "bindings/history.jsonl", func(string) string {
-			return "reason: \"" + bs + "x71" + first[1:] + "\n  " + second + "\"\n"
-		}, map[string]string{"reason: \"" + bs: NamesValueMsg}},
-		{"bindings: a record named .YAML", "bindings/zz-record.YAML", func(string) string {
-			return "reason: \"" + bs + "x71" + first[1:] + " " + second + "\"\n"
-		}, map[string]string{"reason: \"" + bs: NamesValueMsg}},
 		{"history: an escape on the last line", HistoryFile, func(s string) string {
 			i := strings.LastIndex(strings.TrimRight(s, "\n"), `"who":"`)
 			j := i + len(`"who":"`)

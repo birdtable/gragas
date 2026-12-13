@@ -37,7 +37,6 @@ func loadStatementWith(t *testing.T, statement string, names *Names, budget int,
 		"\n    strength: must\n    status: active\n    review_by: \"2027-01-31\"\n    origin: authored\n"
 	files["language/go/rules/layout.yaml"] = "format: 3\npart: go\nconcern: layout\nrules:\n  - id: go.layout.1\n    statement: Keep a folder to one subject.\n    strength: must\n    status: active\n    review_by: \"2027-01-31\"\n    origin: authored\n"
 	delete(files, "exclusions.yaml")
-	delete(files, "translations/fr/errors.yaml")
 	delete(files, "decisions.yaml")
 	if edit != nil {
 		edit(files)

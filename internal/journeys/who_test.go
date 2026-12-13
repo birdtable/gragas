@@ -10,9 +10,9 @@ import (
 )
 
 // TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook: each command
-// that appends to history.jsonl (init and the rule family through
-// rule new) runs with a git identity set twice, in the account's home config
-// (ruleEnv's Test Person) and in the repository's own (newFolder's A Person),
+// that appends to history.jsonl (init) runs with a git identity set twice, in
+// the account's home config (ruleEnv's Test Person) and in the repository's
+// own (newFolder's A Person),
 // and applies. No file it leaves outside .git holds any part of either, and
 // each history line names the command as who made it: a
 // rulebook is shared and published, and the names rule keeps a person's name
@@ -27,12 +27,6 @@ func TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook(t *testing.T) {
 		args      []string
 	}{
 		{"init", "gragas init", newFolder, append([]string{"init"}, initFlags()...)},
-		{"rule new", "gragas rule new", func(t *testing.T) string {
-			t.Helper()
-			dir := newFolder(t)
-			copyTree(t, filepath.Join(moduleRoot(), "internal/journeys/testdata/history/rulebook"), dir)
-			return dir
-		}, newArgs()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

@@ -48,13 +48,6 @@ type State string
 // Built is the one state: the command is in the tree.
 const Built State = "built"
 
-// FailsClosed is the annotation of a command whose crash is a no: the
-// root's one recover ends it refused, exit 5, and not failed, and the
-// annotation's value is the line to type beside the word. Only
-// guard edit carries it, so an agent's hook never reads a crashed guard as a
-// pass; every other command's crash ends failed.
-const FailsClosed = "fails-closed"
-
 // Example is one line to type and what it does.
 type Example struct{ Line, Does string }
 
@@ -133,13 +126,13 @@ func Refused() []string { return []string{"get", "make", "destroy"} }
 // reviewed line here.
 func BaseVerbs() []string {
 	return []string{
-		"add", "agents", "approve", "archive", "attention", "baseline", "bind", "cache", "changelog", "check",
+		"add", "agents", "approve", "archive", "baseline", "cache", "changelog", "check",
 		"clear", "confirm", "conflicts", "coverage", "demote", "diff", "docs", "edit", "exclude", "explain",
-		"explorer", "fetch", "fields", "find", "fix", "fixture", "gen", "guard", "handbook", "health", "help",
-		"history", "import", "include", "index", "init", "journal", "list", "migrate", "new", "preset", "promote",
-		"propose", "prove", "rebind", "record", "recover", "release", "remove", "renumber", "replace", "report", "resolve",
+		"explorer", "fetch", "fields", "find", "fixture", "gen", "handbook", "health", "help",
+		"import", "include", "index", "init", "journal", "list", "migrate", "new", "preset", "promote",
+		"propose", "prove", "record", "recover", "release", "remove", "renumber", "replace", "report", "resolve",
 		"restore", "retire", "review", "rules", "sarif", "show", "signals", "staged", "status", "supersede",
-		"switch", "tag", "test", "tools", "unbind", "undo", "upgrade", "validate", "verify", "version", "waive",
+		"switch", "tag", "test", "tools", "undo", "upgrade", "validate", "verify", "version", "waive",
 		"withdraw",
 	}
 }

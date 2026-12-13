@@ -1,0 +1,399 @@
+package format
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// tablesOf is the rows the store would answer for book's rules, one entry per
+// query LoadTables asks: what the tables hold of the YAML loader's book, with
+// standing and tag rows the test gives, since the YAML has neither.
+func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.RuleTag) map[string]model.StoreRows {
+	rows := map[string]model.StoreRows{
+		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id"}},
+		reasoningQuery: {Columns: []string{"rule_id", "definition", "decision"}},
+		prosQuery:      {Columns: []string{"rule_id", "n", "pro"}},
+		consQuery:      {Columns: []string{"rule_id", "n", "con"}},
+		tagsQuery:      {Columns: []string{"rule_id", "tag_id", "dimension_id"}},
+		relationsQuery: {Columns: []string{"rule_id", "related_rule_id", "relation"}},
+		sourcesQuery:   {Columns: []string{"rule_id", "source_id", "backs", "location", "says"}},
+		standingQuery:  {Columns: []string{"rule_id", "standing"}},
+	}
+	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
+	for _, r := range book.Rules {
+		id := string(r.ID)
+		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)))
+		if w := r.Reasoning; w != nil {
+			add(reasoningQuery, id, nullable(w.Definition), nullable(w.Decision))
+			for i, p := range w.Pros {
+				add(prosQuery, id, int64(i+1), p)
+			}
+			for i, c := range w.Cons {
+				add(consQuery, id, int64(i+1), c)
+			}
+		}
+		for _, t := range tags[r.ID] {
+			add(tagsQuery, id, t.Tag, t.Dimension)
+		}
+		if rel := r.Relations; rel != nil {
+			for kind, to := range map[string][]model.RuleID{"relates": rel.Relates, "conflicts": rel.Conflicts, "depends": rel.Depends, "covers": rel.Covers} {
+				for _, o := range to {
+					add(relationsQuery, id, string(o), kind)
+				}
+			}
+		}
+		for _, c := range r.Sources {
+			add(sourcesQuery, id, c.Ref, string(c.Backs), nullable(c.Where), nullable(c.Says))
+		}
+		add(standingQuery, id, standing)
+	}
+	return rows
+}
+
+func nullable(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// oneTable is one zero table of the type store loads. The tables are the
+// contract context's, which format does not name (arch.ports.6), and the fake
+// records them without reading them; the caller in the operations hands
+// contract.Tables().
+func oneTable[T any](_ interface {
+	Load(context.Context, []T, []port.TableCheck, []port.Definition, []model.StoreFile) (port.Rulebook, error)
+}) []T {
+	return make([]T, 1)
+}
+
+// loadTables loads files from a fresh world whose store answers rows.
+func loadTables(t *testing.T, files map[string]string, rows map[string]model.StoreRows) (model.Book, *porttest.World, error) {
+	t.Helper()
+	return loadTablesWithin(t, files, nil, rows, roomyTotal)
+}
+
+// roomyTotal is a byte cap no test but the cap's own comes near: room for
+// many files of MaxTableFile.
+const roomyTotal = 64 * MaxTableFile
+
+// loadTablesWithin is loadTables with links among the files, each path to
+// its target, and the byte cap the caller passes.
+func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[string]model.StoreRows, maxBytes int64) (model.Book, *porttest.World, error) {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{Selects: rows})
+	root := w.Seed("book", files)
+	for p, target := range links {
+		w.Link(root, p, target)
+	}
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	b, err := LoadTables(context.Background(), p.Tree, root, load, maxBytes)
+	return b, w, err
+}
+
+// targetOf is the YAML loader's rule as the target holds it. Each change is
+// a difference the target makes, not a loss:
+//   - Scope and Exemptions: the target names scopes by id (rule_scopes,
+//     exemptions.scope_id), which the link context's views read; no rule holds
+//     paths, parts or kinds.
+//   - Aliases, Pairs, Owner, ReviewBy, ZeroBy, Bindings: the target has no
+//     table for them.
+//   - Relations: kept by kind, each kind in id order, and none when empty.
+//   - Tags and Standing: the store's rows; the YAML has neither.
+func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
+	r.Scope, r.Exemptions = nil, nil
+	r.Aliases, r.Pairs, r.Owner, r.ReviewBy, r.ZeroBy, r.Bindings = nil, nil, "", "", "", nil
+	if rel := r.Relations; rel != nil {
+		c := model.Relations{Relates: slices.Sorted(slices.Values(rel.Relates)), Conflicts: slices.Sorted(slices.Values(rel.Conflicts)),
+			Depends: slices.Sorted(slices.Values(rel.Depends)), Covers: slices.Sorted(slices.Values(rel.Covers))}
+		r.Relations = &c
+		if len(c.Relates)+len(c.Conflicts)+len(c.Depends)+len(c.Covers) == 0 {
+			r.Relations = nil
+		}
+	}
+	r.Tags, r.Standing = tags, standing
+	return r
+}
+
+// TestLoadTablesGivesTheYAMLBookForTheOldFixture: the rows the tables hold of
+// fixture/base load to the YAML loader's rules, but for the differences
+// targetOf lists. The book holds nothing else: identity, structure, terms,
+// sources, decisions and the rest have no table in the target, and layers,
+// parts and concerns are tags. The store's answers are rows tablesOf builds
+// from the YAML book, seeded in the fake Store, so this holds how the loader
+// reads the rows, not how a store makes them.
+func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
+	t.Parallel()
+	yaml := loadFixture(t, "base").Book
+	if len(yaml.Rules) < 10 {
+		t.Fatalf("fixture/base has %d rules: the fixture this compares moved", len(yaml.Rules))
+	}
+	first := yaml.Rules[0].ID
+	tags := map[model.RuleID][]model.RuleTag{first: {{Tag: "go", Dimension: "language"}, {Tag: "cli", Dimension: "kind"}}}
+	got, _, err := loadTables(t, map[string]string{"rules.jsonl": "{}\n"}, tablesOf(yaml, "in force", tags))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := slices.SortedFunc(slices.Values(yaml.Rules), func(a, b model.Rule) int { return strings.Compare(string(a.ID), string(b.ID)) })
+	for i := range want {
+		want[i] = targetOf(want[i], "in force", tags[want[i].ID])
+	}
+	if len(got.Rules) != len(want) {
+		t.Fatalf("%d rules, want %d", len(got.Rules), len(want))
+	}
+	for i := range want {
+		if !reflect.DeepEqual(got.Rules[i], want[i]) {
+			t.Errorf("rule %d:\n got %+v\nwant %+v", i, got.Rules[i], want[i])
+		}
+	}
+	if !reflect.DeepEqual(got, model.Book{Rules: got.Rules}) {
+		t.Errorf("the book holds more than its rules: %+v", got)
+	}
+}
+
+// TestLoadTablesHandsEveryFileOnceInPathOrder: each file under the root is
+// read once and handed to the store in path order; a folder is not a file.
+func TestLoadTablesHandsEveryFileOnceInPathOrder(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"vocabulary/tags.jsonl": "t\n", "go/errors.jsonl": "e\n", "arch.jsonl": "a\n"}
+	_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loads := w.StoreLoaded()
+	if len(loads) != 1 {
+		t.Fatalf("%d loads, want 1", len(loads))
+	}
+	var names []string
+	for _, f := range loads[0].Files {
+		names = append(names, f.Name)
+		if string(f.Data) != files[f.Name] {
+			t.Errorf("%s was handed as %q, want %q", f.Name, f.Data, files[f.Name])
+		}
+	}
+	if want := []string{"arch.jsonl", "go/errors.jsonl", "vocabulary/tags.jsonl"}; !slices.Equal(names, want) {
+		t.Errorf("files handed %v, want each once in path order %v", names, want)
+	}
+}
+
+// TestARulesTagsAreTheStoresAndNeverItsId: a rule's tags are its tag rows and
+// nothing else. A rule whose id reads like a part and a concern has none when
+// the store gives none, no rule holds a scope, and no field of the book or of
+// a rule is named for a layer, a part or a concern.
+func TestARulesTagsAreTheStoresAndNeverItsId(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Statement: "a"}, {ID: "web.forms.2", Statement: "b"}}}
+	tags := map[model.RuleID][]model.RuleTag{"go.errors.1": {{Tag: "cli", Dimension: "kind"}}}
+	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(book, "draft", tags))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Rules[0].Tags, tags["go.errors.1"]) || got.Rules[1].Tags != nil {
+		t.Errorf("tags %v and %v, want only the store's rows %v and none", got.Rules[0].Tags, got.Rules[1].Tags, tags["go.errors.1"])
+	}
+	for _, r := range got.Rules {
+		if r.Scope != nil || r.Standing != "draft" {
+			t.Errorf("rule %s: scope %v, standing %q; want no scope and the view's standing", r.ID, r.Scope, r.Standing)
+		}
+	}
+	for _, typ := range []reflect.Type{reflect.TypeFor[model.Book](), reflect.TypeFor[model.Rule]()} {
+		for f := range typ.Fields() {
+			if n := strings.ToLower(f.Name); strings.HasPrefix(n, "layer") || strings.HasPrefix(n, "part") || strings.HasPrefix(n, "concern") {
+				t.Errorf("%s has the field %s", typ.Name(), f.Name)
+			}
+		}
+	}
+}
+
+// TestBadTablesAreRefused: an answer that does not make a book is refused,
+// naming why, and nothing is loaded.
+func TestBadTablesAreRefused(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{{ID: "a.b.1", Statement: "a"}, {ID: "a.b.2", Statement: "b"}}}
+	edit := func(f func(map[string]model.StoreRows)) map[string]model.StoreRows {
+		rows := tablesOf(book, "in force", nil)
+		f(rows)
+		return rows
+	}
+	push := func(rows map[string]model.StoreRows, q string, cells ...any) {
+		r := rows[q]
+		r.Rows = append(slices.Clone(r.Rows), cells)
+		rows[q] = r
+	}
+	for _, c := range []struct {
+		name string
+		rows map[string]model.StoreRows
+		says string
+	}{
+		{"a tag of a rule the rules table lacks", edit(func(m map[string]model.StoreRows) { push(m, tagsQuery, "x.y.9", "go", "language") }), `rule_tags has a row for the rule "x.y.9"`},
+		{"a rule with no standing", edit(func(m map[string]model.StoreRows) { r := m[standingQuery]; r.Rows = r.Rows[:1]; m[standingQuery] = r }), `gives the rule "a.b.2" no standing`},
+		{"a rule with two standings", edit(func(m map[string]model.StoreRows) { push(m, standingQuery, "a.b.1", "draft") }), `"a.b.1" a second standing`},
+		{"an empty standing", edit(func(m map[string]model.StoreRows) { m[standingQuery].Rows[0][1] = nil }), `"a.b.1" a second standing or none`},
+		{"a backs of the old format", edit(func(m map[string]model.StoreRows) { push(m, sourcesQuery, "a.b.1", "house-call", "rule", nil, nil) }), `backing "rule", which is neither [statement check]`},
+		{"a backs of no kind", edit(func(m map[string]model.StoreRows) {
+			push(m, sourcesQuery, "a.b.1", "house-call", "threshold", nil, nil)
+		}), `backing "threshold"`},
+		{"a relation of no kind", edit(func(m map[string]model.StoreRows) { push(m, relationsQuery, "a.b.1", "a.b.2", "likes") }), `by "likes"`},
+		{"a cell that is not text", edit(func(m map[string]model.StoreRows) { m[rulesQuery].Rows[0][1] = int64(7) }), "has int64 in statement"},
+		{"columns in another order", edit(func(m map[string]model.StoreRows) {
+			r := m[standingQuery]
+			r.Columns = []string{"standing", "rule_id"}
+			m[standingQuery] = r
+		}), "rule_standing answered the columns"},
+		{"a rule twice", edit(func(m map[string]model.StoreRows) {
+			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil)
+		}), `the rule "a.b.1" twice`},
+		{"reasoning twice", edit(func(m map[string]model.StoreRows) {
+			push(m, reasoningQuery, "a.b.1", nil, nil)
+			push(m, reasoningQuery, "a.b.1", nil, nil)
+		}), `rule_reasoning holds the rule "a.b.1" twice`},
+		{"a pro that is not text", edit(func(m map[string]model.StoreRows) {
+			push(m, reasoningQuery, "a.b.1", nil, nil)
+			push(m, prosQuery, "a.b.1", int64(1), int64(7))
+		}), "pros row 1 is string, int64, int64"},
+		{"a con of a rule with no reasoning", edit(func(m map[string]model.StoreRows) { push(m, consQuery, "a.b.2", int64(1), "c") }), `gives the rule "a.b.2" a con but no row`},
+	} {
+		_, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, c.rows)
+		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) {
+			t.Errorf("%s: %v, want ErrBadTables saying %q", c.name, err, c.says)
+		}
+	}
+}
+
+// TestATableFileIsReadAtItsCapAndRefusedOneOver holds the most bytes one file
+// of the tables holds.
+// boundary: MaxTableFile
+// Risk: a file of any size read whole into memory before the store sees it.
+func TestATableFileIsReadAtItsCapAndRefusedOneOver(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		size int
+		ok   bool
+	}{{"at the cap", MaxTableFile, true}, {"one over", MaxTableFile + 1, false}} {
+		_, w, err := loadTables(t, map[string]string{"r.jsonl": strings.Repeat("x", c.size)}, tablesOf(model.Book{}, "", nil))
+		if (err == nil) != c.ok || (c.ok && len(w.StoreLoaded()) != 1) || (!c.ok && len(w.StoreLoaded()) != 0) {
+			t.Errorf("%s: %v, %d loads; want loaded %v", c.name, err, len(w.StoreLoaded()), c.ok)
+		}
+	}
+}
+
+// TestTheTablesAreListedInAtMostTheirFileCap holds the most files the tables
+// are listed in: at the cap every file is handed to the store, and one over
+// is refused before a file is read.
+// boundary: MaxTableFiles
+// Risk: a root of any number of files read into memory before the store sees
+// one.
+func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		count int
+		ok    bool
+	}{{"at the cap", MaxTableFiles, true}, {"one over", MaxTableFiles + 1, false}} {
+		files := make(map[string]string, c.count)
+		for i := range c.count {
+			files[fmt.Sprintf("t/%05d.jsonl", i)] = "x"
+		}
+		_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
+		loads := w.StoreLoaded()
+		switch {
+		case c.ok && (err != nil || len(loads) != 1 || len(loads[0].Files) != c.count):
+			t.Errorf("%s: %v, %d loads; want every one of %d files loaded once", c.name, err, len(loads), c.count)
+		case !c.ok && (err == nil || !strings.Contains(err.Error(), fmt.Sprintf("in %d files, over the %d", c.count, MaxTableFiles)) || len(loads) != 0):
+			t.Errorf("%s: %v, %d loads; want the count refused and nothing loaded", c.name, err, len(loads))
+		}
+	}
+}
+
+// TestTheTablesHoldAtMostTheByteCapTheyAreGiven holds the bytes the tables'
+// files hold together to the cap the caller passes: files that come to it
+// are all handed to the store, one byte more in another file is refused as
+// over the cap, and so is a cap below zero. A file the Tree will not read,
+// below the cap, is refused as a read, never as the cap.
+// Risk: many files each under MaxTableFile that together are read into memory
+// without end, or a cap the loader takes from anywhere but its caller.
+func TestTheTablesHoldAtMostTheByteCapTheyAreGiven(t *testing.T) {
+	t.Parallel()
+	const most = 10
+	atCap := map[string]string{"a.jsonl": "xxxx", "b.jsonl": "xxxxxx"}
+	over := maps.Clone(atCap)
+	over["c.jsonl"] = "x"
+	for _, c := range []struct {
+		name     string
+		files    map[string]string
+		links    map[string]string
+		maxBytes int64
+		refusal  string
+	}{
+		{"at the cap", atCap, nil, most, ""},
+		{"one over", over, nil, most, fmt.Sprintf("c.jsonl is 1 bytes, over the 0 left of the %d the tables hold in all, and was not read", most)},
+		{"a read error below the cap", over, map[string]string{"c.jsonl": "a.jsonl"}, 100, "reading the rulebook's table file c.jsonl: "},
+		{"a cap below zero", atCap, nil, -1, "a byte cap of -1, which is below zero"},
+	} {
+		_, w, err := loadTablesWithin(t, c.files, c.links, tablesOf(model.Book{}, "", nil), c.maxBytes)
+		loads := w.StoreLoaded()
+		switch {
+		case c.refusal == "" && (err != nil || len(loads) != 1 || len(loads[0].Files) != len(c.files)):
+			t.Errorf("%s: %v, %d loads; want all %d files loaded once", c.name, err, len(loads), len(c.files))
+		case c.refusal != "" && (err == nil || !strings.Contains(err.Error(), c.refusal) || len(loads) != 0):
+			t.Errorf("%s: %v, %d loads; want refused saying %q and nothing loaded", c.name, err, len(loads), c.refusal)
+		case c.links != nil && strings.Contains(err.Error(), "the tables hold in all"):
+			t.Errorf("%s: %v; want a read error, not the byte cap", c.name, err)
+		}
+	}
+}
+
+// shrunk is a Tree whose listing gives one file a size below its real
+// length, as a file that grew after it was listed.
+type shrunk struct {
+	port.Tree
+	path string
+	size int64
+}
+
+func (s shrunk) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	entries, err := s.Tree.List(root, dir, scope)
+	for i := range entries {
+		if entries[i].Path == s.path {
+			entries[i].Size = s.size
+		}
+	}
+	return entries, err
+}
+
+// TestAFileThatGrewPastItsListingIsRefusedByTheRead: the byte cap is judged
+// first from the listed sizes, but the read itself is bounded by what is left
+// of it, so a file longer than its listing says is refused in the Tree's words
+// and never held.
+// Risk: a file that grew between the listing and the read is read past the
+// total the caller passed.
+func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{Selects: tablesOf(model.Book{}, "", nil)})
+	root := w.Seed("book", map[string]string{"a.jsonl": "xxxx", "c.jsonl": "xxxxxx"})
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, load, 8)
+	const want = "reading the rulebook's table file c.jsonl: read c.jsonl: it is over the 4 bytes allowed"
+	if err == nil || !strings.Contains(err.Error(), want) || len(w.StoreLoaded()) != 0 {
+		t.Errorf("%v, %d loads; want refused saying %q and nothing loaded", err, len(w.StoreLoaded()), want)
+	}
+}

@@ -31,8 +31,7 @@ const rulebookLong = `In a folder that holds one rulebook.yaml it checks the
 rulebook: validate's findings, then its history
 against the merge base of HEAD and the base ref (the
 base-ref setting, or GRAGAS_BASE_REF): no line of the
-merge base rewritten, no broken link or gap, each commit
-since held to its own entries as guard staged holds one,
+merge base rewritten, no broken link or gap,
 no pin or governance changed without its entry, and no
 rule on trial past the merge base's window. Where the merge
 base holds one rulebook, a branch that removes it or adds a
@@ -181,8 +180,8 @@ func notReady(s kit.Session, err error) int {
 
 // said is the sentence beside the closing word.
 func said(r model.RulebookCheck) string {
-	return fmt.Sprintf("%s, %s, %s against %s, %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
-		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Commits, "commit"), model.Plural(r.Releases, "release tag"),
+	return fmt.Sprintf("%s, %s, %s against %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
+		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Releases, "release tag"),
 		model.Plural(r.Presets, "preset file")+" compared")
 }
 

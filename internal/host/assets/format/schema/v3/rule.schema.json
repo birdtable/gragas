@@ -88,7 +88,7 @@
           "ref": {"$ref": "common.schema.json#/$defs/slug", "description": "a slug in sources.yaml"},
           "where": {"$ref": "common.schema.json#/$defs/text", "description": "the place inside the source"},
           "says": {"type": "string", "minLength": 3, "pattern": "^\\s*\\S+(\\s+\\S+){0,39}\\s*$", "description": "what the source says there, at most 40 words"},
-          "backs": {"enum": ["rule", "threshold", "check"]}
+          "backs": {"enum": ["statement", "check"]}
         }
       }
     },

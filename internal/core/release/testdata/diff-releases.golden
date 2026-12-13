@@ -19,8 +19,7 @@
       "Was": "",
       "Changes": [
         "retired",
-        "replaced",
-        "translation changed"
+        "replaced"
       ],
       "Bindings": null,
       "WasStatus": "active",
@@ -50,7 +49,6 @@
         "strength changed",
         "statement changed",
         "explanation changed",
-        "translation changed",
         "remedy changed"
       ],
       "Bindings": [
@@ -239,44 +237,11 @@
       },
       "Change": "removed"
     }
-  ],
-  "Translations": [
-    {
-      "Entity": "rule:base.naming.1",
-      "Field": "statement",
-      "Language": "nl",
-      "Change": "added"
-    },
-    {
-      "Entity": "rule:base.naming.2",
-      "Field": "statement",
-      "Language": "nl",
-      "Change": "removed"
-    },
-    {
-      "Entity": "rule:go.errors.1",
-      "Field": "statement",
-      "Language": "nl",
-      "Change": "changed"
-    }
   ]
 }
 # 1.1.0 to 1.2.0
 {
   "Rules": [
-    {
-      "ID": "base.naming.1",
-      "Was": "",
-      "Changes": [
-        "translation changed"
-      ],
-      "Bindings": null,
-      "WasStatus": "active",
-      "Status": "active",
-      "WasStrength": "must",
-      "Strength": "must",
-      "ReplacedBy": ""
-    },
     {
       "ID": "base.naming.2",
       "Was": "",
@@ -356,14 +321,6 @@
       },
       "Change": "added"
     }
-  ],
-  "Translations": [
-    {
-      "Entity": "rule:base.naming.1",
-      "Field": "statement",
-      "Language": "nl",
-      "Change": "removed"
-    }
   ]
 }
 # 1.0.0 to 1.2.0
@@ -379,19 +336,6 @@
       "WasStatus": "",
       "Status": "active",
       "WasStrength": "",
-      "Strength": "must",
-      "ReplacedBy": ""
-    },
-    {
-      "ID": "base.naming.2",
-      "Was": "",
-      "Changes": [
-        "translation changed"
-      ],
-      "Bindings": null,
-      "WasStatus": "active",
-      "Status": "active",
-      "WasStrength": "must",
       "Strength": "must",
       "ReplacedBy": ""
     },
@@ -416,7 +360,6 @@
         "strength changed",
         "statement changed",
         "explanation changed",
-        "translation changed",
         "remedy changed"
       ],
       "Bindings": [
@@ -597,20 +540,6 @@
         "Key": "forms"
       },
       "Change": "added"
-    }
-  ],
-  "Translations": [
-    {
-      "Entity": "rule:base.naming.2",
-      "Field": "statement",
-      "Language": "nl",
-      "Change": "removed"
-    },
-    {
-      "Entity": "rule:go.errors.1",
-      "Field": "statement",
-      "Language": "nl",
-      "Change": "changed"
     }
   ]
 }

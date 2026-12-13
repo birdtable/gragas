@@ -16,7 +16,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -71,7 +70,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 			return []model.Target{t}, nil
 		},
 		Record: func(y model.Yes) (model.Target, error) {
-			r := lifecycle.WithdrawRecord(req.Release)
+			r := release.WithdrawRecord(req.Release)
 			return format.HistoryRecord(p.Tree, p.Schema, ask.Root, cur.l, format.Entry{
 				Kind: r.Kind, Entity: r.Entity, Before: r.Before, After: r.After,
 			})(y)
@@ -88,7 +87,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.WithdrawRelease) (withdrawing, error) {
 	line := "gragas withdraw " + req.Release + ` --reason "<one sentence>"`
 	if err := release.Reason(req.Reason); err != nil {
-		return withdrawing{}, &lifecycle.Refusal{Msg: err.Error(), Hint: line, Word: model.Usage}
+		return withdrawing{}, &release.Refusal{Msg: err.Error(), Hint: line, Word: model.Usage}
 	}
 	names, _, err := readBookNames(p.Owned, ask.NamesFile)
 	if err != nil {
@@ -110,7 +109,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 		return withdrawing{}, fmt.Errorf("read the rulebook's tags: %w", err)
 	}
 	if !slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == "v"+req.Release }) {
-		return withdrawing{}, &lifecycle.Refusal{
+		return withdrawing{}, &release.Refusal{
 			Msg:  fmt.Sprintf("%s is not a release of this rulebook: it has no tag v%s, and a rulebook withdraws only its own releases", req.Release, req.Release),
 			Hint: "git tag --list 'v*'"}
 	}
@@ -122,7 +121,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	case err == nil:
 		w.exists = true
 		if w.list, err = release.ParseWithdrawn(w.data); err != nil {
-			return withdrawing{}, &lifecycle.Refusal{Msg: err.Error(), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again"}
+			return withdrawing{}, &release.Refusal{Msg: err.Error(), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again"}
 		}
 	}
 	if err != nil {
