@@ -674,7 +674,8 @@
       "findings",
       "rank",
       "preset",
-      "describe"
+      "describe",
+      "merge"
      ]
     },
     "body": {
