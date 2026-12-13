@@ -57,6 +57,26 @@ func TestReaderMalformedGoModIsAnErrorAndNoRows(t *testing.T) {
 // boundary: maxManifest
 //
 // A go.mod of exactly the cap is read; one byte more is refused.
+// TestReaderRefusesARequireGoRefuses: a require whose path or version go
+// refuses is an error naming the file and the require, and no rows, as the
+// locate of a go tool once refused it.
+func TestReaderRefusesARequireGoRefuses(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string]string{
+		"a path with a space":   "module x\n\nrequire \"a b/c\" v1.0.0\n",
+		"a path with no dot":    "module x\n\nrequire nodot v1.0.0\n",
+		"a version of no major": "module x\n\nrequire a.b/c/v2 v1.0.0\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rows, err := read(t, map[string]string{"go.mod": data})
+			if err == nil || rows != nil || !strings.Contains(err.Error(), "go.mod") {
+				t.Errorf("rows = %v, err = %v; want no rows and an error naming go.mod", rows, err)
+			}
+		})
+	}
+}
+
 func TestReaderHoldsTheCapAtItsBoundary(t *testing.T) {
 	t.Parallel()
 	mod := "module x\n\nrequire a.b/c v1.0.0\n"

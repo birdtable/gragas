@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"strings"
 
-	"golang.org/x/mod/module"
-
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
@@ -144,9 +142,6 @@ func LocateGoTool(t port.Tree, d port.Dependencies, project model.Root, l plugin
 	}
 	if version == "" {
 		return Located{}, fmt.Errorf("%w: the modfile at %s requires no version of %s", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module))
-	}
-	if err := module.Check(l.Module, version); err != nil {
-		return Located{}, fmt.Errorf("%w: the modfile at %s requires %s at %s, which go refuses", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module), plugin.Shown(version))
 	}
 	sum := path.Join(path.Dir(l.Modfile), "go.sum")
 	s, err := readBounded(t, project, sum, maxLocatedGoFile)
