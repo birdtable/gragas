@@ -10,6 +10,16 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   echo "GOTOOLCHAIN=$GOTOOLCHAIN" >> "$GITHUB_ENV"
 fi
 
+# The rulebook release goes to a folder under the runner account's Go path, named by GRAGAS_DEV_RELEASES
+# (docs/checks.md), on every system alike: the hosted Windows runner's checkout is on a volume whose root another
+# account owns, so the trust walk refuses .tools/releases there. The folder named is walked as .tools/releases is;
+# nothing in the walk is loosened. It is exported here too, since $GITHUB_ENV reaches the later steps and not the tools install below, which places the release in this same step.
+GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases
+export GRAGAS_DEV_RELEASES
+if [ -n "${GITHUB_ENV:-}" ]; then
+  echo "GRAGAS_DEV_RELEASES=$GRAGAS_DEV_RELEASES" >> "$GITHUB_ENV"
+fi
+
 # The tools: go-task is built from the pinned tools module, then task tools fetches the module cache, builds the go
 # tools, fetches the pinned programs, runs the pnpm installs and installs the browsers. The tasks read all of it.
 exe=$(go env GOEXE)
