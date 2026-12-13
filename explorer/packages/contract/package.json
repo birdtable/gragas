@@ -5,7 +5,7 @@
   "type": "module",
   "description": "The contract's types and zod schemas, generated from the schemas by gragas-generate, and the hand-written layer beside them (ids, closed unions, parse, the field list); the generated files are never edited.",
   "engines": {
-    "node": "24.22.1"
+    "node": "24.22.3"
   },
   "exports": {
     ".": {

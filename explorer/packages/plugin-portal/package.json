@@ -5,7 +5,7 @@
   "type": "module",
   "description": "The explorer's service-portal plugin: a page of a React portal that mounts <gragas-explorer>, its address in the portal's own URL.",
   "engines": {
-    "node": "24.22.1"
+    "node": "24.22.3"
   },
   "exports": {
     ".": {
