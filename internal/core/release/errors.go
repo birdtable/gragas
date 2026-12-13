@@ -31,17 +31,10 @@ const (
 	// Legacy is a release in the layout this engine no longer reads: a tree
 	// with a release/ folder.
 	Legacy Cause = "legacy-layout"
-	// ListMissing is a release whose tag holds no digest list.
-	ListMissing Cause = "list-missing"
-	// ListMalformed is a digest list that breaks its format: an unknown line,
-	// a path that leaves the tag, a duplicate path or one out of byte order.
-	ListMalformed Cause = "list-malformed"
-	// FileChanged is a listed file whose bytes do not have its listed digest.
+	// FileChanged is a file whose bytes are not those the release was held to.
 	FileChanged Cause = "file-changed"
-	// FileMissing is a listed file the tag does not hold.
+	// FileMissing is a file the release does not hold.
 	FileMissing Cause = "file-missing"
-	// FileUnlisted is a file of the tag the digest list does not name.
-	FileUnlisted Cause = "file-unlisted"
 	// FileNotPlain is an entry of the tag that is no plain file with one
 	// name: a link, a device, a pipe, a file with a second name, or one past
 	// the bound a release file is read to.
