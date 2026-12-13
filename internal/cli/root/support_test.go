@@ -47,6 +47,8 @@ func attach(t *testing.T, p Process) (Process, screens) {
 	}
 	remote := p.World.Remote
 	p.Remote = func(string) (port.Remote, error) { return remote, nil }
+	medium := p.World.Medium
+	p.Medium = func(string) (port.Medium, error) { return medium, nil }
 	p.Diagnostics = s.diag.Ports().Terminal
 	return p, s
 }

@@ -461,7 +461,7 @@ func (w *World) SeedRelease(from, tag string, files map[string]string) {
 }
 
 // SeedTag makes the tag of the source from an annotated tag at commit, a full
-// object name of 40 lowercase hex digits, holding message, so Remote.TagInfo
+// object name of 40 lowercase hex digits, holding message, so Medium.Release
 // answers them. The tag's files are SeedRelease's; a tag SeedTag never made
 // is lightweight, at a commit the fake names from the files it holds.
 func (w *World) SeedTag(from, tag, commit, message string) {
@@ -489,7 +489,7 @@ func (w *World) SeedAnnotatedRelease(from, tag, name string, files map[string]st
 }
 
 // SeedFolderRelease makes the version of the versions folder from fetchable,
-// holding files, as a folder source is: its Remote.TagInfo names no commit
+// holding files, as a folder source is: its Medium.Release names no commit
 // and no message, and says Folder. Nothing states its fingerprint.
 func (w *World) SeedFolderRelease(from, tag string, files map[string]string) {
 	w.SeedRelease(from, tag, files)
@@ -540,7 +540,7 @@ func (w *World) unreadyRemote(call string) error {
 
 type remotePort struct{ w *World }
 
-func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, error) {
+func (x remotePort) fetch(_ context.Context, from, tag string) (model.Root, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if err := x.w.unreadyRemote("Remote.Fetch"); err != nil {
@@ -565,7 +565,7 @@ func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, erro
 // Fetched answers the root Fetch placed for the tag of from, while the
 // world holds it, and port.ErrNotFetched when no Fetch placed it. A source
 // with no seeded release is a call the test did not seed.
-func (x remotePort) Fetched(_ context.Context, from, tag string) (model.Root, error) {
+func (x remotePort) fetched(_ context.Context, from, tag string) (model.Root, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if err := x.w.unreadyRemote("Remote.Fetched"); err != nil {
@@ -588,7 +588,7 @@ func (x remotePort) Fetched(_ context.Context, from, tag string) (model.Root, er
 // the release Fetch placed, and port.ErrNotFetched when no Fetch placed it. A
 // tag SeedTag never made is lightweight, at a commit named by its seeded
 // files, so a release re-seeded with other files is at another commit.
-func (x remotePort) TagInfo(_ context.Context, from, tag string) (model.TagInfo, error) {
+func (x remotePort) tagInfo(_ context.Context, from, tag string) (model.TagInfo, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if err := x.w.unreadyRemote("Remote.TagInfo"); err != nil {

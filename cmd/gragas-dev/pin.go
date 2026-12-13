@@ -101,7 +101,7 @@ func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, 
 		return model.Fetch{}, "", fmt.Errorf("open the git remote%s: %w", pinned.Named(abs, rels), err)
 	}
 	tree := &hostfs.Tree{}
-	got, err := project.Fetch(ctx, tree, tree, remote, abs, pinned.PinFile)
+	got, err := project.Fetch(ctx, tree, tree, remote.Readers(), abs, pinned.PinFile)
 	if err != nil {
 		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
 	}

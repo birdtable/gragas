@@ -176,7 +176,7 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 	} else {
 		day = ""
 	}
-	read, err := release.ReadWithdrawn(ctx, p.Remote, l.Pin.Source, kept)
+	read, err := release.ReadWithdrawn(ctx, p.Medium, l.Pin.Source, kept)
 	if _, refused := errors.AsType[*release.Refused](err); refused {
 		return listRead{}, "the withdrawn list was refused: " + err.Error()
 	}

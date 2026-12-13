@@ -52,7 +52,7 @@ func joined(t *testing.T, folder string, roots map[string]map[string]string) kit
 	ports := w.Ports()
 	ports.Tree = inFolder{ports.Tree, folder}
 	remote := func(string) (port.Remote, error) { return ports.Remote, nil }
-	return kitSession{&session{p: Process{World: ports, Remote: remote, TOML: noTOML{}}}}
+	return kitSession{&session{p: Process{World: ports, Remote: remote, Medium: worldMedium(ports), TOML: noTOML{}}}}
 }
 
 // TestHoldsRulebookIsAStatOfTheWorkingFolderOnly: a rulebook.yaml in the

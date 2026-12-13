@@ -154,7 +154,7 @@ func cachedParent(t *testing.T, w *porttest.World) bool {
 // cachedParentIn is cachedParent under the context of a test that holds one.
 func cachedParentIn(ctx context.Context, t *testing.T, w *porttest.World) bool {
 	t.Helper()
-	_, err := w.Ports().Remote.Fetched(ctx, parentSource, parentTag)
+	_, err := cachedRoot(ctx, w.Ports().Medium, parentSource, parentTag)
 	if errors.Is(err, port.ErrNotFetched) {
 		return false
 	} else if err != nil {
@@ -262,7 +262,7 @@ func TestASecondRunSaysItReadTheCacheAndFetchedNothing(t *testing.T) {
 	t.Parallel()
 	w, root := overlayWorld(t, "", "")
 	ctx := context.Background()
-	if _, err := release.Fetch(ctx, w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
+	if _, err := release.Fetch(ctx, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	c, ref, err := coreapi.RuleExclude(ctx, w.Ports(), applying(w, cacheAsk(root, "gragas rule exclude std.errors.4")), excludeReq("std.errors.4"))

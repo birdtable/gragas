@@ -28,7 +28,7 @@ func pinnedWorld(t *testing.T, list string) *porttest.World {
 	scratch := porttest.NewWorld(t)
 	scratch.SeedRelease(bookFrom, "v1.0.0", bookFiles())
 	r := scratch.Ports().Remote
-	book, err := r.Fetch(t.Context(), bookFrom, "v1.0.0")
+	book, err := releasedRoot(t.Context(), scratch.Ports().Medium, bookFrom, "v1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
