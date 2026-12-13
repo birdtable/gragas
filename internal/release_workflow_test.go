@@ -16,7 +16,7 @@ const (
 	installLegScript    = ".github/scripts/install-leg.sh"
 	installRunFile      = ".github/workflows/install-run.yml"
 	// goRelease is birdtable/ci's release workflow at the commit release.yml pins.
-	goRelease = "birdtable/ci/.github/workflows/go-release.yml@d44901878b3d3643595e4b240807569ea85f2960"
+	goRelease = "birdtable/ci/.github/workflows/go-release.yml@45797ae058f48bee7543708353a395428c63381a"
 )
 
 // releaseWorkflow is the parts of .github/workflows/release.yml the test reads.
@@ -294,7 +294,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	}{
 		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: write\n\njobs:"), "token is not contents: read alone"},
 		"a job of steps beside the call": {release + stepsJob, "not release alone"},
-		"go-release unpinned":            {plant(release, "go-release.yml@d44901878b3d3643595e4b240807569ea85f2960", "go-release.yml@main"), "does not call birdtable/ci"},
+		"go-release unpinned":            {plant(release, "go-release.yml@45797ae058f48bee7543708353a395428c63381a", "go-release.yml@main"), "does not call birdtable/ci"},
 		"the call behind an if":          {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
 		"no install on macOS":            {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
