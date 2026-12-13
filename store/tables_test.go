@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -49,6 +50,10 @@ func TestTheTablesRoundTripToTheSameBytesFilePerTable(t *testing.T) {
 		if want[f+".jsonl"] == "" {
 			t.Errorf("no %s.jsonl was written", f)
 		}
+	}
+
+	if first := strings.SplitN(want["tags.jsonl"], "\n", 2)[0]; !strings.Contains(first, `"tag_id":"file:generated"`) {
+		t.Errorf("tags.jsonl does not start at the least key: %s", first)
 	}
 
 	again, err := Open(ctx, "")
