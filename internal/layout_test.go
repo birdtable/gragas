@@ -276,6 +276,17 @@ func releaseTags(files map[string]string) []string { return releaseTagsExcept(fi
 // spaces or less ends the member before it.
 var taskKey = regexp.MustCompile(`^  ([^\s:#][^\s:]*):(\s|$)`)
 
+// wholeRelease is the member name layoutWaivers gives a release config that a
+// row names alone; no member a recipe check reads can have it, and a row that
+// names it as a member is a finding.
+const wholeRelease = "*"
+
+// isReleaseConfig is the release config at the repository's root, the one a
+// row may waive whole: a goreleaser file anywhere else is no release config.
+func isReleaseConfig(p string) bool {
+	return p == ".goreleaser.yaml" || p == ".goreleaser.yml"
+}
+
 // releaseTagsExcept is releaseTags with the members a live exemption row of
 // go.layout.4 passes over: waived maps a recipe's path to the names of its
 // members (a Taskfile's top-level tasks) that the row exempts, and a line of
@@ -286,7 +297,8 @@ func releaseTagsExcept(files map[string]string, waived map[string][]string) []st
 	var out []string
 	for name, text := range files {
 		release := strings.Contains(name, "goreleaser")
-		if release && !strings.Contains(text, "CGO_ENABLED=0") {
+		cgoWaived := release && slices.Contains(waived[name], wholeRelease)
+		if release && !cgoWaived && !strings.Contains(text, "CGO_ENABLED=0") {
 			out = append(out, name+": a release config that does not set CGO_ENABLED=0")
 		}
 		member := ""
@@ -311,6 +323,9 @@ func releaseTagsExcept(files map[string]string, waived map[string][]string) []st
 			} else if strings.Contains(l, "GOFLAGS") && strings.Contains(l, "tags") || release && yamlTags.MatchString(l) {
 				say("a build tag in a recipe")
 			}
+			if cgoWaived {
+				continue
+			}
 			for _, m := range cgoSetting.FindAllStringSubmatch(l, -1) {
 				if m[1] != "0" {
 					say("CGO_ENABLED set to " + strconv.Quote(m[1]) + ", not 0 (go.layout.4)")
@@ -332,11 +347,24 @@ func releaseTagsExcept(files map[string]string, waived map[string][]string) []st
 // expiry, as the tree's check does, since no test reads a clock and the gate's
 // own exemptions check fails an expired row on its clock. A row past its expiry waives
 // nothing and is a finding, so the members it named are judged again.
+//
+// A row whose path is a release config alone (".goreleaser.yaml", no colon)
+// waives that file's cgo findings, and only those: its build tags are still
+// judged. Any other path with no colon, or a member named wholeRelease, is a
+// finding, so no Taskfile or script is waived whole.
 func layoutWaivers(rows []exemptRow, today string) (waived map[string][]string, findings []string) {
 	waived = map[string][]string{}
 	for _, r := range rows {
 		file, names, ok := strings.Cut(r.path, ":")
-		if !ok || file == "" || names == "" {
+		if !ok && isReleaseConfig(file) {
+			if r.expires < today {
+				findings = append(findings, "gate/exemptions.yaml: "+r.id+" expired on "+r.expires+": "+file+" is judged by go.layout.4 again")
+				continue
+			}
+			waived[file] = append(waived[file], wholeRelease)
+			continue
+		}
+		if !ok || file == "" || names == "" || slices.Contains(strings.Split(names, ","), wholeRelease) {
 			findings = append(findings, "gate/exemptions.yaml: "+r.id+": its path "+strconv.Quote(r.path)+" is not a recipe, a colon and member names")
 			continue
 		}
@@ -425,9 +453,9 @@ func TestABuildTagOrCgoInARecipeFails(t *testing.T) {
 // member's text stays red.
 func TestTheStoreMembersAreExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 	t.Parallel()
-	rows := exemptRows(t, "go.layout.4")
-	if len(rows) != 1 || rows[0].id != "go-layout-4-store" {
-		t.Fatalf("rows of go.layout.4 = %v, want the one go-layout-4-store", rows)
+	rows := slices.DeleteFunc(exemptRows(t, "go.layout.4"), func(r exemptRow) bool { return r.id != "go-layout-4-store" })
+	if len(rows) != 1 {
+		t.Fatalf("rows of go.layout.4 = %v, want one go-layout-4-store", rows)
 	}
 	files := map[string]string{"Taskfile.yml": read(t, "Taskfile.yml")}
 	waived, bad := layoutWaivers(rows, "2026-12-13")
@@ -738,4 +766,64 @@ func TestHostTermIsTheOnlyImporterOfTheKitsLook(t *testing.T) {
 		tb, w := planted(t, pkg{path: "internal/host/fs", name: "fs", files: []string{"f.go"}})
 		fires(t, kitLook(tb, w), "internal/host/term does not import the kit's look")
 	})
+}
+
+// TestTheCgoReleaseIsExemptFromGoLayout4AndNothingElseIs holds the row
+// go-layout-4-cgo-release: the real .goreleaser.yaml is red without it (so the
+// row is used) and green with it; the same text at a path with no row stays
+// red; a build tag in the waived file stays red; the row waives nothing past
+// its expiry; and a bare path that is no release config (a goreleaser file in
+// a subfolder among them), or a member named like the whole-file mark, is a
+// finding.
+func TestTheCgoReleaseIsExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
+	t.Parallel()
+	rows := slices.DeleteFunc(exemptRows(t, "go.layout.4"), func(r exemptRow) bool { return r.id != "go-layout-4-cgo-release" })
+	if len(rows) != 1 || rows[0].path != ".goreleaser.yaml" {
+		t.Fatalf("rows of go.layout.4 = %v, want one go-layout-4-cgo-release on .goreleaser.yaml", rows)
+	}
+	text := read(t, ".goreleaser.yaml")
+	files := map[string]string{".goreleaser.yaml": text}
+	waived, bad := layoutWaivers(rows, "2026-12-13")
+	if len(bad) != 0 {
+		t.Fatalf("the row is a finding on a day it holds: %q", bad)
+	}
+	if got := releaseTagsExcept(files, waived); len(got) != 0 {
+		t.Errorf("the release config with the row = %q, want none", got)
+	}
+	if len(releaseTags(files)) == 0 {
+		t.Fatal("the row is unused: .goreleaser.yaml sets no cgo, so delete it")
+	}
+	// a plant: the same config at a path no row names stays red
+	other := releaseTagsExcept(map[string]string{"goreleaser.yml": text}, waived)
+	fires(t, other, "goreleaser.yml: - CGO_ENABLED=1: CGO_ENABLED set to")
+	fires(t, other, "goreleaser.yml: a release config that does not set CGO_ENABLED=0")
+	// a plant: a build tag in the waived file stays red
+	tagged := map[string]string{".goreleaser.yaml": text + "\n  - id: planted\n    tags:\n      - fake\n"}
+	fires(t, releaseTagsExcept(tagged, waived), "a build tag in a recipe")
+	// past its expiry the row waives nothing and is a finding
+	late, bad := layoutWaivers(rows, "2027-07-01")
+	if len(late) != 0 || len(bad) != 1 || !strings.Contains(bad[0], "expired on 2027-06-30") {
+		t.Errorf("an expired row: waived %v, findings %q", late, bad)
+	}
+	if got := releaseTagsExcept(files, late); len(got) == 0 {
+		t.Error("an expired row hides the release config's findings")
+	}
+	// a plant: no other file is waived whole, and the whole-file mark is no member
+	for _, p := range []string{"Taskfile.yml", "Taskfile.yml:" + wholeRelease, "Taskfile.yml:vuln-store," + wholeRelease, ".github/workflows/release.yml"} {
+		w, bad := layoutWaivers([]exemptRow{{id: "planted", path: p, expires: "2027-06-30"}}, "2026-12-13")
+		if len(w) != 0 {
+			t.Errorf("path %q waives %v, want nothing", p, w)
+		}
+		fires(t, bad, "planted: its path")
+	}
+	// a plant: a goreleaser file in a subfolder is no release config, so a row
+	// naming it waives nothing, and a cgo setting there is a finding
+	for _, p := range []string{"build/goreleaser.yaml", "build/.goreleaser.yaml"} {
+		w, bad := layoutWaivers([]exemptRow{{id: "planted", path: p, expires: "2027-06-30"}}, "2026-12-13")
+		if len(w) != 0 {
+			t.Errorf("path %q waives %v, want nothing", p, w)
+		}
+		fires(t, bad, "planted: its path")
+		fires(t, releaseTagsExcept(map[string]string{p: text}, w), p+": - CGO_ENABLED=1: CGO_ENABLED set to")
+	}
 }

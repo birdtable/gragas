@@ -1,0 +1,2 @@
+go test fuzz v1
+string("{\"dependencies\":{\"a\":\"1\"},\"dependencies\":{\"b\":\"2\"}}")
