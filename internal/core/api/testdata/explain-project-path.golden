@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "contract": "1.5",
   "command": "explain",
   "word": "done",
@@ -101,6 +101,28 @@
     {
       "tool": "eslint",
       "why": "its config loads code, which no plugin of the project allows"
+    }
+  ],
+  "rules": [
+    {
+      "rule": "go.errors.1",
+      "statement": "Wrap errors you return.",
+      "status": "active",
+      "held_by": [
+        {
+          "tool": "golangci-lint",
+          "keys": [
+            "linters.errorlint",
+            "linters.errcheck"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "go.naming.2",
+      "statement": "Name a package for what it holds.",
+      "status": "proposed",
+      "held_by": []
     }
   ]
 }

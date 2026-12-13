@@ -68,6 +68,10 @@ func TestTheProjectExplainDocumentHasAGoldenForEachSubjectAndEachWord(t *testing
 		{"explain-project-entry", model.ProjectExplained{Asked: "golangci-lint linters.errorlint", Subject: model.SubjectEntry, Release: "1.2.0", Observations: words}},
 		{"explain-project-rule", model.ProjectExplained{Asked: "go.errors.9", Subject: model.SubjectRule, Release: "1.2.0", Rule: "go.errors.1", Observations: words}},
 		{"explain-project-path", model.ProjectExplained{Asked: "internal/a/x.go", Subject: model.SubjectPath, Release: "1.2.0", Observations: words,
+			Rules: []model.PathRule{
+				{Rule: "go.errors.1", Statement: "Wrap errors you return.", Status: "active", HeldBy: []model.HeldBy{{Tool: "golangci-lint", Keys: []string{"linters.errorlint", "linters.errcheck"}}}},
+				{Rule: "go.naming.2", Statement: "Name a package for what it holds.", Status: "proposed", HeldBy: []model.HeldBy{}},
+			},
 			NotRead: []model.NotRead{{Tool: "eslint", Why: "its config loads code, which no plugin of the project allows"}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

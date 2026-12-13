@@ -26,7 +26,7 @@ import (
 )
 
 // ExplainProjectSchema is the schema number of ProjectExplainDoc.
-const ExplainProjectSchema = 1
+const ExplainProjectSchema = 2
 
 // ToolsProjectSchema is the schema number of ProjectToolsDoc.
 const ToolsProjectSchema = 1
