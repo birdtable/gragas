@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -110,11 +111,10 @@ func (c *Cache) build(ctx context.Context, folder, name, dir string) (err error)
 			err = errors.Join(err, fmt.Errorf("build the speed copy: %w", rerr))
 		}
 	}()
-	file := filepath.Join(tmp, name)
-	if err := c.Build(ctx, file, dir); err != nil {
+	if err := c.Build(ctx, filepath.Join(tmp, name), dir); err != nil {
 		return fmt.Errorf("build the speed copy: %w", err)
 	}
-	data, err := os.ReadFile(file)
+	data, err := readIn(tmp, name)
 	if err != nil {
 		return fmt.Errorf("build the speed copy: %w", err)
 	}
@@ -124,31 +124,47 @@ func (c *Cache) build(ctx context.Context, folder, name, dir string) (err error)
 	return nil
 }
 
-// ruleFile is one rule file: its path below dir, as this system names it
-// (the cache is this machine's alone), and its bytes.
+// readIn reads the file name in folder, opened as a root, so a name that is
+// a link out of the folder is refused and not read (G304).
+func readIn(folder, name string) (data []byte, err error) {
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return nil, fmt.Errorf("open root: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	data, err = root.ReadFile(name)
+	if err != nil {
+		return nil, fmt.Errorf("root read: %w", err)
+	}
+	return data, nil
+}
+
+// ruleFile is one rule file: its path below dir, slash-separated, and its
+// bytes.
 type ruleFile struct {
 	path string
 	data []byte
 }
 
 // ruleFiles reads the rule files under dir, <part>/<concern>.jsonl, as Copy
-// and ExplainFiles read them.
-func ruleFiles(dir string) ([]ruleFile, error) {
-	names, err := filepath.Glob(filepath.Join(dir, "*", "*.jsonl"))
+// and ExplainFiles read them. dir is opened as a root, so a rule file that is
+// a link out of it is refused and not read (G304).
+func ruleFiles(dir string) (files []ruleFile, err error) {
+	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("the speed copy: %w", err)
 	}
-	files := make([]ruleFile, 0, len(names))
+	defer func() { err = errors.Join(err, root.Close()) }()
+	names, err := fs.Glob(root.FS(), "*/*.jsonl")
+	if err != nil {
+		return nil, fmt.Errorf("the speed copy: %w", err)
+	}
 	for _, n := range names {
-		data, err := os.ReadFile(n)
+		data, err := root.ReadFile(n)
 		if err != nil {
 			return nil, fmt.Errorf("the speed copy: %w", err)
 		}
-		rel, err := filepath.Rel(dir, n)
-		if err != nil {
-			return nil, fmt.Errorf("the speed copy: %w", err)
-		}
-		files = append(files, ruleFile{path: rel, data: data})
+		files = append(files, ruleFile{path: n, data: data})
 	}
 	return files, nil
 }

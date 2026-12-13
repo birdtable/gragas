@@ -652,8 +652,11 @@ layers:
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
+      - internal/digest
       - internal/host/store
-    why: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
+      - internal/model
+      - internal/port
+    why: "arch.layers.7: the store imports no core and no other adapter, only the leaf packages its speed copy's cache needs: the lock and the writer as ports over the model, and the digest that names a copy (g18.1); DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host
