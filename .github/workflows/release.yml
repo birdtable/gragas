@@ -64,7 +64,7 @@ jobs:
       build-command: bash .github/scripts/release-build.sh build
       check-command: bash .github/scripts/release-build.sh check
       assets: '*.tar.gz'
-      # The release builds no darwin/amd64 archive, so macOS is macos-latest alone. Each archive is the
+      # The release builds one macOS archive, darwin/arm64, so macOS is macos-latest alone. Each archive is the
       # runner's system; install-leg.sh names the tag's archive of it, gragas_<version>_<os>_<arch>.tar.gz,
       # and writes the digest it approved to DIGEST_FILE.
       install: >-
