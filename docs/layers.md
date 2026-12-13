@@ -206,7 +206,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `Bundles` | the plugin bundles installed under a root as they lie on disk: the lock's list, and each bundle's files and digests as read | `internal/host/fs` |
 | `Plugins` | the installed plugins of a root, each opened over its bundle and refused before any of its code runs, and each call one fresh instance of its module | `internal/host/plugin` |
 | `FileJournal` | the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten | `internal/host/fs` |
-| `Store` | a rulebook folder read into a store the core asks: a protected SELECT with bound params, and the views over the rules, scopes and tags | `internal/host/store` |
+| `Store` | the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path | `internal/host/store` |
 
 `internal/port/testing` fills every port in memory. The port package's other interfaces are the values a port hands back: `Bundles`, `FileChange`, `Plugin`, `Plugins`, `Run`, `Runs`, `StepRunner`, `TOML`, `Trial`.
 
