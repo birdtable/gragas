@@ -3,10 +3,8 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -74,21 +72,4 @@ func ciDocInto(t *testing.T, doc string, v any) {
 	if err := json.Unmarshal([]byte(ordered.JSON(tree, 0)), v); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// ciBashRunsScripts says why no bash here runs a script as the runner does, or "" when
-// one does: the bash first on PATH must run a script and hand it the environment it was given.
-// A Windows runner's PATH may name WSL's bash first, which does neither.
-func ciBashRunsScripts(t *testing.T) string {
-	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", "-c", `printf %s "$CI_PROBE"`)
-	cmd.Env = append(configtest.Inherited(), "CI_PROBE=ok")
-	out, err := cmd.Output()
-	switch {
-	case err != nil:
-		return fmt.Sprintf("bash did not run a script: %v", err)
-	case string(out) != "ok":
-		return fmt.Sprintf("bash did not see the environment it was given: it printed %q", out)
-	}
-	return ""
 }

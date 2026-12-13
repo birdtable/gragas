@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:4aa5bfe671a9ff3ba982ce9f4a465fb50e71420d437936bdab02879e41897a68`
+Listing digest: `sha256:37fe78ee386cf32eba9292092b6d563b76543ee9c44f8b15e17022f62b5529c9`
 
-Listing sum: `de188768fd6456204c34773594a1e145950799f38e8a1a24f38bf71049829ba2`
+Listing sum: `537b4381de3eb0eaf041c9360496364e08a4a89a9d4c296719e5042030f62529`
 
 ## internal/port
 
@@ -190,7 +190,7 @@ Listing sum: `de188768fd6456204c34773594a1e145950799f38e8a1a24f38bf71049829ba2`
 
 ## internal/model
 
-743 exported names.
+744 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -728,6 +728,7 @@ Listing sum: `de188768fd6456204c34773594a1e145950799f38e8a1a24f38bf71049829ba2`
 - `Refusal.Word` (method) **experimental**: `func() Word` - Word is the closing word the refusal ends on.
 - `Refused` (const) **experimental**: `Word = "refused"` - The eight closing words.
 - `Relations` (type) **experimental**: `` struct{Relates []RuleID `json:"relates,omitempty"`; Conflicts []RuleID `json:"conflicts,omitempty"`; Depends []RuleID `json:"depends,omitempty"`; Covers []RuleID `json:"covers,omitempty"`} `` - Relations are a rule's links to other rules, by id.
+- `ReleaseRequest` (type) **experimental**: `struct{Releases string; Previous string; Package string; Checkers []string; GoAnalyzers string}` - ReleaseRequest is the request of release: where the folder is written, the folder of the release before it, and the owner's inputs the folder holds beside what gragas makes.
 - `RemoveSource` (type) **experimental**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
 - `RenumberRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - RenumberRule is the request of rule renumber: the rule gets the next free number of its concern as its id, and keeps the id it had as an alias for good.
 - `ReplaceRule` (type) **experimental**: `struct{ID string; Successor NewRule; Why Why; Files PlanFiles}` - ReplaceRule is the request of rule replace: a successor rule in the same concern, a draft like any new rule, and the old rule retired with the successor named.
@@ -1897,3 +1898,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b23c47284bd4668c58a83048859b406e9b275546a2f7f4de38fdaff949093ccd` the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental
 - step `c24b4e0a8b0b245da0319b03ace03d6a1d3497a26ccc580107783884465b2771` the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental
 - step `0f9b0337e0bed56490fd7b7eb9ddbc8c679f9b5d90b508a0beef4524005b5afb` a release is held by its tree's fingerprint, the git source: port.Remote gains TagInfo and model gains TagInfo (a tag's commit, message and whether it is annotated); LockRelease gains Commit and ProjectLock gains Files, the digests of the release's files; the release's digest list is gone, and the contract's content-hash type is the tree sum, t2: and 64 hex digits, as ContentHashOrEmpty; experimental
+- step `ec12b63090991d30e1aa737fa31396fc273284d0a0c5f3de342799284a36ed1c` the release folder: release plans read the previous release from its folder and state the folder's fingerprint, the release command writes it, and the digest list writer goes; coreapi gains OwnerInputs, OwnerFile, OwnerFolder, ReleaseInput, WriteRelease and the folder's file names, ReleaseAsk gains Previous and Inputs and loses Named, ReleasePlan gains Inputs, Files and Fingerprint and loses Tag and Digest, BundleAsk gains Shipped, release.Derived gains Maps, contract gains ReadChangelog and EncodeHealth, model gains ReleaseRequest, and kit.Session gains Release; experimental
+- step `895005e850413d99c262de80cce0be0c4c6a89d66dfc1b63f23173e79d3c9c6b` release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental.
