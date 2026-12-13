@@ -85,19 +85,29 @@ func closeRows(rows *sql.Rows) error {
 	return nil
 }
 
+// literal is SQL text that no caller's string reached: a constant, text made of the
+// schema's constants, or what quote made of a string. statement takes only it.
+type literal string
+
 // quote is a SQL string literal.
 // A name that is not valid text, or holds a NUL, cannot be made safe by
 // quoting, so it is refused.
-func quote(v string) (string, error) {
+func quote(v string) (literal, error) {
 	if !utf8.ValidString(v) || strings.ContainsRune(v, 0) {
 		return "", fmt.Errorf("store: %q cannot be a SQL string literal", v)
 	}
-	return "'" + strings.ReplaceAll(v, "'", "''") + "'", nil
+	return literal("'" + strings.ReplaceAll(v, "'", "''") + "'"), nil
 }
 
 // statement joins fixed SQL text with the literals quote made, since a path of read_json and a
 // target of COPY cannot be bound parameters.
-func statement(parts ...string) string { return strings.Join(parts, "") }
+func statement(parts ...literal) string {
+	var b strings.Builder
+	for _, p := range parts {
+		b.WriteString(string(p))
+	}
+	return b.String()
+}
 
 // Load reads every <part>/<concern>.jsonl under dir into the rules table.
 func (s *Store) Load(ctx context.Context, dir string) error {
@@ -114,13 +124,13 @@ func (s *Store) Load(ctx context.Context, dir string) error {
 }
 
 // colStruct is columns as read_json's columns argument.
-func colStruct() string {
+func colStruct() literal {
 	var out []string
 	for c := range strings.SplitSeq(columns, ", ") {
 		name, typ, _ := strings.Cut(c, " ")
 		out = append(out, name+": '"+typ+"'")
 	}
-	return strings.Join(out, ", ")
+	return literal(strings.Join(out, ", "))
 }
 
 // Write writes every concern back as dir/<part>/<concern>.jsonl, a rule a
@@ -148,14 +158,14 @@ func (s *Store) Write(ctx context.Context, dir string) error {
 		if err := os.MkdirAll(filepath.Join(dir, f[0]), 0o750); err != nil {
 			return fmt.Errorf("store: write %s: %w", f[0], err)
 		}
-		var lit [3]string
+		var lit [3]literal
 		for i, v := range []string{f[0], f[1], filepath.ToSlash(filepath.Join(dir, f[0], f[1]+".jsonl"))} {
 			if lit[i], err = quote(v); err != nil {
 				return err
 			}
 		}
 		// A COPY target cannot be a bound parameter; quote made each value a literal.
-		q := statement(`COPY (SELECT `, strings.Join(names(), ", "), ` FROM rules WHERE part = `, lit[0], ` AND concern = `, lit[1], ` ORDER BY rowid) TO `, lit[2], ` (FORMAT json)`)
+		q := statement(`COPY (SELECT `, nameList(), ` FROM rules WHERE part = `, lit[0], ` AND concern = `, lit[1], ` ORDER BY rowid) TO `, lit[2], ` (FORMAT json)`)
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return fmt.Errorf("store: write %s/%s: %w", f[0], f[1], err)
 		}
@@ -163,13 +173,13 @@ func (s *Store) Write(ctx context.Context, dir string) error {
 	return nil
 }
 
-func names() []string {
+func nameList() literal {
 	var out []string
 	for c := range strings.SplitSeq(columns, ", ") {
 		n, _, _ := strings.Cut(c, " ")
 		out = append(out, n)
 	}
-	return out
+	return literal(strings.Join(out, ", "))
 }
 
 // Count is the number of rules held.
@@ -220,7 +230,7 @@ func ExplainFiles(ctx context.Context, dir, path string) (out []Hit, err error) 
 	if err != nil {
 		return nil, err
 	}
-	return hits(ctx, db, `read_json(`+glob+`, format='newline_delimited', columns={`+colStruct()+`})`, path)
+	return hits(ctx, db, statement(`read_json(`, glob, `, format='newline_delimited', columns={`, colStruct(), `})`), path)
 }
 
 // Copy writes the database file at file from the JSON lines under dir: the

@@ -162,7 +162,7 @@ func TestQuoteKeepsAHostileNameAValueAndRefusesWhatItCannotQuote(t *testing.T) {
 			continue
 		}
 		var got string
-		if err := s.db.QueryRowContext(ctx, "SELECT "+lit).Scan(&got); err != nil || got != name {
+		if err := s.db.QueryRowContext(ctx, "SELECT "+string(lit)).Scan(&got); err != nil || got != name {
 			t.Errorf("%q came back as %q, %v", name, got, err)
 		}
 	}
