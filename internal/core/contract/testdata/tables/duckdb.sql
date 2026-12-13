@@ -83,9 +83,8 @@ CREATE SEQUENCE IF NOT EXISTS tag_matchers_matcher_id_seq;
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT DEFAULT nextval('tag_matchers_matcher_id_seq') NOT NULL,
   tag_id VARCHAR NOT NULL,
-  matcher_kind VARCHAR NOT NULL CHECK (matcher_kind IN ('path', 'file_present', 'dependency', 'declared') AND ((matcher_kind IN ('dependency', 'declared') AND name IS NOT NULL AND name <> '') OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> '' AND pattern_regex IS NOT NULL))),
+  matcher_kind VARCHAR NOT NULL CHECK (matcher_kind IN ('path', 'file_present', 'dependency', 'declared') AND ((matcher_kind IN ('dependency', 'declared') AND name IS NOT NULL AND name <> '') OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> ''))),
   pattern VARCHAR,
-  pattern_regex VARCHAR,
   name VARCHAR,
   PRIMARY KEY (matcher_id)
 );

@@ -112,11 +112,11 @@ func tagTerms() ddl.Table {
 // tagMatchers say how a tag is given to a file or a package.
 func tagMatchers() ddl.Table {
 	// The CHECK that reads more than one column is written on matcher_kind: a
-	// dependency or a declared tag is named, any other is a pattern with the
-	// regular expression made from it.
+	// dependency or a declared tag is named, any other is a glob pattern, which
+	// the core matches as a doublestar glob, so no expression is kept.
 	kind := oneOf("matcher_kind", "path", "file_present", "dependency", "declared")
 	kind.Check += " AND ((matcher_kind IN ('dependency', 'declared') AND name IS NOT NULL AND name <> '')" +
-		" OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> '' AND pattern_regex IS NOT NULL))"
+		" OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> ''))"
 	return ddl.Table{
 		Name: "tag_matchers",
 		Columns: []ddl.Column{
@@ -124,7 +124,6 @@ func tagMatchers() ddl.Table {
 			{Name: "tag_id", Type: ddl.Text},                        // the tag the matcher gives
 			kind,                                                    // how: a path, a file present, a dependency or a declaration
 			{Name: "pattern", Type: ddl.Text, Nullable: true},       // the glob, for a path or a file
-			{Name: "pattern_regex", Type: ddl.Text, Nullable: true}, // the expression made from the glob at load
 			{Name: "name", Type: ddl.Text, Nullable: true},          // the dependency or the declared name
 		},
 		PrimaryKey:  []string{"matcher_id"},

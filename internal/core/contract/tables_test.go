@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestThePublishedTablesAreHeldByTheirGoldens: the statements of every table in
@@ -141,7 +142,7 @@ func guarded() []struct{ table, column, holds string } {
 		{"dimensions", "when_missing", "'refuse', 'warn', 'nothing'"},
 		{"tag_relations", "relation", "'implies'"},
 		{"tag_matchers", "matcher_kind", "'path', 'file_present', 'dependency', 'declared'"},
-		{"tag_matchers", "matcher_kind", "pattern_regex IS NOT NULL"},
+		{"tag_matchers", "matcher_kind", "pattern IS NOT NULL"},
 		{"rulebook", "only_row", "only_row = 1"},
 		{"rule_sources", "backs", "'statement', 'check'"},
 		{"rules", "strength", "IN ("},
@@ -192,7 +193,7 @@ func unique(tables []ddl.Table, table string, columns ...string) bool {
 }
 
 // checkNamed is the query of the check called name, "" when none is.
-func checkNamed(checks []TableCheck, name string) string {
+func checkNamed(checks []port.TableCheck, name string) string {
 	for _, c := range checks {
 		if c.Name == name {
 			return c.Query
