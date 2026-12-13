@@ -175,7 +175,10 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-			bundleJSON := "{\"format\": 1, \"contract\": \"1.0\", \"release\": \"1.1.0\"}\n"
+			// the release is read by the one path that reads a pinned release, so its bundle is a real one
+			bundleJSON := standIn(t)
+			w.SeedSchemas("v1/document-bundle.schema.json")
+			w.SeedAssets(realContractSchemas(t))
 			rel := releaseBook(testedAt("0.1.0"), "absent")
 			rel[coreapi.BundlePath] = bundleJSON
 			w.SeedRelease(bookFrom, "v1.1.0", rel)
