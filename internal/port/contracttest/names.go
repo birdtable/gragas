@@ -39,23 +39,44 @@ const ample = 1 << 20
 // names: the Tree, which opened nothing yet, and the folder.
 type NamesMaker func(t *testing.T, files, names map[string]string) (tree port.Tree, dir string)
 
-// Names runs the suite of a file's names: ReadSoleWithin refuses a
+// namesCase is one check of the Names suite, by its name.
+type namesCase struct {
+	name  string
+	check func(*testing.T, port.Tree, model.Root)
+}
+
+// Names runs the suite of a file's names. ReadWithin of SoleName refuses a
 // file with more than one name by every name it has, matching
-// port.ErrManyNames and answering no bytes, while Read reads it by either;
-// a file with one name reads by ReadSoleWithin as by Read, and ReadSoleWithin answers a
-// missing file, a folder and a path that leaves the root as Read does.
+// port.ErrManyNames and answering no bytes, while Read and ReadWithin of
+// AnyName read it by either; a file with one name reads by ReadWithin of
+// either names as by Read. Of either names, ReadWithin holds its bound, and
+// answers a missing file, a folder and a path that leaves the root as Read
+// does; a names that is neither is refused with no bytes.
 func Names(t *testing.T, build NamesMaker) {
 	t.Helper()
-	for _, c := range []struct {
-		name  string
-		check func(*testing.T, port.Tree, model.Root)
-	}{
-		{"a file with a second name is ErrManyNames by each of its names, with no bytes", manyNamesRefused},
+	cases := []namesCase{
+		{"a file with a second name is ErrManyNames by each of its names under SoleName, with no bytes", manyNamesRefused},
 		{"Read reads a file with a second name by either name", manyNamesRead},
-		{"the control: a file with one name reads by ReadSoleWithin as by Read", soleNameRead},
-		{"a missing file, a folder and a path that leaves the root are answered as Read answers them", soleNameAsRead},
-		{"ReadSoleWithin reads a file of max bytes and refuses one of max+1 with ErrOverBound and no bytes", withinBound},
-	} {
+		{"ReadWithin of AnyName reads a file with a second name by either name", anyNameWithin},
+		{"a names that is neither SoleName nor AnyName is refused, with no bytes", unknownNames},
+	}
+	for _, n := range []port.Names{port.SoleName, port.AnyName} {
+		cases = append(cases,
+			namesCase{"the control: a file with one name reads by ReadWithin of " + n.String() + " as by Read", func(t *testing.T, tr port.Tree, root model.Root) {
+				t.Helper()
+				soleNameRead(t, tr, root, n)
+			}},
+			namesCase{"ReadWithin of " + n.String() + " reads a file of max bytes and refuses one of max+1 with ErrOverBound and no bytes", func(t *testing.T, tr port.Tree, root model.Root) {
+				t.Helper()
+				withinBound(t, tr, root, n)
+			}},
+			namesCase{"ReadWithin of " + n.String() + " answers a missing file, a folder and a path that leaves the root as Read answers them", func(t *testing.T, tr port.Tree, root model.Root) {
+				t.Helper()
+				asRead(t, tr, root, n)
+			}},
+		)
+	}
+	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			tr, dir := build(t, NameFiles(), NamePlants())
 			root, err := tr.Open(dir)
@@ -67,12 +88,13 @@ func Names(t *testing.T, build NamesMaker) {
 	}
 }
 
-// manyNamesRefused: ReadSoleWithin refuses a file with a second name by each name.
+// manyNamesRefused: ReadWithin of SoleName refuses a file with a second name
+// by each name.
 func manyNamesRefused(t *testing.T, tr port.Tree, root model.Root) {
 	t.Helper()
 	for _, p := range []string{"rules/a.yaml", "rules/twin.yaml", "deep/c.txt", "elsewhere.yaml"} {
-		if data, err := tr.ReadSoleWithin(root, p, ample); !errors.Is(err, port.ErrManyNames) || data != nil {
-			t.Errorf("ReadSoleWithin(%q) = %q, %v, want no bytes and ErrManyNames", p, data, err)
+		if data, err := tr.ReadWithin(root, p, ample, port.SoleName); !errors.Is(err, port.ErrManyNames) || data != nil {
+			t.Errorf("ReadWithin(%q, SoleName) = %q, %v, want no bytes and ErrManyNames", p, data, err)
 		}
 	}
 }
@@ -87,49 +109,70 @@ func manyNamesRead(t *testing.T, tr port.Tree, root model.Root) {
 	}
 }
 
-// soleNameRead: a file with one name reads by ReadSoleWithin as by Read.
-func soleNameRead(t *testing.T, tr port.Tree, root model.Root) {
+// anyNameWithin: ReadWithin of AnyName reads a file with a second name by
+// either name, as Read does, where SoleName refuses it.
+func anyNameWithin(t *testing.T, tr port.Tree, root model.Root) {
 	t.Helper()
-	if data, err := tr.ReadSoleWithin(root, "rules/b.yaml", ample); err != nil || string(data) != "b\n" {
-		t.Errorf("ReadSoleWithin(rules/b.yaml) = %q, %v, want %q", data, err, "b\n")
+	for p, want := range map[string]string{"rules/a.yaml": "a\n", "rules/twin.yaml": "a\n", "elsewhere.yaml": "c\n"} {
+		if data, err := tr.ReadWithin(root, p, ample, port.AnyName); err != nil || string(data) != want {
+			t.Errorf("ReadWithin(%q, AnyName) = %q, %v, want %q", p, data, err, want)
+		}
 	}
 }
 
-// withinBound: ReadSoleWithin of rules/b.yaml (2 bytes) reads it at 2 and at more,
-// and at 1 answers no bytes and pluginbundle.ErrOverBound.
-func withinBound(t *testing.T, tr port.Tree, root model.Root) {
+// unknownNames: a names that is neither SoleName nor AnyName is no rule, and
+// is refused with no bytes, never read as one of them.
+func unknownNames(t *testing.T, tr port.Tree, root model.Root) {
 	t.Helper()
-	for _, max := range []int64{2, 3} {
-		if data, err := tr.ReadSoleWithin(root, "rules/b.yaml", max); err != nil || string(data) != "b\n" {
-			t.Errorf("ReadSoleWithin(rules/b.yaml, %d) = %q, %v, want %q", max, data, err, "b\n")
+	for _, n := range []port.Names{port.AnyName + 1, 255} {
+		if data, err := tr.ReadWithin(root, "rules/b.yaml", ample, n); err == nil || data != nil {
+			t.Errorf("ReadWithin(rules/b.yaml, %s) = %q, %v, want no bytes and an error", n, data, err)
 		}
 	}
-	if data, err := tr.ReadSoleWithin(root, "rules/b.yaml", 1); !errors.Is(err, pluginbundle.ErrOverBound) || data != nil {
-		t.Errorf("ReadSoleWithin(rules/b.yaml, 1) = %q, %v, want no bytes and ErrOverBound", data, err)
+}
+
+// soleNameRead: a file with one name reads by ReadWithin of names as by Read.
+func soleNameRead(t *testing.T, tr port.Tree, root model.Root, names port.Names) {
+	t.Helper()
+	if data, err := tr.ReadWithin(root, "rules/b.yaml", ample, names); err != nil || string(data) != "b\n" {
+		t.Errorf("ReadWithin(rules/b.yaml, %s) = %q, %v, want %q", names, data, err, "b\n")
 	}
-	if data, err := tr.ReadSoleWithin(root, "rules/b.yaml", 0); !errors.Is(err, pluginbundle.ErrOverBound) || data != nil {
-		t.Errorf("ReadSoleWithin(rules/b.yaml, 0) = %q, %v, want no bytes and ErrOverBound", data, err)
+}
+
+// withinBound: ReadWithin of names of rules/b.yaml (2 bytes) reads it at 2
+// and at more, and at 1 answers no bytes and pluginbundle.ErrOverBound.
+func withinBound(t *testing.T, tr port.Tree, root model.Root, names port.Names) {
+	t.Helper()
+	for _, max := range []int64{2, 3} {
+		if data, err := tr.ReadWithin(root, "rules/b.yaml", max, names); err != nil || string(data) != "b\n" {
+			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want %q", max, names, data, err, "b\n")
+		}
+	}
+	for _, max := range []int64{1, 0} {
+		if data, err := tr.ReadWithin(root, "rules/b.yaml", max, names); !errors.Is(err, pluginbundle.ErrOverBound) || data != nil {
+			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want no bytes and ErrOverBound", max, names, data, err)
+		}
 	}
 	// A bound outside [0, MaxInt64) is no bound: it is refused, with no bytes,
 	// never read as unbounded or as an empty read.
 	for _, max := range []int64{-1, math.MinInt64, math.MaxInt64} {
-		if data, err := tr.ReadSoleWithin(root, "rules/b.yaml", max); err == nil || data != nil {
-			t.Errorf("ReadSoleWithin(rules/b.yaml, %d) = %q, %v, want no bytes and an error", max, data, err)
+		if data, err := tr.ReadWithin(root, "rules/b.yaml", max, names); err == nil || data != nil {
+			t.Errorf("ReadWithin(rules/b.yaml, %d, %s) = %q, %v, want no bytes and an error", max, names, data, err)
 		}
 	}
 }
 
-// soleNameAsRead: ReadSoleWithin answers a missing file, a folder and a path that
-// leaves the root as Read does.
-func soleNameAsRead(t *testing.T, tr port.Tree, root model.Root) {
+// asRead: ReadWithin of names answers a missing file, a folder and a path
+// that leaves the root as Read does.
+func asRead(t *testing.T, tr port.Tree, root model.Root, names port.Names) {
 	t.Helper()
-	if _, err := tr.ReadSoleWithin(root, "rules/gone.yaml", ample); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("ReadSoleWithin(rules/gone.yaml) = %v, want fs.ErrNotExist", err)
+	if _, err := tr.ReadWithin(root, "rules/gone.yaml", ample, names); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("ReadWithin(rules/gone.yaml, %s) = %v, want fs.ErrNotExist", names, err)
 	}
-	if data, err := tr.ReadSoleWithin(root, "rules", ample); err == nil {
-		t.Errorf("ReadSoleWithin(rules) = %q, want an error, since it is a folder", data)
+	if data, err := tr.ReadWithin(root, "rules", ample, names); err == nil {
+		t.Errorf("ReadWithin(rules, %s) = %q, want an error, since it is a folder", names, data)
 	}
-	if _, err := tr.ReadSoleWithin(root, "../away.yaml", ample); !errors.Is(err, port.ErrOutside) {
-		t.Errorf("ReadSoleWithin(../away.yaml) = %v, want ErrOutside", err)
+	if _, err := tr.ReadWithin(root, "../away.yaml", ample, names); !errors.Is(err, port.ErrOutside) {
+		t.Errorf("ReadWithin(../away.yaml, %s) = %v, want ErrOutside", names, err)
 	}
 }

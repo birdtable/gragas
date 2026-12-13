@@ -38,10 +38,10 @@ func NewBundles(t *Tree, limits Limits) Bundles {
 }
 
 // lock is the lock of the rulebook at root, its entries by name and then
-// version; no lock is none and no error. It is read by ReadSoleWithin, the
+// version; no lock is none and no error. It is read by ReadWithin of SoleName, the
 // lock's bound.
 func (b Bundles) lock(root model.Root) ([]LockEntry, error) {
-	raw, err := b.tree.ReadSoleWithin(root, PluginLockPath, b.limits.Lock)
+	raw, err := b.tree.ReadWithin(root, PluginLockPath, b.limits.Lock, port.SoleName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -113,7 +113,7 @@ func (b Bundles) Find(ctx context.Context, dir, name string) (model.PluginRef, e
 func folderOf(r model.PluginRef) string { return pluginbundle.FolderOf(r) }
 
 // Read is the bundle of ref in the rulebook at dir, every file read through
-// the root, each by ReadSoleWithin, its bound on the bytes read: a link, a
+// the root, each by ReadWithin of SoleName, its bound on the bytes read: a link, a
 // second name, a file that is not regular, a name a disk reads as another and
 // a file over its bound, or a bundle over the total, are refused with the
 // file named. plugin.yaml and plugin.wasm are answered apart, the other
@@ -170,7 +170,7 @@ func (b Bundles) withinTotal(folder string, listed []model.Entry) error {
 	return nil
 }
 
-// readFiles reads each file of listed, each by ReadSoleWithin, its bound, and
+// readFiles reads each file of listed, each by ReadWithin of SoleName, its bound, and
 // answers the bundle's parts and every file read.
 func (b Bundles) readFiles(ctx context.Context, root model.Root, folder string, listed []model.Entry) (model.PluginBundle, []model.File, error) {
 	var out model.PluginBundle
@@ -188,7 +188,7 @@ func (b Bundles) readFiles(ctx context.Context, root model.Root, folder string, 
 		if err != nil {
 			return model.PluginBundle{}, nil, err
 		}
-		data, err := b.tree.ReadSoleWithin(root, e.Path, bound)
+		data, err := b.tree.ReadWithin(root, e.Path, bound, port.SoleName)
 		if err != nil {
 			if errors.Is(err, ErrOverBound) && bound < b.limits.Own(rel) {
 				return model.PluginBundle{}, nil, fmt.Errorf("%s: the bundle holds more than the %d bytes a bundle may hold: %w", e.Path, b.limits.Total, err)
