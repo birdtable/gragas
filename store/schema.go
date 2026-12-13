@@ -14,7 +14,8 @@ import (
 const vocabularySchema = `
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id VARCHAR PRIMARY KEY CHECK (dimension_id <> ''),
-  description VARCHAR NOT NULL CHECK (description <> ''));
+  description VARCHAR NOT NULL CHECK (description <> ''),
+  is_required BOOLEAN NOT NULL DEFAULT false);
 CREATE TABLE IF NOT EXISTS tags (
   tag_id VARCHAR PRIMARY KEY CHECK (tag_id <> ''),
   dimension_id VARCHAR NOT NULL REFERENCES dimensions (dimension_id),
@@ -28,12 +29,12 @@ CREATE SEQUENCE IF NOT EXISTS tag_matcher_ids;
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT PRIMARY KEY DEFAULT nextval('tag_matcher_ids'),
   tag_id VARCHAR NOT NULL REFERENCES tags (tag_id),
-  matcher_kind VARCHAR NOT NULL CHECK (matcher_kind IN ('path', 'file_present', 'dependency')),
+  matcher_kind VARCHAR NOT NULL CHECK (matcher_kind IN ('path', 'file_present', 'dependency', 'declared')),
   pattern VARCHAR,
   pattern_regex VARCHAR,
   name VARCHAR,
-  CHECK ((matcher_kind = 'dependency' AND name IS NOT NULL AND name <> '')
-      OR (matcher_kind <> 'dependency' AND pattern IS NOT NULL AND pattern <> '' AND pattern_regex IS NOT NULL)));
+  CHECK ((matcher_kind IN ('dependency', 'declared') AND name IS NOT NULL AND name <> '')
+      OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> '' AND pattern_regex IS NOT NULL)));
 CREATE TABLE IF NOT EXISTS saved_queries (
   saved_query_id VARCHAR PRIMARY KEY CHECK (saved_query_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
@@ -59,11 +60,17 @@ CREATE TABLE IF NOT EXISTS rule_scopes (
   rule_id VARCHAR NOT NULL REFERENCES rules (id),
   scope_id BIGINT NOT NULL REFERENCES scopes (scope_id),
   PRIMARY KEY (rule_id, scope_id));
-CREATE TABLE IF NOT EXISTS exemptions (
+CREATE TABLE IF NOT EXISTS rule_tags (
   rule_id VARCHAR NOT NULL REFERENCES rules (id),
   tag_id VARCHAR NOT NULL REFERENCES tags (tag_id),
+  PRIMARY KEY (rule_id, tag_id));
+CREATE SEQUENCE IF NOT EXISTS exemption_ids;
+CREATE TABLE IF NOT EXISTS exemptions (
+  exemption_id BIGINT PRIMARY KEY DEFAULT nextval('exemption_ids'),
+  rule_id VARCHAR NOT NULL REFERENCES rules (id),
+  scope_id BIGINT NOT NULL REFERENCES scopes (scope_id),
   reason VARCHAR NOT NULL CHECK (reason <> ''),
-  PRIMARY KEY (rule_id, tag_id));`
+  UNIQUE (rule_id, scope_id));`
 
 // factSchema is what the adapters read from a project. It is derived, so it
 // lives in the machine-cache copy and is never the truth.
@@ -90,38 +97,50 @@ CREATE TABLE IF NOT EXISTS file_tags (
   matcher_id BIGINT NOT NULL REFERENCES tag_matchers (matcher_id),
   PRIMARY KEY (path, tag_id));`
 
-// viewSchema answers which rules apply. A scope that requires at least one
-// file tag is judged for each file and lands in file_rules; a scope with none
-// is judged for each package and lands in package_rules. A scope holds when
-// every required tag is in the context and no excluded tag is; a rule applies
-// through one of its scopes unless an exemption's tag is in the context.
+// viewSchema answers which rules apply. The level of a tag comes from the
+// evidence of its matchers: a tag a path matcher gives is per file, any other
+// is per package. A scope with at least one per-file tag is judged for each
+// file and lands in file_rules; any other is judged for each package and lands
+// in package_rules. A scope holds when every required tag is in the context and
+// no excluded tag is; a rule applies through one of its scopes unless the scope
+// of one of its exemptions holds there. tag_closure is what a tag implies.
 const viewSchema = `
+CREATE OR REPLACE VIEW tag_levels AS
+SELECT t.tag_id, coalesce(bool_or(m.matcher_kind = 'path'), false) AS is_file
+FROM tags t LEFT JOIN tag_matchers m USING (tag_id) GROUP BY t.tag_id;
+CREATE OR REPLACE VIEW tag_closure AS
+WITH RECURSIVE c (tag_id, implied_tag_id) AS (
+  SELECT tag_id, related_tag_id FROM tag_relations WHERE relation = 'implies'
+  UNION SELECT c.tag_id, r.related_tag_id FROM c JOIN tag_relations r ON r.tag_id = c.implied_tag_id AND r.relation = 'implies')
+SELECT * FROM c;
 CREATE OR REPLACE VIEW scope_needs AS
-SELECT st.scope_id, count(*) AS required_count, count(*) FILTER (WHERE t.dimension_id = 'file') AS file_count
-FROM scope_tags st JOIN tags t USING (tag_id) WHERE NOT st.is_excluded GROUP BY st.scope_id;
+SELECT st.scope_id, count(*) FILTER (WHERE NOT st.is_excluded) AS required_count, bool_or(l.is_file) AS is_file
+FROM scope_tags st JOIN tag_levels l USING (tag_id) GROUP BY st.scope_id;
 CREATE OR REPLACE VIEW file_context AS
 SELECT path, tag_id FROM file_tags
 UNION SELECT f.path, p.tag_id FROM files f JOIN package_tags p USING (package_id);
 CREATE OR REPLACE VIEW file_scopes AS
 SELECT c.path, st.scope_id
 FROM scope_tags st JOIN file_context c USING (tag_id) JOIN scope_needs n USING (scope_id)
-WHERE n.file_count > 0
+WHERE n.is_file
 GROUP BY c.path, st.scope_id, n.required_count
+HAVING count(*) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0;
+CREATE OR REPLACE VIEW package_scopes AS
+SELECT p.package_id, st.scope_id
+FROM scope_tags st JOIN package_tags p USING (tag_id) JOIN scope_needs n USING (scope_id)
+WHERE NOT n.is_file
+GROUP BY p.package_id, st.scope_id, n.required_count
 HAVING count(*) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0;
 CREATE OR REPLACE VIEW file_rules AS
 SELECT fs.path, rs.rule_id, fs.scope_id
 FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)
-WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN file_context c ON c.tag_id = e.tag_id AND c.path = fs.path WHERE e.rule_id = rs.rule_id);
-CREATE OR REPLACE VIEW package_scopes AS
-SELECT p.package_id, st.scope_id
-FROM scope_tags st JOIN package_tags p USING (tag_id) JOIN scope_needs n USING (scope_id)
-WHERE n.file_count = 0
-GROUP BY p.package_id, st.scope_id, n.required_count
-HAVING count(*) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0;
+WHERE NOT EXISTS (SELECT 1 FROM exemptions e WHERE e.rule_id = rs.rule_id AND (
+  EXISTS (SELECT 1 FROM file_scopes x WHERE x.path = fs.path AND x.scope_id = e.scope_id)
+  OR EXISTS (SELECT 1 FROM package_scopes x JOIN files f USING (package_id) WHERE f.path = fs.path AND x.scope_id = e.scope_id)));
 CREATE OR REPLACE VIEW package_rules AS
 SELECT ps.package_id, rs.rule_id, ps.scope_id
 FROM package_scopes ps JOIN rule_scopes rs USING (scope_id)
-WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN package_tags pt ON pt.tag_id = e.tag_id AND pt.package_id = ps.package_id WHERE e.rule_id = rs.rule_id);`
+WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN package_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id);`
 
 // GlobRegex is the regular expression for a path pattern in the meaning the
 // harnesses use: a * stops at a /, a ? is one character that is no /, **/
@@ -173,23 +192,48 @@ func (s *Store) TagFiles(ctx context.Context) error {
 	return nil
 }
 
-// Check lists what the table constraints cannot say: a scope that holds no tag
-// to require is refused (D33), and so is a scope that excludes tags but requires
-// none. Each finding is one line; none is a pass.
+// Check lists what the table constraints cannot say, one line each; none is a
+// pass: a scope that requires no tag (D33), a tag whose matchers are of two
+// levels, an implies row that crosses levels, a required dimension no project
+// can declare a tag of, and a package missing a tag of a required dimension
+// (the answer then names what to declare, never a partial one).
 func (s *Store) Check(ctx context.Context) (out []string, err error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT s.scope_id, s.description FROM scopes s
-		WHERE NOT EXISTS (SELECT 1 FROM scope_tags st WHERE st.scope_id = s.scope_id AND NOT st.is_excluded) ORDER BY s.scope_id`)
+	for _, q := range []string{
+		`SELECT 'scope ' || s.scope_id || ' (' || s.description || ') requires no tag' FROM scopes s
+			WHERE NOT EXISTS (SELECT 1 FROM scope_tags st WHERE st.scope_id = s.scope_id AND NOT st.is_excluded) ORDER BY s.scope_id`,
+		`SELECT 'tag ' || tag_id || ' has path matchers and package matchers' FROM tag_matchers
+			GROUP BY tag_id HAVING bool_or(matcher_kind = 'path') AND bool_or(matcher_kind <> 'path') ORDER BY tag_id`,
+		`SELECT 'implies ' || r.tag_id || ' -> ' || r.related_tag_id || ' crosses from one level to the other'
+			FROM tag_relations r JOIN tag_levels a ON a.tag_id = r.tag_id JOIN tag_levels b ON b.tag_id = r.related_tag_id
+			WHERE r.relation = 'implies' AND a.is_file <> b.is_file ORDER BY 1`,
+		`SELECT 'dimension ' || d.dimension_id || ' is required but no declared matcher gives a tag of it' FROM dimensions d
+			WHERE d.is_required AND NOT EXISTS (SELECT 1 FROM tag_matchers m JOIN tags t USING (tag_id)
+				WHERE t.dimension_id = d.dimension_id AND m.matcher_kind = 'declared') ORDER BY 1`,
+		`SELECT 'package ' || p.path || ' declares no tag of the required dimension ' || d.dimension_id FROM packages p CROSS JOIN dimensions d
+			WHERE d.is_required AND NOT EXISTS (SELECT 1 FROM package_tags pt JOIN tags t USING (tag_id)
+				WHERE pt.package_id = p.package_id AND t.dimension_id = d.dimension_id) ORDER BY 1`,
+	} {
+		lines, err := s.lines(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, lines...)
+	}
+	return out, nil
+}
+
+func (s *Store) lines(ctx context.Context, q string) (out []string, err error) {
+	rows, err := s.db.QueryContext(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("store: check: %w", err)
 	}
 	defer func() { err = errors.Join(err, closeRows(rows)) }()
 	for rows.Next() {
-		var id int64
-		var d string
-		if err := rows.Scan(&id, &d); err != nil {
+		var v string
+		if err := rows.Scan(&v); err != nil {
 			return nil, fmt.Errorf("store: check: %w", err)
 		}
-		out = append(out, fmt.Sprintf("scope %d (%s) requires no tag", id, d))
+		out = append(out, v)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: check: %w", err)

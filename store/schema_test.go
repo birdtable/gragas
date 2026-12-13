@@ -56,7 +56,7 @@ func project(ctx context.Context, t *testing.T) *Store {
 	})
 	db := s.db
 	for _, d := range []string{"file", "technology", "kind"} {
-		mustExec(ctx, t, db, `INSERT INTO dimensions VALUES (?, ?)`, d, "the "+d+" dimension")
+		mustExec(ctx, t, db, `INSERT INTO dimensions (dimension_id, description) VALUES (?, ?)`, d, "the "+d+" dimension")
 	}
 	for _, tg := range [][2]string{{"file:go", "file"}, {"file:generated", "file"}, {"technology:go", "technology"}, {"kind:cli", "kind"}} {
 		mustExec(ctx, t, db, `INSERT INTO tags VALUES (?, ?, ?)`, tg[0], tg[1], "tag "+tg[0])
@@ -88,8 +88,10 @@ func project(ctx context.Context, t *testing.T) *Store {
 	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES (2, 'kind:cli', false)`)
 	mustExec(ctx, t, db, `INSERT INTO scopes VALUES (3, 'any Go file')`)
 	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES (3, 'file:go', false)`)
+	mustExec(ctx, t, db, `INSERT INTO scopes VALUES (4, 'a generated file')`)
+	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES (4, 'file:generated', false)`)
 	mustExec(ctx, t, db, `INSERT INTO rule_scopes VALUES ('r1', 1), ('r2', 2), ('r3', 3)`)
-	mustExec(ctx, t, db, `INSERT INTO exemptions VALUES ('r3', 'file:generated', 'generated code is not written by hand')`)
+	mustExec(ctx, t, db, `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('r3', 4, 'generated code is not written by hand')`)
 	return s
 }
 
@@ -167,8 +169,8 @@ func TestTheSchemaRefusesWhatTheModelForbids(t *testing.T) {
 		"a scope tag of no scope":        `INSERT INTO scope_tags VALUES (99, 'file:go', false)`,
 		"an unmarked scope tag":          `INSERT INTO scope_tags VALUES (3, 'kind:cli', NULL)`,
 		"a rule scope of no rule":        `INSERT INTO rule_scopes VALUES ('nope', 1)`,
-		"an exemption with no reason":    `INSERT INTO exemptions VALUES ('r1', 'kind:cli', '')`,
-		"an exemption of no rule":        `INSERT INTO exemptions VALUES ('nope', 'kind:cli', 'why')`,
+		"an exemption with no reason":    `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('r1', 2, '')`,
+		"an exemption of no rule":        `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('nope', 2, 'why')`,
 		"a path matcher with no pattern": `INSERT INTO tag_matchers (tag_id, matcher_kind) VALUES ('file:go', 'path')`,
 		"a dependency matcher unnamed":   `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('technology:go', 'dependency', '')`,
 		"an unknown relation":            `INSERT INTO tag_relations VALUES ('kind:cli', 'technology:go', 'likes')`,
@@ -183,5 +185,53 @@ func TestTheSchemaRefusesWhatTheModelForbids(t *testing.T) {
 	got, err := s.Check(ctx)
 	if err != nil || len(got) != 2 {
 		t.Errorf("Check found %v, %v; want the two scopes that require no tag", got, err)
+	}
+}
+
+// A package that lacks a tag of a required dimension is named, never answered
+// partly; a required dimension no project can declare, a tag whose matchers are
+// of two levels and an implies row that crosses levels are each found.
+// Risk: a package with no kind silently loses its rules, or a refusal that has
+// no way out.
+func TestCheckNamesWhatAProjectMustDeclareAndWhatCrossesLevels(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := project(ctx, t)
+	if got, err := s.Check(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("a sound project has findings %v, %v", got, err)
+	}
+	mustExec(ctx, t, s.db, `UPDATE dimensions SET is_required = true WHERE dimension_id = 'kind'`)
+	mustExec(ctx, t, s.db, `INSERT INTO packages VALUES (2, 'internal/x')`)
+	mustExec(ctx, t, s.db, `INSERT INTO package_tags VALUES (2, 'technology:go', 'detected')`)
+	mustExec(ctx, t, s.db, `INSERT INTO tag_relations VALUES ('file:go', 'kind:cli', 'implies')`)
+	mustExec(ctx, t, s.db, `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('file:go', 'declared', 'go')`)
+	got, err := s.Check(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"tag file:go has path matchers and package matchers",
+		"implies file:go -> kind:cli crosses from one level to the other",
+		"dimension kind is required but no declared matcher gives a tag of it",
+		"package internal/x declares no tag of the required dimension kind",
+	}
+	for _, w := range want {
+		if !slices.Contains(got, w) {
+			t.Errorf("Check did not find %q in %v", w, got)
+		}
+	}
+}
+
+// What a tag implies is followed to the end: concern implies part implies layer.
+// Risk: rule_tags carries only the concern and the closure gives nothing.
+func TestImpliesIsFollowedThroughTheClosure(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := project(ctx, t)
+	mustExec(ctx, t, s.db, `INSERT INTO tag_relations VALUES ('file:go', 'technology:go', 'implies'), ('technology:go', 'kind:cli', 'implies')`)
+	mustExec(ctx, t, s.db, `INSERT INTO rule_tags VALUES ('r1', 'file:go')`)
+	got := column(ctx, t, s.db, `SELECT c.implied_tag_id FROM rule_tags rt JOIN tag_closure c USING (tag_id) WHERE rt.rule_id = 'r1' ORDER BY 1`)
+	if !slices.Equal(got, []string{"kind:cli", "technology:go"}) {
+		t.Errorf("r1 implies %v, want both levels of the chain", got)
 	}
 }
