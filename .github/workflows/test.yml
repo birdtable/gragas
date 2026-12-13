@@ -92,7 +92,8 @@ jobs:
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 
-  # The run's one verdict, the check a ruleset requires: red unless the call passed. call-skipped is true where the
+  # The run's one verdict: red unless the call passed. No ruleset requires it, and its green where the call was meant
+  # to skip is no test, so a lander reads the drain's ci job, never this green alone. call-skipped is true where the
   # call is meant to skip (a builder's pull request without ci:full, a draft drain), and there a skipped call is
   # green; a ready drain pushed to without ci:full is not one, so its skipped call is red. No verdict on a push.
   verdict:

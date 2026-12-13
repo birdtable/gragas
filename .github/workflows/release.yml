@@ -10,8 +10,9 @@
 #   with no vuln job, or at a different graph, is red: the tag fails closed, and nothing is built.
 # - the release job, go-release, once record is green. Its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N,
 #   annotated, on main, the latest) and its notes, .changes/<tag>.md. Its verdict finds the green
-#   whole-tree run of the tag's tree among test.yml's runs (a drain's, a push to main's, the nightly's
-#   or a merge queue's), as go-release-proof did; test.yml runs Linux alone, so the verdict proves
+#   whole-tree run of the tag's tree among test.yml's runs: a drain's, or the merge queue's once main has
+#   one, since a push to main runs no job and test.yml has no schedule, so a tree no drain ran fails
+#   closed. That is as go-release-proof did; test.yml runs Linux alone, so the verdict proves
 #   Linux. Its build and rebuild build the tag twice on two runners, each from its own clean checkout
 #   with the module proxy off, by .github/scripts/release-build.sh: goreleaser held to its pin, the
 #   modules of every system, the sources plain files, then goreleaser; build then runs the script's
