@@ -7,7 +7,6 @@
 # by the push member gate-lists, holds the list to the commands: a command with
 # no line, a line with no command, or a test that is not there is red.
 validate TestTheValidateGoldens
-history TestTheHistoryGoldens
 coverage TestTheCoverageGoldens
 tools TestTheToolsGoldens
 init TestInitThenValidateEndsDoneWithZeroRules

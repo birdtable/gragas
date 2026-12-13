@@ -425,3 +425,15 @@ func handDecisionNew(t *testing.T, dir, slug string) {
 	handDecision(t, dir, slug)
 	handLine(t, dir, "new", "decision:"+slug, nil, map[string]string{"literal": "head"}, "", "gragas decision new --decision-slug "+slug)
 }
+
+// historyRepo is a rulebook repository whose history is the named file of
+// testdata/history, or none: the rulebook itself is the same each time.
+func historyRepo(t *testing.T, history string) string {
+	t.Helper()
+	dir := t.TempDir()
+	copyTree(t, filepath.Join(moduleRoot(), "internal/journeys/testdata/history/rulebook"), dir)
+	if history != "" {
+		copyFile(t, filepath.Join(moduleRoot(), "internal/journeys/testdata/history", history), filepath.Join(dir, "history.jsonl"))
+	}
+	return dir
+}
