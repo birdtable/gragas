@@ -47,18 +47,17 @@ CREATE TABLE IF NOT EXISTS settings (
 // repository is a scope like any other (D33): every rule applies through
 // rule_scopes.
 const scopeSchema = `
-CREATE SEQUENCE IF NOT EXISTS scope_ids;
 CREATE TABLE IF NOT EXISTS scopes (
-  scope_id BIGINT PRIMARY KEY DEFAULT nextval('scope_ids'),
+  scope_id VARCHAR PRIMARY KEY CHECK (scope_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''));
 CREATE TABLE IF NOT EXISTS scope_tags (
-  scope_id BIGINT NOT NULL REFERENCES scopes (scope_id),
+  scope_id VARCHAR NOT NULL REFERENCES scopes (scope_id),
   tag_id VARCHAR NOT NULL REFERENCES tags (tag_id),
   is_excluded BOOLEAN NOT NULL,
   PRIMARY KEY (scope_id, tag_id));
 CREATE TABLE IF NOT EXISTS rule_scopes (
   rule_id VARCHAR NOT NULL REFERENCES rules (id),
-  scope_id BIGINT NOT NULL REFERENCES scopes (scope_id),
+  scope_id VARCHAR NOT NULL REFERENCES scopes (scope_id),
   PRIMARY KEY (rule_id, scope_id));
 CREATE TABLE IF NOT EXISTS rule_tags (
   rule_id VARCHAR NOT NULL REFERENCES rules (id),
@@ -68,7 +67,7 @@ CREATE SEQUENCE IF NOT EXISTS exemption_ids;
 CREATE TABLE IF NOT EXISTS exemptions (
   exemption_id BIGINT PRIMARY KEY DEFAULT nextval('exemption_ids'),
   rule_id VARCHAR NOT NULL REFERENCES rules (id),
-  scope_id BIGINT NOT NULL REFERENCES scopes (scope_id),
+  scope_id VARCHAR NOT NULL REFERENCES scopes (scope_id),
   reason VARCHAR NOT NULL CHECK (reason <> ''),
   UNIQUE (rule_id, scope_id));`
 
