@@ -1015,7 +1015,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build of the fake go: %v\n%s", err, out)
 	}
-	given := func(taskfile string) []string {
+	given := func(taskfile, goflags string) ([]string, string) {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o600); err != nil {
 			t.Fatal(err)
@@ -1028,22 +1028,34 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 				t.Fatal(err)
 			}
 		}
-		log := filepath.Join(t.TempDir(), "maxprocs.log")
+		log, flagsLog := filepath.Join(t.TempDir(), "maxprocs.log"), filepath.Join(t.TempDir(), "goflags.log")
 		cmd := exec.CommandContext(t.Context(), pinned)
 		// GATE is the binary gate-build builds, and this folder has none: tools-check's gate call is the
 		// go the test fakes, as it was when GATE was go run.
 		cmd.Args = append(cmd.Args, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
 		cmd.Dir = dir
 		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
-		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS=-mod=readonly", "GOMAXPROCS=2", "MAXPROCS_LOG="+log, "PATH="+path)
+		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+goflags, "GOMAXPROCS=2", "MAXPROCS_LOG="+log, "GOFLAGS_LOG="+flagsLog, "PATH="+path)
 		out, _ := cmd.CombinedOutput()
 		b, err := os.ReadFile(log)
 		if err != nil {
 			t.Fatalf("no go command ran: %v\n%s", err, out)
 		}
-		return strings.Fields(string(b))
+		seen, _ := os.ReadFile(flagsLog)
+		return strings.Fields(string(b)), strings.TrimSpace(string(seen))
 	}
-	for _, v := range given(taskfile) {
+	for _, flags := range []string{"-p=2", "-mod=readonly -p=2"} {
+		// A caller's lone -p=<n> passes the guard and is what the go command of a member is given, whole (go-task lets the
+		// caller's value win over env:). -mod=readonly is go's default here, as the tree has no vendor folder.
+		if _, got := given(taskfile, flags); got != flags {
+			t.Errorf("a go command of tools-check under GOFLAGS=%q was given %q: the cap must reach it whole", flags, got)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "vendor")); err == nil {
+		t.Error("the tree has a vendor folder, so go's default is -mod=vendor and a member under a caller's GOFLAGS=-p=2 needs -mod=readonly of its own")
+	}
+	got, _ := given(taskfile, "-mod=readonly")
+	for _, v := range got {
 		if v != "2" {
 			t.Errorf("a go command of tools-check was given GOMAXPROCS %s, not the caller's 2", v)
 		}
@@ -1056,67 +1068,8 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	if ownValue.FindString(planted) == "" {
 		t.Error("a member's own GOMAXPROCS=8 is not found in the Taskfile")
 	}
-	if got := given(planted); !slices.Contains(got, "8") {
+	if got, _ := given(planted, "-mod=readonly"); !slices.Contains(got, "8") {
 		t.Errorf("a member's own GOMAXPROCS=8 did not reach its go command (%v): the fake reads nothing", got)
-	}
-}
-
-// TestACallersLoneGoFlagsPReachesTheGoCommandsOfAMember: a caller's GOFLAGS=-p=2 passes the guard, and the go command of
-// a member is given -p=2 (go-task lets the caller's value win over env:, so the cap is the caller's, whole). -mod=readonly
-// is go's own default here, as the tree has no vendor folder, so a member that lost the env: entry still reads modules
-// as it was told. The go is the fake of the GOMAXPROCS test, which now also writes the GOFLAGS it was given.
-// Risk: a cap that the guard allows and no go command receives.
-func TestACallersLoneGoFlagsPReachesTheGoCommandsOfAMember(t *testing.T) {
-	t.Parallel()
-	if _, err := os.Stat(filepath.Join(root, "vendor")); err == nil {
-		t.Fatal("the tree has a vendor folder, so go's default is -mod=vendor and the member needs -mod=readonly of its own")
-	}
-	exe := goEXE(t)
-	pinned := pinnedTask(t)
-	src, fake := t.TempDir(), t.TempDir()
-	for name, text := range map[string]string{"go.mod": "module example.com/maxprocs\n\ngo 1.24\n", "main.go": maxprocsGo} {
-		if err := os.WriteFile(filepath.Join(src, name), []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	build := exec.CommandContext(t.Context(), "go")
-	build.Args = append(build.Args, "build", "-o", filepath.Join(fake, "go"+exe), ".")
-	build.Dir = src
-	build.Env = append(configtest.Inherited(), "CGO_ENABLED=0")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build of the fake go: %v\n%s", err, out)
-	}
-	dir := t.TempDir()
-	for _, f := range []string{"Taskfile.yml", "internal/journeys/smoke.txt", "internal/journeys/goldens.txt"} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, f), []byte(read(t, f)), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	given := func(flags string) (string, string, error) {
-		log := filepath.Join(t.TempDir(), "goflags.log")
-		cmd := exec.CommandContext(t.Context(), pinned)
-		cmd.Args = append(cmd.Args, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
-		cmd.Dir = dir
-		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
-		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+flags, "MAXPROCS_LOG="+filepath.Join(t.TempDir(), "m.log"), "GOFLAGS_LOG="+log, "PATH="+path)
-		out, _ := cmd.CombinedOutput()
-		b, err := os.ReadFile(log)
-		return string(out), strings.TrimSpace(string(b)), err
-	}
-	for _, flags := range []string{"-p=2", "-mod=readonly -p=2"} {
-		out, got, err := given(flags)
-		if strings.Contains(out, "GOFLAGS is") {
-			t.Errorf("GOFLAGS=%q was refused: %q", flags, out)
-		}
-		if err != nil {
-			t.Fatalf("no go command ran under GOFLAGS=%q: %v\n%s", flags, err, out)
-		}
-		if got != flags {
-			t.Errorf("a go command of tools-check under GOFLAGS=%q was given %q: the cap must reach it whole", flags, got)
-		}
 	}
 }
 
