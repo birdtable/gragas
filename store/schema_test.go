@@ -82,16 +82,16 @@ func project(ctx context.Context, t *testing.T) *Store {
 	}
 	// r1: a hand-written Go file of a Go program. r2: a command-line program (a package rule).
 	// r3: any Go file, except a generated one by exemption.
-	mustExec(ctx, t, db, `INSERT INTO scopes VALUES (1, 'hand-written Go')`)
-	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES (1, 'file:go', false), (1, 'technology:go', false), (1, 'file:generated', true)`)
-	mustExec(ctx, t, db, `INSERT INTO scopes VALUES (2, 'a command-line program')`)
-	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES (2, 'kind:cli', false)`)
-	mustExec(ctx, t, db, `INSERT INTO scopes VALUES (3, 'any Go file')`)
-	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES (3, 'file:go', false)`)
-	mustExec(ctx, t, db, `INSERT INTO scopes VALUES (4, 'a generated file')`)
-	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES (4, 'file:generated', false)`)
-	mustExec(ctx, t, db, `INSERT INTO rule_scopes VALUES ('r1', 1), ('r2', 2), ('r3', 3)`)
-	mustExec(ctx, t, db, `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('r3', 4, 'generated code is not written by hand')`)
+	mustExec(ctx, t, db, `INSERT INTO scopes VALUES ('s1', 'hand-written Go')`)
+	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES ('s1', 'file:go', false), ('s1', 'technology:go', false), ('s1', 'file:generated', true)`)
+	mustExec(ctx, t, db, `INSERT INTO scopes VALUES ('s2', 'a command-line program')`)
+	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES ('s2', 'kind:cli', false)`)
+	mustExec(ctx, t, db, `INSERT INTO scopes VALUES ('s3', 'any Go file')`)
+	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES ('s3', 'file:go', false)`)
+	mustExec(ctx, t, db, `INSERT INTO scopes VALUES ('s4', 'a generated file')`)
+	mustExec(ctx, t, db, `INSERT INTO scope_tags VALUES ('s4', 'file:generated', false)`)
+	mustExec(ctx, t, db, `INSERT INTO rule_scopes VALUES ('r1', 's1'), ('r2', 's2'), ('r3', 's3')`)
+	mustExec(ctx, t, db, `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('r3', 's4', 'generated code is not written by hand')`)
 	return s
 }
 
@@ -168,12 +168,12 @@ func TestTheSchemaRefusesWhatTheModelForbids(t *testing.T) {
 	s := project(ctx, t)
 	for name, q := range map[string]string{
 		"a tag of no dimension":          `INSERT INTO tags VALUES ('x:y', 'nowhere', 'd')`,
-		"a scope tag of no tag":          `INSERT INTO scope_tags VALUES (1, 'no:tag', false)`,
-		"a scope tag of no scope":        `INSERT INTO scope_tags VALUES (99, 'file:go', false)`,
-		"an unmarked scope tag":          `INSERT INTO scope_tags VALUES (3, 'kind:cli', NULL)`,
-		"a rule scope of no rule":        `INSERT INTO rule_scopes VALUES ('nope', 1)`,
-		"an exemption with no reason":    `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('r1', 2, '')`,
-		"an exemption of no rule":        `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('nope', 2, 'why')`,
+		"a scope tag of no tag":          `INSERT INTO scope_tags VALUES ('s1', 'no:tag', false)`,
+		"a scope tag of no scope":        `INSERT INTO scope_tags VALUES ('s99', 'file:go', false)`,
+		"an unmarked scope tag":          `INSERT INTO scope_tags VALUES ('s3', 'kind:cli', NULL)`,
+		"a rule scope of no rule":        `INSERT INTO rule_scopes VALUES ('nope', 's1')`,
+		"an exemption with no reason":    `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('r1', 's2', '')`,
+		"an exemption of no rule":        `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('nope', 's2', 'why')`,
 		"a path matcher with no pattern": `INSERT INTO tag_matchers (tag_id, matcher_kind) VALUES ('file:go', 'path')`,
 		"a dependency matcher unnamed":   `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('technology:go', 'dependency', '')`,
 		"a second settings row":          "INSERT INTO settings (size_guard) VALUES ('1MB'), ('2MB')",
@@ -183,9 +183,9 @@ func TestTheSchemaRefusesWhatTheModelForbids(t *testing.T) {
 			t.Errorf("%s went in", name)
 		}
 	}
-	mustExec(ctx, t, s.db, `INSERT INTO scopes VALUES (50, 'nothing required')`)
-	mustExec(ctx, t, s.db, `INSERT INTO scope_tags VALUES (50, 'file:generated', true)`)
-	mustExec(ctx, t, s.db, `INSERT INTO scopes VALUES (51, 'no tag at all')`)
+	mustExec(ctx, t, s.db, `INSERT INTO scopes VALUES ('s50', 'nothing required')`)
+	mustExec(ctx, t, s.db, `INSERT INTO scope_tags VALUES ('s50', 'file:generated', true)`)
+	mustExec(ctx, t, s.db, `INSERT INTO scopes VALUES ('s51', 'no tag at all')`)
 	got, err := s.Check(ctx)
 	if err != nil || len(got) != 2 {
 		t.Errorf("Check found %v, %v; want the two scopes that require no tag", got, err)
