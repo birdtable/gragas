@@ -4,7 +4,9 @@
 // required tags and its rules); a row is one rule. A cut answer lists every
 // group with its description and count, then the rows that fit, file-level
 // groups first, then says how many it showed of how many, why, and the exact
-// command that gives the next rows. It reads no file, runs nothing and
+// command that gives the next rows. ByScope makes the groups from the rows of
+// the standard query, one row per rule and scope that held, and says when
+// nothing applies or a path was not understood. It reads no file, runs nothing and
 // imports nothing of gragas's: the caller hands the groups in and the
 // command's words for "the next rows" in.
 package answer
@@ -38,10 +40,35 @@ func (l Level) String() string {
 	return "package"
 }
 
-// Row is one rule of a group: its id and the text of its line.
+// Row is one rule of a group: its id and the text of its line, then the
+// extra columns the query named, in the query's order. A long column, such as
+// a rule's reasoning, is shown only when the query names it.
 type Row struct {
-	ID   string
-	Text string
+	ID    string
+	Text  string
+	Extra []Column
+}
+
+// Column is one extra column of a row: its name as the query gave it, and its
+// value. Its name is a key of the row in JSON, so it is not empty, not "id" or
+// "text", and not repeated in a row.
+type Column struct {
+	Name  string
+	Value string
+}
+
+// ErrBadColumn is the refusal of an extra column whose name is empty, "id" or
+// "text", or repeated in its row.
+var ErrBadColumn = errors.New("answer: an extra column needs a name of its own")
+
+// checkColumns is why a row's extra columns cannot be printed, or nil.
+func checkColumns(r Row) error {
+	for i, c := range r.Extra {
+		if c.Name == "" || c.Name == "id" || c.Name == "text" || slices.ContainsFunc(r.Extra[:i], func(d Column) bool { return d.Name == c.Name }) {
+			return fmt.Errorf("%w: the rule %q has the column %q", ErrBadColumn, r.ID, c.Name)
+		}
+	}
+	return nil
 }
 
 // Group is one reason: the scope that held, with the rules it gave.
@@ -113,6 +140,11 @@ func ordered(groups []Group) ([]Group, error) {
 			return nil, fmt.Errorf("answer: the group %q is listed twice", g.ID)
 		}
 		seen[g.ID] = true
+		for _, r := range g.Rows {
+			if err := checkColumns(r); err != nil {
+				return nil, err
+			}
+		}
 	}
 	out := slices.Clone(groups)
 	slices.SortStableFunc(out, func(a, b Group) int { return int(a.Level) - int(b.Level) })

@@ -45,6 +45,9 @@ func renderText(p page) string {
 		}
 		for _, r := range rows {
 			fmt.Fprintf(&b, "  %s  %s\n", r.ID, r.Text)
+			for _, c := range r.Extra {
+				fmt.Fprintf(&b, "    %s: %s\n", c.Name, c.Value)
+			}
 		}
 	}
 	if p.cut && p.to < p.total {
@@ -77,10 +80,7 @@ func renderJSON(p page) []byte {
 		if tags == nil {
 			tags = []string{}
 		}
-		rows := []map[string]string{}
-		for _, r := range p.shown(g, start) {
-			rows = append(rows, map[string]string{"id": r.ID, "text": r.Text})
-		}
+		rows := p.shown(g, start)
 		start += len(g.Rows)
 		b.Write(enc(g.ID))
 		b.WriteString(`:{"level":`)
@@ -89,9 +89,14 @@ func renderJSON(p page) []byte {
 		b.Write(enc(g.Description))
 		b.WriteString(`,"tags":`)
 		b.Write(enc(tags))
-		fmt.Fprintf(&b, `,"count":%d,"rules":`, len(g.Rows))
-		b.Write(enc(rows))
-		b.WriteByte('}')
+		fmt.Fprintf(&b, `,"count":%d,"rules":[`, len(g.Rows))
+		for j, r := range rows {
+			if j > 0 {
+				b.WriteByte(',')
+			}
+			writeRow(&b, r)
+		}
+		b.WriteString("]}")
 	}
 	b.WriteByte('}')
 	if p.cut {
@@ -106,6 +111,22 @@ func renderJSON(p page) []byte {
 	}
 	b.WriteString("}\n")
 	return b.Bytes()
+}
+
+// writeRow writes one row as a JSON object: "id", "text", then each extra
+// column the query named, keyed by its name, in the query's order.
+func writeRow(b *bytes.Buffer, r Row) {
+	b.WriteString(`{"id":`)
+	b.Write(enc(r.ID))
+	b.WriteString(`,"text":`)
+	b.Write(enc(r.Text))
+	for _, c := range r.Extra {
+		b.WriteByte(',')
+		b.Write(enc(c.Name))
+		b.WriteByte(':')
+		b.Write(enc(c.Value))
+	}
+	b.WriteByte('}')
 }
 
 // enc is v's JSON, with no escaping of <, > and &. Strings, string slices and
