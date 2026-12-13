@@ -325,7 +325,7 @@ tasks:
         vars: {STAGED_ONLY: "{{.STAGED_ONLY}}", NO_NETWORK: "{{.NO_NETWORK}}"}
 
   pre-push:
-    desc: "What a push must pass, the leak tier: hatch leak, gofmt, the lint of the diff and the secrets; full has the rest, and CI runs it"
+    desc: "What a push must pass, the leak tier: hatch leak, gofmt, the lint of the diff and the secrets, with standin, os-code and gate-lists; full has the rest, and CI runs it"
     vars:
       START: '{{now | unixEpoch}}'
     cmds:
@@ -370,6 +370,15 @@ tasks:
       - task: secrets
       - task: lint-diff
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      # standin and os-code are push members and full's too (push-checks): each is a short test run of ./internal that a drain went
+      # red on, run side by side with the slowest leak member (the measured walls are in gate/budgets.yaml at tier-pre-push).
+      # With SKIP_UNCHANGED an untouched area costs nothing. generated-files and the layer test stay in full.
+      - task: standin
+        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: os-code
+        vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test (its walls are in gate/budgets.yaml at tier-pre-push).
+      - task: gate-lists
 
   # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
   # members that read the tree, not the stage.

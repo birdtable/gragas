@@ -285,10 +285,11 @@ const (
 )
 
 // Sum answers the treesum digest of the folder at root, through treepin,
-// the one package that links treesum. root is held to an absolute, clean
-// path first.
+// the one package that links treesum. root is the slash form a model.Root
+// has on every system, turned to this system's own (filepath.FromSlash) and
+// then held to an absolute, clean path.
 func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
-	dir, err := parsePath(string(root))
+	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
 		return "", err
 	}
@@ -309,7 +310,7 @@ func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
 // removed. A placed folder that is gone is nil; the cache's repository and
 // its tags are left, so a later Fetch places the files again.
 func (g *Git) Discard(_ context.Context, root model.Root) error {
-	dir, err := parsePath(string(root))
+	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
 		return err
 	}
