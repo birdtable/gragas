@@ -346,6 +346,7 @@ func (s *Store) loadTables(ctx context.Context, dir string, rules []ruleLine) (e
 			return e
 		}},
 		{"rule", len(rules), func(i int) error { return insertRule(exec, rules[i]) }},
+		{"rule reasoning", len(rules), func(i int) error { return insertReasoning(exec, rules[i]) }},
 		{"rulebook", len(books), func(i int) error {
 			e := exec(`INSERT INTO rulebook (rule_file_dimensions) VALUES (?)`, books[i].RuleFileDimensions)
 			return e

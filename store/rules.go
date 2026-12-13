@@ -72,11 +72,17 @@ type ruleLine struct {
 	Relations        []relationLine  `json:"relations"`
 }
 
-// insertRule puts the rule's own columns in; its tags, scopes and exemptions
-// go in their own tables.
+// insertRule puts the rule's short fields in; its reasoning, tags, scopes and
+// exemptions go in their own tables, after every rule is in.
 func insertRule(exec func(q string, args ...any) error, r ruleLine) error {
-	return exec(`INSERT INTO rules (rule_id, statement, strength, status, origin, definition, pros, cons, decision, replaced_by_rule_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.RuleID, r.Statement, r.Strength, r.Status, r.Origin, r.Definition, r.Pros, r.Cons, r.Decision, r.ReplacedByRuleID)
+	return exec(`INSERT INTO rules (rule_id, statement, strength, status, origin, replaced_by_rule_id) VALUES (?, ?, ?, ?, ?, ?)`,
+		r.RuleID, r.Statement, r.Strength, r.Status, r.Origin, r.ReplacedByRuleID)
+}
+
+// insertReasoning puts the rule's definition, pros, cons and decision in.
+func insertReasoning(exec func(q string, args ...any) error, r ruleLine) error {
+	return exec(`INSERT INTO rule_reasoning (rule_id, definition, pros, cons, decision) VALUES (?, ?, ?, ?, ?)`,
+		r.RuleID, r.Definition, r.Pros, r.Cons, r.Decision)
 }
 
 // readRuleLines reads every .jsonl file below dir, in path order. The files
@@ -323,7 +329,7 @@ func (s *Store) ruleFiles(ctx context.Context) (files map[string][]byte, order [
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT rule_id, statement, strength, status, origin, definition, to_json(pros)::VARCHAR, to_json(cons)::VARCHAR, decision, replaced_by_rule_id FROM rules ORDER BY rowid`)
+	rows, err := s.db.QueryContext(ctx, `SELECT r.rule_id, r.statement, r.strength, r.status, r.origin, d.definition, to_json(d.pros)::VARCHAR, to_json(d.cons)::VARCHAR, d.decision, r.replaced_by_rule_id FROM rules r JOIN rule_reasoning d USING (rule_id) ORDER BY r.rowid`)
 	if err != nil {
 		return nil, nil, fmt.Errorf("store: write rules: %w", err)
 	}

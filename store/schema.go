@@ -22,11 +22,13 @@ CREATE TABLE IF NOT EXISTS rules (
   strength VARCHAR NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status VARCHAR NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
   origin VARCHAR NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  replaced_by_rule_id VARCHAR CHECK (replaced_by_rule_id <> ''));
+CREATE TABLE IF NOT EXISTS rule_reasoning (
+  rule_id VARCHAR PRIMARY KEY REFERENCES rules (rule_id),
   definition VARCHAR NOT NULL CHECK (definition <> ''),
   pros VARCHAR[] NOT NULL,
   cons VARCHAR[] NOT NULL,
-  decision VARCHAR CHECK (decision <> ''),
-  replaced_by_rule_id VARCHAR CHECK (replaced_by_rule_id <> ''));
+  decision VARCHAR CHECK (decision <> ''));
 CREATE TABLE IF NOT EXISTS rulebook (
   only_row BOOLEAN PRIMARY KEY DEFAULT true CHECK (only_row),
   rule_file_dimensions VARCHAR[] NOT NULL);

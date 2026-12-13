@@ -78,7 +78,7 @@ func project(ctx context.Context, t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"r1", "r2", "r3"} {
-		mustExec(ctx, t, db, `INSERT INTO rules (rule_id, statement, strength, status, origin, definition, pros, cons) VALUES (?, 's', 'must', 'active', 'authored', 'd', [], [])`, id)
+		mustExec(ctx, t, db, `INSERT INTO rules (rule_id, statement, strength, status, origin) VALUES (?, 's', 'must', 'active', 'authored')`, id)
 	}
 	// r1: a hand-written Go file of a Go program. r2: a command-line program (a package rule).
 	// r3: any Go file, except a generated one by exemption.
@@ -107,7 +107,7 @@ func TestFileRulesHoldFileAndPackageScopesWithTheirLevel(t *testing.T) {
 	ctx := context.Background()
 	s := project(ctx, t)
 	// r6 holds through the any-Go-file scope (s3, per file) and the program scope (s2, per package).
-	mustExec(ctx, t, s.db, `INSERT INTO rules (rule_id, statement, strength, status, origin, definition, pros, cons) VALUES ('r6', 's', 'must', 'active', 'authored', 'd', [], [])`)
+	mustExec(ctx, t, s.db, `INSERT INTO rules (rule_id, statement, strength, status, origin) VALUES ('r6', 's', 'must', 'active', 'authored')`)
 	mustExec(ctx, t, s.db, `INSERT INTO rule_scopes VALUES ('r6', 's3'), ('r6', 's2')`)
 	q := `SELECT path || ' ' || scope_id || ' ' || level FROM file_rules WHERE rule_id = ? ORDER BY path, scope_id`
 	for rule, want := range map[string][]string{
@@ -178,6 +178,8 @@ func TestTheSchemaRefusesWhatTheModelForbids(t *testing.T) {
 		"a scope tag of no tag":          `INSERT INTO scope_tags VALUES ('s1', 'no:tag', false)`,
 		"a scope tag of no scope":        `INSERT INTO scope_tags VALUES ('s99', 'file:go', false)`,
 		"an unmarked scope tag":          `INSERT INTO scope_tags VALUES ('s3', 'kind:cli', NULL)`,
+		"reasoning of no rule":           `INSERT INTO rule_reasoning (rule_id, definition, pros, cons) VALUES ('nope', 'd', [], [])`,
+		"reasoning with no definition":   `INSERT INTO rule_reasoning (rule_id, definition, pros, cons) VALUES ('r1', '', [], [])`,
 		"a rule scope of no rule":        `INSERT INTO rule_scopes VALUES ('nope', 's1')`,
 		"an exemption with no reason":    `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('r1', 's2', '')`,
 		"an exemption of no rule":        `INSERT INTO exemptions (rule_id, scope_id, reason) VALUES ('nope', 's2', 'why')`,

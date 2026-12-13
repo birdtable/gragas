@@ -67,7 +67,7 @@ func TestTheTablesRoundTripToTheSameBytesFilePerTable(t *testing.T) {
 		}
 	})
 	for _, id := range []string{"r1", "r2", "r3"} {
-		mustExec(ctx, t, again.db, `INSERT INTO rules (rule_id, statement, strength, status, origin, definition, pros, cons) VALUES (?, 's', 'must', 'active', 'authored', 'd', [], [])`, id)
+		mustExec(ctx, t, again.db, `INSERT INTO rules (rule_id, statement, strength, status, origin) VALUES (?, 's', 'must', 'active', 'authored')`, id)
 	}
 	if err := again.LoadTables(ctx, first); err != nil {
 		t.Fatal(err)

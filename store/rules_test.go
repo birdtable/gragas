@@ -73,7 +73,7 @@ func state(ctx context.Context, t *testing.T, s *Store) []string {
 	t.Helper()
 	var out []string
 	for _, q := range []string{
-		`SELECT rule_id || '|' || definition || '|' || array_to_string(pros, ',') || '|' || array_to_string(cons, ',') || '|' || coalesce(decision, '-') FROM rules ORDER BY rule_id`,
+		`SELECT rule_id || '|' || definition || '|' || array_to_string(pros, ',') || '|' || array_to_string(cons, ',') || '|' || coalesce(decision, '-') FROM rule_reasoning ORDER BY rule_id`,
 		`SELECT rule_id || '#' || tag_id FROM rule_tags ORDER BY 1`,
 		`SELECT rule_id || '>' || scope_id FROM rule_scopes ORDER BY 1`,
 		`SELECT rule_id || '>' || scope_id || ':' || reason FROM exemptions ORDER BY 1`,
@@ -252,6 +252,7 @@ func TestDeletingAFilesLastRuleLeavesNoFileAndNoRuleComesBack(t *testing.T) {
 	for _, table := range []string{"rule_tags", "rule_scopes", "exemption_sources", "exemptions", "rule_sources"} {
 		mustExec(ctx, t, s.db, `DELETE FROM `+table+` WHERE rule_id = 'go.b.1'`)
 	}
+	mustExec(ctx, t, s.db, `DELETE FROM rule_reasoning WHERE rule_id = 'go.b.1'`)
 	mustExec(ctx, t, s.db, `DELETE FROM rules WHERE rule_id = 'go.b.1'`)
 	if err := s.WriteRules(ctx, rules); err != nil {
 		t.Fatal(err)
