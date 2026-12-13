@@ -29,7 +29,7 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	// is read, nothing is fetched.
 	rs := ask.Releases
 	rs.Fetch = false
-	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash,
+	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
 		field: l.PinPath + ": content_hash"}
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {

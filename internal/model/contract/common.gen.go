@@ -691,6 +691,26 @@ func (v *TextOrEmpty) fromAt(c canon.Value, at string) error {
 	return err
 }
 
+// ContentHashOrEmpty is a release's content hash, its tree fingerprint, whose absence means empty: none is given.
+// Constraints: matches ^(t2:[0-9a-f]{64})?$.
+type ContentHashOrEmpty string
+
+// ToCanon is v as canon's value tree, as encoding/json wrote ContentHashOrEmpty.
+func (v ContentHashOrEmpty) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member ContentHashOrEmpty has no
+// field for, under its exact name, is refused.
+func (v *ContentHashOrEmpty) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *ContentHashOrEmpty) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = ContentHashOrEmpty(x)
+	return err
+}
+
 // DigestOrEmpty is a digest whose absence means empty: no digest.
 // Constraints: matches ^(sha256:[0-9a-f]{64})?$.
 type DigestOrEmpty string

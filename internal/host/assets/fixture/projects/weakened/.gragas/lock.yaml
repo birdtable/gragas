@@ -1,8 +1,7 @@
-format: 1
+format: 2
 release:
   rulebook: fixture-base
   version: 1.2.0
-  format: 3
   contract: "1.0"
 bundle_digest: sha256:5e4915b71698053fae199e180e40f6ba7107af855125064193e0b064c60d79e2
 presets:

@@ -183,7 +183,7 @@ func TestABundleThatChangesAfterItsDigestIsCheckedIsRefused(t *testing.T) {
 		t.Fatalf("the bundle was read %d times, want the check's read and the re-read", tree.reads.Load())
 	}
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused ("+string(release.FileChanged)+")") ||
-		!strings.Contains(got[0].Msg, "changed after the release was held to its digest list") {
+		!strings.Contains(got[0].Msg, "changed after the release was held to its fingerprint") {
 		t.Errorf("findings = %+v, want one: the bundle refused as changed", v.Findings)
 	}
 }

@@ -256,6 +256,16 @@ func (f *fields) version(k string, need bool) string {
 	return s
 }
 
+// commit is the commit's full object name at k, 40 or 64 lowercase hex
+// digits, as git names a commit.
+func (f *fields) commit(k string, need bool) string {
+	s := f.str(k, need)
+	if s != "" && (len(s) != 40 && len(s) != 64 || strings.Trim(s, "0123456789abcdef") != "") {
+		f.fail(f.at(k), "%s %q is not a commit: write its full object name, 40 or 64 lowercase hex digits", k, s)
+	}
+	return s
+}
+
 // count is the whole number at k, 0 or more.
 func (f *fields) count(k string, need bool) int {
 	if f.err != nil || f.missing(k, need) {

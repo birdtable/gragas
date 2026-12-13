@@ -13,24 +13,22 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The two forms of a content hash, by prefix.
-const (
-	// ListHash is an identity entry's form (extends.content_hash,
-	// imports[].content_hash): digest.Prefixed over the digest list's bytes.
-	ListHash = digest.Prefix
-	// TreeHash is a project pin's form: the tree's sum as Remote.Sum gives it.
-	TreeHash = "t2:"
-)
+// TreeHash starts a content hash, a release's fingerprint: the tree's sum as
+// Remote.Sum gives it, t2: and 64 lowercase hex digits. It is the one form
+// there is.
+const TreeHash = "t2:"
 
-// Want is the release to fetch and the hash it must have.
+// Want is the release to fetch and the fingerprint it must have.
 type Want struct {
 	// Source is where the release is fetched from, as identity or the pin
 	// names it. Decides: the repository the tag is read from.
@@ -38,21 +36,49 @@ type Want struct {
 	// Version is the release, major.minor.patch. Decides: the tag is "v"
 	// and the version.
 	Version string
-	// ContentHash is the hash the maintainer gave, "sha256:" or "t2:" and 64
-	// lowercase hex digits. Decides: the release is used only when it has it.
+	// ContentHash is the fingerprint the maintainer gave, "t2:" and 64
+	// lowercase hex digits, or "" when none was given. Decides: the release is
+	// used only when its tree has it. With none, the tag's message must state
+	// the fingerprint, and the tree must have that.
 	ContentHash string
 	// Field is where the hash was read, as a person finds it: the file and
-	// key, such as "rulebook.yaml: extends.content_hash". Display only.
+	// key, such as "--content-hash". Display only.
 	Field string
+	// NeedHash says the caller must give the hash: a parent or an import is
+	// never used on its tag's word alone (S64, S67, S69). Without it, an
+	// empty ContentHash is read from the tag's message.
+	NeedHash bool
+	// Name is the rulebook's name, "" when the caller has none to give. When
+	// given, the tag's message must name it: a tag of another rulebook is
+	// refused.
+	Name string
+	// Commit is the commit the lock holds the tag at, "" when there is no
+	// lock. Decides nothing: a tag that now names another commit is a warning
+	// (Fetched.Moved), since the fingerprint is what holds the release.
+	Commit string
 }
 
-// Fetched is a release that has the hash wanted, every file of its tag
-// listed and every listed file with its digest.
+// Moved is a tag that names another commit than the lock holds it at.
+type Moved struct {
+	// Locked is the commit the lock holds the tag at.
+	Locked string
+	// Now is the commit the tag names now.
+	Now string
+}
+
+// Fetched is a release whose tree has the fingerprint wanted, every file of
+// it listed with its digest.
 type Fetched struct {
 	// Root is the release's folder in the releases cache, opened.
 	Root model.Root
-	// Hash is the content hash it has, the one wanted.
+	// Hash is the fingerprint its tree has, which the tag's message or the
+	// content hash gave.
 	Hash string
+	// Commit is the commit the tag names, which the lock keeps.
+	Commit string
+	// Moved is set when the lock held the tag at another commit. It warns;
+	// it never refuses the release by itself.
+	Moved *Moved
 	// List is its digest list.
 	List List
 	// Fresh is true when the release was fetched now, and false when the
@@ -75,19 +101,21 @@ type Fetched struct {
 // one that fails is removed and fetched again, once. In order, each failure
 // a *Refused naming its cause, a release never used once one is found:
 //
-//   - the hash is empty (HashEmpty) or in no form read (HashForm), before
-//     anything is fetched;
+//   - the hash given is in no form read (HashForm), before anything is
+//     fetched;
 //   - the folder fetched is not below cache (Outside);
-//   - the release has another hash (HashMismatch): for "sha256:" the digest
-//     of its digest list's bytes, for "t2:" Remote.Sum of its tree;
-//   - it holds no digest list (ListMissing), or one that breaks its format
-//     (ListMalformed);
-//   - a file of the tag is no plain file (FileNotPlain) or is not listed
-//     (FileUnlisted), a listed file is not in the tag (FileMissing), or one
-//     has another digest (FileChanged).
+//   - the tree holds a release/ folder (Legacy);
+//   - the tag's message is no release's (TagMessageBad), or the tag is
+//     lightweight and no hash was given (TagNotAnnotated), or the message has
+//     no fingerprint line and no hash was given (HashEmpty);
+//   - the tree's fingerprint, Remote.Sum of it, is not the one the message
+//     states or the hash given (HashMismatch);
+//   - an entry of the tree is no plain file (FileNotPlain).
 //
-// A release written in a format or contract this engine does not read ends
-// *NotReady naming both versions, and so does a run with no git. withdrawn
+// The fingerprint is always computed from the tree fetched. Each file of it
+// is listed by its digest in the answer, computed here, since no list is
+// read from the release. A release written to a contract this engine does not
+// read ends *NotReady naming both versions, and so does a run with no git. withdrawn
 // is the bytes of the rulebook's withdrawn list, read before anything is
 // fetched; nil says no list was fetched, and the answer says so. A refused
 // copy is removed from the cache; a removal that fails is joined to the
@@ -167,14 +195,16 @@ func WantForm(want Want) error {
 	}
 	h := want.ContentHash
 	if h == "" {
-		return refuse(HashEmpty, "%s is empty: the maintainer gives the content hash of release %s of %s (S67 at init, S69 for an import added later), and no release is fetched or used without it", field, want.Version, clip(want.Source))
-	}
-	for _, p := range []string{ListHash, TreeHash} {
-		if rest, ok := strings.CutPrefix(h, p); ok && isHex64(rest) {
-			return nil
+		if want.NeedHash {
+			return refuse(HashEmpty, "%s is empty: the maintainer gives the content hash of release %s of %s (S67 at init, S69 for an import added later), and no release is fetched or used without it", field, want.Version, clip(want.Source))
 		}
+		// the tag's message states it, or the release is refused once fetched
+		return nil
 	}
-	return refuse(HashForm, "%s is %q, which is no content hash: it is %q or %q and 64 lowercase hex digits, as the maintainer gives it (S67, S69)", field, clip(h), ListHash, TreeHash)
+	if rest, ok := strings.CutPrefix(h, TreeHash); ok && isHex64(rest) {
+		return nil
+	}
+	return refuse(HashForm, "%s is %q, which is no content hash: it is the release's fingerprint, %q and 64 lowercase hex digits", field, clip(h), TreeHash)
 }
 
 // unready is a Remote failure: no git is not ready, and anything else is
@@ -192,32 +222,166 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	if err != nil {
 		return Fetched{}, err
 	}
-	data, err := readList(tree, book)
+	if err := noLegacy(tree, book); err != nil {
+		return Fetched{}, err
+	}
+	info, err := remote.TagInfo(ctx, want.Source, "v"+want.Version)
+	if err != nil {
+		return Fetched{}, unready(err, want)
+	}
+	stated, err := statedBy(info, want)
 	if err != nil {
 		return Fetched{}, err
 	}
-	var got string
-	if strings.HasPrefix(want.ContentHash, TreeHash) {
-		if got, err = remote.Sum(ctx, root); err != nil {
-			return Fetched{}, unready(err, want)
+	got, err := remote.Sum(ctx, root)
+	if err != nil {
+		return Fetched{}, unready(err, want)
+	}
+	for _, expected := range []struct{ by, hash string }{{"the tag's message", stated}, {fieldOf(want), want.ContentHash}} {
+		if expected.hash != "" && got != expected.hash {
+			return Fetched{}, refuse(HashMismatch, "%s gives %s, and release %s of %s has %s: it is not the release that was meant, and it is not used", expected.by, expected.hash, want.Version, clip(want.Source), got)
 		}
-	} else {
-		got = digest.Prefixed(data)
 	}
-	if got != want.ContentHash {
-		return Fetched{}, refuse(HashMismatch, "%s is %s, and release %s of %s has %s: it is not the release the maintainer gave the hash of (S67, S69), and it is not used", fieldOf(want), want.ContentHash, want.Version, clip(want.Source), got)
-	}
-	list, err := ParseList(data)
+	list, err := listTree(tree, book)
 	if err != nil {
 		return Fetched{}, err
 	}
-	if err := versions(list); err != nil {
-		return Fetched{}, err
+	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit}
+	if want.Commit != "" && want.Commit != info.Commit {
+		out.Moved = &Moved{Locked: want.Commit, Now: info.Commit}
 	}
-	if err := holds(tree, book, list); err != nil {
-		return Fetched{}, err
+	return out, nil
+}
+
+// statedBy is the fingerprint the tag's message states, "" when none is
+// needed because the maintainer's hash holds the release instead. A tag that
+// states none, lightweight or with no fingerprint line, is refused unless
+// want gives a content hash.
+func statedBy(info model.TagInfo, want Want) (string, error) {
+	field := fieldOf(want)
+	if !info.Annotated {
+		if want.ContentHash != "" {
+			return "", nil
+		}
+		return "", refuse(TagNotAnnotated, "release %s of %s is a lightweight tag, which states no fingerprint, and %s is empty: give the fingerprint of the tree with --content-hash, or tag the release with its message", want.Version, clip(want.Source), field)
 	}
-	return Fetched{Root: book, Hash: got, List: list}, nil
+	msg, err := ParseTagMessage(info.Message)
+	if err != nil {
+		if want.ContentHash != "" {
+			return "", nil
+		}
+		return "", err
+	}
+	if want.Name != "" && msg.Rulebook != want.Name {
+		return "", refuse(TagMessageBad, "the tag v%s of %s says it is a release of %s, and the release wanted is of %s", want.Version, clip(want.Source), clip(msg.Rulebook), clip(want.Name))
+	}
+	if msg.Version != want.Version {
+		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, clip(want.Source), msg.Version)
+	}
+	if msg.Fingerprint == "" && want.ContentHash == "" {
+		return "", refuse(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty: give the fingerprint of the tree with --content-hash", want.Version, clip(want.Source), field)
+	}
+	return msg.Fingerprint, nil
+}
+
+// noLegacy refuses a tree that holds a release entry, a file or folder named release, the layout of the
+// releases before this one: nothing reads it, and no fallback does.
+func noLegacy(tree port.Tree, book model.Root) error {
+	switch _, err := tree.Stat(book, "release"); {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("stat release/ of the release: %w", err)
+	}
+	return refuse(Legacy, "the release holds a release entry (a file or folder named release), the layout of releases before this one, which this engine does not read: it is not used")
+}
+
+// listTree lists every file of the tree at book with its digest, in byte
+// order of path, as the release holds them: each must be a plain file within
+// the bound a release file is read to, and the tree no more than MaxEntries
+// of them. The contract is the bundle's own; a major newer than this
+// engine's ends not ready.
+func listTree(tree port.Tree, book model.Root) (List, error) {
+	entries, err := tree.List(book, "", model.Every)
+	if err != nil {
+		return List{}, fmt.Errorf("list the release's files: %w", err)
+	}
+	out := List{}
+	for _, e := range entries {
+		switch {
+		case e.Special || e.Link:
+			return List{}, refuse(FileNotPlain, "the release's %s is no plain file or folder (a link, a pipe or a device), and is not read", clip(e.Path))
+		case e.Dir:
+			continue
+		case e.Size > MaxFile:
+			return List{}, refuse(FileNotPlain, "the release's %s holds %d bytes, over the %d a release file may, and is not read", clip(e.Path), e.Size, MaxFile)
+		case len(out.Files) >= MaxEntries:
+			return List{}, refuse(FileNotPlain, "the release holds more than the %d files a release may", MaxEntries)
+		}
+		data, err := tree.ReadSoleWithin(book, e.Path, MaxFile)
+		if err != nil {
+			return List{}, readFault(e.Path, err, FileNotPlain)
+		}
+		out.Files = append(out.Files, Entry{Path: e.Path, Digest: digest.Hex(data)})
+		if e.Path == BundlePath {
+			if out.Contract, out.Format, err = contractOf(data); err != nil {
+				return List{}, err
+			}
+		}
+	}
+	slices.SortFunc(out.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
+	if out.Contract == "" {
+		return List{}, refuse(FileNotPlain, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", BundlePath)
+	}
+	return out, contractReads(out.Contract)
+}
+
+// BundlePath is the release's bundle, relative to its root: the file whose
+// contract field names the contract the release is written to.
+const BundlePath = "bundle.json"
+
+// contractOf is the contract version of the bundle's bytes, its own
+// top-level "contract" member, and the rulebook format, its top-level
+// "format" member: 0 when the bundle states none yet.
+func contractOf(bundle []byte) (string, int, error) {
+	doc, err := ordered.ParseStrict(bundle)
+	head, ok := doc.(*ordered.Map)
+	if err != nil || !ok {
+		return "", 0, refuse(FileNotPlain, "%s is not a JSON document with a \"contract\" member", BundlePath)
+	}
+	contract, isText := head.Val("contract").(string)
+	if _, cerr := contractLine("contract " + contract); !isText || cerr != nil {
+		return "", 0, refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
+	}
+	format := 0
+	if v, has := head.Get("format"); has {
+		n, ok := v.(int64)
+		if !ok || n < 0 || n >= 1<<31 {
+			return "", 0, refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, clip(ordered.Repr(v)))
+		}
+		format = int(n)
+	}
+	return contract, format, nil
+}
+
+// contractReads ends not ready on a contract of any other major than this
+// engine's: it reads its own alone.
+func contractReads(contract string) error {
+	theirs, _, _ := strings.Cut(contract, ".")
+	mine, _, _ := strings.Cut(model.ContractVersion, ".")
+	t, err := strconv.Atoi(theirs)
+	if err != nil {
+		return refuse(FileNotPlain, "contract %q has no whole major", clip(contract))
+	}
+	m, err := strconv.Atoi(mine)
+	if err != nil {
+		return fmt.Errorf("this engine's contract %q has no whole major: %w", model.ContractVersion, err)
+	}
+	if t != m {
+		return &NotReady{What: "contract", Theirs: contract, Ours: model.ContractVersion,
+			Msg: "the release is written to contract " + contract + ", another major than this engine reads (contract " + model.ContractVersion + "): not ready"}
+	}
+	return nil
 }
 
 func fieldOf(want Want) string {
@@ -307,9 +471,9 @@ func versions(l List) error {
 	if err != nil {
 		return fmt.Errorf("this engine's contract %q has no whole major: %w", model.ContractVersion, err)
 	}
-	if t > m {
+	if t != m {
 		return &NotReady{What: "contract", Theirs: l.Contract, Ours: model.ContractVersion,
-			Msg: "the release is written to contract " + l.Contract + ", a newer major than this engine reads (contract " + model.ContractVersion + "): not ready"}
+			Msg: "the release is written to contract " + l.Contract + ", another major than this engine reads (contract " + model.ContractVersion + "): not ready"}
 	}
 	return nil
 }
