@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v1/entity-rulebook.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-rulebook.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { DigestOrEmpty, Language, Semver, Slug, Text, TextOrEmpty, Url } from "./common.gen.js";

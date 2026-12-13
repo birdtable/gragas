@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "1.5",
+  "contract": "2.0",
   "command": "explain",
   "word": "done",
   "asked": "golangci-lint linters.errorlint",

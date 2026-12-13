@@ -1,5 +1,6 @@
 {
-  "contract": "1.5",
+  "contract": "2.0",
+  "format": 1,
   "lock_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "pin": {
     "rulebook": "example",
@@ -7,7 +8,7 @@
   },
   "release": {
     "bump": "patch",
-    "contract": "1.5",
+    "contract": "2.0",
     "date": "2000-01-01",
     "format": 1,
     "version": "0.0.0"
@@ -20,8 +21,7 @@
     "signature": "verified"
   },
   "versions": {
-    "contract": "1.5",
-    "engine": "0.0.0",
-    "format": 1
+    "contract": "2.0",
+    "engine": "0.0.0"
   }
 }

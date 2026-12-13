@@ -473,5 +473,7 @@ changes:
     reason: "the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental"
   - step: "ec12b63090991d30e1aa737fa31396fc273284d0a0c5f3de342799284a36ed1c"
     reason: "the release folder: release plans read the previous release from its folder and state the folder's fingerprint, the release command writes it, and the digest list writer goes; coreapi gains OwnerInputs, OwnerFile, OwnerFolder, ReleaseInput, WriteRelease and the folder's file names, ReleaseAsk gains Previous and Inputs and loses Named, ReleasePlan gains Inputs, Files and Fingerprint and loses Tag and Digest, BundleAsk gains Shipped, release.Derived gains Maps, contract gains ReadChangelog and EncodeHealth, model gains ReleaseRequest, and kit.Session gains Release; experimental"
+  - step: "ca1d95daca37f2bdb29f255c2fbc220271ad5cf743f43781ce455dddf7808af0"
+    reason: "model.ContractVersion is 2.0: the bundle and the report carry format at the top level, versions loses format, and the engine reads its own major only; experimental"
   - step: "895005e850413d99c262de80cce0be0c4c6a89d66dfc1b63f23173e79d3c9c6b"
     reason: "release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental."
