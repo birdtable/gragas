@@ -4,6 +4,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/host/jsonschema"
@@ -81,6 +82,43 @@ func TestThePluginContract3SchemasUseOnlyShapesWITCanSay(t *testing.T) {
 	for _, n := range pluginFilesV3() {
 		if got := witProblems(readJSON(t, path.Join(pluginDirV3, n)), n); len(got) > 0 {
 			t.Errorf("%s: %q", n, got)
+		}
+	}
+}
+
+// uncappedV3 is the strings and lists the contract 3 schemas leave without a
+// cap, each with the reason it is open, as uncapped is for contract 2.
+func uncappedV3() map[string]string {
+	return map[string]string{
+		"wire.schema.json/$defs/bytes/properties/text":                                  "the codec's cap in bytes",
+		"wire.schema.json/$defs/bytes/properties/base64":                                "the codec's cap in bytes",
+		"wire.schema.json/$defs/merge.response/properties/files/items/properties/text":  "the codec's cap in bytes",
+		"wire.schema.json/$defs/preset.response/properties/files/items/properties/text": "the codec's cap in bytes",
+		"wire.schema.json/$defs/request/properties/features/items":                      "a feature name the engine writes; the list is capped",
+		"manifest.schema.json/$defs/ascii":                                              "a fragment; each field that refers to it has its own maxLength",
+		"manifest.schema.json/$defs/shown":                                              "a fragment; each field that refers to it has its own maxLength",
+		"lock.schema.json/$defs/shown":                                                  "a fragment; each field that refers to it has its own maxLength",
+	}
+}
+
+// TestEveryPluginContract3StringAndListHasItsCap: every string a contract 3
+// schema names has a maxLength, an enum or a const, and every list a maxItems
+// or uniqueItems over an enum, but the few named open with their reason; so a
+// cap taken out is red here, and a name left open that is capped since is red.
+func TestEveryPluginContract3StringAndListHasItsCap(t *testing.T) {
+	t.Parallel()
+	open := uncappedV3()
+	var all []string
+	for _, n := range pluginFilesV3() {
+		doc := readJSON(t, path.Join(pluginDirV3, n))
+		if got := capProblems(doc, n, open); len(got) > 0 {
+			t.Errorf("%q", got)
+		}
+		all = append(all, capProblems(doc, n, nil)...)
+	}
+	for at, why := range open {
+		if !slices.ContainsFunc(all, func(p string) bool { return strings.HasPrefix(p, at+": ") }) {
+			t.Errorf("%s is named open (%s), and the schema caps it: take its line out of uncappedV3()", at, why)
 		}
 	}
 }

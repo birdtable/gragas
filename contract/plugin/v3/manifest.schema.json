@@ -768,13 +768,14 @@
             "folder": {
               "type": "string",
               "maxLength": 4096,
-              "pattern": "^([A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.([A-FH-Za-fh-z0-9_-][A-Za-z0-9._-]*|[gG]|[gG][A-HJ-Za-hj-z0-9._-][A-Za-z0-9._-]*|[gG][iI]|[gG][iI][A-SU-Za-su-z0-9._-][A-Za-z0-9._-]*|[gG][iI][tT][A-Za-z0-9._-]+))(/([A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.([A-FH-Za-fh-z0-9_-][A-Za-z0-9._-]*|[gG]|[gG][A-HJ-Za-hj-z0-9._-][A-Za-z0-9._-]*|[gG][iI]|[gG][iI][A-SU-Za-su-z0-9._-][A-Za-z0-9._-]*|[gG][iI][tT][A-Za-z0-9._-]+)))*$",
+              "pattern": "^([A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.([0-9A-FH-Z_a-fh-z-][A-Za-z0-9._-]*|[Gg](|[.0-9A-HJ-Z_a-hj-z-][A-Za-z0-9._-]*|[Ii](|[.0-9A-SU-Z_a-su-z-][A-Za-z0-9._-]*|[Tt]([.0-9A-GI-Z_a-gi-z-][A-Za-z0-9._-]*|[Hh](|[.0-9A-TV-Z_a-tv-z-][A-Za-z0-9._-]*|[Uu](|[.0-9AC-Z_ac-z-][A-Za-z0-9._-]*|[Bb]([.0-9A-Z_a-z-][A-Za-z0-9._-]*))))))))(/([A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.([0-9A-FH-Z_a-fh-z-][A-Za-z0-9._-]*|[Gg](|[.0-9A-HJ-Z_a-hj-z-][A-Za-z0-9._-]*|[Ii](|[.0-9A-SU-Z_a-su-z-][A-Za-z0-9._-]*|[Tt]([.0-9A-GI-Z_a-gi-z-][A-Za-z0-9._-]*|[Hh](|[.0-9A-TV-Z_a-tv-z-][A-Za-z0-9._-]*|[Uu](|[.0-9AC-Z_ac-z-][A-Za-z0-9._-]*|[Bb]([.0-9A-Z_a-z-][A-Za-z0-9._-]*)))))))))*$",
               "$ref": "#/$defs/shown",
               "description": "the folder below the project where the index and the rule files go: relative, no segment that is .. and no segment that is .git in any case (.git, .GIT); the segment .harness and the segment ..x are names"
             },
             "index": {
               "$ref": "#/$defs/placeName",
-              "description": "the index's file name in folder"
+              "pattern": "^([0-9ABD-Z_abd-z][A-Za-z0-9._-]*|[Cc](|[.0-9A-NP-Z_a-np-z-][A-Za-z0-9._-]*|[Oo](|[.0-9A-MO-Z_a-mo-z-][A-Za-z0-9._-]*|[Nn](|[.0-9A-EG-Z_a-eg-z-][A-Za-z0-9._-]*|[Ff](|[.0-9A-HJ-Z_a-hj-z-][A-Za-z0-9._-]*|[Ii](|[.0-9A-FH-Z_a-fh-z-][A-Za-z0-9._-]*|[Gg]([.0-9A-Z_a-z-][A-Za-z0-9._-]*)))))))$",
+              "description": "the index's file name in folder, which is never config in any case: the tool's own file of that name is not the index"
             },
             "file_pattern": {
               "type": "object",
