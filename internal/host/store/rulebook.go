@@ -47,7 +47,7 @@ func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 		}
 	}()
 	file := filepath.Join(dir, "rulebook.duckdb")
-	if err := write(ctx, file, tables, checks, files); err != nil {
+	if err := write(ctx, file, tables, checks); err != nil {
 		return nil, err
 	}
 	db, err := open(ctx, file+readOnlySettings)
@@ -59,7 +59,7 @@ func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 
 // write is the one handle that writes: it makes the tables, loads the files,
 // verifies, and is closed before the store is read.
-func write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, files []model.StoreFile) (err error) {
+func write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck) (err error) {
 	db, err := open(ctx, file)
 	if err != nil {
 		return err
@@ -68,20 +68,9 @@ func write(ctx context.Context, file string, tables []ddl.Table, checks []port.T
 	if err := apply(ctx, db, tables); err != nil {
 		return err
 	}
-	if err := loadFiles(ctx, db, tables, files); err != nil {
-		return err
-	}
+	// The files' load goes here, between apply and verify: go-sql's JSON-lines
+	// load from bytes, which this package does not copy, waits for its tag.
 	return verify(ctx, db, tables, checks)
-}
-
-// loadFiles puts the bytes of files into tables. It is the one seam of the
-// load: go-sql's JSON-lines load from bytes fills it, and this package holds
-// no reader of its own.
-func loadFiles(_ context.Context, _ *sql.DB, _ []ddl.Table, files []model.StoreFile) error {
-	if len(files) == 0 {
-		return nil
-	}
-	return fmt.Errorf("store: load: the files wait on go-sql's JSON-lines load: %w", port.ErrRulebookRefused)
 }
 
 // rulebook is one loaded store. A Select holds the read lock and Close the

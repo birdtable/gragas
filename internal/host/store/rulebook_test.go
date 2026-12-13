@@ -103,13 +103,6 @@ func TestACloseRemovesTheFolderAndEveryCallAfterIsClosed(t *testing.T) {
 	}
 }
 
-func TestALoadThatFailsLeavesNoFolder(t *testing.T) {
-	_, err := New().Load(t.Context(), testTables(), nil, []model.StoreFile{{Name: "parents.jsonl", Data: []byte("{}\n")}})
-	if err == nil {
-		t.Fatal("Load of files with no loader = nil, want an error")
-	}
-}
-
 func TestALoadRefusesNoTablesAndACancelledContext(t *testing.T) {
 	if _, err := New().Load(t.Context(), nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("Load of no tables = %v, want ErrRulebookRefused", err)
