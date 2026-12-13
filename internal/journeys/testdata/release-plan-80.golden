@@ -69,6 +69,11 @@ folder
   <repo>/out/1.2.0,
   17 files
 
+records
+  rulebook.yaml: version 1.2.0 and the tested set
+  history.jsonl: appends one entry (release)
+  written as files: gragas makes no commit
+
 fingerprint
   t2:<sum>
 This was a dry run and nothing was changed. Add --apply to make these changes.
