@@ -124,6 +124,44 @@ func crossList(t *testing.T) []string {
 	return out
 }
 
+// releaseTargets are the four systems the release builds, and no other: macOS
+// on arm64 alone, Linux on both architectures, Windows on amd64. A system that
+// is not one of them (freebsd, darwin/amd64) is no target of the release.
+var releaseTargets = []string{"darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64"}
+
+// releaseMatrixProblem says what is wrong with a CROSS that is not the four
+// targets of the release.
+func releaseMatrixProblem(cross []string) string {
+	got := slices.Sorted(slices.Values(cross))
+	if slices.Equal(got, releaseTargets) {
+		return ""
+	}
+	return "the release matrix is " + strings.Join(got, ",") + "; the release builds " + strings.Join(releaseTargets, ",")
+}
+
+// TestTheReleaseMatrixIsTheFourTargetsAndNoOther holds the Taskfile's CROSS,
+// which the release config, the release build script and the vet halves are
+// each held to, to the four targets of the release. Planted failure: a fifth
+// system in CROSS, or one of the four missing from it, is red here.
+func TestTheReleaseMatrixIsTheFourTargetsAndNoOther(t *testing.T) {
+	t.Parallel()
+	if why := releaseMatrixProblem(crossList(t)); why != "" {
+		t.Error(why)
+	}
+	for _, c := range []struct {
+		name  string
+		cross []string
+	}{
+		{"a fifth system", append(slices.Clone(releaseTargets), "freebsd/amd64")},
+		{"an old system in place of one", []string{"darwin/amd64", "linux/amd64", "linux/arm64", "windows/amd64"}},
+		{"one left out", releaseTargets[:3]},
+	} {
+		if releaseMatrixProblem(c.cross) == "" {
+			t.Errorf("%s: the matrix %q is not refused", c.name, c.cross)
+		}
+	}
+}
+
 // releaseSystems says what is wrong with the systems a goreleaser config
 // builds, held to cross: a config with no build, a build that names no system
 // (goreleaser's defaults are not the list), a config that builds no windows
@@ -188,7 +226,7 @@ func TestTheReleaseConfigBuildsEverySystemWindowsAmongThem(t *testing.T) {
 	if f := releaseSystems(read(t, ".goreleaser.yaml"), cross); len(f) != 0 {
 		t.Errorf(".goreleaser.yaml: %q", f)
 	}
-	noWindows := "builds:\n  - id: g\n    targets: [linux_amd64_v1, linux_arm64, darwin_arm64, freebsd_amd64_v1]\n"
+	noWindows := "builds:\n  - id: g\n    targets: [linux_amd64_v1, linux_arm64, darwin_arm64]\n"
 	byGoos := "builds:\n  - id: g\n    goos: [linux, darwin]\n    goarch: [amd64, arm64]\n"
 	for _, c := range []struct{ name, text, want string }{
 		{"no windows", noWindows, "builds no windows"},
