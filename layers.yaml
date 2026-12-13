@@ -648,7 +648,7 @@ layers:
     kind: host
     packages:
       - internal/host/store
-    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo, the adapter of the Store port: it makes the tables it is handed in a database file in a private folder, loads the bytes it is handed, refuses a load whose rows break a key or a check, and answers one SELECT; it holds no table, view or rule of the product"
+    holds: "the store: the one package that touches data and speaks SQL, over DuckDB linked through cgo, the adapter of the Store port: it makes the tables it is handed in a database file in a private folder, loads the bytes it is handed, refuses a load whose rows break a key or a check, and answers one SELECT; it holds no table, view or rule of the product"
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
@@ -1082,7 +1082,7 @@ external:
   # root does.
   - path: github.com/duckdb
     owner: internal/host/store
-    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
+    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The store adapter renders them and runs the
