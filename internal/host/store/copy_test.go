@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -250,6 +251,23 @@ func TestAVersionThatIsNotAFolderNameIsRefused(t *testing.T) {
 		if _, _, err := c.Path(t.Context(), dir); err == nil || builds.Load() != 0 {
 			t.Errorf("version %q: %v after %d builds; want a refusal and no build", v, err, builds.Load())
 		}
+	}
+}
+
+// TestAPartFolderThatLinksOutOfTheRulesFolderIsRefused: Copy's glob follows
+// a part folder that is a link, so the key and the count must read it too or
+// refuse it; a link out of the rules folder is refused, and nothing is built.
+// Risk: rule files from outside the folder in a copy whose key and count leave
+// them out, served stale when they change.
+func TestAPartFolderThatLinksOutOfTheRulesFolderIsRefused(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	dir, outside := twoRules(t, `{"id":"b"}`), twoRules(t, `{"id":"c"}`)
+	testenv.Link(t, filepath.Join(outside, "go"), filepath.Join(dir, "linked"))
+	path, ok, err := c.Path(t.Context(), dir)
+	if err == nil || ok || builds.Load() != 0 {
+		t.Fatalf("a part folder linked out of the rules folder: Path = %q, %v, %v after %d builds; want a refusal and no build", path, ok, err, builds.Load())
 	}
 }
 

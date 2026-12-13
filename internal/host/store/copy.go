@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -146,25 +147,60 @@ type ruleFile struct {
 	data []byte
 }
 
-// ruleFiles reads the rule files under dir, <part>/<concern>.jsonl, as Copy
-// and ExplainFiles read them. dir is opened as a root, so a rule file that is
-// a link out of it is refused and not read (G304).
+// ruleFiles reads the rule files under dir, <part>/<concern>.jsonl, every
+// one that Copy's glob reads. dir is opened as a root, and a part folder or a
+// rule file that cannot be read inside it, a link out of dir among them, fails
+// the walk: Copy's glob follows such a link, so a file skipped here would be
+// in the copy but in neither its key nor the count (G304). Each folder is
+// walked with its error kept; fs.Glob drops them.
 func ruleFiles(dir string) (files []ruleFile, err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("the speed copy: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	names, err := fs.Glob(root.FS(), "*/*.jsonl")
+	parts, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return nil, fmt.Errorf("the speed copy: %w", err)
 	}
-	for _, n := range names {
-		data, err := root.ReadFile(n)
+	for _, p := range parts {
+		part, err := partFiles(root, p)
 		if err != nil {
-			return nil, fmt.Errorf("the speed copy: %w", err)
+			return nil, fmt.Errorf("the speed copy: part %s: %w", p.Name(), err)
 		}
-		files = append(files, ruleFile{path: n, data: data})
+		files = append(files, part...)
+	}
+	return files, nil
+}
+
+// partFiles reads the rule files of the part folder p in root: none when p
+// is no folder. A link is followed inside root alone; one out of it fails.
+func partFiles(root *os.Root, p fs.DirEntry) ([]ruleFile, error) {
+	fsys := root.FS()
+	if !p.IsDir() {
+		info, err := fs.Stat(fsys, p.Name())
+		if err != nil {
+			return nil, fmt.Errorf("stat: %w", err)
+		}
+		if !info.IsDir() {
+			return nil, nil
+		}
+	}
+	concerns, err := fs.ReadDir(fsys, p.Name())
+	if err != nil {
+		return nil, fmt.Errorf("read dir: %w", err)
+	}
+	var files []ruleFile
+	for _, c := range concerns {
+		if !strings.HasSuffix(c.Name(), ".jsonl") {
+			continue
+		}
+		name := path.Join(p.Name(), c.Name())
+		data, err := root.ReadFile(name)
+		if err != nil {
+			return nil, fmt.Errorf("root read: %w", err)
+		}
+		files = append(files, ruleFile{path: name, data: data})
 	}
 	return files, nil
 }

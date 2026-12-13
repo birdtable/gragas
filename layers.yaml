@@ -1131,6 +1131,7 @@ external:
       - {owner: internal/host/fs, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/git, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/sandbox, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/store, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/tool, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/treepin, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
