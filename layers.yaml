@@ -1077,6 +1077,12 @@ external:
     modules:
       - store
     why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+  # The published tables are go-sql ddl.Table values: the contract context
+  # declares them and holds their goldens, and ddl imports the standard library
+  # alone, so the package stays pure.
+  - path: github.com/birdtable/go-sql/ddl
+    owner: internal/core/contract
+    pure: true
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
