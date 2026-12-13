@@ -132,6 +132,7 @@ func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 // a path outside the project.
 func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool, err error) {
 	rel := path.Join(r.here, asked)
+	isDir := strings.HasSuffix(asked, "/")
 	if rel == ".." || strings.HasPrefix(rel, "../") || path.IsAbs(asked) {
 		return nil, false, nil
 	}
@@ -145,7 +146,7 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	case err != nil:
 		return nil, false, fmt.Errorf("read what applies to %s: %w", rel, err)
 	}
-	dirs, err := r.dirsOf(rel)
+	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
 		return nil, false, err
 	}
@@ -153,21 +154,34 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 		if row.Standing == string(model.Retired) {
 			continue
 		}
-		rule := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds}}
-		for _, e := range row.Exemptions {
-			rule.Exemptions = append(rule.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds})
-		}
-		if slices.ContainsFunc(dirs, func(dir string) bool { return sc.Applies(rule, dir, folderGlob).Verdict == project.InScope }) {
+		if appliesTo(sc, row, dirs) {
 			rows = append(rows, row)
 		}
 	}
 	return rows, true, nil
 }
 
-// dirsOf are the folders a rule's globs are matched against for rel: the
-// folder itself, or the folder a file is in. A path that is not there yet may
-// be either, so both are tried.
-func (r *projectRead) dirsOf(rel string) ([]string, error) {
+// appliesTo is whether the rule of row applies to a path, whose candidates are
+// the path itself and its folder: in scope when the scope matches one of them,
+// and not exempt when no exemption matches one of them. The two are judged
+// apart, so an exemption of the folder lifts a rule whose scope matched the file.
+func appliesTo(sc project.Scope, row project.IndexRow, cands []string) bool {
+	scoped := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds}}
+	exempted := model.Rule{ID: model.RuleID(row.ID)}
+	for _, e := range row.Exemptions {
+		exempted.Exemptions = append(exempted.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds})
+	}
+	judged := func(r model.Rule, v project.Verdict) bool {
+		return slices.ContainsFunc(cands, func(c string) bool { return sc.Applies(r, c, folderGlob).Verdict == v })
+	}
+	return judged(scoped, project.InScope) && !judged(exempted, project.Exempt)
+}
+
+// dirsOf are what a rule's globs are matched against for rel: a folder is
+// itself; a file, written or not, is itself and the folder it is in, so a file
+// glob and a folder glob both reach it. A path typed with a trailing slash
+// (isDir) names a folder.
+func (r *projectRead) dirsOf(rel string, isDir bool) ([]string, error) {
 	if rel == "" {
 		return []string{""}, nil
 	}
@@ -178,13 +192,16 @@ func (r *projectRead) dirsOf(rel string) ([]string, error) {
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
+		if isDir {
+			return []string{rel}, nil
+		}
 		return []string{rel, up}, nil
 	case err != nil:
 		return nil, fmt.Errorf("look for %s: %w", rel, err)
 	case entry.Dir:
 		return []string{rel}, nil
 	}
-	return []string{up}, nil
+	return []string{rel, up}, nil
 }
 
 // pathRules are the rows as the rules a path answers with, each with the

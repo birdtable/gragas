@@ -99,3 +99,68 @@ func TestAPathAnswerSaysHowEachRuleIsHeld(t *testing.T) {
 		t.Errorf("unheld rule = %+v, want an empty non-nil held_by", got[1])
 	}
 }
+
+// TestAFileAnswersTheSameBeforeAndAfterItIsWritten: x.go under a, scoped by a
+// file glob or exempted by the folder's own glob, answers the same unwritten
+// and written; a name typed with a trailing slash is a folder of that name.
+// Risk: an unwritten path tried as a folder too, so the answer flips on write.
+func TestAFileAnswersTheSameBeforeAndAfterItIsWritten(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/repo", map[string]string{"gen/old.go": "package gen\n", "gen/sub/old.go": "package sub\n"})
+	rows := []project.IndexRow{
+		{ID: "gen.go.1", Scope: []string{"**/*.go"}},
+		{ID: "gen.1", Scope: []string{"gen"}},
+		{ID: "gen.sub.1", Scope: []string{"gen/sub"}},
+		{ID: "gen.free.1", Scope: []string{"**/*.go"}, Exemptions: []project.IndexExemption{{Paths: []string{"gen/sub"}}}},
+	}
+	ids := func(asked string) string {
+		got, found, err := coreapi.RowsAt(w.Ports(), root, "", []string{"gen"}, rows, asked)
+		if err != nil || !found {
+			t.Fatalf("%s: found %v, err %v", asked, found, err)
+		}
+		var s string
+		for _, r := range got {
+			s += r.ID + " "
+		}
+		return s
+	}
+	if before, after := ids("gen/sub/new.go"), ids("gen/sub/old.go"); before != after {
+		t.Errorf("unwritten answers %q, written %q", before, after)
+	}
+	if got := ids("gen/new.go"); got != "gen.go.1 gen.1 gen.free.1 " {
+		t.Errorf("gen/new.go answers %q: a file glob and a folder glob both reach it", got)
+	}
+	if got := ids("gen/sub/new.go"); got != "gen.go.1 gen.sub.1 " {
+		t.Errorf("gen/sub/new.go answers %q: gen.free.1 is exempt there by its folder", got)
+	}
+	if file, dir := ids("gen/sub"), ids("gen/sub/"); file != dir {
+		t.Errorf("a folder without the slash answers %q, with it %q", file, dir)
+	}
+}
+
+// TestAPathUnderAPartReturnsARuleAToolHoldsAndOneNoToolHolds: a path read
+// through the pin's part and the rules' scopes answers both rules, the held
+// one with its tool and keys, the other with none.
+// Risk: the path read and the holders checked apart, each right alone.
+func TestAPathUnderAPartReturnsARuleAToolHoldsAndOneNoToolHolds(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/repo", map[string]string{"a/x.go": "package a\n"})
+	rows := []project.IndexRow{
+		{ID: "a.held.1", Standing: "active", Scope: []string{"a"}, Entries: []string{"eslint:no-var"}},
+		{ID: "a.free.1", Standing: "proposed", Scope: []string{"a"}},
+		{ID: "a.other.1", Standing: "active", Scope: []string{"b"}, Entries: []string{"eslint:x"}},
+	}
+	got, found, err := coreapi.RowsAt(w.Ports(), root, "", []string{"a"}, rows, "a/x.go")
+	if err != nil || !found {
+		t.Fatalf("found %v, err %v", found, err)
+	}
+	rules := coreapi.PathRules(got)
+	if len(rules) != 2 || rules[0].Rule != "a.held.1" || len(rules[0].HeldBy) != 1 || rules[0].HeldBy[0].Tool != "eslint" || rules[0].HeldBy[0].Keys[0] != "no-var" {
+		t.Fatalf("rules = %+v, want a.held.1 held by eslint no-var first", rules)
+	}
+	if rules[1].Rule != "a.free.1" || len(rules[1].HeldBy) != 0 {
+		t.Errorf("second = %+v, want a.free.1 held by no tool", rules[1])
+	}
+}
