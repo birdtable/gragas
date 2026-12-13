@@ -27,6 +27,9 @@ $ gragas journal recover --help
 
     --accessible  Plain questions
                   (ACCESSIBLE)
+    --all         Help lists every
+                  command, not only
+                  those that run here
     --apply       Write the files
     --config      The settings file
                   (GRAGAS_CONFIG)

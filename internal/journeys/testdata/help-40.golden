@@ -110,22 +110,10 @@ $ gragas --help
   show the plan for a rulebook
     gragas init --kind rulebook --apply
   write it
-    gragas status
-  say it
-    gragas status --json
-  as one JSON document
     gragas check
   list the findings
     gragas check --json
   as one JSON document
-    gragas waive <id> --path <p> ...
-  show the plan
-    gragas waive <id> ... --apply
-  record the waiver
-    gragas baseline <id> --count <n>
-  show the plan
-    gragas baseline <id> --count <n>
-  --apply   lower the count
     gragas upgrade
   show the plan
     gragas upgrade --json
@@ -184,11 +172,6 @@ $ gragas --help
     attention            List what needs
                          the owner's
                          attention first
-    baseline <id> [--flags]
-                         Record today's
-                         findings so
-                         only new ones
-                         fail
     bind <id> [--flags]  Bind a rule to
                          the tool
                          setting that
@@ -222,7 +205,7 @@ $ gragas --help
                          with a history
                          entry for each
                          change
-    explain <id> | <tool> <key>
+    explain <id> | <tool> <key> | <path>
                          Explain a rule
                          or a tool entry
                          by what holds
@@ -297,11 +280,6 @@ $ gragas --help
                          or remove a
                          source, with
                          its history
-    status               Say what
-                         applies to this
-                         project and
-                         which versions
-                         are in play
     term [command]       Add, change or
                          retire a term,
                          with its
@@ -328,11 +306,6 @@ $ gragas --help
                          wrong in it
     version              Print this
                          build
-    waive <rule> [--flags]
-                         Waive a rule
-                         for a path,
-                         with a reason
-                         and an end date
     withdraw <release> [--flags]
                          Withdraw a
                          release, with
@@ -343,6 +316,10 @@ $ gragas --help
 
     --accessible         Plain questions
                          (ACCESSIBLE)
+    --all                Help lists
+                         every command,
+                         not only those
+                         that run here
     --config             The settings
                          file
                          (GRAGAS_CONFIG)
