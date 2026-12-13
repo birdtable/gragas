@@ -610,7 +610,6 @@ layers:
       - internal/host/clock
       - internal/host/plugin
       - internal/host/store
-      - internal/host/store/cmd/measure
       - internal/host/trust
     may:
       - internal/canon
@@ -649,13 +648,12 @@ layers:
     kind: host
     packages:
       - internal/host/store
-      - internal/host/store/cmd/measure
-    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo; it reads and writes the rule files, which are JSON lines, under <part>/<concern>.jsonl, and holds the tables' schema as SQL constraints; cmd/measure beside it is the proxy that measures it (a fresh process per run) and ships nowhere"
+    holds: "the store: the one package that touches data and speaks SQL (D15), over DuckDB linked through cgo; it reads and writes the rule files, which are JSON lines, under <part>/<concern>.jsonl, and holds the tables' schema as SQL constraints"
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
       - internal/host/store
-    why: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below); cmd/measure, its measuring main, imports the store and nothing else"
+    why: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
 
   - layer: host-plugin
     kind: host
@@ -1082,9 +1080,6 @@ external:
   - path: github.com/duckdb
     owner: internal/host/store
     why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
-  - path: github.com/birdtable/gragas/internal/host/store
-    owner: internal/host/store/cmd/measure
-    why: "the store is a package of the root module, linked through cgo; the one file that imports it is its measuring main, until a command of gragas reads its tables"
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main

@@ -2045,29 +2045,13 @@ linters:
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-store:
           list-mode: lax
-          files: ["**/internal/host/store/**", "!**/internal/host/store/cmd/measure/**"]
+          files: ["**/internal/host/store/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below); cmd/measure, its measuring main, imports the store and nothing else"
+              desc: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/host/store$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-host-store-cmd-measure:
-          list-mode: lax
-          files: ["**/internal/host/store/cmd/measure/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7: the store imports no other package of gragas, and DuckDB is its library alone (the external table below); cmd/measure, its measuring main, imports the store and nothing else"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/host/store$
-            - github.com/birdtable/gragas/internal/host/store/cmd/measure$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/archivetest$
@@ -4409,13 +4393,6 @@ linters:
               desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
             - pkg: github.com/duckdb/
               desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL (D15); the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
-        own-birdtable-gragas-internal-host-store:
-          files: ["$all", "!**/internal/host/store/cmd/measure/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
-          deny:
-            - pkg: github.com/birdtable/gragas/internal/host/store$
-              desc: "the store is a package of the root module, linked through cgo; the one file that imports it is its measuring main, until a command of gragas reads its tables"
-            - pkg: github.com/birdtable/gragas/internal/host/store/
-              desc: "the store is a package of the root module, linked through cgo; the one file that imports it is its measuring main, until a command of gragas reads its tables"
         own-birdtable-go-console-ui:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
