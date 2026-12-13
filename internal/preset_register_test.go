@@ -59,7 +59,7 @@ func presetBlocked(t *testing.T, doc *ordered.Map) []blockedRow {
 	t.Helper()
 	settings := doc.Sub("linters").Sub("settings")
 	if settings == nil || settings.Sub("gomodguard_v2") == nil {
-		t.Fatal("presets/golangci-lint/.golangci.yml has no linters.settings.gomodguard_v2")
+		t.Fatal("presets/golangci-lint/golangci.yml has no linters.settings.gomodguard_v2")
 	}
 	var out []blockedRow
 	for _, m := range ordered.Maps(settings.Sub("gomodguard_v2").List("blocked")) {
@@ -105,7 +105,7 @@ func holdPreset(reg *layers.Register, blocked []blockedRow) []string {
 func TestThePresetCarriesTheModuleRowsOfTheRegisterAndNothingMore(t *testing.T) {
 	t.Parallel()
 	reg := theRegister(t)
-	doc := lintDoc(t, "presets/golangci-lint/.golangci.yml")
+	doc := lintDoc(t, "presets/golangci-lint/golangci.yml")
 	for _, l := range reg.Rows {
 		if l.Banned() && len(l.Linters) == 0 {
 			t.Errorf("row %s bans an import or a call and names no linter", l.Key)
@@ -133,7 +133,7 @@ func TestThePresetCarriesTheModuleRowsOfTheRegisterAndNothingMore(t *testing.T) 
 func TestARowTakenOutOfThePresetOrAddedToItTurnsTheRegisterTestRed(t *testing.T) {
 	t.Parallel()
 	reg := theRegister(t)
-	blocked := presetBlocked(t, lintDoc(t, "presets/golangci-lint/.golangci.yml"))
+	blocked := presetBlocked(t, lintDoc(t, "presets/golangci-lint/golangci.yml"))
 	want := reg.Blocked()
 	if len(blocked) != len(want) || len(want) < 3 {
 		t.Fatalf("the preset blocks %d modules and the register %d: the plants below need them to agree", len(blocked), len(want))
@@ -161,7 +161,7 @@ func TestARowTakenOutOfThePresetOrAddedToItTurnsTheRegisterTestRed(t *testing.T)
 // are never resolved: gomodguard_v2 reads them as written.
 func presetModule(t *testing.T, goMod string, files map[string]string) string {
 	t.Helper()
-	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
+	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func presetImports(t *testing.T, doc *ordered.Map) (map[string][]importRow, map[
 	t.Helper()
 	rules := doc.Sub("linters").Sub("settings").Sub("depguard").Sub("rules")
 	if rules == nil {
-		t.Fatal("presets/golangci-lint/.golangci.yml has no linters.settings.depguard.rules")
+		t.Fatal("presets/golangci-lint/golangci.yml has no linters.settings.depguard.rules")
 	}
 	got, lines := map[string][]importRow{}, map[string]int{}
 	for _, name := range rules.Keys() {
@@ -308,7 +308,7 @@ func presetCalls(t *testing.T, doc *ordered.Map) []callRow {
 	t.Helper()
 	f := doc.Sub("linters").Sub("settings").Sub("forbidigo")
 	if f == nil {
-		t.Fatal("presets/golangci-lint/.golangci.yml has no linters.settings.forbidigo")
+		t.Fatal("presets/golangci-lint/golangci.yml has no linters.settings.forbidigo")
 	}
 	var out []callRow
 	for _, m := range ordered.Maps(f.List("forbid")) {
@@ -428,7 +428,7 @@ func holdCalls(want, got []callRow) []string {
 func TestThePresetCarriesTheImportAndCallRowsOfTheRegisterAndNothingMore(t *testing.T) {
 	t.Parallel()
 	reg := theRegister(t)
-	doc := lintDoc(t, "presets/golangci-lint/.golangci.yml")
+	doc := lintDoc(t, "presets/golangci-lint/golangci.yml")
 	want, bad := wantImports(reg)
 	if len(want) == 0 {
 		t.Fatal("the register holds no chosen row whose ban names depguard, so nothing is held")
@@ -467,7 +467,7 @@ func cloneImports(m map[string][]importRow) map[string][]importRow {
 func TestADepguardOrForbidigoRowTakenOutOrAddedTurnsTheRegisterTestRed(t *testing.T) {
 	t.Parallel()
 	reg := theRegister(t)
-	doc := lintDoc(t, "presets/golangci-lint/.golangci.yml")
+	doc := lintDoc(t, "presets/golangci-lint/golangci.yml")
 	want, _ := wantImports(reg)
 	got, lines := presetImports(t, doc)
 	names := slices.Sorted(maps.Keys(want))
@@ -609,7 +609,7 @@ func TestEachDeniedImportAndForbiddenCallOfThePresetFailsWithItsReason(t *testin
 	reg := theRegister(t)
 	want, _ := wantImports(reg)
 	calls := wantCalls(reg)
-	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
+	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -696,7 +696,7 @@ func TestAYamlV2ImportIsToldTheYamlRowAndACharmImportIsNotRefused(t *testing.T) 
 		t.Fatalf("rule %s has no import of %s in the register", rule, pkg)
 		return ""
 	}
-	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
+	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -752,7 +752,7 @@ func TestAYamlV2ImportIsToldTheYamlRowAndACharmImportIsNotRefused(t *testing.T) 
 // reported nowhere.
 func TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot(t *testing.T) {
 	bin := pinnedLint(t)
-	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
+	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -797,7 +797,7 @@ func TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot(t *testing.T
 func TestSyscallSigtermIsRefusedEverywhere(t *testing.T) {
 	bin := pinnedLint(t)
 	const body = "import \"syscall\"\n\n// Stop is the signal.\nvar Stop = syscall.SIGTERM\n"
-	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", ".golangci.yml"), "gragas's config": ".golangci.yml"} {
+	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": ".golangci.yml"} {
 		conf, err := os.ReadFile(filepath.Join(root, cfg))
 		if err != nil {
 			t.Fatal(err)
@@ -856,7 +856,7 @@ func TestSyscallAndXSysAreRefusedInEveryFileButTheThreeNamed(t *testing.T) {
 		"internal/journeys/more_test.go":    "syscall",
 		"internal/more_test.go":             "syscall",
 	}
-	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", ".golangci.yml"), "gragas's config": ".golangci.yml"} {
+	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": ".golangci.yml"} {
 		conf, err := os.ReadFile(filepath.Join(root, cfg))
 		if err != nil {
 			t.Fatal(err)

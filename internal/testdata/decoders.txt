@@ -35,6 +35,7 @@ internal/dev/standin/answer.go	Serve	FuzzServe
 internal/dev/tokens/tokens.go	Parse	FuzzParseTokens
 internal/host/fs/journal.go	records	FuzzTheJournalReader
 internal/host/fs/journal.go	older	FuzzTheJournalReader
+internal/host/npm/npm.go	decode	FuzzReaderAnswersRowsOrAnErrorNeverBoth
 internal/host/term/palette.go	ParsePalette	FuzzParsePalette
 internal/port/testing/world_files.go	journalPort.RecordsOf	FuzzTheWorldsJournalReader
 internal/ordered/yaml.go	decodeOne	FuzzParseYAML

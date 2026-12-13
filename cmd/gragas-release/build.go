@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -17,8 +18,10 @@ import (
 // for a publish the tag and the folder of its notes.
 type buildRequest struct {
 	repo, out, goreleaser string
-	publish               bool
-	tag, notes            string
+	// prebuilt is the absolute folder of the engine's builds, <os>_<arch>/gragas in it, which goreleaser's tool reads.
+	prebuilt   string
+	publish    bool
+	tag, notes string
 }
 
 // goreleaserRun is one start of goreleaser: the program at program, an
@@ -36,6 +39,7 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	repo := set.String("C", ".", "the repository whose HEAD is built")
 	out := set.String("out", "", "the folder the two clones are made in, emptied first")
 	goreleaser := set.String("goreleaser", "", "goreleaser, by its absolute path; refused unless its sha256 is the one tools.yaml pins for this host")
+	prebuilt := set.String("prebuilt", "", "the folder of the engine's builds, <os>_<arch>/gragas in it, which goreleaser's tool reads (absolute)")
 	publish := set.Bool("publish", false, "make the first build a draft release")
 	tag := set.String("tag", "", "the tag of a publish, vX.Y.Z")
 	notes := set.String("notes", "", "the folder of a publish's release notes, <tag>.md in it")
@@ -60,7 +64,7 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	case !*publish && (*tag != "" || *notes != ""):
 		return bad("-tag and -notes are a publish's, and a snapshot takes neither")
 	}
-	return buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, publish: *publish, tag: *tag, notes: *notes}, true
+	return buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, prebuilt: *prebuilt, publish: *publish, tag: *tag, notes: *notes}, true
 }
 
 // buildStep is the release's build (supply.release.6, .11),
@@ -92,8 +96,11 @@ func buildStep(ctx context.Context, tc toolchain, req buildRequest, out, diag *s
 	}
 	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 	first := goreleaserRun{dir: a, program: req.goreleaser, args: []string{"release", "--clean", "--snapshot"}, stdout: out.W, stderr: diag.W}
+	if req.prebuilt != "" {
+		first.extra = []string{engineEnv + "=" + req.prebuilt}
+	}
 	second := first
-	second.dir, second.extra = b, []string{"GOCACHE=" + filepath.Join(dir, "cache-b")}
+	second.dir, second.extra = b, append(slices.Clone(first.extra), "GOCACHE="+filepath.Join(dir, "cache-b"))
 	if req.publish {
 		first.args = []string{"release", "--clean", "--release-notes", notes}
 		second.args = []string{"release", "--clean", "--skip=publish"}
@@ -201,3 +208,8 @@ func gitLine(ctx context.Context, tc toolchain, dir string, args ...string) (str
 	}
 	return line, nil
 }
+
+// engineEnv names the folder of the engine's builds for engine-copy.sh, goreleaser's tool in place of go, which
+// reads <os>_<arch>/gragas in it (.tools/engine when it is unset). The release has no cgo cross build, so it
+// joins binaries built elsewhere.
+const engineEnv = "GRAGAS_ENGINE_DIR"
