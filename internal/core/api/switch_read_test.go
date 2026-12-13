@@ -18,16 +18,16 @@ const (
 	switchTarget = "https://example.com/target.git"
 )
 
-// fetchCount is a remote that counts the fetches asked of it and passes
+// fetchCount is a medium that counts the releases asked of it and passes
 // every call on.
 type fetchCount struct {
-	port.Remote
+	port.Medium
 	n *int
 }
 
-func (r fetchCount) Fetch(ctx context.Context, from, tag string) (model.Root, error) {
+func (r fetchCount) Release(ctx context.Context, from, version string) (model.Placed, error) {
 	*r.n++
-	return r.Remote.Fetch(ctx, from, tag)
+	return r.Medium.Release(ctx, from, version)
 }
 
 // switchWorld is a project pinned to pinned 0.9.0 of switchFrom, both that
@@ -57,7 +57,7 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	}
 	for src, hash := range held {
 		want := release.Want{Source: src, Version: "0.9.0", ContentHash: hash}
-		if _, err := release.Fetch(t.Context(), w.Ports().Remote, w.Ports().Tree, releasesCache, want, nil); err != nil {
+		if _, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, want, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -76,7 +76,7 @@ func sumOf(t *testing.T, src string, tag map[string]string) string {
 	scratch := porttest.NewWorld(t)
 	scratch.SeedRelease(src, "v0.9.0", tag)
 	r := scratch.Ports().Remote
-	copied, err := r.Fetch(t.Context(), src, "v0.9.0")
+	copied, err := releasedRoot(t.Context(), scratch.Ports().Medium, src, "v0.9.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestASwitchFetchesNothing(t *testing.T) {
 	w, _, toHash := switchWorld(t, "fixture-parent", "globex", false)
 	n := 0
 	p := w.Ports()
-	p.Remote = fetchCount{Remote: p.Remote, n: &n}
+	p.Medium = fetchCount{Medium: p.Medium, n: &n}
 	r, err := switchTo(t, w, p, "globex", toHash)
 	if r != nil || err == nil || !strings.Contains(err.Error(), "is not in the releases cache") || !strings.Contains(err.Error(), "release 0.9.0 of globex") {
 		t.Fatalf("got %+v, %v; want not ready, naming the release the cache does not hold", r, err)

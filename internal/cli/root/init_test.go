@@ -150,21 +150,21 @@ func TestInitOfAProjectNeverPrintsASecretInItsSource(t *testing.T) {
 	}
 }
 
-// fetchCounter is a Remote whose cache holds nothing and which counts the
-// fetches tried through it: a read of the cache says the release is not
-// fetched, so only a run that asks for the fetch reaches Fetch.
+// fetchCounter is a Medium whose cache holds nothing and which counts the
+// releases tried through it: a read of the cache says the release is not
+// fetched, so only a run that asks for the fetch reaches Release.
 type fetchCounter struct {
-	port.Remote
+	port.Medium
 	n *atomic.Int32
 }
 
-func (c fetchCounter) Fetch(ctx context.Context, from, tag string) (model.Root, error) {
+func (c fetchCounter) Release(ctx context.Context, from, version string) (model.Placed, error) {
 	c.n.Add(1)
-	return c.Remote.Fetch(ctx, from, tag)
+	return c.Medium.Release(ctx, from, version)
 }
 
-func (c fetchCounter) Fetched(context.Context, string, string) (model.Root, error) {
-	return "", port.ErrNotFetched
+func (c fetchCounter) Held(context.Context, string, string) (model.Placed, error) {
+	return model.Placed{}, port.ErrNotFetched
 }
 
 // TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject: a run
@@ -177,8 +177,9 @@ func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testi
 		"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
 	var fetches atomic.Int32
 	j.p.Config.CacheDir = fakeCache()
-	j.p.Remote = func(string) (port.Remote, error) {
-		return fetchCounter{Remote: NoRemote{}, n: &fetches}, nil
+	j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
+	j.p.Medium = func(string) (port.Medium, error) {
+		return fetchCounter{Medium: NoMedium{}, n: &fetches}, nil
 	}
 	if code := j.run(); code == exit.Done {
 		t.Fatalf("exit %d: a plan with no release held ended done", code)

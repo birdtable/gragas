@@ -30,7 +30,7 @@ func remoteTip(t *testing.T, s RemoteSetup) {
 	if err != nil || string(got.Bytes) != listV1 || got.Cached || !isName(got.Commit) {
 		t.Fatalf("TipFile(%s) = %q at %q, cached %v, %v; want %q at a commit's full name, not cached", TipList, got.Bytes, got.Commit, got.Cached, err, listV1)
 	}
-	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	root, err := s.Fetch(s.From, "v1")
 	if err != nil {
 		t.Fatalf("Fetch(v1) after the tip moved: %v", err)
 	}

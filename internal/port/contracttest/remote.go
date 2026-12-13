@@ -33,6 +33,15 @@ type RemoteSetup struct {
 	// push to From does; v1 stays where it was. The branch holds TheRelease
 	// before the first Tip.
 	Tip func(p, c string)
+	// Fetch brings the tag of From into the releases cache and answers its
+	// root, as the storage medium's Release does for the version the tag
+	// names; Fetched answers that root from the cache alone, or an error
+	// matching port.ErrNotFetched; TagInfo answers what the tag says, from the
+	// cache alone, or that error. The Remote port has none of the three: the
+	// setup reaches them through the adapter's own, or through Medium.
+	Fetch   func(from, tag string) (model.Root, error)
+	Fetched func(from, tag string) (model.Root, error)
+	TagInfo func(from, tag string) (model.TagInfo, error)
 	// Offline makes From unreachable, as a host that is down is, for every
 	// later call; what the releases cache holds stays.
 	Offline func()
@@ -80,7 +89,7 @@ func Remote(t *testing.T, build RemoteMaker) {
 
 func remoteFetch(t *testing.T, s RemoteSetup) {
 	t.Helper()
-	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	root, err := s.Fetch(s.From, "v1")
 	if err != nil {
 		t.Fatalf("Fetch(v1): %v", err)
 	}
@@ -89,7 +98,7 @@ func remoteFetch(t *testing.T, s RemoteSetup) {
 			t.Errorf("the fetched %s = %q, %v; want %q", p, got, err, want)
 		}
 	}
-	again, err := s.R.Fetch(t.Context(), s.From, "v1")
+	again, err := s.Fetch(s.From, "v1")
 	if err != nil || again != root {
 		t.Errorf("Fetch(v1) again = %q, %v; want %q", again, err, root)
 	}
@@ -98,7 +107,7 @@ func remoteFetch(t *testing.T, s RemoteSetup) {
 func remoteFetchRefuses(t *testing.T, s RemoteSetup) {
 	t.Helper()
 	for _, c := range [][2]string{{s.From, "v9"}, {s.From, ""}, {"", "v1"}} {
-		if got, err := s.R.Fetch(t.Context(), c[0], c[1]); err == nil || got != "" {
+		if got, err := s.Fetch(c[0], c[1]); err == nil || got != "" {
 			t.Errorf("Fetch(%q, %q) = %q, %v; want an error and no root", c[0], c[1], got, err)
 		}
 	}
@@ -106,43 +115,43 @@ func remoteFetchRefuses(t *testing.T, s RemoteSetup) {
 
 func remoteFetched(t *testing.T, s RemoteSetup) {
 	t.Helper()
-	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); !errors.Is(err, port.ErrNotFetched) || got != "" {
+	if got, err := s.Fetched(s.From, "v1"); !errors.Is(err, port.ErrNotFetched) || got != "" {
 		t.Errorf("Fetched(v1) before a Fetch = %q, %v; want port.ErrNotFetched and no root", got, err)
 	}
-	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	root, err := s.Fetch(s.From, "v1")
 	if err != nil {
 		t.Fatalf("Fetch(v1): %v", err)
 	}
-	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); err != nil || got != root {
+	if got, err := s.Fetched(s.From, "v1"); err != nil || got != root {
 		t.Errorf("Fetched(v1) after a Fetch = %q, %v; want %q", got, err, root)
 	}
-	if got, err := s.R.Fetched(t.Context(), s.From, "v9"); !errors.Is(err, port.ErrNotFetched) || got != "" {
+	if got, err := s.Fetched(s.From, "v9"); !errors.Is(err, port.ErrNotFetched) || got != "" {
 		t.Errorf("Fetched(v9), a tag never fetched, = %q, %v; want port.ErrNotFetched and no root", got, err)
 	}
 }
 
 func remoteTagInfo(t *testing.T, s RemoteSetup) {
 	t.Helper()
-	if _, err := s.R.TagInfo(t.Context(), s.From, "v1"); !errors.Is(err, port.ErrNotFetched) {
+	if _, err := s.TagInfo(s.From, "v1"); !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("TagInfo(v1) before a Fetch = %v; want port.ErrNotFetched", err)
 	}
-	if _, err := s.R.Fetch(t.Context(), s.From, "v1"); err != nil {
+	if _, err := s.Fetch(s.From, "v1"); err != nil {
 		t.Fatalf("Fetch(v1): %v", err)
 	}
-	annotated, err := s.R.TagInfo(t.Context(), s.From, "v1")
+	annotated, err := s.TagInfo(s.From, "v1")
 	if err != nil {
 		t.Fatalf("TagInfo(v1): %v", err)
 	}
 	if !annotated.Annotated || strings.TrimSpace(annotated.Message) != strings.TrimSpace(TheTagMessage) || !isCommit(annotated.Commit) {
 		t.Errorf("TagInfo(v1) = %+v; want an annotated tag with the message %q and a commit of 40 lowercase hex digits", annotated, TheTagMessage)
 	}
-	if _, err := s.R.TagInfo(t.Context(), s.From, "light"); !errors.Is(err, port.ErrNotFetched) {
+	if _, err := s.TagInfo(s.From, "light"); !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("TagInfo(light), a tag not fetched, = %v; want port.ErrNotFetched", err)
 	}
-	if _, err := s.R.Fetch(t.Context(), s.From, "light"); err != nil {
+	if _, err := s.Fetch(s.From, "light"); err != nil {
 		t.Fatalf("Fetch(light): %v", err)
 	}
-	light, err := s.R.TagInfo(t.Context(), s.From, "light")
+	light, err := s.TagInfo(s.From, "light")
 	if err != nil {
 		t.Fatalf("TagInfo(light): %v", err)
 	}
@@ -158,7 +167,7 @@ func isCommit(c string) bool {
 
 func remoteSum(t *testing.T, s RemoteSetup) {
 	t.Helper()
-	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	root, err := s.Fetch(s.From, "v1")
 	if err != nil {
 		t.Fatalf("Fetch(v1): %v", err)
 	}
@@ -171,7 +180,7 @@ func remoteSum(t *testing.T, s RemoteSetup) {
 		t.Errorf("Sum again = %q, %v; want %q", again, err, sum)
 	}
 	s.Plant(root, "rules.yaml", "r: 2\n")
-	cached, err := s.R.Fetched(t.Context(), s.From, "v1")
+	cached, err := s.Fetched(s.From, "v1")
 	if err != nil {
 		t.Fatalf("Fetched(v1) after a planted byte: %v", err)
 	}
@@ -182,7 +191,7 @@ func remoteSum(t *testing.T, s RemoteSetup) {
 
 func remoteDiscard(t *testing.T, s RemoteSetup) {
 	t.Helper()
-	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	root, err := s.Fetch(s.From, "v1")
 	if err != nil {
 		t.Fatalf("Fetch(v1): %v", err)
 	}
@@ -201,20 +210,20 @@ func remoteDiscard(t *testing.T, s RemoteSetup) {
 	if got, err := s.Read(root, "rules.yaml"); err != nil || got != TheRelease()["rules.yaml"] {
 		t.Errorf("the copy's rules.yaml after the refused Discard = %q, %v; want the release's %q", got, err, TheRelease()["rules.yaml"])
 	}
-	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); err != nil || got != root {
+	if got, err := s.Fetched(s.From, "v1"); err != nil || got != root {
 		t.Errorf("Fetched(v1) after the refused Discard = %q, %v; want %q still there", got, err, root)
 	}
 	s.Plant(root, "rules.yaml", "r: 2\n")
 	if err := s.R.Discard(t.Context(), root); err != nil {
 		t.Fatalf("Discard of the fetched root: %v", err)
 	}
-	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); !errors.Is(err, port.ErrNotFetched) || got != "" {
+	if got, err := s.Fetched(s.From, "v1"); !errors.Is(err, port.ErrNotFetched) || got != "" {
 		t.Errorf("Fetched(v1) after Discard = %q, %v; want port.ErrNotFetched", got, err)
 	}
 	if err := s.R.Discard(t.Context(), root); err != nil {
 		t.Errorf("Discard of a root already gone = %v; want nil", err)
 	}
-	again, err := s.R.Fetch(t.Context(), s.From, "v1")
+	again, err := s.Fetch(s.From, "v1")
 	if err != nil {
 		t.Fatalf("Fetch(v1) after Discard: %v", err)
 	}

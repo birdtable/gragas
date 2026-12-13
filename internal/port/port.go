@@ -76,7 +76,7 @@ var ErrNoRev = errors.New("the revision does not exist")
 // merge, where none is picked.
 var ErrNoBase = errors.New("no one merge base")
 
-// ErrNotFetched is what Remote.Fetched's error matches when the releases
+// ErrNotFetched is what Medium.Held's error matches when the releases
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
@@ -601,17 +601,6 @@ type History interface {
 // makes. It is a different subject from History, served by the same adapter
 // package since one external program serves both.
 type Remote interface {
-	// Fetch brings the tag of the repository at from, a host, a path or a
-	// mirror, into the releases cache and answers the root of what it
-	// fetched, an absolute folder under a root. An empty tag or from is an
-	// error. A tag that is not there, or a source that cannot be reached, is an
-	// error; nothing already in the cache changes.
-	Fetch(ctx context.Context, from, tag string) (model.Root, error)
-	// Fetched answers the root Fetch answered for the tag of from, an
-	// absolute folder, reading the releases cache alone: it never reaches
-	// from, and never writes. A tag the cache holds no copy of is an error
-	// matching ErrNotFetched; a from Fetch would refuse is refused the same way.
-	Fetched(ctx context.Context, from, tag string) (model.Root, error)
 	// TipFile reads the file at path, a slash path relative to the top of
 	// the repository at from, at the tip of from's default branch, the
 	// commit from's HEAD names as from advertises it, and never at a tag. It
@@ -620,7 +609,7 @@ type Remote interface {
 	// releases cache: nothing is checked out, and no work tree is made. A
 	// path that is empty, absolute, climbs, names .git, or is not a regular
 	// file at that commit is an error, the last matching fs.ErrNotExist; a
-	// from Fetch would refuse is refused the same way. When from cannot be
+	// from Medium.Release would refuse is refused the same way. When from cannot be
 	// reached, the file is read at the last tip the cache kept for from, and
 	// answered marked Cached, naming that commit; with no tip kept, the error
 	// matches ErrNotFetched. A path the kept tip holds no file at is the error
@@ -629,24 +618,18 @@ type Remote interface {
 	// one; online, that error is answered with nothing. A refusal is answered
 	// as it is, never with the cache's.
 	TipFile(ctx context.Context, from, path string) (model.TipFile, error)
-	// TagInfo answers what the tag of from says, read from the releases cache
-	// alone, as Fetched reads it: the full object name of the commit the tag
-	// names and, for an annotated tag, its message. A lightweight tag is
-	// answered with Annotated false and no message. A tag the cache holds no
-	// copy of is an error matching ErrNotFetched; a from Fetch would refuse is
-	// refused the same way. It never reaches from and never writes.
-	TagInfo(ctx context.Context, from, tag string) (model.TagInfo, error)
 	// Sum answers go-files' treesum digest of the tree at root, a folder
-	// Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase
+	// Medium.Release or Medium.Held answered, as treesum gives it ("t2:" and 64 lowercase
 	// hex digits): every folder, file and link but .git, by path, in path
 	// order, a file by the sha256 of its bytes. An empty tree has a sum of its
 	// own. A tree treesum refuses, or one past the adapter's caps, is an error.
 	Sum(ctx context.Context, root model.Root) (string, error)
 	// Discard removes from the releases cache the folder at root, an absolute
-	// folder Fetch or Fetched answered, and everything in it, so a later Fetch
-	// places the tag's files afresh and Fetched answers ErrNotFetched until
-	// then. A root Fetch placed that is no longer there is nil. A root outside
-	// the releases cache, or one in it that is not a folder Fetch placed, is
+	// folder Medium.Release or Medium.Held answered, and everything in it, so
+	// a later Release places the version's files afresh and Held answers
+	// ErrNotFetched until then. A root Release placed that is no longer there
+	// is nil. A root outside the releases cache, or one in it that is not a
+	// folder Release placed, is
 	// refused by name, matching ErrOutside, and nothing is removed.
 	Discard(ctx context.Context, root model.Root) error
 	// Commit commits the named paths, relative to root and slash-separated,
@@ -667,6 +650,45 @@ type Remote interface {
 	// an error naming what is missing, and nothing is made. An empty message
 	// is an error.
 	TagFolder(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)
+}
+
+// Readers is the two ports a release is read through: the Medium that answers
+// it and the Remote that sums and discards the copy placed.
+type Readers struct {
+	Medium Medium
+	Remote Remote
+}
+
+// Medium is where a rulebook's releases are kept, and answers three things of
+// a source: which versions it holds, one release, and its withdrawn list.
+// There are two: a git repository, whose versions are its tags, and a
+// versions folder, <path>/<version>/ for each version with withdrawn.yaml
+// beside them. fetch, init, upgrade and status read a release through it and
+// never through git (internal/host/git is the git medium's alone for these
+// answers).
+type Medium interface {
+	// Versions answers the versions the source at from holds, each
+	// major.minor.patch with no v, sorted by number; none is an empty list.
+	// A folder that holds a subfolder named no version leaves it out and says
+	// so in notes, one line each. A git source answers an error that names the
+	// form to give instead, a version stated: its tags are not listed.
+	Versions(ctx context.Context, from string) (versions []string, notes []string, err error)
+	// Release brings the version of the source at from into the releases
+	// cache and answers what it placed: its absolute folder and what the
+	// source says of it. An empty from or a version that is no major.minor.patch is an
+	// error; a version the source does not hold, or a source that cannot be
+	// reached, is an error and nothing already in the cache changes.
+	Release(ctx context.Context, from, version string) (model.Placed, error)
+	// Held answers what Release answered, an absolute folder and what the
+	// source says, for the version of from, reading the releases cache alone: it never reaches from and never writes. A version
+	// the cache holds no copy of is an error matching ErrNotFetched.
+	Held(ctx context.Context, from, version string) (model.Placed, error)
+	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of
+	// a git source's default branch, beside the versions of a folder. It is
+	// read unsigned. A source with no such file answers no bytes and the
+	// error matching fs.ErrNotExist; one that cannot be reached answers the
+	// last copy the cache kept, marked Cached.
+	Withdrawn(ctx context.Context, from string) (model.TipFile, error)
 }
 
 // Sandbox prepares a folder for a run at a named level.
@@ -782,12 +804,15 @@ type Terminal interface {
 // still filled, so no code tests a port for nil, and a port is never a stub
 // that pretends to work (arch.ports.5, arch.ports.17).
 type Ports struct {
-	Tree     Tree     `port:"required"`
-	Writer   Writer   `port:"required"`
-	Lock     Lock     `port:"required"`
-	Journal  Journal  `port:"required"`
-	History  History  `port:"required"`
-	Remote   Remote   `port:"required"`
+	Tree    Tree    `port:"required"`
+	Writer  Writer  `port:"required"`
+	Lock    Lock    `port:"required"`
+	Journal Journal `port:"required"`
+	History History `port:"required"`
+	Remote  Remote  `port:"required"`
+	// Medium is the storage medium a release is read through, git or a
+	// folder, served by the same adapter package as Remote.
+	Medium   Medium   `port:"required"`
 	Sandbox  Sandbox  `port:"optional"`
 	Schema   Schema   `port:"required"`
 	Clock    Clock    `port:"required"`

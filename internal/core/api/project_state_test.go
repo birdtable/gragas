@@ -158,7 +158,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 				w.CommitTip(l.Pin.Source, release.WithdrawnPath, tipList(c.tip...))
 			}
 			if c.offline {
-				if _, err := release.ReadWithdrawn(t.Context(), w.Ports().Remote, l.Pin.Source, model.WithdrawnList{}); err != nil {
+				if _, err := release.ReadWithdrawn(t.Context(), w.Ports().Medium, l.Pin.Source, model.WithdrawnList{}); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -74,6 +74,11 @@ type Process struct {
 	// answers ErrNoGit when the settings name none, and a build with no git
 	// fills it with NoGitRemote. It is never nil.
 	Remote func(run string) (port.Remote, error)
+	// Medium makes the Medium port for a run, as Remote is made and from the
+	// same git: the one a release is read through, git or a versions folder.
+	// It answers ErrNoGit when the settings name none, and a build with no git
+	// fills it with NoGitMedium. It is never nil.
+	Medium func(run string) (port.Medium, error)
 	// Draw draws the command tree; nil runs it on cobra alone, as the subset
 	// build and the tests do.
 	Draw Draw

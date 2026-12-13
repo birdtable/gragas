@@ -38,7 +38,7 @@ func TestValidateOnABookThatListsCommittedGeneratedReadsNoGit(t *testing.T) {
 	})
 	ports := w.Ports()
 	ports.History = NoHistory{}
-	k := kitSession{&session{p: Process{World: ports, Remote: NoGitRemote}}}
+	k := kitSession{&session{p: Process{World: ports, Remote: NoGitRemote, Medium: NoGitMedium}}}
 	if _, err := k.Validate(t.Context()); err != nil {
 		t.Fatalf("validate: %v", err)
 	}

@@ -28,16 +28,16 @@ type WithdrawnRead struct {
 }
 
 // ReadWithdrawn reads the withdrawn list of the rulebook at source through
-// Remote.TipFile. A tip with no list has none withdrawn; a kept tip with no
+// Medium.Withdrawn. A tip with no list has none withdrawn; a kept tip with no
 // list is still cached, as of that tip, so a blocked fetch is never read as
 // a live one. A list that breaks its format is refused malformed, and one
 // that no longer withdraws a release kept withdraws, or no longer names the
 // archive kept names, kept being this machine's last read of the list, is
 // refused rewritten (StillWithdraws, StillArchived). A source that cannot be
 // reached with no tip kept is the error matching port.ErrNotFetched.
-func ReadWithdrawn(ctx context.Context, remote port.Remote, source string, kept model.WithdrawnList) (WithdrawnRead, error) {
+func ReadWithdrawn(ctx context.Context, medium port.Medium, source string, kept model.WithdrawnList) (WithdrawnRead, error) {
 	var out WithdrawnRead
-	tip, err := remote.TipFile(ctx, source, WithdrawnPath)
+	tip, err := medium.Withdrawn(ctx, source)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		out.Commit, out.Cached = tip.Commit, tip.Cached
