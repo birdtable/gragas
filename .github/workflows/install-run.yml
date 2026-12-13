@@ -1,251 +1,66 @@
-# The final run of docs/checks.md on GitHub's hosted runners: gragas installed from the release
-# archive built in the same run, never from a go build of the tree, then on each of Linux, Windows
-# and macOS, from a new, empty home, the golangci-lint plugin added by path, approved once by digest
-# on the command line, and `gragas check` over a fresh project ending green. Each leg's summary is
-# its record, with the digest it approved and how its check ended; the last job holds the Linux and
-# macOS legs green with one digest, and reports the Windows leg's.
+# The install run, by hand: a v* tag's release built as release.yml builds it, by birdtable/ci's
+# go-release, and installed from the archives that build made on Linux and macOS, from a new, empty
+# home, never from a go build of the tree. Each leg is .github/scripts/install-leg.sh: the golangci-lint
+# plugin added by path, approved once by digest on the command line, and `gragas check` over a fresh
+# project ending green. Each leg writes the digest it approved, and go-release's check is red unless
+# both legs approved the same one. What each job does and every setting: birdtable/ci docs/go-release.md
 #
-# The Windows leg runs and is report-only (continue-on-error): on Windows
-# a settings file that exists ends a run not ready, since its owner and who may write it are not
-# read there, so programs.git cannot be named and plugin add stops before the check. No other route
-# names git here: that would widen what is trusted, and is a change to review, not to this run.
+# It runs only from a branch (dispatch it on main, with the tag), so go-release reads the run as not
+# on the tag and its publish job is skipped: the run builds, installs and proves, and publishes
+# nothing. A dispatch at the tag itself is refused by the call's if, so the contents: write the call
+# must hold for publish is never used here. A test tag (vX.Y.Z-ci-test) proves a change to the leg
+# before a release.
 #
-# It runs by hand at a commit, the release tag's among them, as its full 40-character sha, and on a
-# pull request that changes this file alone, so its own change is proved without running on every
-# pull request. It publishes nothing, makes no tag and holds no secret; its token reads the
-# repository's contents alone, and the archives and digests pass between its jobs as artifacts of
-# the run.
-#
-# Each leg is .github/scripts/install-leg.sh, which release.yml runs too, on a pushed v* tag, as
-# the install-command of birdtable/ci's go-release on Linux and macOS, over the archives that
-# release built. A caller may still pass a tag and the name of an artifact of its run holding the
-# archives (checksums.txt and the archives at its root): the build job is then skipped, and each leg
-# installs the tag's own archive, gragas_<version>_<os>_<arch>.tar.gz, never a second build. A
-# called run is a concurrency group of its own, one for each tag, and is never cancelled: a hand
-# dispatch at the same sha neither cancels it nor is cancelled by it.
-#
-# The release builds no darwin/amd64 archive (the Taskfile's CROSS), so macOS is macos-latest alone:
-# a leg that gets no runner leaves its job and the last job red, and the run is dispatched once
-# more, never replaced by a run on a person's machine.
+# The release builds no darwin/amd64 archive (the Taskfile's CROSS), so macOS is macos-latest alone.
+# The Windows leg is not run here: on Windows a settings file that exists ends a run not ready,
+# since its owner and who may write it are not read there, so programs.git cannot be named and
+# plugin add stops before the check.
 name: install-run
 
 on:
   workflow_dispatch:
     inputs:
-      sha:
-        description: the commit to build and install, as its full 40-character sha
-        required: true
-        type: string
-  workflow_call:
-    inputs:
-      sha:
-        description: the commit to install at, as its full 40-character sha
-        required: true
-        type: string
       tag:
-        description: the v* tag whose archives are installed; empty for the snapshot archives built here
-        required: false
+        description: the v* tag whose release is built and installed, a test tag (vX.Y.Z-ci-test) among them
+        required: true
         type: string
-        default: ''
-      archives:
-        description: an artifact of the calling run with checksums.txt and the archives at its root; empty to build them here
-        required: false
-        type: string
-        default: ''
-  pull_request:
-    paths:
-      - .github/workflows/install-run.yml
-      - .github/scripts/install-leg.sh
 
-# A second run at the same sha or pull request cancels the first, so the run to read is the last.
-# A tag's run, called with a tag, is a group of its own and never cancels.
+# birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
-  group: install-run-${{ inputs.tag && format('tag-{0}', inputs.tag) || inputs.sha || github.ref }}
-  cancel-in-progress: ${{ !inputs.tag }}
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('install-run-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('install-run-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('install-run-ci-full-{0}', github.ref)
+    || format('install-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 permissions:
   contents: read
 
 jobs:
-  # The release archives, as `task release-build` makes them: goreleaser twice from two clean clones,
-  # the two checksum files compared, each archive held to its checksum and the host's binary started.
-  # A caller that hands its own archives skips it.
-  build:
-    if: ${{ !inputs.archives }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: sha is a full commit sha
-        if: inputs.sha != ''
-        env:
-          SHA: ${{ inputs.sha }}
-          LC_ALL: C
-        run: |
-          refuse() { echo "sha is not a full commit sha (40 lower-case hex digits), so nothing runs"; exit 1; }
-          case "$SHA" in
-            *[!0-9a-f]*) refuse ;;
-            *) if [ "${#SHA}" -ne 40 ]; then refuse; fi ;;
-          esac
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: the tree is the sha's
-        if: inputs.sha != ''
-        env:
-          SHA: ${{ inputs.sha }}
-        run: |
-          head=$(git rev-parse HEAD)
-          echo "install run at $head"
-          if [ "$head" != "$SHA" ]; then
-            echo "the checkout is at $head, not $SHA, so nothing is built"
-            exit 1
-          fi
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      # The unpack starts the host's binary behind the network block, in a user and mount namespace
-      # of its own, which Ubuntu's runners refuse an unprivileged account by default.
-      - name: user namespaces and tini
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends tini
-      - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-      - name: task release-fetch and release-build
-        run: |
-          ./.tools/bin/task --output=prefixed release-fetch
-          ./.tools/bin/task --output=prefixed release-build
-      - name: the archives and their checksum file
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release
-          path: |
-            .tools/release/a/dist/*.tar.gz
-            .tools/release/a/dist/checksums.txt
-          if-no-files-found: error
-          retention-days: 7
-
-  install:
-    needs: build
-    # After the build, or with none when the caller handed its archives.
-    if: ${{ !cancelled() && (needs.build.result == 'success' || (inputs.archives && needs.build.result == 'skipped')) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    # Report-only on Windows, where the settings file's owner is not checked, so programs.git
-    # cannot be read from it; the leg still runs every step it reaches, and its record and
-    # summary say how it ended.
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: the archives
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ inputs.archives || 'release' }}
-          path: ${{ runner.temp }}/release
-      # The leg, .github/scripts/install-leg.sh, which release.yml's install runs too: the archive for
-      # the runner's system held to its line of the checksum file and installed first on the PATH, a
-      # fresh project and its golangci-lint, a new, empty home, the plugin added by path and approved
-      # once by digest, and gragas check ending green. Its summary is the leg's record, and it writes
-      # the approved digest and the check's exit code once the archive is installed, however it ends.
-      - name: the install leg
-        env:
-          TAG: ${{ inputs.tag }}
-          DIR: ${{ runner.temp }}/release
-        run: bash .github/scripts/install-leg.sh
-      # A leg that installed nothing recorded nothing, and leaves no artifact; the last job names it.
-      - name: the approved digest
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: digest-${{ matrix.os }}
-          path: ${{ runner.temp }}/digest/digest.txt
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # Green only when the Linux and macOS legs each ended their check 0 and approved the same digest:
-  # a leg that got no runner, failed or was cancelled leaves it red, and so does a digest that
-  # differs or is missing. The Windows leg is reported, not required (the comment at the
-  # top); a digest it did approve that differs is still named, as a warning.
-  # The legs are read from their records, not from needs.install.result, which a report-only leg
-  # leaves green.
-  same-digest:
-    needs: install
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: the digests
-        if: ${{ !cancelled() }}
-        # A leg that recorded nothing leaves no artifact; the next step names it.
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: digest-*
-          path: ${{ runner.temp }}/digests
-      - name: one digest on every required leg
-        run: |
-          {
-            echo "### the approved digest of each leg"
-            echo
-            echo "| leg | digest | gragas check exit | |"
-            echo "|---|---|---|---|"
-          } >> "$GITHUB_STEP_SUMMARY"
-          bad=0 first=""
-          for leg in ubuntu-latest macos-latest windows-latest; do
-            need=required
-            if [ "$leg" = windows-latest ]; then need="report-only (no settings owner check on Windows)"; fi
-            f="$RUNNER_TEMP/digests/digest-$leg/digest.txt"
-            d=none c=none
-            if [ -f "$f" ]; then
-              d=$(sed -n 1p "$f" | tr -d '\r')
-              c=$(sed -n 2p "$f" | tr -d '\r')
-            fi
-            echo "| $leg | \`${d:-none}\` | ${c:-none} | $need |" >> "$GITHUB_STEP_SUMMARY"
-            echo "$leg ($need): approved ${d:-none}, check exit ${c:-none}"
-            why=""
-            if [ ! -f "$f" ]; then
-              why="the $leg leg recorded nothing"
-            elif ! [[ $d =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              why="the $leg leg approved no digest"
-            elif [ -n "$first" ] && [ "$d" != "$first" ]; then
-              why="the $leg leg approved $d, and the first leg $first"
-            elif [ "$c" != 0 ]; then
-              why="the $leg leg's gragas check ended ${c:-none}, not 0"
-            fi
-            if [[ $d =~ ^sha256:[0-9a-f]{64}$ ]] && [ -z "$first" ] && [ "$need" = required ]; then first=$d; fi
-            if [ -z "$why" ]; then continue; fi
-            if [ "$need" = required ]; then
-              echo "$why"; bad=1
-            else
-              echo "::warning::$why (report-only on Windows)"
-            fi
-          done
-          if [ "$bad" -ne 0 ]; then exit 1; fi
-          echo "the Linux and macOS legs ended green and approved $first"
+  # birdtable/ci's go-release at a commit of its main. A called workflow's jobs get no more than this
+  # job holds: contents: write for its publish, which a run from a branch skips, and actions: read
+  # for its verdict.
+  install-run:
+    if: github.ref_type != 'tag'
+    uses: birdtable/ci/.github/workflows/go-release.yml@efe11b259800de58961e77cdf23a02e280aef12a # main
+    permissions:
+      contents: write
+      actions: read
+    with:
+      tag: ${{ inputs.tag }}
+      workflow-paths: '[".github/workflows/test.yml"]'
+      batch-branch: drain-*
+      prebuild-command: bash .github/scripts/release-build.sh prebuild
+      build-command: bash .github/scripts/release-build.sh build
+      check-command: bash .github/scripts/release-build.sh check
+      assets: '*.tar.gz'
+      # Each archive is the runner's system; install-leg.sh names the tag's archive of it,
+      # gragas_<version>_<os>_<arch>.tar.gz, and writes the digest it approved to DIGEST_FILE.
+      install: >-
+        [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"},
+        {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
+      install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
+      install-digest: '["ubuntu-latest", "macos-latest"]'

@@ -194,39 +194,48 @@ func releaseBuildProblems(script string, cross []string) []string {
 	return out
 }
 
-// installCallProblems: install-run.yml is callable with a sha, a tag and the caller's archives; given
-// archives it builds nothing and installs them; each leg is install-leg.sh; and a tag's call is a
-// concurrency group of its own that never cancels.
+// pinnedGoRelease: uses names birdtable/ci's go-release at a full commit sha.
+func pinnedGoRelease(uses string) bool {
+	sha, ok := strings.CutPrefix(uses, "birdtable/ci/.github/workflows/go-release.yml@")
+	return ok && len(sha) == 40 && strings.Trim(sha, "0123456789abcdef") == ""
+}
+
+// installCallProblems: install-run.yml is dispatched by hand with a required tag, and is one call of
+// go-release at a pinned commit, refused at a tag's own ref so its publish never runs, that runs
+// install-leg.sh on Linux and macOS and holds the two legs to one approved digest.
 func installCallProblems(text string) []string {
 	var w struct {
-		On struct {
-			WorkflowCall struct {
-				Inputs map[string]struct {
-					Required bool   `json:"required"`
-					Type     string `json:"type"`
-				} `json:"inputs"`
-			} `json:"workflow_call"`
+		On map[string]struct {
+			Inputs map[string]struct {
+				Required bool   `json:"required"`
+				Type     string `json:"type"`
+			} `json:"inputs"`
 		} `json:"on"`
 		Jobs map[string]struct {
-			If string `json:"if"`
+			If    string            `json:"if"`
+			Uses  string            `json:"uses"`
+			Steps []json.RawMessage `json:"steps"`
 		} `json:"jobs"`
 	}
 	if err := decodeWorkflow(text, &w); err != nil {
 		return []string{"install-run.yml: " + err.Error()}
 	}
 	var out []string
-	in := w.On.WorkflowCall.Inputs
-	if len(in) != 3 || !in["sha"].Required || in["tag"].Required || in["archives"].Required ||
-		in["sha"].Type != "string" || in["tag"].Type != "string" || in["archives"].Type != "string" {
-		out = append(out, "install-run.yml is not callable with a required sha and an optional tag and archives")
+	in := w.On["workflow_dispatch"].Inputs
+	if len(w.On) != 1 || len(in) != 1 || !in["tag"].Required || in["tag"].Type != "string" {
+		out = append(out, "install-run.yml is not dispatched by hand alone, with a required tag")
 	}
-	if w.Jobs["build"].If != "${{ !inputs.archives }}" {
-		out = append(out, "install-run.yml builds even when the caller hands its archives")
+	call, ok := w.Jobs["install-run"]
+	if len(w.Jobs) != 1 || !ok || len(call.Steps) > 0 || !pinnedGoRelease(call.Uses) {
+		out = append(out, "install-run.yml is not one call of go-release at a pinned commit")
+	}
+	if call.If != "github.ref_type != 'tag'" {
+		out = append(out, "install-run.yml may run at a tag's own ref, where go-release publishes")
 	}
 	for _, want := range []string{
-		"name: ${{ inputs.archives || 'release' }}\n", "        run: bash " + installLegScript + "\n",
-		"  cancel-in-progress: ${{ !inputs.tag }}\n",
-		"group: install-run-${{ inputs.tag && format('tag-{0}', inputs.tag) || inputs.sha || github.ref }}\n",
+		"      tag: ${{ inputs.tag }}\n",
+		"      install-command: DIR=\"$PWD/$DIST\" bash " + installLegScript + "\n",
+		"      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n",
 	} {
 		if !strings.Contains(text, want) {
 			out = append(out, "install-run.yml lacks "+strings.TrimSpace(want))
@@ -243,7 +252,7 @@ func installLegProblems(leg string) []string {
 	for _, want := range []string{
 		"  version=${TAG#v}\n", `archive="gragas_${version}_${os}_${arch}.tar.gz"`, "version=0.0.0-snapshot\n",
 		`if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`,
-		`if [ "$got" != "$want" ]; then`,
+		`if [ "$got" != "$want" ]; then`, `printf '%s\n' "$digest" > "$DIGEST_FILE"`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -282,14 +291,15 @@ func runsOf(w releaseWorkflow, job string) string {
 // install-leg.sh on Linux and macOS. Its token reads contents, record's the Actions runs too, and
 // release's writes contents; it reads no secret. release-build.sh builds for the Taskfile's systems,
 // publishing nothing, with a cold cache in the rebuild, and checks then verifies. install-run.yml,
-// called with archives, builds nothing, runs install-leg.sh, and holds a tag's run in a concurrency
-// group that never cancels; install-leg.sh installs the tag's own archive. Planted failures, each
+// dispatched by hand with a tag, is one pinned call of go-release that never runs at the tag itself,
+// with install-leg.sh on Linux and macOS and one digest for both; install-leg.sh installs the tag's
+// own archive and writes the digest it approved. Planted failures, each
 // named: a token that writes, a job of steps beside the call, go-release unpinned, the release ahead
 // of the record, a build-command of its own, no install on macOS, a snapshot build, a system dropped,
 // a warm rebuild, verify ahead of the check, the vuln read taken out, gragas-dev run in the record,
-// the record's checkout keeping its credentials, test.yml run on a tag again, install-run.yml not
-// callable, building beside the caller's archives, its leg not install-leg.sh, cancelling a tag's
-// run or reading its own artifact, and install-leg.sh naming the snapshot's archive on a tag.
+// the record's checkout keeping its credentials, test.yml run on a tag again, install-run.yml run
+// on a push, go-release unpinned there, run at the tag itself, its leg not install-leg.sh or its
+// digests not held, and install-leg.sh naming the snapshot's archive on a tag or writing no digest.
 func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	t.Parallel()
 	release, script, test := read(t, releaseWorkflowFile), read(t, releaseBuildScript), read(t, testWorkflowFile)
@@ -369,11 +379,11 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		install, says string
 	}{
-		"not callable":                 {plant(install, "  workflow_call:\n", "  workflow_run:\n"), "is not callable"},
-		"a build beside archives":      {plant(install, "    if: ${{ !inputs.archives }}\n", ""), "builds even when the caller hands its archives"},
-		"a leg of its own":             {plant(install, "        run: bash "+installLegScript+"\n", "        run: gragas check\n"), "lacks run: bash .github/scripts/install-leg.sh"},
-		"a tag's install cancels":      {plant(install, "  cancel-in-progress: ${{ !inputs.tag }}\n", "  cancel-in-progress: true\n"), "lacks cancel-in-progress"},
-		"the caller's archives unread": {plant(install, "name: ${{ inputs.archives || 'release' }}\n", "name: release\n"), "lacks name: ${{ inputs.archives"},
+		"run on a push":        {plant(install, "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"), "is not dispatched by hand alone"},
+		"go-release unpinned":  {plant(install, "go-release.yml@", "go-release.yml@main #"), "not one call of go-release at a pinned commit"},
+		"run at the tag":       {plant(install, "    if: github.ref_type != 'tag'\n", ""), "may run at a tag's own ref"},
+		"a leg of its own":     {plant(install, "bash "+installLegScript+"\n", "gragas check\n"), "lacks install-command"},
+		"the digests not held": {plant(install, "      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "lacks install-digest"},
 	} {
 		got := strings.Join(installCallProblems(c.install), "\n")
 		if !strings.Contains(got, c.says) {
@@ -386,6 +396,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"the snapshot on a tag": {plant(leg, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
 		"any runner taken":      {plant(leg, `if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`, `if false; then`), "lacks if [ -n \"$ARCHIVE\" ]"},
 		"the sum unchecked":     {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
+		"the digest unwritten":  {plant(leg, `printf '%s\n' "$digest" > "$DIGEST_FILE"`, `true`), "lacks printf"},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {
