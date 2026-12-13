@@ -1,5 +1,0 @@
-810d00c01ad6981774502b078ce27eca784460c7 plugins/ast-grep/2.0.0/plugin.wasm
-f6ea477ce26a5fbc2d5f61567319470e6e067982 plugins/conftest/2.0.0/plugin.wasm
-7b35ce47146748c5c1fb71503e154a5eba168b52 plugins/eslint/2.0.1/plugin.wasm
-799500fbf820899e8d1044dd1809a6e893ebca87 plugins/golangci-lint/2.0.0/plugin.wasm
-cab9392170fdc21b86dad7095c1247927d1903d7 plugins/tsc/2.0.0/plugin.wasm
