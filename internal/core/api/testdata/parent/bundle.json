@@ -22,7 +22,8 @@
     }
   ],
   "changelog": [],
-  "contract": "1.5",
+  "contract": "2.0",
+  "format": 1,
   "decisions": [],
   "health": {
     "numbers": [
@@ -78,7 +79,7 @@
   },
   "release": {
     "bump": "minor",
-    "contract": "1.5",
+    "contract": "2.0",
     "date": "2026-08-20",
     "format": 1,
     "version": "0.9.0"
@@ -138,8 +139,7 @@
     "tools": []
   },
   "versions": {
-    "contract": "1.5",
-    "engine": "0.9.0",
-    "format": 1
+    "contract": "2.0",
+    "engine": "0.9.0"
   }
 }

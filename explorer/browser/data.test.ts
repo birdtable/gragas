@@ -45,6 +45,10 @@ function fixture(name: string): Doc {
 
 const base = `${location.origin}/hosted/`;
 const bundle = fixture("bundle");
+// The fixture is written at the contract this explorer reads whole, so its
+// version is the reader's, and the majors either side of it are the others.
+const contract = String(bundle.contract);
+const readerMajor = Number(contract.split(".")[0]);
 const worker = setupWorker();
 const requests: string[] = [];
 worker.events.on("request:start", ({ request }) => {
@@ -196,12 +200,12 @@ async function notReadyForMajor(version: string): Promise<void> {
     cause: {
       kind: "not-ready",
       documentVersion: version,
-      readerVersion: "1.5",
+      readerVersion: contract,
     },
   });
-  const frame = notReadyFrame("bundle.json", version, "1.5");
+  const frame = notReadyFrame("bundle.json", version, contract);
   expect(frame).toContain(version);
-  expect(frame).toContain("1.5");
+  expect(frame).toContain(contract);
 }
 
 // The named cases ---------------------------------------------------------
@@ -277,8 +281,8 @@ describe("a missing bundle", () => {
 
 describe("the contract's majors", () => {
   test.each([
-    ["a previous major", "0.9"],
-    ["a newer major", "2.0"],
+    ["a previous major", `${String(readerMajor - 1)}.9`],
+    ["a newer major", `${String(readerMajor + 1)}.0`],
   ])("%s is the not-ready frame naming both versions", async (_, version) => {
     await expect(notReadyForMajor(version)).resolves.toBeUndefined();
   });
@@ -340,7 +344,7 @@ describe("plants: the cases fail on a fault", () => {
   });
 
   test("a document of the reader's own major fails the not-ready case", async () => {
-    await expect(notReadyForMajor("1.0")).rejects.toThrow();
+    await expect(notReadyForMajor(contract)).rejects.toThrow();
   });
 
   test("a refresh that drops the stale data fails the stale case", async () => {

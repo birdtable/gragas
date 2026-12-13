@@ -21,7 +21,7 @@ func explainGridWorld(t *testing.T, grid func(text string, rung int) string) (*p
 	t.Helper()
 	more := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
 	w, root := presetWorldFiles(t, strings.ReplaceAll(presetRules, "status: proposed", "status: active"), more)
-	w.SeedSchemas("v1/document-grid.schema.json")
+	w.SeedSchemas("v2/document-grid.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	if grid == nil {
 		return w, root
@@ -34,7 +34,7 @@ func explainGridWorld(t *testing.T, grid func(text string, rung int) string) (*p
 	b := r.Bindings[0]
 	more["book/"+proof.Path] = grid(proof.BindingText(b.Ref(r.ID)), int(b.Rung))
 	w2, root2 := presetWorldFiles(t, strings.ReplaceAll(presetRules, "status: proposed", "status: active"), more)
-	w2.SeedSchemas("v1/document-grid.schema.json")
+	w2.SeedSchemas("v2/document-grid.schema.json")
 	w2.SeedAssets(realContractSchemas(t))
 	return w2, root2
 }

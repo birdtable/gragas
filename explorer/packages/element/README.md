@@ -57,9 +57,6 @@ gragas-explorer {
 }
 ```
 
-A bundle written for an older major of the contract still renders, with the
-previous-major notice inside the element.
-
 ## Tested hosts
 
 The element is tested on a plain host page (no framework, one hostile global
