@@ -12,4 +12,7 @@ type Dependency struct {
 	// Ecosystem is the ecosystem of the manifest the row came from: Go for a
 	// go.mod, Node for a package.json.
 	Ecosystem Ecosystem
+	// Replaced is whether the manifest replaces the dependency with another
+	// source, so the build is not the version it names. Only a go.mod says so.
+	Replaced bool
 }

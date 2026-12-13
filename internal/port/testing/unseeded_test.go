@@ -82,7 +82,7 @@ func unseededTable() []unseededCase {
 		{method: "FileJournal.Recover", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Recover(root) }},
 		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},
 		{method: "FileJournal.Forget", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Forget(root, "r") }},
-		{method: "Dependencies.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Dependencies.Read(root); return err }},
+		{method: "Dependencies.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Dependencies.Read(root, "go.mod"); return err }},
 		{method: "History.Base", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.History.Base(ctx, root, "a", "b")
 			return err

@@ -19,7 +19,7 @@ func read(t *testing.T, data string) ([]model.Dependency, error) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	root := w.Seed("/work/a", map[string]string{"package.json": data})
-	return npm.Reader{Tree: w.Ports().Tree}.Read(root)
+	return npm.Reader{Tree: w.Ports().Tree}.Read(root, "package.json")
 }
 
 func TestReaderAnswersTheDependenciesContract(t *testing.T) {
@@ -29,7 +29,8 @@ func TestReaderAnswersTheDependenciesContract(t *testing.T) {
 		w := porttest.NewWorld(t)
 		return contracttest.DependenciesSetup{
 			D:    npm.Reader{Tree: w.Ports().Tree},
-			Root: w.Seed("/work/a", map[string]string{"package.json": pkgText}),
+			Root: w.Seed("/work/a", map[string]string{"package.json": pkgText, "go.mod": "module x\n\nrequire example.com/a v1.0.0\n"}),
+			Path: "package.json", Other: "go.mod",
 			Want: []model.Dependency{
 				{Name: "react", Version: "18.2.0", Ecosystem: model.EcosystemNode},
 				{Name: "zod", Version: "^3.0.0", Ecosystem: model.EcosystemNode},

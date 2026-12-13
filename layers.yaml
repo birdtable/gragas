@@ -1350,7 +1350,6 @@ external:
     pure: true
     also:
       - {owner: internal/host/gomod, files: [gomod.go], why: "the project's dependency rows (name, version, ecosystem) are the requires of its go.mod as go reads them, by modfile.ParseLax, not a hand-written parse; it parses the bytes port.Tree answered"}
-      - {owner: internal/core/plugins, files: [locate.go], why: "a plugin's go-tool locate (plugin contract 2) reads the version of one module from the require line of the project's modfile as go reads it, by modfile.Parse (ParseLax drops the replace lines), and refuses a replace of it; it parses bytes the core was handed and reaches nothing"}
     # The commit tier's read of go.mod and tools/go.mod (supply.health.2):
     # each require, its // indirect mark and each replace as go itself
     # reads them, not a hand-written parse of the file.

@@ -478,13 +478,13 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			t.Helper()
 			w := porttest.NewWorld(t)
 			want := []model.Dependency{
-				{Name: "github.com/spf13/cobra", Version: "v1.10.2", Ecosystem: model.EcosystemGo},
+				{Name: "github.com/spf13/cobra", Version: "v1.10.2", Ecosystem: model.EcosystemGo, Replaced: true},
 				{Name: "react", Version: "^18.2.0", Ecosystem: model.EcosystemNode},
 			}
 			root, empty := w.Seed("/work/a", nil), w.Seed("/work/b", nil)
-			w.SeedDependencies(root, want)
-			w.SeedDependencies(empty, nil)
-			return contracttest.DependenciesSetup{D: w.Ports().Dependencies, Root: root, Want: want, Empty: empty}
+			w.SeedDependencies(root, "go.mod", want)
+			w.SeedDependencies(empty, "go.mod", nil)
+			return contracttest.DependenciesSetup{D: w.Ports().Dependencies, Root: root, Path: "go.mod", Other: "package.json", Want: want, Empty: empty}
 		})
 	})
 	t.Run("Lock", func(t *testing.T) {

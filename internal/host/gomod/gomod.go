@@ -1,13 +1,14 @@
 // Package gomod is the adapter of port.Dependencies for the Go ecosystem: it
-// reads the requires of a root's go.mod, indirect ones included, as go reads
-// them, by golang.org/x/mod/modfile and no parser of its own. A replace or an
-// exclude is not a dependency and is not read.
+// reads the requires of a go.mod, indirect ones included, as go reads a main
+// module's, by golang.org/x/mod/modfile and no parser of its own. A row is
+// Replaced when a replace line names its module.
 package gomod
 
 import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 
 	"golang.org/x/mod/modfile"
 
@@ -15,36 +16,53 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// File is the file Reader reads, from the root of the project.
+// File is the name of the manifest Reader reads.
 const File = "go.mod"
 
 // maxManifest is the most bytes a go.mod is read to; a larger file is an
 // error, not a read.
 const maxManifest = 8 << 20
 
-// Reader reads the go.mod of a root through Tree.
+// Reader reads a go.mod through Tree.
 type Reader struct{ Tree port.Tree }
 
 var _ port.Dependencies = Reader{}
 
-// Read answers one row for each require of the root's go.mod, in the file's
-// order. A root with no go.mod has no rows. A file that is not a modfile, or
-// is over the cap, is an error that names it, and no rows.
-func (r Reader) Read(root model.Root) ([]model.Dependency, error) {
-	data, err := r.Tree.ReadSoleWithin(root, File, maxManifest)
+// Read answers one row for each require of the go.mod at p, in the file's
+// order, as the port says. Tree.Read follows no link, and a file of more than
+// one name is read: a package manager's store hard-links what it installs.
+func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
+	if path.Base(p) != File {
+		return nil, nil
+	}
+	e, err := r.Tree.Stat(root, p)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", File, err)
+		return nil, fmt.Errorf("%s: %w", p, err)
 	}
-	f, err := modfile.ParseLax(File, data, nil)
+	if e.Size > maxManifest {
+		return nil, fmt.Errorf("%s: too large to read (%d bytes, over %d)", p, e.Size, maxManifest)
+	}
+	data, err := r.Tree.Read(root, p)
 	if err != nil {
-		return nil, fmt.Errorf("%s: not a go.mod: %w", File, err)
+		return nil, fmt.Errorf("%s: %w", p, err)
+	}
+	if len(data) > maxManifest {
+		return nil, fmt.Errorf("%s: too large to read (over %d bytes)", p, maxManifest)
+	}
+	f, err := modfile.Parse(p, data, nil)
+	if err != nil {
+		return nil, fmt.Errorf("%s: not a go.mod: %w", p, err)
+	}
+	replaced := map[string]bool{}
+	for _, rep := range f.Replace {
+		replaced[rep.Old.Path] = true
 	}
 	var rows []model.Dependency
 	for _, req := range f.Require {
-		rows = append(rows, model.Dependency{Name: req.Mod.Path, Version: req.Mod.Version, Ecosystem: model.EcosystemGo})
+		rows = append(rows, model.Dependency{Name: req.Mod.Path, Version: req.Mod.Version, Ecosystem: model.EcosystemGo, Replaced: replaced[req.Mod.Path]})
 	}
 	return rows, nil
 }

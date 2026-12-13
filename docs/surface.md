@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b1aea1a9bd4140387be5e0bbfe63db345535edc27bb40d5160addf9cf44f32a8`
+Listing digest: `sha256:dc4f9b9b74956698f0a4561b2dd9365f1a3b3337792a74e241d381d9ed5490c4`
 
-Listing sum: `33e3b8d43a46df7dda8ac6dc93f8ccf2155dbbaf08f573c26bc275659b84ca75`
+Listing sum: `76966872bc50ea89ee9d41ca050a44e767c737b14012d1b2256dd2ecbcf53ae4`
 
 ## internal/port
 
@@ -33,7 +33,7 @@ Listing sum: `33e3b8d43a46df7dda8ac6dc93f8ccf2155dbbaf08f573c26bc275659b84ca75`
 - `Clock` (type) **experimental**: `interface{}` - Clock tells the time.
 - `Clock.Now` (method) **experimental**: `func() time.Time` - Now answers the present instant in UTC.
 - `Dependencies` (type) **experimental**: `interface{}` - Dependencies reads the dependencies a root's project names in its manifests.
-- `Dependencies.Read` (method) **experimental**: `func(root model.Root) ([]model.Dependency, error)` - Read answers the dependencies of the project at root, one row for each dependency of each manifest the adapter reads, the manifests in the order of their ecosystem's name and the rows of one manifest in the order its file gives them or, where a file has no order, by name.
+- `Dependencies.Read` (method) **experimental**: `func(root model.Root, path string) ([]model.Dependency, error)` - Read answers the dependencies the manifest at path names, slash-separated and relative to root: one row for each, in the order its file gives them or, where a file has no order, by name.
 - `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, Journal and Lock answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
 - `ErrChanged` (var) **experimental** - ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld matches when the file does not hold what the caller named.
 - `ErrContract` (var) **experimental** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
@@ -353,7 +353,7 @@ Listing sum: `33e3b8d43a46df7dda8ac6dc93f8ccf2155dbbaf08f573c26bc275659b84ca75`
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
-- `Dependency` (type) **experimental**: `struct{Name string; Version string; Ecosystem Ecosystem}` - Dependency is one dependency a project's manifest names: the name and the version as the manifest writes them, and the ecosystem whose manifest it is.
+- `Dependency` (type) **experimental**: `struct{Name string; Version string; Ecosystem Ecosystem; Replaced bool}` - Dependency is one dependency a project's manifest names: the name and the version as the manifest writes them, and the ecosystem whose manifest it is.
 - `Diagnostic` (type) **experimental**: `struct{Key string; Message string; Path string; Line int; Column int; Severity string; URL string}` - Diagnostic is one finding an enforcer printed over fixtures.
 - `DiffOptions` (const) **experimental**: `= "options"` - What two bindings of an entry can differ in.
 - `DiffSeverity` (const) **experimental**: `= "severity"` - What two bindings of an entry can differ in.
@@ -1920,3 +1920,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7409848374ed091906eb2272a57ae7bba1bb94fcfa9f2cc997a35f9bee0b66f8` the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental
 - step `96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430` port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental
 - step `e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350` port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental.
+- step `42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f` Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental.

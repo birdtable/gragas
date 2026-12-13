@@ -129,11 +129,12 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 // the port's, and no rows come with it.
 type dependencies []port.Dependencies
 
-// Read answers the rows of every adapter for root.
-func (d dependencies) Read(root model.Root) ([]model.Dependency, error) {
+// Read answers the rows of every adapter for the manifest at path, of which
+// the adapter for its ecosystem answers and the rest answer none.
+func (d dependencies) Read(root model.Root, path string) ([]model.Dependency, error) {
 	var rows []model.Dependency
 	for _, a := range d {
-		got, err := a.Read(root)
+		got, err := a.Read(root, path)
 		if err != nil {
 			return nil, err
 		}

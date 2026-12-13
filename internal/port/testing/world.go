@@ -90,7 +90,8 @@ type World struct {
 	// fileJournals is each root's file journal.
 	fileJournals map[model.Root]*fileJournal
 	// dependencies is the rows Dependencies.Read answers for each root.
-	dependencies map[model.Root][]model.Dependency
+	dependencies map[depKey][]model.Dependency
+	depErrs      map[depKey]error
 
 	// Writes is every Replace, Append and Remove the Writer or a run of the
 	// FileJournal took, in order.

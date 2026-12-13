@@ -169,7 +169,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `github.com/birdtable/go-run/runlog` | `internal/host/fs` |
 | `github.com/santhosh-tekuri/jsonschema` | `internal/host/jsonschema` |
 | `golang.org/x/mod/semver` | `internal/model`, and `cmd/gragas-dev` in `pseudo.go` (the commit tier's hold on go.mod (supply.health.2) reads a prerelease of a module version as go does, beside modfile and module, where model's helpers read versions without the v), a pure library |
-| `golang.org/x/mod/modfile` | `cmd/gragas-dev`, and `internal/host/gomod` in `gomod.go` (the project's dependency rows (name, version, ecosystem) are the requires of its go.mod as go reads them, by modfile.ParseLax, not a hand-written parse; it parses the bytes port.Tree answered), and `internal/core/plugins` in `locate.go` (a plugin's go-tool locate (plugin contract 2) reads the version of one module from the require line of the project's modfile as go reads it, by modfile.Parse (ParseLax drops the replace lines), and refuses a replace of it; it parses bytes the core was handed and reaches nothing), a pure library |
+| `golang.org/x/mod/modfile` | `cmd/gragas-dev`, and `internal/host/gomod` in `gomod.go` (the project's dependency rows (name, version, ecosystem) are the requires of its go.mod as go reads them, by modfile.ParseLax, not a hand-written parse; it parses the bytes port.Tree answered), a pure library |
 | `golang.org/x/mod/module` | `cmd/gragas-dev`, and `internal/core/plugins` in `locate.go` (a go-tool locate holds the module and version of a go.sum line to module.Check, as go names them, not a hand-written pattern), a pure library |
 | `golang.org/x/text` | `internal/host/jsonschema` |
 | `golang.org/x/crypto/ssh` | `internal/host/git` |

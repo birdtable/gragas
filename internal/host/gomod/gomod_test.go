@@ -13,13 +13,13 @@ import (
 // over is one byte past what a go.mod is read to.
 const over = 8<<20 + 1
 
-const modText = "module example.com/x\n\ngo 1.22\n\nrequire (\n\tgithub.com/spf13/cobra v1.10.2\n\tgolang.org/x/text v0.44.0 // indirect\n\tgithub.com/a/b v0.1.0\n)\n\nreplace golang.org/x/text => ../text\n"
+const modText = "module example.com/x\n\ngo 1.22\n\nrequire (\n\tgithub.com/spf13/cobra v1.10.2\n\tgolang.org/x/text v0.44.0 // indirect\n\tgithub.com/a/b v0.1.0\n)\n\nreplace github.com/a/b => ../b\n"
 
 func read(t *testing.T, files map[string]string) ([]model.Dependency, error) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	root := w.Seed("/work/a", files)
-	return gomod.Reader{Tree: w.Ports().Tree}.Read(root)
+	return gomod.Reader{Tree: w.Ports().Tree}.Read(root, "go.mod")
 }
 
 func TestReaderAnswersTheDependenciesContract(t *testing.T) {
@@ -29,11 +29,12 @@ func TestReaderAnswersTheDependenciesContract(t *testing.T) {
 		w := porttest.NewWorld(t)
 		return contracttest.DependenciesSetup{
 			D:    gomod.Reader{Tree: w.Ports().Tree},
-			Root: w.Seed("/work/a", map[string]string{"go.mod": modText}),
+			Root: w.Seed("/work/a", map[string]string{"go.mod": modText, "package.json": `{"dependencies": {"react": "^18"}}`}),
+			Path: "go.mod", Other: "package.json",
 			Want: []model.Dependency{
 				{Name: "github.com/spf13/cobra", Version: "v1.10.2", Ecosystem: model.EcosystemGo},
 				{Name: "golang.org/x/text", Version: "v0.44.0", Ecosystem: model.EcosystemGo},
-				{Name: "github.com/a/b", Version: "v0.1.0", Ecosystem: model.EcosystemGo},
+				{Name: "github.com/a/b", Version: "v0.1.0", Ecosystem: model.EcosystemGo, Replaced: true},
 			},
 			Empty: w.Seed("/work/b", nil),
 		}
