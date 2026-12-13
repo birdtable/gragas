@@ -77,10 +77,12 @@ func checkColumns(r Row) error {
 	return nil
 }
 
-// control is whether s holds a control character not in allowed.
+// control is whether s holds a control character not in allowed: C0, DEL,
+// or C1, whose next line (U+0085) breaks a line and whose CSI (U+009B)
+// starts a terminal's escape.
 func control(s, allowed string) bool {
 	for _, r := range s {
-		if (r < 0x20 || r == 0x7f) && !strings.ContainsRune(allowed, r) {
+		if (r < 0x20 || (r >= 0x7f && r <= 0x9f)) && !strings.ContainsRune(allowed, r) {
 			return true
 		}
 	}

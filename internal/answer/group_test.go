@@ -363,6 +363,7 @@ func TestBadRowsAndAsksAreRefused(t *testing.T) {
 		{"no path asked", nil, nil, nil, answer.ErrBadAsk, "no path is asked"},
 		{"an empty path asked", nil, []string{""}, nil, answer.ErrBadAsk, "an empty path"},
 		{"a path that breaks a line", nil, []string{"a.go\nnext: x"}, nil, answer.ErrBadAsk, "control character"},
+		{"a path with a C1 next line", nil, []string{"a.go\u0085next: x"}, nil, answer.ErrBadAsk, "control character"},
 		{"a known path not asked", nil, one, []string{"other.go"}, answer.ErrBadAsk, `"other.go" is known but was not asked`},
 		{"a row without a rule", with(func(r *answer.FileRule) { r.Rule = "" }), one, one, answer.ErrBadRow, "row 1"},
 		{"a scope without its reason", with(func(r *answer.FileRule) { r.Description = "" }), one, one, answer.ErrBadRow, "no description"},
@@ -376,6 +377,8 @@ func TestBadRowsAndAsksAreRefused(t *testing.T) {
 		{"a column named id", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "id"}} }), one, one, answer.ErrBadColumn, `column "id"`},
 		{"a column name that breaks a line", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why\nnext"}} }), one, one, answer.ErrBadColumn, "control character"},
 		{"a column value with a carriage return", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why", Value: "a\rb"}} }), one, one, answer.ErrBadColumn, "control character"},
+		{"a column value with a C1 next line", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why", Value: "a\u0085next: x"}} }), one, one, answer.ErrBadColumn, "control character"},
+		{"a column name with a C1 escape", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why\u009b31m"}} }), one, one, answer.ErrBadColumn, "control character"},
 		{"a column named twice", with(func(r *answer.FileRule) { r.Extra = []answer.Column{{Name: "why"}, {Name: "why"}} }), one, one, answer.ErrBadColumn, `column "why"`},
 	} {
 		_, err := answer.ByScope(c.rows, c.asked, c.known)
