@@ -1062,6 +1062,14 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
+  # The store (G15) is a Go module of its own, store/, linked through cgo, which
+  # the root module is not: no owner, so no file of the root imports the driver
+  # or the store, and the root's CGO_ENABLED=0 builds and the release stay as
+  # they are. Gragas links the store when the release form is decided.
+  - path: github.com/duckdb
+    why: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
+  - path: github.com/birdtable/gragas/store
+    why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
