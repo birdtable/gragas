@@ -1358,7 +1358,7 @@ func tagThere(name string) error {
 // cache's own folder, with a copy of the folder at from that follows no link.
 // It is here because confine is imported by this file alone.
 func (g *Git) copyFolder(cache *os.Root, name, folder string, from *os.Root) error {
-	if err := confine.RemoveAll(cache, name+"/"+filepath.Base(folder)); err != nil {
+	if err := confine.RemoveAll(cache, filepath.Join(name, filepath.Base(folder))); err != nil {
 		return g.failed("the releases cache could not be written", err)
 	}
 	return g.unpack(cache, name, folder, func(made *os.Root) error { return confine.CopyTree(made, from) })
