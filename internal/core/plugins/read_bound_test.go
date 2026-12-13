@@ -7,7 +7,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -48,9 +47,9 @@ func TestALocatedFileThatGrewPastItsBoundIsNeverReadWhole(t *testing.T) {
 	release := w.Seed("/rel", map[string]string{"package.json": grown})
 	whole := 0
 	tree := grew{Tree: w.Ports().Tree, path: "package.json", before: int64(len(`{"name": "lintcfg"}`)), whole: &whole}
-	l := npmLocate()
-	got, err := plugins.BuildName(tree, release, plugin.Locate{Npm: &l})
-	if !errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "over its bound") || got != "" {
+	project := w.Seed("/proj", map[string]string{"node_modules/lintcfg/package.json": `{"name": "lintcfg", "version": "1.0.0"}`})
+	got, err := plugins.LocateNpm(tree, release, project, "node_modules", npmLocate())
+	if !errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "over its bound") || got != (plugins.Located{}) {
 		t.Errorf("got %q, %v; want refused as over its bound", got, err)
 	}
 	if whole != 0 {
