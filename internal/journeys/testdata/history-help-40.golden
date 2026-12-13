@@ -40,6 +40,10 @@ $ gragas history --help
 
     --accessible       Plain questions
                        (ACCESSIBLE)
+    --all              Help lists every
+                       command, not only
+                       those that run
+                       here
     --at               Read the history
                        as it is at this
                        tag, commit or

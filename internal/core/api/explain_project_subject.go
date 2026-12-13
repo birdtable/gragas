@@ -20,21 +20,26 @@ import (
 // ExplainProject is what the project around start says of the subject asked
 // for, against the release its lock names: with two words a tool and one of its
 // entry keys (a config line, named by its key); with one, a rule by its id or
-// an alias it had, else a path of the project, which names the rules scoped to
-// it. It reads the explain index and the config cache and writes them when
-// they no longer hold; it writes nothing else. A rule or path that is not
-// there is an *UnknownRule.
+// an alias it had, else a path of the project, which names every rule that
+// applies to it by the pin's parts and kinds, enforced or not; the path need
+// not exist. It reads the explain index and the config cache and writes them when
+// they no longer hold; it writes nothing else. A rule that is not there
+// and a path outside the project are an *UnknownRule; a path no part covers is
+// an answer with no rules.
 func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (model.ProjectExplained, error) {
 	r, err := readProject(ctx, p, start, pinFile, ask)
 	if err != nil {
 		return model.ProjectExplained{}, err
 	}
-	out := model.ProjectExplained{Asked: strings.Join(asked, " "), Release: r.l.Pin.Version, Observations: []model.ObservedEntry{}}
-	subject, rule, wanted, tools, err := r.subjectOf(asked)
+	out := model.ProjectExplained{Asked: strings.Join(asked, " "), Release: r.l.Pin.Version, Observations: []model.ObservedEntry{}, Rules: []model.PathRule{}}
+	subject, rule, rows, wanted, tools, err := r.subjectOf(asked)
 	if err != nil {
 		return model.ProjectExplained{}, err
 	}
 	out.Subject, out.Rule = subject, rule
+	if subject == model.SubjectPath {
+		out.Rules = pathRules(rows)
+	}
 	for _, tool := range tools {
 		row := r.toolRow(ctx, tool)
 		if row.Unknown != "" {
@@ -57,9 +62,10 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 
 // subjectOf is what asked names: with two words a tool and an entry key; with
 // one a rule, else a path. It answers the entry keys wanted of each tool, and
-// the tools in the order they were found. A rule or path that is not there is
-// an *UnknownRule.
-func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, rule model.RuleID, wanted map[string][]string, tools []string, err error) {
+// the tools in the order they were found, and for a path the rules that apply
+// to it. A rule that is not there, and a path outside the project, are an
+// *UnknownRule.
+func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, rule model.RuleID, rows []project.IndexRow, wanted map[string][]string, tools []string, err error) {
 	wanted = map[string][]string{}
 	add := func(tool, key string) {
 		if !slices.Contains(tools, tool) {
@@ -72,11 +78,11 @@ func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, r
 	switch len(asked) {
 	case 2:
 		add(asked[0], asked[1])
-		return model.SubjectEntry, "", wanted, tools, nil
+		return model.SubjectEntry, "", nil, wanted, tools, nil
 	case 1:
 		subject, rule, rows, err := r.ruleOrPath(asked[0])
 		if err != nil {
-			return "", "", nil, nil, err
+			return "", "", nil, nil, nil, err
 		}
 		for _, row := range rows {
 			for _, e := range row.Entries {
@@ -84,9 +90,9 @@ func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, r
 				add(tool, key)
 			}
 		}
-		return subject, rule, wanted, tools, nil
+		return subject, rule, rows, wanted, tools, nil
 	}
-	return "", "", nil, nil, &UnknownRule{Asked: strings.Join(asked, " ")}
+	return "", "", nil, nil, nil, &UnknownRule{Asked: strings.Join(asked, " ")}
 }
 
 // ruleOrPath is the rows of the one word asked: a rule by its id or an alias
@@ -119,37 +125,103 @@ func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 	return nil
 }
 
-// rowsAt are the index rows scoped to a folder that holds the path asked, and
-// whether the project has such a path at all.
+// rowsAt are the index rows of the rules that apply to the path asked: the
+// pin's parts and kinds, narrowed by the nearest manifest, judged against each
+// rule's own parts, kinds, paths and exemptions (project.Scope.Applies). The
+// path is typed from the working folder and need not exist. found is false for
+// a path outside the project.
 func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool, err error) {
-	// a path is typed from the working folder, and the tree is read from the root
 	rel := path.Join(r.here, asked)
+	isDir := strings.HasSuffix(asked, "/")
 	if rel == ".." || strings.HasPrefix(rel, "../") || path.IsAbs(asked) {
-		return nil, false, nil // outside the project: no such path in it
-	}
-	entry, err := r.p.Tree.Stat(r.l.Root, rel)
-	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
 	}
+	if rel == "." {
+		rel = ""
+	}
+	sc, err := project.ScopeOf(r.p.Tree, r.l, project.Names(r.ask.Files), rel)
+	switch {
+	case errors.Is(err, port.ErrOutside):
+		return nil, false, nil // not below the pin's folder: no part is there
+	case err != nil:
+		return nil, false, fmt.Errorf("read what applies to %s: %w", rel, err)
+	}
+	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
-		return nil, false, fmt.Errorf("look for %s: %w", rel, err)
-	}
-	dir := path.Dir(rel)
-	if entry.Dir {
-		dir = rel
-	}
-	if dir == "." {
-		dir = ""
+		return nil, false, err
 	}
 	for _, row := range r.idx.Rows {
-		for _, g := range row.Scope {
-			if folderGlob(g, dir) {
-				rows = append(rows, row)
-				break
-			}
+		if row.Standing == string(model.Retired) {
+			continue
+		}
+		if appliesTo(sc, row, dirs) {
+			rows = append(rows, row)
 		}
 	}
 	return rows, true, nil
+}
+
+// appliesTo is whether the rule of row applies to a path, whose candidates are
+// the path itself and its folder: in scope when the scope matches one of them,
+// and not exempt when no exemption matches one of them. The two are judged
+// apart, so an exemption of the folder lifts a rule whose scope matched the file.
+func appliesTo(sc project.Scope, row project.IndexRow, cands []string) bool {
+	scoped := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds}}
+	exempted := model.Rule{ID: model.RuleID(row.ID)}
+	for _, e := range row.Exemptions {
+		exempted.Exemptions = append(exempted.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds})
+	}
+	judged := func(r model.Rule, v project.Verdict) bool {
+		return slices.ContainsFunc(cands, func(c string) bool { return sc.Applies(r, c, folderGlob).Verdict == v })
+	}
+	return judged(scoped, project.InScope) && !judged(exempted, project.Exempt)
+}
+
+// dirsOf are what a rule's globs are matched against for rel: a folder is
+// itself; a file, written or not, is itself and the folder it is in, so a file
+// glob and a folder glob both reach it. A path typed with a trailing slash
+// (isDir) names a folder.
+func (r *projectRead) dirsOf(rel string, isDir bool) ([]string, error) {
+	if rel == "" {
+		return []string{""}, nil
+	}
+	entry, err := r.p.Tree.Stat(r.l.Root, rel)
+	up := path.Dir(rel)
+	if up == "." {
+		up = ""
+	}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		if isDir {
+			return []string{rel}, nil
+		}
+		return []string{rel, up}, nil
+	case err != nil:
+		return nil, fmt.Errorf("look for %s: %w", rel, err)
+	case entry.Dir:
+		return []string{rel}, nil
+	}
+	return []string{rel, up}, nil
+}
+
+// pathRules are the rows as the rules a path answers with, each with the
+// tools that hold it and by which keys, in the index's order.
+func pathRules(rows []project.IndexRow) []model.PathRule {
+	out := []model.PathRule{}
+	for _, row := range rows {
+		pr := model.PathRule{Rule: model.RuleID(row.ID), Statement: row.Statement, Status: row.Standing, HeldBy: []model.HeldBy{}}
+		for _, e := range row.Entries {
+			tool, key, _ := strings.Cut(e, ":")
+			i := slices.IndexFunc(pr.HeldBy, func(h model.HeldBy) bool { return h.Tool == tool })
+			if i < 0 {
+				pr.HeldBy = append(pr.HeldBy, model.HeldBy{Tool: tool, Keys: []string{}})
+				i = len(pr.HeldBy) - 1
+			}
+			pr.HeldBy[i].Keys = append(pr.HeldBy[i].Keys, key)
+		}
+		out = append(out, pr)
+	}
+	return out
 }
 
 // ToolsProject is the tools of the project around start against the release
@@ -180,6 +252,9 @@ type ProjectExplainDoc struct {
 func ProjectExplainDocument(e model.ProjectExplained) ProjectExplainDoc {
 	if e.Observations == nil {
 		e.Observations = []model.ObservedEntry{}
+	}
+	if e.Rules == nil {
+		e.Rules = []model.PathRule{}
 	}
 	return ProjectExplainDoc{Schema: ExplainProjectSchema, Contract: model.ContractVersion, Command: "explain", Word: string(model.Done), ProjectExplained: e}
 }

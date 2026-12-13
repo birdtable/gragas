@@ -1,6 +1,7 @@
 package explain
 
 import (
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"strings"
 	"testing"
 
@@ -93,5 +94,35 @@ func TestTheLeadShowsTheCellsBehindTheProof(t *testing.T) {
 	if len(got) != 2 || len(got[1].Rows) != 2 ||
 		strings.Join(got[1].Rows[1], "|") != "lint-a source: wrap|-|not run|-|-|tool not in the tested set" {
 		t.Errorf("a tool outside the tested set: %v, want its pass and a not-run row with the reason", got)
+	}
+}
+
+// TestAPathsJSONAndScreenSayTheSameRules: each rule of the document under
+// --json has one row on the screen, with the same status and holders.
+// Risk: a rule or a holder that one of the two drops.
+func TestAPathsJSONAndScreenSayTheSameRules(t *testing.T) {
+	t.Parallel()
+	e := model.ProjectExplained{Asked: "a/x.go", Subject: model.SubjectPath, Release: "1.0.0", Rules: []model.PathRule{
+		{Rule: "a.1", Statement: "Held.", Status: "active", HeldBy: []model.HeldBy{{Tool: "lint", Keys: []string{"k1", "k2"}}}},
+		{Rule: "a.2", Statement: "Not held.", Status: "proposed", HeldBy: []model.HeldBy{}},
+	}}
+	doc := coreapi.ProjectExplainDocument(e)
+	var tbl model.Table
+	for _, b := range projectLead(e) {
+		if x, ok := b.(model.Table); ok {
+			tbl = x
+		}
+	}
+	if len(tbl.Rows) != len(doc.Rules) {
+		t.Fatalf("screen has %d rows, JSON %d rules", len(tbl.Rows), len(doc.Rules))
+	}
+	for i, r := range doc.Rules {
+		row := tbl.Rows[i]
+		if row[0] != string(r.Rule) || row[1] != r.Status || row[2] != heldBy(r.HeldBy) {
+			t.Errorf("row %v does not say rule %+v", row, r)
+		}
+	}
+	if tbl.Rows[0][2] != "tool lint k1, k2" || tbl.Rows[1][2] != "no tool" {
+		t.Errorf("held by cells = %q, %q", tbl.Rows[0][2], tbl.Rows[1][2])
 	}
 }

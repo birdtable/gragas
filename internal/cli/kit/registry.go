@@ -305,3 +305,20 @@ func Listing(name string, order int, summary string, examples [2]Example) Comman
 	return Command{Name: name, Order: order, Spec: true, Context: InBoth, Ends: EndsListing, State: Built,
 		Summary: summary, Examples: examples, Exits: []model.Word{model.Done}, JSONKind: name}
 }
+
+// Word is the context as a document says it: rulebook, project, both or
+// anywhere. The table and menus keep the letter; the command tree and an agent
+// read the word.
+func (c Context) Word() string {
+	switch c {
+	case InRulebook:
+		return "rulebook"
+	case InProject:
+		return "project"
+	case InBoth:
+		return "both"
+	case Anywhere:
+		return "anywhere"
+	}
+	return string(c)
+}

@@ -77,12 +77,14 @@ type CommandTree struct {
 
 // TreeCommand is one command of the tree.
 type TreeCommand struct {
-	Path        string     `json:"path"`
-	State       string     `json:"state"`
-	Positionals string     `json:"positionals"`
-	Flags       []TreeFlag `json:"flags"`
-	Exits       []TreeExit `json:"exits"`
-	JSONKind    string     `json:"json_kind"`
+	Path        string `json:"path"`
+	State       string `json:"state"`
+	Positionals string `json:"positionals"`
+	// Context is where the command runs: rulebook, project, both or anywhere.
+	Context  string     `json:"context"`
+	Flags    []TreeFlag `json:"flags"`
+	Exits    []TreeExit `json:"exits"`
+	JSONKind string     `json:"json_kind"`
 }
 
 // TreeFlag is a flag with its type and default.
