@@ -63,7 +63,9 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 	}
 	var rows []model.Dependency
 	for _, req := range f.Require {
-		if err := module.Check(req.Mod.Path, req.Mod.Version); err != nil {
+		// a require a replace covers is built from where the replace points, so
+		// go holds its path to no registry's form: mylib => ./mylib is a module
+		if err := module.Check(req.Mod.Path, req.Mod.Version); err != nil && !replaced[req.Mod.Path] {
 			return nil, fmt.Errorf("%s: requires %s at %s, which go refuses: %w", p, req.Mod.Path, req.Mod.Version, err)
 		}
 		rows = append(rows, model.Dependency{Name: req.Mod.Path, Version: req.Mod.Version, Ecosystem: model.EcosystemGo, Replaced: replaced[req.Mod.Path]})

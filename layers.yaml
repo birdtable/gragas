@@ -649,7 +649,7 @@ layers:
     kind: host
     packages:
       - internal/host/gomod
-    holds: "the adapter of port.Dependencies for the Go ecosystem: the requires of a root's go.mod, indirect ones included, as go reads them, by modfile.ParseLax and no parser of its own, read through port.Tree to a cap of 8 MiB"
+    holds: "the adapter of port.Dependencies for the Go ecosystem: the requires of a root's go.mod, indirect ones included, as go reads them, by modfile.Parse and no parser of its own, read through port.Tree to a cap of 8 MiB"
     template: "a host package that reads one thing of the system"
     product: "gragas's: the rows of a go.mod as the Dependencies port gives them; the parse is golang.org/x/mod's, and no platform home is named in this table"
     may:
@@ -1349,7 +1349,7 @@ external:
     owner: cmd/gragas-dev
     pure: true
     also:
-      - {owner: internal/host/gomod, files: [gomod.go], why: "the project's dependency rows (name, version, ecosystem) are the requires of its go.mod as go reads them, by modfile.ParseLax, not a hand-written parse; it parses the bytes port.Tree answered"}
+      - {owner: internal/host/gomod, files: [gomod.go], why: "the project's dependency rows (name, version, ecosystem) are the requires of its go.mod as go reads them, by modfile.Parse, not a hand-written parse; it parses the bytes port.Tree answered"}
     # The commit tier's read of go.mod and tools/go.mod (supply.health.2):
     # each require, its // indirect mark and each replace as go itself
     # reads them, not a hand-written parse of the file.
