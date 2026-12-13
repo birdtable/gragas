@@ -862,6 +862,23 @@ layers:
       - io
     why: "arch.layers.7, arch.shared.8: a leaf imports nothing of gragas's; it alone sums with crypto/sha256, so every package that sums imports it and nothing else does; shared package of the row: internal/digest"
 
+  - layer: answer
+    kind: pure
+    packages:
+      - internal/answer
+    holds: "answer: the size guard of an answer; groups of rows in (one group per scope that held), text or one JSON document out, cut to a token limit with every group's description and count kept, file-level groups first, and the next command given by the caller"
+    template: "a leaf package"
+    product: "gragas's until platform rules otherwise: the answer the query command and the hooks print; no platform home is named in this table"
+    may: []
+    std:
+      - bytes
+      - encoding/json
+      - errors
+      - fmt
+      - slices
+      - strings
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file and runs nothing, so what it prints is a function of the groups and the options handed in"
+
   - layer: canon
     kind: pure
     packages:
