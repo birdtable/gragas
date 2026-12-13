@@ -1,0 +1,348 @@
+package store
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+)
+
+// The vocabulary and scoping tables are the truth in files (D16, D25), one
+// JSON-lines file per table at <dir>/<table>.jsonl, a row a line, sorted by
+// key so that a change is a one-line diff. Nothing here builds SQL from data
+// (D30): a row is read into a struct and bound as parameters.
+//
+// A scope's id is readable and assigned in the rulebook, like a rule's, so no
+// sequence number or position reaches a file. gragas reads nothing from a
+// file's name (D31): the same rows under other file names load to equal tables.
+// The rules, with their scope ids and exemptions, stay in <part>/<concern>.jsonl
+// (D16) and are split into rule_scopes and exemptions by the rule loader.
+
+type dimensionRow struct {
+	DimensionID string `json:"dimension_id"`
+	Description string `json:"description"`
+	IsRequired  bool   `json:"is_required"`
+}
+
+type tagRow struct {
+	TagID       string `json:"tag_id"`
+	DimensionID string `json:"dimension_id"`
+	Description string `json:"description"`
+}
+
+type tagRelationRow struct {
+	TagID        string `json:"tag_id"`
+	RelatedTagID string `json:"related_tag_id"`
+	Relation     string `json:"relation"`
+}
+
+type tagMatcherRow struct {
+	TagID       string `json:"tag_id"`
+	MatcherKind string `json:"matcher_kind"`
+	Pattern     string `json:"pattern,omitempty"`
+	Name        string `json:"name,omitempty"`
+}
+
+type savedQueryRow struct {
+	SavedQueryID string `json:"saved_query_id"`
+	Description  string `json:"description"`
+	Query        string `json:"query"`
+}
+
+type settingRow struct {
+	SettingID string `json:"setting_id"`
+	Value     string `json:"value"`
+}
+
+type scopeRow struct {
+	ScopeID     string `json:"scope_id"`
+	Description string `json:"description"`
+}
+
+type scopeTagRow struct {
+	ScopeID    string `json:"scope_id"`
+	TagID      string `json:"tag_id"`
+	IsExcluded bool   `json:"is_excluded"`
+}
+
+type ruleTagRow struct {
+	RuleID string `json:"rule_id"`
+	TagID  string `json:"tag_id"`
+}
+
+// readTable reads <dir>/<name>.jsonl into rows; a file that is not there is an
+// empty table, and a field the row does not name is refused.
+func readTable[T any](dir, name string) (rows []T, err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	f, err := root.Open(name + ".jsonl")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 1<<16), 1<<24)
+	for n := 1; sc.Scan(); n++ {
+		dec := json.NewDecoder(bytes.NewReader(sc.Bytes()))
+		dec.DisallowUnknownFields()
+		var r T
+		if err := dec.Decode(&r); err != nil {
+			return nil, fmt.Errorf("store: %s.jsonl line %d: %w", name, n, err)
+		}
+		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("store: %s.jsonl line %d: more than one value", name, n)
+		}
+		rows = append(rows, r)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("store: %s.jsonl: %w", name, err)
+	}
+	return rows, nil
+}
+
+// writeTable writes rows as <dir>/<name>.jsonl, a compact line each and no
+// HTML escaping; no rows is no file.
+func writeTable[T any](dir, name string, rows []T) (err error) {
+	if len(rows) == 0 {
+		return nil
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	for _, r := range rows {
+		if err := enc.Encode(r); err != nil {
+			return fmt.Errorf("store: %s: %w", name, err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	f, err := root.OpenFile(name+".jsonl", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	if _, err := f.Write(buf.Bytes()); err != nil {
+		return fmt.Errorf("store: %s: %w", name, err)
+	}
+	return nil
+}
+
+// queryRows runs q and scans each row with scan.
+func queryRows[T any](ctx context.Context, db *sql.DB, q string, scan func(*sql.Rows) (T, error)) (out []T, err error) {
+	rows, err := db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer func() { err = errors.Join(err, closeRows(rows)) }()
+	for rows.Next() {
+		r, err := scan(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	return out, nil
+}
+
+// LoadTables reads the vocabulary and scoping tables under dir. The rules they
+// point at are loaded first.
+func (s *Store) LoadTables(ctx context.Context, dir string) (err error) {
+	var (
+		dims   []dimensionRow
+		tags   []tagRow
+		rels   []tagRelationRow
+		ms     []tagMatcherRow
+		qs     []savedQueryRow
+		sets   []settingRow
+		scopes []scopeRow
+		stags  []scopeTagRow
+		rtags  []ruleTagRow
+	)
+	for _, r := range []func() error{
+		func() (e error) { dims, e = readTable[dimensionRow](dir, "dimensions"); return },
+		func() (e error) { tags, e = readTable[tagRow](dir, "tags"); return },
+		func() (e error) { rels, e = readTable[tagRelationRow](dir, "tag_relations"); return },
+		func() (e error) { ms, e = readTable[tagMatcherRow](dir, "tag_matchers"); return },
+		func() (e error) { qs, e = readTable[savedQueryRow](dir, "saved_queries"); return },
+		func() (e error) { sets, e = readTable[settingRow](dir, "settings"); return },
+		func() (e error) { scopes, e = readTable[scopeRow](dir, "scopes"); return },
+		func() (e error) { stags, e = readTable[scopeTagRow](dir, "scope_tags"); return },
+		func() (e error) { rtags, e = readTable[ruleTagRow](dir, "rule_tags"); return },
+	} {
+		if err := r(); err != nil {
+			return err
+		}
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: load tables: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, tx.Rollback())
+		}
+	}()
+	steps := []struct {
+		what string
+		n    int
+		do   func(i int) error
+	}{
+		{"scope", len(scopes), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO scopes VALUES (?, ?)`, scopes[i].ScopeID, scopes[i].Description)
+			return e
+		}},
+		{"dimension", len(dims), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO dimensions VALUES (?, ?, ?)`, dims[i].DimensionID, dims[i].Description, dims[i].IsRequired)
+			return e
+		}},
+		{"tag", len(tags), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO tags VALUES (?, ?, ?)`, tags[i].TagID, tags[i].DimensionID, tags[i].Description)
+			return e
+		}},
+		{"tag relation", len(rels), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO tag_relations VALUES (?, ?, ?)`, rels[i].TagID, rels[i].RelatedTagID, rels[i].Relation)
+			return e
+		}},
+		{"tag matcher", len(ms), func(i int) error {
+			m := ms[i]
+			var pattern, regex, name any
+			if m.Pattern != "" {
+				pattern, regex = m.Pattern, GlobRegex(m.Pattern)
+			}
+			if m.Name != "" {
+				name = m.Name
+			}
+			_, e := tx.ExecContext(ctx, `INSERT INTO tag_matchers (tag_id, matcher_kind, pattern, pattern_regex, name) VALUES (?, ?, ?, ?, ?)`,
+				m.TagID, m.MatcherKind, pattern, regex, name)
+			return e
+		}},
+		{"saved query", len(qs), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO saved_queries VALUES (?, ?, ?)`, qs[i].SavedQueryID, qs[i].Description, qs[i].Query)
+			return e
+		}},
+		{"setting", len(sets), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO settings VALUES (?, ?)`, sets[i].SettingID, sets[i].Value)
+			return e
+		}},
+		{"scope tag", len(stags), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO scope_tags VALUES (?, ?, ?)`, stags[i].ScopeID, stags[i].TagID, stags[i].IsExcluded)
+			return e
+		}},
+		{"rule tag", len(rtags), func(i int) error {
+			_, e := tx.ExecContext(ctx, `INSERT INTO rule_tags VALUES (?, ?)`, rtags[i].RuleID, rtags[i].TagID)
+			return e
+		}},
+	}
+	for _, st := range steps {
+		for i := range st.n {
+			if err := st.do(i); err != nil {
+				return fmt.Errorf("store: %s %d: %w", st.what, i+1, err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: load tables: %w", err)
+	}
+	return nil
+}
+
+// WriteTables writes the tables back, each sorted by its key.
+func (s *Store) WriteTables(ctx context.Context, dir string) error {
+	db := s.db
+	dims, err := queryRows(ctx, db, `SELECT dimension_id, description, is_required FROM dimensions ORDER BY dimension_id`, func(r *sql.Rows) (x dimensionRow, e error) {
+		e = r.Scan(&x.DimensionID, &x.Description, &x.IsRequired)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	tags, err := queryRows(ctx, db, `SELECT tag_id, dimension_id, description FROM tags ORDER BY tag_id`, func(r *sql.Rows) (x tagRow, e error) {
+		e = r.Scan(&x.TagID, &x.DimensionID, &x.Description)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	rels, err := queryRows(ctx, db, `SELECT tag_id, related_tag_id, relation FROM tag_relations ORDER BY tag_id, related_tag_id, relation`, func(r *sql.Rows) (x tagRelationRow, e error) {
+		e = r.Scan(&x.TagID, &x.RelatedTagID, &x.Relation)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	ms, err := queryRows(ctx, db, `SELECT tag_id, matcher_kind, coalesce(pattern, ''), coalesce(name, '') FROM tag_matchers ORDER BY tag_id, matcher_kind, pattern, name`, func(r *sql.Rows) (x tagMatcherRow, e error) {
+		e = r.Scan(&x.TagID, &x.MatcherKind, &x.Pattern, &x.Name)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	qs, err := queryRows(ctx, db, `SELECT saved_query_id, description, query FROM saved_queries ORDER BY saved_query_id`, func(r *sql.Rows) (x savedQueryRow, e error) {
+		e = r.Scan(&x.SavedQueryID, &x.Description, &x.Query)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	sets, err := queryRows(ctx, db, `SELECT setting_id, value FROM settings ORDER BY setting_id`, func(r *sql.Rows) (x settingRow, e error) {
+		e = r.Scan(&x.SettingID, &x.Value)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	scopes, err := queryRows(ctx, db, `SELECT scope_id, description FROM scopes ORDER BY scope_id`, func(r *sql.Rows) (x scopeRow, e error) {
+		e = r.Scan(&x.ScopeID, &x.Description)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	stags, err := queryRows(ctx, db, `SELECT scope_id, tag_id, is_excluded FROM scope_tags ORDER BY scope_id, tag_id, is_excluded`, func(r *sql.Rows) (x scopeTagRow, e error) {
+		e = r.Scan(&x.ScopeID, &x.TagID, &x.IsExcluded)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	rtags, err := queryRows(ctx, db, `SELECT rule_id, tag_id FROM rule_tags ORDER BY rule_id, tag_id`, func(r *sql.Rows) (x ruleTagRow, e error) {
+		e = r.Scan(&x.RuleID, &x.TagID)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	for _, w := range []func() error{
+		func() error { return writeTable(dir, "dimensions", dims) },
+		func() error { return writeTable(dir, "tags", tags) },
+		func() error { return writeTable(dir, "tag_relations", rels) },
+		func() error { return writeTable(dir, "tag_matchers", ms) },
+		func() error { return writeTable(dir, "saved_queries", qs) },
+		func() error { return writeTable(dir, "settings", sets) },
+		func() error { return writeTable(dir, "scopes", scopes) },
+		func() error { return writeTable(dir, "scope_tags", stags) },
+		func() error { return writeTable(dir, "rule_tags", rtags) },
+	} {
+		if err := w(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

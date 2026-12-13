@@ -1,0 +1,114 @@
+package store
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func readAll(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, e := range ents {
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[e.Name()] = string(b)
+	}
+	return out
+}
+
+// The tables are written one file each, sorted by key, and a load followed by a
+// write gives the same bytes in every file. A name or a query that looks like
+// SQL is a value, and the tables it came from are unharmed.
+// Risk: a key reorders between loads so a diff is not line-local, a row is lost
+// in the round, or data reaches SQL as text.
+func TestTheTablesRoundTripToTheSameBytesFilePerTable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := project(ctx, t)
+	hostile := "x'); DROP TABLE tags; --"
+	mustExec(ctx, t, s.db, `INSERT INTO tags VALUES ('technology:odd', 'technology', ?)`, hostile)
+	mustExec(ctx, t, s.db, `INSERT INTO saved_queries VALUES ('why', 'what applies', 'SELECT 1')`)
+	mustExec(ctx, t, s.db, `INSERT INTO settings VALUES ('size_guard', '64MB')`)
+	mustExec(ctx, t, s.db, `INSERT INTO tag_relations VALUES ('kind:cli', 'technology:go', 'implies')`)
+	mustExec(ctx, t, s.db, `INSERT INTO tag_matchers (tag_id, matcher_kind, name) VALUES ('kind:cli', 'declared', 'cli')`)
+	mustExec(ctx, t, s.db, `INSERT INTO rule_tags VALUES ('r2', 'kind:cli'), ('r1', 'file:go')`)
+	first := t.TempDir()
+	if err := s.WriteTables(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	want := readAll(t, first)
+	for _, f := range []string{"dimensions", "tags", "tag_relations", "tag_matchers", "saved_queries", "settings", "scopes", "scope_tags", "rule_tags"} {
+		if want[f+".jsonl"] == "" {
+			t.Errorf("no %s.jsonl was written", f)
+		}
+	}
+
+	again, err := Open(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := again.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, id := range []string{"r1", "r2", "r3"} {
+		mustExec(ctx, t, again.db, `INSERT INTO rules (id, part, concern, statement, strength, status, origin, reasoning) VALUES (?, 'p', 'c', 's', 'must', 'active', 'authored', '{}')`, id)
+	}
+	if err := again.LoadTables(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	second := t.TempDir()
+	if err := again.WriteTables(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	got := readAll(t, second)
+	if len(got) != len(want) {
+		t.Errorf("wrote %d files, want %d", len(got), len(want))
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s changed in the round:\nwant %q\ngot  %q", name, w, got[name])
+		}
+	}
+	if n := column(ctx, t, again.db, `SELECT description FROM tags WHERE tag_id = 'technology:odd'`); len(n) != 1 || n[0] != hostile {
+		t.Errorf("the hostile description came back as %v", n)
+	}
+	if n := column(ctx, t, again.db, `SELECT count(*)::VARCHAR FROM tags`); n[0] != "5" {
+		t.Errorf("tags holds %v rows, want 5", n)
+	}
+}
+
+// A file with a field the row does not name, or two values on a line, is refused.
+// Risk: a typo in a rulebook is read as a row with the field dropped.
+func TestATableFileWithAnUnknownFieldOrTwoValuesIsRefused(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for name, line := range map[string]string{
+		"an unknown field": `{"dimension_id":"a","description":"d","is_required":false,"colour":"red"}`,
+		"two values":       `{"dimension_id":"a","description":"d","is_required":false} {"dimension_id":"b"}`,
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "dimensions.jsonl"), []byte(line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := Open(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.LoadTables(ctx, dir); err == nil {
+			t.Errorf("%s was loaded", name)
+		}
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+}
