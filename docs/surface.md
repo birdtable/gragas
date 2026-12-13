@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c6d13d4f02136e1c795f0acb8ee13b54f8d8ac880c891f240ab57f20da8fd164`
+Listing digest: `sha256:d6436cded5531410312489234fed1bf05d3f0c42aa2ae8c5e0285bd91ccc67cf`
 
-Listing sum: `0804d82c3f8ec3edcbbdd2f137a9a1bbc4e333e5676da8f08f6fceeaf2305348`
+Listing sum: `45fd1584ccdede9992edbd0d3137f98ee0abfcd13fad2c92de337ae13c4b0bfd`
 
 ## internal/port
 
@@ -126,7 +126,7 @@ Listing sum: `0804d82c3f8ec3edcbbdd2f137a9a1bbc4e333e5676da8f08f6fceeaf2305348`
 - `Remote.Fetch` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetch brings the tag of the repository at from, a host, a path or a mirror, into the releases cache and answers the root of what it fetched, an absolute folder under a root.
 - `Remote.Fetched` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetched answers the root Fetch answered for the tag of from, an absolute folder, reading the releases cache alone: it never reaches from, and never writes.
 - `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
-- `Remote.Tag` (method) **experimental**: `func(ctx context.Context, root model.Root, name, commit, message string) error` - Tag creates the annotated tag name on commit, holding message, one text of lines.
+- `Remote.TagFolder` (method) **experimental**: `func(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)` - TagFolder stores folder, an absolute folder that may lie outside root's work tree, in the repository at root: one commit whose tree is every file under folder, whose one parent is the commit HEAD names (none when there is no commit yet), whose author and committer are the identity the repository commits as, and whose message is message; and the annotated tag name on that commit, holding message, by the same identity.
 - `Remote.TagInfo` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.TagInfo, error)` - TagInfo answers what the tag of from says, read from the releases cache alone, as Fetched reads it: the full object name of the commit the tag names and, for an annotated tag, its message.
 - `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
 - `Run` (type) **experimental**: `interface{}` - Run is one run's record, open until Finish.
@@ -190,7 +190,7 @@ Listing sum: `0804d82c3f8ec3edcbbdd2f137a9a1bbc4e333e5676da8f08f6fceeaf2305348`
 
 ## internal/model
 
-747 exported names.
+748 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -437,6 +437,7 @@ Listing sum: `0804d82c3f8ec3edcbbdd2f137a9a1bbc4e333e5676da8f08f6fceeaf2305348`
 - `FixRequest` (type) **experimental**: `struct{Picks []FixPick; Why Why}` - FixRequest is the request of fix: the picks, in the order given, and the decision a renumber stands on.
 - `FixUnoffered` (type) **experimental**: `` struct{What string `json:"what"`; Fix string `json:"fix"`} `` - FixUnoffered is a finding fix offers no correction for, with the command that mends it by hand.
 - `FixedLine` (type) **experimental**: `` struct{Key string `json:"key"`; Value string `json:"value,omitempty"`; Items []string `json:"items,omitempty"`} `` - FixedLine is one top-level key the preset file carries, with the same value in every file written: the tool's version marker, or the folder its main file reads rules from.
+- `FolderTag` (type) **experimental**: `struct{Tag string; Object string; Commit string; Tree string; Parent string}` - FolderTag is what Remote.TagFolder made of a release folder: one commit whose tree is the folder's, and the annotated tag on it.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
@@ -1907,3 +1908,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ca1d95daca37f2bdb29f255c2fbc220271ad5cf743f43781ce455dddf7808af0` model.ContractVersion is 2.0: the bundle and the report carry format at the top level, versions loses format, and the engine reads its own major only; experimental
 - step `895005e850413d99c262de80cce0be0c4c6a89d66dfc1b63f23173e79d3c9c6b` release's request names the folder releases are written in Releases, for its flag is --releases (contract fixture keeps --out). Experimental.
 - step `5cdf6efb641a6ffc979e14bac510f725d3c179f3f08aef41142958536fd0b0e6` the versions folder source: model.TagInfo gains Folder, true for a release fetched from a folder that holds no git dir, which states no commit and no fingerprint; experimental
+- step `3df83d588d501aabc72fea1bf98e57d31bc8c8ebd83f83a24ec3abf64a1ab8b5` release tag: Remote.Tag, which made a tag on a commit, gives way to Remote.TagFolder, which stores a release folder as one commit of its tree on HEAD and an annotated tag on it, answering model.FolderTag (the tag, its object, the commit, the tree and the parent); experimental
