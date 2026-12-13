@@ -1357,7 +1357,7 @@ external:
     owner: cmd/gragas-dev
     pure: true
     also:
-      - {owner: internal/core/plugins, files: [locate.go], why: "a go-tool locate holds the module and version of a go.sum line to module.Check, as go names them, not a hand-written pattern"}
+      - {owner: internal/host/gomod, files: [gomod.go], why: "each require of a go.mod is held to module.Check, as go names a module and its version, not a hand-written pattern; the go-tool locate reads its module and version from the rows, so the core imports no x/mod"}
     # module.IsPseudoVersion: a pseudo-version in each of its three forms,
     # as go names it, not a hand-written pattern of the version.
   - path: golang.org/x/text
