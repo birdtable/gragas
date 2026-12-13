@@ -236,3 +236,30 @@ func TestABindingWithNoOptionsLoads(t *testing.T) {
 		t.Errorf("the binding is %+v; want one with no options", b)
 	}
 }
+
+// TestALeftoverOfADeletedFeatureIsAFinding holds that a rulebook still holding
+// exclusions.yaml, proposals/ or bindings/ is refused with a finding that names
+// each, rather than read as if they were absent.
+func TestALeftoverOfADeletedFeatureIsAFinding(t *testing.T) {
+	t.Parallel()
+	files := fullBook(t)
+	files[ExclusionsFile] = "format: 3\nexclusions: []\n"
+	files[ProposalsDir+"/tighten.yaml"] = "format: 3\n"
+	files[BindingsDir+"/errors.yaml"] = "format: 3\n"
+	w := porttest.NewWorld(t)
+	w.SeedSchemas(schemaNames()...)
+	got, err := load(t, w, w.Seed("repo", files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var text []string
+	for _, f := range got.Findings {
+		text = append(text, f.String())
+	}
+	all := strings.Join(text, "\n")
+	for _, name := range []string{ExclusionsFile, ProposalsDir, BindingsDir} {
+		if !strings.Contains(all, name+": no longer read") {
+			t.Errorf("no finding names %s:\n%s", name, all)
+		}
+	}
+}
