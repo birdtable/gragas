@@ -1249,10 +1249,8 @@ tasks:
     dir: store
     cmds:
       - cmd: |
-          case "$(go env GOOS)/$(go env GOARCH)" in
-            linux/amd64|darwin/arm64) ;;
-            *) echo "vuln: store is not scanned on $(go env GOOS)/$(go env GOARCH): the driver has no cgo build there, and a pass would say it was" >&2; exit 1 ;;
-          esac
+          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
+          CGO_ENABLED=1 go build ./... || { echo "vuln: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
           CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: store is red" >&2; exit 1; }
         timeout: 5m
 
@@ -1278,10 +1276,8 @@ tasks:
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
       - cmd: |
-          case "$(go env GOOS)/$(go env GOARCH)" in
-            linux/amd64|darwin/arm64) ;;
-            *) echo "licences: store is not scanned on $(go env GOOS)/$(go env GOARCH): the driver has no cgo build there, and a pass would say it was" >&2; exit 1 ;;
-          esac
+          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
+          (cd store && CGO_ENABLED=1 go build ./...) || { echo "licences: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
           ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }

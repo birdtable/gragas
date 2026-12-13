@@ -271,8 +271,10 @@ var (
 // path to its text.
 func releaseTags(files map[string]string) []string { return releaseTagsExcept(files, nil) }
 
-// taskHead is the line that opens a member of a Taskfile: two spaces and its name.
-var taskHead = regexp.MustCompile(`^  ([a-z][a-z0-9-]*):\s*$`)
+// taskLine is a line of a Taskfile that is no blank and no comment, and
+// its indent: a member of a Taskfile opens at two spaces, and any line at two
+// spaces or less ends the member before it.
+var taskKey = regexp.MustCompile(`^  ([^\s:#][^\s:]*):(\s|$)`)
 
 // releaseTagsExcept is releaseTags with the members a live exemption row of
 // go.layout.4 passes over: waived maps a recipe's path to the names of its
@@ -289,12 +291,16 @@ func releaseTagsExcept(files map[string]string, waived map[string][]string) []st
 		}
 		member := ""
 		for line := range strings.Lines(text) {
-			if m := taskHead.FindStringSubmatch(strings.TrimRight(line, "\r\n")); m != nil {
-				member = m[1]
-			}
 			l := strings.TrimSpace(line)
 			if l == "" || strings.HasPrefix(l, "#") {
 				continue
+			}
+			// a line at two spaces or less ends the member before it, whatever it is; a key there opens the next
+			if indent := len(line) - len(strings.TrimLeft(line, " ")); indent <= 2 {
+				member = ""
+				if m := taskKey.FindStringSubmatch(strings.TrimRight(line, "\r\n")); m != nil {
+					member = m[1]
+				}
 			}
 			if member != "" && slices.Contains(waived[name], member) {
 				continue
@@ -455,6 +461,15 @@ func TestTheStoreMembersAreExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 	got := releaseTagsExcept(map[string]string{"Taskfile.yml": text}, waived)
 	fires(t, got, "CGO_ENABLED=1 go build ./cmd/gragas: CGO_ENABLED set to")
 	fires(t, got, "CGO_ENABLED=1 go build ./cmd/gragas: a build with cgo on")
+	// a plant: a member right after a waived one, whose head has a comment, or a name of _ . : or capitals, is no waived member
+	for _, head := range []string{"  next: # note", "  next_x:", "  Next.x:", "  \"next:y\":", "  next:y:"} {
+		for _, store := range []string{"vuln-store", "licences-store"} {
+			at := strings.Index(files["Taskfile.yml"], "\n  "+store+":\n")
+			end := at + strings.Index(files["Taskfile.yml"][at+1:], "\n\n")
+			planted := files["Taskfile.yml"][:end+1] + "\n" + head + "\n    cmds:\n      - cmd: CGO_ENABLED=1 go build ./cmd/gragas\n" + files["Taskfile.yml"][end+1:]
+			fires(t, releaseTagsExcept(map[string]string{"Taskfile.yml": planted}, waived), "CGO_ENABLED=1 go build ./cmd/gragas: CGO_ENABLED set to")
+		}
+	}
 	// a plant: a store word in a root member is no way in; only a member's name is
 	text = files["Taskfile.yml"] + "\n  plant-store-word:\n    cmds:\n      - cmd: cd store && CGO_ENABLED=1 go build ./cmd/measure\n"
 	fires(t, releaseTagsExcept(map[string]string{"Taskfile.yml": text}, waived), "cd store && CGO_ENABLED=1 go build ./cmd/measure: CGO_ENABLED set to")
