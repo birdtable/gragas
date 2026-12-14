@@ -1,0 +1,318 @@
+package format
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// MaxTableFile is the most bytes one file of the rulebook's tables holds;
+// the Tree refuses a bigger one before it is read.
+const MaxTableFile = 4 << 20
+
+// MaxTableFiles is the most files the rulebook's tables are listed in. The
+// published rulebook's data holds 1,141 rules in 165 files, about seven rules
+// to a file; the ten thousand rules the spec sizes for (section 10) would be
+// about 1,450 files, and this is room for under three times that. A bigger
+// listing is refused before any file is read.
+const MaxTableFiles = 4096
+
+// ErrBadTables is what LoadTables' error matches when the store's answer does
+// not make a book: a row for a rule the rules table lacks, a rule with no
+// standing or with two, a relation of an unknown kind, or a cell of the wrong
+// kind. Nothing is loaded then.
+var ErrBadTables = errors.New("the rulebook's tables do not make a book")
+
+// The queries LoadTables asks, each in the order a book is built from it.
+const (
+	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id FROM rules ORDER BY rule_id`
+	reasoningQuery = `SELECT rule_id, definition, decision FROM rule_reasoning ORDER BY rule_id`
+	prosQuery      = `SELECT rule_id, generate_subscripts(pros, 1) AS n, unnest(pros) AS pro FROM rule_reasoning ORDER BY rule_id, n`
+	consQuery      = `SELECT rule_id, generate_subscripts(cons, 1) AS n, unnest(cons) AS con FROM rule_reasoning ORDER BY rule_id, n`
+	tagsQuery      = `SELECT rt.rule_id, rt.tag_id, t.dimension_id FROM rule_tags AS rt JOIN tags AS t ON t.tag_id = rt.tag_id ORDER BY rt.rule_id, t.dimension_id, rt.tag_id`
+	relationsQuery = `SELECT rule_id, related_rule_id, relation FROM rule_relations ORDER BY rule_id, relation, related_rule_id`
+	sourcesQuery   = `SELECT rule_id, source_id, backs, location, says FROM rule_sources ORDER BY rule_id, n`
+	// rule_standing is the link context's view; a rule's standing is read from
+	// it and never computed here.
+	standingQuery = `SELECT rule_id, standing FROM rule_standing ORDER BY rule_id`
+)
+
+// StoreLoad hands the files of the rulebook's tables to the Store port with
+// the tables and checks the contract context gives, which only the contract
+// context names (arch.ports.6), and the named SELECTs kept over them. A
+// caller binds it as
+//
+//	func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+//		return store.Load(ctx, contract.Tables(), contract.TableChecks(), definitions, files)
+//	}
+type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error)
+
+// LoadTables builds the format context's view of the rulebook at root from its
+// tables. It lists the files under root through the Tree, reads each once,
+// judged, and hands their bytes to the Store by load. The book holds each rule
+// with its tag rows and its standing. It holds no layer, part or concern, and
+// reads nothing from a path or from the spelling of an id.
+//
+// maxBytes is the most bytes the files hold in all. The caller passes the
+// contract context's contract.MaxDocument, the most a document read from
+// outside may hold, which this context cannot import. Each read is bounded by
+// what is left of it, so no more is ever held.
+func LoadTables(ctx context.Context, tree port.Tree, root model.Root, load StoreLoad, maxBytes int64) (book model.Book, err error) {
+	if maxBytes < 0 {
+		return model.Book{}, fmt.Errorf("the rulebook's tables were given a byte cap of %d, which is below zero", maxBytes)
+	}
+	files, err := tableFiles(tree, root, maxBytes)
+	if err != nil {
+		return model.Book{}, err
+	}
+	rb, err := load(ctx, files)
+	if err != nil {
+		return model.Book{}, fmt.Errorf("loading the rulebook's tables: %w", err)
+	}
+	defer func() { err = errors.Join(err, rb.Close()) }()
+	rules, err := readRules(ctx, rb)
+	if err != nil {
+		return model.Book{}, err
+	}
+	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readStanding} {
+		if err := step(ctx, rb, rules); err != nil {
+			return model.Book{}, err
+		}
+	}
+	return model.Book{Rules: rules.list}, nil
+}
+
+// tableFiles is every file under root, in path order, each read once and
+// judged by the Tree: one name, no link, and no bigger than MaxTableFile.
+func tableFiles(tree port.Tree, root model.Root, maxBytes int64) ([]model.StoreFile, error) {
+	entries, err := tree.List(root, "", model.Every)
+	if err != nil {
+		return nil, fmt.Errorf("listing the rulebook's tables: %w", err)
+	}
+	entries = slices.DeleteFunc(entries, func(e model.Entry) bool { return e.Dir })
+	if len(entries) > MaxTableFiles {
+		return nil, fmt.Errorf("the rulebook's tables are in %d files, over the %d they may be in", len(entries), MaxTableFiles)
+	}
+	slices.SortFunc(entries, func(a, b model.Entry) int { return strings.Compare(a.Path, b.Path) })
+	files := make([]model.StoreFile, 0, len(entries))
+	var total int64
+	for _, e := range entries {
+		limit := min(int64(MaxTableFile), maxBytes-total)
+		if limit < MaxTableFile && e.Size > limit {
+			return nil, fmt.Errorf("the rulebook's table file %s is %d bytes, over the %d left of the %d the tables hold in all, and was not read", e.Path, e.Size, limit, maxBytes)
+		}
+		// A file that grew past its listed size is refused by the read
+		// itself, which says so.
+		data, err := tree.ReadWithin(root, e.Path, limit, port.SoleName)
+		if err != nil {
+			return nil, fmt.Errorf("reading the rulebook's table file %s: %w", e.Path, err)
+		}
+		total += int64(len(data))
+		files = append(files, model.StoreFile{Name: e.Path, Data: data})
+	}
+	return files, nil
+}
+
+// ruleIndex is the rules read so far, in id order, and where each is.
+type ruleIndex struct {
+	list []model.Rule
+	at   map[model.RuleID]int
+}
+
+func (x *ruleIndex) rule(id string, table string) (*model.Rule, error) {
+	i, ok := x.at[model.RuleID(id)]
+	if !ok {
+		return nil, fmt.Errorf("%w: %s has a row for the rule %q, which the rules table lacks", ErrBadTables, table, id)
+	}
+	return &x.list[i], nil
+}
+
+// ask runs query and gives each row's cells as text, refusing an answer whose
+// columns are not want, in that order, or a cell that is not text or NULL
+// (NULL is ""). The port gives every row a cell for each column.
+func ask(ctx context.Context, rb port.Rulebook, table, query string, want ...string) ([][]string, error) {
+	got, err := rb.Select(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", table, err)
+	}
+	if !slices.Equal(got.Columns, want) {
+		return nil, fmt.Errorf("%w: %s answered the columns %v, want %v", ErrBadTables, table, got.Columns, want)
+	}
+	rows := make([][]string, len(got.Rows))
+	for i, r := range got.Rows {
+		rows[i] = make([]string, len(r))
+		for j, c := range r {
+			switch v := c.(type) {
+			case nil:
+			case string:
+				rows[i][j] = v
+			default:
+				return nil, fmt.Errorf("%w: %s row %d has %T in %s, want text", ErrBadTables, table, i+1, c, want[j])
+			}
+		}
+	}
+	return rows, nil
+}
+
+func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
+	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id")
+	if err != nil {
+		return nil, err
+	}
+	// the rules are kept in id order whatever order the store gave them in
+	slices.SortStableFunc(rows, func(a, b []string) int { return strings.Compare(a[0], b[0]) })
+	x := &ruleIndex{at: make(map[model.RuleID]int, len(rows))}
+	for _, r := range rows {
+		id := model.RuleID(r[0])
+		if _, twice := x.at[id]; twice || id == "" {
+			return nil, fmt.Errorf("%w: rules holds the rule %q twice or with no id", ErrBadTables, id)
+		}
+		x.at[id] = len(x.list)
+		x.list = append(x.list, model.Rule{
+			ID: id, Statement: r[1], Strength: model.Strength(r[2]), Status: model.Status(r[3]),
+			Origin: model.Origin(r[4]), ReplacedBy: model.RuleID(r[5]),
+		})
+	}
+	return x, nil
+}
+
+func readReasoning(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	rows, err := ask(ctx, rb, "rule_reasoning", reasoningQuery, "rule_id", "definition", "decision")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "rule_reasoning")
+		if err != nil {
+			return err
+		}
+		if rule.Reasoning != nil {
+			return fmt.Errorf("%w: rule_reasoning holds the rule %q twice", ErrBadTables, r[0])
+		}
+		rule.Reasoning = &model.Reasoning{Definition: r[1], Decision: r[2]}
+	}
+	return nil
+}
+
+func readPros(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	return readReasons(ctx, rb, x, prosQuery, "pro", func(w *model.Reasoning) *[]string { return &w.Pros })
+}
+
+func readCons(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	return readReasons(ctx, rb, x, consQuery, "con", func(w *model.Reasoning) *[]string { return &w.Cons })
+}
+
+// readReasons adds each item of a rule's pros or cons, one row an item, in
+// the list's order; the n column only orders the rows.
+func readReasons(ctx context.Context, rb port.Rulebook, x *ruleIndex, query, item string, to func(*model.Reasoning) *[]string) error {
+	got, err := rb.Select(ctx, query)
+	if err != nil {
+		return fmt.Errorf("reading rule_reasoning's %ss: %w", item, err)
+	}
+	if want := []string{"rule_id", "n", item}; !slices.Equal(got.Columns, want) {
+		return fmt.Errorf("%w: rule_reasoning's %ss answered the columns %v, want %v", ErrBadTables, item, got.Columns, want)
+	}
+	for i, r := range got.Rows {
+		id, okID := r[0].(string)
+		text, okText := r[2].(string)
+		if _, okN := r[1].(int64); !okID || !okN || !okText {
+			return fmt.Errorf("%w: rule_reasoning's %ss row %d is %T, %T, %T, want text, a number and text", ErrBadTables, item, i+1, r[0], r[1], r[2])
+		}
+		rule, err := x.rule(id, "rule_reasoning")
+		if err != nil {
+			return err
+		}
+		if rule.Reasoning == nil {
+			return fmt.Errorf("%w: rule_reasoning gives the rule %q a %s but no row", ErrBadTables, id, item)
+		}
+		l := to(rule.Reasoning)
+		*l = append(*l, text)
+	}
+	return nil
+}
+
+func readTags(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	rows, err := ask(ctx, rb, "rule_tags", tagsQuery, "rule_id", "tag_id", "dimension_id")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "rule_tags")
+		if err != nil {
+			return err
+		}
+		rule.Tags = append(rule.Tags, model.RuleTag{Tag: r[1], Dimension: r[2]})
+	}
+	return nil
+}
+
+func readRelations(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	rows, err := ask(ctx, rb, "rule_relations", relationsQuery, "rule_id", "related_rule_id", "relation")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "rule_relations")
+		if err != nil {
+			return err
+		}
+		if rule.Relations == nil {
+			rule.Relations = &model.Relations{}
+		}
+		to := map[string]*[]model.RuleID{
+			"relates": &rule.Relations.Relates, "conflicts": &rule.Relations.Conflicts,
+			"depends": &rule.Relations.Depends, "covers": &rule.Relations.Covers,
+		}[r[2]]
+		if to == nil {
+			return fmt.Errorf("%w: rule_relations relates %q by %q, which is no kind of relation", ErrBadTables, r[0], r[2])
+		}
+		*to = append(*to, model.RuleID(r[1]))
+	}
+	return nil
+}
+
+func readSources(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	rows, err := ask(ctx, rb, "rule_sources", sourcesQuery, "rule_id", "source_id", "backs", "location", "says")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "rule_sources")
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(model.Backings(), model.Backing(r[2])) {
+			return fmt.Errorf("%w: rule_sources has the rule %q backing %q, which is neither %v", ErrBadTables, r[0], r[2], model.Backings())
+		}
+		rule.Sources = append(rule.Sources, model.Citation{Ref: r[1], Backs: model.Backing(r[2]), Where: r[3], Says: r[4]})
+	}
+	return nil
+}
+
+func readStanding(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	rows, err := ask(ctx, rb, "rule_standing", standingQuery, "rule_id", "standing")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "rule_standing")
+		if err != nil {
+			return err
+		}
+		if rule.Standing != "" || r[1] == "" {
+			return fmt.Errorf("%w: rule_standing gives the rule %q a second standing or none", ErrBadTables, r[0])
+		}
+		rule.Standing = r[1]
+	}
+	for _, rule := range x.list {
+		if rule.Standing == "" {
+			return fmt.Errorf("%w: rule_standing gives the rule %q no standing", ErrBadTables, rule.ID)
+		}
+	}
+	return nil
+}

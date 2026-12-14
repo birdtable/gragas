@@ -112,15 +112,69 @@ func RunPoints() []RunPoint {
 // Backing is what a citation of a source backs.
 type Backing string
 
-// The three things a citation backs.
+// The two things a citation backs, as the published rule_sources.backs
+// takes them: the rule's statement, or the check that proves it.
 const (
-	BacksRule      Backing = "rule"
-	BacksThreshold Backing = "threshold"
+	BacksStatement Backing = "statement"
 	BacksCheck     Backing = "check"
 )
 
 // Backings is the closed set.
-func Backings() []Backing { return []Backing{BacksRule, BacksThreshold, BacksCheck} }
+func Backings() []Backing { return []Backing{BacksStatement, BacksCheck} }
+
+// format3Backs is format 3's word for each backing, as gragas-rules v1.1.0
+// publishes it: a published format is frozen, so the YAML keeps rule where
+// the model says statement. It is the one table of the pairs; the format-3
+// reader and the writers of format-3 YAML both use it, through
+// BackingOfFormat3 and Format3, here because the contexts may not import
+// each other. It is a function, not a package variable, so a build that
+// never maps a backing (the stand-in) links none of it.
+func format3Backs() [2]format3Pair {
+	return [2]format3Pair{{BacksStatement, "rule"}, {BacksCheck, "check"}}
+}
+
+// format3Pair is one backing and the word format 3 writes for it.
+type format3Pair struct {
+	backing Backing
+	word    string
+}
+
+// Format3 is the word format 3 writes for b; a backing the table lacks is
+// written as it is, for the schema to name.
+func (b Backing) Format3() string {
+	for _, p := range format3Backs() {
+		if p.backing == b {
+			return p.word
+		}
+	}
+	return string(b)
+}
+
+// format3ReadOnly is the backs word format 3 takes and gragas never writes:
+// threshold, a number in the statement, reads as the statement.
+const format3ReadOnly = "threshold"
+
+// Format3Words is every backs word format 3 takes, in its schema's order:
+// the table's words, with threshold read only.
+func Format3Words() []string {
+	t := format3Backs()
+	return []string{t[0].word, format3ReadOnly, t[1].word}
+}
+
+// BackingOfFormat3 is the backing a format-3 backs word reads as. threshold
+// reads as the statement and is never written; a word the table lacks is
+// kept as written, for the schema to name.
+func BackingOfFormat3(word string) Backing {
+	if word == format3ReadOnly {
+		return BacksStatement
+	}
+	for _, p := range format3Backs() {
+		if p.word == word {
+			return p.backing
+		}
+	}
+	return Backing(word)
+}
 
 // Rung is how a binding holds its rule: 0 upstream preset, 1 configured
 // built-in, 2 pattern, 3 own plugin or analyzer, 4 fact held by a policy
@@ -176,6 +230,20 @@ type Rule struct {
 	Bindings []Binding `json:"bindings,omitempty"`
 	// ReplacedBy is the rule that took this one's place. Decides.
 	ReplacedBy RuleID `json:"replaced_by,omitempty"`
+	// Tags is what the rule is about, as the tag rows the store gives it: a
+	// context asks a rule's tags, never a layer, part or concern of it. Like
+	// Standing it comes from the tables, so no file format writes it.
+	Tags []RuleTag `json:"-"`
+	// Standing is the rule's standing as the store's rule_standing view gives
+	// it, read and never derived here; it is empty in a book not loaded from
+	// the tables.
+	Standing string `json:"-"`
+}
+
+// RuleTag is one tag a rule carries, with the dimension the tag is of.
+type RuleTag struct {
+	Tag       string
+	Dimension string
 }
 
 // RuleScope is where a rule applies. A field given must hold and an absent field

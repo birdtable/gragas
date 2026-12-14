@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:2a34c0e2ffd1d24b9fb6160c2127843129c1638eca81f8827b4d1d0037c3e696`
+Listing digest: `sha256:d20eefe0fd29378f2887b21862b1b59e63c8c8299d3ce2503d5787ff5fd63bf9`
 
-Listing sum: `b47bef3302125c59193c638413b1c8a035b876154da93c0c7a44fd77d380d18f`
+Listing sum: `f0430262290954d7de7358bd18bdd753b840759ce270169ab43961c2b076bf89`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `b47bef3302125c59193c638413b1c8a035b876154da93c0c7a44fd77d380d18f`
 
 ## internal/model
 
-736 exported names.
+739 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -221,10 +221,11 @@ Listing sum: `b47bef3302125c59193c638413b1c8a035b876154da93c0c7a44fd77d380d18f`
 - `AttentionUnproven` (const) **experimental**: `AttentionKind = "unproven binding"` - AttentionUnproven is a rule held with the unproven mark: a binding of it whose proof is missing, failing or not run (S13, S32).
 - `Authored` (const) **experimental**: `Origin = "authored"` - The three origins.
 - `Backing` (type) **experimental**: `string` - Backing is what a citation of a source backs.
+- `Backing.Format3` (method) **experimental**: `func() string` - Format3 is the word format 3 writes for b; a backing the table lacks is written as it is, for the schema to name.
+- `BackingOfFormat3` (func) **experimental**: `func(word string) Backing` - BackingOfFormat3 is the backing a format-3 backs word reads as.
 - `Backings` (func) **experimental**: `func() []Backing` - Backings is the closed set.
-- `BacksCheck` (const) **experimental**: `Backing = "check"` - The three things a citation backs.
-- `BacksRule` (const) **experimental**: `Backing = "rule"` - The three things a citation backs.
-- `BacksThreshold` (const) **experimental**: `Backing = "threshold"` - The three things a citation backs.
+- `BacksCheck` (const) **experimental**: `Backing = "check"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
+- `BacksStatement` (const) **experimental**: `Backing = "statement"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
 - `Baseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Owner string; ZeroBy string; ToolFile string; Created Stamp; Counted Stamp}` - Baseline is one rule's counted debt for one tool (spec 16.7).
 - `Baselines` (type) **experimental**: `struct{Format int; Baselines []Baseline}` - Baselines is a project's baselines file (.gragas/baselines.yaml).
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
@@ -445,6 +446,7 @@ Listing sum: `b47bef3302125c59193c638413b1c8a035b876154da93c0c7a44fd77d380d18f`
 - `FixUnoffered` (type) **experimental**: `` struct{What string `json:"what"`; Fix string `json:"fix"`} `` - FixUnoffered is a finding fix offers no correction for, with the command that mends it by hand.
 - `FixedLine` (type) **experimental**: `` struct{Key string `json:"key"`; Value string `json:"value,omitempty"`; Items []string `json:"items,omitempty"`} `` - FixedLine is one top-level key the preset file carries, with the same value in every file written: the tool's version marker, or the folder its main file reads rules from.
 - `FolderTag` (type) **experimental**: `struct{Tag string; Object string; Commit string; Tree string; Parent string}` - FolderTag is what Remote.TagFolder made of a release folder: one commit whose tree is the folder's, and the annotated tag on it.
+- `Format3Words` (func) **experimental**: `func() []string` - Format3Words is every backs word format 3 takes, in its schema's order: the table's words, with threshold read only.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
@@ -746,12 +748,13 @@ Listing sum: `b47bef3302125c59193c638413b1c8a035b876154da93c0c7a44fd77d380d18f`
 - `Retired` (const) **experimental**: `Status = "retired"` - The four statuses.
 - `Root` (type) **experimental**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, or the engine's own state folder.
 - `RootLock` (const) **experimental**: `Lock = "root"` - RootLock keeps two writers off one root.
-- `Rule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`} `` - Rule is one rule, from a YAML file or a Markdown block.
+- `Rule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Tags []RuleTag `json:"-"`; Standing string `json:"-"`} `` - Rule is one rule, from a YAML file or a Markdown block.
 - `RuleBlock` (type) **experimental**: `` struct{Anchor string `json:"anchor"`; Rules []Rule `json:"rules"`} `` - RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the section's anchor, once, and the rules the section's prose shares.
 - `RuleID` (type) **experimental**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
 - `RuleMapDecl` (type) **experimental**: `` struct{Format int `json:"format"`; Toward string `json:"toward"`; Rows []RuleMapRow `json:"rows"`} `` - RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward one other rulebook, read in the direction from this one to that one (S28).
 - `RuleMapRow` (type) **experimental**: `` struct{Left RuleID `json:"left"`; Arrived RuleID `json:"arrived,omitempty"`; Mark MapMark `json:"mark"`; Reason string `json:"reason"`} `` - RuleMapRow is one row a rulebook declares in rulemap/<name>.yaml: a rule of its own, the rule of the mapped rulebook that replaces it, the mark and why.
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
+- `RuleTag` (type) **experimental**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
 - `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
 - `RulebookIdentity` (type) **experimental**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
@@ -1911,6 +1914,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3099754ba985024da6d375e05303fc8ecd054d6242ea870676a5dd1784b18040` the write path journals through the file journal: port.Ports loses Journal, whose records, kinds and errors go (model.Record, RecordVersion, the Kind constants, KnownKind, NewerRecordError, OlderJournalError); port.Writer keeps Replace and Remove for the files no run journals and loses Append, ReplaceHeld, RemoveHeld and ErrChanged; model gains RunExtra, the extra of a file journal's run, and the journal listing names each run's began time and drops torn; a project's yes is a line of .gragas/history.jsonl, so ProjectLock and model lose LockYes; experimental
 - step `7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b` the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental.
 - step `0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c` Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental.
+- step `e1e1cc379003c4c9ab14882e1dab410671cac991b7c0f3fbf87c6141d192371b` model.Rule gains Tags (model.RuleTag, a tag and its dimension) and Standing, both from the tables and hidden from the JSON; model.Backing takes the published values, BacksStatement and BacksCheck, and BacksRule and BacksThreshold are deleted. Experimental.
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `b90f9749489cebc6adeae86eb713c83c91f38526c4fda3aca3fc3116e10df24e` the lock names its fields: model gains LockRecord with LockFile, LockPlugin and LockAccepted, and loses ProjectLock and its parts (LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockAgentHook, LockYes, LockProvenance), GateEditedCopy and GateWiringMissing and the switch plan's copied list; experimental
 - step `467979cc07a845b480f0b4b1f4f40bb85d5134698e96a0a19e59866f87d4b9bf` the lock holds Format, the number of its form from 1, the key the pin shares: model.LockRecord gains Format and project gains LockFormat. Experimental.
@@ -1926,6 +1930,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `fc7fdb365d96dce25d240d5a32b79e7d9b1425b73b2ddd46cc2d7250b895d3b6` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own. Experimental.
 - step `038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a` the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental.
 - step `a669a31da4da863d0e4fabd0d296831daf31982ff79185f2d80e905b6dce080b` the file journal's write path meets the bounded read and the Store port: the changes above together, and nothing else moves. Experimental.
+- step `59e546f796f333b51a226d0ae760cdad10bd35f5dd05e692417803090b63b6df` model.Backing gains Format3 and model gains BackingOfFormat3 and Format3Words: format 3, published as gragas-rules v1.1.0 writes it, keeps rule, threshold and check, and one table maps them to the model's statement and check, threshold read only, for the format-3 reader and the writers of format-3 YAML. It goes with the format-3 YAML reader when the pin moves to the table release. Experimental.
 - step `fc7fdb365d96dce25d240d5a32b79e7d9b1425b73b2ddd46cc2d7250b895d3b6` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own. Experimental.
 - step `555a28621de8ad9010a153ed1670dfe2443c84a9cf8830db41c6674a76c25e6a` Writer.ReplaceFrom is Replace with the file's bytes read from a reader, so the store's speed copy is put in place without being held in memory whole. Experimental.
 - step `81373ee2b6f13b751c774a9465f00540ff429bcdccca233211d715dd6288560e` check no longer judges each commit by replay: model.RulebookCheck loses Commits and model loses GateUnrecorded, the kind of a commit's hand-made lifecycle change; experimental

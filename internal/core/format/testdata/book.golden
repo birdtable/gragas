@@ -144,7 +144,7 @@
           "ref": "effective-go",
           "where": "errors",
           "says": "Errors are values.",
-          "backs": "rule"
+          "backs": "statement"
         }
       ],
       "bindings": [

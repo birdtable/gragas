@@ -438,7 +438,7 @@ func enumCases() []enumCase {
 		{name: "status", file: "v3/rule.schema.json", ptr: "/properties/status", golden: "rules", key: "status", members: strs(model.Statuses())},
 		{name: "strength", file: "v3/rule.schema.json", ptr: "/properties/strength", golden: "rules", key: "strength", members: strs(model.Strengths())},
 		{name: "origin", file: "v3/rule.schema.json", ptr: "/properties/origin", golden: "rules", key: "origin", members: strs(model.Origins())},
-		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rules", key: "backs", members: strs(model.Backings())},
+		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rules", key: "backs", members: model.Format3Words()},
 		{name: "pair target", file: "v3/rule.schema.json", ptr: "/properties/pairs/items/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
 		{name: "binding target", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
 		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rules", key: "severity", members: strs(model.BindingSeverities())},

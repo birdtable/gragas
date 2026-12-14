@@ -377,7 +377,7 @@ func draftBody(r model.DraftGuide, d Draft, decision string, g *grandfather) str
 	if g != nil {
 		fmt.Fprintf(&w, "owner: %s\nreview_by: %q\n", scalar(g.owner), g.reviewBy)
 	}
-	fmt.Fprintf(&w, "reasoning:\n  decision: %s\nsources:\n  - ref: %s\n    where: %s\n    backs: %s\n", decision, r.Guide.Slug, scalar("#"+d.Anchor), model.BacksRule)
+	fmt.Fprintf(&w, "reasoning:\n  decision: %s\nsources:\n  - ref: %s\n    where: %s\n    backs: %s\n", decision, r.Guide.Slug, scalar("#"+d.Anchor), model.BacksStatement.Format3())
 	if g != nil {
 		w.WriteString("bindings:\n")
 		for _, e := range g.entries {
