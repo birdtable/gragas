@@ -156,7 +156,6 @@ func TestATableGoSQLRefusesLeavesNoTable(t *testing.T) {
 
 func TestLoadFilesRefusesAFileThatNamesNoTableOrABadLineAndKeepsNoRow(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	for name, files := range map[string][]model.StoreFile{
 		"no table":     {{Name: "ghosts.jsonl", Data: []byte(`{"parent_id":"p1"}` + "\n")}},
 		"a bad column": {{Name: "parents.jsonl", Data: []byte(`{"parent_id":"p1"}` + "\n" + `{"nope":"x"}` + "\n")}},
@@ -164,6 +163,7 @@ func TestLoadFilesRefusesAFileThatNamesNoTableOrABadLineAndKeepsNoRow(t *testing
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			db := applied(t)
+			ctx := context.Background()
 			err := loadFiles(ctx, db, testTables(), files)
 			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), files[0].Name) {
 				t.Fatalf("loadFiles = %v, want ErrRulebookRefused naming %s", err, files[0].Name)
