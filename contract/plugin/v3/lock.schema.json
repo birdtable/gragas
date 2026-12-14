@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contract/plugin/v3/lock.schema.json",
+  "title": "lock.json, the project's plugin lock: JSON alone, one entry for each plugin added, strict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "plugins"
+  ],
+  "properties": {
+    "contract": {
+      "const": 3,
+      "description": "the contract of the plugins it locks; a lock of another is refused by that line"
+    },
+    "plugins": {
+      "type": "array",
+      "maxItems": 256,
+      "description": "sorted by name and then version, each once; the schema cannot see the order, so the reader holds it",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "version",
+          "source",
+          "digest"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "$ref": "#/$defs/shown",
+            "description": "where the plugin was added from"
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "the digest of the bundle's folder"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "shown": {
+      "type": "string",
+      "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$",
+      "description": "text a person reads or a path names: no control (Cc: C0 and C1, U+009B, the one-character CSI, among them), no format character (Cf: the bidirectional overrides and isolates, U+200B, U+FEFF and the rest), and no line or paragraph separator (Zl, Zp), so what a screen prints is what the field holds. The class is defined by the Unicode categories, not a list of ranges, so a format character a list misses is refused too"
+    }
+  }
+}

@@ -74,7 +74,7 @@ func main() {
 // fakeReport is the fake's answer to --json preset --check: the tree's
 // presets, the three the pinned book makes, compared and the same.
 const fakeReport = `{"schema": "gragas.result/v1", "command": "preset", "ended": "done", "msg": "the fake: 1 preset file compared",
-"data": {"files": [{"path": "presets/golangci-lint/.golangci.yml", "tool": "golangci-lint", "state": "same"}, {"path": "presets/eslint/eslint.config.js", "tool": "eslint", "state": "same"}, {"path": "presets/tsc/tsconfig.json", "tool": "tsc", "state": "same"}], "compared": 3}}`
+"data": {"files": [{"path": "presets/golangci-lint/golangci.yml", "tool": "golangci-lint", "state": "same"}, {"path": "presets/eslint/eslint.config.js", "tool": "eslint", "state": "same"}, {"path": "presets/tsc/tsconfig.json", "tool": "tsc", "state": "same"}], "compared": 3}}`
 
 // TestTheApprovalStaysOutOfTheAccountsStateFolder: the member runs with the state folder's variable
 // set, as an account's own may be, to a folder that stands in for the
@@ -228,13 +228,13 @@ func TestThePluginPinsAreReadStrictly(t *testing.T) {
 // manifest with no preset: makes none, and one the member cannot read is
 // refused, naming what it is.
 func TestThePluginsPresetIsReadStrictly(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "plugins", "golangci-lint", "1.0.2", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "plugins", "golangci-lint", "2.0.0", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	pre, ok, err := readPluginPreset(raw)
-	if err != nil || !ok || pre != (pluginPreset{tool: "golangci-lint", path: ".golangci.yml", mark: true}) {
-		t.Fatalf("the pinned manifest: %+v, %v, %v; want golangci-lint's .golangci.yml, marked", pre, ok, err)
+	if err != nil || !ok || pre != (pluginPreset{tool: "golangci-lint", path: "golangci.yml", mark: true}) {
+		t.Fatalf("the pinned manifest: %+v, %v, %v; want golangci-lint's golangci.yml, marked", pre, ok, err)
 	}
 	head := "name: x\ntool: x\n"
 	block := "preset:\n  path: x.yml\n  # a note\n  readback:\n    mark: false\n"
@@ -292,21 +292,21 @@ func TestThePluginsPresetIsReadStrictly(t *testing.T) {
 func markedRoot(t *testing.T, golangci string) (string, []pluginPin) {
 	t.Helper()
 	dir := t.TempDir()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "plugins", "golangci-lint", "1.0.2", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "plugins", "golangci-lint", "2.0.0", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"plugins/golangci-lint/1.0.2/plugin.yaml": string(raw),
+		"plugins/golangci-lint/2.0.0/plugin.yaml": string(raw),
 		"plugins/ast-grep/1.0.0/plugin.yaml":      "name: ast-grep\ntool: ast-grep\npreset:\n  path: sgconfig.yml\n  mark: true\n",
-		"presets/golangci-lint/.golangci.yml":     golangci,
+		"presets/golangci-lint/golangci.yml":      golangci,
 	} {
 		configtest.MkdirPrivate(t, dir, path.Dir(name))
 		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return dir, []pluginPin{{name: "golangci-lint", version: "1.0.2"}, {name: "ast-grep", version: "1.0.0"}}
+	return dir, []pluginPin{{name: "golangci-lint", version: "2.0.0"}, {name: "ast-grep", version: "1.0.0"}}
 }
 
 // TestAPinnedPluginNoRuleBindsIsSkippedAndNamed holds the skip to preset
@@ -316,7 +316,7 @@ func markedRoot(t *testing.T, golangci string) (string, []pluginPin) {
 // listed tool's, never a skip.
 func TestAPinnedPluginNoRuleBindsIsSkippedAndNamed(t *testing.T) {
 	marked := "# " + model.PresetMark + "\nversion: \"2\"\n"
-	golangci := presetCheckedFile{Path: "presets/golangci-lint/.golangci.yml", Tool: "golangci-lint", State: "same"}
+	golangci := presetCheckedFile{Path: "presets/golangci-lint/golangci.yml", Tool: "golangci-lint", State: "same"}
 	t.Run("an unbound pinned plugin with no file passes and is named", func(t *testing.T) {
 		dir, pins := markedRoot(t, marked)
 		rep := &presetChecked{Files: []presetCheckedFile{golangci}, Compared: 1}
@@ -467,7 +467,7 @@ func TestTheWriteIsThePinnedPluginsPresetsAlone(t *testing.T) {
 	stale := "# " + model.PresetMark + "\nversion: \"2\"\n"
 	fresh := "# " + model.PresetMark + "\nversion: \"2\"\nlinters:\n  enable: [wrapcheck]\n"
 	sg := "# " + model.PresetMark + "\nruleDirs: []\n"
-	golangci := presetCheckedFile{Path: "presets/golangci-lint/.golangci.yml", Tool: "golangci-lint", State: "same"}
+	golangci := presetCheckedFile{Path: "presets/golangci-lint/golangci.yml", Tool: "golangci-lint", State: "same"}
 	astGrep := presetCheckedFile{Path: "presets/ast-grep/sgconfig.yml", Tool: "ast-grep", State: "same"}
 	made := t.TempDir()
 	writeRoot(t, made, map[string]string{golangci.Path: fresh, astGrep.Path: sg, "AGENTS.md": "planted\n"})
@@ -595,5 +595,21 @@ func TestTheMemberBuildsUnderThePinNotTheHostsGo(t *testing.T) {
 	}
 	if n := strings.Count(src, "goPinned(ctx, environ, src, pin, "); n != 2 {
 		t.Errorf("presetplugins.go runs %d go commands under the pin, want 2 (go env GOEXE and go build)", n)
+	}
+}
+
+// TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError plants a failing step after the run's folder is made
+// and its cleanup registered: gragas is to be built from a folder that holds no module. The error comes back with no
+// run, the cleanup does not panic (a panic fails the test), and the folder is taken away.
+func TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError(t *testing.T) {
+	t.Parallel()
+	const prefix = "gragas-approved-run-removed-test-"
+	run, err := newApprovedRun(t.Context(), configtest.Inherited(), t.TempDir(), filepath.Join("..", ".."), runOpts{prefix: prefix})
+	if err == nil || run != nil {
+		t.Fatalf("run %v, error %v: the failed build is not returned as an error", run, err)
+	}
+	left, globErr := filepath.Glob(filepath.Join(os.TempDir(), prefix+"*"))
+	if globErr != nil || len(left) != 0 {
+		t.Errorf("the run's folder is left behind: %v (%v)", left, globErr)
 	}
 }

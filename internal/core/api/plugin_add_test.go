@@ -195,7 +195,7 @@ func TestPluginAddFromRefusesABundleOverItsTotalBeforeReadingItAll(t *testing.T)
 
 // TestPluginAddFromRefusesALinkAndAFileWithASecondName: a link in the folder
 // is not followed and a file with a second name is not read. Planted: the
-// link check dropped (the link is read or listed as a file), ReadSoleWithin
+// link check dropped (the link is read or listed as a file), ReadWithin of SoleName
 // swapped for a read that counts no names.
 func TestPluginAddFromRefusesALinkAndAFileWithASecondName(t *testing.T) {
 	t.Parallel()
@@ -220,7 +220,7 @@ func TestPluginAddFromRefusesALinkAndAFileWithASecondName(t *testing.T) {
 }
 
 // guardedGrowth is the tree of a world whose files grow after they are
-// listed: Stat and List answer the size they held, and ReadSoleWithin is
+// listed: Stat and List answer the size they held, and ReadWithin of SoleName is
 // handed more than that.
 type grown struct {
 	port.Tree
@@ -228,14 +228,14 @@ type grown struct {
 	more []byte
 }
 
-func (g grown) ReadSoleWithin(r model.Root, p string, max int64) ([]byte, error) {
+func (g grown) ReadWithin(r model.Root, p string, max int64, names port.Names) ([]byte, error) {
 	if p == g.path {
 		if int64(len(g.more)) > max {
 			return nil, fmt.Errorf("read %s: over the %d bytes allowed: %w", p, max, pluginbundle.ErrOverBound)
 		}
 		return g.more, nil
 	}
-	return g.Tree.ReadSoleWithin(r, p, max)
+	return g.Tree.ReadWithin(r, p, max, names)
 }
 
 // TestPluginAddReadsTheLockAndEachFileAtTheirBoundAndNoMore: both reads are

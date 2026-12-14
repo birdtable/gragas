@@ -2,7 +2,7 @@
 # Shared golangci-lint settings for Go projects, golangci-lint v2 pinned at
 # 2.15.0. The settings are written by hand, in presets/golangci-lint/settings.yml;
 # gragas merges them with the bindings of the rulebook's rules into
-# presets/golangci-lint/.golangci.yml, the file a project takes. Change the
+# presets/golangci-lint/golangci.yml, the file a project takes. Change the
 # settings in the hand-written file, never in the generated one. Each linter and
 # setting names the rule ids it holds; each of those rules names this preset in
 # its check. A project's .golangci.yml is made from the generated file and the
@@ -875,6 +875,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-audit:
           list-mode: lax
           files: ["**/internal/core/audit/**"]
@@ -899,6 +900,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-link:
           list-mode: lax
           files: ["**/internal/core/link/**"]
@@ -923,6 +925,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-lifecycle:
           list-mode: lax
           files: ["**/internal/core/lifecycle/**"]
@@ -947,6 +950,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-project:
           list-mode: lax
           files: ["**/internal/core/project/**"]
@@ -971,6 +975,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-proof:
           list-mode: lax
           files: ["**/internal/core/proof/**"]
@@ -995,6 +1000,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-release:
           list-mode: lax
           files: ["**/internal/core/release/**"]
@@ -1019,6 +1025,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-contract:
           list-mode: lax
           files: ["**/internal/core/contract/**"]
@@ -1097,6 +1104,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-gate:
@@ -1119,6 +1127,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate:
@@ -1141,6 +1150,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-join:
@@ -1163,6 +1173,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-layers:
@@ -1185,6 +1196,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-newcommand:
@@ -1207,6 +1219,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-surface:
@@ -1229,6 +1242,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-templates-command:
@@ -1251,6 +1265,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-tokens:
@@ -1273,6 +1288,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate-pluginwire:
@@ -1330,7 +1346,7 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/project$
@@ -1815,6 +1831,40 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
+        layer-host-gomod:
+          list-mode: lax
+          files: ["**/internal/host/gomod/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/gomod"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/host/gomod$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-host-npm:
+          list-mode: lax
+          files: ["**/internal/host/npm/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/npm"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/host/npm$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-host-plugin:
           list-mode: lax
           files: ["**/internal/host/plugin/**"]
@@ -1855,7 +1905,7 @@ linters:
           files: ["**/internal/ordered/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/ordered$
@@ -1870,7 +1920,7 @@ linters:
           files: ["**/internal/markdown/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/markdown$
@@ -1885,7 +1935,7 @@ linters:
           files: ["**/internal/model/**", "!**/internal/model/contract/**", "!**/internal/model/plugin/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/model$
@@ -1900,7 +1950,7 @@ linters:
           files: ["**/internal/rendered/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/port/contracttest$
@@ -1910,12 +1960,27 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-sharedrow:
+          list-mode: lax
+          files: ["**/internal/sharedrow/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/sharedrow$
         layer-wcag:
           list-mode: lax
           files: ["**/internal/wcag/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/port/contracttest$
@@ -2065,6 +2130,21 @@ linters:
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/digest$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-answer:
+          list-mode: lax
+          files: ["**/internal/answer/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file and runs nothing, so what it prints is a function of the groups and the options handed in; shared package of the row: internal/answer"
+          allow:
+            - github.com/birdtable/gragas/internal/answer$
+            - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/archivetest$
@@ -3032,6 +3112,7 @@ linters:
             - time$
             - unicode$
             - github.com/birdtable/gragas
+            - github.com/birdtable/go-sql/ddl
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -3588,6 +3669,7 @@ linters:
             - io/fs$
             - time$
             - github.com/birdtable/gragas
+            - github.com/birdtable/go-sql/ddl
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -3693,6 +3775,7 @@ linters:
             - strings$
             - unicode$
             - github.com/birdtable/gragas
+            - github.com/Masterminds/semver/v3
             - golang.org/x/mod/semver
             - github.com/dustin/go-humanize
           deny:
@@ -3713,6 +3796,40 @@ linters:
         pure-rendered:
           list-mode: strict
           files: ["**/internal/rendered/**", "!$test"]
+          allow:
+            - bytes$
+            - encoding/hex$
+            - encoding/json/jsontext$
+            - errors$
+            - fmt$
+            - image/color$
+            - io$
+            - io/fs$
+            - math$
+            - regexp$
+            - slices$
+            - strconv$
+            - strings$
+            - unicode$
+            - github.com/birdtable/gragas
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-sharedrow:
+          list-mode: strict
+          files: ["**/internal/sharedrow/**", "!$test"]
           allow:
             - bytes$
             - encoding/hex$
@@ -3925,8 +4042,6 @@ linters:
             - strings$
             - unicode/utf8$
             - github.com/birdtable/gragas
-            - golang.org/x/mod/modfile
-            - golang.org/x/mod/module
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -3979,6 +4094,32 @@ linters:
             - encoding/hex$
             - hash$
             - io$
+            - github.com/birdtable/gragas
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-answer:
+          list-mode: strict
+          files: ["**/internal/answer/**", "!$test"]
+          allow:
+            - bytes$
+            - encoding/json$
+            - errors$
+            - fmt$
+            - slices$
+            - strings$
             - github.com/birdtable/gragas
           deny:
             - pkg: os
@@ -4157,6 +4298,13 @@ linters:
               desc: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
             - pkg: github.com/birdtable/gragas/store/
               desc: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+        own-birdtable-go-sql-ddl:
+          files: ["$all", "!**/internal/core/contract/*.go", "!**/internal/port/*.go", "!**/internal/port/testing/world_store.go", "!**/internal/port/testing/*_test.go", "!**/internal/port/contracttest/store.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-sql/ddl$
+              desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
+            - pkg: github.com/birdtable/go-sql/ddl/
+              desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
         own-birdtable-go-console-ui:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4207,7 +4355,7 @@ linters:
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/held.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/held.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/toolscheck.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
@@ -4269,7 +4417,7 @@ linters:
             - pkg: github.com/birdtable/go-files/filestest/
               desc: "arch.ports.6: github.com/birdtable/go-files/filestest is imported by internal/host/git only"
         own-birdtable-go-files-treesum:
-          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/host/git/remote.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/treesum$
               desc: "arch.ports.6: github.com/birdtable/go-files/treesum is imported by internal/host/treepin only"
@@ -4331,6 +4479,13 @@ linters:
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
             - pkg: github.com/santhosh-tekuri/jsonschema/
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
+        own-Masterminds-semver-v3:
+          files: ["$all", "!**/internal/model/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/Masterminds/semver/v3$
+              desc: "arch.ports.6: github.com/Masterminds/semver/v3 is imported by internal/model only"
+            - pkg: github.com/Masterminds/semver/v3/
+              desc: "arch.ports.6: github.com/Masterminds/semver/v3 is imported by internal/model only"
         own-x-mod-semver:
           files: ["$all", "!**/internal/model/*.go", "!**/cmd/gragas-dev/pseudo.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4339,14 +4494,14 @@ linters:
             - pkg: golang.org/x/mod/semver/
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
         own-x-mod-modfile:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/host/gomod/gomod.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/modfile$
               desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
             - pkg: golang.org/x/mod/modfile/
               desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
         own-x-mod-module:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/host/gomod/gomod.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/module$
               desc: "arch.ports.6: golang.org/x/mod/module is imported by cmd/gragas-dev only"
@@ -4460,7 +4615,7 @@ linters:
         # owner is rendered from the project's shared registry, never written here.
         # >>> generated by gragas gen from gate/shared.yaml: the shared primitives' imports
         shared-archive:
-          files: ["$all", "!**/cmd/gragas-release/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/host/git/*.go", "!**/internal/repo/archivetest/*.go"]
+          files: ["$all", "!**/cmd/gragas-release/*.go", "!**/internal/host/git/*.go", "!**/internal/repo/archivetest/*.go"]
           deny:
             - pkg: archive/tar
               desc: "arch.shared.8: archive belongs to cmd/gragas-release; use its ReadArchive"
@@ -4469,10 +4624,10 @@ linters:
             - pkg: compress
               desc: "arch.shared.8: archive belongs to cmd/gragas-release; use its ReadArchive"
         shared-fetch:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/repo/nettest/*.go"]
+          files: ["$all", "!**/internal/repo/nettest/*.go"]
           deny:
             - pkg: net/http
-              desc: "arch.shared.8: fetch belongs to cmd/gragas-dev; use its FetchHTTPS"
+              desc: "arch.shared.8: fetch belongs to internal/repo/nettest; use its NewServeMux"
         # <<< generated by gragas gen: the shared primitives' imports
 
     dupl:
@@ -4582,13 +4737,22 @@ linters:
           msg: "arch.shared.8: atomic-write belongs to internal/host/fs; use its Writer.Replace"
         - pattern: '^io\.LimitReader$'
           pkg: '^io$'
-          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadSoleWithin"
+          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadWithin"
         - pattern: '^io\.LimitedReader$'
           pkg: '^io$'
-          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadSoleWithin"
+          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadWithin"
         - pattern: '^filepath\.WalkDir$'
           pkg: '^path/filepath$'
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"
+        - pattern: '^ddl\.References$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its References"
+        - pattern: '^ddl\.Render$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its References"
+        - pattern: '^ddl\.CheckGoldens$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-goldens belongs to internal/core/contract; use its Tables"
         # <<< generated by gragas gen: the shared primitives' calls
         # Every runtime is made from plugin.RuntimeConfig, wazero's interpreter, and
         # no compilation cache is set anywhere, internal/host/plugin and its tests
@@ -5063,10 +5227,6 @@ linters:
       - path: '(^|/)internal/host/fs/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: capped-read belongs to "
-      # cmd/gragas-dev may make capped-read's calls too: fetch caps the body of a download, which is a stream and no file in a root
-      - path: '(^|/)cmd/gragas-dev/[^/]+\.go$'
-        linters: [forbidigo]
-        text: "arch\\.shared\\.8: capped-read belongs to "
       # internal/core/api may make capped-read's calls too: the audit reads each file through an fs.FS its caller hands it, which confine cannot open
       - path: '(^|/)internal/core/api/[^/]+\.go$'
         linters: [forbidigo]
@@ -5083,6 +5243,14 @@ linters:
       - path: '_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk belongs to "
+      # internal/core/contract owns table-references, so it makes the calls.
+      - path: '(^|/)internal/core/contract/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: table-references belongs to "
+      # internal/core/contract owns table-goldens, so it makes the calls.
+      - path: '(^|/)internal/core/contract/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: table-goldens belongs to "
       # <<< generated by gragas gen: the owners' own calls
       # go.errors.1, code.idioms.3, code.size.3, code.duplication.1: non-test
       # code only; a test's table of cases repeats by design.

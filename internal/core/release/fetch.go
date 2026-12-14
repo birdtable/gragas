@@ -322,7 +322,7 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 		case len(out.Files) >= MaxEntries:
 			return List{}, refuse(FileNotPlain, "the release holds more than the %d files a release may", MaxEntries)
 		}
-		data, err := tree.ReadSoleWithin(book, e.Path, MaxFile)
+		data, err := tree.ReadWithin(book, e.Path, MaxFile, port.SoleName)
 		if err != nil {
 			return List{}, readFault(e.Path, err, FileNotPlain)
 		}

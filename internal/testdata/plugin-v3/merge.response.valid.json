@@ -1,0 +1,17 @@
+[
+ {
+  "merged": true,
+  "files": [
+   {
+    "path": "merge-a.yml",
+    "text": "a: 1\nb: 2\n"
+   }
+  ],
+  "notes": [
+   "b weakens a"
+  ]
+ },
+ {
+  "merged": false
+ }
+]

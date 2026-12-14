@@ -131,9 +131,9 @@ func (x spyTree) Read(r model.Root, p string) ([]byte, error) {
 	return x.s.inner.Tree.Read(r, p)
 }
 
-func (x spyTree) ReadSoleWithin(r model.Root, p string, max int64) ([]byte, error) {
+func (x spyTree) ReadWithin(r model.Root, p string, max int64, names port.Names) ([]byte, error) {
 	x.s.add("read %s", p)
-	return x.s.inner.Tree.ReadSoleWithin(r, p, max)
+	return x.s.inner.Tree.ReadWithin(r, p, max, names)
 }
 
 func (x spyTree) Open(d string) (model.Root, error)                { return x.s.inner.Tree.Open(d) }

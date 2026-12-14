@@ -27,13 +27,16 @@ import (
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/git"
+	"github.com/birdtable/gragas/internal/host/gomod"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
+	"github.com/birdtable/gragas/internal/host/npm"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/host/sandbox"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/host/tool"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -70,7 +73,7 @@ func callLimitOf(stamp string) time.Duration {
 	return d
 }
 
-// world is the adapters of the eighteen ports, as far as they are built. The
+// world is the adapters of the twenty-one ports, as far as they are built. The
 // rest are filled by the tasks that build them. Sandbox makes its scratch
 // folders in the cache folder. Schema is compiled from the
 // format schemas the assets hold, bytes read through the Assets port. The
@@ -115,7 +118,29 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 
 		// The file journal keeps one folder a root in the state folder.
 		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts, Roots: judged},
+
+		// One adapter for each ecosystem, in the order of their names.
+		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},
 	}
+}
+
+// dependencies is the Dependencies port over one adapter for each ecosystem:
+// the rows of each, in the order the adapters are listed. An adapter's error is
+// the port's, and no rows come with it.
+type dependencies []port.Dependencies
+
+// Read answers the rows of every adapter for the manifest at path, of which
+// the adapter for its ecosystem answers and the rest answer none.
+func (d dependencies) Read(root model.Root, path string) ([]model.Dependency, error) {
+	var rows []model.Dependency
+	for _, a := range d {
+		got, err := a.Read(root, path)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, got...)
+	}
+	return rows, nil
 }
 
 // pluginsOf is the plugin host over bundles, made with
