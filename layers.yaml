@@ -239,6 +239,7 @@ layers:
       - bufio
       - bytes
       - cmp
+      - container/heap
       - context
       - encoding/base64
       - encoding/hex
@@ -251,6 +252,7 @@ layers:
       - go/token
       - io
       - io/fs
+      - math
       - path
       - regexp
       - slices
