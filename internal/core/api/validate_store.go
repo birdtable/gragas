@@ -15,12 +15,13 @@ import (
 )
 
 // ValidateRulebook loads the rulebook's files into the store with the
-// published tables, every rule over them (contract.TableChecks) and the named
-// definitions, so the store refuses rows that break a key or a rule, and
+// published tables, every rule over them (contract.TableChecks) and the standing
+// definitions, which read the published tables alone (the views that answer
+// which rules apply read the project's facts, which a validate does not load), so the store refuses rows that break a key or a rule, and
 // closes it. The error is the store's, wrapped, and matches whatever the
 // store's refusal matches.
 func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile) error {
-	rb, err := s.Load(ctx, contract.Tables(), contract.TableChecks(), link.Definitions(), files)
+	rb, err := s.Load(ctx, contract.Tables(), contract.TableChecks(), link.StandingDefinitions(), files)
 	if err != nil {
 		return fmt.Errorf("validate: the rulebook does not load: %w", err)
 	}

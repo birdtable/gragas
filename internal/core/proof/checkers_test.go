@@ -33,7 +33,7 @@ func (s checkerTree) List(_ model.Root, dir string, _ model.Scope) ([]model.Entr
 	return out, nil
 }
 
-func (s checkerTree) ReadSoleWithin(_ model.Root, p string, _ int64) ([]byte, error) {
+func (s checkerTree) ReadWithin(_ model.Root, p string, _ int64, _ port.Names) ([]byte, error) {
 	data, ok := s.files[p]
 	if !ok {
 		return nil, fs.ErrNotExist

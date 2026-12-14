@@ -328,7 +328,7 @@ linters:
           files: ["**/cmd/gragas/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
+              desc: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the store adapter the file of each published table (core/contract's TableFiles), since an adapter never imports the core (arch.layers.7); it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
           allow:
             - github.com/birdtable/gragas/cmd/gragas$
             - github.com/birdtable/gragas/internal/apply$
@@ -336,6 +336,7 @@ linters:
             - github.com/birdtable/gragas/internal/config$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/plugins$
             - github.com/birdtable/gragas/internal/core/wire$
             - github.com/birdtable/gragas/internal/exit$
@@ -1365,7 +1366,7 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/project$
@@ -1850,6 +1851,24 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
+        layer-host-store:
+          list-mode: lax
+          files: ["**/internal/host/store/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7: the store imports the port it implements, the values the port names and the trust folder its database file lives in, and DuckDB is its library alone (the external table below)"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/host/store$
+            - github.com/birdtable/gragas/internal/host/trust$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-host-gomod:
           list-mode: lax
           files: ["**/internal/host/gomod/**"]
@@ -3795,6 +3814,7 @@ linters:
             - strings$
             - unicode$
             - github.com/birdtable/gragas
+            - github.com/Masterminds/semver/v3
             - golang.org/x/mod/semver
             - github.com/dustin/go-humanize
           deny:
@@ -4304,28 +4324,28 @@ linters:
             - pkg: github.com/spf13/pflag/
               desc: "arch.ports.6: github.com/spf13/pflag is imported by internal/cli/root only"
         own-duckdb:
-          files: ["$all", "!${base-path}/store/*.go", "!${base-path}/store/**/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/duckdb$
-              desc: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
+              desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
             - pkg: github.com/duckdb/
-              desc: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
-        own-birdtable-gragas-store:
-          files: ["$all", "!${base-path}/store/*.go", "!${base-path}/store/**/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
-          deny:
-            - pkg: github.com/birdtable/gragas/store$
-              desc: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
-            - pkg: github.com/birdtable/gragas/store/
-              desc: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+              desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
         own-birdtable-go-sql-ddl:
-          files: ["$all", "!**/internal/core/contract/*.go", "!**/internal/port/*.go", "!**/internal/port/testing/world_store.go", "!**/internal/port/testing/*_test.go", "!**/internal/port/contracttest/store.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/core/contract/*.go", "!**/internal/port/*.go", "!**/internal/port/testing/world_store.go", "!**/internal/port/testing/*_test.go", "!**/internal/port/contracttest/store.go", "!**/internal/host/store/adapter.go", "!**/internal/host/store/rulebook.go", "!**/internal/host/store/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-sql/ddl$
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
             - pkg: github.com/birdtable/go-sql/ddl/
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
+        own-birdtable-go-sql-load:
+          files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-sql/load$
+              desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
+            - pkg: github.com/birdtable/go-sql/load/
+              desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
         own-birdtable-go-files-jsonl:
-          files: ["$all", "!**/internal/core/api/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/core/api/*.go", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/jsonl$
               desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/api only"
@@ -4443,7 +4463,7 @@ linters:
             - pkg: github.com/birdtable/go-files/filestest/
               desc: "arch.ports.6: github.com/birdtable/go-files/filestest is imported by internal/host/git only"
         own-birdtable-go-files-treesum:
-          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/host/git/remote.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/treesum$
               desc: "arch.ports.6: github.com/birdtable/go-files/treesum is imported by internal/host/treepin only"
@@ -4505,6 +4525,13 @@ linters:
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
             - pkg: github.com/santhosh-tekuri/jsonschema/
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
+        own-Masterminds-semver-v3:
+          files: ["$all", "!**/internal/model/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/Masterminds/semver/v3$
+              desc: "arch.ports.6: github.com/Masterminds/semver/v3 is imported by internal/model only"
+            - pkg: github.com/Masterminds/semver/v3/
+              desc: "arch.ports.6: github.com/Masterminds/semver/v3 is imported by internal/model only"
         own-x-mod-semver:
           files: ["$all", "!**/internal/model/*.go", "!**/cmd/gragas-dev/pseudo.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4756,19 +4783,16 @@ linters:
           msg: "arch.shared.8: atomic-write belongs to internal/host/fs; use its Writer.Replace"
         - pattern: '^io\.LimitReader$'
           pkg: '^io$'
-          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadSoleWithin"
+          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadWithin"
         - pattern: '^io\.LimitedReader$'
           pkg: '^io$'
-          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadSoleWithin"
+          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadWithin"
         - pattern: '^filepath\.WalkDir$'
           pkg: '^path/filepath$'
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"
-        - pattern: '^ddl\.References$'
-          pkg: '^github\.com/birdtable/go-sql/ddl$'
-          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its References"
         - pattern: '^ddl\.Render$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
-          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its References"
+          msg: "arch.shared.8: table-render belongs to internal/host/store; use its New"
         - pattern: '^ddl\.CheckGoldens$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
           msg: "arch.shared.8: table-goldens belongs to internal/core/contract; use its Tables"
@@ -5266,10 +5290,10 @@ linters:
       - path: '_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk belongs to "
-      # internal/core/contract owns table-references, so it makes the calls.
-      - path: '(^|/)internal/core/contract/[^/]+\.go$'
+      # internal/host/store owns table-render, so it makes the calls.
+      - path: '(^|/)internal/host/store/[^/]+\.go$'
         linters: [forbidigo]
-        text: "arch\\.shared\\.8: table-references belongs to "
+        text: "arch\\.shared\\.8: table-render belongs to "
       # internal/core/contract owns table-goldens, so it makes the calls.
       - path: '(^|/)internal/core/contract/[^/]+\.go$'
         linters: [forbidigo]

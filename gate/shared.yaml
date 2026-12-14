@@ -67,7 +67,7 @@ shared:
   # ReadCapped does not give. The list only shrinks.
   - capability: capped-read
     owner: internal/host/fs
-    export: Tree.ReadSoleWithin
+    export: Tree.ReadWithin
     shared: {package: github.com/birdtable/go-files/confine, export: ReadCapped}
     primitives:
       - call: io.LimitReader
@@ -253,6 +253,17 @@ shared:
     shared: {package: github.com/birdtable/go-sql/ddl, export: References}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.References
+    status: later
+    until: "the store adapter runs the reference queries of the published tables, as its own row below says"
+    since: 0.1.0
+  # The render of the tables for DuckDB: the store adapter makes the tables it
+  # is handed by ddl.Render and holds no CREATE text of its own. The first import
+  # of ddl.Render, held back until the adapter's code existed.
+  - capability: table-render
+    owner: internal/host/store
+    export: New
+    shared: {package: github.com/birdtable/go-sql/ddl, export: Render}
+    primitives:
       - call: github.com/birdtable/go-sql/ddl.Render
     status: shared
     since: 0.1.0
