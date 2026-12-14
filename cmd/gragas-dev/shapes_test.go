@@ -313,6 +313,9 @@ func TestShapesReadsOnlyWhatAPushNewlyPublishes(t *testing.T) {
 	if code, _ := run(refs(clean, strings.Repeat("0", 40))); code == 0 {
 		t.Errorf("a new ref reads the whole range, and the old commit's plan id is green")
 	}
+	if code, out := run(refs(clean, strings.Repeat("b", 40))); code == 0 || !strings.Contains(out, "old.txt") || strings.Contains(out, id) {
+		t.Errorf("a remote sha this clone does not hold reads from origin/main, and the old commit's plan id is not red, or the text is printed (%d): %q", code, out)
+	}
 	if code, _ := run(nil); code == 0 {
 		t.Errorf("a push with no refs reads the whole range, and the old commit's plan id is green")
 	}
