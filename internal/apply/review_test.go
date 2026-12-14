@@ -3,6 +3,7 @@ package apply_test
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"path"
 	"slices"
@@ -158,6 +159,11 @@ type flagWriter struct {
 func (w flagWriter) Replace(r model.Root, p string, data []byte) error {
 	w.flag.wrote = true
 	return w.Writer.Replace(r, p, data)
+}
+
+func (w flagWriter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	w.flag.wrote = true
+	return w.Writer.ReplaceFrom(r, p, src)
 }
 
 func (w flagWriter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
