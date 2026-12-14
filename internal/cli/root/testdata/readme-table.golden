@@ -1,24 +1,10 @@
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
-| `gragas rule` | Add or change a rule, with its history. Takes new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include |
-| `gragas term` | Define, change or retire a term. Takes new, edit, retire |
-| `gragas source` | Record, change or remove a source a rule cites. Takes new, edit, remove |
-| `gragas decision` | Record a decision or supersede one. Takes new, supersede |
-| `gragas undo` | Take back the last change the history records |
 | `gragas guard` | Refuse a hand edit of a lifecycle field. Takes edit, staged |
-| `gragas import` | Bring a guide and a tool's config in as rules |
-| `gragas fix` | Offer a fix for each finding and apply the ones you pick |
-| `gragas attention` | List what needs the owner's attention first |
-| `gragas history` | List the history of a rule or of the rulebook |
-| `gragas bind` | Bind a rule to the tool setting that holds it |
-| `gragas rebind` | Move a rule's binding to another tool setting |
-| `gragas unbind` | Remove a rule's binding |
-| `gragas conflicts` | List rules whose settings disagree and offer the three resolutions |
 | `gragas coverage` | List the rules tools hold and those none hold |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
-| `gragas resolve` | List the rulebook a chain resolves to, and where each entry came from |
 | `gragas explain` | Explain a rule or a tool entry by what holds it |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas prove` | Run every rule's pairs through its tool and write the proof grid |

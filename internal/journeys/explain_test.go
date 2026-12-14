@@ -22,12 +22,11 @@ func explainRun(t *testing.T, dir string, args ...string) result {
 	return run(t, dir, env, args...)
 }
 
-// TestTheExplainAndResolveGoldens: explain of a rule by its id and by an alias, of an
-// entry a rule holds and of one no rule holds, of an id no rule has, and
-// resolve over a rulebook of one layer, each at 80 columns against its golden
-// (cli.look.8). Risk: an alias that does not reach its rule, an unmapped entry
-// that does not name its tool, or a resolve with no layer.
-func TestTheExplainAndResolveGoldens(t *testing.T) {
+// TestTheExplainGoldens: explain of a rule by its id and by an alias, of an
+// entry a rule holds and of one no rule holds, and of an id no rule has, each
+// at 80 columns against its golden (cli.look.8). Risk: an alias that does not
+// reach its rule, or an unmapped entry that does not name its tool.
+func TestTheExplainGoldens(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -40,7 +39,6 @@ func TestTheExplainAndResolveGoldens(t *testing.T) {
 		{"explain-entry", []string{"explain", "golangci-lint", "errorlint"}, 0, "go.errors.1"},
 		{"explain-unmapped", []string{"explain", "golangci-lint", "unused"}, 0, "unmapped: no rule explains this entry (golangci-lint)"},
 		{"explain-no-rule", []string{"explain", "go.errors.77"}, 2, "no rule has the id"},
-		{"resolve-one-layer", []string{"resolve"}, 0, "2 entries in 1 layer"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -54,8 +52,8 @@ func TestTheExplainAndResolveGoldens(t *testing.T) {
 	}
 }
 
-// TestExplainAndResolveAreOneDocumentEachUnderJSON.
-func TestExplainAndResolveAreOneDocumentEachUnderJSON(t *testing.T) {
+// TestExplainIsOneDocumentUnderJSON.
+func TestExplainIsOneDocumentUnderJSON(t *testing.T) {
 	t.Parallel()
 	dir := rulebook(t, map[string]string{"language/go/rules/errors.yaml": explainRules()})
 	var e struct {
@@ -68,41 +66,6 @@ func TestExplainAndResolveAreOneDocumentEachUnderJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &e); err != nil || r.code != 0 || e.Command != "explain" || e.Alias != "go.errors.1" || len(e.Rules) != 1 || e.Rules[0].Rule != "go.errors.1" {
 		t.Errorf("explain: %v, exit %d, %+v\n%s", err, r.code, e, r.stdout)
 	}
-	var d struct {
-		Command string
-		Layers  []string
-		Entries []struct{ Rule, Layer, How string }
-	}
-	r = explainRun(t, dir, "resolve", "--json")
-	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil || r.code != 0 || d.Command != "resolve" || len(d.Layers) != 1 || len(d.Entries) != 2 || d.Entries[0].How != "set" {
-		t.Errorf("resolve: %v, exit %d, %+v\n%s", err, r.code, d, r.stdout)
-	}
-}
-
-// TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin: resolve writes
-// nothing, so it reads the parent's release from the cache alone and fetches
-// nothing (A10): with none there, git named, it ends not ready (exit 4) naming
-// the pin and gragas fetch --apply, which fetches it, and the cache stays empty.
-// Once a change with --apply fetched the stand-in it resolves, and each entry
-// names the layer it came from (A50).
-func TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin(t *testing.T) {
-	t.Parallel()
-	dir, env := overlayRepo(t), ruleEnv(t)
-	shortFolders(t, env)
-	env["COLUMNS"] = "80"
-	env["GRAGAS_NAMES_FILE"] = ""
-	r := run(t, dir, env, "resolve")
-	if r.code != 4 || !strings.Contains(flat(r.stdout+r.stderr), "the parent fixture-parent 0.9.0 is not in the releases cache, and this command fetches nothing") || cachedParent(t, env) {
-		t.Fatalf("resolve: exit %d\n%s%s", r.code, r.stdout, r.stderr)
-	}
-	uitest.Golden(t, "resolve-parent-not-fetched-80", transcript([]string{"resolve"}, r))
-	localParent(t, dir, env)
-	fetchParent(t, dir, env)
-	r = run(t, dir, env, "resolve")
-	if r.code != 0 || !strings.Contains(r.stdout, "layers, root first: fixture-parent") {
-		t.Fatalf("resolve with the parent: exit %d\n%s%s", r.code, r.stdout, r.stderr)
-	}
-	uitest.Golden(t, "resolve-overlay-80", transcript([]string{"resolve"}, r))
 }
 
 // explainGrid is a proof grid of explainRules' two bindings, as the contract

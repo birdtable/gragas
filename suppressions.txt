@@ -85,8 +85,6 @@ nolint internal/core/plugins/record.go wrapcheck # the plugin runner's CallError
 nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 nolint internal/core/wire/rules.go wrapcheck # the strict base64 error text feeds the plugin wire rule messages
-nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
-nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/core/api/plugin_add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 nolint internal/core/plugins/add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 nolint internal/core/api/plugin_approve.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them

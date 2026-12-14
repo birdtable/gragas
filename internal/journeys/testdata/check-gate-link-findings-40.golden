@@ -33,13 +33,9 @@ Not available yet
   release: it needs the fetched release
   review-by overdue: it comes with
   attention's kinds
-  trial findings against a release: no
-  release tag was read, so no trial is
-  judged: fetch the tags with git fetch
-  --tags, then run check again
 
   findings   0 findings, 0 proof
   findings, 1 gate finding against base,
-  1 commit, 0 release tags, 0 preset
+  1 commit, 1 release tag, 0 preset
   files compared
 --- stderr
