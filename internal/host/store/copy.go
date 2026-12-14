@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -105,15 +106,16 @@ func (c *Cache) copyOf(ctx context.Context, rows int, key string, build func(ctx
 	return path, true, nil
 }
 
-// build runs build in a fresh temporary folder, so a half-built copy is never
-// at the copy's name, and puts its bytes in place through the Writer.
+// build runs build in a fresh private folder, from trust.FreshFolder as a
+// Load's own folder is, so a half-built copy is never at the copy's name,
+// and puts its bytes in place through the Writer.
 func (c *Cache) build(ctx context.Context, folder, name string, build func(ctx context.Context, file string) error) (err error) {
-	tmp, err := os.MkdirTemp("", "gragas-copy-")
+	tmp, remove, err := trust.FreshFolder(nil, "copy-")
 	if err != nil {
-		return fmt.Errorf("store: build the speed copy: %w", err)
+		return fmt.Errorf("store: build the speed copy: the private folder: %w", err)
 	}
 	defer func() {
-		if rerr := os.RemoveAll(tmp); rerr != nil {
+		if rerr := remove(); rerr != nil {
 			err = errors.Join(err, fmt.Errorf("store: build the speed copy: %w", rerr))
 		}
 	}()
