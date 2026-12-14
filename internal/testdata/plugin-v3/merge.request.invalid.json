@@ -1,0 +1,5 @@
+[
+  {"name": "no preset", "patch": [{"op": "remove", "path": "/0/preset"}], "problem": "'preset' is a required property"},
+  {"name": "a preset of no file", "patch": [{"op": "replace", "path": "/0/preset", "value": []}], "problem": "should be non-empty"},
+  {"name": "a version that is not one", "patch": [{"op": "replace", "path": "/0/tool_version", "value": "1.2"}], "problem": "does not match"}
+]

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"path"
@@ -78,22 +79,32 @@ func (x treePort) Read(root model.Root, p string) ([]byte, error) {
 	return x.read("Tree.Read", root, p, false)
 }
 
-// ReadSoleWithin is Read for a file with the one name p, a file given a second
-// name by World.Name matching port.ErrManyNames, of at most max bytes: a file with more
-// matches pluginbundle.ErrOverBound and answers no bytes, as host/fs answers. A max
-// outside [0, MaxInt64) is refused as host/fs refuses it.
-func (x treePort) ReadSoleWithin(root model.Root, p string, max int64) ([]byte, error) {
+// ReadWithin is Read of at most max bytes: with SoleName, for a file with the
+// one name p, a file given a second name by World.Name matching
+// port.ErrManyNames; with AnyName, by any of its names. A file with more than
+// max bytes matches pluginbundle.ErrOverBound and answers no bytes, as host/fs
+// answers. A max outside [0, MaxInt64), or a names that is neither, is refused
+// as host/fs refuses it.
+func (x treePort) ReadWithin(root model.Root, p string, max int64, names port.Names) ([]byte, error) {
+	if names != port.SoleName && names != port.AnyName {
+		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", p, names)
+	}
+	return x.within("Tree.ReadWithin", root, p, max, names == port.SoleName)
+}
+
+// within is ReadWithin, of SoleName when sole is set, called as call.
+func (x treePort) within(call string, root model.Root, p string, max int64, sole bool) ([]byte, error) {
 	if max < 0 || max == math.MaxInt64 {
 		return nil, fmt.Errorf("read %s: the bound %d is outside [0, %d)", p, max, int64(math.MaxInt64))
 	}
-	data, err := x.read("Tree.ReadSoleWithin", root, p, true)
+	data, err := x.read(call, root, p, sole)
 	if err == nil && int64(len(data)) > max {
 		return nil, fmt.Errorf("read %s: it is over the %d bytes allowed: %w", p, max, pluginbundle.ErrOverBound)
 	}
 	return data, err
 }
 
-// read is Read, called as call, and ReadSoleWithin when sole is set.
+// read is Read, called as call, and ReadWithin of SoleName when sole is set.
 func (x treePort) read(call string, root model.Root, p string, sole bool) ([]byte, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
@@ -221,6 +232,20 @@ func (w *World) failing(p string) error {
 
 func (x writerPort) Replace(root model.Root, p string, data []byte) error {
 	return x.replace("Writer.Replace", root, p, data, nil)
+}
+
+// ReplaceFrom is Replace with the bytes src gives until io.EOF. The fake
+// holds files in memory, so it reads src whole first; an error from src
+// writes nothing and comes back matching it, and a nil src is refused.
+func (x writerPort) ReplaceFrom(root model.Root, p string, src io.Reader) error {
+	if src == nil {
+		return fmt.Errorf("replace %q: no reader gives the file's bytes: %w", p, fs.ErrInvalid)
+	}
+	data, err := io.ReadAll(src)
+	if err != nil {
+		return fmt.Errorf("replace %q: read the file's bytes: %w", p, err)
+	}
+	return x.replace("Writer.ReplaceFrom", root, p, data, nil)
 }
 
 // ReplaceHeld is Replace while the file at p holds what holds names.

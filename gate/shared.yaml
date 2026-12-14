@@ -60,20 +60,18 @@ shared:
   # A file read up to a cap: go-files' confine.ReadCapped opens the name with
   # no link followed, refuses what is no regular file, and reads at most one
   # byte past the cap, so a hand-written LimitReader behind an open does the
-  # same with a gap a swap can use. Three packages still cap a read by hand:
-  # the dev tool's fetch caps a network body, which is no file in a root; the
-  # audit reads through an fs.FS the caller hands it; and the git adapter
+  # same with a gap a swap can use. Two packages still cap a read by hand:
+  # the audit reads through an fs.FS the caller hands it; and the git adapter
   # compares the file it opened with the one it checked before it reads, which
   # ReadCapped does not give. The list only shrinks.
   - capability: capped-read
     owner: internal/host/fs
-    export: Tree.ReadSoleWithin
+    export: Tree.ReadWithin
     shared: {package: github.com/birdtable/go-files/confine, export: ReadCapped}
     primitives:
       - call: io.LimitReader
       - call: io.LimitedReader
     allow:
-      - {package: cmd/gragas-dev, why: "fetch caps the body of a download, which is a stream and no file in a root"}
       - {package: internal/core/api, why: "the audit reads each file through an fs.FS its caller hands it, which confine cannot open"}
       - {package: internal/host/git, why: "a named file is compared with the one checked, by SameFile, before it is read"}
     status: shared
@@ -88,9 +86,8 @@ shared:
     status: local
     since: 0.1.0
   # Reading a tar, zip or gzip archive. The release
-  # reads the archive it verifies; gragas-dev's fetch unpacks a pinned tool's
-  # download, and the git adapter unpacks a rulebook release from git
-  # archive's tar, the two packages allowed beside it. Each import is denied
+  # reads the archive it verifies, and the git adapter unpacks a rulebook
+  # release from git archive's tar, the one package allowed beside it. Each import is denied
   # whole, so compress covers gzip and every other compress package. Test
   # files build the archives they feed the readers through one helper,
   # internal/repo/archivetest, and are spared nothing.
@@ -102,25 +99,23 @@ shared:
       - import: archive/zip
       - import: compress
     allow:
-      - {package: cmd/gragas-dev, why: "fetch unpacks a pinned tool's download, a gzipped tar or a zip, to the one member it checks"}
       - {package: internal/host/git, why: "a fetch unpacks a release from git archive's tar, since one release file may pass the 4 MiB a blob read may print; each entry is held to the tag's listing and placed by go-files' confine", decision: release-unpacked-from-git-archive}
       - {package: internal/repo/archivetest, why: "the one helper that builds the gzipped tars the tests of the readers feed them, imported from test files only", decision: archive-test-helper}
     status: local
     since: 0.1.0
-  # A download over the network: gragas-dev's fetch
-  # takes a pinned tool's archive over https alone, on every redirect, with
-  # a cap on the body. net/http is denied whole, so httptest and httputil
-  # are too. Test files serve and fetch from httptest servers through one
-  # helper, internal/repo/nettest, and are spared nothing.
+  # A download over the network: a pinned tool is fetched by hatch tools fetch,
+  # and no product or dev program of this tree downloads. net/http is denied
+  # whole, so httptest and httputil are too. Test files serve and fetch from
+  # httptest servers through one helper, internal/repo/nettest, which owns the
+  # row, imported from test files only, and are spared nothing.
   - capability: fetch
-    owner: cmd/gragas-dev
-    export: FetchHTTPS
+    owner: internal/repo/nettest
+    export: NewServeMux
     primitives:
       - import: net/http
-    allow:
-      - {package: internal/repo/nettest, why: "the one helper that names net/http's values and starts the servers the tests serve and fetch from, imported from test files only", decision: fetch-test-helper}
     status: local
     since: 0.1.0
+    decision: fetch-moves-to-hatch
   # Walking a folder by its path: host/fs lists a tree inside a root, judged
   # and scoped, and no product file beside it calls filepath.WalkDir, so the
   # ban is on. No shared module has a walk to own it (go-files walks only
@@ -256,18 +251,32 @@ shared:
     since: 0.1.0
   # The dangling-reference queries: ddl.References gives one query for each
   # foreign key, which a database that holds no key (DuckDB holds none) runs
-  # after a load. The contract context owns both calls, References and Render
-  # (the SQL of a table), so the store adapter takes the queries from there and
-  # no second copy of one is written by hand; port and its fakes import ddl for
-  # the type alone.
+  # after a load. The contract context owns the call, so the store adapter takes
+  # the queries from there and no second copy of one is written by hand; port
+  # and its fakes import ddl for the type alone. Render left this row for its
+  # own, below, on the decision named here. Test files are spared nothing: the
+  # store's tests write the one check of their own small tables by hand.
   - capability: table-references
     owner: internal/core/contract
     export: References
     shared: {package: github.com/birdtable/go-sql/ddl, export: References}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.References
-      - call: github.com/birdtable/go-sql/ddl.Render
     status: shared
+    decision: store-adapter-renders-the-tables
+    since: 0.1.0
+  # The render of the tables for DuckDB: the store adapter makes the tables and
+  # the views it is handed by ddl.Render and ddl.RenderViews and holds no CREATE
+  # text of its own. No other package renders a table or a view.
+  - capability: table-render
+    owner: internal/host/store
+    export: New
+    shared: {package: github.com/birdtable/go-sql/ddl, export: Render}
+    primitives:
+      - call: github.com/birdtable/go-sql/ddl.Render
+      - call: github.com/birdtable/go-sql/ddl.RenderViews
+    status: shared
+    decision: store-adapter-renders-the-tables
     since: 0.1.0
   # The golden files of the tables: ddl.CheckGoldens compares what the tables
   # render to as each database gets them with the files held beside the
