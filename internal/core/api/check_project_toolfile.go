@@ -83,7 +83,7 @@ func countToolFile(tree port.Tree, root model.Root, name string, c toolCounting)
 	if c.why != "" {
 		return 0, c.why
 	}
-	data, err := tree.ReadSoleWithin(root, name, project.MaxToolFile)
+	data, err := tree.ReadWithin(root, name, project.MaxToolFile, port.SoleName)
 	if err != nil {
 		return 0, "it cannot be read: " + err.Error()
 	}

@@ -70,6 +70,7 @@ layers:
       - internal/cli/root
       - internal/config
       - internal/core/api
+      - internal/core/contract
       - internal/core/plugins
       - internal/core/wire
       - internal/exit
@@ -77,7 +78,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/port
-    why: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
+    why: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the store adapter the file of each published table (core/contract's TableFiles), since an adapter never imports the core (arch.layers.7); it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
 
   - layer: entry-subset
     kind: edge
@@ -233,6 +234,7 @@ layers:
       - internal/ordered
       - internal/port
       - internal/rendered
+      - internal/sharedrow
     std:
       - bufio
       - bytes
@@ -349,6 +351,7 @@ layers:
       - internal/digest
       - internal/ordered
       - internal/rendered
+      - internal/sharedrow
       - internal/slots
       - internal/wcag
     std:
@@ -438,7 +441,7 @@ layers:
       - internal/host/fs
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge
@@ -716,10 +719,11 @@ layers:
       - internal/markdown
       - internal/model
       - internal/rendered
+      - internal/sharedrow
       - internal/wcag
-    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the splice of a text between two marker lines and the compare of rendered files with the tree)"
+    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the splice of a text between two marker lines and the compare of rendered files with the tree), sharedrow (what a shared row's owner exclusion matches in the lint file: the generator that renders it and the count that leaves it out both call it)"
     template: "a leaf package"
-    product: "internal/ordered and internal/rendered stay in gragas until a second live program needs them; platform builds no YAML and no text package; internal/markdown and internal/wcag are gragas's too, and no platform home is named for them in this table"
+    product: "internal/ordered and internal/rendered stay in gragas until a second live program needs them; platform builds no YAML and no text package; internal/markdown, internal/sharedrow and internal/wcag are gragas's too, and no platform home is named for them in this table"
     may: []
     std:
       - bytes
@@ -736,7 +740,7 @@ layers:
       - strconv
       - strings
       - unicode
-    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
 
   - layer: readglob
     kind: pure
@@ -1138,6 +1142,15 @@ external:
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
       - {owner: internal/host/store, why: "the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract", files: [adapter.go, rulebook.go, tests]}
+  # The store adapter reads each table's file into it through go-sql's load, by
+  # the bytes the caller hands over, and names a bad line by go-files' jsonl
+  # LineError, which load answers.
+  - path: github.com/birdtable/go-sql/load
+    owner: internal/host/store
+    why: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
+  - path: github.com/birdtable/go-files/jsonl
+    owner: internal/host/store
+    why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1313,6 +1326,8 @@ external:
     # The pinned digest of the browsers folder Playwright's own install places:
     # one owner, a host adapter; gragas-dev reads it through that.
     owner: internal/host/treepin
+    also:
+      - {owner: internal/host/git, files: [remote.go], why: "Sum gives a fetched release folder's content hash by treesum.Sum, .git left out and the walk capped, with no copy of gragas's own; treepin keeps the browsers pin for internal/dev/pinned and cmd/gragas-dev"}
   - path: github.com/birdtable/go-files/write
     owner: internal/host/fs
     # The dev commands replace a file whole through the package, not a copy of
@@ -1372,6 +1387,12 @@ external:
     owner: internal/host/fs
   - path: github.com/santhosh-tekuri/jsonschema
     owner: internal/host/jsonschema
+  - path: github.com/Masterminds/semver/v3
+    owner: internal/model
+    pure: true
+    # The one reading of a release's version, major.minor.patch with no
+    # prerelease or build part: core/release's bump and host/git's versions
+    # folder read and order versions through model, not a parser of their own.
   - path: golang.org/x/mod/semver
     owner: internal/model
     pure: true
@@ -1498,7 +1519,7 @@ ports:
       subject: "releases from elsewhere, and the two writes release makes"
       adapter: internal/host/git
     - port: Medium
-      subject: "where a rulebook's releases are kept: the versions, one release and the withdrawn list of a git repository or a versions folder"
+      subject: "where a rulebook's releases are kept: the versions (a folder's version folders, a git repository's version tags), one release and the withdrawn list of a git repository or a versions folder"
       adapter: internal/host/git
     - port: Sandbox
       subject: "a prepared run at a named level"

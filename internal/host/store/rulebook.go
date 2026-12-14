@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -21,16 +22,19 @@ import (
 // and a file-reading function or a bare path in a FROM is refused by the engine.
 const readOnlySettings = "?access_mode=read_only&enable_external_access=false"
 
-// New is the adapter of port.Store: each Load makes a store of its own.
-func New() port.Store { return adapter{} }
+// New is the adapter of port.Store: each Load makes a store of its own. files
+// is the file each table is read from, by table name, as the contract declares
+// them; the adapter holds no name of the product, so the caller hands the map
+// over. A table with no entry reads no file.
+func New(files map[string]string) port.Store { return adapter{files: maps.Clone(files)} }
 
-type adapter struct{}
+type adapter struct{ files map[string]string }
 
 // Load makes the tables in a database file inside a private folder, loads the
 // files into them, makes the definitions as views, runs the checks (the keys among them), closes the handle that wrote,
 // and opens the file again for reading alone. Nothing it holds is shared with
 // another Load, and a Load that fails leaves no folder behind.
-func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (rb port.Rulebook, err error) {
+func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (rb port.Rulebook, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("store: load: %w", err)
 	}
@@ -47,7 +51,7 @@ func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 		}
 	}()
 	file := filepath.Join(dir, "rulebook.duckdb")
-	if err := write(ctx, file, tables, checks, definitions); err != nil {
+	if err := a.write(ctx, file, tables, checks, definitions, files); err != nil {
 		return nil, err
 	}
 	db, err := open(ctx, file+readOnlySettings)
@@ -59,7 +63,7 @@ func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 
 // write is the one handle that writes: it makes the tables, loads the files,
 // verifies, and is closed before the store is read.
-func write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition) (err error) {
+func (a adapter) write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (err error) {
 	db, err := open(ctx, file)
 	if err != nil {
 		return err
@@ -68,8 +72,9 @@ func write(ctx context.Context, file string, tables []ddl.Table, checks []port.T
 	if err := apply(ctx, db, tables); err != nil {
 		return err
 	}
-	// The files' load goes here, between apply and verify: go-sql's JSON-lines
-	// load from bytes, which this package does not copy, waits for its tag.
+	if err := loadFiles(ctx, db, tables, a.files, files); err != nil {
+		return err
+	}
 	if err := define(ctx, db, definitions); err != nil {
 		return err
 	}

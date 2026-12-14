@@ -31,14 +31,17 @@ type unseededCase struct {
 	pure bool
 }
 
-// unseededTable is every method of the twenty ports.
+// unseededTable is every method of the twenty-one ports.
 func unseededTable() []unseededCase {
 	root := model.Root("/x")
 	return []unseededCase{
 		{method: "Tree.Open", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Open("/x"); return err }},
 		{method: "Tree.Locate", answers: fs.ErrNotExist, call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Locate("/x", "m"); return err }},
 		{method: "Tree.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Read(root, "a"); return err }},
-		{method: "Tree.ReadSoleWithin", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.ReadSoleWithin(root, "a", 1); return err }},
+		{method: "Tree.ReadWithin", call: func(_ context.Context, p port.Ports) error {
+			_, err := p.Tree.ReadWithin(root, "a", 1, port.SoleName)
+			return err
+		}},
 		{method: "Tree.Stat", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Stat(root, "a"); return err }},
 		{method: "Tree.List", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.List(root, "", model.Every); return err }},
 		{method: "Owned.ReadOwned", answers: fs.ErrNotExist, call: func(_ context.Context, p port.Ports) error { _, err := p.Owned.ReadOwned("/x/a"); return err }},
@@ -83,11 +86,11 @@ func unseededTable() []unseededCase {
 		{method: "FileJournal.Recover", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Recover(root) }},
 		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},
 		{method: "FileJournal.Forget", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Forget(root, "r") }},
+		{method: "Dependencies.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Dependencies.Read(root, "go.mod"); return err }},
 		{method: "Store.Load", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Store.Load(ctx, []ddl.Table{{Name: "t"}}, nil, nil, nil)
 			return err
 		}},
-		{method: "Dependencies.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Dependencies.Read(root, "go.mod"); return err }},
 		{method: "History.Base", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.History.Base(ctx, root, "a", "b")
 			return err
@@ -327,7 +330,7 @@ var (
 	errWrongAnswer = errors.New("not the answer the port always gives")
 )
 
-// methodsOf is every "Port.Method" the twenty ports declare, and each of
+// methodsOf is every "Port.Method" the twenty-one ports declare, and each of
 // History's capability Bases (mergeBases), which every History of the
 // module answers, as History's own.
 func methodsOf() []string {
@@ -344,7 +347,7 @@ func methodsOf() []string {
 }
 
 // TestTheUnseededTableCoversEveryMethod: the table names each method of the
-// twenty ports once and no other, so a new method fails here until it has a
+// twenty-one ports once and no other, so a new method fails here until it has a
 // row. Planted: a table with one row gone.
 func TestTheUnseededTableCoversEveryMethod(t *testing.T) {
 	t.Parallel()
