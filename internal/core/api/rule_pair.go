@@ -190,7 +190,7 @@ func example(tree port.Tree, root model.Root, word, from string) ([]byte, string
 	if ext == "" || strings.ContainsFunc(ext, notWordRune) {
 		return nil, "", refuse("name the file with the extension of its language, such as .go or .json", "the %s file %s has no extension of letters and digits, which says the pair's language", word, from)
 	}
-	b, err := tree.ReadSoleWithin(root, from, proof.MostExample)
+	b, err := tree.ReadWithin(root, from, proof.MostExample, port.SoleName)
 	switch {
 	case err == nil:
 		return b, ext, nil

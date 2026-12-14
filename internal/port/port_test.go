@@ -54,10 +54,10 @@ func theSixteen() []string {
 		"Sandbox", "Schema", "Clock", "Assets", "Terminal", "Owned", "FileNames", "Trust", "Steps", "Bundles"}
 }
 
-// theTwenty is the fields of Ports: the sixteen of port.go, then Plugins
+// theTwentyOne is the fields of Ports: the sixteen of port.go, then Plugins
 // of plugin.go, which the core reaches the plugins through, FileJournal of
 // filejournal.go, Dependencies of dependencies.go and Store of store.go.
-func theTwenty() []string {
+func theTwentyOne() []string {
 	return append(theSixteen(), "Plugins", "FileJournal", "Dependencies", "Store")
 }
 
@@ -114,7 +114,7 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 			t.Errorf("Ports.%s is %v, want the interface %s", f.Name, f.Type, f.Name)
 		}
 	}
-	if want := theTwenty(); !slices.Equal(fields, want) {
+	if want := theTwentyOne(); !slices.Equal(fields, want) {
 		t.Errorf("Ports has the fields %v, want %v", fields, want)
 	}
 
