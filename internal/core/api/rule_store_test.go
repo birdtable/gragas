@@ -137,3 +137,29 @@ func TestRuleRequestsTheStateDoesNotAllowAreRefused(t *testing.T) {
 		}
 	}
 }
+
+// TestAFailedSecondWritePutsTheRuleLineBack: when history.jsonl cannot be
+// written, rules.jsonl is put back as the plan read it, so the plan leaves a
+// rule line neither with its entry nor without one.
+// Risk: a failed second write leaves a rule in the rulebook that no history
+// entry accounts for.
+func TestAFailedSecondWritePutsTheRuleLineBack(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA)
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me@example.org", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	if err != nil {
+		t.Fatal(err)
+	}
+	disk := errors.New("the disk is full")
+	w.WriteFails("history.jsonl", disk)
+	err = coreapi.ApplyRuleStore(context.Background(), p, root, plan)
+	if !errors.Is(err, disk) {
+		t.Fatalf("the apply answered %v, want the write's own error", err)
+	}
+	if rules, _ := w.File(root, "rules.jsonl"); rules != ruleLineA {
+		t.Errorf("rules.jsonl is\n%s\nwant it as the plan read it\n%s", rules, ruleLineA)
+	}
+	if hist, _ := w.File(root, "history.jsonl"); hist != "" {
+		t.Errorf("history.jsonl is %q, want empty", hist)
+	}
+}

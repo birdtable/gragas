@@ -165,12 +165,16 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, root model.Root, who stri
 }
 
 // ApplyRuleStore writes a plan: rules.jsonl first, then the entry. A file that
-// is no longer what the plan read is refused and nothing is written over it.
+// is no longer what the plan read is refused and nothing is written over it. A
+// write that fails puts back each file already written as the plan read it, so
+// a rule line never stays without its entry; when a file cannot be put back the
+// error names it.
 func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *model.RuleStorePlan) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("apply the rule plan: %w", err)
 	}
-	for _, w := range plan.Writes {
+	before := make([][]byte, len(plan.Writes))
+	for i, w := range plan.Writes {
 		cur, err := p.Tree.Read(root, w.Path)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("read %s: %w", w.Path, err)
@@ -178,8 +182,9 @@ func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *mo
 		if digestOrNone(cur) != w.Before {
 			return &model.RuleRefused{Msg: w.Path + " changed since the plan was made", Hint: "run the command again to plan it afresh"}
 		}
+		before[i] = cur
 	}
-	for _, w := range plan.Writes {
+	for i, w := range plan.Writes {
 		var err error
 		if w.Append {
 			err = p.Writer.Append(root, w.Path, bytes.TrimSuffix(w.Data, []byte("\n")))
@@ -187,10 +192,25 @@ func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *mo
 			err = p.Writer.Replace(root, w.Path, w.Data)
 		}
 		if err != nil {
-			return fmt.Errorf("write %s: %w", w.Path, err)
+			err = fmt.Errorf("write %s: %w", w.Path, err)
+			for j := i - 1; j >= 0; j-- {
+				if back := putBack(p, root, plan.Writes[j], before[j]); back != nil {
+					err = errors.Join(err, fmt.Errorf("put back %s: %w", plan.Writes[j].Path, back))
+				}
+			}
+			return err
 		}
 	}
 	return nil
+}
+
+// putBack returns a file a plan wrote to what the plan read: its bytes, or no
+// file when there was none.
+func putBack(p port.Ports, root model.Root, w model.RuleWrite, was []byte) error {
+	if was == nil {
+		return p.Writer.Remove(root, w.Path)
+	}
+	return p.Writer.Replace(root, w.Path, was)
 }
 
 func validStrength(s model.Strength) bool { return slices.Contains(model.Strengths(), s) }
