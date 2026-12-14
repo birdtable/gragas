@@ -261,7 +261,7 @@ func TestTheGuardRefusesAnEditThroughAFileLink(t *testing.T) {
 // TestTheGuardRefusesAnEditToAFileWithASecondName: the check is on the disk. Planted: with twin.yaml a second
 // name of the rule file, by a hard link, an edit of the statement's wording
 // by either name ends refused, exit 5, saying the file has more than one
-// name. With the guard's read by ReadSoleWithin put back to Read, the same edit is
+// name. With the guard's read by ReadWithin of SoleName put back to Read, the same edit is
 // allowed in core/api's TestTheGuardRefusesAnEditToAFileWithASecondName,
 // over the fake; this journey holds the refusal over a real hard link, where
 // host/fs counts the names. Control: the same edit, once twin.yaml is removed, ends done. Risk: the
