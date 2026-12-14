@@ -159,7 +159,7 @@ type tree struct {
 	// Read, Replace and Append refuse at any component of their path.
 	links map[string]string
 	// names are the files with more than one name, by hard links: each
-	// name to the one set of names its file has, which ReadSoleWithin refuses.
+	// name to the one set of names its file has, which ReadWithin of SoleName refuses.
 	names map[string]map[string]bool
 }
 
@@ -218,7 +218,7 @@ func (w *World) Link(root model.Root, p, target string) {
 
 // Name gives the file at p in root a second name, as a hard link does,
 // slash-separated and relative to root: second holds what p holds, and the
-// two are one file. Read reads either; ReadSoleWithin refuses both, as host/fs
+// two are one file. Read reads either; ReadWithin of SoleName refuses both, as host/fs
 // does. An append through either name is refused, matching
 // port.ErrOutside, as host/fs's open to append refuses a file with a second
 // name, and a replace or a remove takes that one name out of the set, as

@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -160,26 +161,16 @@ func LocateGoTool(t port.Tree, d port.Dependencies, project model.Root, l plugin
 // errTooLarge is a located file over its bound.
 var errTooLarge = errors.New("the file is over its bound")
 
-// readBounded is the file at file under root, read by Tree.Read (which
-// follows no link), when it holds at most limit bytes. Tree.Read answers a
-// file whole, so its size is asked first and a file over the bound is never
-// read; one that grew between the two is refused after. ReadSoleWithin is not
-// used: a package manager's store hard-links the files it installs, and that
-// read refuses a file of more than one name.
+// readBounded is the file at file under root, read by Tree.ReadWithin (which
+// follows no link) when it holds at most limit bytes: no more than limit+1
+// bytes are read, so a file that grows while it is read is refused, never
+// read whole. It reads with port.AnyName, not SoleName: a package manager's store
+// hard-links the files it installs, and SoleName refuses a file of more than
+// one name.
 func readBounded(t port.Tree, root model.Root, file string, limit int64) ([]byte, error) {
-	e, err := t.Stat(root, file)
-	if err != nil {
-		return nil, err
+	b, err := t.ReadWithin(root, file, limit, port.AnyName)
+	if errors.Is(err, pluginbundle.ErrOverBound) {
+		return nil, fmt.Errorf("%w: over %d bytes: %w", errTooLarge, limit, err)
 	}
-	if e.Size > limit {
-		return nil, fmt.Errorf("%w: %d bytes, over %d", errTooLarge, e.Size, limit)
-	}
-	b, err := t.Read(root, file)
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("%w: over %d bytes", errTooLarge, limit)
-	}
-	return b, nil
+	return b, err
 }
