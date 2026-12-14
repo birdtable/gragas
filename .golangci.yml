@@ -1408,7 +1408,7 @@ linters:
           files: ["**/cmd/gragas-crash/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "store.recovery.2: only a child process dies like a crash; a main of its own keeps the write path out of gragas-dev, and wires the command tree as cmd/gragas does so every writing command is killed in its own code; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins) as cmd/gragas does, so a rule plan reaches a Plugins port that is the root's own and no port is tested for nil (arch.ports.5)"
+              desc: "store.recovery.2: only a child process dies like a crash; a main of its own keeps the write path out of gragas-dev, and wires the command tree as cmd/gragas does so every writing command is killed in its own code; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins) as cmd/gragas does, and it hands the store adapter the contract's table files as cmd/gragas does, so a rule plan reaches a Plugins port and a Store that are the root's own and no port is tested for nil (arch.ports.5)"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-crash$
             - github.com/birdtable/gragas/internal/apply$
@@ -1416,6 +1416,7 @@ linters:
             - github.com/birdtable/gragas/internal/config$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/plugins$
             - github.com/birdtable/gragas/internal/core/wire$
             - github.com/birdtable/gragas/internal/exit$
