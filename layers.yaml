@@ -598,9 +598,10 @@ layers:
     std:
       - context
       - errors
+      - io
       - io/fs
       - time
-    why: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, and io/fs the read-only view Tree.FS answers"
+    why: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, io the reader Writer.ReplaceFrom streams a file's bytes from, and io/fs the read-only view Tree.FS answers"
 
   - layer: host
     kind: host
@@ -657,11 +658,12 @@ layers:
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
+      - internal/digest
       - internal/host/store
       - internal/host/trust
       - internal/model
       - internal/port
-    why: "arch.layers.7: the store imports the port it implements, the values the port names and the trust folder its database file lives in, and DuckDB is its library alone (the external table below)"
+    why: "arch.layers.7: the store imports the port it implements, the values the port names, the trust folder its database file lives in, and the digest that names a speed copy; DuckDB is its library alone (the external table below)"
 
   - layer: host-gomod
     kind: host
@@ -1199,6 +1201,7 @@ external:
       - {owner: internal/host/fs, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/git, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/sandbox, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/store, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/tool, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/treepin, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
