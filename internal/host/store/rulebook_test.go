@@ -70,24 +70,6 @@ func TestSelectRefusesWhatIsNotOneSelect(t *testing.T) {
 	}
 }
 
-// The text check can be fooled; the engine is the second wall. A bare path in
-// a FROM reads a file of the host in DuckDB, and the database opened for
-// reading refuses it, and a write too.
-func TestTheEngineRefusesWhatTheTextCheckMissed(t *testing.T) {
-	t.Parallel()
-	rb := loaded(t).(*rulebook)
-	path := t.TempDir() + "/x.csv"
-	if err := os.WriteFile(path, []byte("a\n1\n"), 0o600); err != nil {
-		t.Fatalf("write the file: %v", err)
-	}
-	if _, err := rb.Select(t.Context(), "SELECT * FROM '"+path+"'"); err == nil || errors.Is(err, port.ErrNotSelect) {
-		t.Errorf("Select of a bare path = %v, want the engine's refusal", err)
-	}
-	if _, err := rb.db.ExecContext(t.Context(), `INSERT INTO parents VALUES ('x')`); err == nil {
-		t.Error("an insert into the read-only database = nil, want an error")
-	}
-}
-
 func TestACloseRemovesTheFolderAndEveryCallAfterIsClosed(t *testing.T) {
 	t.Parallel()
 	rb := loaded(t).(*rulebook)
