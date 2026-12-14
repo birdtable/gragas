@@ -611,6 +611,7 @@ layers:
       - internal/host/gomod
       - internal/host/npm
       - internal/host/plugin
+      - internal/host/store
       - internal/host/trust
     may:
       - internal/canon
@@ -644,6 +645,17 @@ layers:
       - internal/port
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
+
+  - layer: host-store
+    kind: host
+    packages:
+      - internal/host/store
+    holds: "the store: the one package that touches data and speaks SQL, over DuckDB linked through cgo; it reads and writes the rule files, which are JSON lines, under <part>/<concern>.jsonl, and holds the tables' schema as SQL constraints"
+    template: "a host package that reads or runs one thing of the system"
+    product: "gragas's: the store of its rules; no platform home is named in this table"
+    may:
+      - internal/host/store
+    why: "arch.layers.7: internal/host/store imports no other package of gragas, and DuckDB is its library alone (the external table below)"
 
   - layer: host-gomod
     kind: host
@@ -1105,21 +1117,12 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
-  # The store (G15) is a Go module of its own, store/, linked through cgo, which
-  # the root module is not: no owner, so no file of the root imports the driver
-  # or the store, and the root's CGO_ENABLED=0 builds and the release stay as
-  # they are. Gragas links the store when the release form is decided.
-  # modules: the folder of the module that holds the library; its own lint run
-  # (lint-store, from store/) reads these rows, and the module that holds a
-  # library cannot refuse itself. Any other file is refused, as before.
+  # The store is a package of the root module, internal/host/store, linked
+  # through cgo: its package alone imports the driver, and no other file of the
+  # root does.
   - path: github.com/duckdb
-    modules:
-      - store
-    why: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
-  - path: github.com/birdtable/gragas/store
-    modules:
-      - store
-    why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+    owner: internal/host/store
+    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
