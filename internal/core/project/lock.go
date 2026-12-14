@@ -190,7 +190,7 @@ func validLockPath(p string) bool {
 }
 
 // LockRows is the lock as the rows of its five tables, one JSON line a row, by
-// table name: the files the store loads (D18). Each table holds a row for each
+// table name: the files the store loads. Each table holds a row for each
 // entry of the record, and the lock table the one row of its head.
 func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	l = normalLock(l)

@@ -2,7 +2,7 @@ package contract
 
 import "github.com/birdtable/go-sql/ddl"
 
-// The tables of a project's lock (D18), declared beside the rulebook's so the
+// The tables of a project's lock, declared beside the rulebook's so the
 // store adapter is handed one list and the files are named once: the lock of a
 // project is these five tables, each a .jsonl file, and the record the core
 // reads is model.LockRecord. There is no column for a digest of the bundle: the

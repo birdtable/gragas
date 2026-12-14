@@ -55,7 +55,7 @@ func dimensions() ddl.Table {
 	zero := "'nothing'"
 	return ddl.Table{
 		Name:    "dimensions",
-		Comment: "dimensions are the ways a tag can say what a package or a file is. A name is a row value, never a table or a column (D30).",
+		Comment: "dimensions are the ways a tag can say what a package or a file is. A name is a row value, never a table or a column.",
 		Columns: []ddl.Column{
 			required("dimension_id", "the dimension's own name, read from the rulebook"),
 			required("description", "what the dimension tells about a package"),
