@@ -114,6 +114,11 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitFailed
 	}
 	texts = append(texts, pushed...)
+	// A detached HEAD at the base itself (a nightly run checks out main's head by its sha) holds no commit past it, no
+	// branch and no pushed ref: nothing is published, so nothing is read and the check passes (--check alone).
+	if head, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); *check && len(texts) == 0 && err == nil && strings.TrimSpace(head) == strings.TrimSpace(baseSha) {
+		return exitDone
+	}
 	if len(texts) == 0 {
 		talk.Text("shapes: the push holds no commit or branch to read: this check is red, since nothing was read" + "\n")
 		return exitFailed

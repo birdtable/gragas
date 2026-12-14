@@ -396,3 +396,20 @@ func TestShapesReadsTheMessageOfAPushedCommitThatIsNotHead(t *testing.T) {
 		t.Errorf("the message of a pushed commit that is not HEAD is not red, or the text is printed (%d): %q", code, out)
 	}
 }
+
+// TestShapesPassesOnADetachedHeadAtTheBase is the nightly's checkout: main's head by its sha, no branch, no pushed ref.
+// Nothing is published, so it is green; a detached head past the base reads that commit's message as before.
+func TestShapesPassesOnADetachedHeadAtTheBase(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	git(t, dir, "switch", "-q", "--detach", "origin/main")
+	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule"}
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a detached head at the base is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+	git(t, dir, "switch", "-q", "--detach", "fine-branch")
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a detached head past the base, its message clean, is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
