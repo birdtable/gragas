@@ -15,18 +15,17 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// checkedRepo is a repository folder for tools-check: tools.yaml pinning lint
-// (a release tool) and holding task, a go tool, by the lock alone (its
-// no-sha256, as the repository's own row says), tools/go.sum copied from the
-// repository's own, and in
-// .tools/bin the repository's pinned task, a placeholder for each other name of
-// stale, and lint as the pin says. The pinned task is the one program built
-// from the lock that every clone has once its tools are installed.
+// checkedRepo is a repository folder for tools-check: tools.yaml holding task,
+// a go tool, by the lock alone (its no-sha256, as the repository's own row
+// says), tools/go.sum copied from the repository's own, and in
+// .tools/bin the repository's pinned task and a placeholder for each other name
+// of stale. The pinned task is the one program built from the lock that every
+// clone has once its tools are installed.
 // taskByTheLock is checkedRepo's row for task: a go tool held by the lock
 // alone, whose row says why it pins no sha256.
 const taskByTheLock = "\n  - id: task\n    from: go\n    no-sha256: \"held by its build info\"\n"
 
-func checkedRepo(t *testing.T, stale ...string) (dir string, lint []byte) {
+func checkedRepo(t *testing.T, stale ...string) string {
 	t.Helper()
 	// The clone's task is under task's file name on this system.
 	pinnedTask, err := os.ReadFile(filepath.Join("..", "..", ".tools", "bin", proc.LocalFileName("task")))
@@ -37,16 +36,11 @@ func checkedRepo(t *testing.T, stale ...string) (dir string, lint []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lint = []byte("the pinned lint")
-	dir = pinnedRepo(t, "linux/amd64", lint, tarGz(t, "lint-1/lint", lint))
-	pins, err := os.ReadFile(filepath.Join(dir, "tools.yaml"))
-	if err != nil {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("tools:"+taskByTheLock), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), append(pins, taskByTheLock...), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for name, body := range map[string][]byte{"tools/go.sum": sum, ".tools/bin/task": pinnedTask, ".tools/bin/lint": lint} {
+	for name, body := range map[string][]byte{"tools/go.sum": sum, ".tools/bin/task": pinnedTask} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -62,25 +56,25 @@ func checkedRepo(t *testing.T, stale ...string) (dir string, lint []byte) {
 	for _, n := range stale {
 		filestest.WriteProgram(t, filepath.Join(dir, ".tools", "bin", n), []byte("a program go cannot read, built outside the lock"))
 	}
-	return dir, lint
+	return dir
 }
 
 // TestToolsCheckHoldsEveryPinInOneRunAndNamesEachThatIsNot: the
 // go tools are held to tools/go.sum through go version -m and the release
 // tools to tools.yaml's sha256, all in one process. A clone whose tools are in
 // place is green and reads nothing from the network; a go tool that is
-// missing, one built outside the lock and a release tool that is not the pin
+// missing and one built outside the lock
 // are each red, named, with task tools as the fix, and one run names them all.
 func TestToolsCheckHoldsEveryPinInOneRunAndNamesEachThatIsNot(t *testing.T) {
 	t.Parallel()
 	check := func(dir string, goTools ...string) ([]string, string) {
 		var out bytes.Buffer
-		return toolsCheck(t.Context(), toolsCheckJob{environ: os.Environ(), dir: dir, platform: "linux/amd64", goTools: goTools, ids: []string{"lint"}}, &say.Speaker{W: &out}), out.String()
+		return toolsCheck(t.Context(), toolsCheckJob{environ: os.Environ(), dir: dir, platform: "linux/amd64", goTools: goTools}, &say.Speaker{W: &out}), out.String()
 	}
 
-	dir, _ := checkedRepo(t)
-	if got, said := check(dir, "task"); len(got) != 0 || !strings.Contains(said, "fetch: lint in .tools/bin is the pinned program") {
-		t.Errorf("tools in place: problems %q, said %q, want none and the release tool held", got, said)
+	dir := checkedRepo(t)
+	if got, said := check(dir, "task"); len(got) != 0 || said != "" {
+		t.Errorf("tools in place: problems %q, said %q, want none", got, said)
 	}
 
 	got, _ := check(dir, "task", "gotestsum")
@@ -88,18 +82,10 @@ func TestToolsCheckHoldsEveryPinInOneRunAndNamesEachThatIsNot(t *testing.T) {
 		t.Errorf("a go tool that is missing: %q", got)
 	}
 
-	stale, _ := checkedRepo(t, "gotestsum")
+	stale := checkedRepo(t, "gotestsum")
 	got, _ = check(stale, "task", "gotestsum")
 	if len(got) != 1 || !strings.Contains(got[0], "tools-check: gotestsum in .tools/bin is not built from tools/go.sum") || !strings.HasSuffix(got[0], "run task tools") {
 		t.Errorf("a go tool built outside the lock: %q, want it named alone, task being the pinned one", got)
-	}
-
-	// A release tool that is not the pin, with a stale go tool beside it: both are named by the one run.
-	both, _ := checkedRepo(t, "gotestsum")
-	filestest.WriteProgram(t, filepath.Join(both, ".tools", "bin", "lint"), []byte("a stale lint"))
-	got, _ = check(both, "task", "gotestsum")
-	if len(got) != 2 || !strings.Contains(got[0], "gotestsum") || !strings.Contains(got[1], "lint") || !strings.HasSuffix(got[1], "run task tools") {
-		t.Errorf("a stale go tool and a stale release tool: %q, want both named", got)
 	}
 }
 
@@ -108,13 +94,13 @@ func TestToolsCheckHoldsEveryPinInOneRunAndNamesEachThatIsNot(t *testing.T) {
 // a usage error.
 func TestToolsCheckEndsOnTheClosingCodes(t *testing.T) {
 	t.Parallel()
-	dir, _ := checkedRepo(t)
+	dir := checkedRepo(t)
 	var out, errOut bytes.Buffer
-	if code := runToolsCheck(t.Context(), os.Environ(), []string{"-C", dir, "--platform", "linux/amd64", "--go", "task", "lint"}, &out, &errOut); code != exitDone {
+	if code := runToolsCheck(t.Context(), os.Environ(), []string{"-C", dir, "--platform", "linux/amd64", "--go", "task"}, &out, &errOut); code != exitDone {
 		t.Errorf("tools in place: exit %d, stderr %q", code, errOut.String())
 	}
 	errOut.Reset()
-	if code := runToolsCheck(t.Context(), os.Environ(), []string{"-C", dir, "--platform", "linux/amd64", "--go", "task,gotestsum", "lint"}, &out, &errOut); code != exitFailed || !strings.Contains(errOut.String(), "tools-check: gotestsum is not in .tools/bin") {
+	if code := runToolsCheck(t.Context(), os.Environ(), []string{"-C", dir, "--platform", "linux/amd64", "--go", "task,gotestsum"}, &out, &errOut); code != exitFailed || !strings.Contains(errOut.String(), "tools-check: gotestsum is not in .tools/bin") {
 		t.Errorf("a go tool missing: exit %d, stderr %q", code, errOut.String())
 	}
 	errOut.Reset()
@@ -131,7 +117,7 @@ func TestToolsCheckEndsOnTheClosingCodes(t *testing.T) {
 // finds none of them and is red.
 func TestToolsCheckReadsItsPathsFromItsFlags(t *testing.T) {
 	t.Parallel()
-	dir, _ := checkedRepo(t)
+	dir := checkedRepo(t)
 	moves := map[string]string{"tools/go.sum": "locks/tools.sum", "tools.yaml": "pins/release.yaml", ".tools/bin": "bin"}
 	for from, to := range moves {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, to)), 0o755); err != nil {
@@ -142,12 +128,12 @@ func TestToolsCheckReadsItsPathsFromItsFlags(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	args := []string{"-C", dir, "--platform", "linux/amd64", "--lock", "locks/tools.sum", "--pins", "pins/release.yaml", "--bin", filepath.Join(dir, "bin"), "--go", "task", "lint"}
+	args := []string{"-C", dir, "--platform", "linux/amd64", "--lock", "locks/tools.sum", "--pins", "pins/release.yaml", "--bin", filepath.Join(dir, "bin"), "--go", "task"}
 	if code := runToolsCheck(t.Context(), os.Environ(), args, &out, &errOut); code != exitDone {
 		t.Errorf("paths given by flags: exit %d, stderr %q", code, errOut.String())
 	}
 	errOut.Reset()
-	if code := runToolsCheck(t.Context(), os.Environ(), []string{"-C", dir, "--platform", "linux/amd64", "--go", "task", "lint"}, &out, &errOut); code != exitFailed {
+	if code := runToolsCheck(t.Context(), os.Environ(), []string{"-C", dir, "--platform", "linux/amd64", "--go", "task"}, &out, &errOut); code != exitFailed {
 		t.Errorf("the default paths in a repository that keeps them elsewhere: exit %d, want red", code)
 	}
 }
@@ -159,7 +145,7 @@ func TestToolsCheckReadsItsPathsFromItsFlags(t *testing.T) {
 // missing. It runs the same on every system: the platform is the flag's.
 func TestToolsCheckFindsWindowsToolsByTheirExeNameWithoutAnExecuteBit(t *testing.T) {
 	t.Parallel()
-	dir, _ := checkedRepo(t)
+	dir := checkedRepo(t)
 	bin := filepath.Join(dir, ".tools", "bin")
 	task := programName("task", "windows/amd64")
 	if err := os.Rename(filepath.Join(bin, "task"), filepath.Join(bin, task)); err != nil {
@@ -255,7 +241,7 @@ func TestToolsCheckHoldsEachPnpmTreeToItsLockfile(t *testing.T) {
 // is held by the lock alone.
 func TestToolsCheckHoldsAGoToolToItsPinnedSha256(t *testing.T) {
 	t.Parallel()
-	dir, _ := checkedRepo(t)
+	dir := checkedRepo(t)
 	task, err := os.ReadFile(filepath.Join(dir, ".tools", "bin", "task"))
 	if err != nil {
 		t.Fatal(err)

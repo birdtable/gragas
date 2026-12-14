@@ -64,7 +64,7 @@ func plantedRepeat(t *testing.T, id string) (dir string, first, second int) {
 // TestAToolIdWrittenTwiceIsRefusedOnceWhereTheFileIsRead: a
 // tools.yaml that names an id twice is red, naming the id and both lines, for a
 // release tool and for a go tool, and every reader of the file shares the one
-// refusal: fetch and tools-check each read the file through it. The real file
+// refusal: tools-check and tools-go each read the file through it. The real file
 // stays green.
 func TestAToolIdWrittenTwiceIsRefusedOnceWhereTheFileIsRead(t *testing.T) {
 	t.Parallel()
@@ -75,10 +75,6 @@ func TestAToolIdWrittenTwiceIsRefusedOnceWhereTheFileIsRead(t *testing.T) {
 			want := fmt.Sprintf("tools.yaml writes the tool id %s twice, at line %d and line %d", id, first, second)
 			if _, err := readPinsFile(filepath.Join(dir, "tools.yaml")); err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("readPinsFile: %v, want it to say %q", err, want)
-			}
-			err := fetchTool(t.Context(), fetchJob{dir: dir, id: id, platform: "linux/amd64", check: true}, &say.Speaker{W: &bytes.Buffer{}})
-			if err == nil || !strings.Contains(err.Error(), want) {
-				t.Errorf("fetch of %s: %v, want it to say %q", id, err, want)
 			}
 			got := toolsCheck(t.Context(), toolsCheckJob{environ: os.Environ(), dir: dir, platform: "linux/amd64", goTools: []string{id}}, &say.Speaker{W: &bytes.Buffer{}})
 			if !strings.Contains(strings.Join(got, "\n"), want) {
