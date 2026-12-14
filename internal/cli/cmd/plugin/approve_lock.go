@@ -24,27 +24,37 @@ func runApproveLock(c *cobra.Command, s kit.Session) int {
 		}
 		return s.End(kit.Ending{Word: model.Done, What: "the lock names no plugin, or there is no lock: nothing to approve"})
 	}
-	const line = "gragas plugin approve --from-lock --apply"
 	if !s.Applying() {
-		if s.JSON() {
-			s.Document(shown)
-			return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: line})
-		}
-		pending := 0
-		var lead []model.Block
-		for _, a := range shown {
-			if !a.Approved {
-				pending++
-			}
-			lead = append(lead, approvalScreen(a)...)
-		}
-		what := strconv.Itoa(pending) + " of " + strconv.Itoa(len(shown)) + " locked plugins are not approved yet; nothing was recorded yet"
-		next := line
-		if pending == 0 {
-			what, next = "every locked plugin is already approved; nothing to record", ""
-		}
-		return s.End(kit.Ending{Word: model.Done, What: what, Next: next, Lead: append(lead, model.DryRunFooter{Flag: "--apply"})})
+		return planLock(s, shown)
 	}
+	return applyLock(c, s)
+}
+
+// planLock is the dry run: each locked plugin's screen, ending on the apply line.
+func planLock(s kit.Session, shown []model.PluginApproval) int {
+	const line = "gragas plugin approve --from-lock --apply"
+	if s.JSON() {
+		s.Document(shown)
+		return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: line})
+	}
+	pending := 0
+	var lead []model.Block
+	for _, a := range shown {
+		if !a.Approved {
+			pending++
+		}
+		lead = append(lead, approvalScreen(a)...)
+	}
+	what := strconv.Itoa(pending) + " of " + strconv.Itoa(len(shown)) + " locked plugins are not approved yet; nothing was recorded yet"
+	next := line
+	if pending == 0 {
+		what, next = "every locked plugin is already approved; nothing to record", ""
+	}
+	return s.End(kit.Ending{Word: model.Done, What: what, Next: next, Lead: append(lead, model.DryRunFooter{Flag: "--apply"})})
+}
+
+// applyLock approves the lock, naming each digest trusted.
+func applyLock(c *cobra.Command, s kit.Session) int {
 	got, err := s.PluginLockApprove(c.Context())
 	if err != nil {
 		if len(got) == 0 || coreapi.PluginRefused(err) {
