@@ -21,7 +21,7 @@ func heldToLock(tree port.Tree, lock *model.LockRecord) func(model.Root) error {
 			return nil
 		}
 		for _, f := range lock.Files {
-			data, err := tree.ReadSoleWithin(book, f.Path, release.MaxFile)
+			data, err := tree.ReadWithin(book, f.Path, release.MaxFile, port.SoleName)
 			if err != nil {
 				return fmt.Errorf("read the copy's %s: %w", f.Path, err)
 			}

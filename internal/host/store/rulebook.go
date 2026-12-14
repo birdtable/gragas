@@ -47,7 +47,7 @@ func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 		}
 	}()
 	file := filepath.Join(dir, "rulebook.duckdb")
-	if err := write(ctx, file, tables, checks, definitions); err != nil {
+	if err := write(ctx, file, tables, checks, definitions, files); err != nil {
 		return nil, err
 	}
 	db, err := open(ctx, file+readOnlySettings)
@@ -59,7 +59,7 @@ func (adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 
 // write is the one handle that writes: it makes the tables, loads the files,
 // verifies, and is closed before the store is read.
-func write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition) (err error) {
+func write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (err error) {
 	db, err := open(ctx, file)
 	if err != nil {
 		return err
@@ -68,8 +68,9 @@ func write(ctx context.Context, file string, tables []ddl.Table, checks []port.T
 	if err := apply(ctx, db, tables); err != nil {
 		return err
 	}
-	// The files' load goes here, between apply and verify: go-sql's JSON-lines
-	// load from bytes, which this package does not copy, waits for its tag.
+	if err := loadFiles(ctx, db, tables, files); err != nil {
+		return err
+	}
 	if err := define(ctx, db, definitions); err != nil {
 		return err
 	}

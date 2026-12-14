@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -150,5 +151,27 @@ func TestATableGoSQLRefusesLeavesNoTable(t *testing.T) {
 	}
 	if n != 0 {
 		t.Fatalf("%d tables after a refused apply, want 0", n)
+	}
+}
+
+func TestLoadFilesRefusesAFileThatNamesNoTableOrABadLineAndKeepsNoRow(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for name, files := range map[string][]model.StoreFile{
+		"no table":     {{Name: "ghosts.jsonl", Data: []byte(`{"parent_id":"p1"}` + "\n")}},
+		"a bad column": {{Name: "parents.jsonl", Data: []byte(`{"parent_id":"p1"}` + "\n" + `{"nope":"x"}` + "\n")}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			db := applied(t)
+			err := loadFiles(ctx, db, testTables(), files)
+			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), files[0].Name) {
+				t.Fatalf("loadFiles = %v, want ErrRulebookRefused naming %s", err, files[0].Name)
+			}
+			var n int64
+			if err := db.QueryRowContext(ctx, `SELECT count(*) FROM parents`).Scan(&n); err != nil || n != 1 {
+				t.Fatalf("parents hold %d rows (%v) after a refused load, want the one planted", n, err)
+			}
+		})
 	}
 }

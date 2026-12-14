@@ -473,18 +473,6 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			return contracttest.FileJournalSetup{J: p.FileJournal, T: p.Tree, W: p.Writer, Root: w.Seed("/work/a", nil), Other: w.Seed("/work/b", nil)}
 		})
 	})
-	t.Run("Store", func(t *testing.T) {
-		t.Parallel()
-		contracttest.Store(t, func(t *testing.T) contracttest.StoreSetup {
-			t.Helper()
-			w := porttest.NewWorld(t)
-			const q = "SELECT ? AS value"
-			rows := model.StoreRows{Columns: []string{"value"}, Rows: [][]any{{"r1"}, {"r2"}}}
-			w.SeedStore(porttest.StoreSeed{Selects: map[string]model.StoreRows{q: rows}})
-			return contracttest.StoreSetup{S: w.Ports().Store, Tables: []ddl.Table{{Name: "t"}},
-				Files: []model.StoreFile{{Name: "a.jsonl", Data: []byte("{}\n")}}, Query: q, Params: []any{"go"}, Rows: rows}
-		})
-	})
 	t.Run("Dependencies", func(t *testing.T) {
 		t.Parallel()
 		contracttest.Dependencies(t, func(t *testing.T) contracttest.DependenciesSetup {
@@ -498,6 +486,18 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w.SeedDependencies(root, "go.mod", want)
 			w.SeedDependencies(empty, "go.mod", nil)
 			return contracttest.DependenciesSetup{D: w.Ports().Dependencies, Root: root, Path: "go.mod", Other: "package.json", Want: want, Empty: empty}
+		})
+	})
+	t.Run("Store", func(t *testing.T) {
+		t.Parallel()
+		contracttest.Store(t, func(t *testing.T) contracttest.StoreSetup {
+			t.Helper()
+			w := porttest.NewWorld(t)
+			const q = "SELECT ? AS value"
+			rows := model.StoreRows{Columns: []string{"value"}, Rows: [][]any{{"r1"}, {"r2"}}}
+			w.SeedStore(porttest.StoreSeed{Selects: map[string]model.StoreRows{q: rows}})
+			return contracttest.StoreSetup{S: w.Ports().Store, Tables: []ddl.Table{{Name: "t"}},
+				Files: []model.StoreFile{{Name: "a.jsonl", Data: []byte("{}\n")}}, Query: q, Params: []any{"go"}, Rows: rows}
 		})
 	})
 	t.Run("Lock", func(t *testing.T) {
@@ -840,7 +840,7 @@ func bests(parents map[string][]string, a, b string) []string {
 }
 
 // TestTheFakeFillsEveryPortOfThePortPackage: Ports has every one of its
-// twenty fields filled, the optional ones too, Plugins among them
+// twenty-one fields filled, the optional ones too, Plugins among them
 // (arch.ports.17; Tool went).
 func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	t.Parallel()

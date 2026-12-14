@@ -4547,6 +4547,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
             - pkg: github.com/birdtable/go-sql/ddl/
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
+        own-birdtable-go-sql-load:
+          files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-sql/load$
+              desc: "the adapter inserts the lines of the files it is handed through go-sql's load, and keeps no reader of JSON lines of its own"
+            - pkg: github.com/birdtable/go-sql/load/
+              desc: "the adapter inserts the lines of the files it is handed through go-sql's load, and keeps no reader of JSON lines of its own"
         own-birdtable-go-files-jsonl:
           files: ["$all", "!**/internal/core/project/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4986,10 +4993,10 @@ linters:
           msg: "arch.shared.8: atomic-write belongs to internal/host/fs; use its Writer.Replace"
         - pattern: '^io\.LimitReader$'
           pkg: '^io$'
-          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadSoleWithin"
+          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadWithin"
         - pattern: '^io\.LimitedReader$'
           pkg: '^io$'
-          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadSoleWithin"
+          msg: "arch.shared.8: capped-read belongs to internal/host/fs; use its Tree.ReadWithin"
         - pattern: '^filepath\.WalkDir$'
           pkg: '^path/filepath$'
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"

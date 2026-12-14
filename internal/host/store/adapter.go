@@ -10,11 +10,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
+	"strings"
 
 	"github.com/birdtable/go-sql/ddl"
+	"github.com/birdtable/go-sql/load"
 	_ "github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -59,6 +63,42 @@ func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: the tables: %w", err)
+	}
+	return nil
+}
+
+// loadFiles inserts each file's JSON lines into the table its name gives, the
+// base name before ".jsonl", in one transaction: a file that names no table,
+// or a line go-sql's load refuses, fails the whole load naming the file, and
+// leaves no row behind.
+func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, files []model.StoreFile) (err error) {
+	if len(files) == 0 {
+		return nil
+	}
+	byName := make(map[string]ddl.Table, len(tables))
+	for _, t := range tables {
+		byName[t.Name] = t
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: the files: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, tx.Rollback())
+		}
+	}()
+	for _, f := range files {
+		t, ok := byName[strings.TrimSuffix(path.Base(f.Name), ".jsonl")]
+		if !ok {
+			return fmt.Errorf("store: the file %q names no table: %w", f.Name, port.ErrRulebookRefused)
+		}
+		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, f.Data); err != nil {
+			return fmt.Errorf("store: the file %q: %w", f.Name, errors.Join(port.ErrRulebookRefused, err))
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: the files: %w", err)
 	}
 	return nil
 }
