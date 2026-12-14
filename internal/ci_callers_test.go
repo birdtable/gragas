@@ -623,14 +623,17 @@ func callSkippedProblems(ciIf, skipped string) []string {
 	return nil
 }
 
-// TestTheVerdictIsToldTheCallSkippedExactlyWhereTheCallDoesNotRun holds test.yml's verdict's call-skipped to the ci
-// job's if: the negation of the events that run the call, without the term that skips a ready drain's synchronize.
-// What holds: the verdict passes call-skipped through, birdtable/ci's verdict action turns a skipped call red on a
-// pull request, and a drain with ci:full runs the call, so only a drain's head reads green. The plants:
-// call-skipped true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the private
-// guard gone, and the synchronize term gone. Risk: a run whose call skipped not being told so, and getting a green
-// verdict with nothing run, which a reader of the check takes for a test.
-func TestTheVerdictIsToldTheCallSkippedExactlyWhereTheCallDoesNotRun(t *testing.T) {
+// TestTheVerdictIsToldTheCallSkippedOnAPullRequestWhoseCallDoesNotRun holds test.yml's verdict's call-skipped to the
+// ci job's if: the negation of the events that run the call, without the term that skips a ready drain's
+// synchronize. What holds: the verdict passes call-skipped through, and birdtable/ci's verdict action turns a
+// skipped call red on a pull request. A builder's pull request without ci:full and a draft drain are told the call
+// skipped. A ready drain's synchronize is the exception: its call does not run and it is not told so, and its
+// verdict is red by its needs. Only a head whose call ran reads green: a pull request labelled ci:full, a ready
+// drain that is not a synchronize, and merge_group. The plants: call-skipped true, call-skipped keeping the
+// synchronize term, the ci:full term gone from the if alone, the private guard gone, and the synchronize term gone.
+// Risk: a run whose call skipped getting a green verdict with nothing run, which a reader of the check takes for
+// a test.
+func TestTheVerdictIsToldTheCallSkippedOnAPullRequestWhoseCallDoesNotRun(t *testing.T) {
 	const path = ".github/workflows/test.yml"
 	var f callerFile
 	workflowInto(t, path, &f)

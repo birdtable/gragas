@@ -120,9 +120,12 @@ jobs:
 
   # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. A skipped call
   # on a pull request is red, on purpose: the verdict is told call-skipped and the action turns it red. call-skipped
-  # is true wherever the ci job does not run (a builder's pull request without ci:full, a draft drain, a ready drain
-  # pushed to without ci:full); such a head is unproved until a drain, which carries ci:full or is run by the merge
-  # queue, runs the call. No verdict on a push.
+  # is true on a pull request that is not labelled ci:full and is not a ready drain: a builder's pull request
+  # without the label, and a draft drain. A ready drain pushed to without ci:full (synchronize) is not told
+  # call-skipped, since the call is not meant to skip for a ready drain, yet the ci job's synchronize term skips
+  # it, so its verdict is red by its needs. Such a head is unproved until a run of the call, which is green: a
+  # pull request labelled ci:full, a ready drain when it is marked ready or reopened, and the merge queue. No
+  # verdict on a push.
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
