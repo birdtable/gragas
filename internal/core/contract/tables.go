@@ -28,6 +28,7 @@ func Tables() []ddl.Table {
 		sources(), decisions(), terms(), documents(), documentSections(),
 		locks(), lockFiles(), lockTools(), lockPlugins(),
 		tools(), exampleTargets(), bindings(), bindingOptions(),
+		documentTags(), documentScopes(),
 	}
 }
 

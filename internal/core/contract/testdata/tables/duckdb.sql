@@ -89,6 +89,14 @@ COMMENT ON TABLE dimensions IS 'dimensions are the ways a tag can say what a pac
 COMMENT ON COLUMN dimensions.dimension_id IS 'the dimension''s own name, read from the rulebook';
 COMMENT ON COLUMN dimensions.description IS 'what the dimension tells about a package';
 COMMENT ON COLUMN dimensions.when_missing IS 'what happens when a package has no tag of it';
+CREATE TABLE IF NOT EXISTS document_scopes (
+  document_id VARCHAR NOT NULL,
+  scope_id VARCHAR NOT NULL,
+  PRIMARY KEY (document_id, scope_id)
+);
+COMMENT ON TABLE document_scopes IS 'the scopes a guide applies in';
+COMMENT ON COLUMN document_scopes.document_id IS 'the thing that has the other';
+COMMENT ON COLUMN document_scopes.scope_id IS 'the thing it has';
 CREATE TABLE IF NOT EXISTS document_sections (
   document_id VARCHAR NOT NULL CHECK (document_id <> ''),
   n BIGINT NOT NULL CHECK (n >= 1),
@@ -101,6 +109,14 @@ COMMENT ON COLUMN document_sections.document_id IS 'the document';
 COMMENT ON COLUMN document_sections.n IS 'the section''s position, from 1';
 COMMENT ON COLUMN document_sections.heading IS 'its heading';
 COMMENT ON COLUMN document_sections.body IS 'its text';
+CREATE TABLE IF NOT EXISTS document_tags (
+  document_id VARCHAR NOT NULL,
+  tag_id VARCHAR NOT NULL,
+  PRIMARY KEY (document_id, tag_id)
+);
+COMMENT ON TABLE document_tags IS 'the tags a guide is filed under';
+COMMENT ON COLUMN document_tags.document_id IS 'the thing that has the other';
+COMMENT ON COLUMN document_tags.tag_id IS 'the thing it has';
 CREATE TABLE IF NOT EXISTS documents (
   document_id VARCHAR NOT NULL CHECK (document_id <> ''),
   source_id VARCHAR NOT NULL CHECK (source_id <> ''),

@@ -89,6 +89,14 @@ COMMENT ON TABLE dimensions IS E'dimensions are the ways a tag can say what a pa
 COMMENT ON COLUMN dimensions.dimension_id IS E'the dimension''s own name, read from the rulebook';
 COMMENT ON COLUMN dimensions.description IS E'what the dimension tells about a package';
 COMMENT ON COLUMN dimensions.when_missing IS E'what happens when a package has no tag of it';
+CREATE TABLE IF NOT EXISTS document_scopes (
+  document_id TEXT NOT NULL,
+  scope_id TEXT NOT NULL,
+  PRIMARY KEY (document_id, scope_id)
+);
+COMMENT ON TABLE document_scopes IS E'the scopes a guide applies in';
+COMMENT ON COLUMN document_scopes.document_id IS E'the thing that has the other';
+COMMENT ON COLUMN document_scopes.scope_id IS E'the thing it has';
 CREATE TABLE IF NOT EXISTS document_sections (
   document_id TEXT NOT NULL CHECK (document_id <> ''),
   n BIGINT NOT NULL CHECK (n >= 1),
@@ -101,6 +109,14 @@ COMMENT ON COLUMN document_sections.document_id IS E'the document';
 COMMENT ON COLUMN document_sections.n IS E'the section''s position, from 1';
 COMMENT ON COLUMN document_sections.heading IS E'its heading';
 COMMENT ON COLUMN document_sections.body IS E'its text';
+CREATE TABLE IF NOT EXISTS document_tags (
+  document_id TEXT NOT NULL,
+  tag_id TEXT NOT NULL,
+  PRIMARY KEY (document_id, tag_id)
+);
+COMMENT ON TABLE document_tags IS E'the tags a guide is filed under';
+COMMENT ON COLUMN document_tags.document_id IS E'the thing that has the other';
+COMMENT ON COLUMN document_tags.tag_id IS E'the thing it has';
 CREATE TABLE IF NOT EXISTS documents (
   document_id TEXT NOT NULL CHECK (document_id <> ''),
   source_id TEXT NOT NULL CHECK (source_id <> ''),
@@ -398,8 +414,28 @@ DO $$ BEGIN
   END IF;
 END $$;
 DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_scopes_document_id_fkey' AND conrelid = 'document_scopes'::regclass) THEN
+    ALTER TABLE document_scopes ADD CONSTRAINT document_scopes_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_scopes_scope_id_fkey' AND conrelid = 'document_scopes'::regclass) THEN
+    ALTER TABLE document_scopes ADD CONSTRAINT document_scopes_scope_id_fkey FOREIGN KEY (scope_id) REFERENCES scopes (scope_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_sections_document_id_fkey' AND conrelid = 'document_sections'::regclass) THEN
     ALTER TABLE document_sections ADD CONSTRAINT document_sections_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_tags_document_id_fkey' AND conrelid = 'document_tags'::regclass) THEN
+    ALTER TABLE document_tags ADD CONSTRAINT document_tags_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_tags_tag_id_fkey' AND conrelid = 'document_tags'::regclass) THEN
+    ALTER TABLE document_tags ADD CONSTRAINT document_tags_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES tags (tag_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN

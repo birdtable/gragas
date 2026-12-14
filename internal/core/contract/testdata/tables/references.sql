@@ -10,8 +10,16 @@ SELECT count(*) FROM "bindings" AS c WHERE c."rule_id" IS NOT NULL AND c."pair" 
 SELECT count(*) FROM "decisions" AS c WHERE c."supersedes" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "decisions" AS p WHERE p."decision_id" = c."supersedes");
 -- decisions(superseded_by) -> decisions(decision_id)
 SELECT count(*) FROM "decisions" AS c WHERE c."superseded_by" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "decisions" AS p WHERE p."decision_id" = c."superseded_by");
+-- document_scopes(document_id) -> documents(document_id)
+SELECT count(*) FROM "document_scopes" AS c WHERE c."document_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "documents" AS p WHERE p."document_id" = c."document_id");
+-- document_scopes(scope_id) -> scopes(scope_id)
+SELECT count(*) FROM "document_scopes" AS c WHERE c."scope_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "scopes" AS p WHERE p."scope_id" = c."scope_id");
 -- document_sections(document_id) -> documents(document_id)
 SELECT count(*) FROM "document_sections" AS c WHERE c."document_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "documents" AS p WHERE p."document_id" = c."document_id");
+-- document_tags(document_id) -> documents(document_id)
+SELECT count(*) FROM "document_tags" AS c WHERE c."document_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "documents" AS p WHERE p."document_id" = c."document_id");
+-- document_tags(tag_id) -> tags(tag_id)
+SELECT count(*) FROM "document_tags" AS c WHERE c."tag_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "tags" AS p WHERE p."tag_id" = c."tag_id");
 -- documents(source_id) -> sources(source_id)
 SELECT count(*) FROM "documents" AS c WHERE c."source_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "sources" AS p WHERE p."source_id" = c."source_id");
 -- example_pairs(rule_id) -> rules(rule_id)
