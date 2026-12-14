@@ -4547,6 +4547,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
             - pkg: github.com/birdtable/go-sql/ddl/
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
+        own-birdtable-go-sql-query:
+          files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-sql/query$
+              desc: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
+            - pkg: github.com/birdtable/go-sql/query/
+              desc: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
         own-birdtable-go-sql-load:
           files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
