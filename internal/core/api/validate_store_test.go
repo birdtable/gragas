@@ -9,7 +9,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -75,16 +74,11 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 		t.Errorf("findings %v, err %v; want one finding with the store's words", got, err)
 	}
 
-	// a context that is over, and a port set with no Store, are errors and
-	// not a rulebook that passed or one that failed
+	// a context that is over is an error and not a rulebook that passed or
+	// one that failed
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
 	if got, err := coreapi.ValidateTables(gone, w.Ports(), root); err == nil || got != nil {
 		t.Errorf("a context that is over: findings %v, err %v; want an error", got, err)
-	}
-	p := w.Ports()
-	p.Store = nil
-	if got, err := coreapi.ValidateTables(context.Background(), p, root); !errors.Is(err, port.ErrUnavailable) || got != nil {
-		t.Errorf("without a Store: findings %v, err %v; want an error matching ErrUnavailable", got, err)
 	}
 }

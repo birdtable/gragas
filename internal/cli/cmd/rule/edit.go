@@ -18,8 +18,8 @@ rules.jsonl is rewritten where it is and every other line stays as it
 is; one entry of history.jsonl records the change. The status has
 commands of its own.
 
-  gragas rule edit go.errors.1 --strength should
-  gragas rule edit go.errors.1 --statement "Wrap every error." --apply`,
+  gragas rule edit <rule-id> --strength should
+  gragas rule edit <rule-id> --statement "Wrap every error." --apply`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},
 	}

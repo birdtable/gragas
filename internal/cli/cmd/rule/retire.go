@@ -17,8 +17,8 @@ func retireCmd(s kit.Session) *cobra.Command {
 stay, and one entry of history.jsonl records the step from the status
 it had. --replaced-by names the rule that takes its place.
 
-  gragas rule retire go.errors.1
-  gragas rule retire go.errors.1 --replaced-by go.errors.2 --apply`,
+  gragas rule retire <rule-id>
+  gragas rule retire <rule-id> --replaced-by <other-id> --apply`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},
 	}

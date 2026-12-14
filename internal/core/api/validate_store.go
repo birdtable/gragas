@@ -39,9 +39,6 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root) ([]model
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("validate: %w", err)
 	}
-	if p.Store == nil {
-		return nil, fmt.Errorf("validate: the Store port is not filled, so the tables cannot be checked: %w", port.ErrUnavailable)
-	}
 	var files []model.StoreFile
 	for _, name := range slices.Sorted(maps.Values(contract.TableFiles())) {
 		data, err := p.Tree.Read(root, name)

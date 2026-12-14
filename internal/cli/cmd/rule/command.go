@@ -43,8 +43,8 @@ rules.jsonl and one entry of history.jsonl. A rule is retired,
 never deleted, and keeps its id.
 
   gragas rule new --concern go.errors --statement "Wrap errors." --strength must
-  gragas rule edit go.errors.1 --strength should --apply
-  gragas rule retire go.errors.1 --apply`,
+  gragas rule edit <rule-id> --strength should --apply
+  gragas rule retire <rule-id> --apply`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return c.Help() },
 	}

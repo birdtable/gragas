@@ -2819,7 +2819,6 @@ linters:
             - time$
             - unicode$
             - github.com/birdtable/gragas
-            - github.com/birdtable/go-files/jsonl
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -2985,7 +2984,6 @@ linters:
             - time$
             - unicode$
             - github.com/birdtable/gragas
-            - github.com/birdtable/go-files/jsonl
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4262,7 +4260,7 @@ linters:
             - pkg: github.com/birdtable/go-sql/ddl/
               desc: "arch.ports.6: github.com/birdtable/go-sql/ddl is imported by internal/core/contract only"
         own-birdtable-go-files-jsonl:
-          files: ["$all", "!**/internal/core/api/*.go", "!**/internal/core/format/*.go", "!**/internal/core/project/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/core/api/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/jsonl$
               desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/api only"

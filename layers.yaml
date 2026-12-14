@@ -1138,9 +1138,6 @@ external:
   - path: github.com/birdtable/go-files/jsonl
     owner: internal/core/api
     pure: true
-    also:
-      - {owner: internal/core/format, why: "the three pure contexts that read or write a JSON-lines file hold the codec alike; the gate named exactly these three"}
-      - {owner: internal/core/project, why: "the three pure contexts that read or write a JSON-lines file hold the codec alike; the gate named exactly these three"}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
