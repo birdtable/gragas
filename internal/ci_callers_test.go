@@ -197,10 +197,9 @@ func isPathGated(task string) bool { return strings.HasPrefix(task, "ci-cross-to
 const gatedWho = "the ci-cross-tools-N targets"
 
 // mayCarryPaths says whether a target's entry may carry paths: the path-gated one, whose paths are held to what it reads, and
-// the explorer's targets, which run only when a change touches the explorer or what builds it, and the store's, which runs only
-// when a change touches store/ or what runs it.
+// the explorer's targets, which run only when a change touches the explorer or what builds it.
 func mayCarryPaths(task string) bool {
-	return isPathGated(task) || task == "ci-store" || strings.HasPrefix(task, "ci-explorer-")
+	return isPathGated(task) || strings.HasPrefix(task, "ci-explorer-")
 }
 
 func gatedInputs() []string {
@@ -623,17 +622,14 @@ func callSkippedProblems(ciIf, skipped string) []string {
 	return nil
 }
 
-// TestTheVerdictIsToldTheCallSkippedOnAPullRequestWhoseCallDoesNotRun holds test.yml's verdict's call-skipped to the
-// ci job's if: the negation of the events that run the call, without the term that skips a ready drain's
-// synchronize. What holds: the verdict passes call-skipped through, and birdtable/ci's verdict action turns a
-// skipped call red on a pull request. A builder's pull request without ci:full and a draft drain are told the call
-// skipped. A ready drain's synchronize is the exception: its call does not run and it is not told so, and its
-// verdict is red by its needs. Only a head whose call ran reads green: a pull request labelled ci:full, a ready
-// drain that is not a synchronize, and merge_group. The plants: call-skipped true, call-skipped keeping the
-// synchronize term, the ci:full term gone from the if alone, the private guard gone, and the synchronize term gone.
-// Risk: a run whose call skipped getting a green verdict with nothing run, which a reader of the check takes for
-// a test.
-func TestTheVerdictIsToldTheCallSkippedOnAPullRequestWhoseCallDoesNotRun(t *testing.T) {
+// TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf holds test.yml's verdict's call-skipped to the ci job's
+// if: the negation of the events that run the call, without the term that skips a ready drain's synchronize. Since
+// birdtable/ci c02d902 a skipped call on a pull request is red whatever call-skipped says, so the input no longer
+// decides green or red: the verdict reads it on a pull request to name the cause in its red. The plants: call-skipped
+// true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the private guard gone,
+// and the synchronize term gone. Risk: a call-skipped that drifts from the if, so that the verdict's red names the
+// wrong cause, or says nothing where the call was meant to skip.
+func TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf(t *testing.T) {
 	const path = ".github/workflows/test.yml"
 	var f callerFile
 	workflowInto(t, path, &f)

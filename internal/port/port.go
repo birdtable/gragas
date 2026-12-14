@@ -30,6 +30,7 @@ package port
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"time"
 
@@ -404,6 +405,13 @@ type Writer interface {
 	// is refused and matches ErrNotOwner; a failed write leaves the old
 	// file whole.
 	Replace(root model.Root, path string, data []byte) error
+	// ReplaceFrom is Replace with the file's bytes read from src until
+	// io.EOF, so a file of any size is put in place without being held in
+	// memory whole. A src that gives no bytes makes an empty file; a nil src
+	// is refused. An error from src is returned matching it by errors.Is and
+	// leaves the old file whole, as every failed write does. The path, the
+	// root and the refusals are Replace's.
+	ReplaceFrom(root model.Root, path string, src io.Reader) error
 	// Append adds lines and one newline to the file at path, in one write,
 	// ending a torn last line first. lines is one line, or several joined by a
 	// newline, none of them empty when there are several, and no newline ends
@@ -688,8 +696,12 @@ type Medium interface {
 	// Versions answers the versions the source at from holds, each
 	// major.minor.patch with no v, sorted by number; none is an empty list.
 	// A folder that holds a subfolder named no version leaves it out and says
-	// so in notes, one line each. A git source answers an error that names the
-	// form to give instead, a version stated: its tags are not listed.
+	// so in notes, one line each. A git source's versions are its tags named v
+	// and major.minor.patch, and a tag named otherwise is left out and noted
+	// as a folder is, at a URL or a path alike. A from that is no absolute
+	// path and no https:// or ssh:// URL is an error, and so is a source that
+	// is neither a versions folder nor a git repository, or that cannot be
+	// read or reached; no versions and no notes come with an error.
 	Versions(ctx context.Context, from string) (versions []string, notes []string, err error)
 	// Release brings the version of the source at from into the releases
 	// cache and answers what it placed: its absolute folder and what the

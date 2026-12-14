@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:43e868ca82cec7d3783f18158d6958807cffba3bf055371b0640c7cc1e533215`
+Listing digest: `sha256:838c579ffe27e68cedc9c484077fe27e00d584e1d189616c2785ff9458b6169f`
 
-Listing sum: `d8e9b7c47cd858b41d20b00e26e05ab43fa7b4de05d972fe1c72e28c3275b4ce`
+Listing sum: `da4d3a0b8e5d5487bf3cc4053f1dc24bb850cf8f4cb20bf701233f1672b06f9b`
 
 ## internal/port
 
-180 exported names.
+182 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -69,6 +69,7 @@ Listing sum: `d8e9b7c47cd858b41d20b00e26e05ab43fa7b4de05d972fe1c72e28c3275b4ce`
 - `ErrOwnedTooLong` (var) **experimental** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **experimental** - ErrOwnedWritable is a file its group or another account can write.
 - `ErrRefused` (var) **experimental** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
+- `ErrRulebookRefused` (var) **experimental** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **experimental** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
 - `ErrStepNotReady` (var) **experimental** - ErrStepNotReady is what a step's error matches when the tool it runs or the sandbox level it needs is missing on this machine: not ready, and no failure of the plugin's (host's step runner answers it).
 - `ErrTrap` (var) **experimental** - ErrTrap is what a call's error matches when the module crashed or left with a non-zero code.
@@ -203,11 +204,12 @@ Listing sum: `d8e9b7c47cd858b41d20b00e26e05ab43fa7b4de05d972fe1c72e28c3275b4ce`
 - `Writer.Remove` (method) **experimental**: `func(root model.Root, path string) error` - Remove takes away the one regular file at path, slash-separated and relative to root, so a roll-back undoes a file a run made.
 - `Writer.RemoveHeld` (method) **experimental**: `func(root model.Root, path string, holds model.Digest) error` - RemoveHeld is Remove made only while the file at path holds what holds, the digest of its bytes, names.
 - `Writer.Replace` (method) **experimental**: `func(root model.Root, path string, data []byte) error` - Replace makes the file at path, slash-separated and relative to root, hold data, making its folder when it is missing.
+- `Writer.ReplaceFrom` (method) **experimental**: `func(root model.Root, path string, src io.Reader) error` - ReplaceFrom is Replace with the file's bytes read from src until io.EOF, so a file of any size is put in place without being held in memory whole.
 - `Writer.ReplaceHeld` (method) **experimental**: `func(root model.Root, path string, data []byte, holds model.Digest) error` - ReplaceHeld is Replace made only while the file at path holds what holds names: the digest of its bytes, or empty for no file there.
 
 ## internal/model
 
-754 exported names.
+758 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -651,6 +653,7 @@ Listing sum: `d8e9b7c47cd858b41d20b00e26e05ab43fa7b4de05d972fe1c72e28c3275b4ce`
 - `PackageManifest` (type) **experimental**: `struct{Format int; Parts []string; Kinds []string; Name string}` - PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
+- `ParseReleaseVersion` (func) **experimental**: `func(s string) (ReleaseVersion, error)` - ParseReleaseVersion reads a release's version, "major.minor.patch", by semver's strict reading: three numbers, no sign, no "v" and no zero before a digit.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
 - `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
@@ -753,6 +756,9 @@ Listing sum: `d8e9b7c47cd858b41d20b00e26e05ab43fa7b4de05d972fe1c72e28c3275b4ce`
 - `Refused` (const) **experimental**: `Word = "refused"` - The eight closing words.
 - `Relations` (type) **experimental**: `` struct{Relates []RuleID `json:"relates,omitempty"`; Conflicts []RuleID `json:"conflicts,omitempty"`; Depends []RuleID `json:"depends,omitempty"`; Covers []RuleID `json:"covers,omitempty"`} `` - Relations are a rule's links to other rules, by id.
 - `ReleaseRequest` (type) **experimental**: `struct{Releases string; Previous string; Package string; Checkers []string; GoAnalyzers string}` - ReleaseRequest is the request of release: where the folder is written, the folder of the release before it, and the owner's inputs the folder holds beside what gragas makes.
+- `ReleaseVersion` (type) **experimental**: `struct{Major, Minor, Patch uint64}` - ReleaseVersion is the version of a release, major.minor.patch: a semantic version with no prerelease or build part, since the engine publishes none.
+- `ReleaseVersion.Compare` (method) **experimental**: `func(w ReleaseVersion) int` - Compare orders v before w by semver's order, which for a release is by major, then minor, then patch, each a number: -1, 0 or +1.
+- `ReleaseVersion.String` (method) **experimental**: `func() string` - String is v as major.minor.patch, the text ParseReleaseVersion read.
 - `RemoveSource` (type) **experimental**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
 - `RenumberRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - RenumberRule is the request of rule renumber: the rule gets the next free number of its concern as its id, and keeps the id it had as an alias for good.
 - `ReplaceRule` (type) **experimental**: `struct{ID string; Successor NewRule; Why Why; Files PlanFiles}` - ReplaceRule is the request of rule replace: a successor rule in the same concern, a draft like any new rule, and the old rule retired with the successor named.
@@ -1938,9 +1944,14 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430` port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental
 - step `7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b` the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental.
 - step `0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c` Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental.
+- step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `bae50cc26db92f472d387325851bcf0bf0fd7c0ba7ab9511efad5166653df115` Store.Load takes the named SELECTs kept over the tables as port.Definition (a name and a query) beside the checks and before the files; port gains Definition. Experimental.
 - step `e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350` port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental.
 - step `42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f` Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental.
+- step `038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a` the merge of the Dependencies port and the Store port with its definitions: Ports holds both optional fields, Dependencies then Store, and the surface is the two earlier steps together. Experimental.
 - step `1e76c50eee63a6de6b3f58e74099a6ba2dd36ed48894a08de71a57a840fcd4a1` one bounded read: port.Tree's ReadSoleWithin becomes ReadWithin(root, path, max, names), and port gains Names (SoleName, AnyName), a value with no method that each adapter compares to the two itself. Of SoleName it refuses a file of more than one name, as ReadSoleWithin did; of AnyName it reads one by any name, so plugin locate reads a package manager's hard-linked manifest within its bound, never Stat then a whole Read; a names that is neither is refused with no bytes. Tree keeps ten methods.
 - step `2a5e9354a60eecbe29a5f79e0f91ba33fd0058a7477c02948a337f754203f625` port.Names loses String and Known: the port package holds no function or method (arch.ports.10), so each adapter compares a names to SoleName and AnyName itself. Experimental.
+- step `641826eea725d93f3612e623999c92803498adaad26c624e9ae8eea19a8708f4` model gains ReleaseVersion, ParseReleaseVersion, Compare and String: the one reading and order of a release's version major.minor.patch, on Masterminds/semver's strict parse with no prerelease or build part, which core/release's bump and host/git's versions folder both use in place of a parser each. Experimental.
 - step `038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a` the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental.
+- step `fc7fdb365d96dce25d240d5a32b79e7d9b1425b73b2ddd46cc2d7250b895d3b6` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own. Experimental.
+- step `555a28621de8ad9010a153ed1670dfe2443c84a9cf8830db41c6674a76c25e6a` Writer.ReplaceFrom is Replace with the file's bytes read from a reader, so the store's speed copy is put in place without being held in memory whole. Experimental.
