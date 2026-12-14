@@ -40,7 +40,8 @@ in more than one version takes name@version.
 --from-lock takes the place of the name: it approves every plugin the lock
 names, each for the digest its bundle has, which is the lock's. A bundle that
 differs from the lock, or whose manifest is refused, approves nothing. With no
-lock it says so and records nothing.
+lock it says so and records nothing. With --apply every approved plugin's line
+(and its --json entry) names the bundle digest that was trusted.
 
   gragas plugin approve alpha
   gragas plugin approve alpha@1.0.0 --digest sha256:<digest> --apply

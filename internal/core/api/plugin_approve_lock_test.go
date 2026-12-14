@@ -77,3 +77,35 @@ func TestApproveLockWithNoLockIsNoPluginAndNoError(t *testing.T) {
 		t.Errorf("ApproveLock = %+v, %v; want none and no error", got, err)
 	}
 }
+
+// failSecond is a Trust whose second Approve fails.
+type failSecond struct {
+	port.Trust
+	n int
+}
+
+func (f *failSecond) Approve(ctx context.Context, a model.Approval) error {
+	f.n++
+	if f.n == 2 {
+		return errors.New("the record cannot be written")
+	}
+	return f.Trust.Approve(ctx, a)
+}
+
+// TestApproveLockReportsTheApprovalsWrittenBeforeAFailedWrite: the second
+// write fails, and the answer is the one already written with the error.
+// Planted failure: the answer dropped on error. Risk: an approval on disk that
+// nothing reports.
+func TestApproveLockReportsTheApprovalsWrittenBeforeAFailedWrite(t *testing.T) {
+	t.Parallel()
+	w, b := approveWorld(t)
+	ctx := context.Background()
+	tr := &failSecond{Trust: w.Ports().Trust}
+	got, err := coreapi.ApproveLock(ctx, b, tr, "r")
+	if err == nil || len(got) != 1 || !got[0].Recorded {
+		t.Fatalf("ApproveLock = %+v, %v; want the first approval recorded and the error", got, err)
+	}
+	if ok, err := tr.Approved(ctx, got[0].Digest); err != nil || !ok {
+		t.Errorf("the first approval is on record = %v, %v; want true", ok, err)
+	}
+}

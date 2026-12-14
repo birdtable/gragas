@@ -109,3 +109,37 @@ func TestApproveFromLockTakesNoNameAndNoDigest(t *testing.T) {
 		}
 	}
 }
+
+// TestApproveFromLockNamesEachDigestTrusted: --apply gives every approved
+// plugin's line with the bundle digest, so the record shows what was trusted.
+// Planted failure: the lines left out. Risk: a lock trusted on a digest nobody
+// saw.
+func TestApproveFromLockNamesEachDigestTrusted(t *testing.T) {
+	t.Parallel()
+	s := &session{lock: lockOf("alpha", "beta"), apply: true}
+	run(t, s, "approve", "--from-lock", "--apply")
+	screen := fmt.Sprint(s.ending.Lead)
+	for _, n := range []string{"alpha", "beta"} {
+		if want := n + "@1.0.0 approved as " + string(dig); !strings.Contains(screen, want) {
+			t.Errorf("the screen lacks %q: %s", want, screen)
+		}
+	}
+}
+
+// TestApproveFromLockReportsAPartialWriteThenFails: a write that fails after
+// one was made reports the one written, then ends failed. Planted failure: the
+// ending drops the written ones. Risk: an approval on disk that no output says.
+func TestApproveFromLockReportsAPartialWriteThenFails(t *testing.T) {
+	t.Parallel()
+	s := &session{lock: lockOf("alpha"), apply: true, err: errors.New("the record cannot be written"), json: true}
+	run(t, s, "approve", "--from-lock", "--apply")
+	if s.ending == nil || s.ending.Word != model.Failed || !strings.Contains(s.ending.What, "1 written before") {
+		t.Fatalf("ending %+v, want failed naming the one written", s.ending)
+	}
+	if got, ok := s.doc.([]model.PluginApproval); !ok || len(got) != 1 {
+		t.Errorf("document = %#v, want the one approval written", s.doc)
+	}
+	if screen := fmt.Sprint(s.ending.Lead); !strings.Contains(screen, "alpha@1.0.0 approved as "+string(dig)) {
+		t.Errorf("the screen lacks the approval written: %s", screen)
+	}
+}

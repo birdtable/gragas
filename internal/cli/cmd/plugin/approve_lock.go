@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -46,11 +47,30 @@ func runApproveLock(c *cobra.Command, s kit.Session) int {
 	}
 	got, err := s.PluginLockApprove(c.Context())
 	if err != nil {
-		return approveEnding(s, "--from-lock", err)
+		if len(got) == 0 || coreapi.PluginRefused(err) {
+			return approveEnding(s, "--from-lock", err)
+		}
+		// A write failed part way: the approvals already written are reported, then the failure.
+		if s.JSON() {
+			s.Document(got)
+		}
+		return s.End(kit.Ending{Word: model.Failed, What: "the lock was approved only in part, " + strconv.Itoa(len(got)) + " written before: " + err.Error(),
+			Lead: []model.Block{model.List{Items: approvedLines(got)}}})
 	}
 	if s.JSON() {
 		s.Document(got)
 		return exit.Done
 	}
-	return s.End(kit.Ending{Word: model.Done, What: strconv.Itoa(len(got)) + " locked plugins are approved on this machine, each as the digest its bundle has"})
+	return s.End(kit.Ending{Word: model.Done, What: strconv.Itoa(len(got)) + " locked plugins are approved on this machine, each as the digest its bundle has",
+		Lead: []model.Block{model.List{Items: approvedLines(got)}}})
+}
+
+// approvedLines is one line for each approval written, naming the bundle digest
+// that was trusted.
+func approvedLines(got []model.PluginApproval) []string {
+	out := make([]string, len(got))
+	for i, a := range got {
+		out[i] = a.Name + "@" + a.Version + " approved as " + string(a.Digest)
+	}
+	return out
 }
