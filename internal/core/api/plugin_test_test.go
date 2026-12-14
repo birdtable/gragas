@@ -27,8 +27,10 @@ const (
 	runPlan    = `{"body":{"config":[],"fixtures":[],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"plan"}`
 	runStep    = `{"ok":{"final":true,"steps":[{"argv":["--list"],"kind":"run","program":"lint-a"}]}}`
 	configPlan = `{"body":{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"plan"}`
-	entryB     = `{"key":"b","on":true,"options":null,"severity":"error","value":1}`
-	entryA     = `{"key":"a","on":true,"options":null,"severity":"error","value":1}`
+	// mergeRequest is a merge of a preset and a project file.
+	mergeRequest = `{"body":{"preset":[{"data":{"text":"{}"},"path":"a.json"}],"project":[{"data":{"text":"{}"},"path":"a.json"}],"tool_version":"10.13.0"},"contract":3,"features":[],"op":"merge"}`
+	entryB       = `{"key":"b","on":true,"options":null,"severity":"error","value":1}`
+	entryA       = `{"key":"a","on":true,"options":null,"severity":"error","value":1}`
 )
 
 // pluginBundle is the files of the bundle plugins/lint-a/2.0.0 that pass every
@@ -236,6 +238,10 @@ func TestPluginTestNamesTheCheckThatFails(t *testing.T) {
 		{name: "entries out of order", change: func(f map[string]string) {
 			f["testdata/cases/1-entries/response.json"] = `{"ok":{"entries":[` + entryB + `,` + entryA + `]}}`
 		}, want: []int{9}, said: "out of order"},
+		{name: "merge files out of order", change: func(f map[string]string) {
+			f["testdata/cases/4-merge/request.json"] = mergeRequest
+			f["testdata/cases/4-merge/response.json"] = `{"ok":{"merged":true,"files":[{"path":"b.json","text":"{}"},{"path":"a.json","text":"{}"}],"notes":[]}}`
+		}, want: []int{9}, said: "out of order"},
 		{name: "an answer that is not the saved one", answer: answers("1-entries", func(rawCall, []byte) ([]byte, error) {
 			return []byte(`{"ok":{"entries":[` + entryA + `]}}`), nil
 		}), want: []int{10}, said: "is not response.json"},
@@ -278,6 +284,21 @@ func TestPluginTestNamesTheCheckThatFails(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestAMergeCaseThatIsWellFormedPassesC9: the twin of the merge row above, so
+// C9 is never held by refusing every merge: files in order pass it.
+func TestAMergeCaseThatIsWellFormedPassesC9(t *testing.T) {
+	t.Parallel()
+	f := pluginBundle()
+	f["testdata/cases/4-merge/request.json"] = mergeRequest
+	f["testdata/cases/4-merge/response.json"] = `{"ok":{"merged":true,"files":[{"path":"a.json","text":"{}"},{"path":"b.json","text":"{}"}],"notes":[]}}`
+	got, _ := pluginRun(t, f, pluginModule(t, f, nil))
+	for _, c := range got.Checks {
+		if c.N == 9 && c.Status != model.CheckPassed {
+			t.Errorf("C9 with a merge case in order: %s %v, want passed", c.Status, c.What)
+		}
 	}
 }
 
