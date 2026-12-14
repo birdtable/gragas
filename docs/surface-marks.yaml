@@ -521,3 +521,5 @@ changes:
     reason: "port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own. Experimental."
   - step: "4753247201ae286b164c6d91b27fbc58fad97d928ae48bdd8046fa8b1a01fde5"
     reason: "Ports.Store is required: cmd/gragas fills it and validate asks it with no test for its absence, so a root that builds Ports must hand one. Experimental."
+  - step: "555a28621de8ad9010a153ed1670dfe2443c84a9cf8830db41c6674a76c25e6a"
+    reason: "Writer.ReplaceFrom is Replace with the file's bytes read from a reader, so the store's speed copy is put in place without being held in memory whole. Experimental."

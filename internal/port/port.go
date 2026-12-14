@@ -2,7 +2,7 @@
 // it (arch.ports.1, arch.ports.10): every effect a run asks for, a file read
 // or replaced, a line journalled, a tag read, a tool run, the time, a
 // question asked, is a method of an interface here, and one package under
-// internal/host fills it. There are twenty-one ports: the sixteen declared in
+// internal/host fills it. There are twenty-one ports: the seventeen declared in
 // this file, which include Owned, FileNames, Trust, Steps and Bundles (Tool
 // went, its finds and runs being Steps'), Plugins, declared in plugin.go,
 // FileJournal, declared in filejournal.go, Dependencies, declared in
@@ -30,6 +30,7 @@ package port
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"time"
 
@@ -404,6 +405,13 @@ type Writer interface {
 	// is refused and matches ErrNotOwner; a failed write leaves the old
 	// file whole.
 	Replace(root model.Root, path string, data []byte) error
+	// ReplaceFrom is Replace with the file's bytes read from src until
+	// io.EOF, so a file of any size is put in place without being held in
+	// memory whole. A src that gives no bytes makes an empty file; a nil src
+	// is refused. An error from src is returned matching it by errors.Is and
+	// leaves the old file whole, as every failed write does. The path, the
+	// root and the refusals are Replace's.
+	ReplaceFrom(root model.Root, path string, src io.Reader) error
 	// Append adds lines and one newline to the file at path, in one write,
 	// ending a torn last line first. lines is one line, or several joined by a
 	// newline, none of them empty when there are several, and no newline ends

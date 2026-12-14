@@ -54,7 +54,7 @@ func theSixteen() []string {
 		"Sandbox", "Schema", "Clock", "Assets", "Terminal", "Owned", "FileNames", "Trust", "Steps", "Bundles"}
 }
 
-// theTwentyOne is the fields of Ports: the sixteen of port.go, then Plugins
+// theTwentyOne is the fields of Ports: the seventeen of port.go, then Plugins
 // of plugin.go, which the core reaches the plugins through, FileJournal of
 // filejournal.go, Dependencies of dependencies.go and Store of store.go.
 func theTwentyOne() []string {

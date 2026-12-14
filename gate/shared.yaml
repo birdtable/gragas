@@ -136,6 +136,19 @@ shared:
   # Walking an fs.FS: nine product sites in nine files walk one that
   # Tree.List does not take, an embed.FS, a port's view or a root's FS(), so
   # the row is later and bans nothing.
+  # The match of a path against a glob has one home, internal/pathglob: the
+  # grammar check stands in front of doublestar, so a pattern that starts with a
+  # name wildcard and not **/ is judged in one place, and no second matcher can
+  # appear beside it: path.Match and filepath.Match are refused outside it, and
+  # the layers table lets only this package import doublestar.
+  - capability: path-glob
+    owner: internal/pathglob
+    export: Matches
+    primitives:
+      - call: path.Match
+      - call: path/filepath.Match
+    status: local
+    since: 0.1.0
   - capability: walk-fs
     owner: internal/host/fs
     export: Tree.List
