@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// runToolsCheck is `tools-check --platform goos/goarch --go name,... id...`: the
+// runToolsCheck is `tools-check --platform goos/goarch --go name,...`: the
 // whole of the Taskfile's tools-check in one process. Each go tool named by
 // --go must be in .tools/bin and built from the lock; each pnpm tree named by --pnpm must be
 // installed from its lockfile; all of them are checked, and each that

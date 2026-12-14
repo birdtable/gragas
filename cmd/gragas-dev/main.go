@@ -54,7 +54,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev self-check [-C root]
        gragas-dev place src dst
-       gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
+       gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev tools-cross --platforms goos/goarch,... id=package... [--bin dir] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
@@ -115,9 +115,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   place    make dst the program src holds and remove src; dst is left alone, its
            modification time too, when it holds those bytes already, so a build
            with no change leaves bin/gragas as it was (Go's test cache reads its mtime)
-  tools-check  hold every go tool of .tools/bin to tools/go.sum (its go version -m)
-           every release tool to the sha256 tools.yaml pins, and each --pnpm
-           folder's node_modules to its pnpm-lock.yaml, and with --node-version
+  tools-check  hold every go tool of .tools/bin to tools/go.sum (its go version -m),
+           each --pnpm folder's node_modules to its pnpm-lock.yaml, and with --node-version
            node's version to that file, in one process;
            it fetches and installs nothing, names each pin that is not held, and
            names task tools as the fix
