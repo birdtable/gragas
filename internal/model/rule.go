@@ -127,9 +127,8 @@ func Backings() []Backing { return []Backing{BacksStatement, BacksCheck} }
 // the model says statement. It is the one table of the pairs; the format-3
 // reader and the writers of format-3 YAML both use it, through
 // BackingOfFormat3 and Format3, here because the contexts may not import
-// each other. It goes with the format-3 YAML reader, when the pinned
-// rulebook moves to the table release. It is a function, not a package
-// variable, so a build that never maps a backing (the stand-in) links none of it.
+// each other. It is a function, not a package variable, so a build that
+// never maps a backing (the stand-in) links none of it.
 func format3Backs() [2]format3Pair {
 	return [2]format3Pair{{BacksStatement, "rule"}, {BacksCheck, "check"}}
 }
