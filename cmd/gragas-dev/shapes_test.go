@@ -382,6 +382,41 @@ func TestShapesDoesNotReadTheBaseBranchMergedIn(t *testing.T) {
 	}
 }
 
+// TestShapesDoesNotReadAnOriginBranchMergedIn pushes a branch that merged another branch of the remote: that
+// branch's commit holds a plan id and is held by a ref of origin, so it is public already and refuses nothing, whether
+// or not the branch was pushed before. A new commit of the branch that adds one is red, and so is a merge of that
+// branch whose own resolution adds one.
+func TestShapesDoesNotReadAnOriginBranchMergedIn(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
+	git(t, dir, "switch", "-q", "--create", "other", "main")
+	if err := os.WriteFile(filepath.Join(dir, "other.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "other.txt")
+	git(t, dir, "commit", "-q", "-m", "Other note")
+	git(t, dir, "update-ref", "refs/remotes/origin/other", "HEAD")
+	git(t, dir, "switch", "-q", "fine-branch")
+	git(t, dir, "merge", "-q", "--no-ff", "-m", "Merge other", "other")
+	run := func() (int, string) {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	if code, out := run(); code != 0 {
+		t.Errorf("a merge of an origin branch reads that branch's commits (%d): %s", code, out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "new.txt"), []byte("see "+id+" again\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "new.txt")
+	git(t, dir, "commit", "-q", "-m", "Add the new note")
+	if code, out := run(); code == 0 || !strings.Contains(out, "new.txt") || strings.Contains(out, id) {
+		t.Errorf("a new local commit with a hit is not red, or prints the text (%d): %q", code, out)
+	}
+}
+
 // TestShapesReadsTheMessageOfAPushedCommitThatIsNotHead pushes a commit whose message holds a plan id from a checkout
 // whose HEAD has the same tree and a clean message (the commit amended in its message only): the hook runs the task
 // once on the checkout, and the pushed commit's own message is red.
