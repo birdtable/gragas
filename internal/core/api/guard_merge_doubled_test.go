@@ -34,7 +34,7 @@ func TestAMergeRefusesAnEntryWrittenTwiceThatRuleNewDidNotMake(t *testing.T) {
 					r.Reasoning = &model.Reasoning{Decision: c.slug}
 					b.Decisions = []model.Decision{{Slug: c.slug, Title: title, Text: "x", Who: "a person", Date: "2026-11-29"}}
 				} else {
-					r.Sources = []model.Citation{{Ref: c.slug, Backs: model.BacksRule}}
+					r.Sources = []model.Citation{{Ref: c.slug, Backs: model.BacksStatement}}
 					b.Sources = []model.Source{{Slug: c.slug, Kind: model.SourceOwnDecision, Title: title, Locator: "decide-go-errors-1"}}
 				}
 				b.Rules = []model.Rule{r}

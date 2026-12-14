@@ -10,7 +10,7 @@ rules:
     review_by: "2027-03-01"
     origin: imported
     sources:
-      - {ref: rfc-0001, where: section 2, says: A returned error names the step that failed., backs: rule}
+      - {ref: rfc-0001, where: section 2, says: A returned error names the step that failed., backs: statement}
     bindings:
       - tool: golangci-lint
         target: config
@@ -26,7 +26,7 @@ rules:
     owner: alex
     origin: authored
     sources:
-      - {ref: outage-note, says: The outage message named no cause., backs: rule}
+      - {ref: outage-note, says: The outage message named no cause., backs: statement}
     bindings:
       - tool: golangci-lint
         target: config

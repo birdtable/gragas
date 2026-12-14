@@ -17,7 +17,7 @@ func demoteFiles() map[string]string {
 	return map[string]string{
 		"rulebook.yaml":                 "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
 		"structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.2\n    statement: Log an error once.\n    strength: may\n    status: active\n    origin: authored\n    review_by: \"2027-06-01\"\n    sources:\n      - ref: effective-go\n        backs: rule\n",
+		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.2\n    statement: Log an error once.\n    strength: may\n    status: active\n    origin: authored\n    review_by: \"2027-06-01\"\n    sources:\n      - ref: effective-go\n        backs: statement\n",
 		"sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n",
 	}
 }

@@ -25,7 +25,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: rule
+        backs: statement
     pairs:
       - number: 1
         target: source
@@ -42,7 +42,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: rule
+        backs: statement
 `
 
 func presetWorld(t *testing.T) (*porttest.World, model.Root) {

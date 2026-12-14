@@ -22,7 +22,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: rule
+        backs: statement
     pairs:
       - number: 1
         target: source
@@ -33,7 +33,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: rule
+        backs: statement
   - id: go.errors.3
     statement: Return an error.
     strength: must
@@ -41,7 +41,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: rule
+        backs: statement
 `
 
 const promoteSources = "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n"

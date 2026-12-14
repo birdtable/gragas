@@ -112,15 +112,15 @@ func RunPoints() []RunPoint {
 // Backing is what a citation of a source backs.
 type Backing string
 
-// The three things a citation backs.
+// The two things a citation backs, as the published rule_sources.backs
+// takes them: the rule's statement, or the check that proves it.
 const (
-	BacksRule      Backing = "rule"
-	BacksThreshold Backing = "threshold"
+	BacksStatement Backing = "statement"
 	BacksCheck     Backing = "check"
 )
 
 // Backings is the closed set.
-func Backings() []Backing { return []Backing{BacksRule, BacksThreshold, BacksCheck} }
+func Backings() []Backing { return []Backing{BacksStatement, BacksCheck} }
 
 // Rung is how a binding holds its rule: 0 upstream preset, 1 configured
 // built-in, 2 pattern, 3 own plugin or analyzer, 4 fact held by a policy
@@ -176,6 +176,20 @@ type Rule struct {
 	Bindings []Binding `json:"bindings,omitempty"`
 	// ReplacedBy is the rule that took this one's place. Decides.
 	ReplacedBy RuleID `json:"replaced_by,omitempty"`
+	// Tags is what the rule is about, as the tag rows the store gives it: a
+	// context asks a rule's tags, never a layer, part or concern of it. Like
+	// Standing it comes from the tables, so no file format writes it.
+	Tags []RuleTag `json:"-"`
+	// Standing is the rule's standing as the store's rule_standing view gives
+	// it, read and never derived here; it is empty in a book not loaded from
+	// the tables.
+	Standing string `json:"-"`
+}
+
+// RuleTag is one tag a rule carries, with the dimension the tag is of.
+type RuleTag struct {
+	Tag       string
+	Dimension string
 }
 
 // RuleScope is where a rule applies. A field given must hold and an absent field

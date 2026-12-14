@@ -108,7 +108,7 @@ func TestAGivenOwnerReviewDateScopeDefinitionAndSourceAreWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := changeFor(t, p, "rule:go.errors.5", "").After
-	for _, want := range []string{"owner: platform\n", "review_by: \"2027-01-31\"\n", "  parts:\n    - go\n", "  paths:\n    - \"cmd/**\"\n", "  kinds:\n    - service\n", "  definition: An error names what failed.\n", "  - ref: effective-go\n    backs: rule\n"} {
+	for _, want := range []string{"owner: platform\n", "review_by: \"2027-01-31\"\n", "  parts:\n    - go\n", "  paths:\n    - \"cmd/**\"\n", "  kinds:\n    - service\n", "  definition: An error names what failed.\n", "  - ref: effective-go\n    backs: statement\n"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the rule lacks %q:\n%s", want, body)
 		}
@@ -145,7 +145,7 @@ func TestAnOwnDecisionAddsASourceOfThatKindAndTheDecisionItPointsAt(t *testing.T
 		}
 	}
 	body := changeFor(t, p, "rule:go.errors.5", "").After
-	if !strings.Contains(body, "  - ref: own-go-errors-5\n    backs: rule\n") || !strings.Contains(body, "  decision: decide-go-errors-5\n") {
+	if !strings.Contains(body, "  - ref: own-go-errors-5\n    backs: statement\n") || !strings.Contains(body, "  decision: decide-go-errors-5\n") {
 		t.Errorf("the rule does not cite them:\n%s", body)
 	}
 	if p.Record.Decision != "decide-go-errors-5" {
@@ -353,20 +353,20 @@ func TestAnEditCitesASourceOnceAndLeavesAnExistingCitationAlone(t *testing.T) {
 		t.Fatalf("changes = %+v; want one record for the source asked for twice", p.Delta.Changes)
 	}
 	c := p.Delta.Changes[0]
-	if c.Entity != "rule:go.errors.1" || c.Field != "sources{}" || c.Before != "" || c.After != "ref: effective-go\nbacks: rule" {
+	if c.Entity != "rule:go.errors.1" || c.Field != "sources{}" || c.Before != "" || c.After != "ref: effective-go\nbacks: statement" {
 		t.Errorf("change = %+v; want the record that cites effective-go as backing the rule", c)
 	}
 	if p.Record.Kind != "edit" {
 		t.Errorf("entry = %+v; want an edit entry", p.Record)
 	}
-	b.Rules[0].Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksRule}}
+	b.Rules[0].Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}
 	p, err = lifecycle.PlanRuleEdit(b, r, moment())
 	if err != nil || len(p.Delta.Changes) != 0 {
 		t.Errorf("a source the rule cites already: changes = %+v, err = %v; want nothing to do", p.Delta.Changes, err)
 	}
 	b.Rules[0].Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksCheck}}
 	if p, _ = lifecycle.PlanRuleEdit(b, r, moment()); len(p.Delta.Changes) != 1 {
-		t.Errorf("a source that backs only the check: changes = %+v; want the record that backs the rule", p.Delta.Changes)
+		t.Errorf("a source that backs only the check: changes = %+v; want the record that backs the statement", p.Delta.Changes)
 	}
 }
 

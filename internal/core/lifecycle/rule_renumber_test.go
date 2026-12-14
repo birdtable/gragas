@@ -149,7 +149,7 @@ func ownClash(twice bool) model.Book {
 	b := book()
 	b.Clashed = []model.Rule{{ID: "go.errors.1", Statement: "later", Strength: model.Must, Status: model.Proposed, Origin: model.Authored,
 		Reasoning: &model.Reasoning{Decision: "decide-go-errors-1"},
-		Sources:   []model.Citation{{Ref: "own-go-errors-1", Backs: model.BacksRule}}}}
+		Sources:   []model.Citation{{Ref: "own-go-errors-1", Backs: model.BacksStatement}}}}
 	d := func(title string) model.Decision {
 		return model.Decision{Slug: "decide-go-errors-1", Title: title, Text: "x", Who: "gragas rule new", Date: "2026-11-29"}
 	}

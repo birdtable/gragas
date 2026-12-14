@@ -17,10 +17,10 @@ func sourceFiles() model.PlanFiles {
 // (one retired, and one that cites it twice) and by no other.
 func sourceBook() model.Book {
 	b := book()
-	cite := []model.Citation{{Ref: "effective-go", Backs: model.BacksRule}}
+	cite := []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}
 	b.Rules[0].Sources = append(cite, cite[0])
 	b.Rules[1].Sources = cite
-	b.Rules[2].Sources = []model.Citation{{Ref: "other", Backs: model.BacksRule}}
+	b.Rules[2].Sources = []model.Citation{{Ref: "other", Backs: model.BacksStatement}}
 	return b
 }
 
