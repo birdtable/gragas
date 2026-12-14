@@ -2417,7 +2417,7 @@ type MergeRequest struct {
 	ToolVersion string `json:"tool_version"`
 	// Preset is the preset as shipped, the files of place.
 	Preset []File `json:"preset"`
-	// Project is the project's own file; absent or empty, the merge uses an empty one.
+	// Project is the project's own file, sent at the path of the manifest's merge.file (the place file it merges into), not at the path of merge.project; absent or empty, the merge uses an empty one.
 	Project []File `json:"project"`
 }
 
