@@ -45,6 +45,7 @@ type World struct {
 	refused  map[string]Refused
 	keepIn   string
 	writeErr map[string]error
+	tearErr  map[string]error
 	locks    map[lockKey]int64
 	taken    map[lockKey]int64
 	// freed is closed, and replaced, whenever another process's hold ends, to
@@ -119,7 +120,7 @@ type World struct {
 // NewWorld is an empty World that fails t on a call it was not seeded for.
 func NewWorld(t Reporter) *World {
 	return &World{
-		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{},
+		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{}, tearErr: map[string]error{},
 		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, journal: map[model.Root]*journal{}, fileJournals: map[model.Root]*fileJournal{},
 		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, tips: map[string]*tipRepo{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{},
 		commits: map[model.Root]*commitLog{}, tools: map[string]model.Found{},

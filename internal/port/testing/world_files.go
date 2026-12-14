@@ -42,6 +42,15 @@ func (w *World) WriteFails(path string, err error) {
 	w.writeErr[path] = err
 }
 
+// AppendTears makes every later append to path write the first half of its
+// line, with no newline after it, and then answer err: the torn last line a
+// write that dies half way leaves. A replace of the path still goes through.
+func (w *World) AppendTears(path string, err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.tearErr[path] = err
+}
+
 type treePort struct{ w *World }
 
 // ownedPort is the Owned port over the same world: the files SeedOutside put
@@ -290,6 +299,10 @@ func (x writerPort) Append(root model.Root, p string, line []byte) error {
 	old := t.files[p]
 	if old != "" && !strings.HasSuffix(old, "\n") {
 		old += "\n" // a torn last line is ended first
+	}
+	if err, ok := x.w.tearErr[p]; ok {
+		t.files[p] = old + string(line[:len(line)/2])
+		return err
 	}
 	t.files[p] = old + string(line) + "\n"
 	x.w.Writes = append(x.w.Writes, Write{Op: "append", Root: root, Path: p, Data: slices.Clone(line)})
