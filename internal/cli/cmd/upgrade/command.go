@@ -40,7 +40,7 @@ the release it holds to the release its pin, .gragas/pin.yaml, names:
 the rules that change, the waivers the move re-keys or leaves without
 a rule, and the checker code that changes; the changelog's consumer
 actions are not shown yet. Both releases are read from the releases
-cache, each held to the pin's content_hash or the lock's bundle_digest
+cache, each held to the pin's content_hash or the lock's file digests
 as every reading command holds it; nothing is fetched, so run gragas fetch
 --apply first to bring the pin's release.
 
