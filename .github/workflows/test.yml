@@ -124,7 +124,7 @@ jobs:
   # without the label, and a draft drain. A ready drain pushed to without ci:full (synchronize) is not told
   # call-skipped, since the call is not meant to skip for a ready drain, yet the ci job's synchronize term skips
   # it, so its verdict is red by its needs. Such a head is unproved until a run of the call, which is green: a
-  # pull request labelled ci:full, a ready drain when it is marked ready or reopened, and the merge queue. No
+  # pull request labelled ci:full, a ready drain when it is marked ready or labelled, and the merge queue. No
   # verdict on a push.
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
