@@ -56,9 +56,10 @@ vars:
   # The push tier's share of the machine. Every push runs it on the pusher's machine, outside any slot, and pushes that
   # overlapped on one machine once took every core between them. Its budget line gives Go the processor count PUSH_PROCS
   # when the caller gives none, and a direct task run keeps a caller's own count for every go command (go's own -p
-  # follows it, so no -p is written). A push always runs with PUSH_PROCS: the pre-push hook passes the task only the
-  # variables its --keep names, which leave the count out, and the hooks are left alone on purpose. pre-push-run runs PUSH_MEMBERS_AT_ONCE members at a time, and lint-diff-system's golangci-lint
-  # takes the same concurrency. full, the release and CI keep their own; standin, os-code and gate-lists are theirs too.
+  # follows it, so no -p is written). A push always runs with PUSH_PROCS: the pre-push hook passes the task only hatch's
+  # own allowlist (the system's and home folders' variables, and go's private ones) and the variables its --keep names,
+  # none of which is the count, and the hooks are left alone on purpose. pre-push-run runs PUSH_MEMBERS_AT_ONCE members
+  # at a time, and lint-diff-system's golangci-lint takes the same concurrency. full, the release and CI keep their own; standin, os-code and gate-lists are theirs too.
   PUSH_PROCS: "4"
   PUSH_MEMBERS_AT_ONCE: "2"
   # What CI's landing runs, in at most six ubuntu jobs of landing-group: every member of full but test, journeys-smoke
