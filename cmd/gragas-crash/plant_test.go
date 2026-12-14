@@ -103,6 +103,7 @@ func FuzzPlant(f *testing.F) {
 		if len(got) != len(asked) {
 			t.Fatalf("the journal holds %d runs, want the %d planted", len(got), len(asked))
 		}
+		slices.Reverse(got) // Runs answers from the newest, a plant from the oldest
 		for i, r := range asked {
 			want := map[string]string{"done": model.RunDone, "rolled back": model.RunRolledBack, "open": ""}[r.End]
 			if got[i].ID != r.Run || got[i].Outcome != want {
@@ -140,8 +141,8 @@ func TestThePlantSeedsReachTheJournal(t *testing.T) {
 	for _, r := range runsOf(t, w) {
 		ids, outcomes = append(ids, r.ID), append(outcomes, r.Outcome)
 	}
-	if !slices.Equal(ids, []string{"r1", "r2", "r3"}) || !slices.Equal(outcomes, []string{model.RunDone, model.RunRolledBack, ""}) {
-		t.Fatalf("%s: the journal holds %v ended %q, want r1 done, r2 rolled back, r3 open", seeds[1].claim, ids, outcomes)
+	if !slices.Equal(ids, []string{"r3", "r2", "r1"}) || !slices.Equal(outcomes, []string{"", model.RunRolledBack, model.RunDone}) {
+		t.Fatalf("%s: the journal holds %v ended %q, newest first, want r3 open, r2 rolled back, r1 done", seeds[1].claim, ids, outcomes)
 	}
 
 	w = newPlantWorld(t)
