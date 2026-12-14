@@ -215,9 +215,11 @@ func TestPinIsOneCanonicalLine(t *testing.T) {
 	t.Parallel()
 	clean := with(t)
 	const form = "write the pin as one line, no space outside its strings, its members in byte order and a newline at its end"
+	// The two that hold no member are named for what they are.
+	const emptyFile, blankLine = "", "\n"
 	for doc, want := range map[string]string{
-		"":                              pinFile + ": is empty: a pin holds " + keyList,
-		"\n":                            pinFile + ":1: is a blank line: a pin is one JSON object on one line, and holds " + keyList,
+		emptyFile:                       pinFile + ": is empty: a pin holds " + keyList,
+		blankLine:                       pinFile + ":1: is a blank line: a pin is one JSON object on one line, and holds " + keyList,
 		"[1]\n":                         pinFile + ":1: is not a JSON object: a pin holds " + keyList,
 		"\"pin\"\n":                     pinFile + ":1: is not a JSON object: a pin holds " + keyList,
 		strings.TrimSuffix(clean, "\n"): pinFile + ":1: is not in the form gragas writes (not in canonical form): " + form,

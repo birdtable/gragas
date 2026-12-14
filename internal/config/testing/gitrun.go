@@ -16,6 +16,10 @@ const gitTimeout = 2 * time.Minute
 // gitOutput caps each stream of one git a test runs.
 const gitOutput = 64 << 20
 
+// gitDrain is how long the pipes of one git a test runs are read once its
+// tree is killed: a helper git started and left holding one ends by then.
+const gitDrain = 10 * time.Second
+
 // Pipes are the streams of one git a test runs beyond what GitPiped answers:
 // what git reads, and writers given what it writes as it writes it, for a
 // server a test plays that answers a client while git runs. A nil field is
@@ -47,7 +51,7 @@ func GitPiped(t testing.TB, dir string, env []string, p Pipes, args ...string) (
 	r, err := proc.Run(t.Context(), proc.Cmd{
 		Path: Git(t), Args: append([]string{"-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...),
 		Dir: dir, Env: env, Stdin: p.Stdin, Stdout: p.Stdout, Stderr: p.Stderr,
-		Timeout: gitTimeout, MaxOutput: gitOutput,
+		Timeout: gitTimeout, MaxOutput: gitOutput, Drain: gitDrain,
 	})
 	return r.Stdout, r.Stderr, r.Code, err
 }
