@@ -138,6 +138,28 @@ func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
 			t.Errorf("Load with %s = %v, want ErrRulebookRefused", name, err)
 		}
 	}
+	// A write inside a WITH passes query.OneSelect. Its Load is refused, or
+	// it changes no row, neither as the view is made nor as it is read.
+	// Which error refuses it is left loose.
+	for name, q := range map[string]string{
+		"a WITH that deletes": "WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
+		"a WITH that inserts": "WITH i AS (INSERT INTO parents VALUES ('p9') RETURNING parent_id) SELECT * FROM i",
+	} {
+		rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, []port.Definition{{Name: "v", Query: q}}, []model.StoreFile{
+			file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`{"parent_id":"p2"}`+"\n"),
+		})
+		if err != nil {
+			continue
+		}
+		if n := countOf(t, rb, "parents"); n != 2 {
+			t.Errorf("Load with %s: %d parents after Load, want 2", name, n)
+		}
+		_, _ = rb.Select(t.Context(), "SELECT * FROM v")
+		if n := countOf(t, rb, "parents"); n != 2 {
+			t.Errorf("Load with %s: %d parents after a Select of the view, want 2", name, n)
+		}
+		_ = rb.Close()
+	}
 }
 
 // query.OneSelect names no file function, so the writing handle's
