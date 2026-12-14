@@ -4912,7 +4912,7 @@ linters:
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"
         - pattern: '^ddl\.Render$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
-          msg: "arch.shared.8: table-render belongs to internal/host/store; use its Load"
+          msg: "arch.shared.8: table-render belongs to internal/host/store; use its New"
         - pattern: '^ddl\.CheckGoldens$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
           msg: "arch.shared.8: table-goldens belongs to internal/core/contract; use its Tables"
