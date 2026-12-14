@@ -26,17 +26,12 @@ import (
 var createText = regexp.MustCompile(`(?i)\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(TABLE|VIEW)\b`)
 
 // createStillStanding is each file of non-test Go code that holds CREATE TABLE
-// or CREATE VIEW text, by kind, with how many. All of it is internal/host/store's,
-// the code the store adapter replaces. The 18 table strings
-// fall when the store adapter replaces that code and renders its tables
-// from contract.Tables(); the 8 view strings fall with the views of the
-// rulebook, which the next change moves to the adapter.
+// or CREATE VIEW text, by kind, with how many. It is empty: the 18 table strings
+// and the 8 view strings of the store's old code fell when the store adapter
+// replaced it, and the adapter renders tables and views through go-sql's ddl
+// from what the contract and the caller hand in.
 func createStillStanding() map[string]int {
-	return map[string]int{
-		"internal/host/store/schema.go tables": 16, // fall in the store adapter, which renders contract.Tables()
-		"internal/host/store/store.go tables":  2,  // the rules table and the words table: fall in the store adapter
-		"internal/host/store/schema.go views":  8,  // fall with the views of the rulebook
-	}
+	return map[string]int{}
 }
 
 // createCounts reads each non-test .go file under root and counts the CREATE
