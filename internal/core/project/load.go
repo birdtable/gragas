@@ -123,10 +123,11 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Rea
 // keyed on it (BookKey) is keyed on what was read; the version the pin's file
 // names is kept as Bumped. The copy is never fetched: one the cache does not
 // hold is not ready, naming the release. The copy is held to the lock before
-// anything is read from it: hold, which the caller builds from the lock's
-// bundle_digest (this context imports no other), is given the copy's root once
-// the tree has opened it, and a copy it refuses is refused, as Load refuses a
-// pin mismatch.
+// anything is read from it: hold, which the caller builds from the lock's file
+// digests (this context imports no other), is given the copy's root once the
+// tree has opened it, and a copy it refuses is refused, as Load refuses a pin
+// mismatch. The copy's sum is held to the lock's fingerprint too, so a file
+// added to the copy, which no digest in the lock names, is refused.
 func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock *model.LockRecord, hold func(book model.Root) error) (Loaded, error) {
 	medium, remote := rd.Medium, rd.Remote
 	held := lock.ReleaseVersion()
@@ -164,6 +165,9 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	sum, err := remote.Sum(ctx, book)
 	if err != nil {
 		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
+	}
+	if sum != lock.Fingerprint {
+		return Loaded{}, &CopyRefused{PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read: fetch the release again", held, l.Pin.Rulebook, sum, lock.Fingerprint)}}}
 	}
 	l.Bumped = l.Pin.Version
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook = held, sum, root
