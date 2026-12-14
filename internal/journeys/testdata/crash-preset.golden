@@ -2,7 +2,6 @@ $ gragas preset --apply
 --- before
 ---------------------------------------------------------------- author/standin/1.0.0/manifest.json
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.wasm
----------------------------------------------------------------- author/standin/1.0.0/plugin.yaml
 762a3d55f14bce08a47e1c1b05ce2e731503bd1703c6bd785128e42bf55fa258 language/go/rules/errors.yaml
 ---------------------------------------------------------------- plugins/lock.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/manifest.json
@@ -14,7 +13,6 @@ $ gragas preset --apply
 --- after
 ---------------------------------------------------------------- author/standin/1.0.0/manifest.json
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.wasm
----------------------------------------------------------------- author/standin/1.0.0/plugin.yaml
 762a3d55f14bce08a47e1c1b05ce2e731503bd1703c6bd785128e42bf55fa258 language/go/rules/errors.yaml
 ---------------------------------------------------------------- plugins/lock.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/manifest.json
