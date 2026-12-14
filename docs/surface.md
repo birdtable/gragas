@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f06af588c8625941c64bf03907e4d9f6e9e8def023b12b21f1a441036c0f56e4`
+Listing digest: `sha256:838c579ffe27e68cedc9c484077fe27e00d584e1d189616c2785ff9458b6169f`
 
-Listing sum: `84f311a97074a6f7ae9b701828ace26974144ae57d29db1bbf5cd7cbfbee1131`
+Listing sum: `da4d3a0b8e5d5487bf3cc4053f1dc24bb850cf8f4cb20bf701233f1672b06f9b`
 
 ## internal/port
 
-181 exported names.
+182 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -204,6 +204,7 @@ Listing sum: `84f311a97074a6f7ae9b701828ace26974144ae57d29db1bbf5cd7cbfbee1131`
 - `Writer.Remove` (method) **experimental**: `func(root model.Root, path string) error` - Remove takes away the one regular file at path, slash-separated and relative to root, so a roll-back undoes a file a run made.
 - `Writer.RemoveHeld` (method) **experimental**: `func(root model.Root, path string, holds model.Digest) error` - RemoveHeld is Remove made only while the file at path holds what holds, the digest of its bytes, names.
 - `Writer.Replace` (method) **experimental**: `func(root model.Root, path string, data []byte) error` - Replace makes the file at path, slash-separated and relative to root, hold data, making its folder when it is missing.
+- `Writer.ReplaceFrom` (method) **experimental**: `func(root model.Root, path string, src io.Reader) error` - ReplaceFrom is Replace with the file's bytes read from src until io.EOF, so a file of any size is put in place without being held in memory whole.
 - `Writer.ReplaceHeld` (method) **experimental**: `func(root model.Root, path string, data []byte, holds model.Digest) error` - ReplaceHeld is Replace made only while the file at path holds what holds names: the digest of its bytes, or empty for no file there.
 
 ## internal/model
@@ -1953,3 +1954,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `641826eea725d93f3612e623999c92803498adaad26c624e9ae8eea19a8708f4` model gains ReleaseVersion, ParseReleaseVersion, Compare and String: the one reading and order of a release's version major.minor.patch, on Masterminds/semver's strict parse with no prerelease or build part, which core/release's bump and host/git's versions folder both use in place of a parser each. Experimental.
 - step `038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a` the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental.
 - step `fc7fdb365d96dce25d240d5a32b79e7d9b1425b73b2ddd46cc2d7250b895d3b6` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own. Experimental.
+- step `555a28621de8ad9010a153ed1670dfe2443c84a9cf8830db41c6674a76c25e6a` Writer.ReplaceFrom is Replace with the file's bytes read from a reader, so the store's speed copy is put in place without being held in memory whole. Experimental.

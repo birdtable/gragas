@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"slices"
 	"strings"
@@ -250,9 +251,10 @@ func (noJournal) Sweep(context.Context, model.Root) (int, error) { return 0, err
 // noWriter is the writer of a replay, which refuses every write.
 type noWriter struct{}
 
-func (noWriter) Replace(model.Root, string, []byte) error { return errReplayWrites }
-func (noWriter) Append(model.Root, string, []byte) error  { return errReplayWrites }
-func (noWriter) Remove(model.Root, string) error          { return errReplayWrites }
+func (noWriter) Replace(model.Root, string, []byte) error        { return errReplayWrites }
+func (noWriter) ReplaceFrom(model.Root, string, io.Reader) error { return errReplayWrites }
+func (noWriter) Append(model.Root, string, []byte) error         { return errReplayWrites }
+func (noWriter) Remove(model.Root, string) error                 { return errReplayWrites }
 func (noWriter) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
 	return errReplayWrites
 }

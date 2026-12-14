@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -28,6 +29,11 @@ type cancelling struct {
 func (c cancelling) Replace(r model.Root, p string, data []byte) error {
 	defer c.tick()
 	return c.Writer.Replace(r, p, data)
+}
+
+func (c cancelling) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	defer c.tick()
+	return c.Writer.ReplaceFrom(r, p, src)
 }
 
 func (c cancelling) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
