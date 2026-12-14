@@ -48,7 +48,7 @@ func TestShapesGatherReadsWhatADiffDoesNotCarry(t *testing.T) {
 // controls, a newline, non-ASCII and an astral rune come back as the text given.
 func TestShapesJSONIsWhatTheReaderParses(t *testing.T) {
 	t.Parallel()
-	in := []shapesText{{"commit 1a2b3c4 message", "a \"q\" \\ \t\n\x01 é 😀"}, {"branch name", "g1.2-x"}}
+	in := []shapesText{{"commit 1a2b3c4 message", "a \"q\" \\ \t\n\x01 é 😀"}, {"branch name", "topic-x"}}
 	var got []shapesText
 	if err := json.Unmarshal(shapesJSON(in), &got); err != nil {
 		t.Fatal(err)
