@@ -12,9 +12,12 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
+	"github.com/birdtable/go-sql/load"
 	_ "github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -59,6 +62,52 @@ func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: the tables: %w", err)
+	}
+	return nil
+}
+
+// loadFiles reads each table's file into it, in one transaction, so a file with
+// a bad line leaves no row of any. A table's file is the one tableFiles names
+// for it, found by the name of a StoreFile at the folder root; the bytes are all
+// the adapter reads, never a path. A table with no entry or no file is empty,
+// and a file no table names is not read. Each JSON line is a row, mapped by the
+// table's own definition through go-sql, and a line that does not fit is a
+// refusal naming the file and the line. Two files of one name are refused.
+func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles map[string]string, files []model.StoreFile) (err error) {
+	byName := make(map[string][]byte, len(files))
+	for _, f := range files {
+		if _, dup := byName[f.Name]; dup {
+			return fmt.Errorf("store: the file %q is handed twice: %w", f.Name, port.ErrRulebookRefused)
+		}
+		byName[f.Name] = f.Data
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: the files: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, tx.Rollback())
+		}
+	}()
+	for _, t := range tables {
+		name, ok := tableFiles[t.Name]
+		if !ok {
+			continue
+		}
+		data, ok := byName[name]
+		if !ok {
+			continue
+		}
+		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
+			if line, ok := errors.AsType[*jsonl.LineError](err); ok {
+				err = errors.Join(port.ErrRulebookRefused, line)
+			}
+			return fmt.Errorf("store: the file %q: %w", name, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: the files: %w", err)
 	}
 	return nil
 }

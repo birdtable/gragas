@@ -407,7 +407,7 @@ Copyright 2026 The go-console Authors
 go-console is licensed under the Apache License, Version 2.0; the text is in LICENSE.
 
 ========================================================================
-github.com/birdtable/go-files v0.27.3
+github.com/birdtable/go-files v0.28.1
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 
@@ -1367,7 +1367,7 @@ Copyright (c) the go-run authors, under the licence in LICENSE.
 It requires golang.org/x/mod (BSD-3-Clause, Copyright The Go Authors).
 
 ========================================================================
-github.com/birdtable/go-sql v0.2.0
+github.com/birdtable/go-sql v0.3.0
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 
