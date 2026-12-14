@@ -148,6 +148,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `github.com/spf13/pflag` | `internal/cli/root` |
 | `github.com/duckdb` | `internal/host/store` |
 | `github.com/birdtable/go-sql/ddl` | `internal/core/contract`, and `internal/port` (Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists), and `internal/port/testing` in `world_store.go`, `tests` (the Store fake is handed the tables and keeps them), and `internal/port/contracttest` in `store.go` (the Store suite hands the tables to the store under test), and `internal/host/store` in `adapter.go`, `rulebook.go`, `tests` (the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract), a pure library |
+| `github.com/birdtable/go-sql/query` | `internal/host/store` |
 | `github.com/birdtable/go-sql/load` | `internal/host/store` |
 | `github.com/birdtable/go-files/jsonl` | `internal/host/store` |
 | `github.com/birdtable/go-console/ui` | `internal/host/term` |
