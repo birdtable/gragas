@@ -6,10 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-files/trust/trusttest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/host/git"
@@ -123,19 +126,143 @@ func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T)
 	}
 }
 
-// TestAGitSourcesVersionsAreNotListedAndTheRefusalNamesTheForm: until the
-// library lists a remote's tags, the versions of a git source are refused with
-// the form that names a version.
-// Planted failure: an empty list answered with no error, or a refusal that
-// does not say how to name the version.
-func TestAGitSourcesVersionsAreNotListedAndTheRefusalNamesTheForm(t *testing.T) {
+// TestAFolderNameIsQuotedInItsNote: a versions folder's entry that names no
+// version is noted with its name quoted, as a tag's is, so a name holding an
+// ESC or a bidi control prints escaped and cannot move the cursor or turn the
+// note's text around on a terminal.
+// Planted failure: the name printed with %s, unquoted.
+func TestAFolderNameIsQuotedInItsNote(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
+	for _, v := range []string{"1.2.3", "drafts" + bidi + "3.2.1", "clear\x1b[2J"} {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, notes, err := w.adapter(t).Versions(t.Context(), dir)
+	if err != nil || !slices.Equal(got, []string{"1.2.3"}) {
+		t.Fatalf("Versions(%s) = %v, %v; want [1.2.3]", dir, got, err)
+	}
+	for _, want := range []string{`"clear\x1b[2J" is no version folder`, `"drafts\u202e3.2.1" is no version folder`} {
+		if !slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
+			t.Errorf("notes = %q; want one beginning %s", notes, want)
+		}
+	}
+	if len(notes) != 2 {
+		t.Errorf("notes = %q; want two, one for each folder that names no version", notes)
+	}
+	for _, n := range notes {
+		if strings.ContainsAny(n, bidi+"\x1b") {
+			t.Errorf("note %q holds a control unescaped", n)
+		}
+	}
+}
+
+// bidi is U+202E, the right-to-left override.
+const bidi = "\u202e"
+
+// TestAGitSourceAndAFolderGiveTheSameVersions: the same versions served as a
+// versions folder and as a git source at a path tagged v and each version
+// are one list, in number order; a tag that names no version is left out
+// with one note each, as a folder that names none is.
+// Planted failure: the tags listed in name order, so 1.10.0 before 1.9.0, a
+// tag that names no version listed, a version tag dropped, or a tag left out
+// with no note.
+func TestAGitSourceAndAFolderGiveTheSameVersions(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
 	g := w.adapter(t)
-	for _, from := range []string{w.src, "https://example.test/demo.git"} {
-		v, _, err := g.Versions(t.Context(), from)
-		if err == nil || v != nil || !strings.Contains(err.Error(), "gragas init --version 1.2.3") || !strings.Contains(err.Error(), "gragas upgrade --version 1.2.3") {
-			t.Errorf("Versions(%s) = %v, %v; want a refusal naming init and upgrade --version", from, v, err)
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
+	for _, v := range []string{"1.10.0", "1.9.0", "1.2.3", "drafts"} {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
+			t.Fatal(err)
 		}
+		story(t, w.home, w.src, "tag", "v"+v)
+	}
+	// the fixture's own tags, v1 and light, name no version
+	folder, folderNotes, err := g.Versions(t.Context(), dir)
+	if err != nil {
+		t.Fatalf("Versions of the folder: %v", err)
+	}
+	tags, tagNotes, err := g.Versions(t.Context(), w.src)
+	if err != nil {
+		t.Fatalf("Versions of the git source: %v", err)
+	}
+	if want := []string{"1.2.3", "1.9.0", "1.10.0"}; !slices.Equal(folder, want) || !slices.Equal(tags, folder) {
+		t.Errorf("Versions: the folder's %v, the git source's %v; want both %v", folder, tags, want)
+	}
+	if len(folderNotes) != 1 || !strings.HasPrefix(folderNotes[0], `"drafts" is no version folder`) {
+		t.Errorf("the folder's notes = %q; want one, for drafts, named quoted", folderNotes)
+	}
+	for _, name := range []string{"vdrafts", "v1", "light"} {
+		if !slices.ContainsFunc(tagNotes, func(n string) bool { return strings.Contains(n, "the tag "+strconv.Quote(name)+" ") }) {
+			t.Errorf("the git source's notes = %q; want one for the tag %s", tagNotes, name)
+		}
+	}
+	if len(tagNotes) != 3 {
+		t.Errorf("the git source's notes = %q; want three, for vdrafts, v1 and light", tagNotes)
+	}
+}
+
+// TestAGitSourceWithNoVersionTagHasNoVersions: a git source whose tags name
+// no version answers an empty list and a note for each, never an error.
+// Planted failure: a source with no version answered as an error, or a tag
+// that names none listed.
+func TestAGitSourceWithNoVersionTagHasNoVersions(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	got, notes, err := w.adapter(t).Versions(t.Context(), w.src)
+	if err != nil || len(got) != 0 || len(notes) != 2 {
+		t.Errorf("Versions = %v, %q, %v; want none, with a note for v1 and light", got, notes, err)
+	}
+}
+
+// TestAGitSourcesVersionsAreListedOnlyFromItsHeldGitDir: a git source at a
+// path is held as a fetch holds it before its tags are listed, so a git dir
+// another account can write is refused, naming it, and git never runs.
+// Planted failure: the tags listed with no hold, or the hold's refusal lost.
+func TestAGitSourcesVersionsAreListedOnlyFromItsHeldGitDir(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	story(t, w.home, w.src, "tag", "v1.2.3")
+	gitDir := filepath.Join(w.src, ".git")
+	trusttest.Loosen(t, gitDir, trusttest.OthersWrite)
+	g := w.adapter(t)
+	got, _, err := g.Versions(t.Context(), w.src)
+	if rf, ok := errors.AsType[*git.Refused](err); !ok || got != nil || !strings.Contains(rf.Observed(), git.Walked(t, gitDir, git.WalkGitDir)) {
+		t.Errorf("Versions(%s) = %v, %v; want refused, naming its git dir", w.src, got, err)
+	}
+	if len(g.Ran()) != 0 {
+		t.Errorf("Versions(%s) ran %q", w.src, ran(g))
+	}
+}
+
+// TestABareGitSourceListsItsOwnTagsByItsGitDir: a bare repository at a path
+// is listed by its git dir, as its work tree is, and a tag the bare
+// repository alone holds is in its list alone, so the list is its own.
+// Planted failure: a bare repository read by Tags (git's
+// safe.bareRepository=explicit refuses it), or refused before it is read.
+func TestABareGitSourceListsItsOwnTagsByItsGitDir(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	story(t, w.home, w.src, "tag", "v1.2.3")
+	bare := filepath.Join(w.base, "bare.git")
+	gitIn(t, w.home, w.base, "clone", "-q", "--bare", w.src, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
+	gitIn(t, w.home, bare, "tag", "v1.9.0", "v1.2.3")
+	g := w.adapter(t)
+	got, notes, err := g.Versions(t.Context(), bare)
+	if want := []string{"1.2.3", "1.9.0"}; err != nil || !slices.Equal(got, want) || len(notes) != 2 {
+		t.Errorf("Versions(%s) = %v, %q, %v; want %v, with a note for v1 and light", bare, got, notes, err, want)
+	}
+	// the control: the work tree it was cloned from holds no v1.9.0
+	if got, _, err := g.Versions(t.Context(), w.src); err != nil || !slices.Equal(got, []string{"1.2.3"}) {
+		t.Errorf("Versions(%s) = %v, %v; want [1.2.3]", w.src, got, err)
 	}
 }
 
@@ -195,5 +322,48 @@ func TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused(t *testing.T) {
 	}
 	if _, err := g.Withdrawn(t.Context(), asDir); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Withdrawn of a folder named withdrawn.yaml = %v; want an error matching fs.ErrNotExist", err)
+	}
+}
+
+// TestAVersionThatIsNoReleaseIsLeftOutOfAFolderAndAGitSource: a folder or a
+// tag that names a semantic version with a prerelease or build part, a zero
+// before a digit or a number past 64 bits names no release, so a versions
+// folder and a git source both leave it out with one note each, by the one
+// reading model.ParseReleaseVersion gives.
+// Planted failure: the prerelease and build check dropped from that reading,
+// so 1.2.3-rc.1 and 1.2.3+build.5, which the old reading here refused, are
+// listed.
+func TestAVersionThatIsNoReleaseIsLeftOutOfAFolderAndAGitSource(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	none := []string{"1.2.3-rc.1", "1.2.3+build.5", "01.2.4", "18446744073709551616.0.0"}
+	for _, v := range append([]string{"1.2.3"}, none...) {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		story(t, w.home, w.src, "tag", "v"+v)
+	}
+	folder, folderNotes, err := g.Versions(t.Context(), dir)
+	if err != nil {
+		t.Fatalf("Versions of the folder: %v", err)
+	}
+	tags, tagNotes, err := g.Versions(t.Context(), w.src)
+	if err != nil {
+		t.Fatalf("Versions of the git source: %v", err)
+	}
+	if want := []string{"1.2.3"}; !slices.Equal(folder, want) || !slices.Equal(tags, want) {
+		t.Errorf("Versions: the folder's %v, the git source's %v; want both %v", folder, tags, want)
+	}
+	for _, v := range none {
+		if !slices.ContainsFunc(folderNotes, func(n string) bool { return strings.HasPrefix(n, strconv.Quote(v)+" ") }) {
+			t.Errorf("the folder's notes = %q; want one for %s", folderNotes, v)
+		}
+		if !slices.ContainsFunc(tagNotes, func(n string) bool { return strings.Contains(n, "the tag "+strconv.Quote("v"+v)+" ") }) {
+			t.Errorf("the git source's notes = %q; want one for the tag v%s", tagNotes, v)
+		}
 	}
 }

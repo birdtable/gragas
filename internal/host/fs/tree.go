@@ -327,26 +327,21 @@ func (t *Tree) Read(root model.Root, path string) ([]byte, error) {
 	return t.read(root, path, false, -1)
 }
 
-// ReadSoleWithin is Read when path is the file's one name and the file holds at
-// most max bytes: go-files' confine.NamesFile counts the names on the handle
-// Read opens, and the content is read through that same handle, closed only
-// once the read is done. More than one name matches
-// port.ErrManyNames; none, a file every name of which was removed while it
-// was held, and a count the system will not give are refused too, never read
-// as one name. It reads no more than max+1 from the handle and refuses a file
-// that has more, so a file that
-// grew after a listing is never read whole before the bound.
-// The refusal matches ErrOverBound. A max outside [0, MaxInt64) is refused
-// before anything is opened, as no bound: it is never read as unbounded, and
-// max+1 never overflows.
-func (t *Tree) ReadSoleWithin(root model.Root, path string, max int64) ([]byte, error) {
+// ReadWithin answers the file at path of root, of at most max bytes, by the
+// names names allows: it reads no more than max+1 bytes, so a file that grew
+// past max is refused, never read whole. A bound or a names out of range is
+// refused before the file is opened.
+func (t *Tree) ReadWithin(root model.Root, path string, max int64, names port.Names) ([]byte, error) {
 	if max < 0 || max == math.MaxInt64 {
 		return nil, fmt.Errorf("read %s: the bound %d is outside [0, %d)", path, max, int64(math.MaxInt64))
 	}
-	return t.read(root, path, true, max)
+	if names != port.SoleName && names != port.AnyName {
+		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", path, names)
+	}
+	return t.read(root, path, names == port.SoleName, max)
 }
 
-// read is Read, and ReadSoleWithin when sole is set, of at most max bytes when max
+// read is Read, and ReadWithin of SoleName when sole is set, of at most max bytes when max
 // is not negative.
 func (t *Tree) read(root model.Root, path string, sole bool, max int64) ([]byte, error) {
 	s, name, err := t.at(root, path)

@@ -105,7 +105,7 @@ func readBundleBelow(p port.Ports, root model.Root, sub, dir string, b pluginbun
 		if listed += e.Size; listed > b.Total {
 			return nil, fmt.Errorf("the bundle holds over the %d bytes a bundle may, and was not read further: %w", b.Total, pluginbundle.ErrOverBound)
 		}
-		data, err := p.Tree.ReadSoleWithin(root, e.Path, b.Own(rel))
+		data, err := p.Tree.ReadWithin(root, e.Path, b.Own(rel), port.SoleName)
 		if err != nil {
 			return nil, fmt.Errorf("%s of %s could not be read: %w", rel, dir, err)
 		}
