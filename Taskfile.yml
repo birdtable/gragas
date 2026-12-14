@@ -383,7 +383,7 @@ tasks:
         vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test (its walls are in gate/budgets.yaml at tier-pre-push).
       - task: gate-lists
-      # shapes reads what a diff does not carry: the commit messages past origin/main, the branch name, with
+      # shapes reads what a diff does not carry: the commit messages past origin/main, the branch name and the names of the refs the push publishes (HATCH_HOOK_REFS, from the hook), with
       # the pinned node and gate/public-text's copy of ci's reader. It is a push member and full's too (push-checks).
       - task: shapes
 
@@ -1492,7 +1492,7 @@ tasks:
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.LISTS_RUN}}' ./internal ./internal/journeys
         timeout: 30m
 
-  # The commit messages past origin/main, the checked-out branch's name, read by
+  # The commit messages past origin/main, the checked-out branch's name and each pushed remote ref's name (HATCH_HOOK_REFS), read by
   # gate/public-text/check.mjs in texts mode under the pinned node, with gate/public-text/patterns.json: the plan,
   # milestone and bare-decision shapes and the rest of the public text's classes. It reports place, line and class
   # and prints none of the text. No node, no commit past the base and nothing to read are each red.

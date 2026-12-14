@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/birdtable/gragas/internal/dev/say"
 )
@@ -81,11 +83,17 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	if head, err := secretsGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
 		branches = append([]string{head}, branches...)
 	}
+	pushed, err := shapesPushedRefs(environ)
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
+		return exitFailed
+	}
 	texts, err := shapesGather(log, branches)
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return exitFailed
 	}
+	texts = append(texts, pushed...)
 	if len(texts) == 0 {
 		talk.Text("shapes: the push holds no commit or branch to read: this check is red, since nothing was read" + "\n")
 		return exitFailed
@@ -182,4 +190,38 @@ func shapesCheck(ctx context.Context, environ []string, dir, tools string, texts
 		}
 	}
 	return code
+}
+
+// shapesRefsVar is the variable hatch hook pre-push gives the task: the refs the push publishes, as
+// <local sha>:<remote sha>:<remote ref name> entries joined by commas, the name as lower-case hex of its bytes.
+// The hook is the one reader of git's stdin; this reads what it hands on, and never git's lines itself.
+const shapesRefsVar = "HATCH_HOOK_REFS"
+
+// shapesPushedRefs turns the hook's refs into one text each, placed "pushed ref name": a push may name any remote ref
+// (git push origin HEAD:<name>), whatever the checked-out branch is called. A run without the variable (by hand)
+// reads none; an entry that is not three fields with a hex name of valid UTF-8 is an error, so a push the check
+// cannot read is red.
+func shapesPushedRefs(environ []string) ([]shapesText, error) {
+	var raw string
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, shapesRefsVar+"="); ok {
+			raw = v
+		}
+	}
+	var out []shapesText
+	for entry := range strings.SplitSeq(raw, ",") {
+		if entry == "" {
+			continue
+		}
+		f := strings.Split(entry, ":")
+		if len(f) != 3 {
+			return nil, errors.New(shapesRefsVar + " holds an entry that is not <local sha>:<remote sha>:<name>")
+		}
+		name, err := hex.DecodeString(f[2])
+		if err != nil || len(name) == 0 || !utf8.Valid(name) {
+			return nil, errors.New(shapesRefsVar + " holds a ref name that is not hex of a UTF-8 name")
+		}
+		out = append(out, shapesText{Place: "pushed ref name", Text: string(name)})
+	}
+	return out, nil
 }

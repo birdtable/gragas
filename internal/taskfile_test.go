@@ -1173,7 +1173,7 @@ func fullMembers() []string {
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists, which runs the list tests that hold the
-// gate's own lists, shapes, which reads the push's commit messages, branch name and title, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
+// gate's own lists, shapes, which reads the push's commit messages and the names of the refs it publishes, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak and format, and self-check, gragas check over gragas's own project and its pinned book.
 func addedMembers() []string {
 	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format", "self-check", "shapes"}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -189,6 +190,31 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		var stdout, stderr strings.Builder
 		if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 			t.Errorf("a clean push is red (%d): %s%s", code, stdout.String(), stderr.String())
+		}
+	})
+	t.Run("pushed ref name", func(t *testing.T) {
+		t.Parallel()
+		for class, id := range ids {
+			dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+			ref := hex.EncodeToString([]byte("refs/heads/" + id + "-the-thing"))
+			env := []string{"HATCH_HOOK_REFS=" + strings.Repeat("a", 40) + ":" + strings.Repeat("0", 40) + ":" + ref}
+			var stdout, stderr strings.Builder
+			code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+			out := stdout.String() + stderr.String()
+			if code == 0 || !strings.Contains(out, "pushed ref name") || !strings.Contains(out, class) || strings.Contains(out, id) {
+				t.Errorf("a %s in a remote ref name, local branch clean: exit %d, %q", class, code, out)
+			}
+		}
+		clean := hex.EncodeToString([]byte("refs/heads/fine-branch"))
+		dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+		var stdout, stderr strings.Builder
+		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=aa:00:" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+			t.Errorf("a clean remote ref is red (%d): %s%s", code, stdout.String(), stderr.String())
+		}
+		for _, bad := range []string{"aa:00", "aa:00:zz", "aa:00:"} {
+			if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+				t.Errorf("an unreadable entry %q is green", bad)
+			}
 		}
 	})
 	t.Run("no node", func(t *testing.T) {

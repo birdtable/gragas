@@ -39,7 +39,7 @@ budgets:
   # and stays in full.
   - id: tier-pre-push
     kind: tier
-    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest, the tree's operating-system code, the gate's lists and the shapes of the push's commit messages, branch and title"
+    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest, the tree's operating-system code, the gate's lists and the shapes of the push's commit messages and ref names"
     unit: seconds
     limit: 10
     cpu_limit: 1065
