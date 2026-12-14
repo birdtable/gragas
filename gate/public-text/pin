@@ -1,5 +1,5 @@
 # The birdtable/ci commit public-text.yml calls, and the digest of each byte copy of its public-text/ files here.
 # task public-text-patterns writes this file and the copies; nothing is edited by hand.
-sha 3b76d701832e24292ea7ad3c99789682768c0c27
+sha c02d902165131e1cb1ce12402c23ffdb8204e865
 patterns.json sha256:5378435e80f0784a0b53284666abc78b69ddc3aae3cb0e5bbd2e2c95255079f6
 check.mjs sha256:efc2b7dd0c2feb0d045d0443f7dd6c4735f41010dd3e22f6789e8449748c6086
