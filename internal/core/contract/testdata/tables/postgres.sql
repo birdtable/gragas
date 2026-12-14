@@ -4,6 +4,10 @@ CREATE TABLE IF NOT EXISTS dimensions (
   when_missing TEXT NOT NULL DEFAULT 'nothing' CHECK (when_missing IN ('refuse', 'warn', 'nothing')),
   PRIMARY KEY (dimension_id)
 );
+COMMENT ON TABLE dimensions IS E'dimensions are the ways a tag can say what a package or a file is. A name is a row value, never a table or a column (D30).';
+COMMENT ON COLUMN dimensions.dimension_id IS E'the dimension''s own name, read from the rulebook';
+COMMENT ON COLUMN dimensions.description IS E'what the dimension tells about a package';
+COMMENT ON COLUMN dimensions.when_missing IS E'what happens when a package has no tag of it';
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id TEXT NOT NULL,
   scope_id TEXT NOT NULL,
@@ -13,6 +17,13 @@ CREATE TABLE IF NOT EXISTS exemption_sources (
   says TEXT CHECK (says <> ''),
   PRIMARY KEY (rule_id, scope_id, n)
 );
+COMMENT ON TABLE exemption_sources IS E'exemption_sources are what backs an exemption''s reason, in the shape of rule_sources without backs.';
+COMMENT ON COLUMN exemption_sources.rule_id IS E'the exempted rule';
+COMMENT ON COLUMN exemption_sources.scope_id IS E'the scope';
+COMMENT ON COLUMN exemption_sources.n IS E'the position in the line''s sources list, from 1';
+COMMENT ON COLUMN exemption_sources.source_id IS E'the source that backs it';
+COMMENT ON COLUMN exemption_sources.location IS E'where in the source, when it says';
+COMMENT ON COLUMN exemption_sources.says IS E'what the source says there, when quoted';
 CREATE UNIQUE INDEX IF NOT EXISTS exemption_sources_reference ON exemption_sources (rule_id, scope_id, source_id, location);
 CREATE TABLE IF NOT EXISTS exemptions (
   rule_id TEXT NOT NULL,
@@ -20,6 +31,66 @@ CREATE TABLE IF NOT EXISTS exemptions (
   reason TEXT NOT NULL CHECK (reason <> ''),
   PRIMARY KEY (rule_id, scope_id)
 );
+COMMENT ON TABLE exemptions IS E'exemptions say a scope is exempt from a rule, and why.';
+COMMENT ON COLUMN exemptions.rule_id IS E'the rule';
+COMMENT ON COLUMN exemptions.scope_id IS E'the scope it does not apply in';
+COMMENT ON COLUMN exemptions.reason IS E'why';
+CREATE TABLE IF NOT EXISTS lock (
+  only_row BIGINT NOT NULL DEFAULT 1 CHECK (only_row = 1),
+  format BIGINT NOT NULL CHECK (format >= 1),
+  release TEXT NOT NULL CHECK (release <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  fingerprint TEXT NOT NULL CHECK (fingerprint <> ''),
+  commit TEXT CHECK (commit <> ''),
+  PRIMARY KEY (only_row)
+);
+COMMENT ON TABLE lock IS E'lock is the one row that says which release the project resolved to.';
+COMMENT ON COLUMN lock.only_row IS E'1: there is one row';
+COMMENT ON COLUMN lock.format IS E'the number of the lock''s form, from 1';
+COMMENT ON COLUMN lock.release IS E'the rulebook''s short name';
+COMMENT ON COLUMN lock.version IS E'the release, a semantic version with no v';
+COMMENT ON COLUMN lock.fingerprint IS E'the content hash of the release''s tree, as the pin holds it';
+COMMENT ON COLUMN lock.commit IS E'the commit the release''s tag names, null for a release read from a folder';
+CREATE TABLE IF NOT EXISTS lock_accepted (
+  entry BIGINT NOT NULL CHECK (entry >= 1),
+  who TEXT NOT NULL CHECK (who <> ''),
+  day TEXT NOT NULL CHECK (day <> ''),
+  plan TEXT NOT NULL CHECK (plan <> ''),
+  command TEXT NOT NULL CHECK (command <> ''),
+  PRIMARY KEY (entry)
+);
+COMMENT ON TABLE lock_accepted IS E'lock_accepted is the yes of each plan the project accepted, in the order given. A project''s yes moves to its history file, and this table goes with it.';
+COMMENT ON COLUMN lock_accepted.entry IS E'the place of the yes, from 1';
+COMMENT ON COLUMN lock_accepted.who IS E'who said yes';
+COMMENT ON COLUMN lock_accepted.day IS E'the day, as 2006-01-02';
+COMMENT ON COLUMN lock_accepted.plan IS E'the digest of the plan accepted';
+COMMENT ON COLUMN lock_accepted.command IS E'the command that was run';
+CREATE TABLE IF NOT EXISTS lock_files (
+  path TEXT NOT NULL CHECK (path <> ''),
+  digest TEXT NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+);
+COMMENT ON TABLE lock_files IS E'the digest of each rule file of the release, by path';
+COMMENT ON COLUMN lock_files.path IS E'the file''s slash-separated path';
+COMMENT ON COLUMN lock_files.digest IS E'the file''s digest';
+CREATE TABLE IF NOT EXISTS lock_plugins (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  digest TEXT NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE lock_plugins IS E'lock_plugins are the plugin entries the release resolved, by name.';
+COMMENT ON COLUMN lock_plugins.name IS E'the plugin''s name';
+COMMENT ON COLUMN lock_plugins.version IS E'the plugin''s version, a semantic version with no v';
+COMMENT ON COLUMN lock_plugins.digest IS E'the digest of the plugin''s module';
+CREATE TABLE IF NOT EXISTS lock_tools (
+  path TEXT NOT NULL CHECK (path <> ''),
+  digest TEXT NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+);
+COMMENT ON TABLE lock_tools IS E'the digest of each tool file installed for the release, by path';
+COMMENT ON COLUMN lock_tools.path IS E'the file''s slash-separated path';
+COMMENT ON COLUMN lock_tools.digest IS E'the file''s digest';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT NOT NULL CHECK (definition <> ''),
@@ -28,17 +99,30 @@ CREATE TABLE IF NOT EXISTS rule_reasoning (
   decision TEXT CHECK (decision <> ''),
   PRIMARY KEY (rule_id)
 );
+COMMENT ON TABLE rule_reasoning IS E'rule_reasoning is why a rule is as it is: one row a rule.';
+COMMENT ON COLUMN rule_reasoning.rule_id IS E'the rule';
+COMMENT ON COLUMN rule_reasoning.definition IS E'what the rule means';
+COMMENT ON COLUMN rule_reasoning.pros IS E'what is for it, [] when none';
+COMMENT ON COLUMN rule_reasoning.cons IS E'what is against it, [] when none';
+COMMENT ON COLUMN rule_reasoning.decision IS E'the decision that settled it, when one did';
 CREATE TABLE IF NOT EXISTS rule_relations (
   rule_id TEXT NOT NULL,
   related_rule_id TEXT NOT NULL,
   relation TEXT NOT NULL CHECK (relation <> ''),
   PRIMARY KEY (rule_id, related_rule_id, relation)
 );
+COMMENT ON TABLE rule_relations IS E'rule_relations say how a rule relates to another.';
+COMMENT ON COLUMN rule_relations.rule_id IS E'the rule';
+COMMENT ON COLUMN rule_relations.related_rule_id IS E'the rule it relates to';
+COMMENT ON COLUMN rule_relations.relation IS E'how';
 CREATE TABLE IF NOT EXISTS rule_scopes (
   rule_id TEXT NOT NULL,
   scope_id TEXT NOT NULL,
   PRIMARY KEY (rule_id, scope_id)
 );
+COMMENT ON TABLE rule_scopes IS E'the scopes a rule applies in';
+COMMENT ON COLUMN rule_scopes.rule_id IS E'the thing that has the other';
+COMMENT ON COLUMN rule_scopes.scope_id IS E'the thing it has';
 CREATE TABLE IF NOT EXISTS rule_sources (
   rule_id TEXT NOT NULL,
   n BIGINT NOT NULL CHECK (n >= 1),
@@ -48,17 +132,30 @@ CREATE TABLE IF NOT EXISTS rule_sources (
   says TEXT CHECK (says <> ''),
   PRIMARY KEY (rule_id, n)
 );
+COMMENT ON TABLE rule_sources IS E'rule_sources are what backs a rule: its statement or its check.';
+COMMENT ON COLUMN rule_sources.rule_id IS E'the rule';
+COMMENT ON COLUMN rule_sources.n IS E'the position in the line''s sources list, from 1';
+COMMENT ON COLUMN rule_sources.source_id IS E'the source that backs it';
+COMMENT ON COLUMN rule_sources.backs IS E'what it backs: the statement, or the check';
+COMMENT ON COLUMN rule_sources.location IS E'where in the source, when it says';
+COMMENT ON COLUMN rule_sources.says IS E'what the source says there, when quoted';
 CREATE UNIQUE INDEX IF NOT EXISTS rule_sources_reference ON rule_sources (rule_id, source_id, backs, location);
 CREATE TABLE IF NOT EXISTS rule_tags (
   rule_id TEXT NOT NULL,
   tag_id TEXT NOT NULL,
   PRIMARY KEY (rule_id, tag_id)
 );
+COMMENT ON TABLE rule_tags IS E'the tags a rule is filed under';
+COMMENT ON COLUMN rule_tags.rule_id IS E'the thing that has the other';
+COMMENT ON COLUMN rule_tags.tag_id IS E'the thing it has';
 CREATE TABLE IF NOT EXISTS rulebook (
   only_row BIGINT NOT NULL DEFAULT 1 CHECK (only_row = 1),
   rule_file_dimensions TEXT NOT NULL,
   PRIMARY KEY (only_row)
 );
+COMMENT ON TABLE rulebook IS E'rulebook is the one row that says how the rulebook is laid out in files.';
+COMMENT ON COLUMN rulebook.only_row IS E'1: there is one row';
+COMMENT ON COLUMN rulebook.rule_file_dimensions IS E'the dimensions whose tag names a rule''s folder and file, in order';
 CREATE TABLE IF NOT EXISTS rules (
   rule_id TEXT NOT NULL CHECK (rule_id <> ''),
   statement TEXT NOT NULL CHECK (statement <> ''),
@@ -68,17 +165,31 @@ CREATE TABLE IF NOT EXISTS rules (
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   PRIMARY KEY (rule_id)
 );
+COMMENT ON TABLE rules IS E'rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.';
+COMMENT ON COLUMN rules.rule_id IS E'the rule''s own name';
+COMMENT ON COLUMN rules.statement IS E'what the rule says';
+COMMENT ON COLUMN rules.strength IS E'how binding the rule is';
+COMMENT ON COLUMN rules.status IS E'where it is in its life';
+COMMENT ON COLUMN rules.origin IS E'written for this rulebook, or carried from an older one';
+COMMENT ON COLUMN rules.replaced_by_rule_id IS E'the rule that replaces this one, when it is retired';
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id TEXT NOT NULL,
   tag_id TEXT NOT NULL,
   is_excluded BIGINT NOT NULL CHECK (is_excluded IN (0, 1)),
   PRIMARY KEY (scope_id, tag_id)
 );
+COMMENT ON TABLE scope_tags IS E'scope_tags are the tags a scope requires or excludes.';
+COMMENT ON COLUMN scope_tags.scope_id IS E'the scope';
+COMMENT ON COLUMN scope_tags.tag_id IS E'the tag';
+COMMENT ON COLUMN scope_tags.is_excluded IS E'true: the scope holds only where the tag is absent';
 CREATE TABLE IF NOT EXISTS scopes (
   scope_id TEXT NOT NULL CHECK (scope_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
   PRIMARY KEY (scope_id)
 );
+COMMENT ON TABLE scopes IS E'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
+COMMENT ON COLUMN scopes.scope_id IS E'the scope''s own name, assigned in the rulebook';
+COMMENT ON COLUMN scopes.description IS E'where it applies';
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT GENERATED ALWAYS AS IDENTITY NOT NULL,
   tag_id TEXT NOT NULL,
@@ -87,23 +198,40 @@ CREATE TABLE IF NOT EXISTS tag_matchers (
   name TEXT,
   PRIMARY KEY (matcher_id)
 );
+COMMENT ON TABLE tag_matchers IS E'tag_matchers say how a tag is given to a file or a package.';
+COMMENT ON COLUMN tag_matchers.matcher_id IS E'the database numbers a matcher';
+COMMENT ON COLUMN tag_matchers.tag_id IS E'the tag the matcher gives';
+COMMENT ON COLUMN tag_matchers.matcher_kind IS E'how: a path, a file present, a dependency or a declaration';
+COMMENT ON COLUMN tag_matchers.pattern IS E'the glob, for a path or a file';
+COMMENT ON COLUMN tag_matchers.name IS E'the dependency or the declared name';
 CREATE TABLE IF NOT EXISTS tag_relations (
   tag_id TEXT NOT NULL,
   related_tag_id TEXT NOT NULL,
   relation TEXT NOT NULL CHECK (relation IN ('implies')),
   PRIMARY KEY (tag_id, related_tag_id, relation)
 );
+COMMENT ON TABLE tag_relations IS E'tag_relations say what a tag implies: a tag that implies another holds it too.';
+COMMENT ON COLUMN tag_relations.tag_id IS E'the tag that implies';
+COMMENT ON COLUMN tag_relations.related_tag_id IS E'the tag it implies';
+COMMENT ON COLUMN tag_relations.relation IS E'the one relation there is';
 CREATE TABLE IF NOT EXISTS tag_terms (
   tag_id TEXT NOT NULL,
   term TEXT NOT NULL CHECK (term <> ''),
   PRIMARY KEY (tag_id, term)
 );
+COMMENT ON TABLE tag_terms IS E'tag_terms are the words a search for a tag also matches: free text, one row a word.';
+COMMENT ON COLUMN tag_terms.tag_id IS E'the tag the word finds';
+COMMENT ON COLUMN tag_terms.term IS E'the word';
 CREATE TABLE IF NOT EXISTS tags (
   tag_id TEXT NOT NULL CHECK (tag_id <> ''),
   dimension_id TEXT NOT NULL CHECK (dimension_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
   PRIMARY KEY (tag_id)
 );
+COMMENT ON TABLE tags IS E'tags are the values of a dimension a package or a file can hold.';
+COMMENT ON COLUMN tags.tag_id IS E'the tag''s own name';
+COMMENT ON COLUMN tags.dimension_id IS E'the dimension the tag is a value of';
+COMMENT ON COLUMN tags.description IS E'what holding the tag says';
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exemption_sources_rule_id_scope_id_fkey' AND conrelid = 'exemption_sources'::regclass) THEN
     ALTER TABLE exemption_sources ADD CONSTRAINT exemption_sources_rule_id_scope_id_fkey FOREIGN KEY (rule_id, scope_id) REFERENCES exemptions (rule_id, scope_id) DEFERRABLE INITIALLY DEFERRED;

@@ -193,7 +193,6 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 		{ID: "b-1", Rule: "a.3", Tool: "golangci-lint", Count: 4},
 		{ID: "b-2", Rule: "a.4", Tool: "staticcheck", Count: 2},
 	}
-	in.Copied = []model.Digested{{Name: ".golangci.yml", Digest: "sha256:aa"}}
 	delta, sections := project.PlanSwitch(in)
 	moved := sectionOf(t, sections, project.SwitchRekeyed)
 	for _, want := range [][]string{
@@ -212,9 +211,6 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 		if hasLine(moved, never) {
 			t.Errorf("the records moved %q name %s", moved, never)
 		}
-	}
-	if copies := sectionOf(t, sections, project.SwitchCopies); !hasLine(copies, ".golangci.yml", "written again from globex 2.0.0") {
-		t.Errorf("the copies %q do not name the copied preset", copies)
 	}
 	if written := sectionOf(t, sections, project.SwitchWritten); !hasLine(written, "nothing") {
 		t.Errorf("what is written %q does not say nothing", written)
@@ -237,7 +233,7 @@ func TestASwitchWithNothingToMoveListsNoRecords(t *testing.T) {
 	in.From.Maps = []model.BundleRuleMap{acmeMap()}
 	_, sections := project.PlanSwitch(in)
 	for _, s := range sections {
-		if s.Title == project.SwitchRekeyed || s.Title == project.SwitchCopies {
+		if s.Title == project.SwitchRekeyed {
 			t.Errorf("an empty project has the section %q: %q", s.Title, s.Lines)
 		}
 	}

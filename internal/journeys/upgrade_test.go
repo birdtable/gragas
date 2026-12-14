@@ -90,8 +90,10 @@ func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
 func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(bundle))
-	write(t, dir, filepath.Join(".gragas", "lock.yaml"), "format: 2\nrelease:\n  rulebook: "+rulebook+"\n  version: "+v+
-		"\n  contract: \"1.5\"\nbundle_digest: sha256:"+hex.EncodeToString(sum[:])+"\n")
+	// The canonical line of the record, its members in the order RFC 8785 gives.
+	line := `{"accepted":[],"commit":"","files":[{"digest":"sha256:` + hex.EncodeToString(sum[:]) + `","path":"bundle.json"}],` +
+		`"fingerprint":"t2:` + strings.Repeat("0", 64) + `","format":1,"plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `"}` + "\n"
+	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 
 // TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing: the built binary in a

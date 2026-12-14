@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 	"strings"
 
@@ -31,34 +30,6 @@ type ProjectWiringAsk struct {
 	Ignore string
 	// Line makes every command line.
 	Line LineMaker
-	// Agents are the lock's agent opt-in: the folders allowed and, for each,
-	// the file its agent's hook line goes in (agentHookFiles).
-	Agents model.LockAgents
-}
-
-// agentHookFiles are the files the agent's hook line goes in, each once, in
-// the order the folders are allowed: for each allowed folder, the file the
-// lock's hooks row for it names. The folder only says which row; the path is
-// the row's own, taken only when it is a path in the project inside that
-// folder, as the lock's reader holds it, so no lock points a check at a file
-// outside what the project opened to its agents. No row, no file: gragas
-// guesses no agent's settings file.
-func agentHookFiles(a model.LockAgents) []string {
-	var out []string
-	for _, folder := range a.Folders {
-		for _, h := range a.Hooks {
-			if h.Folder == folder && agentFileIn(h.File, folder) && !slices.Contains(out, h.File) {
-				out = append(out, h.File)
-			}
-		}
-	}
-	return out
-}
-
-// agentFileIn is whether file is a path in the project inside folder:
-// relative, slash-separated and clean, with no backslash or colon.
-func agentFileIn(file, folder string) bool {
-	return fs.ValidPath(file) && !strings.ContainsAny(file, `\:`) && strings.HasPrefix(file, folder+"/")
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
@@ -165,7 +136,6 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	// the agent's hook is the form the rulebook form prints, one source; it is
 	// the one line whose file gragas names, by the allowed agent folders
 	agent := hook(model.TierAgent, GuardEditLine, "the agent's settings, as the hook that reads each edit")
-	agent.Files = agentHookFiles(ask.Agents)
 	return []model.WiringLine{
 		agent,
 		hook(model.TierPreCommit, check, "the pre-commit hook"),

@@ -41,8 +41,25 @@ func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded)
 	return w, l
 }
 
-func lockOf(version string) *model.ProjectLock {
-	return &model.ProjectLock{Release: model.LockRelease{Rulebook: "rulebook", Version: version}}
+func lockOf(version string) *model.LockRecord {
+	return &model.LockRecord{Release: "rulebook", Version: version}
+}
+
+// lockHolding is the lock of release version whose fingerprint is the sum of
+// the cached copy, as the lock's writer sets it.
+func lockHolding(t *testing.T, w *porttest.World, version string) *model.LockRecord {
+	t.Helper()
+	book, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v"+version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := w.Ports().Remote.Sum(t.Context(), book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock := lockOf(version)
+	lock.Fingerprint = sum
+	return lock
 }
 
 // TestAtLockReadsTheReleaseTheLockNamesNotThePins: a pin bumped past the lock
@@ -52,7 +69,7 @@ func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 	t.Parallel()
 	w, l := bumpedPin(t, true)
 	p := w.Ports()
-	got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lockOf("1.0.0"), held)
+	got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lockHolding(t, w, "1.0.0"), held)
 	if err != nil {
 		t.Fatalf("AtLock = %v", err)
 	}
@@ -65,7 +82,7 @@ func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 	if key, _ := project.BookKey(got); key == "" || strings.Contains(key, "1.1.0") {
 		t.Errorf("the index key = %q, want the lock's release", key)
 	}
-	for name, lock := range map[string]*model.ProjectLock{"no lock": nil, "a lock at the pin": lockOf("1.1.0")} {
+	for name, lock := range map[string]*model.LockRecord{"no lock": nil, "a lock at the pin": lockOf("1.1.0")} {
 		same, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 		if err != nil || same.Pin.Version != "1.1.0" || same.Rulebook != l.Rulebook {
 			t.Errorf("%s: AtLock = %+v, %v, want the pin's release as Load read it", name, same.Pin, err)
@@ -118,7 +135,7 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 			w, l := bumpedPin(t, true)
 			p := w.Ports()
 			lock := lockOf(version)
-			lock.Release.Rulebook = "other"
+			lock.Release = "other"
 			got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 			var pe *project.PinError
 			if !errors.As(err, &pe) || !strings.Contains(err.Error(), "the pin names the rulebook rulebook, and the lock holds a release of other") {
@@ -130,8 +147,33 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 	p := w.Ports()
 	l.Pin.Version = ""
 	lock := lockOf("1.0.0")
-	lock.Release.Rulebook = "other"
+	lock.Release = "other"
 	if got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held); err != nil || got.Rulebook != l.Rulebook {
 		t.Errorf("a folder pin: AtLock = %+v, %v, want it as Load read it", got.Pin, err)
+	}
+}
+
+// TestAtLockRefusesACopyWhoseSumIsNotTheLocksFingerprint: a file added to the
+// cached copy of the lock's release is a copy no digest in the lock names, and
+// the copy's sum is not the lock's fingerprint, so the copy is refused naming
+// both and is not read.
+//
+// Risk: a file added to the cache's copy changes what check holds the project
+// to, and no check says so. Planted: the comparison of the sum with the lock's
+// fingerprint taken out reads the copy with the added file.
+func TestAtLockRefusesACopyWhoseSumIsNotTheLocksFingerprint(t *testing.T) {
+	t.Parallel()
+	w, l := bumpedPin(t, true)
+	p := w.Ports()
+	lock := lockHolding(t, w, "1.0.0")
+	book, err := releasedRoot(t.Context(), p.Medium, releaseFrom, "v1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Seed(string(book), map[string]string{"planted.yaml": "x: 1\n"})
+	got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
+	var refused *project.CopyRefused
+	if !errors.As(err, &refused) || !strings.Contains(err.Error(), "the lock's fingerprint is "+lock.Fingerprint) || !strings.Contains(err.Error(), "has content hash t2:") {
+		t.Fatalf("AtLock = %+v, %v, want a *project.CopyRefused naming the copy's sum and the lock's fingerprint", got.Pin, err)
 	}
 }

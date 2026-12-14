@@ -26,7 +26,7 @@ Consumer actions
 
 Written
   .gragas/pin.yaml    the pin moves to 1.2.0
-  .gragas/lock.yaml   one entry added with this plan's digest
+  .gragas/lock.json   one entry added with this plan's digest
 
 Re-keyed or orphaned
   waiver old-code   re-keyed to go.errors.2
