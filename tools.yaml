@@ -243,8 +243,9 @@ tools:
   # the push after it lands on main; hatch secrets reads its --config from the base ref and never the pushed copy; and a
   # push that changes a gitleaks config is scanned with the base's copy as the rules and the pushed file as text.
   # hatch hook pre-push takes git's remote and url as its first two arguments, and the Windows hang is fixed.
-  # Since v0.19.6 a push that changes a .gitleaks.toml is scanned by its added lines under the base's rules, so the file's own
-  # key lines no longer read as a secret, and hatch leak takes --secrets-config.
+  # Since v0.19.6 a push that changes the root .gitleaks.toml is scanned under the base's rules: hatch scans the whole text
+  # and refuses only a finding that touches an added line, so the file's own key lines no longer read as a secret, and
+  # hatch leak takes --secrets-config.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
