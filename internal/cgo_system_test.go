@@ -91,27 +91,50 @@ func TestACgoLegRunsOnTheHostAndNamesTheRowForAForeignSystemAndIsRedForAnUncover
 	}
 }
 
-// TestThePerSystemLegsAskTheCgoGateAndRunWithCgoOn holds the three members:
-// each asks gate/cgo-system.sh first, reads ./... with CGO_ENABLED=1, and takes
-// no cgo-off list. Planted failure: a member back to CGO_ENABLED=0 or without
-// the question.
+// legProblems names what a per-system member lacks: the question to
+// gate/cgo-system.sh for its leg and system, the run with cgo on over the whole tree,
+// and no cgo-off or cgo-free left.
+func legProblems(body, leg, system string) []string {
+	var bad []string
+	for _, want := range []string{"sh gate/cgo-system.sh " + leg + " " + system, "CGO_ENABLED=1", "./..."} {
+		if !strings.Contains(body, want) {
+			bad = append(bad, "lacks "+want)
+		}
+	}
+	for _, no := range []string{"CGO_ENABLED=0", "cgo-free"} {
+		if strings.Contains(body, no) {
+			bad = append(bad, "holds "+no)
+		}
+	}
+	return bad
+}
+
+// TestThePerSystemLegsAskTheCgoGateAndRunWithCgoOn holds the four members
+// (vet-system, vuln-system, licences-system, cross): each asks
+// gate/cgo-system.sh first, reads ./... with CGO_ENABLED=1, and takes no
+// cgo-off list. Planted failure, red for every member: the question dropped, cgo
+// off, a package list in place of ./... .
 func TestThePerSystemLegsAskTheCgoGateAndRunWithCgoOn(t *testing.T) {
 	t.Parallel()
-	for _, leg := range []struct{ member, name string }{{"vet-system", "vet"}, {"vuln-system", "vuln"}, {"licences-system", "licences"}} {
+	for _, leg := range []struct{ member, name, system string }{
+		{"vet-system", "vet", "{{.PLATFORM}}"},
+		{"vuln-system", "vuln", "{{.PLATFORM}}"},
+		{"licences-system", "licences", "{{.PLATFORM}}"},
+		{"cross", "cross", "{{.ITEM.PLATFORM}}"},
+	} {
 		body := taskSection(t, leg.member)
-		for _, want := range []string{"sh gate/cgo-system.sh " + leg.name + " {{.PLATFORM}}", "CGO_ENABLED=1", "./..."} {
-			if !strings.Contains(body, want) {
-				t.Errorf("%s lacks %q", leg.member, want)
-			}
+		if bad := legProblems(body, leg.name, leg.system); len(bad) != 0 {
+			t.Errorf("%s: %v", leg.member, bad)
 		}
-		for _, bad := range []string{"CGO_ENABLED=0", "cgo-free"} {
-			if strings.Contains(body, bad) {
-				t.Errorf("%s holds %q", leg.member, bad)
-			}
+		plants := map[string]string{
+			"the gate question dropped": strings.Replace(body, "sh gate/cgo-system.sh", "true", 1),
+			"cgo off":                   strings.Replace(body, "CGO_ENABLED=1", "CGO_ENABLED=0", -1),
+			"a package list":            strings.Replace(body, "./...", "./cmd/...", -1),
 		}
-		plant := strings.Replace(body, "sh gate/cgo-system.sh", "true", 1)
-		if plant == body {
-			t.Errorf("%s: the plant changed nothing", leg.member)
+		for what, plant := range plants {
+			if plant == body || len(legProblems(plant, leg.name, leg.system)) == 0 {
+				t.Errorf("%s with %s is not red", leg.member, what)
+			}
 		}
 	}
 }
