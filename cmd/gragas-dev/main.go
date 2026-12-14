@@ -50,7 +50,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--build 10m] [--jobs n] [--keep-going] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
-       gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
        gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev self-check [-C root]
@@ -93,10 +92,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            HEAD, one a line with a tab and why it is chosen, or the one line ./...
            for the whole module, which a change that is not Go code selects; the
            tests that reach the tree's root or build a program are read from the source
-  fetch   place the release tool id of tools.yaml (golangci-lint) in .tools/bin: its
-           archive and its program each held to the sha256 tools.yaml pins, refused
-           and never placed on a difference; with --check, fetch nothing and fail
-           unless the program there is the pinned one
   browsers hold the folder Playwright's own install placed (.tools/playwright) to the
            tree digest tools.yaml pins for --platform, refused on any difference
            and before a test starts a browser from it; with --print, print the
@@ -223,8 +218,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return code
 		}
 		switch args[0] {
-		case "fetch":
-			return runFetch(ctx, args[1:], stdout, stderr)
 		case "preset-plugins":
 			return runPresetPlugins(ctx, m.environ, args[1:], stdout, stderr)
 		case "run-gragas":

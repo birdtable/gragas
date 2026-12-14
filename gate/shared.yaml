@@ -88,9 +88,8 @@ shared:
     status: local
     since: 0.1.0
   # Reading a tar, zip or gzip archive. The release
-  # reads the archive it verifies; gragas-dev's fetch unpacks a pinned tool's
-  # download, and the git adapter unpacks a rulebook release from git
-  # archive's tar, the two packages allowed beside it. Each import is denied
+  # reads the archive it verifies, and the git adapter unpacks a rulebook
+  # release from git archive's tar, the one package allowed beside it. Each import is denied
   # whole, so compress covers gzip and every other compress package. Test
   # files build the archives they feed the readers through one helper,
   # internal/repo/archivetest, and are spared nothing.
@@ -102,25 +101,23 @@ shared:
       - import: archive/zip
       - import: compress
     allow:
-      - {package: cmd/gragas-dev, why: "fetch unpacks a pinned tool's download, a gzipped tar or a zip, to the one member it checks"}
       - {package: internal/host/git, why: "a fetch unpacks a release from git archive's tar, since one release file may pass the 4 MiB a blob read may print; each entry is held to the tag's listing and placed by go-files' confine", decision: release-unpacked-from-git-archive}
       - {package: internal/repo/archivetest, why: "the one helper that builds the gzipped tars the tests of the readers feed them, imported from test files only", decision: archive-test-helper}
     status: local
     since: 0.1.0
-  # A download over the network: gragas-dev's fetch
-  # takes a pinned tool's archive over https alone, on every redirect, with
-  # a cap on the body. net/http is denied whole, so httptest and httputil
-  # are too. Test files serve and fetch from httptest servers through one
-  # helper, internal/repo/nettest, and are spared nothing.
+  # A download over the network: a pinned tool is fetched by hatch tools fetch,
+  # and no product or dev program of this tree downloads. net/http is denied
+  # whole, so httptest and httputil are too. Test files serve and fetch from
+  # httptest servers through one helper, internal/repo/nettest, which owns the
+  # row, imported from test files only, and are spared nothing.
   - capability: fetch
-    owner: cmd/gragas-dev
-    export: FetchHTTPS
+    owner: internal/repo/nettest
+    export: NewServeMux
     primitives:
       - import: net/http
-    allow:
-      - {package: internal/repo/nettest, why: "the one helper that names net/http's values and starts the servers the tests serve and fetch from, imported from test files only", decision: fetch-test-helper}
     status: local
     since: 0.1.0
+    decision: fetch-moves-to-hatch
   # Walking a folder by its path: host/fs lists a tree inside a root, judged
   # and scoped, and no product file beside it calls filepath.WalkDir, so the
   # ban is on. No shared module has a walk to own it (go-files walks only
