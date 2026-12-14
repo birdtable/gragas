@@ -690,7 +690,10 @@ type Medium interface {
 	// A folder that holds a subfolder named no version leaves it out and says
 	// so in notes, one line each. A git source's versions are its tags named v
 	// and major.minor.patch, and a tag named otherwise is left out and noted
-	// as a folder is, at a URL or a path alike.
+	// as a folder is, at a URL or a path alike. A from that is no absolute
+	// path and no https:// or ssh:// URL is an error, and so is a source that
+	// is neither a versions folder nor a git repository, or that cannot be
+	// read or reached; no versions and no notes come with an error.
 	Versions(ctx context.Context, from string) (versions []string, notes []string, err error)
 	// Release brings the version of the source at from into the releases
 	// cache and answers what it placed: its absolute folder and what the
