@@ -46,8 +46,8 @@ func (f follows) Locate(start, marker string) (model.Root, error) {
 	return f.tree.Locate(start, marker)
 }
 func (f follows) Read(r model.Root, p string) ([]byte, error) { return f.tree.Read(r, f.resolve(p)) }
-func (f follows) ReadSoleWithin(r model.Root, p string, max int64) ([]byte, error) {
-	return f.tree.ReadSoleWithin(r, f.resolve(p), max)
+func (f follows) ReadWithin(r model.Root, p string, max int64, names port.Names) ([]byte, error) {
+	return f.tree.ReadWithin(r, f.resolve(p), max, names)
 }
 func (f follows) Stat(r model.Root, p string) (model.Entry, error) {
 	return f.tree.Stat(r, f.resolve(p))
