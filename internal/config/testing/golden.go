@@ -7,8 +7,8 @@ import (
 )
 
 // Golden compares got, byte for byte, with testdata/<name>, the whole name
-// with its extension, or writes it there under -update, which a person passes
-// and reads the diff of: no gate does. It is the one golden compare of the
+// with its extension, or writes it there under -update, which the change's builder
+// passes and the team's reviewer reads the diff of: no gate does. It is the one golden compare of the
 // packages that keep goldens, and importing it declares the one -update flag in
 // every package's test binary, since each links configtest, so go test -update
 // over a folder of packages stops at none of them. The frames of
