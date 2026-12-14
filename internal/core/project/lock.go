@@ -114,7 +114,7 @@ func lockFault(l model.LockRecord) string {
 		return fmt.Sprintf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", l.Commit)
 	case l.Fingerprint == "":
 		return "fingerprint is empty: name the key the release is signed by"
-	case l.Files == nil || l.Tools == nil || l.Plugins == nil || l.Accepted == nil:
+	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins) || unset(l.Accepted):
 		return "files, tools, accepted and plugins are each a list, empty as []"
 	}
 	for _, set := range []struct {
@@ -230,3 +230,6 @@ func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	}
 	return out, nil
 }
+
+// unset is whether a list was never made: a lock names each list, empty as [].
+func unset[T any](list []T) bool { return list == nil }
