@@ -72,6 +72,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	configtest.QuietRepo(t, dir)
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	shapesRemote(t, dir)
 	git(t, dir, "switch", "-q", "--create", plan+"-the-thing")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Land "+plan+" the thing")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch '"+plan+"-other' into main")
@@ -379,6 +380,127 @@ func TestShapesDoesNotReadTheBaseBranchMergedIn(t *testing.T) {
 	git(t, dir, "commit", "-q", "-m", "Add the new note")
 	if code, out := run(); code == 0 || !strings.Contains(out, "new.txt") || strings.Contains(out, id) {
 		t.Errorf("a new commit after the merge is not red, or prints the text (%d): %q", code, out)
+	}
+}
+
+// TestShapesDoesNotReadAnOriginBranchMergedIn pushes a branch that merged another branch of the remote: that
+// branch's commit holds a plan id and is held by a ref of origin, so it is public already and refuses nothing, whether
+// or not the branch was pushed before. A new commit of the branch that adds one is red (the merge whose own
+// resolution adds one is TestShapesReadsWhatAMergeOfAnOriginBranchAdds).
+func TestShapesDoesNotReadAnOriginBranchMergedIn(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
+	shapesRemote(t, dir)
+	git(t, dir, "switch", "-q", "--create", "other", "main")
+	if err := os.WriteFile(filepath.Join(dir, "other.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "other.txt")
+	git(t, dir, "commit", "-q", "-m", "Other note")
+	git(t, dir, "push", "-q", "origin", "other")
+	git(t, dir, "switch", "-q", "fine-branch")
+	git(t, dir, "merge", "-q", "--no-ff", "-m", "Merge other", "other")
+	run := func() (int, string) {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	if code, out := run(); code != 0 {
+		t.Errorf("a merge of an origin branch reads that branch's commits (%d): %s", code, out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "new.txt"), []byte("see "+id+" again\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "new.txt")
+	git(t, dir, "commit", "-q", "-m", "Add the new note")
+	if code, out := run(); code == 0 || !strings.Contains(out, "new.txt") || strings.Contains(out, id) {
+		t.Errorf("a new local commit with a hit is not red, or prints the text (%d): %q", code, out)
+	}
+}
+
+// shapesRemote makes a local bare repository the clone's origin, holding main: the live refs the check asks for.
+func shapesRemote(t *testing.T, dir string) string {
+	t.Helper()
+	bare := t.TempDir()
+	git(t, bare, "init", "-q", "--bare")
+	git(t, dir, "remote", "add", "origin", bare)
+	git(t, dir, "push", "-q", "origin", "main")
+	return bare
+}
+
+// TestShapesDoesNotTrustAStaleTrackingRef merges a branch that only a remote-tracking ref of the clone holds (the
+// remote never held it, or deleted it, and a fetch does not prune): its commit holds a plan id, is not public, and is
+// red, naming its file and printing no text.
+func TestShapesDoesNotTrustAStaleTrackingRef(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
+	shapesRemote(t, dir)
+	git(t, dir, "switch", "-q", "--create", "gone", "main")
+	if err := os.WriteFile(filepath.Join(dir, "gone.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "gone.txt")
+	git(t, dir, "commit", "-q", "-m", "Gone note")
+	git(t, dir, "update-ref", "refs/remotes/origin/gone", "HEAD")
+	git(t, dir, "switch", "-q", "fine-branch")
+	git(t, dir, "merge", "-q", "--no-ff", "-m", "Merge gone", "gone")
+	var stdout, stderr strings.Builder
+	code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code == 0 || !strings.Contains(out, "gone.txt") || strings.Contains(out, id) {
+		t.Errorf("a commit only a stale tracking ref holds is not red, or prints the text (%d): %q", code, out)
+	}
+}
+
+// TestShapesFallsBackToTheBaseWhenTheRemoteCannotBeListed points origin at a path that is no repository: the push is
+// read from the base, says so on stderr, and a commit past the base with a plan id is red.
+func TestShapesFallsBackToTheBaseWhenTheRemoteCannotBeListed(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
+	git(t, dir, "remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
+	if err := os.WriteFile(filepath.Join(dir, "old.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "old.txt")
+	git(t, dir, "commit", "-q", "-m", "Old note")
+	var stdout, stderr strings.Builder
+	code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code == 0 || !strings.Contains(out, "old.txt") || strings.Contains(out, id) || !strings.Contains(out, "were not read") {
+		t.Errorf("a remote that cannot be listed is not read from the base, red and said (%d): %q", code, out)
+	}
+}
+
+// TestShapesReadsWhatAMergeOfAnOriginBranchAdds merges a remote branch whose commit holds a plan id (public already),
+// and adds a file with one in the merge commit itself: the merge's own line is red, names the file and prints no text,
+// and the merged branch's line is not read.
+func TestShapesReadsWhatAMergeOfAnOriginBranchAdds(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
+	shapesRemote(t, dir)
+	git(t, dir, "switch", "-q", "--create", "other", "main")
+	if err := os.WriteFile(filepath.Join(dir, "other.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "other.txt")
+	git(t, dir, "commit", "-q", "-m", "Other note")
+	git(t, dir, "push", "-q", "origin", "other")
+	git(t, dir, "switch", "-q", "fine-branch")
+	git(t, dir, "merge", "-q", "--no-ff", "--no-commit", "other")
+	if err := os.WriteFile(filepath.Join(dir, "resolved.txt"), []byte("see "+id+" again\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "resolved.txt")
+	git(t, dir, "commit", "-q", "-m", "Merge other")
+	var stdout, stderr strings.Builder
+	code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code == 0 || !strings.Contains(out, "resolved.txt") || strings.Contains(out, "other.txt") || strings.Contains(out, id) {
+		t.Errorf("a merge's own added line is not red, or the merged branch's is read, or the text is printed (%d): %q", code, out)
 	}
 }
 
