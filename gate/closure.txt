@@ -4,13 +4,13 @@
 # names (darwin/arm64, linux/amd64, linux/arm64 and windows/amd64), joined (A67).
 # 2026-12-04: go-landlock and libcap/psx, the Linux sandboxed level through go-proc/sandbox
 # (psx is go-landlock's all-threads helper, so the block is set on every thread).
-# 2026-12-14: Masterminds/semver, the one reading of a release's version (model.ParseReleaseVersion).
 charm.land/bubbles/v2
 charm.land/bubbletea/v2
 charm.land/fang/v2
 charm.land/huh/v2
 charm.land/lipgloss/v2
 charm.land/log/v2
+# 2026-12-14: Masterminds/semver, the one reading of a release's version (model.ParseReleaseVersion).
 github.com/Masterminds/semver/v3
 github.com/atotto/clipboard
 github.com/birdtable/go-console
