@@ -847,8 +847,7 @@ type Ports struct {
 	// to it as values and bytes and loaded into a store the core asks, declared
 	// in store.go. It reads no folder and takes no path. Optional until its
 	// adapter is filled in cmd/gragas; gragas validate asks it through
-	// coreapi.ValidateTables, and a port set without one ends that run in an
-	// error that matches ErrUnavailable.
+	// coreapi.ValidateTables.
 	Store Store `port:"optional"`
 }
 

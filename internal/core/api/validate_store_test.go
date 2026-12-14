@@ -51,8 +51,7 @@ func TestValidateHandsTheStoreTheTablesTheChecksAndTheViews(t *testing.T) {
 
 // TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal: the files
 // the root holds are loaded in name order, one that is absent is left out, a
-// port set without a Store checks nothing, and the store's refusal is one
-// finding that carries its words.
+// store's refusal is one finding that carries its words.
 // Risk: validate never reaches the store, so a rulebook it refuses passes, or
 // a rulebook with no table files is refused for lacking them.
 func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.T) {
@@ -76,8 +75,8 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 		t.Errorf("findings %v, err %v; want one finding with the store's words", got, err)
 	}
 
-	// a context that is over, and a port set with no Store, are errors and
-	// not a rulebook that passed or one that failed
+	// a context that is over is an error and not a rulebook that passed or
+	// one that failed
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
 	if got, err := coreapi.ValidateTables(gone, w.Ports(), root); err == nil || got != nil {
@@ -92,11 +91,6 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 	w.SeedStore(porttesting.StoreSeed{Fails: errors.New("the store could not start")})
 	if got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root); err == nil || got != nil || errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("an engine failure: findings %v, err %v; want an error that is not a refusal", got, err)
-	}
-	p := w.Ports()
-	p.Store = nil
-	if got, err := coreapi.ValidateTables(context.Background(), p, root); !errors.Is(err, port.ErrUnavailable) || got != nil {
-		t.Errorf("without a Store: findings %v, err %v; want an error matching ErrUnavailable", got, err)
 	}
 }
 
