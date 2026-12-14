@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/sharedrow"
 )
 
 // The shared registry is one row a capability that more than one package or
@@ -25,7 +26,7 @@ import (
 const (
 	SharedFile   = "gate/shared.yaml"
 	SharedSchema = "shared"
-	SharedRule   = "arch.shared.8"
+	SharedRule   = sharedrow.Rule
 )
 
 // The statuses of a row: its owner is gragas's own code, or a wrapper of a
@@ -40,7 +41,7 @@ const (
 // SharedModules are the shared modules gragas imports, the platform's
 // libraries: a row's shared package is a package of one of them.
 func SharedModules() []string {
-	return []string{"github.com/birdtable/go-console", "github.com/birdtable/go-files", "github.com/birdtable/go-run"}
+	return []string{"github.com/birdtable/go-console", "github.com/birdtable/go-files", "github.com/birdtable/go-run", "github.com/birdtable/go-sql"}
 }
 
 // SharedModuleOf is the shared module pkg is a package of, "" when none.
@@ -421,7 +422,7 @@ func banMessage(c Capability) string {
 	return ownerText(c) + c.Owner + "; use its " + c.Export
 }
 
-func ownerText(c Capability) string { return SharedRule + ": " + c.Name + " belongs to " }
+func ownerText(c Capability) string { return sharedrow.OwnerText(c.Name) }
 
 // callRows is the forbidigo rows of the calls of the rows that are banned, at
 // the depth of an item of forbidigo.forbid.
@@ -506,15 +507,15 @@ func (s *Shared) ownerRows() string {
 func testExclusion(b *strings.Builder, c Capability) {
 	b.WriteString(exclusionPad + "- path: " + yamlSingle(TestFiles) + "\n")
 	b.WriteString(exclusionPad + "  linters: [forbidigo]\n")
-	b.WriteString(exclusionPad + "  text: " + quote(regexpEscape(ownerText(c))) + "\n")
+	b.WriteString(exclusionPad + "  text: " + quote(sharedrow.OwnerPattern(c.Name)) + "\n")
 }
 
 // ownerExclusion is the exclusion that lets pkg's own files, and no folder
 // below them, make the calls row c bans elsewhere.
 func ownerExclusion(b *strings.Builder, c Capability, pkg string) {
-	b.WriteString(exclusionPad + "- path: " + yamlSingle(PackageFiles(pkg)) + "\n")
+	b.WriteString(exclusionPad + "- path: " + yamlSingle(sharedrow.PackageFiles(pkg)) + "\n")
 	b.WriteString(exclusionPad + "  linters: [forbidigo]\n")
-	b.WriteString(exclusionPad + "  text: " + quote(regexpEscape(ownerText(c))) + "\n")
+	b.WriteString(exclusionPad + "  text: " + quote(sharedrow.OwnerPattern(c.Name)) + "\n")
 }
 
 // spared is the depguard files of an import ban of row c: every file but the
@@ -623,12 +624,12 @@ func (s *Shared) bans() map[string]string {
 			}
 		}
 		if slices.ContainsFunc(c.Primitives, func(p Primitive) bool { return p.Call != "" }) {
-			want[key("owner", PackageFiles(c.Owner), "forbidigo", regexpEscape(ownerText(c)))] = "capability " + c.Name + ": its owner " + c.Owner + " has no exclusion for its own calls"
+			want[key("owner", sharedrow.PackageFiles(c.Owner), "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": its owner " + c.Owner + " has no exclusion for its own calls"
 			for _, a := range c.Allow {
-				want[key("owner", PackageFiles(a.Package), "forbidigo", regexpEscape(ownerText(c)))] = "capability " + c.Name + ": " + a.Package + ", which it allows, has no exclusion for its calls"
+				want[key("owner", sharedrow.PackageFiles(a.Package), "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": " + a.Package + ", which it allows, has no exclusion for its calls"
 			}
 			if c.Tests != nil {
-				want[key("owner", TestFiles, "forbidigo", regexpEscape(ownerText(c)))] = "capability " + c.Name + ": its test files, which it spares, have no exclusion for its calls"
+				want[key("owner", TestFiles, "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": its test files, which it spares, have no exclusion for its calls"
 			}
 		}
 	}

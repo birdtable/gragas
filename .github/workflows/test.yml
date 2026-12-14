@@ -57,10 +57,13 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@29024427851e812b3904ba542431fe55409d1f27 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
     with:
       select: domain
       domains-file: gate/domains.txt
+      # cgo: each job that sets up Go sets CGO_ENABLED=1, so the store's DuckDB engine is compiled, vetted and tested
+      # as it ships. build-targets' cross builds stay CGO_ENABLED=0.
+      cgo: true
       # No race job on a drain, and so no race-file: `off` is given because the race run is the nightly's
       # (long-runs.yml, over gate/race.txt). The drain's proof is the unit jobs and the checks.
       race: 'off'
@@ -110,8 +113,7 @@ jobs:
          {"task": "ci-cross-tools-3", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
          {"task": "ci-explorer-test", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
-         {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
-         {"task": "ci-store", "timeout": 8, "paths": ["internal/host/store/**", "go.mod", "go.sum", "gate/cgo-free.sh", "Taskfile.yml", "gate/budgets.yaml", ".github/**"]}]
+         {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 
   # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. Its green where
   # the call was meant to skip is no test, so a lander reads the drain's ci job, never this green alone.
@@ -125,7 +127,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@29024427851e812b3904ba542431fe55409d1f27 # main
+      - uses: birdtable/ci/actions/verdict@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
