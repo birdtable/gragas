@@ -8,8 +8,10 @@
 # A builder's head is proved on its own machine, narrowly (its push hook); a drain's tree here, whole; and main's
 # tree is the drain's, so it is not run again.
 #
-# - A builder's pull request, a draft or not, runs nothing here unless it carries the label ci:full, given once
-#   for a change to .github/, packaging or OS-only code; each later push runs it again. A red/** branch, whose
+# - A builder's pull request, a draft or not, runs the call only if it carries the label ci:full, given once
+#   for a change to .github/, packaging or OS-only code; each later push runs it again. Without the label the
+#   call is skipped and the verdict is red: a builder's pull request gets no hosted run, nothing lands from
+#   one, and its head reads unproved until a drain, which runs the call, proves it. A red/** branch, whose
 #   planted breaks prove a guard, is proved the same way: a pull request labelled ci:full.
 # - A drain's pull request (drain-*, go-lib's batch-branch) runs the call when it is marked ready or labelled,
 #   and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole tree.
@@ -17,8 +19,8 @@
 #   release.yml's go-release alone judges a tag, from the green whole-tree run of the tag's tree.
 #
 # Opening or reopening a pull request starts nothing. A push to a ready drain without ci:full starts a run whose
-# call is skipped, and its verdict is red, since a skipped call would pass as green: set the drain to draft and
-# ready again, or label it. In a private repository no job runs.
+# call is skipped, and its verdict is red, as for every pull request whose call is skipped: set the drain to draft
+# and ready again, or label it. In a private repository no job runs.
 name: test
 
 on:
@@ -116,10 +118,11 @@ jobs:
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-store", "timeout": 8, "paths": ["store/**", "Taskfile.yml", "gate/budgets.yaml", ".github/**"]}]
 
-  # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. Its green where
-  # the call was meant to skip is no test, so a lander reads the drain's ci job, never this green alone.
-  # call-skipped is true where the call is meant to skip (a builder's pull request without ci:full, a draft drain), and there a skipped call is
-  # green; a ready drain pushed to without ci:full is not one, so its skipped call is red. No verdict on a push.
+  # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. A skipped call
+  # on a pull request is red, on purpose: the verdict is told call-skipped and the action turns it red. call-skipped
+  # is true wherever the ci job does not run (a builder's pull request without ci:full, a draft drain, a ready drain
+  # pushed to without ci:full); such a head is unproved until a drain, which carries ci:full or is run by the merge
+  # queue, runs the call. No verdict on a push.
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
