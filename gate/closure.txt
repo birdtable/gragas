@@ -12,6 +12,8 @@ charm.land/fang/v2
 charm.land/huh/v2
 charm.land/lipgloss/v2
 charm.land/log/v2
+# 2026-12-14: Masterminds/semver, the one reading of a release's version (model.ParseReleaseVersion).
+github.com/Masterminds/semver/v3
 github.com/atotto/clipboard
 github.com/birdtable/go-console
 github.com/birdtable/go-files
