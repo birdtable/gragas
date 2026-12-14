@@ -54,6 +54,15 @@ func locked(manifest, module []byte, other ...model.File) model.PluginBundle {
 	return model.PluginBundle{Locked: d, Read: d, Manifest: manifest, Module: module, Other: other}
 }
 
+// v2AsRead is a bundle of contract 2 as the store reads it: the lock and the
+// reader hold the sum of the files that are there, which hold no manifest.json,
+// so it is not the sum locked() makes with an empty one.
+func v2AsRead() model.PluginBundle {
+	other := []model.File{{Path: "plugin.yaml", Data: []byte("contract: 2\n")}}
+	d := pluginbundle.Digest(append([]model.File{{Path: "plugin.wasm", Data: wasm()}}, other...))
+	return model.PluginBundle{Locked: d, Read: d, Module: wasm(), Other: other}
+}
+
 // sumOf is the digest of a bundle of the two files and the others.
 func sumOf(manifest, module []byte, other ...model.File) model.Digest {
 	return pluginbundle.Digest(append([]model.File{{Path: "manifest.json", Data: manifest}, {Path: "plugin.wasm", Data: module}}, other...))
@@ -200,6 +209,7 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 		{"a module the manifest's wasm is not", standin(), locked(manifest(t), []byte("another module")), port.ErrDigest, "and the module's is " + digest.Prefixed([]byte("another module"))},
 		{"a wasm in bare hex", standin(), locked(manifest(t, `"wasm": "`+digest.Prefixed(wasm())+`"`, `"wasm": "`+digest.Hex(wasm())+`"`), wasm()), port.ErrManifest, "/wasm does not match"},
 		{"a plugin of contract 2, which holds a plugin.yaml and no manifest.json", standin(), locked(nil, wasm(), model.File{Path: "plugin.yaml", Data: []byte("contract: 2\n")}), port.ErrContract, "is of contract 2, with a plugin.yaml, and this gragas reads contract 3, with a manifest.json"},
+		{"a plugin of contract 2 as a reader sums it, with no manifest.json among its files", standin(), v2AsRead(), port.ErrContract, "is of contract 2, with a plugin.yaml, and this gragas reads contract 3, with a manifest.json"},
 		{"a kind that is neither", standin(), locked(manifest(t, `"kind": "tool"`, `"kind": "other"`), wasm()), port.ErrManifest, "/kind is not tool or harness"},
 	}
 	sentinels := []error{port.ErrDigest, port.ErrManifest, port.ErrContract, port.ErrModule}

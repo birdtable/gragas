@@ -97,6 +97,10 @@ func Digest(files []model.File) model.Digest {
 //     clash: one path twice, a file and a folder of one name, or two
 //     names that are one (model.SameName), as a second manifest.json in
 //     another case is, else port.ErrDigest;
+//     (a bundle with a plugin.yaml and no manifest.json is of contract 2 and
+//     is refused as that, port.ErrContract, before it is summed: a reader
+//     sums the files it read, which hold no manifest.json, so its sum would
+//     differ and hide the plain line);
 //  4. the digest of its files, summed here, is the reader's and the lock's,
 //     else port.ErrDigest: a reader whose digest is not of its bytes and a
 //     bundle changed since it was locked are refused before any byte of it
@@ -125,6 +129,9 @@ func JudgeManifest(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, 
 	if err != nil {
 		return plugin.Manifest{}, err
 	}
+	if len(b.Manifest) == 0 && slices.ContainsFunc(b.Other, func(f model.File) bool { return f.Path == v2ManifestFile }) {
+		return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s is of contract 2, with a %s, and this gragas reads contract %d, with a %s: build the plugin again from its source for contract %d", port.ErrContract, who, v2ManifestFile, contract, ManifestFile, contract)
+	}
 	sum := Digest(files)
 	if b.Read != sum {
 		return plugin.Manifest{}, fmt.Errorf("%w: the reader says the bundle of %s sums to %s, and its bytes sum to %s", port.ErrDigest, who, shownOr(string(b.Read), "nothing"), sum)
@@ -133,9 +140,6 @@ func JudgeManifest(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, 
 		return plugin.Manifest{}, fmt.Errorf("%w: %s reads as %s, and its lock holds %s", port.ErrDigest, who, sum, b.Locked)
 	}
 	if len(b.Manifest) == 0 {
-		if slices.ContainsFunc(b.Other, func(f model.File) bool { return f.Path == v2ManifestFile }) {
-			return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s is of contract 2, with a %s, and this gragas reads contract %d, with a %s: build the plugin again from its source for contract %d", port.ErrContract, who, v2ManifestFile, contract, ManifestFile, contract)
-		}
 		return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s holds no %s, or an empty one", port.ErrManifest, who, ManifestFile)
 	}
 	if len(b.Module) == 0 {

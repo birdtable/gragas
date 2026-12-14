@@ -127,11 +127,12 @@ func TestShowPluginRefusesARecordItCannotRead(t *testing.T) {
 }
 
 // cachedManifest is listManifest with the feature cache-vars needed and the
-// grant's cache_vars names.
+// grant's cache_vars names, which names lists as bare words, comma and space
+// apart.
 func cachedManifest(name, v, names string) []byte {
-	m := strings.Replace(string(listManifest(name, v)), "needs: []", "needs: [cache-vars]", 1)
-	grant := "    versions: \">=1.0.0 <2.0.0\"\n"
-	return []byte(strings.Replace(m, grant, grant+"    cache_vars: ["+names+"]\n", 1))
+	m := strings.Replace(string(listManifest(name, v)), `"needs": []`, `"needs": ["cache-vars"]`, 1)
+	grant := `"versions": ">=1.0.0 <2.0.0"}`
+	return []byte(strings.Replace(m, grant, `"versions": ">=1.0.0 <2.0.0", "cache_vars": ["`+strings.ReplaceAll(names, ", ", `", "`)+`"]}`, 1))
 }
 
 // TestAGainedCacheVarIsNotApprovedByTheOldYes: cache_vars is
