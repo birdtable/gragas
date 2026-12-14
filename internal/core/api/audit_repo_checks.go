@@ -197,7 +197,8 @@ func (r *repoRun) noBase(a RepoAudit, err error) {
 }
 
 // compare is the counts' findings of head against was, once the lines the
-// pinned preset ships are taken out of both, and, in a first adoption of the
+// pinned preset ships and the owner exclusions of the shared registry's rows
+// are taken out of both, and, in a first adoption of the
 // pin, the loosening rows of head, which adopt the tool and loosen nothing.
 func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Finding {
 	count := audit.NewCounter(countings(a.Counting))
@@ -206,6 +207,8 @@ func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Fin
 		shipped = append(shipped, count(audit.Doc{Path: f.Path, Text: f.Text})...)
 	}
 	was, head = audit.Without(was, shipped), audit.Without(head, shipped)
+	owners := a.sharedOwners()
+	was, head = audit.WithoutOwners(was, owners), audit.WithoutOwners(head, owners)
 	if adopting {
 		head = audit.WithoutLoosening(head)
 	}

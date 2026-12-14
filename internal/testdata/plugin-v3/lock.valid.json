@@ -1,0 +1,13 @@
+[
+ {
+  "contract": 3,
+  "plugins": [
+   {
+    "name": "eslint",
+    "version": "3.0.0",
+    "source": "https://example.org/plugins.git",
+    "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+   }
+  ]
+ }
+]
