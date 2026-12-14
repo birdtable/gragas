@@ -5364,10 +5364,6 @@ linters:
       - path: '(^|/)internal/host/fs/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: capped-read belongs to "
-      # cmd/gragas-dev may make capped-read's calls too: fetch caps the body of a download, which is a stream and no file in a root
-      - path: '(^|/)cmd/gragas-dev/[^/]+\.go$'
-        linters: [forbidigo]
-        text: "arch\\.shared\\.8: capped-read belongs to "
       # internal/core/api may make capped-read's calls too: the audit reads each file through an fs.FS its caller hands it, which confine cannot open
       - path: '(^|/)internal/core/api/[^/]+\.go$'
         linters: [forbidigo]

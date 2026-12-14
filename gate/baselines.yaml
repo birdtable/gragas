@@ -12,4 +12,4 @@ console_allow: []
 # cmd/gragas-dev, internal/core/api and
 # internal/host/git on the capped-read row); the list only shrinks, and
 # a test holds the count to the registry.
-shared_allowances: 8
+shared_allowances: 5
