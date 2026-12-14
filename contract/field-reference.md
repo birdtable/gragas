@@ -435,7 +435,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | scope | object | 1.0 | `{}` | to be written |
 | scope.kinds | array | 1.0 | `[]` | to be written |
 | scope.parts | array | 1.0 | `[]` | to be written |
-| scope.paths | array | 1.0 | `[]` | to be written |
+| scope.paths | array | 1.0 | `[]` | path matchers, each matched from the project's root: a `*` and a `?` stop at a `/`, and `**/` is any number of folders, none included. So `*.go` holds only a Go file at the root and `**/*.go` one at any depth, `**/go.mod` a `go.mod` at the root or below, and a root file is named literally (`go.mod`): a matcher means the depth it writes. The gate refuses one that starts with `*` but not `**/` |
 | sources | array | 1.0 | `[]` | to be written |
 | standing | standing | 1.0 | required | to be written |
 | statement | text | 1.0 | required | to be written |
