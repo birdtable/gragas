@@ -20,7 +20,7 @@
           "status": {"enum": ["active", "retired"], "description": "absent is active; a retired term stays in the file and no statement uses it"}
         }
       },
-      "description": "a term's other languages are translations (translations.schema.json), never fields here"
+      "description": "a term holds one definition; no other language is a field here"
     }
   }
 }

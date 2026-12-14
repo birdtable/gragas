@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -69,13 +69,13 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 	folders := slices.Clone(in.Checkers)
 	for i, c := range folders {
 		if !checkerName(c.Name) || c.Name == GoAnalyzers {
-			return nil, &lifecycle.Refusal{
+			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", c.Name),
 				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers,
 			}
 		}
 		if slices.ContainsFunc(folders[:i], func(o OwnerFolder) bool { return o.Name == c.Name }) {
-			return nil, &lifecycle.Refusal{
+			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the checker %s is named twice", c.Name),
 				Hint: "give each checker its own name",
 			}
@@ -92,7 +92,7 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 // not one file name is refused before anything is read.
 func packageFile(p port.Ports, pkg OwnerFile) (model.File, ReleaseInput, error) {
 	if n := pkg.Name; n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
-		return model.File{}, ReleaseInput{}, &lifecycle.Refusal{
+		return model.File{}, ReleaseInput{}, &release.Refusal{
 			Msg:  fmt.Sprintf("the package file %q is not one file name", n),
 			Hint: "give the package file's path; the release holds it at its root under its own name",
 		}

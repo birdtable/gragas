@@ -9,3 +9,7 @@ console_allow: []
 # today, and gate/shared.yaml names each; the list only shrinks, and a test
 # holds the count to the registry.
 shared_allowances: 5
+
+# The exported types of internal/core/api (gate/api-types.txt): the count only
+# falls, and a test holds it to the list.
+api_types: 118

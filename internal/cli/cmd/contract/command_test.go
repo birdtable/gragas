@@ -60,13 +60,6 @@ func (s *session) End(e kit.Ending) int {
 	return exit.Done
 }
 
-// GuardEdit and Aside are the guard's, which this command never runs.
-func (s *session) GuardEdit(context.Context) (model.Guard, *model.Refusal, error) {
-	return model.Guard{}, nil, nil
-}
-func (s *session) GuardStaged(context.Context, bool) (model.Guard, *model.Refusal, error) {
-	return model.Guard{}, nil, nil
-}
 func (s *session) Aside(string) {}
 
 // SourceNew and SourceEdit are the plan forms of the source commands, which

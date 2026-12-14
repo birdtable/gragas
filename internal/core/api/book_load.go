@@ -141,8 +141,6 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	weak, unweighed := borrowedFindings(ctx, p, root, l, composed.Parent)
-	found, notices = append(found, weak...), append(notices, unweighed...)
 	listed, unlisted := handWrittenFindings(ctx, p, root, l)
 	found, notices = append(found, listed...), append(notices, unlisted...)
 	tracked, untracked := trackedBuildFindings(ctx, p, root, l)

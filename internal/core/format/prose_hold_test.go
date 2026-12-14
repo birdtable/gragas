@@ -12,20 +12,11 @@ import (
 // start with a verb.
 const faulty = "Every error wraps its cause."
 
-// migrateForm is the identity a migrate entry names.
-func migrateForm() model.InitForm {
-	return model.InitForm{
-		Name: "demo", Kind: model.KindBase, Version: "1.0.0", Language: "en",
-		Licences: model.Licences{Rules: "CC-BY-4.0", Presets: "MIT"}, Owners: []string{"team-a"},
-		Governance: model.Governance{Contribution: model.ContributionProposals, DecisionRequired: true, TrialReleases: 3, ReviewDays: 90},
-	}
-}
-
 // migratedHistory is a history of one migrate entry recording statements,
 // written by the record function as migrate's apply writes it.
 func migratedHistory(t *testing.T, statements map[model.RuleID]model.Digest) string {
 	t.Helper()
-	got, err := recordWorld(t, "", MigrateEntry(migrateForm(), statements))(model.Yes{Who: "team-a", At: at(1, 9), Plan: planA})
+	got, err := recordWorld(t, "", Entry{Kind: "migrate", Entity: "rulebook:demo@1.0.0", After: model.Lifecycle{Owner: "team-a"}, Statements: statements})(model.Yes{Who: "team-a", At: at(1, 9), Plan: planA})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +31,7 @@ func holdCase(t *testing.T, statement string, origin model.Origin, history strin
 	files["language/go/rules/errors.yaml"] = "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.1\n    statement: " + statement +
 		"\n    strength: must\n    status: active\n    review_by: \"2027-01-31\"\n    origin: " + string(origin) + "\n"
 	files["language/go/rules/layout.yaml"] = "format: 3\npart: go\nconcern: layout\nrules:\n  - id: go.layout.1\n    statement: Keep a folder to one subject.\n    strength: must\n    status: active\n    review_by: \"2027-01-31\"\n    origin: authored\n"
-	for _, f := range []string{"exclusions.yaml", "translations/fr/errors.yaml", "decisions.yaml", "proposals.yaml"} {
+	for _, f := range []string{"exclusions.yaml", "decisions.yaml", "proposals.yaml"} {
 		delete(files, f)
 	}
 	if history == "-" {

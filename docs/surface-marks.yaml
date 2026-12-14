@@ -549,3 +549,5 @@ changes:
     reason: "the project's lock takes its final form: model.LockRecord holds no yes and model.LockAccepted goes, as each yes is a line of the project's history. Experimental."
   - step: "debe52e60b20c80b1c7e7549ffcda3022edc08fec872bc2ecea6610027a70eba"
     reason: "Ports.Store is required: cmd/gragas fills it and validate asks it with no test for its absence, so a root that builds Ports must hand one. Experimental. This is the step of that change on the tree that holds the bindings and lock tables; the step above is the same change on its own base."
+  - step: "a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599"
+    reason: "the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental"

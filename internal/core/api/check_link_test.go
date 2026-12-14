@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -152,7 +152,7 @@ func TestABookWithFindingsListsThemAndSaysTheLinkWasNotRead(t *testing.T) {
 	if ref != nil || out.Word() != model.Findings || len(out.Validation.Findings) == 0 || len(linkKinds(out.Gate)) != 0 {
 		t.Fatalf("validate %+v, gate %+v, refused %v", out.Validation.Findings, out.Gate, ref)
 	}
-	if !slices.Contains(out.Unavailable, lifecycle.LinkNotRead()) {
+	if !slices.Contains(out.Unavailable, release.LinkNotRead()) {
 		t.Errorf("the listing does not say the link was not read: %+v", out.Unavailable)
 	}
 }
