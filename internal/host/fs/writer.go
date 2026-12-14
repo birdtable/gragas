@@ -1,9 +1,11 @@
 package fs
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -32,7 +34,8 @@ type Writer struct {
 }
 
 // Replace makes the file at path in root hold data, through go-files'
-// write.FileIn (gate/shared.yaml): the new file is written aside in the same
+// write.FileIn in its reader form, write.FileFromIn, which FileIn is
+// (gate/shared.yaml): the new file is written aside in the same
 // folder, given the old file's owner and mode, flushed, renamed over the old
 // one, and then the folder's record of the rename is flushed (cli.commands.23,
 // store.state-files.2). A reader sees the old file or the new one, never half
@@ -41,12 +44,31 @@ type Writer struct {
 // never written over.
 //
 // The path is walked with no link followed, and the file's folder is then
-// opened by handle and checked to be the folder walked; FileIn works inside
+// opened by handle and checked to be the folder walked; the write works inside
 // that handle, so a folder swapped on the way after the walk is never
 // followed, inside the root or out of it. A root another account
 // owns is refused before anything, as port.ErrNotOwner, and root running over
 // another account's tree is no exception.
-func (w Writer) Replace(root model.Root, path string, data []byte) (err error) {
+func (w Writer) Replace(root model.Root, path string, data []byte) error {
+	return w.replace(root, path, bytes.NewReader(data))
+}
+
+// ReplaceFrom is Replace with the file's bytes read from src until io.EOF,
+// through go-files' write.FileFromIn (gate/shared.yaml), which streams them
+// into the file written aside, so a file of any size, the store's speed copy
+// among them, is never held in memory whole. Its walk, its folder, its
+// options and its refusals are Replace's, in the same order. An error from
+// src is returned matching it by errors.Is and leaves the old file as it was
+// and no file aside; a nil src is refused before anything is walked or made.
+func (w Writer) ReplaceFrom(root model.Root, path string, src io.Reader) error {
+	if src == nil {
+		return fmt.Errorf("replace %s: no reader gives the file's bytes: %w", path, fs.ErrInvalid)
+	}
+	return w.replace(root, path, src)
+}
+
+// replace is Replace and ReplaceFrom, with the file's bytes read from src.
+func (w Writer) replace(root model.Root, path string, src io.Reader) (err error) {
 	s, name, err := w.at(root, path)
 	if err != nil {
 		return fmt.Errorf("replace: %w", err)
@@ -69,7 +91,7 @@ func (w Writer) Replace(root model.Root, path string, data []byte) (err error) {
 		return err
 	}
 	defer func() { err = errClosed(err, dir.Close()) }()
-	err = write.FileIn(dir, base, data, options()...)
+	err = write.FileFromIn(dir, base, src, options()...)
 	if r := replaceRefused(path, err); r != nil {
 		return r
 	}

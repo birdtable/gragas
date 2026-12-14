@@ -50,6 +50,9 @@ func unseededTable() []unseededCase {
 		{method: "Tree.OpenIn", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.OpenIn(root, "a"); return err }},
 		{method: "Tree.FS", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.FS(root); return err }},
 		{method: "Writer.Replace", call: func(_ context.Context, p port.Ports) error { return p.Writer.Replace(root, "a", nil) }},
+		{method: "Writer.ReplaceFrom", call: func(_ context.Context, p port.Ports) error {
+			return p.Writer.ReplaceFrom(root, "a", strings.NewReader(""))
+		}},
 		{method: "Writer.Remove", call: func(_ context.Context, p port.Ports) error { return p.Writer.Remove(root, "a") }},
 		{method: "Lock.Take", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Lock.Take(ctx, root, model.RootLock)

@@ -55,7 +55,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 			f.version, chosen = v, true
 		}
 	}
-	versionAsked := s.askProject(ctx, cmd, root, &f, read) || chosen
+	versionAsked := s.askProject(ctx, cmd, &f, read) || chosen
 	s.applied = applyGiven(cmd)
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read

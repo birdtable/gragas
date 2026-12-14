@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"path"
 	"slices"
 	"strconv"
@@ -199,6 +200,10 @@ type refuseWriting struct {
 
 func (r refuseWriting) Replace(model.Root, string, []byte) error {
 	r.t.Error("Writer.Replace was called")
+	return errors.New("no writes")
+}
+func (r refuseWriting) ReplaceFrom(model.Root, string, io.Reader) error {
+	r.t.Error("Writer.ReplaceFrom was called")
 	return errors.New("no writes")
 }
 func (r refuseWriting) Remove(model.Root, string) error {

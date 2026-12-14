@@ -163,6 +163,7 @@ func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (
 	}
 	ex := holdExemptions(root.FS(), book, berr, today)
 	rep.Findings = append(rep.Findings, ex.findings...)
+	rep.Findings = append(rep.Findings, holdPathMatchers(book, berr)...)
 	for _, l := range append(rep.Lengths, ex.line) {
 		out.Text(reportMark + l + "\n")
 	}
@@ -342,11 +343,12 @@ func goLinkedModules(ctx context.Context, environ []string, dir string) ([]strin
 }
 
 // goEnv is how every go command gragas-dev runs over the tree is run: with
-// cgo off, with the host's own toolchain, and with no workspace. A go.mod
+// cgo on, since the store links DuckDB through cgo and a run with cgo off
+// cannot list or build it, with the host's own toolchain, and with no workspace. A go.mod
 // that asks for a newer Go fails by name instead of having go fetch and run a
 // toolchain, and a go.work in a folder above is never read.
 func goEnv() []string {
-	return []string{"GOTOOLCHAIN=local", "GOWORK=off", "CGO_ENABLED=0"}
+	return []string{"GOTOOLCHAIN=local", "GOWORK=off", "CGO_ENABLED=1"}
 }
 
 // gitBaseFile is the file at name as the revision ref has it, or nil when
