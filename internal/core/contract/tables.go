@@ -12,8 +12,9 @@ import (
 // from data (D30), and no table or column is named for a dimension (D31).
 //
 // A comment per table and per column is written once, as the Go comment on
-// its value. go-sql v0.2.0 has no Comment field; when it has, each moves into
-// the field and the naming test reads it there.
+// its value. go-sql v0.3.0's ddl has a Comment field on a table and on a
+// column, rendered as COMMENT ON; each moves into the field, and the naming
+// test reads it there, in the change that regenerates the rendered goldens.
 //
 // A foreign key names the rows it points at. DuckDB is given none by ddl.Render,
 // so ddl.References is what a load runs to find a link to nothing.
