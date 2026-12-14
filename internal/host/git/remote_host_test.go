@@ -67,6 +67,7 @@ func (w remoteWorld) hostAdapter(t *testing.T, set func(*git.Config)) *git.Git {
 // which gosec blocklists, so suppressions.txt does not grow.
 func backend(t *testing.T, root string) nettest.Handler {
 	t.Helper()
+	runGit := configtest.PipedGit(t)
 	return nettest.HandlerFunc(func(rw nettest.ResponseWriter, r *nettest.Request) {
 		env := []string{
 			"GIT_PROJECT_ROOT=" + root, "GIT_HTTP_EXPORT_ALL=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
@@ -77,7 +78,7 @@ func backend(t *testing.T, root string) nettest.Handler {
 		if r.ContentLength >= 0 {
 			env = append(env, "CONTENT_LENGTH="+strconv.FormatInt(r.ContentLength, 10))
 		}
-		out, _, exit, err := configtest.GitPiped(t, root, env, configtest.Pipes{Stdin: r.Body}, "http-backend")
+		out, _, exit, err := runGit(root, env, configtest.Pipes{Stdin: r.Body}, "http-backend")
 		head, body, found := bytes.Cut(out, []byte("\r\n\r\n"))
 		if err != nil || exit != 0 || !found {
 			nettest.Error(rw, "http-backend failed", nettest.StatusInternalServerError)

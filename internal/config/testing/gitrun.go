@@ -1,6 +1,7 @@
 package configtest
 
 import (
+	"context"
 	"io"
 	"testing"
 	"time"
@@ -48,8 +49,28 @@ func GitRun(t testing.TB, dir string, env []string, args ...string) (stdout, std
 // p.Stderr as well as to what it answers.
 func GitPiped(t testing.TB, dir string, env []string, p Pipes, args ...string) (stdout, stderr []byte, code int, err error) {
 	t.Helper()
-	r, err := proc.Run(t.Context(), proc.Cmd{
-		Path: Git(t), Args: append([]string{"-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...),
+	return pipedGit(t.Context(), Git(t), dir, env, p, args...)
+}
+
+// GitRunner is GitPiped with no t, for a goroutine of a test that may not fail it.
+type GitRunner func(dir string, env []string, p Pipes, args ...string) (stdout, stderr []byte, code int, err error)
+
+// PipedGit is GitPiped found now, on the test's goroutine, for a goroutine of
+// the test's to run: a server's handler. Finding git may fail t, which only
+// the test's goroutine may do, so PipedGit finds it and answers a runner that
+// takes no t and fails nothing; the runner's git ends with the test.
+func PipedGit(t testing.TB) GitRunner {
+	t.Helper()
+	ctx, git := t.Context(), Git(t)
+	return func(dir string, env []string, p Pipes, args ...string) ([]byte, []byte, int, error) {
+		return pipedGit(ctx, git, dir, env, p, args...)
+	}
+}
+
+// pipedGit runs the git at path with the test's auto gc and maintenance off.
+func pipedGit(ctx context.Context, path, dir string, env []string, p Pipes, args ...string) (stdout, stderr []byte, code int, err error) {
+	r, err := proc.Run(ctx, proc.Cmd{
+		Path: path, Args: append([]string{"-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...),
 		Dir: dir, Env: env, Stdin: p.Stdin, Stdout: p.Stdout, Stderr: p.Stderr,
 		Timeout: gitTimeout, MaxOutput: gitOutput, Drain: gitDrain,
 	})
