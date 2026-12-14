@@ -428,7 +428,7 @@ type runOpts struct {
 // builds gragas from the module at src into it. cache moves the cache folder
 // too; where one variable moves both, the state folder already holds it. st
 // is what the build stamps (a call limit, a report); none is the product's.
-func newApprovedRun(ctx context.Context, environ []string, src, root string, o runOpts) (run *approvedRun, err error) {
+func newApprovedRun(ctx context.Context, environ []string, src, root string, o runOpts) (_ *approvedRun, err error) {
 	prefix, cache, st := o.prefix, o.cache, o.st
 	pins, err := lockedPins(root)
 	if err != nil {
@@ -448,11 +448,12 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	if err != nil {
 		return nil, fmt.Errorf("make the run folder: %w", err)
 	}
-	run = &approvedRun{tmp: tmp, pins: pins}
+	// run is a local, not a result: a return of nil, err sets the results before this runs, and a cleanup that
+	// read a result would read nil.
+	run := &approvedRun{tmp: tmp, pins: pins}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, run.done())
-			run = nil
 		}
 	}()
 	state := filepath.Join(tmp, "state")

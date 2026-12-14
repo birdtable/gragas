@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -107,13 +108,15 @@ func refusesTheRulebook(err error, data []byte) bool {
 	}
 	// A line the reader refuses (not JSON, a CR, bad UTF-8, a lone surrogate)
 	// is the file's fault, and the engine's is not: the line is read again by
-	// the same reader, so the set is exactly jsonl's rules.
+	// the same reader, so the set is exactly jsonl's rules. Each value stays
+	// raw, as load's jsontext.Value does: an any would refuse a number load
+	// takes (1e400). jsontext itself is canon's alone (layers.yaml).
 	if line, ok := errors.AsType[*jsonl.LineError](err); ok {
 		lines := bytes.Split(data, []byte("\n"))
 		if line.Line < 1 || line.Line > len(lines) {
 			return false
 		}
-		var row map[string]any
+		var row map[string]json.RawMessage
 		again := jsonl.NewReader(bytes.NewReader(append(slices.Clone(lines[line.Line-1]), '\n')))
 		return again.Next(&row) != nil
 	}

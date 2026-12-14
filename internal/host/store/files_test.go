@@ -102,15 +102,7 @@ func TestARowThatBreaksATableRuleRefusesTheLoad(t *testing.T) {
 
 func TestAKeyThatNamesNoRowStillRefusesAfterTheLoad(t *testing.T) {
 	t.Parallel()
-	refs, err := ddl.References(testTables())
-	if err != nil {
-		t.Fatalf("References: %v", err)
-	}
-	var keys []port.TableCheck
-	for _, r := range refs {
-		keys = append(keys, port.TableCheck{Name: r.Name, Query: r.Query})
-	}
-	_, err = New(fileOf()).Load(t.Context(), testTables(), keys, nil, []model.StoreFile{
+	_, err := New(fileOf()).Load(t.Context(), testTables(), []port.TableCheck{danglingParent()}, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
 		file("children.jsonl", `{"child_id":"c1","parent_id":"nobody","kind":"a"}`+"\n"),
 	})
@@ -191,9 +183,17 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 			t.Errorf("%s: %v is a refusal of the rulebook, want the engine's own failure", name, err)
 		}
 	}
+	// load reads a number past float64's range, so the re-read must too: a
+	// cancel on such a line is the engine's.
+	if err := (&jsonl.LineError{Line: 1, Err: context.Canceled}); refusesTheRulebook(err, []byte(`{"n":1e400}`+"\n")) {
+		t.Errorf("a cancel on a line holding 1e400: %v is a refusal of the rulebook, want the engine's own failure", err)
+	}
 	for name, err := range map[string]error{
 		"a bad line": &jsonl.LineError{Line: 2, Err: load.ErrColumnType},
 		"a key":      &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "dup"}},
+		"a sentinel": &jsonl.LineError{Line: 2, Err: jsonl.ErrDuplicateName},
+		"a cast":     &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConversion, Msg: "cast"}},
+		"a range":    &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeOutOfRange, Msg: "range"}},
 	} {
 		if !refusesTheRulebook(err, data) {
 			t.Errorf("%s: %v is not a refusal, want one", name, err)
