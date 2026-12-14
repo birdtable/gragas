@@ -1,0 +1,5 @@
+[
+  {"name": "contract 2", "patch": [{"op": "replace", "path": "/0/contract", "value": 2}], "problem": "value must be 3"},
+  {"name": "an op that is not one", "patch": [{"op": "replace", "path": "/0/op", "value": "describe"}], "problem": "is not one of"},
+  {"name": "no body", "patch": [{"op": "remove", "path": "/0/body"}], "problem": "'body' is a required property"}
+]
