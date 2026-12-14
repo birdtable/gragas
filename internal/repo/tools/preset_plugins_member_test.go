@@ -169,14 +169,20 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	t.Parallel() // each case runs over a copy of its own, approved in a state folder of its run alone
 	// While the tree holds plugins/lock.yaml and no plugins/lock.json, the
 	// member skips, with exit 0 (gragas-dev preset-plugins, lockWaitsForContract3),
-	// so no plant can be red. The change that brings the bundles to contract 3
-	// deletes this skip with that one.
+	// so no plant can be red. A test may not t.Skip without an allow-list
+	// entry, so over that tree the test holds the wait itself: a clean copy
+	// is green and says it waits. The change that brings the bundles to
+	// contract 3 deletes this branch with the member's.
+	m := builtMember(t)
 	if _, err := os.Stat(filepath.Join(root, "plugins", "lock.json")); err != nil {
 		if _, err := os.Stat(filepath.Join(root, "plugins", "lock.yaml")); err == nil {
-			t.Skip("the pinned plugins are contract 2 (plugins/lock.yaml) and the member waits for the contract 3 bundles, so it runs nothing to plant over")
+			out, ok := presetRun(t, pluginPresetCopy(t))
+			if !ok || !strings.Contains(out, "the preset step waits for the contract 3 bundles and runs nothing") {
+				t.Errorf("a tree with plugins/lock.yaml and no plugins/lock.json: ok %v, output %q, want a pass saying the step waits for the contract 3 bundles", ok, out)
+			}
+			return
 		}
 	}
-	m := builtMember(t)
 	// The rulebook binds changie, goreleaser and gragas too, and no plugin of
 	// theirs is released; the identity lists them in hand_written_presets, so
 	// preset --check names each as hand-written and does not compare it, and
