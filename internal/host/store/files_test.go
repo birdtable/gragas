@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"strings"
 	"testing"
@@ -175,12 +177,17 @@ func TestIdentityRowsThatLeaveTheColumnOutAreNumbered(t *testing.T) {
 
 func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 	t.Parallel()
+	data := []byte("{}\n{}\n")
 	for name, err := range map[string]error{
-		"cancelled":   &jsonl.LineError{Line: 1, Err: context.Canceled},
-		"timed out":   &jsonl.LineError{Line: 1, Err: context.DeadlineExceeded},
-		"an I/O fail": &jsonl.LineError{Line: 1, Err: &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "disk"}},
+		"cancelled":     &jsonl.LineError{Line: 1, Err: context.Canceled},
+		"timed out":     &jsonl.LineError{Line: 1, Err: context.DeadlineExceeded},
+		"an I/O fail":   &jsonl.LineError{Line: 1, Err: &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "disk"}},
+		"bad conn":      &jsonl.LineError{Line: 1, Err: driver.ErrBadConn},
+		"conn done":     &jsonl.LineError{Line: 1, Err: sql.ErrConnDone},
+		"tx done":       &jsonl.LineError{Line: 1, Err: sql.ErrTxDone},
+		"unnamed error": &jsonl.LineError{Line: 1, Err: errors.New("something no one named")},
 	} {
-		if refusesTheRulebook(err) {
+		if refusesTheRulebook(err, data) {
 			t.Errorf("%s: %v is a refusal of the rulebook, want the engine's own failure", name, err)
 		}
 	}
@@ -188,7 +195,7 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 		"a bad line": &jsonl.LineError{Line: 2, Err: load.ErrColumnType},
 		"a key":      &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "dup"}},
 	} {
-		if !refusesTheRulebook(err) {
+		if !refusesTheRulebook(err, data) {
 			t.Errorf("%s: %v is not a refusal, want one", name, err)
 		}
 	}
@@ -219,5 +226,32 @@ func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
 	}
 	if n := countOf(t, rb, "parents"); n != 1 {
 		t.Fatalf("parents hold %d rows after the refused writes, want 1", n)
+	}
+}
+
+func TestALineThatIsNotJSONIsRefusedNamingTheFile(t *testing.T) {
+	t.Parallel()
+	_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`not json at all`+"\n"),
+	})
+	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"parents.jsonl"`) {
+		t.Fatalf("Load = %v, want a refusal naming parents.jsonl", err)
+	}
+}
+
+func TestALineWithACarriageReturnOrBadUTF8IsRefused(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string]string{
+		"CRLF":           `{"parent_id":"p1"}` + "\r\n",
+		"bad UTF-8":      `{"parent_id":"p` + "\xff" + `"}` + "\n",
+		"lone surrogate": `{"parent_id":"\ud800"}` + "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", data)})
+			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"parents.jsonl"`) {
+				t.Fatalf("Load = %v, want a refusal naming parents.jsonl", err)
+			}
+		})
 	}
 }
