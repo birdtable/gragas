@@ -85,7 +85,7 @@ func (g *Git) tagVersions(ctx context.Context, from string, src value) ([]string
 	for _, name := range names {
 		v, err := versionOf(value{text: name})
 		if err != nil {
-			notes = append(notes, fmt.Sprintf("the tag %s is no version tag (v and major.minor.patch) and is left out", clip([]byte(name))))
+			notes = append(notes, fmt.Sprintf("the tag %q is no version tag (v and major.minor.patch) and is left out", clip([]byte(name))))
 			continue
 		}
 		versions = append(versions, v)

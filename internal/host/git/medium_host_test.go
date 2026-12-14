@@ -139,3 +139,29 @@ func TestAGitSourceOverSSHListsTheTagsItsPathDoes(t *testing.T) {
 		t.Errorf("the listing ran %s, want one ls-remote with ssh.variant=ssh", git.Shown(rs))
 	}
 }
+
+// TestATagNameAHostAdvertisesIsQuotedInItsNote: a tag that names no version
+// is noted with its name quoted, so a name holding a bidi control, which a
+// host may advertise, prints escaped and cannot turn the note's text around
+// on a terminal.
+// Planted failure: the name printed with %s, unquoted.
+func TestATagNameAHostAdvertisesIsQuotedInItsNote(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	name := "light\u202e3.2.1v"
+	story(t, w.home, w.src, "tag", name)
+	base, ca := hostOn(t, backend(t, w.base))
+	g := git.WithCA(w.hostAdapter(t, nil), ca)
+	_, notes, err := g.Versions(t.Context(), base+"/src")
+	if err != nil {
+		t.Fatalf("Versions(%s/src): %v", base, err)
+	}
+	if !slices.ContainsFunc(notes, func(n string) bool { return strings.Contains(n, "the tag \"light\\u202e3.2.1v\" ") }) {
+		t.Errorf("notes = %q; want one naming the tag %q quoted", notes, name)
+	}
+	for _, n := range notes {
+		if strings.ContainsRune(n, '\u202e') {
+			t.Errorf("note %q holds the bidi control unescaped", n)
+		}
+	}
+}

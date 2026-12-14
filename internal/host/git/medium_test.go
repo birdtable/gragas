@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -162,7 +163,7 @@ func TestAGitSourceAndAFolderGiveTheSameVersions(t *testing.T) {
 		t.Errorf("the folder's notes = %q; want one, for drafts", folderNotes)
 	}
 	for _, name := range []string{"vdrafts", "v1", "light"} {
-		if !slices.ContainsFunc(tagNotes, func(n string) bool { return strings.Contains(n, "the tag "+name+" ") }) {
+		if !slices.ContainsFunc(tagNotes, func(n string) bool { return strings.Contains(n, "the tag "+strconv.Quote(name)+" ") }) {
 			t.Errorf("the git source's notes = %q; want one for the tag %s", tagNotes, name)
 		}
 	}
