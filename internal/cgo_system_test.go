@@ -73,7 +73,7 @@ func TestACgoLegRunsOnTheHostAndNamesTheRowForAForeignSystemAndIsRedForAnUncover
 		{"darwin/arm64", "skip", "engine row darwin_arm64", false},
 		{"plan9/mips", "", "no row of gate/cgo-covered.txt covers it", true},
 	} {
-		cmd := exec.CommandContext(t.Context(), "sh", "gate/cgo-system.sh", "vet", c.system)
+		cmd := exec.CommandContext(t.Context(), "sh", "gate/cgo-system.sh", "vet", c.system) //nolint:gosec // c.system is a constant of the table above
 		cmd.Dir = ".."
 		cmd.Env = append(configtest.Inherited(), "CGO_HOST_SYSTEM=linux/amd64")
 		var stderr strings.Builder
