@@ -606,21 +606,9 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | Domain | Command | Context | Ends in | Closing words |
 |---|---|---|---|---|
 | 1 | validate | R | listing of findings and notices | done; findings |
-| 2 | rule new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include | R | plan | done; declined; refused |
-| 2 | term new, edit, retire | R | plan | done; declined; refused |
-| 2 | source new, edit, remove | R | plan | done; declined; refused |
-| 2 | decision new, supersede | R | plan | done; declined; refused |
-| 2 | undo | R | plan | done; declined; refused; not ready |
 | 2 | guard edit, staged | R | listing of the lifecycle fields a pending change touches without a history entry, or nothing | done; refused |
-| 2 | import | R | plan | done; declined |
-| 2 | fix | B | plan (the menu over findings) | done; declined |
-| 2 | attention | R | listing; two batches as optional input | done |
-| 2 | history | R | listing; history restart, the history begun again at one restart entry, from a book check ends done on | done; declined; refused |
-| 3 | bind, rebind, unbind | R | plan | done; declined; refused; not ready |
-| 3 | conflicts | R | listing, offering the three resolutions | done; findings |
 | 3 | coverage | B | listing | done |
 | 3 | tools | B | listing | done |
-| 3 | resolve | B | listing or report | done; not ready; refused (a cached parent not at the content hash the pin gives) |
 | 3 | explain | B | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
 | 3 | preset | B | plan | done; findings; declined; refused; not ready |
@@ -641,7 +629,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Thirty-six named commands and the bare menu, counting each family once. Eighteen of them end in a plan: rule, term, source, decision, undo, import, fix, bind, rebind, unbind, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The rule family has ten subcommands; term has three; source and decision have two each; contract has three. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
+Twenty-two named commands and the bare menu, counting each family once. Eight of them end in a plan: preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
 
 ### 15.2 The five reading commands in a project
 

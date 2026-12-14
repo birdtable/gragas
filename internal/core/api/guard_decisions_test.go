@@ -42,12 +42,12 @@ func TestAHandEditOfDecisionsIsRefusedNamingDecisionNewOrSupersede(t *testing.T)
 		name, entity, field, command string
 		input                        []byte
 	}{
-		{"a new decision", "decision:flat", "slug", "gragas decision new or gragas decision supersede",
+		{"a new decision", "decision:flat", "slug", "",
 			hook(t, "Write", map[string]any{"file_path": guardDecisionsAt, "content": decisionList +
 				"  - slug: flat\n    title: Flat\n    text: Keep it flat.\n    who: Ada\n    date: \"2026-11-17\"\n"})},
-		{"superseded by hand", "decision:wrap", "superseded_by", "gragas decision supersede wrap",
+		{"superseded by hand", "decision:wrap", "superseded_by", "",
 			edit(t, guardDecisionsAt, "    date: \"2026-01-01\"\n", "    date: \"2026-01-01\"\n    superseded_by: wrap-again\n")},
-		{"a citation by hand", "decision:wrap", "cites", "gragas decision supersede wrap",
+		{"a citation by hand", "decision:wrap", "cites", "",
 			edit(t, guardDecisionsAt, "    date: \"2026-01-01\"\n", "    date: \"2026-01-01\"\n    cites:\n      rules:\n        - go.errors.2\n")},
 	}
 	for _, c := range cases {
@@ -65,7 +65,7 @@ func TestAHandEditOfDecisionsIsRefusedNamingDecisionNewOrSupersede(t *testing.T)
 			if i < 0 {
 				t.Fatalf("no change of %s of %s among %+v: %s", c.field, c.entity, g.Changes, ref.Observed())
 			}
-			if g.Changes[i].Command != c.command || !strings.Contains(ref.Observed(), c.field) || !strings.Contains(ref.Hint(), "gragas decision") {
+			if g.Changes[i].Command != c.command || !strings.Contains(ref.Observed(), c.field) || !strings.Contains(ref.Hint(), "no command changes it by hand") {
 				t.Fatalf("change %+v, why %q, hint %q", g.Changes[i], ref.Observed(), ref.Hint())
 			}
 			if got := refusalsOf(t, w, root); len(got) != 1 || got[0].File != g.Path {

@@ -69,12 +69,27 @@ func commitAll(t *testing.T, dir string, env map[string]string) {
 	gitIn(t, dir, env, "commit", "-q", "-F", msg)
 }
 
-// promoteApplied runs rule promote id with a decision and --apply, which
-// writes the rule, the decision and one history line.
-func promoteApplied(t *testing.T, dir string, env map[string]string, id string) {
+// withdrawApplied withdraws the release with its reason, applied, which
+// writes withdrawn.yaml and one history line; a rulebook has no other command
+// that plans a change now, so this line and init's are the only ones guard
+// staged and the gate make again. The release's tag v<release> is made at
+// HEAD first when the repository has none.
+func withdrawApplied(t *testing.T, dir string, env map[string]string, release string) {
 	t.Helper()
-	if r := run(t, dir, env, with([]string{"rule", "promote", id}, append(decide(), "--apply")...)...); r.code != 0 {
-		t.Fatalf("rule promote %s: exit %d\n%s%s", id, r.code, r.stdout, r.stderr)
+	withdrawBecause(t, dir, env, release, "a rule that refuses good code")
+}
+
+// withdrawBecause is withdrawApplied with the reason named, so two branches
+// that withdraw one release in the same second still write two different
+// history lines (the line holds the command and its reason, and the time to
+// the second).
+func withdrawBecause(t *testing.T, dir string, env map[string]string, release, reason string) {
+	t.Helper()
+	if gitTry(t, dir, env, "rev-parse", "-q", "--verify", "refs/tags/v"+release) != nil {
+		gitIn(t, dir, env, "tag", "v"+release)
+	}
+	if r := run(t, dir, env, "withdraw", release, "--reason", reason, "--apply", "--confirm", release); r.code != 0 {
+		t.Fatalf("withdraw %s: exit %d\n%s%s", release, r.code, r.stdout, r.stderr)
 	}
 }
 
@@ -120,8 +135,7 @@ func refusedNaming(t *testing.T, what string, r result, words ...string) {
 	}
 }
 
-// TestTheGuardStagedGoldens: a rule promote staged whole, done, and the same
-// status staged by hand, refused, as a pipe at 80, 60 and 40 columns and under
+// TestTheGuardStagedGoldens: a status staged by hand, refused, as a pipe at 80, 60 and 40 columns and under
 // --json, each against its golden, written only with -update by a person who
 // reads the diff (tests.generated.5, cli.look.8).
 // Risk: the refusal the hook shows changes shape unseen, or stops naming the
@@ -133,10 +147,6 @@ func TestTheGuardStagedGoldens(t *testing.T) {
 		change func(t *testing.T, dir string, env map[string]string)
 		code   int
 	}{
-		{"guard-staged-done", func(t *testing.T, dir string, env map[string]string) {
-			t.Helper()
-			promoteApplied(t, dir, env, "go.errors.2")
-		}, 0},
 		{"guard-staged-refused", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			handPromote(t, dir)
@@ -163,38 +173,16 @@ func TestTheGuardStagedGoldens(t *testing.T) {
 	}
 }
 
-// TestGuardStagedAllowsAnUndoAppliedWithTheEntryAsTyped: an undo applied with
-// the entry as a number is staged whole and passes, as the replay makes the
-// same plan from the command the line stores. The dry run names the entry by
-// its digest, so a replay that took that form would make another command and
-// another plan digest, and refuse the line.
-// Risk: kitSession.Undo sets --entry to the digest on a replay.
-func TestGuardStagedAllowsAnUndoAppliedWithTheEntryAsTyped(t *testing.T) {
-	t.Parallel()
-	dir, env := stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
-	commitAll(t, dir, env)
-	if r := run(t, dir, env, "undo", "--entry", "1", "--apply"); r.code != 0 {
-		t.Fatalf("undo --entry 1 --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
-	}
-	gitIn(t, dir, env, "add", "-A")
-	if r := staged(t, dir, env); r.code != 0 || r.stderr != "" {
-		t.Fatalf("the undo with its line: exit %d, want done (0) with nothing on standard error\n%s%s", r.code, r.stdout, r.stderr)
-	}
-}
-
-// TestGuardStagedAllowsTheChangeWithItsLineAndRefusesEitherAlone: rule
-// promote staged whole passes, and validate agrees; the same field staged by
-// hand is refused naming the field and the command; the command's data staged
-// without its line is refused the same way; its line staged without the data
-// is refused naming the file the line's command writes. Each refusal is kept
-// in the journal ('s Done-when, agents.guards.1 and .4).
-// Risk: a guard that passes a lone change, or a lone entry, or refuses what the
-// command writes.
+// TestGuardStagedAllowsTheChangeWithItsLineAndRefusesEitherAlone: a
+// withdraw staged whole passes, and validate agrees; a status staged by hand
+// is refused naming the field and that no command changes it by hand; the
+// line staged without its data is refused. Each refusal is kept in the
+// journal ('s Done-when, agents.guards.1 and .4).
+// Risk: a guard that passes a lone entry, or refuses what the command writes.
 func TestGuardStagedAllowsTheChangeWithItsLineAndRefusesEitherAlone(t *testing.T) {
 	t.Parallel()
 	dir, env := stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
+	withdrawApplied(t, dir, env, "1.0.0")
 	gitIn(t, dir, env, "add", "-A")
 	if r := staged(t, dir, env); r.code != 0 || r.stderr != "" {
 		t.Fatalf("the change with its line: exit %d, want done (0) with nothing on standard error\n%s%s", r.code, r.stdout, r.stderr)
@@ -206,18 +194,13 @@ func TestGuardStagedAllowsTheChangeWithItsLineAndRefusesEitherAlone(t *testing.T
 	dir, env = stagedRepo(t)
 	handPromote(t, dir)
 	gitIn(t, dir, env, "add", "-A")
-	refusedNaming(t, "the field by hand", staged(t, dir, env), "status", "rule:go.errors.2", "gragas rule promote go.errors.2")
+	refusedNaming(t, "the field by hand", staged(t, dir, env), "status", "rule:go.errors.2", "no command changes it by hand")
 	if l := run(t, dir, env, "journal", "list", "--json"); !strings.Contains(l.stdout, "gragas guard staged") {
 		t.Errorf("the journal does not list the refusal:\n%s%s", l.stdout, l.stderr)
 	}
 
 	dir, env = stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
-	gitIn(t, dir, env, "add", "language", "decisions.yaml")
-	refusedNaming(t, "the change without its line", staged(t, dir, env), "status", "rule:go.errors.2", "no line of history.jsonl")
-
-	dir, env = stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
+	withdrawApplied(t, dir, env, "1.0.0")
 	gitIn(t, dir, env, "add", "history.jsonl")
 	refusedNaming(t, "the line without its change", staged(t, dir, env), "is not what the commands of history.jsonl write")
 }
@@ -229,10 +212,10 @@ func TestGuardStagedAllowsTheChangeWithItsLineAndRefusesEitherAlone(t *testing.T
 func TestGuardStagedRefusesAHandEditStagedWithTheCommandsChange(t *testing.T) {
 	t.Parallel()
 	dir, env := stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
-	edit(t, dir, "language/go/rules/errors.yaml", "statement: Wrap an error.", "statement: Wrap an error with what was being done.")
+	withdrawApplied(t, dir, env, "1.0.0")
+	edit(t, dir, "withdrawn.yaml", "a rule that refuses good code", "a rule that refuses good code, by my hand")
 	gitIn(t, dir, env, "add", "-A")
-	refusedNaming(t, "a hand edit beside the command's", staged(t, dir, env), "language/go/rules/errors.yaml", "commit a hand edit on its own")
+	refusedNaming(t, "a hand edit beside the command's", staged(t, dir, env), "withdrawn.yaml", "commit a hand edit on its own")
 }
 
 var planDigest = regexp.MustCompile(`"plan":"sha256:[0-9a-f]{64}"`)
@@ -244,7 +227,7 @@ var planDigest = regexp.MustCompile(`"plan":"sha256:[0-9a-f]{64}"`)
 func TestGuardStagedRefusesAForgedDigest(t *testing.T) {
 	t.Parallel()
 	dir, env := stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
+	withdrawApplied(t, dir, env, "1.0.0")
 	h := read(t, dir, "history.jsonl")
 	forged := `"plan":"sha256:` + strings.Repeat("ab", 32) + `"`
 	if !planDigest.MatchString(h) {
@@ -263,9 +246,9 @@ func TestGuardStagedRefusesAForgedDigest(t *testing.T) {
 func TestGuardStagedRefusesAnEarlierLineRemovedOrRewritten(t *testing.T) {
 	t.Parallel()
 	dir, env := stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
+	withdrawApplied(t, dir, env, "1.0.0")
 	commitAll(t, dir, env)
-	promoteApplied(t, dir, env, "go.errors.1")
+	withdrawApplied(t, dir, env, "2.0.0")
 	gitIn(t, dir, env, "add", "-A")
 	if r := staged(t, dir, env); r.code != 0 {
 		t.Fatalf("a second promote over committed history: exit %d, want done\n%s%s", r.code, r.stdout, r.stderr)
@@ -292,7 +275,7 @@ func TestDuringAMergeTheOtherSidesLinesAreTheirs(t *testing.T) {
 	dir, env := stagedRepo(t)
 	gitIn(t, dir, env, "branch", "-M", "main")
 	gitIn(t, dir, env, "checkout", "-q", "-b", "side")
-	promoteApplied(t, dir, env, "go.errors.2")
+	withdrawApplied(t, dir, env, "1.0.0")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "checkout", "-q", "main")
 	edit(t, dir, "language/go/rules/errors.yaml", "statement: Return an error.", "statement: Return an error to the caller.")
@@ -348,7 +331,7 @@ var commandField = regexp.MustCompile(`"command":"(?:[^"\\]|\\.)*"`)
 // is refused, naming why, and nothing is applied: --apply and --apply=…, a
 // read-only command, gen -C over a folder of this host, a settings file of
 // this host, a program that is not gragas, a quote left open, and the field
-// dropped; another rule's promote is refused by its plan.
+// dropped; another release's withdraw is refused by its plan.
 // Risk: a line from another author's branch runs a command that writes, or
 // reads a folder of this host, or one that is not gragas's, on the machine
 // of whoever commits or checks.
@@ -368,21 +351,21 @@ func TestGuardStagedRefusesALineWhoseCommandIsNotOneToPlan(t *testing.T) {
 			return strings.TrimSuffix(was, `"`) + ` --config ` + quote(filepath.Join(os.TempDir(), "settings.toml")) + `"`
 		}, []string{"it sets --config"}},
 		{"another program", func(string) string { return `"command":"git status"` }, []string{"it is not a gragas command"}},
-		{"an open quote", func(string) string { return `"command":"` + quote(`gragas rule promote 'go.errors.2`) + `"` }, []string{"a quote is not closed"}},
-		{"another rule", func(was string) string { return strings.Replace(was, "go.errors.2", "go.errors.1", 1) }, nil},
+		{"an open quote", func(string) string { return `"command":"` + quote(`gragas withdraw '1.0.0`) + `"` }, []string{"a quote is not closed"}},
+		{"another release", func(was string) string { return strings.Replace(was, "1.0.0", "2.0.0", 1) }, nil},
 		{"no command", func(string) string { return `"command":""` }, []string{"names no command"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			dir, env := stagedRepo(t)
-			promoteApplied(t, dir, env, "go.errors.2")
+			withdrawApplied(t, dir, env, "1.0.0")
 			if r := staged(t, dir, env); r.code != 0 {
 				t.Fatalf("control, the promote staged whole: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 			}
 			h := read(t, dir, "history.jsonl")
 			was := commandField.FindString(h)
-			if was == "" || !strings.Contains(was, "go.errors.2") {
-				t.Fatalf("the line has no command naming the rule:\n%s", h)
+			if was == "" || !strings.Contains(was, "1.0.0") {
+				t.Fatalf("the line has no command naming the release:\n%s", h)
 			}
 			filestest.WriteFile(t, filepath.Join(dir, "history.jsonl"), []byte(strings.Replace(h, was, c.to(was), 1)))
 			gitIn(t, dir, env, "add", "-A")
@@ -422,13 +405,13 @@ func TestGuardStagedRefusesALineItCannotMakeAgain(t *testing.T) {
 		{"the line twice", func(h string) string {
 			i := strings.LastIndex(strings.TrimSuffix(h, "\n"), "\n") + 1
 			return h + h[i:]
-		}, []string{"gragas rule promote go.errors.2", "over the tree before it"}},
+		}, []string{"gragas withdraw 1.0.0", "over the tree before it"}},
 		{"a line that is not JSON", func(h string) string { return h + "not a line of JSON\n" }, []string{"is not an entry"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			dir, env := stagedRepo(t)
-			promoteApplied(t, dir, env, "go.errors.2")
+			withdrawApplied(t, dir, env, "1.0.0")
 			gitIn(t, dir, env, "add", "-A")
 			allowed(t, "control, the promote staged whole", staged(t, dir, env))
 			h := read(t, dir, "history.jsonl")

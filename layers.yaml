@@ -1458,8 +1458,6 @@ external:
     # Counts with thousands commas and the word that goes with a count, where
     # its bytes are the ones gragas writes. gragas calls no function of it that
     # reads a clock.
-    also:
-      - {owner: internal/cli/cmd/history, why: "the history's counts take their word from english.PluralWord", files: [command.go]}
   - path: go.yaml.in/yaml/v3
     owner: internal/ordered
     pure: true

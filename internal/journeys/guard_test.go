@@ -88,27 +88,21 @@ func TestTheGuardEditGoldens(t *testing.T) {
 	}
 }
 
-// TestTheGuardRefusesAStatusEditAndTheRetirePlanMakesIt: the same change of
-// a status is refused by guard edit when an agent makes it by hand, and made
-// by rule retire with its history entry, in one test.
-// Risk: the guard refuses what the CLI writes, or lets a hand edit through
-// that the CLI would have recorded.
+// TestTheGuardRefusesAStatusEditAndTheRetirePlanMakesIt: a status edited by
+// hand is refused by guard edit, which writes nothing and journals the
+// refusal. No command changes a status now, so the old control, rule retire
+// making the same change with its history entry, is gone.
+// Risk: the guard lets a hand edit of a status through.
 func TestTheGuardRefusesAStatusEditAndTheRetirePlanMakesIt(t *testing.T) {
 	t.Parallel()
 	dir, env := historyRepo(t, ""), ruleEnv(t)
 	env["COLUMNS"] = "80"
 	r := guardRun(t, dir, env, hookEdit(t, dir, guardRules, "status: proposed", "status: retired"))
-	if r.code != 5 || !strings.Contains(r.stdout, "status") || !strings.Contains(r.stderr, "instead: gragas rule retire go.errors.2") {
+	if r.code != 5 || !strings.Contains(r.stdout, "status") || !strings.Contains(r.stderr, "no command changes it by hand") {
 		t.Fatalf("the hand edit: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	if strings.Contains(read(t, dir, guardRules), "status: retired") {
 		t.Fatal("the guard wrote the edit it refused")
-	}
-	if p := run(t, dir, env, with([]string{"rule", "retire", "go.errors.2"}, append(why(), "--apply")...)...); p.code != 0 {
-		t.Fatalf("rule retire: exit %d\n%s%s", p.code, p.stdout, p.stderr)
-	}
-	if !strings.Contains(read(t, dir, guardRules), "status: retired") || hist(t, dir) != 1 {
-		t.Fatal("rule retire did not make the change with its history entry")
 	}
 	if l := run(t, dir, env, "journal", "list", "--json"); !strings.Contains(l.stdout, "gragas guard edit") {
 		t.Errorf("the journal does not list the guard's refusal:\n%s%s", l.stdout, l.stderr)

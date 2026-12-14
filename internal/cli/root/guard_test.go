@@ -112,15 +112,9 @@ func TestEveryGuardHintNamesACommandTheRootRegisters(t *testing.T) {
 	if bad := hintProblems(root, hints); len(bad) > 0 {
 		t.Errorf("the guard's hints and the root disagree:\n%s", strings.Join(bad, "\n"))
 	}
-	// the lists of sources and terms are in the set the check reaches
-	for _, want := range []string{"gragas source edit <id> --title", "gragas term retire <id>"} {
-		if !slices.Contains(hints, want) {
-			t.Errorf("GuardCommands lacks the hint %q", want)
-		}
-	}
 	for _, c := range []struct{ name, hint, want string }{
-		{"a built command marked as not built", "gragas rule promote a.b.1 (not built yet)", "still says not built"},
-		{"a command the root lacks", "gragas rule frobnicate a.b.1", "does not register"},
+		{"a built command marked as not built", "gragas check a.b.1 (not built yet)", "still says not built"},
+		{"a command the root lacks", "gragas frobnicate a.b.1", "does not register"},
 		{"a command marked built that is not", "gragas archive a.b.1", "does not register"},
 	} {
 		if bad := hintProblems(root, []string{c.hint}); len(bad) != 1 || !strings.Contains(bad[0], c.want) {

@@ -16,7 +16,4 @@ type Explains interface {
 	// ExplainEntry says which rules hold the entry key of tool; none is the
 	// unmapped answer, not an error.
 	ExplainEntry(ctx context.Context, tool, key string) (model.Explained, error)
-	// Resolve lists the effective rulebook of the folder's chain with where each
-	// entry came from. A parent that is not here as a value is an error.
-	Resolve(ctx context.Context) (model.ResolveReport, error)
 }

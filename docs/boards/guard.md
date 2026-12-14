@@ -17,14 +17,14 @@ guard edit
 
 Lifecycle fields this edit changes by hand
 about             field   before    after   the command
-rule:go.errors.2  status  proposed  active  gragas rule promote go.errors.2
+rule:go.errors.2  status  proposed  active  -
 
   refused    rules/errors.yaml changes status of rule:go.errors.2 by hand
-    gragas rule promote go.errors.2
+    leave status as it is: no command changes it by hand
 ```
 
 Ends: refused, exit 5.
-Answered by: nothing. The line to type makes the change with its history entry.
+Answered by: nothing. No command changes a rule file now, so the edit is undone.
 
 ## An edit of prose
 
@@ -54,14 +54,14 @@ guard staged
 
 Lifecycle fields the staged change does not record
 about             field   before    after   the command
-rule:go.errors.2  status  proposed  active  gragas rule promote go.errors.2
+rule:go.errors.2  status  proposed  active  -
 
   refused    status of rule:go.errors.2 is staged with no line of history.jsonl
-    gragas rule promote go.errors.2
+    leave status as it is: no command changes it by hand
 ```
 
 Ends: refused, exit 5.
-Answered by: nothing. Unstage the field, and the line to type makes the change with its history line.
+Answered by: nothing. Unstage the field, since no command changes it now.
 
 ## A staged line that is not its command's (guard staged)
 

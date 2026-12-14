@@ -226,9 +226,9 @@ func TestAFieldTheEntriesDoNotMakeIsListed(t *testing.T) {
 	after.Terms[0].Definition = "Say what was being done."
 	got := lifecycle.Unrecorded("1a2b3c4", lifecycle.GuardEdit(before, after, show))
 	if len(got) != 1 || got[0].Kind != model.GateUnrecorded || got[0].Entity != "source:effective-go" ||
-		got[0].Fix != "gragas source edit effective-go --locator" ||
+		got[0].Fix != "put locator back as it was: no command changes it by hand" ||
 		!strings.Contains(got[0].Msg, "commit 1a2b3c4") || !strings.Contains(got[0].Msg, "https://example.org/go") {
-		t.Errorf("a locator changed by hand: %+v, want it alone listed, naming the commit, with its command", got)
+		t.Errorf("a locator changed by hand: %+v, want it alone listed, naming the commit, with no command to run", got)
 	}
 	if got := lifecycle.Unrecorded("1a2b3c4", []model.Guarded{{Entity: "history.jsonl", Field: "entries"}}); len(got) != 0 {
 		t.Errorf("history.jsonl: %+v, want nothing: its lines are held apart", got)
