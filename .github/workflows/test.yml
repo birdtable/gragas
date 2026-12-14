@@ -57,7 +57,7 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main
     with:
       select: domain
       domains-file: gate/domains.txt
@@ -128,7 +128,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
+      - uses: birdtable/ci/actions/verdict@c02d902165131e1cb1ce12402c23ffdb8204e865 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
