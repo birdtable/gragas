@@ -17,7 +17,7 @@
       ],
       "writes": [
         {
-          "path": ".gragas/pin.yaml",
+          "path": ".gragas/pin.json",
           "what": "the pin moves to 1.2.0"
         }
       ],

@@ -54,7 +54,7 @@ func releaseWorldOf(t *testing.T, identity, found, engine string, files map[stri
 		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
 	}
 	pw := projWorld{w, book, root}
-	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml", Folder: ".", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Format: 1}}
+	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Folder: ".", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Format: 1}}
 	a := tracked(t, pw, l, map[string]string{})
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}

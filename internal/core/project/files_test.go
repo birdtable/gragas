@@ -177,7 +177,7 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 		read := 0
 		root := filepath.Join(fixtureProjects, p)
 		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() || filepath.Ext(path) != ".yaml" || filepath.Base(filepath.Dir(path)) != ".gragas" {
+			if ext := filepath.Ext(path); err != nil || d.IsDir() || ext != ".yaml" && ext != ".json" || filepath.Base(filepath.Dir(path)) != ".gragas" {
 				return err
 			}
 			rel, err := filepath.Rel(root, path)
@@ -190,7 +190,7 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 				return err
 			}
 			read++
-			if filepath.Base(path) == "pin.yaml" {
+			if filepath.Base(path) == "pin.json" {
 				if _, err := project.ParsePin(pinNames(t), rel, data); err != nil {
 					t.Errorf("%s: %v", p, err)
 				}

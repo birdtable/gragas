@@ -45,12 +45,12 @@ func TestLocateGivesTheAnswersOfItsOsStatWalk(t *testing.T) {
 	t.Run("a marker whose inner name is a file ends the walk on that error", func(t *testing.T) {
 		t.Parallel()
 		for name, files := range map[string]map[string]string{
-			"a marker above": {"near/deep/keep": "", "near/.gragas": "a file\n", ".gragas/pin.yaml": "pin\n"},
+			"a marker above": {"near/deep/keep": "", "near/.gragas": "a file\n", ".gragas/pin.json": "pin\n"},
 			"no marker":      {"near/deep/keep": "", "near/.gragas": "a file\n"},
 		} {
 			dir := filepath.Join(t.TempDir(), "top")
 			write(t, dir, files)
-			got, err := newTree(t).Locate(filepath.Join(dir, "near", "deep"), ".gragas/pin.yaml")
+			got, err := newTree(t).Locate(filepath.Join(dir, "near", "deep"), ".gragas/pin.json")
 			if err == nil || errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrOutside) {
 				t.Errorf("%s: Locate = %q, %v; want the error of the file where a folder is asked for", name, got, err)
 			}

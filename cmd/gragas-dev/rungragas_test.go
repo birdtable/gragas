@@ -3,12 +3,13 @@ package main
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -46,16 +47,11 @@ func echoGragasModule(t *testing.T) string {
 	if err != nil || !strings.HasPrefix(pin, "go") {
 		t.Fatalf("the tree's own pin is %q, error %v; want a go release", pin, err)
 	}
-	src := t.TempDir()
-	configtest.MkdirPrivate(t, src, "cmd/gragas")
-	for name, body := range map[string]string{
+	src := filestest.Private(t)
+	writeRoot(t, src, map[string]string{
 		"go.mod":             "module example.com/fake\n\ngo " + strings.TrimPrefix(pin, "go") + "\n",
 		"cmd/gragas/main.go": echoFake,
-	} {
-		if err := os.WriteFile(filepath.Join(src, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
 	return src
 }
 

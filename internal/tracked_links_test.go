@@ -48,12 +48,10 @@ func trackedLinks(listing string) []string {
 func linksIn(t *testing.T, dir string) []string {
 	t.Helper()
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-		cmd := configtest.GitCommand(t.Context(), "ls-files", "-s", "-z")
-		cmd.Dir = dir
-		cmd.Env = append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("list the files git tracks in %s with their modes: %v", dir, err)
+		env := append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		out, _, code, err := configtest.GitRun(t, dir, env, "ls-files", "-s", "-z")
+		if err != nil || code != 0 {
+			t.Fatalf("list the files git tracks in %s with their modes: exit %d, %v", dir, code, err)
 		}
 		return trackedLinks(string(out))
 	}

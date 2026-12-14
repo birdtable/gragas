@@ -120,7 +120,7 @@ func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testin
 	files := coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml", Manifest: ".gragas/manifest.yaml"}
 	for _, tc := range []struct{ name, at, say string }{
 		{"the overrides", "dir/project.yml", "lint/project.yml"},
-		{"the pin", "pin.yaml", ".gragas/pin.yaml"},
+		{"the pin", "pin.json", ".gragas/pin.json"},
 		{"the lock", "x/lock.json", ".gragas/lock.json"},
 		{"the waivers", "waivers.yaml", ".gragas/waivers.yaml"},
 		{"the baselines", "baselines.yaml", ".gragas/baselines.yaml"},
@@ -136,7 +136,7 @@ func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testin
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w, l := lintProject(t, map[string]string{"keep.txt": "keep\n"})
-			l.PinPath = ".gragas/pin.yaml"
+			l.PinPath = ".gragas/pin.json"
 			_, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), tc.at, "lint-a", files)
 			if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), tc.say) {
 				t.Fatalf("got %v, want not ready naming %q", err, tc.say)
@@ -154,7 +154,7 @@ func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testin
 func TestAPresetNamedForAFileTheEngineDoesNotKeepIsTaken(t *testing.T) {
 	t.Parallel()
 	w, l := lintProject(t, nil)
-	l.PinPath = ".gragas/pin.yaml"
+	l.PinPath = ".gragas/pin.json"
 	got, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), "a/.golangci.yml", "lint-a", coreapi.ProjectNames{Lock: ".gragas/lock.json"})
 	if err != nil || got.Path != ".golangci.yml" {
 		t.Fatalf("got %q, %v, want .golangci.yml", got.Path, err)

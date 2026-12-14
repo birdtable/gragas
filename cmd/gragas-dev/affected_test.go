@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // affectedFiles is a module of a leaf and its importer, an unrelated package, a program and the library it
@@ -100,7 +100,8 @@ func affectedModule(t *testing.T, change string) string {
 		put(t, dir, name, body)
 	}
 	git(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "base")
 	git(t, dir, "checkout", "-q", "-b", "work")

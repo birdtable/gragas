@@ -69,11 +69,11 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 	if out.Word != model.Done || out.Nothing {
 		t.Fatalf("outcome = %+v", out)
 	}
-	pin, ok := w.File(root, ".gragas/pin.yaml")
+	pin, ok := w.File(root, ".gragas/pin.json")
 	if !ok {
 		t.Fatal("no pin written")
 	}
-	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.yaml", []byte(pin))
+	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(pin))
 	if err != nil || got.Rulebook != "fixture-parent" || got.Version != "0.9.0" || got.ContentHash != f.ContentHash || !slices.Equal(got.Parts, []string{"base"}) {
 		t.Errorf("the pin written = %+v, %v", got, err)
 	}
@@ -107,7 +107,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Error("no state file written")
 	}
 	for _, p := range filesOf(t, w, root) {
-		if !slices.Contains([]string{".gragas/pin.yaml", ".gragas/lock.json", ".gragas/state.yaml", ".gragas/history.jsonl"}, p) {
+		if !slices.Contains([]string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.yaml", ".gragas/history.jsonl"}, p) {
 			t.Errorf("init wrote %s, which the plan does not name", p)
 		}
 	}
@@ -163,13 +163,13 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 		t.Parallel()
 		w, root, f := projectInitWorld(t, standIn(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-		before, _ := w.File(root, ".gragas/pin.yaml")
+		before, _ := w.File(root, ".gragas/pin.json")
 		f.Parts = []string{"base", "forms"}
 		out := again(w, root, f)
 		if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), "is already there") {
 			t.Errorf("a second init with another pin = %+v, want it refused as already there", out)
 		}
-		if after, _ := w.File(root, ".gragas/pin.yaml"); after != before {
+		if after, _ := w.File(root, ".gragas/pin.json"); after != before {
 			t.Error("a refused init changed the pin")
 		}
 	})
@@ -177,7 +177,7 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 		t.Parallel()
 		w, root, f := projectInitWorld(t, standIn(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-		for _, p := range []string{".gragas/pin.yaml", ".gragas/state.yaml", ".gragas/lock.json"} {
+		for _, p := range []string{".gragas/pin.json", ".gragas/state.yaml", ".gragas/lock.json"} {
 			if err := w.Ports().Writer.Remove(root, p); err != nil {
 				t.Fatal(err)
 			}
@@ -367,8 +367,8 @@ func TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes(t *testing.T) 
 	if out.Word != model.Done {
 		t.Fatalf("outcome = %+v", out)
 	}
-	pin, _ := w.File(root, ".gragas/pin.yaml")
-	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.yaml", []byte(pin))
+	pin, _ := w.File(root, ".gragas/pin.json")
+	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(pin))
 	if err != nil || got.ContentHash != hash {
 		t.Errorf("the pin holds %q, %v; want the computed %q", got.ContentHash, err, hash)
 	}

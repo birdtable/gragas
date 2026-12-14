@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port/contracttest"
@@ -61,10 +63,8 @@ func TestAMergeThatStoppedOnAConflictIsMerging(t *testing.T) {
 	story(t, home, dir, "checkout", "-q", "-f", "side")
 	write(t, dir, map[string]string{"rules/a.yaml": "side\n", "side.txt": "side\n"})
 	story(t, home, dir, "commit", "-q", "-a", "-m", "side two")
-	cmd := configtest.GitCommand(t.Context(), "merge", "-q", "main")
-	cmd.Dir = dir
-	cmd.Env = append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
-	if err := cmd.Run(); err == nil {
+	env := append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
+	if _, _, code, err := configtest.GitRun(t, dir, env, "merge", "-q", "main"); err == nil && code == 0 {
 		t.Fatal("the fixture's merge had no conflict")
 	}
 	if got, err := adapter(t, configtest.Git(t), home).Merging(t.Context(), root); err != nil || !slices.Equal(got, []string{commitOf(t, "two")}) {
@@ -206,7 +206,8 @@ func TestCommitsInAShallowCloneAreNotReady(t *testing.T) {
 	home, src := makeHistory(t, contracttest.TheHistory())
 	dir := filepath.Join(filepath.Dir(string(src)), "shallow")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--depth", "1", "--branch", "main", "file://"+string(src), dir)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	g := adapter(t, configtest.Git(t), home)
 	if got, err := g.Commits(t.Context(), model.Root(dir), "main", "main"); !isNotReady(err) || got != nil {
 		t.Errorf("Commits in a shallow clone = %+v, %v; want not ready", got, err)

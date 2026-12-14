@@ -34,5 +34,5 @@ path "packages/ops/tool.go"
   kinds []
   config golangci-lint .golangci.yml
   config eslint eslint.config.js
-  finding packages/ops/.gragas/manifest.yaml: names the part python, which .gragas/pin.yaml does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin
-  finding packages/ops/.gragas/manifest.yaml: names the kind library, which .gragas/pin.yaml does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin
+  finding packages/ops/.gragas/manifest.yaml: names the part python, which .gragas/pin.json does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin
+  finding packages/ops/.gragas/manifest.yaml: names the kind library, which .gragas/pin.json does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin

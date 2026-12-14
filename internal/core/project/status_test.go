@@ -21,7 +21,7 @@ func statusOf() project.StatusInput {
 	}}
 	book.Identity.Tested = &model.Tested{Tools: []model.Version{{Name: "golangci-lint", Version: "2.1.0"}}}
 	return project.StatusInput{
-		Loaded: project.Loaded{PinPath: ".gragas/pin.yaml",
+		Loaded: project.Loaded{PinPath: ".gragas/pin.json",
 			Pin: model.Pin{Rulebook: "example", Version: "1.2.0", Parts: []string{"go"}, Kinds: []string{"service"}}},
 		Book: book,
 		Held: []model.Held{

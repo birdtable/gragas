@@ -129,7 +129,7 @@ func TestHelpWithAllInAProjectNamesTheRulebooksCommandsToo(t *testing.T) {
 			t.Parallel()
 			p, out := process(t, world(t), tc.args...)
 			p, sc := attach(t, p)
-			sc.out.Seed(".", map[string]string{".gragas/pin.yaml": "x"})
+			sc.out.Seed(".", map[string]string{".gragas/pin.json": "x"})
 			if code := Execute(t.Context(), p); code != exit.Done {
 				t.Fatalf("exit %d, want done", code)
 			}
@@ -173,7 +173,7 @@ func TestFlagsWithNoCommandAreTheRootsHelpToo(t *testing.T) {
 	}
 	p, out := process(t, world(t), "--plain")
 	p, sc := attach(t, p)
-	sc.out.Seed(".", map[string]string{".gragas/pin.yaml": "x"})
+	sc.out.Seed(".", map[string]string{".gragas/pin.json": "x"})
 	Execute(t.Context(), p)
 	if got := helpVerbs(out.String()); !hasVerb(got, "status") || hasVerb(got, "prove") {
 		t.Errorf("gragas --plain in a project lists %v, want the project's commands only", got)
@@ -196,7 +196,7 @@ func TestHelpAsJSONListsTheCommandsOfThePlace(t *testing.T) {
 			t.Parallel()
 			p, out := process(t, world(t), tc.args...)
 			p, sc := attach(t, p)
-			sc.out.Seed(".", map[string]string{".gragas/pin.yaml": "x"})
+			sc.out.Seed(".", map[string]string{".gragas/pin.json": "x"})
 			Execute(t.Context(), p)
 			var doc struct {
 				Commands []struct{ Name string } `json:"commands"`

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -220,13 +221,21 @@ func place(tree port.Tree, root model.Root, start string) (string, error) {
 
 // findPin looks for pinFile in here and each folder above it up to the
 // root, nearest first, and answers the pin's path and the folder that holds
-// it. Only a pin that is not there is passed over.
+// it. Only a pin that is not there is passed over, and a folder that holds
+// the pin as YAML, the form before JSON, in its place is refused by that
+// file's name, unread: gragas reads no YAML pin.
 func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, folder string, err error) {
+	// The YAML pin's name is pinFile's with .yaml for its extension.
+	yamlPin := strings.TrimSuffix(pinFile, path.Ext(pinFile)) + ".yaml"
 	for dir := here; ; dir = up(dir) {
 		p := path.Join(dir, pinFile)
 		e, err := tree.Stat(root, p)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
+			old := path.Join(dir, yamlPin)
+			if _, err := tree.Stat(root, old); err == nil {
+				return "", "", &PinError{Finding{Path: old, Msg: fmt.Sprintf("is the pin in YAML, which this gragas does not read: write it as %s, one JSON line, as gragas init writes it, and take this file out", p)}}
+			}
 		case err != nil:
 			return "", "", &PinError{Finding{Path: p, Msg: fmt.Sprintf("cannot be read: %v", err)}}
 		case e.Dir:
@@ -288,7 +297,7 @@ func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinRe
 	if errors.Is(err, port.ErrUnavailable) {
 		return "", noGit(r, pin, err)
 	} else if errors.Is(err, port.ErrNotFetched) {
-		return "", &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.line("version"), pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err, Next: FetchLine}
+		return "", &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.at, pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err, Next: FetchLine}
 	} else if err != nil {
 		return "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
@@ -297,7 +306,7 @@ func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinRe
 		return "", fmt.Errorf("%s: sum the cached release %s of %s: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
 	if sum != pin.ContentHash {
-		return "", &CopyRefused{PinError{Finding{Path: r.file, Line: r.line("content_hash"), Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read", pin.Version, pin.Rulebook, sum, pin.ContentHash)}}}
+		return "", &CopyRefused{PinError{Finding{Path: r.file, Line: r.at, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read", pin.Version, pin.Rulebook, sum, pin.ContentHash)}}}
 	}
 	return book, nil
 }

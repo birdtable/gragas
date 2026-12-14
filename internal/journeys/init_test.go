@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -22,18 +22,15 @@ import (
 func newFolder(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	ctx := t.Context()
-	for _, c := range []*exec.Cmd{
-		configtest.GitCommand(ctx, "init", "-q"),
-		configtest.GitCommand(ctx, "config", "user.name", "A Person"),
-		configtest.GitCommand(ctx, "config", "user.email", "a@example.test"),
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"config", "user.name", "A Person"},
+		{"config", "user.email", "a@example.test"},
 	} {
-		c.Dir = dir
-		if out, err := c.CombinedOutput(); err != nil {
-			t.Fatalf("%v: %v\n%s", c.Args, err, out)
-		}
+		configtest.MustGit(t, dir, configtest.Inherited(), args...)
 	}
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	return dir
 }
 

@@ -3,13 +3,14 @@ package main
 import (
 	"errors"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -138,16 +139,11 @@ func fakeGragasModule(t *testing.T) (stateVar, src string) {
 	if err != nil || !strings.HasPrefix(pin, "go") {
 		t.Fatalf("the tree's own pin is %q, error %v; want a go release", pin, err)
 	}
-	src = t.TempDir()
-	configtest.MkdirPrivate(t, src, "cmd/gragas")
-	for name, body := range map[string]string{
+	src = filestest.Private(t)
+	writeRoot(t, src, map[string]string{
 		"go.mod":             "module example.com/fake\n\ngo " + strings.TrimPrefix(pin, "go") + "\n",
 		"cmd/gragas/main.go": stateFake(v, fakeReport),
-	} {
-		if err := os.WriteFile(filepath.Join(src, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
 	return v, src
 }
 
@@ -291,21 +287,16 @@ func TestThePluginsPresetIsReadStrictly(t *testing.T) {
 // ast-grep, whose preset is not there. Only the plants write files.
 func markedRoot(t *testing.T, golangci string) (string, []pluginPin) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := filestest.Private(t)
 	raw, err := os.ReadFile(filepath.Join("..", "..", "plugins", "golangci-lint", "2.0.0", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, body := range map[string]string{
+	writeRoot(t, dir, map[string]string{
 		"plugins/golangci-lint/2.0.0/plugin.yaml": string(raw),
 		"plugins/ast-grep/1.0.0/plugin.yaml":      "name: ast-grep\ntool: ast-grep\npreset:\n  path: sgconfig.yml\n  mark: true\n",
 		"presets/golangci-lint/golangci.yml":      golangci,
-	} {
-		configtest.MkdirPrivate(t, dir, path.Dir(name))
-		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
 	return dir, []pluginPin{{name: "golangci-lint", version: "2.0.0"}, {name: "ast-grep", version: "1.0.0"}}
 }
 
@@ -333,10 +324,7 @@ func TestAPinnedPluginNoRuleBindsIsSkippedAndNamed(t *testing.T) {
 	// path is one nothing holds, so it is red.
 	t.Run("an unbound pinned plugin with a file there is red", func(t *testing.T) {
 		dir, pins := markedRoot(t, marked)
-		configtest.MkdirPrivate(t, dir, "presets/ast-grep")
-		if err := os.WriteFile(filepath.Join(dir, "presets", "ast-grep", "sgconfig.yml"), []byte("# "+model.PresetMark+"\nruleDirs: []\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeRoot(t, dir, map[string]string{"presets/ast-grep/sgconfig.yml": "# " + model.PresetMark + "\nruleDirs: []\n"})
 		rep := &presetChecked{Files: []presetCheckedFile{golangci}, Compared: 1}
 		n, skipped, err := markedPresets(dir, pins, rep)
 		if err == nil || !strings.Contains(err.Error(), "presets/ast-grep/sgconfig.yml is there, and preset --check does not list ast-grep") {
@@ -347,10 +335,7 @@ func TestAPinnedPluginNoRuleBindsIsSkippedAndNamed(t *testing.T) {
 	// named as unbound, whether its file is there or not.
 	t.Run("a hand-written tool's pinned plugin is not named as unbound", func(t *testing.T) {
 		dir, pins := markedRoot(t, marked)
-		configtest.MkdirPrivate(t, dir, "presets/ast-grep")
-		if err := os.WriteFile(filepath.Join(dir, "presets", "ast-grep", "sgconfig.yml"), []byte("ruleDirs: []\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeRoot(t, dir, map[string]string{"presets/ast-grep/sgconfig.yml": "ruleDirs: []\n"})
 		rep := &presetChecked{Files: []presetCheckedFile{golangci}, Compared: 1, HandWritten: []string{"ast-grep"}}
 		n, skipped, err := markedPresets(dir, pins, rep)
 		if err != nil || n != 1 || len(skipped) != 0 {
@@ -443,14 +428,16 @@ func FuzzReadPresetCheck(f *testing.F) {
 	})
 }
 
-// writeRoot writes each file of files under dir by its slash path.
+// writeRoot writes each file of files under dir by its slash path, each
+// missing folder made private first, the file through filestest.WriteFile.
 func writeRoot(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for name, body := range files {
-		configtest.MkdirPrivate(t, dir, path.Dir(name))
-		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
 		}
+		filestest.WriteFile(t, p, []byte(body))
 	}
 }
 

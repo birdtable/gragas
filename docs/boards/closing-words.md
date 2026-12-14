@@ -71,7 +71,7 @@ Answered by: nothing.
 
 ```text
   refused   no rulebook.yaml here. check reads a rulebook, or a project
-            below a .gragas/pin.yaml
+            below a .gragas/pin.json
     gragas init
 ```
 

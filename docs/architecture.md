@@ -23,7 +23,7 @@ The design is made to the spec's domains (section 14), its contracts (sections 1
 
 ## 1. gragas declared in the rulebook's terms
 
-The owner's rulebook binds a product by its kinds. The gragas format has kinds only (S61, S73). The engine's own `.gragas/pin.yaml` is a format 3 pin of the owner's rulebook and lists four kinds: `cli`, `web-app`, `no-identity` and `static-data`. The facts below are what the owner's rulebook asks of a product; this section records which hold for gragas and why.
+The owner's rulebook binds a product by its kinds. The gragas format has kinds only (S61, S73). The engine's own `.gragas/pin.json` is a format 1 pin of the owner's rulebook, one JSON line, and lists four kinds: `cli`, `web-app`, `no-identity` and `static-data`. The facts below are what the owner's rulebook asks of a product; this section records which hold for gragas and why.
 
 ### 1.1 Kinds and facets to declare
 
@@ -54,7 +54,7 @@ The contract types, the web component and the two plugins are packages other cod
 
 ### 1.3 Rules that assume a signed-in or server-backed program
 
-Each needs an `unless` on a kind, or a recorded waiver. The two kinds are `no-identity` (no visitor, no grant, no sign-in) and `static-data` (the page reads one published document, it writes nothing to a server). The pinned rulebook defines both, and `.gragas/pin.yaml` declares both, so a rule that names either in its `unless` does not bind gragas and needs no waiver. The rules below that carry no such `unless` keep their reason here.
+Each needs an `unless` on a kind, or a recorded waiver. The two kinds are `no-identity` (no visitor, no grant, no sign-in) and `static-data` (the page reads one published document, it writes nothing to a server). The pinned rulebook defines both, and `.gragas/pin.json` declares both, so a rule that names either in its `unless` does not bind gragas and needs no waiver. The rules below that carry no such `unless` keep their reason here.
 
 | Rules | Status | Needs | Reason |
 |---|---|---|---|
@@ -252,7 +252,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `.gragas/history.jsonl` | a project | a file of the project the engine works on |
 | `.gragas/waivers.yaml` | a project | a file of the project the engine works on |
 | `.gragas/baselines.yaml` | a project | a file of the project the engine works on |
-| `pin.yaml` | a project | a file of the project the engine works on |
+| `pin.json` | a project | a file of the project the engine works on |
 | `waivers.yaml` | a project | a file of the project the engine works on |
 | `baselines.yaml` | a project | a file of the project the engine works on |
 | `.gragas/report.json` | a project | a file of the project the engine works on |
@@ -398,7 +398,7 @@ A run carries in its extra the same fixed fields whoever did the work (the comma
 |---|---|---|---|
 | `history.jsonl` | every plan that ends in a rulebook yes | no, and it lives in the owner's git repository | append, one line, flushed [store.state-files.5] |
 | `.gragas/history.jsonl` | every project plan that ends in a yes, as the run's last step; the lock holds no yes | no, and it lives in the owner's git repository | append, one line, flushed [store.state-files.5] |
-| `.gragas/pin.yaml`, `waivers.yaml`, `baselines.yaml` | the project plans | no, and they live in the owner's git repository | replaced whole, flushed [store.state-files.2] |
+| `.gragas/pin.json`, `waivers.yaml`, `baselines.yaml` | the project plans | no, and they live in the owner's git repository | replaced whole, flushed [store.state-files.2] |
 | `.gragas/lock.json` | the project plans | no, and it lives in the owner's git repository | replaced whole as one canonical line (RFC 8785), flushed [store.state-files.2]; it holds the release, its version, the commit its tag names, the release's fingerprint, one digest for each rule file and each installed tool file, the plugin entries and the yes of each plan accepted, and no digest of the bundle as a whole |
 | `.gragas/presets/<tool>/` | the project plans that copy a preset; the project owns the copy after it | no, and they live in the owner's git repository; the lock holds each file as shipped, so an edit shows | replaced whole, flushed |
 | `<package>/.gragas/manifest.yaml` | the project plans, or a person | no, and they live in the owner's git repository | replaced whole, flushed |
@@ -467,7 +467,9 @@ The engine reads the current and previous major format version [store.schemas.2]
 
 ### 7.2 A project's files
 
-`.gragas/pin.yaml` (16.2), `.gragas/lock.json` (16.3), `.gragas/history.jsonl` (one line for each yes, S43), `.gragas/waivers.yaml` (16.6), `.gragas/baselines.yaml` (16.7, only for tools with no file of their own), `.gragas/report.json` (16.8), `.gragas/presets/<tool>/` (copied presets, owned by the project after the copy), and `<package>/.gragas/manifest.yaml` (16.5) in a monorepo. Nothing else is written in a project except the opted-in agent folders and the review file (domain 8's invariant). The review file is named by its reviewer format: the plain Markdown format (`review-md`) writes REVIEW.md at the project root, the format chosen in the lock is the opt-in for that path, and an existing REVIEW.md the lock's sums do not list is named in the plan and replaced only on a yes (S17), and `.gragas/state.yaml` (16.4), which init's printed ignore line keeps out of version control (A17).
+The pin, `.gragas/pin.json`, is one JSON object on one line in the canonical form go-files' `jsonl` writes and reads: no space outside its strings, its members in byte order and a newline at its end. Its keys are `format` (the whole number 1, as the lock's), `rulebook`, `source`, `parts`, `version`, `content_hash`, `kinds` and `key`. A line in any other form is refused at line 1, a newer format ends "not ready", and a `.gragas/pin.yaml` where no pin.json lies is refused by its name, since this gragas reads no YAML pin.
+
+`.gragas/pin.json` (16.2), `.gragas/lock.json` (16.3), `.gragas/history.jsonl` (one line for each yes, S43), `.gragas/waivers.yaml` (16.6), `.gragas/baselines.yaml` (16.7, only for tools with no file of their own), `.gragas/report.json` (16.8), `.gragas/presets/<tool>/` (copied presets, owned by the project after the copy), and `<package>/.gragas/manifest.yaml` (16.5) in a monorepo. Nothing else is written in a project except the opted-in agent folders and the review file (domain 8's invariant). The review file is named by its reviewer format: the plain Markdown format (`review-md`) writes REVIEW.md at the project root, the format chosen in the lock is the opt-in for that path, and an existing REVIEW.md the lock's sums do not list is named in the plan and replaced only on a yes (S17), and `.gragas/state.yaml` (16.4), which init's printed ignore line keeps out of version control (A17).
 
 ### 7.3 The contract: one schema source, generated types
 

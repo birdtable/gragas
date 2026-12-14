@@ -19,7 +19,7 @@ tier-contract  hooks/pre-push  gates.hooks.1 (task pre-push hook): there is no
                                .githooks/pre-push, .husky/pre-push)
 
 Not checked
-  kinds: .gragas/pin.yaml declares no kinds, so 1 rule(s) scoped or exempted by
+  kinds: .gragas/pin.json declares no kinds, so 1 rule(s) scoped or exempted by
   kind were not narrowed by kind
   systems: none declared in .gragas/systems, so one build and one lint member
   are asked for

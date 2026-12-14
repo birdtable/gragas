@@ -31,7 +31,7 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("self-check", flag.ContinueOnError)
 	fl.SetOutput(stderr)
-	root := fl.String("C", ".", "the project holding .gragas/pin.yaml, tools.yaml and plugins/")
+	root := fl.String("C", ".", "the project holding .gragas/pin.json, tools.yaml and plugins/")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
 		talk.Text(selfCheckUsage)
 		return exitUsage

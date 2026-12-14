@@ -46,10 +46,10 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	t.Parallel()
 	repo, copied := t.TempDir(), t.TempDir()
 	sum := "t2:" + strings.Repeat("0", 64)
-	pin := "rulebook: rulebook\nsource: https://example.com/rulebook.git\nparts: [base]\nformat: 2\nversion: 1.0.0\ncontent_hash: " + sum + "\n"
+	pin := `{"content_hash":"` + sum + `","format":1,"parts":["base"],"rulebook":"rulebook","source":"https://example.com/rulebook.git","version":"1.0.0"}` + "\n"
 	for name, data := range map[string]string{
 		filepath.Join(repo, ".git", "HEAD"):        "ref: refs/heads/main\n",
-		filepath.Join(repo, ".gragas", "pin.yaml"): pin,
+		filepath.Join(repo, ".gragas", "pin.json"): pin,
 		filepath.Join(copied, "parts.yaml"):        "layers: []\n",
 	} {
 		if err := os.MkdirAll(filepath.Dir(name), 0o750); err != nil {
@@ -69,7 +69,7 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	})
 	p.Medium = cachedMedium{dir: copied}
 	p.Remote = cachedRemote{sum: sum}
-	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.yaml", coreapi.ProjectAsk{})
+	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.json", coreapi.ProjectAsk{})
 	if err == nil || !strings.Contains(err.Error(), "no rulebook.yaml here") {
 		t.Errorf("check in a project pinned to a release = %v, want the copy read through the Tree, saying it holds no rulebook.yaml", err)
 	}

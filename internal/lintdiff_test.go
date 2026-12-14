@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // lintDiffProblems is what is wrong with the command lines of lint-diff-system:
@@ -120,7 +120,8 @@ func TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged(t *testing.T) {
 				t.Fatal(err)
 			}
 			wideGit(t, dir, "init", "-q", "-b", "main")
-			configtest.QuietRepo(t, dir)
+			gittest.SetConfig(t, dir, "gc.auto", "0")
+			gittest.SetConfig(t, dir, "maintenance.auto", "false")
 			wideGit(t, dir, "add", ".")
 			wideGit(t, dir, "commit", "-q", "-m", "main")
 			wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")

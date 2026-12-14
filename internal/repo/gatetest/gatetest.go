@@ -1,5 +1,5 @@
 // Package gatetest gives the gate's tests the rulebook gragas pins: the release
-// .gragas/pin.yaml names, read from the clone's releases folder by its content hash
+// .gragas/pin.json names, read from the clone's releases folder by its content hash
 // (internal/dev/pinned), which task tools places. It reads no network and no account's
 // cache, so a test's isolated home never hides it, and a copy that is not there is a
 // failure naming the line that places it, never a skip.
