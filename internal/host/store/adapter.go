@@ -6,8 +6,10 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -89,19 +91,31 @@ func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model
 }
 
 // refusesTheRulebook is whether a failure of load.Lines is the rulebook's fault:
-// a line that does not read as the table's row, or a row the table's own rules
-// refuse (a key, a type or a range). A cancelled context and the engine's own
-// failures, a DuckDB I/O error among them, say nothing of the rulebook and pass
-// through as they are.
-func refusesTheRulebook(err error) bool {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return false
-	}
+// a line the table's own definition or JSON lines refuse (one of load's or
+// jsonl's sentinels, or a line that is not JSON), or a row the table's rules
+// refuse (a DuckDB constraint, conversion or range error). Anything else, a
+// cancelled context, a dropped connection or an I/O failure of the engine
+// among it, says nothing of the rulebook and passes through as it is.
+func refusesTheRulebook(err error, data []byte) bool {
 	if de, ok := errors.AsType[*duckdb.Error](err); ok {
 		return de.Type == duckdb.ErrorTypeConstraint || de.Type == duckdb.ErrorTypeConversion || de.Type == duckdb.ErrorTypeOutOfRange
 	}
-	line, isLine := errors.AsType[*jsonl.LineError](err)
-	return isLine && line != nil
+	for _, sentinel := range []error{
+		load.ErrUnknownColumn, load.ErrMissingColumn, load.ErrColumnType,
+		jsonl.ErrDuplicateName, jsonl.ErrBlankLine, jsonl.ErrNotObject,
+		jsonl.ErrNotCanonical, jsonl.ErrLineTooLong, jsonl.ErrInexactInteger,
+	} {
+		if errors.Is(err, sentinel) {
+			return true
+		}
+	}
+	// A line that is not JSON at all is the file's fault, and the engine's is
+	// not: the line is read again to tell them apart.
+	if line, ok := errors.AsType[*jsonl.LineError](err); ok {
+		lines := bytes.Split(data, []byte("\n"))
+		return line.Line >= 1 && line.Line <= len(lines) && !json.Valid(lines[line.Line-1])
+	}
+	return false
 }
 
 // loadFiles reads each table's file into it, in one transaction, so a file with
@@ -135,7 +149,7 @@ func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles m
 			continue
 		}
 		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
-			if refusesTheRulebook(err) {
+			if refusesTheRulebook(err, data) {
 				err = errors.Join(port.ErrRulebookRefused, err)
 			}
 			return fmt.Errorf("store: the file %q: %w", name, err)

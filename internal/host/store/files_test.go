@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"strings"
 	"testing"
@@ -179,8 +180,9 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 		"cancelled":   &jsonl.LineError{Line: 1, Err: context.Canceled},
 		"timed out":   &jsonl.LineError{Line: 1, Err: context.DeadlineExceeded},
 		"an I/O fail": &jsonl.LineError{Line: 1, Err: &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "disk"}},
+		"bad conn":    &jsonl.LineError{Line: 1, Err: driver.ErrBadConn},
 	} {
-		if refusesTheRulebook(err) {
+		if refusesTheRulebook(err, []byte("{}\n{}\n")) {
 			t.Errorf("%s: %v is a refusal of the rulebook, want the engine's own failure", name, err)
 		}
 	}
@@ -188,7 +190,7 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 		"a bad line": &jsonl.LineError{Line: 2, Err: load.ErrColumnType},
 		"a key":      &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "dup"}},
 	} {
-		if !refusesTheRulebook(err) {
+		if !refusesTheRulebook(err, []byte("{}\n{}\n")) {
 			t.Errorf("%s: %v is not a refusal, want one", name, err)
 		}
 	}
@@ -219,5 +221,15 @@ func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
 	}
 	if n := countOf(t, rb, "parents"); n != 1 {
 		t.Fatalf("parents hold %d rows after the refused writes, want 1", n)
+	}
+}
+
+func TestALineThatIsNotJSONIsRefusedNamingTheFile(t *testing.T) {
+	t.Parallel()
+	_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`not json at all`+"\n"),
+	})
+	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"parents.jsonl"`) {
+		t.Fatalf("Load = %v, want a refusal naming parents.jsonl", err)
 	}
 }
