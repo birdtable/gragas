@@ -60,7 +60,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev public-text-patterns [--apply] [-C dir]
-       gragas-dev shapes --out file [--base ref] [--branch name]... [-C dir]
+       gragas-dev shapes (--out file | --check [--tools dir]) [--base ref] [--branch name]... [-C dir]
        gragas-dev pin-place [-C dir]
        gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
@@ -140,6 +140,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            Writer.Replace; a failed or empty fetch writes nothing and is red
   shapes   write what a diff does not carry as JSON, a list of {place, text}: each commit
            message past the base, the checked-out and each --branch name, and PR_TITLE;
+           with --check, read by gate/public-text/check.mjs under the pinned node and end with its exit;
            red when the base is no commit or nothing was read; prints no text
   pin-place  fetch the rulebook release .gragas/pin.yaml names into .tools/releases,
            kept only on the pin's content_hash; a pin with no content_hash yet

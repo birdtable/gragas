@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,4 +115,97 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	if code := runShapes(t.Context(), nil, []string{"-C", empty, "--base", "refs/remotes/origin/main", "--out", out}, &stdout, &stderr); code == 0 {
 		t.Errorf("nothing pushed is green")
 	}
+}
+
+// shapesCheckRepo is a throwaway repository on a branch named branch, with a base on origin/main and one commit
+// past it whose message is msg, holding the tree's own copies of the public-text reader and patterns. tools is a
+// folder holding a node: the checkout's pinned one, else the one on PATH (a hosted runner has no .tools).
+func shapesCheckRepo(t *testing.T, branch, msg string) (dir, tools string) {
+	t.Helper()
+	node := filepath.Join("..", "..", ".tools", "bin", "node")
+	if _, err := os.Stat(node); err != nil {
+		var lerr error
+		if node, lerr = exec.LookPath("node"); lerr != nil {
+			t.Fatalf("no node to run the reader: run task tools (%v)", lerr)
+		}
+	}
+	abs, err := filepath.Abs(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools = t.TempDir()
+	if err := os.Symlink(abs, filepath.Join(tools, "node")); err != nil {
+		t.Fatal(err)
+	}
+	dir = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "gate", "public-text"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"check.mjs", "patterns.json"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "gate", "public-text", n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "gate", "public-text", n), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, dir, "switch", "-q", "--create", branch)
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", msg)
+	return dir, tools
+}
+
+// TestShapesCheckIsRedOnEachClassInEachPlace plants each class the reader holds (a plan id, a milestone, a bare
+// decision) in each place a push carries one: a commit subject, a merge subject made from a branch of that name,
+// the branch name and the pull request title. Each is red, names its place and class, and prints none of the
+// matched text; a gosec rule id such as G204 and a clean push stay green. The ids are joined from parts here, so
+// this file holds none.
+func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
+	t.Parallel()
+	ids := map[string]string{"plan": "g" + "12.3", "milestone": "G" + "4", "bare-decision": "D" + "7"}
+	for class, id := range ids {
+		cases := []struct{ name, branch, msg, title, place string }{
+			{"commit subject", "fine-branch", "Land " + id + " now", "", "commit"},
+			{"merge subject", "fine-branch", "Merge branch '" + id + "-x' into main", "", "commit"},
+			{"branch name", id + "-the-thing", "Fine message", "", "branch name"},
+			{"title", "fine-branch", "Fine message", "About " + id, "pull request title"},
+		}
+		for _, c := range cases {
+			t.Run(class+"/"+c.name, func(t *testing.T) {
+				t.Parallel()
+				dir, tools := shapesCheckRepo(t, c.branch, c.msg)
+				var stdout, stderr strings.Builder
+				code := runShapes(t.Context(), []string{"PR_TITLE=" + c.title}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+				if code == 0 {
+					t.Fatalf("a %s in a %s is green", class, c.name)
+				}
+				out := stdout.String() + stderr.String()
+				if !strings.Contains(out, c.place) || !strings.Contains(out, class) {
+					t.Errorf("the report does not name the place %q and class %q: %q", c.place, class, out)
+				}
+				if strings.Contains(out, id) {
+					t.Errorf("the report prints the matched text: %q", out)
+				}
+			})
+		}
+	}
+	t.Run("clean", func(t *testing.T) {
+		t.Parallel()
+		dir, tools := shapesCheckRepo(t, "fine-branch", "Silence gosec G"+"204 on the call")
+		var stdout, stderr strings.Builder
+		if code := runShapes(t.Context(), []string{"PR_TITLE=Fix the thing"}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+			t.Errorf("a clean push is red (%d): %s%s", code, stdout.String(), stderr.String())
+		}
+	})
+	t.Run("no node", func(t *testing.T) {
+		t.Parallel()
+		dir, _ := shapesCheckRepo(t, "fine-branch", "Fine")
+		var stdout, stderr strings.Builder
+		if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", t.TempDir(), "--check"}, &stdout, &stderr); code == 0 {
+			t.Errorf("a missing node is green")
+		}
+	})
 }

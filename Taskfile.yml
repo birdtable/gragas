@@ -383,6 +383,9 @@ tasks:
         vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test (its walls are in gate/budgets.yaml at tier-pre-push).
       - task: gate-lists
+      # shapes reads what a diff does not carry: the commit messages past origin/main, the branch name and PR_TITLE, with
+      # the pinned node and gate/public-text's copy of ci's reader. It is a push member and full's too (push-checks).
+      - task: shapes
 
   # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
   # members that read the tree, not the stage.
@@ -404,6 +407,7 @@ tasks:
       - task: workflows
       - task: standin
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: shapes
 
   # Every member the push leaves out: CI runs it on a pull request's merged tree (task
   # landing), the release runs its members.
@@ -1487,6 +1491,22 @@ tasks:
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.LISTS_RUN}}' ./internal ./internal/journeys
         timeout: 30m
+
+  # The commit messages past origin/main, the checked-out branch's name and PR_TITLE (when the run has one), read by
+  # gate/public-text/check.mjs in texts mode under the pinned node, with gate/public-text/patterns.json: the plan,
+  # milestone and bare-decision shapes and the rest of the public text's classes. It reports place, line and class
+  # and prints none of the text. No node, no commit past the base and nothing to read are each red.
+  shapes:
+    desc: The commit messages past origin/main, the branch name and PR_TITLE, read by the public text's check (gate/public-text, the pinned node)
+    cmds:
+      - cmd: '{{.LAP}} begin {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - defer: '{{.LAP}} end {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - cmd: '{{.GATE}} shapes --check --tools "{{.TOOLS}}"'
+        timeout: 2m
 
   journeys-goldens:
     desc: The journey tests that compare a command's output with a golden, the list in internal/journeys/goldens.txt, from Go's test cache

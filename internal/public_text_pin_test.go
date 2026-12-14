@@ -58,12 +58,17 @@ func TestPublicTextCopiesHoldToThePin(t *testing.T) {
 	for _, p := range publicTextPinProblems(workflow, pin, copies) {
 		t.Error(p)
 	}
+	sha := strings.Fields(strings.SplitN(strings.SplitN(pin, "sha ", 2)[1], "\n", 2)[0])[0]
+	other := "0" + sha[1:]
+	if other == sha {
+		other = "1" + sha[1:]
+	}
 	edited := map[string][]byte{"patterns.json": append([]byte("x"), copies["patterns.json"]...), "check.mjs": copies["check.mjs"]}
 	for name, plant := range map[string][3]any{
-		"a pin of another commit": {workflow, strings.Replace(pin, "sha 2902", "sha 3902", 1), copies},
+		"a pin of another commit": {workflow, strings.Replace(pin, "sha "+sha, "sha "+other, 1), copies},
 		"an edited copy":          {workflow, pin, edited},
 		"a missing copy":          {workflow, pin, map[string][]byte{"check.mjs": copies["check.mjs"]}},
-		"a bumped workflow":       {strings.Replace(workflow, "@29024427", "@39024427", 1), pin, copies},
+		"a bumped workflow":       {strings.Replace(workflow, "@"+sha, "@"+other, 1), pin, copies},
 	} {
 		if len(publicTextPinProblems(plant[0].(string), plant[1].(string), plant[2].(map[string][]byte))) == 0 {
 			t.Errorf("%s is not red", name)

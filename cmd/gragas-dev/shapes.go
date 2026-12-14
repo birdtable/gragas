@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -57,6 +59,8 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	dir := fl.String("C", ".", "the repository the push is read from")
 	base := fl.String("base", "refs/remotes/origin/main", "the ref the pushed commits are counted from")
 	outFile := fl.String("out", "", "write the texts as JSON to this file")
+	check := fl.Bool("check", false, "read the texts with gate/public-text/check.mjs, run by the pinned node, and end with its exit")
+	tools := fl.String("tools", ".tools/bin", "the folder of the pinned node (with --check)")
 	var branches []string
 	fl.Func("branch", "a pushed branch name, besides the checked-out one (repeatable)", func(s string) error {
 		branches = append(branches, s)
@@ -96,9 +100,12 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text("shapes: the push holds no commit, branch or title to read: this check is red, since nothing was read" + "\n")
 		return exitFailed
 	}
-	if *outFile == "" {
-		talk.Text("shapes: --out is needed: the file the texts are written to\n")
+	if *check == (*outFile != "") {
+		talk.Text("shapes: give --out file or --check, one of the two\n")
 		return exitUsage
+	}
+	if *check {
+		return shapesCheck(ctx, environ, *dir, *tools, texts, stderr)
 	}
 	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
@@ -139,4 +146,46 @@ func shapesJSON(texts []shapesText) []byte {
 	}
 	b.WriteByte(']')
 	return []byte(b.String())
+}
+
+// shapesCheck writes texts to a private temp file, runs the pinned node on gate/public-text/check.mjs in texts mode
+// over it and removes the file. Node is the tools folder's alone, as runPnpm finds it, never PATH's. The reader
+// names each hit by place, line and class and never prints the matched text; its exit is this one's, with a
+// failed run, a usage error and a hit all red.
+func shapesCheck(ctx context.Context, environ []string, dir, tools string, texts []shapesText, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
+	bin, err := filepath.Abs(tools)
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
+		return exitFailed
+	}
+	node, err := exec.LookPath(filepath.Join(bin, "node"))
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: no pinned node in %s: run task tools\n", tools))
+		return exitFailed
+	}
+	tmp, err := os.MkdirTemp("", "shapes-")
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
+		return exitFailed
+	}
+	defer os.RemoveAll(tmp)
+	file := filepath.Join(tmp, "texts.json")
+	if err := os.WriteFile(file, shapesJSON(texts), 0o600); err != nil {
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
+		return exitFailed
+	}
+	args := []string{"gate/public-text/check.mjs", "--patterns", "gate/public-text/patterns.json", "--texts", file}
+	res, err := progRun{name: node, dir: dir, args: args, env: environ, timeout: outputTimeout, stdout: stderr, stderr: stderr}.do(ctx)
+	code, why := taskEnd(res.Code, err)
+	if why != "" {
+		talk.Text("shapes: node " + why + "\n")
+	}
+	if code != exitDone {
+		talk.Text("shapes: a commit message, branch name or pull request title holds a shape the public text refuses, or the check did not run\n")
+		if code < exitFailed {
+			code = exitFailed
+		}
+	}
+	return code
 }
