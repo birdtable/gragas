@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -54,7 +55,6 @@ func TestSelectRefusesWhatIsNotOneSelect(t *testing.T) {
 		"INSERT INTO parents VALUES ('x')",
 		"ATTACH 'x.db' AS x",
 		"SELECT 1; DROP TABLE parents",
-		"WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
 		"PRAGMA table_info('parents')",
 		"PRAGMA database_list",
 		"SELECT * FROM read_csv('x.csv')",
@@ -67,24 +67,6 @@ func TestSelectRefusesWhatIsNotOneSelect(t *testing.T) {
 		if _, err := rb.Select(t.Context(), q); !errors.Is(err, port.ErrNotSelect) {
 			t.Errorf("Select(%q) error = %v, want ErrNotSelect", q, err)
 		}
-	}
-}
-
-// The text check can be fooled; the engine is the second wall. A bare path in
-// a FROM reads a file of the host in DuckDB, and the database opened for
-// reading refuses it, and a write too.
-func TestTheEngineRefusesWhatTheTextCheckMissed(t *testing.T) {
-	t.Parallel()
-	rb := loaded(t).(*rulebook)
-	path := t.TempDir() + "/x.csv"
-	if err := os.WriteFile(path, []byte("a\n1\n"), 0o600); err != nil {
-		t.Fatalf("write the file: %v", err)
-	}
-	if _, err := rb.Select(t.Context(), "SELECT * FROM '"+path+"'"); err == nil || errors.Is(err, port.ErrNotSelect) {
-		t.Errorf("Select of a bare path = %v, want the engine's refusal", err)
-	}
-	if _, err := rb.db.ExecContext(t.Context(), `INSERT INTO parents VALUES ('x')`); err == nil {
-		t.Error("an insert into the read-only database = nil, want an error")
 	}
 }
 
@@ -154,6 +136,55 @@ func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
 	} {
 		if _, err := New(nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil); !errors.Is(err, port.ErrRulebookRefused) {
 			t.Errorf("Load with %s = %v, want ErrRulebookRefused", name, err)
+		}
+	}
+	// A write inside a WITH passes query.OneSelect. Its Load is refused, or
+	// it changes no row, neither as the view is made nor as it is read.
+	// Which error refuses it is left loose.
+	for name, q := range map[string]string{
+		"a WITH that deletes": "WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
+		"a WITH that inserts": "WITH i AS (INSERT INTO parents VALUES ('p9') RETURNING parent_id) SELECT * FROM i",
+	} {
+		rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, []port.Definition{{Name: "v", Query: q}}, []model.StoreFile{
+			file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`{"parent_id":"p2"}`+"\n"),
+		})
+		if err != nil {
+			continue
+		}
+		if n := countOf(t, rb, "parents"); n != 2 {
+			t.Errorf("Load with %s: %d parents after Load, want 2", name, n)
+		}
+		_, _ = rb.Select(t.Context(), "SELECT * FROM v")
+		if n := countOf(t, rb, "parents"); n != 2 {
+			t.Errorf("Load with %s: %d parents after a Select of the view, want 2", name, n)
+		}
+		_ = rb.Close()
+	}
+}
+
+// query.OneSelect names no file function, so the writing handle's
+// enable_external_access=false is what refuses a definition that reads a file
+// of the host. The file is real and readable: a refusal for any other cause
+// than the lockdown, a missing file among them, is not the permission error.
+func TestADefinitionThatReadsAFileIsRefusedByTheWritersLockdown(t *testing.T) {
+	t.Parallel()
+	csv := filepath.Join(t.TempDir(), "outside.csv")
+	if err := os.WriteFile(csv, []byte("secret\nfound\n"), 0o600); err != nil {
+		t.Fatalf("write the outside file: %v", err)
+	}
+	for name, q := range map[string]string{
+		"read_csv": "SELECT * FROM read_csv(" + sqlText(csv) + ")",
+		"glob":     "SELECT * FROM glob(" + sqlText(csv) + ")",
+	} {
+		d := port.Definition{Name: "v", Query: q}
+		rb, err := New(nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil)
+		if err == nil {
+			_ = rb.Close()
+			t.Errorf("Load with a %s definition = a rulebook, <nil>; want a refusal", name)
+			continue
+		}
+		if !errors.Is(err, port.ErrRulebookRefused) || !refusedByEngine(err) {
+			t.Errorf("Load with a %s definition = %v, want ErrRulebookRefused from the engine's permission refusal", name, err)
 		}
 	}
 }

@@ -1,0 +1,240 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-sql/query"
+
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// The hostile cases of the protected query, each taken through the adapter
+// against real DuckDB. go-sql tests its guards; these hold that the adapter
+// answers every Select through them, and that a refusal changes nothing.
+
+// testLimits are small enough for a test to pass each one with a short query.
+func testLimits() query.Limits {
+	return query.Limits{Rows: 3, Timeout: 2 * time.Second, Memory: 64 << 20, Threads: 1}
+}
+
+// guarded is a rulebook of the test tables under testLimits, and the files
+// of its private folder as Load left them.
+func guarded(t *testing.T) (*rulebook, map[string]string) {
+	t.Helper()
+	rb, err := newStore(nil, testLimits()).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	t.Cleanup(func() { _ = rb.Close() })
+	r := rb.(*rulebook)
+	return r, folder(t, r.dir)
+}
+
+// folder is every file in dir, by its path, with its bytes.
+func folder(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		files[path] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("read the private folder: %v", err)
+	}
+	return files
+}
+
+// unchanged fails the test when the private folder or the tables are not as
+// Load left them.
+func unchanged(t *testing.T, rb *rulebook, before map[string]string) {
+	t.Helper()
+	got, err := rb.Select(t.Context(), `SELECT table_name, estimated_size FROM duckdb_tables() ORDER BY table_name`)
+	want := [][]any{{"children", int64(0)}, {"parents", int64(0)}}
+	if err != nil || !reflect.DeepEqual(got.Rows, want) {
+		t.Errorf("the tables after the refusals = %v, %v; want %v", got.Rows, err, want)
+	}
+	if after := folder(t, rb.dir); !reflect.DeepEqual(after, before) {
+		t.Error("the private folder changed under the refusals")
+	}
+}
+
+// refused fails the test when Select answers q, and, where want is set, when
+// its error does not match want.
+func refused(t *testing.T, rb *rulebook, q string, want error) {
+	t.Helper()
+	got, err := rb.Select(t.Context(), q)
+	if err == nil {
+		t.Errorf("Select(%q) = %v, <nil>; want a refusal", q, got)
+		return
+	}
+	if want != nil && !errors.Is(err, want) {
+		t.Errorf("Select(%q) error = %v, want %v", q, err, want)
+	}
+}
+
+// sqlText is s as a quoted SQL text.
+func sqlText(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+func TestAWriteIsRefusedAndChangesNothing(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	for _, q := range []string{
+		"INSERT INTO parents VALUES ('p9')",
+		"UPDATE parents SET parent_id = 'x'",
+		"DELETE FROM parents",
+		"DROP TABLE children",
+		"CREATE TABLE more (id VARCHAR)",
+		"ALTER TABLE parents ADD COLUMN extra VARCHAR",
+		"CHECKPOINT",
+		"SELECT 1; DROP TABLE children",
+	} {
+		refused(t, rb, q, port.ErrNotSelect)
+	}
+	// go-sql's check takes a write inside a WITH for one SELECT, and the
+	// read-only database refuses it, so the error is the database's.
+	// ErrNotSelect waits for go-sql's check to refuse it.
+	for _, q := range []string{
+		"WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
+		"WITH i AS (INSERT INTO parents VALUES ('p9') RETURNING parent_id) SELECT * FROM i",
+	} {
+		refused(t, rb, q, nil)
+	}
+	unchanged(t, rb, before)
+}
+
+func TestAFileReadIsRefusedAndReadsNothing(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	csv := filepath.Join(t.TempDir(), "outside.csv")
+	if err := os.WriteFile(csv, []byte("secret\nfound\n"), 0o600); err != nil {
+		t.Fatalf("write the outside file: %v", err)
+	}
+	lit := sqlText(csv)
+	for _, q := range []string{
+		"SELECT * FROM read_csv(" + lit + ")",
+		"SELECT * FROM read_text(" + lit + ")",
+		"SELECT * FROM read_blob(" + lit + ")",
+		"SELECT * FROM read_json(" + lit + ")",
+		"SELECT * FROM " + lit,
+		"SELECT * FROM glob(" + lit + ")",
+	} {
+		refused(t, rb, q, port.ErrNotSelect)
+	}
+	refused(t, rb, "COPY parents TO "+sqlText(filepath.Join(t.TempDir(), "out.csv")), port.ErrNotSelect)
+	unchanged(t, rb, before)
+}
+
+func TestANetworkReadIsRefusedAndReachesNoServer(t *testing.T) {
+	t.Parallel()
+	// A listener that counts every connection made to it, whatever it says.
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	var hits atomic.Int64
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			hits.Add(1)
+			_ = c.Close()
+		}
+	}()
+	url := "http://" + ln.Addr().String()
+	rb, before := guarded(t)
+	for _, q := range []string{
+		"SELECT * FROM read_csv(" + sqlText(url+"/x.csv") + ")",
+		"SELECT * FROM read_text(" + sqlText(url+"/x") + ")",
+		"SELECT * FROM " + sqlText(url+"/x.parquet"),
+		"SELECT * FROM read_parquet('s3://bucket/x.parquet')",
+	} {
+		refused(t, rb, q, port.ErrNotSelect)
+	}
+	if n := hits.Load(); n != 0 {
+		t.Errorf("the listener was reached %d times, want 0", n)
+	}
+	unchanged(t, rb, before)
+}
+
+func TestAnExtensionLoadIsRefused(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	for _, q := range []string{"LOAD httpfs", "INSTALL httpfs", "FORCE INSTALL spatial"} {
+		refused(t, rb, q, port.ErrNotSelect)
+	}
+	// A SELECT whose function only an extension has, which DuckDB would
+	// otherwise load for it.
+	refused(t, rb, "SELECT ST_Point(1, 2)", nil)
+	got, err := rb.Select(t.Context(), "SELECT current_setting('autoload_known_extensions'), current_setting('autoinstall_known_extensions')")
+	if err != nil || !reflect.DeepEqual(got.Rows, [][]any{{false, false}}) {
+		t.Errorf("the extension settings after the refusals = %v, %v; want autoload and autoinstall off", got.Rows, err)
+	}
+	unchanged(t, rb, before)
+}
+
+func TestASettingsChangeIsRefusedAndChangesNoSetting(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	for _, q := range []string{
+		"SET enable_external_access = true",
+		"SET GLOBAL threads = 8",
+		"RESET lock_configuration",
+		"PRAGMA enable_profiling",
+		"ATTACH ':memory:' AS other",
+		"SELECT 1; SET enable_external_access = true",
+	} {
+		refused(t, rb, q, port.ErrNotSelect)
+	}
+	got, err := rb.Select(t.Context(), "SELECT current_setting('enable_external_access'), current_setting('lock_configuration')")
+	if err != nil || !reflect.DeepEqual(got.Rows, [][]any{{false, true}}) {
+		t.Errorf("the settings after the refusals = %v, %v; want external access off and the configuration locked", got.Rows, err)
+	}
+	unchanged(t, rb, before)
+}
+
+func TestAHostileNameIsOnlyEverABoundValue(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	const hostile = "it's; \"two\"\nDROP TABLE children; --"
+	q := "SELECT id FROM (VALUES ('a', 'plain'), ('b', " + sqlText(hostile) + ")) AS t(id, name) WHERE name = ?"
+	for _, v := range []string{"'", "\"", ";", "\n", "--", "' OR '1'='1", "x'); DROP TABLE children; --", "a\nb; c"} {
+		got, err := rb.Select(t.Context(), q, v)
+		if err != nil || len(got.Rows) != 0 {
+			t.Errorf("Select with the name %q = %v, %v; want no rows and no error", v, got.Rows, err)
+		}
+	}
+	got, err := rb.Select(t.Context(), q, hostile)
+	if err != nil || !reflect.DeepEqual(got.Rows, [][]any{{"b"}}) {
+		t.Errorf("Select with the hostile name itself = %v, %v; want the one row that holds it", got.Rows, err)
+	}
+	unchanged(t, rb, before)
+}
+
+func TestAQueryPastALimitIsRefusedAndTheNextIsAnswered(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	refused(t, rb, "SELECT * FROM range(4)", query.ErrTooManyRows)
+	got, err := rb.Select(t.Context(), "SELECT * FROM range(3)")
+	if err != nil || len(got.Rows) != 3 {
+		t.Errorf("an answer at the row cap = %v, %v; want its 3 rows whole", got.Rows, err)
+	}
+	refused(t, rb, "SELECT sum(hash(range)) FROM range(1000000000000000)", context.DeadlineExceeded)
+	refused(t, rb, "SELECT count(DISTINCT md5(range::VARCHAR)) FROM range(20000000)", nil)
+	unchanged(t, rb, before)
+}
