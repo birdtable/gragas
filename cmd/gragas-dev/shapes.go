@@ -43,6 +43,10 @@ func shapesGather(log string, branches []string) ([]shapesText, error) {
 			continue
 		}
 		seen[hash] = true
+		if tag, ok := strings.CutPrefix(hash, "tag "); ok && len(tag) >= 7 {
+			out = append(out, shapesText{Place: "tag " + tag[:7] + " message", Text: msg})
+			continue
+		}
 		out = append(out, shapesText{Place: "commit " + hash[:7] + " message", Text: msg})
 	}
 	for _, b := range branches {
@@ -99,6 +103,16 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 			return exitFailed
 		}
 		log += "\x01" + more
+		// A pushed annotated tag publishes its own message too: the part of the tag object after its headers.
+		if kind, err := secretsGit(ctx, environ, *dir, "cat-file", "-t", local); err == nil && kind == "tag" {
+			obj, err := secretsGit(ctx, environ, *dir, "cat-file", "tag", local)
+			if err != nil {
+				talk.Text(fmt.Sprintf("shapes: reading a pushed tag failed, so no message was read: %v\n", err))
+				return exitFailed
+			}
+			_, msg, _ := strings.Cut(obj, "\n\n")
+			log += "\x01tag " + local + "\x00" + msg
+		}
 	}
 	if head, err := secretsGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
 		branches = append([]string{head}, branches...)
@@ -114,9 +128,10 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitFailed
 	}
 	texts = append(texts, pushed...)
-	// A detached HEAD at the base itself (a nightly run checks out main's head by its sha) holds no commit past it, no
-	// branch and no pushed ref: nothing is published, so nothing is read and the check passes (--check alone).
-	if head, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); *check && len(texts) == 0 && err == nil && strings.TrimSpace(head) == strings.TrimSpace(baseSha) {
+	// A detached HEAD at the base, or behind it (a nightly run checks out main's head by its sha, and main may have taken a
+	// landing since the job fetched), holds no commit past the base, no branch and no pushed ref: nothing is published, so
+	// nothing is read and the check passes (--check alone). An ancestor test holds both, as a commit is its own ancestor.
+	if _, err := secretsGit(ctx, environ, *dir, "merge-base", "--is-ancestor", "HEAD", strings.TrimSpace(baseSha)); *check && len(texts) == 0 && err == nil {
 		return exitDone
 	}
 	if len(texts) == 0 {
@@ -237,6 +252,8 @@ func shapesReaderEnv(environ []string) []string {
 	var out []string
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
+		// Compared in upper case on every system: Windows holds a variable's name without case, and node reads it so.
+		name = strings.ToUpper(name)
 		if strings.HasPrefix(name, "GITHUB_") || strings.HasPrefix(name, "PR_") || name == "BASE_SHA" || name == "HEAD_SHA" {
 			continue
 		}

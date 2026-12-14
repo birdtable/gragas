@@ -1451,7 +1451,8 @@ tasks:
   # The commit messages past origin/main, the checked-out branch's name and each pushed remote ref's name (HATCH_HOOK_REFS), read by
   # gate/public-text/check.mjs in texts mode under the pinned node, with gate/public-text/patterns.json: the plan,
   # milestone and bare-decision shapes and the rest of the public text's classes. It reports place, line and class
-  # and prints none of the text. No node, no commit past the base and nothing to read are each red.
+  # and prints none of the text. No node, and nothing to read, are each red; a detached HEAD at the base or behind it
+  # (the nightly's checkout, with no branch and no pushed ref) publishes nothing and is green.
   shapes:
     desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node)
     cmds:

@@ -413,3 +413,45 @@ func TestShapesPassesOnADetachedHeadAtTheBase(t *testing.T) {
 		t.Errorf("a detached head past the base, its message clean, is red (%d): %s%s", code, stdout.String(), stderr.String())
 	}
 }
+
+// TestShapesPassesOnADetachedHeadBehindTheBase is the nightly after a landing: the run's sha is main as it was, and
+// the job fetched a main that has moved on, so HEAD is an ancestor of origin/main and holds no commit past it.
+func TestShapesPassesOnADetachedHeadBehindTheBase(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	old := strings.TrimSpace(gitIn(t, dir, "rev-parse", "origin/main"))
+	git(t, dir, "switch", "-q", "main")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "A landing")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, dir, "switch", "-q", "--detach", old)
+	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule"}
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a detached head behind the base is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// TestShapesReadsTheMessageOfAPushedAnnotatedTag pushes an annotated tag whose own message holds a plan id, from a
+// checkout whose HEAD and commits are clean: the tag's message is published too, and is red without being printed.
+func TestShapesReadsTheMessageOfAPushedAnnotatedTag(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	git(t, dir, "tag", "-a", "-m", "Note about "+"g"+"12.3", "v1")
+	tag := strings.TrimSpace(gitIn(t, dir, "rev-parse", "v1"))
+	ref := hex.EncodeToString([]byte("refs/tags/v1"))
+	var stdout, stderr strings.Builder
+	code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + tag + ":" + strings.Repeat("0", 40) + ":" + ref}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code == 0 || !strings.Contains(out, "tag") || strings.Contains(out, "g"+"12.3") {
+		t.Errorf("the message of a pushed annotated tag is not red, or the text is printed (%d): %q", code, out)
+	}
+}
+
+// TestShapesReaderEnvDropsANameInAnyCase holds that Windows's case-less variable names reach the filter alike.
+func TestShapesReaderEnvDropsANameInAnyCase(t *testing.T) {
+	t.Parallel()
+	got := shapesReaderEnv([]string{"github_actions=true", "Github_Token=x", "pr_branch=b", "Base_Sha=1", "head_sha=2", "PATH=/bin"})
+	if len(got) != 1 || got[0] != "PATH=/bin" {
+		t.Errorf("a name in another case passes the filter: %q", got)
+	}
+}
