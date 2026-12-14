@@ -279,3 +279,45 @@ func TestShapesCheckReadsTheLinesEachCommitAdds(t *testing.T) {
 		t.Errorf("a clean added line is red (%d): %s%s", code, stdout.String(), stderr.String())
 	}
 }
+
+// TestShapesReadsOnlyWhatAPushNewlyPublishes holds the lower bound of the added lines to the remote sha the hook
+// hands on: an old commit with a plan id, already on the remote, does not refuse a push of a clean commit past it
+// (an existing branch); a new commit past it that adds one is red; and a push with no entry for the head, or a
+// new ref (an all-zero remote sha), reads the whole range from origin/main and is red on the old commit.
+func TestShapesReadsOnlyWhatAPushNewlyPublishes(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Base of the branch")
+	add := func(file, line, msg string) string {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		git(t, dir, "add", file)
+		git(t, dir, "commit", "-q", "-m", msg)
+		return strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+	}
+	old := add("old.txt", "see "+id+" here", "Add the old note")
+	clean := add("clean.txt", "a plain line", "Add a clean note")
+	ref := hex.EncodeToString([]byte("refs/heads/fine-branch"))
+	refs := func(local, remote string) []string {
+		return []string{"HATCH_HOOK_REFS=" + local + ":" + remote + ":" + ref}
+	}
+	run := func(env []string) (int, string) {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	if code, out := run(refs(clean, old)); code != 0 {
+		t.Errorf("a clean commit past an old hit already on the remote is red (%d): %s", code, out)
+	}
+	if code, _ := run(refs(clean, strings.Repeat("0", 40))); code == 0 {
+		t.Errorf("a new ref reads the whole range, and the old commit's plan id is green")
+	}
+	if code, _ := run(nil); code == 0 {
+		t.Errorf("a push with no refs reads the whole range, and the old commit's plan id is green")
+	}
+	fresh := add("new.txt", "see "+id+" again", "Add the new note")
+	if code, out := run(refs(fresh, old)); code == 0 || !strings.Contains(out, "new.txt") || strings.Contains(out, id) {
+		t.Errorf("a new commit adding a plan id is not red, or prints the text (%d): %q", code, out)
+	}
+}

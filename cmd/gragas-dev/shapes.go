@@ -192,7 +192,8 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 		talk.Text(fmt.Sprintf("shapes: HEAD is no commit, so no added line was read: %v\n", err))
 		return exitFailed
 	}
-	repoEnv := append(slices.Clone(environ), "BASE_SHA="+baseSha, "HEAD_SHA="+strings.TrimSpace(headSha))
+	head := strings.TrimSpace(headSha)
+	repoEnv := append(slices.Clone(environ), "BASE_SHA="+shapesNewSince(ctx, environ, dir, head, baseSha), "HEAD_SHA="+head)
 	code := shapesReader(ctx, node, dir, environ, stderr, "--texts", file)
 	if c := shapesReader(ctx, node, dir, repoEnv, stderr, "--repo", "."); c > code {
 		code = c
@@ -260,4 +261,37 @@ func shapesPushedRefs(environ []string) ([]shapesText, error) {
 // shapesFullSha is a whole object id: 40 or 64 lower-case hex digits, all zeros (a ref the remote does not hold) included.
 func shapesFullSha(s string) bool {
 	return (len(s) == 40 || len(s) == 64) && strings.Trim(s, "0123456789abcdef") == ""
+}
+
+// shapesNewSince is the sha the added lines are read from: what the push newly publishes. When every pushed ref whose
+// local sha is head already holds a remote sha this clone has (the HATCH_HOOK_REFS entries, read by
+// shapesPushedRefs first, so each is well formed), the first of them: the commits before it are on the remote and
+// public already, and a push is not refused for them. A new ref (an all-zero remote sha), a remote sha this clone
+// does not hold and a run with no entry for head read from base, the origin/main sha, which is stricter.
+func shapesNewSince(ctx context.Context, environ []string, dir, head, base string) string {
+	var raw string
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, shapesRefsVar+"="); ok {
+			raw = v
+		}
+	}
+	since := ""
+	for entry := range strings.SplitSeq(raw, ",") {
+		f := strings.Split(entry, ":")
+		if len(f) != 3 || f[0] != head {
+			continue
+		}
+		if strings.Trim(f[1], "0") == "" {
+			return base
+		}
+		if since == "" {
+			if sha, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", f[1]+"^{commit}"); err == nil {
+				since = strings.TrimSpace(sha)
+			}
+		}
+	}
+	if since == "" {
+		return base
+	}
+	return since
 }
