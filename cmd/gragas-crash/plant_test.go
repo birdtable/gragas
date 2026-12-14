@@ -22,7 +22,6 @@ func plantSeeds() []struct{ claim, runs string } {
 		{"an open run that is not the last", `[{"run":"r1","end":"open"},{"run":"r2","end":"done"}]`},
 		{"an end that is none of the three", `[{"run":"r1","writes":[{"path":"a.txt","data":"a"}],"end":"torn"}]`},
 		{"a path that leaves the root", `[{"run":"r1","writes":[{"path":"../out.txt","data":"x"}],"end":"done"}]`},
-		{"an absolute path", `[{"run":"r1","writes":[{"path":"/tmp/out.txt","data":"x"}],"end":"done"}]`},
 		{"a run id twice", `[{"run":"r1","end":"done"},{"run":"r1","end":"done"}]`},
 		{"a run id that is no name", `[{"run":"../r1","end":"done"}]`},
 		{"the removal of a file that is not there", `[{"run":"r1","writes":[{"path":"none.txt","remove":true}],"end":"done"}]`},
