@@ -169,7 +169,11 @@ func shapesCheck(ctx context.Context, environ []string, dir, tools string, texts
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return exitFailed
 	}
-	defer os.RemoveAll(tmp)
+	defer func() {
+		if rerr := os.RemoveAll(tmp); rerr != nil {
+			talk.Text(fmt.Sprintf("shapes: the temp folder was not removed: %v\n", rerr))
+		}
+	}()
 	file := filepath.Join(tmp, "texts.json")
 	if err := os.WriteFile(file, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))

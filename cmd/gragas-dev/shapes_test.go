@@ -120,7 +120,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 // shapesCheckRepo is a throwaway repository on a branch named branch, with a base on origin/main and one commit
 // past it whose message is msg, holding the tree's own copies of the public-text reader and patterns. tools is a
 // folder holding a node: the checkout's pinned one, else the one on PATH (a hosted runner has no .tools).
-func shapesCheckRepo(t *testing.T, branch, msg string) (dir, tools string) {
+func shapesCheckRepo(t *testing.T, branch, msg string) (string, string) {
 	t.Helper()
 	node := filepath.Join("..", "..", ".tools", "bin", "node")
 	if _, err := os.Stat(node); err != nil {
@@ -129,15 +129,11 @@ func shapesCheckRepo(t *testing.T, branch, msg string) (dir, tools string) {
 			t.Fatalf("no node to run the reader: run task tools (%v)", lerr)
 		}
 	}
-	abs, err := filepath.Abs(node)
+	tools, err := filepath.Abs(filepath.Dir(node))
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools = t.TempDir()
-	if err := os.Symlink(abs, filepath.Join(tools, "node")); err != nil {
-		t.Fatal(err)
-	}
-	dir = t.TempDir()
+	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "gate", "public-text"), 0o750); err != nil {
 		t.Fatal(err)
 	}
