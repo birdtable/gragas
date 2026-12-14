@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,7 +77,8 @@ func twoBranches(t *testing.T, dir string, env map[string]string, onSide, onMain
 // mergeSide merges side into main, uncommitted. A conflict in history.jsonl
 // is resolved as guard staged's own hint says, by git merge-file --union of
 // the three stages, and one in withdrawn.yaml by taking HEAD's list with what
-// the other side added, and each file of ours is taken as main holds it; any
+// the other side added, unless it is named in ours; each file of ours is taken
+// as main holds it, and is not combined first; any
 // other file left in conflict fails the journey.
 func mergeSide(t *testing.T, dir string, env map[string]string, ours ...string) {
 	t.Helper()
@@ -99,7 +101,7 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 	gitIn(t, dir, env, append([]string{"merge-file", "--union"}, paths...)...)
 	write(t, dir, "history.jsonl", read(t, stages, "2"))
 	gitIn(t, dir, env, "add", "history.jsonl")
-	if strings.Contains(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U"), "withdrawn.yaml") {
+	if strings.Contains(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U"), "withdrawn.yaml") && !slices.Contains(ours, "withdrawn.yaml") {
 		// both sides appended to the list: HEAD's, then what the other side added
 		base, mine, theirs := gitIn(t, dir, env, "show", ":1:withdrawn.yaml"), gitIn(t, dir, env, "show", ":2:withdrawn.yaml"), gitIn(t, dir, env, "show", ":3:withdrawn.yaml")
 		if !strings.HasPrefix(mine, base) || !strings.HasPrefix(theirs, base) {
@@ -170,6 +172,9 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that refuses good code") },
 		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that blocks a safe change") })
 	mergeSide(t, dir, env, "withdrawn.yaml")
+	if n := strings.Count(read(t, dir, "withdrawn.yaml"), "release: 1.0.0\n"); n != 1 {
+		t.Fatalf("the merged withdrawn list holds 1.0.0 %d times, want once:\n%s", n, read(t, dir, "withdrawn.yaml"))
+	}
 	allowed(t, "guard staged on the merge", staged(t, dir, env))
 	commitAll(t, dir, env)
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))
