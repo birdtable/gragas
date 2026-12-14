@@ -230,7 +230,7 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 	// by BASE_SHA and HEAD_SHA alone.
 	readEnv := shapesReaderEnv(environ)
 	code := shapesReader(ctx, node, dir, readEnv, stderr, "--texts", file)
-	if c := shapesPatches(ctx, environ, readEnv, push, node, head, stderr); c > code {
+	if c := shapesPatches(ctx, environ, push, shapesRead{node: node, head: head, env: readEnv}, stderr); c > code {
 		code = c
 	}
 	if code != exitDone {
@@ -385,6 +385,12 @@ func shapesPublished(ctx context.Context, environ []string, dir, base string) ([
 	return not, nil
 }
 
+// shapesRead is the reader of a push: the pinned node, HEAD's sha and the environment the reader gets.
+type shapesRead struct {
+	node, head string
+	env        []string
+}
+
 // shapesPatches reads the lines each unpublished commit of HEAD adds, with the reader's repository mode, one run a
 // commit. The reader takes a base sha and reads merge-base..head, and no range of it can leave out a merged branch's
 // commits that are public already, so each commit is given as a pair of made commits in a scratch object store (the
@@ -392,14 +398,14 @@ func shapesPublished(ctx context.Context, environ []string, dir, base string) ([
 // automatic merge, so a merge reads what it changes from that, as the reader's remerge diff does, and none of the
 // merged branch's lines), the head holds the commit's tree and its author and committer. The reader's range is that one
 // commit, and its patch is the commit's own. The message is read in the texts run, and is empty here.
-func shapesPatches(ctx context.Context, environ, readEnv []string, push shapesPush, node, head string, stderr io.Writer) int {
+func shapesPatches(ctx context.Context, environ []string, push shapesPush, read shapesRead, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	dir := push.dir
 	fail := func(err error) int {
 		talk.Text(fmt.Sprintf("shapes: the unpublished commits could not be read: %v\n", err))
 		return exitFailed
 	}
-	list, err := secretsGit(ctx, environ, dir, append([]string{"rev-list", "--reverse", "--topo-order", head}, push.not...)...)
+	list, err := secretsGit(ctx, environ, dir, append([]string{"rev-list", "--reverse", "--topo-order", read.head}, push.not...)...)
 	if err != nil {
 		return fail(err)
 	}
@@ -426,9 +432,9 @@ func shapesPatches(ctx context.Context, environ, readEnv []string, push shapesPu
 		if err != nil {
 			return fail(err)
 		}
-		env := append(slices.Clone(readEnv), store...)
+		env := append(slices.Clone(read.env), store...)
 		env = append(env, "BASE_SHA="+base, "HEAD_SHA="+tip)
-		if c := shapesReader(ctx, node, dir, env, stderr, "--repo", "."); c > code {
+		if c := shapesReader(ctx, read.node, dir, env, stderr, "--repo", "."); c > code {
 			code = c
 		}
 	}
@@ -468,7 +474,7 @@ func shapesPatchPair(ctx context.Context, environ, store []string, dir, sha stri
 		// A conflicted merge ends 1 and still writes the tree it made, with the markers in it: that is the tree read.
 		res, rerr := progRun{name: "git", dir: dir, args: []string{"merge-tree", "--write-tree", "--no-messages", parents[0], parents[1]}, env: overVars(overVars(environ, gitScanEnv()), who), timeout: outputTimeout}.do(ctx)
 		if rerr != nil || res.Code > 1 {
-			return "", "", fmt.Errorf("git merge-tree of a merge failed: %v", rerr)
+			return "", "", fmt.Errorf("git merge-tree of a merge failed (%d): %w", res.Code, rerr)
 		}
 		auto, _, _ = strings.Cut(strings.TrimSpace(string(res.Stdout)), "\n")
 	}
