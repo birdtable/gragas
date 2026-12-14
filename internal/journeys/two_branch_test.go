@@ -154,10 +154,11 @@ func TestTwoBranchesThatEachPromoteARuleMergeAndEndDone(t *testing.T) {
 }
 
 // TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries (A38):
-// 1.0.0 withdrawn on main and on side, the two lines kept by the union, is
-// one gate finding of check that names the release and both entries. Each
-// side's withdrawn list says the same, so git merges it to one entry and
-// validate has nothing to say; only the history holds the change twice.
+// 1.0.0 withdrawn on main and on side, each for its own reason, the two lines
+// kept by the union and the withdrawn list taken as main holds it, is one gate
+// finding of check that names the release and both entries. The list holds the
+// release once, so validate has nothing to say; only the history holds the
+// change twice.
 // Risk: a withdraw made on two branches is recorded twice and passes, so the
 // history no longer says once what happened to the release.
 // Cheaper: the gate's unit test holds the finding on hand-written lines; this
@@ -166,9 +167,9 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 	t.Parallel()
 	dir, env := twoBranchRepo(t)
 	twoBranches(t, dir, env,
-		func() { withdrawApplied(t, dir, env, "1.0.0") },
-		func() { withdrawApplied(t, dir, env, "1.0.0") })
-	mergeSide(t, dir, env)
+		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that refuses good code") },
+		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that blocks a safe change") })
+	mergeSide(t, dir, env, "withdrawn.yaml")
 	allowed(t, "guard staged on the merge", staged(t, dir, env))
 	commitAll(t, dir, env)
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))

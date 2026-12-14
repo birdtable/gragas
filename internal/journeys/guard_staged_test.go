@@ -76,10 +76,19 @@ func commitAll(t *testing.T, dir string, env map[string]string) {
 // HEAD first when the repository has none.
 func withdrawApplied(t *testing.T, dir string, env map[string]string, release string) {
 	t.Helper()
+	withdrawBecause(t, dir, env, release, "a rule that refuses good code")
+}
+
+// withdrawBecause is withdrawApplied with the reason named, so two branches
+// that withdraw one release in the same second still write two different
+// history lines (the line holds the command and its reason, and the time to
+// the second).
+func withdrawBecause(t *testing.T, dir string, env map[string]string, release, reason string) {
+	t.Helper()
 	if gitTry(t, dir, env, "rev-parse", "-q", "--verify", "refs/tags/v"+release) != nil {
 		gitIn(t, dir, env, "tag", "v"+release)
 	}
-	if r := run(t, dir, env, "withdraw", release, "--reason", "a rule that refuses good code", "--apply", "--confirm", release); r.code != 0 {
+	if r := run(t, dir, env, "withdraw", release, "--reason", reason, "--apply", "--confirm", release); r.code != 0 {
 		t.Fatalf("withdraw %s: exit %d\n%s%s", release, r.code, r.stdout, r.stderr)
 	}
 }
