@@ -248,6 +248,32 @@ func TestPinIsOneCanonicalLine(t *testing.T) {
 	}
 }
 
+// TestAPinLineIsHeldAtItsCap: a pin line of 64 KiB, its newline not counted,
+// is read whole, and a line one byte longer is refused at line 1, naming the
+// cap.
+// boundary: maxPinLine
+// Risk: a pin a byte under the cap refused, or a line past it held.
+func TestAPinLineIsHeldAtItsCap(t *testing.T) {
+	t.Parallel()
+	const most = 64 << 10
+	// The rulebook's name pads the line: a clean pin's line with an empty
+	// name, less its newline, and the name's bytes are the line's length.
+	pad := most - (len(with(t, "rulebook", "")) - 1)
+	name := strings.Repeat("r", pad)
+	at := with(t, "rulebook", name)
+	if n := len(at) - 1; n != most {
+		t.Fatalf("the line at the cap is %d bytes, want %d", n, most)
+	}
+	pin, err := project.ParsePin(pinNames(t), pinFile, []byte(at))
+	if err != nil {
+		t.Fatalf("ParsePin of a line of %d bytes: %v", most, err)
+	}
+	if pin.Rulebook != name {
+		t.Errorf("ParsePin of a line of %d bytes read a rulebook of %d bytes, want %d", most, len(pin.Rulebook), pad)
+	}
+	refused(t, with(t, "rulebook", name+"r"), pinFile+":1: is longer than 65536 bytes, which no pin is: a pin holds "+keyList)
+}
+
 func TestPinRefusesAMissingMember(t *testing.T) {
 	t.Parallel()
 	for _, key := range []string{"rulebook", "source", "parts", "format"} {
