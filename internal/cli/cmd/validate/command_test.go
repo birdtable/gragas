@@ -214,6 +214,9 @@ func (s *session) Upgrade(context.Context, kit.Cmd) int                         
 func (s *session) Waive(context.Context, kit.Cmd, model.WaiveRule) int                     { return 0 }
 func (s *session) Baseline(context.Context, kit.Cmd, model.CountBaseline) int              { return 0 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
+func (s *session) RuleNew(context.Context, kit.Cmd, model.NewStoredRule) int               { return 0 }
+func (s *session) RuleEdit(context.Context, kit.Cmd, model.EditStoredRule) int             { return 0 }
+func (s *session) RuleRetire(context.Context, kit.Cmd, model.RetireStoredRule) int         { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int { return 0 }
 func (s *session) Undo(context.Context, kit.Cmd) int                                       { return 0 }
 func (s *session) Bind(context.Context, kit.Cmd, model.BindRule) int                       { return 0 }

@@ -1,0 +1,117 @@
+package journeys
+
+import (
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-console/uitest"
+)
+
+// TestTheRuleCommandGoldens: gragas rule with no word shows the words that
+// change a rule, at three widths. Each golden is new and is read by a person in
+// the diff before it lands (tests.generated.5).
+// Risk: the command a person reaches for to change a rule stops naming its
+// words, or its help names a rule that can go away.
+func TestTheRuleCommandGoldens(t *testing.T) {
+	t.Parallel()
+	for _, cols := range []string{"80", "60", "40"} {
+		dir, env := t.TempDir(), ruleEnv(t)
+		env["COLUMNS"] = cols
+		r := run(t, dir, env, "rule")
+		if r.code != 0 {
+			t.Fatalf("%s columns: exit %d\n%s%s", cols, r.code, r.stdout, r.stderr)
+		}
+		for _, word := range []string{"new", "edit", "retire"} {
+			if !strings.Contains(r.stdout, word) {
+				t.Errorf("%s columns: the help does not name %q\n%s", cols, word, r.stdout)
+			}
+		}
+		uitest.Golden(t, "rule-help-"+cols, transcript([]string{"rule"}, r))
+	}
+}
+
+// ruleRun runs gragas rule in a rulebook folder.
+func ruleRun(t *testing.T, dir string, args ...string) result {
+	t.Helper()
+	env, _ := folders(t)
+	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+journeyGit(t)+"\n")
+	env["GRAGAS_CONFIG"] = settings
+	env["COLUMNS"] = "80"
+	env["GRAGAS_NAMES_FILE"] = ""
+	return run(t, dir, env, append([]string{"rule"}, args...)...)
+}
+
+// TestRuleNewThenValidateIsCleanAndOnlyApplyWrites: in a rulebook init made,
+// rule new without --apply shows its plan and writes nothing, and with --apply
+// it adds one line to rules.jsonl and one entry to history.jsonl, after which
+// validate still ends done with no finding (its count of rules is not the store's yet).
+// Risk: the editor writes a line the store refuses, or writes without --apply.
+func TestRuleNewThenValidateIsCleanAndOnlyApplyWrites(t *testing.T) {
+	t.Parallel()
+	dir := newFolder(t)
+	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	before := readTree(t, dir)
+	args := []string{"new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must"}
+	if r := ruleRun(t, dir, args...); r.code == 0 {
+		t.Fatalf("rule new without --apply: exit 0\n%s%s", r.stdout, r.stderr)
+	}
+	if after := readTree(t, dir); !maps.Equal(before, after) {
+		t.Fatalf("rule new without --apply wrote: %v", changedFiles(before, after))
+	}
+	if r := ruleRun(t, dir, append(args, "--apply")...); r.code != 0 {
+		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	changed := changedFiles(before, readTree(t, dir))
+	if !slices.Equal(changed, []string{"history.jsonl", "rules.jsonl"}) {
+		t.Fatalf("rule new --apply changed %v, want history.jsonl and rules.jsonl", changed)
+	}
+	if v := validateRun(t, dir, "80"); v.code != 0 || !strings.Contains(v.stdout, "0 findings") {
+		t.Fatalf("validate: exit %d\n%s%s", v.code, v.stdout, v.stderr)
+	}
+}
+
+// readTree is every file of a folder outside .git, by its slash path.
+func readTree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	m := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			if d != nil && d.IsDir() && d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return err
+		}
+		b, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(dir, p)
+		m[filepath.ToSlash(rel)] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// changedFiles names the files that differ between two trees, sorted.
+func changedFiles(a, b map[string]string) []string {
+	var out []string
+	for p, v := range b {
+		if old, ok := a[p]; !ok || old != v {
+			out = append(out, p)
+		}
+	}
+	for p := range a {
+		if _, ok := b[p]; !ok {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return out
+}

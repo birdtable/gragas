@@ -61,6 +61,7 @@ TestThePtyLink
 TestThePtyMenuInEachContext
 TestThePtyProve
 TestThePtyRefusal
+TestTheRuleCommandGoldens
 TestTheStatusCaseGoldens
 TestTheStatusGoldens
 TestTheToolsGoldens
