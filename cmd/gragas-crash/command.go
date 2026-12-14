@@ -10,11 +10,13 @@ import (
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/assets"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/host/sandbox"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -134,6 +136,9 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Dependencies: root.NoDependencies{},
 		History:      root.NoHistory{},
 		Terminal:     out, FileNames: tree,
+
+		// The store, as cmd/gragas wires it: a rule command loads the rulebook's tables into it.
+		Store: hoststore.New(contract.TableFiles()),
 
 		FileJournal: countingFileJournal{FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts}, b: b, w: writer},
 	}
