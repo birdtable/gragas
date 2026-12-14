@@ -162,13 +162,21 @@ func verbFetch() verb {
 // ends inside the fetch's deadline. In a test of this package, and only
 // there, the test's own CA may be named (testCA).
 func (g *Git) httpPairs() ([]gitrun.Arg, []gitrun.Kind) {
-	pairs := words("-c", "http.sslVerify=true", "-c", "http.proxy=", "-c", "http.followRedirects=false",
-		"-c", "http.extraHeader=", "-c", "http.cookieFile=",
-		"-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=30")
+	var pairs []gitrun.Arg
+	for _, c := range httpConfig() {
+		pairs = append(pairs, words("-c", c)...)
+	}
 	if g.testCA() == "" {
 		return pairs, nil
 	}
 	return append(pairs, gitrun.Word("-c"), gitrun.Joined("http.sslCAInfo=", gitrun.Path())), []gitrun.Kind{gitrun.Path()}
+}
+
+// httpConfig is the -c pairs of httpPairs, which a listing of a URL's tags
+// runs with too (listing).
+func httpConfig() []string {
+	return []string{"http.sslVerify=true", "http.proxy=", "http.followRedirects=false",
+		"http.extraHeader=", "http.cookieFile=", "http.lowSpeedLimit=1000", "http.lowSpeedTime=30"}
 }
 
 // testCA is the CA file a test of this package set (WithCA), and "" in any

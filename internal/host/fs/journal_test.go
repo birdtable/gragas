@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/parser"
 	"go/token"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -125,9 +126,10 @@ type failing struct{}
 
 var errDisk = errors.New("the disk is full")
 
-func (failing) Replace(model.Root, string, []byte) error { return errDisk }
-func (failing) Append(model.Root, string, []byte) error  { return errDisk }
-func (failing) Remove(model.Root, string) error          { return errDisk }
+func (failing) Replace(model.Root, string, []byte) error        { return errDisk }
+func (failing) ReplaceFrom(model.Root, string, io.Reader) error { return errDisk }
+func (failing) Append(model.Root, string, []byte) error         { return errDisk }
+func (failing) Remove(model.Root, string) error                 { return errDisk }
 func (failing) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
 	return errDisk
 }

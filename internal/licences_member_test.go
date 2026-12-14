@@ -247,7 +247,7 @@ func TestNoPackageButTheRowsModuleLiesUnderARowsPath(t *testing.T) {
 	seen := 0
 	for _, sys := range []string{"linux/amd64", "linux/arm64", "darwin/arm64", "windows/amd64"} {
 		goos, goarch, _ := strings.Cut(sys, "/")
-		out, err := inRoot([]string{"GOOS=" + goos, "GOARCH=" + goarch, "CGO_ENABLED=0"}, "go", "list", "-deps", "-test", "-f", "{{.ImportPath}} {{if .Module}}{{.Module.Path}}{{end}}", "./...").Output()
+		out, err := inRoot([]string{"GOOS=" + goos, "GOARCH=" + goarch, "CGO_ENABLED=1"}, "go", "list", "-deps", "-test", "-f", "{{.ImportPath}} {{if .Module}}{{.Module.Path}}{{end}}", "./...").Output()
 		if err != nil {
 			t.Fatalf("go list -deps for %s: %v", sys, err)
 		}

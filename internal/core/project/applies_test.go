@@ -1,16 +1,16 @@
 package project_test
 
 import (
-	"path"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 )
 
-// glob matches a folder by path.Match, which the cases' globs stay inside.
+// glob matches a folder by pathglob, which the cases' globs stay inside.
 func glob(g, dir string) bool {
-	ok, err := path.Match(g, dir)
+	ok, err := pathglob.Matches(g, dir)
 	return err == nil && ok
 }
 
