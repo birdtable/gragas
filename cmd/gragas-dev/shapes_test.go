@@ -1,0 +1,462 @@
+package main
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+)
+
+// TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the entries it makes: each commit's whole
+// message, placed by the short hash, and each branch name. A plan-id commit
+// subject, a merge subject made from a plan-id branch and a branch name each land as one entry with its
+// place. It checks no pattern.
+func TestShapesGatherReadsWhatADiffDoesNotCarry(t *testing.T) {
+	t.Parallel()
+	plan := "g" + "12.3"
+	log := "1a2b3c4d5e\x00Land " + plan + " the thing\n\nbody line\n\x01" + "9f8e7d6c5b\x00Merge branch '" + plan + "-the-thing' into main\n\x01" + "0a0a0a0a0a\x00Silence gosec G204\n\x01"
+	got, err := shapesGather(log, []string{plan + "-the-thing", ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []shapesText{
+		{"commit 1a2b3c4 message", "Land " + plan + " the thing\n\nbody line\n"},
+		{"commit 9f8e7d6 message", "Merge branch '" + plan + "-the-thing' into main\n"},
+		{"commit 0a0a0a0 message", "Silence gosec G204\n"},
+		{"branch name", plan + "-the-thing"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("text %d is %v, want %v", i, got[i], want[i])
+		}
+	}
+	if got, _ := shapesGather("", nil); len(got) != 0 {
+		t.Errorf("nothing pushed reads something: %v", got)
+	}
+	if _, err := shapesGather("short\x00x\x01", nil); err == nil || !strings.Contains(err.Error(), "not a commit") {
+		t.Errorf("a malformed log line is not an error: %v", err)
+	}
+}
+
+// TestShapesJSONIsWhatTheReaderParses holds the hand-written JSON to encoding/json's reading: quotes, backslashes,
+// controls, a newline, non-ASCII and an astral rune come back as the text given.
+func TestShapesJSONIsWhatTheReaderParses(t *testing.T) {
+	t.Parallel()
+	in := []shapesText{{"commit 1a2b3c4 message", "a \"q\" \\ \t\n\x01 é 😀"}, {"branch name", "topic-x"}}
+	var got []shapesText
+	if err := json.Unmarshal(shapesJSON(in), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != in[0] || got[1] != in[1] {
+		t.Errorf("got %q, want %q", got, in)
+	}
+}
+
+// TestShapesRunWritesTheEntriesAndPrintsNoText runs the command over a real repository with a base and two
+// commits past it, one with a plan-id subject and one a merge subject from a plan-id branch, on a plan-id
+// branch. It asserts the file holds each as an entry with its place, and that the run prints
+// nothing, so no text reaches a log. With no commit past the base, no branch it is red.
+func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
+	t.Parallel()
+	plan := "g" + "12.3"
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, dir, "switch", "-q", "--create", plan+"-the-thing")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Land "+plan+" the thing")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch '"+plan+"-other' into main")
+	out := filepath.Join(t.TempDir(), "texts.json")
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	if stdout.String() != "" || stderr.String() != "" {
+		t.Errorf("the run printed: %q %q", stdout.String(), stderr.String())
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []shapesText
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	places := map[string]string{}
+	for _, e := range got {
+		places[e.Place] = e.Text
+	}
+	if len(got) != 3 || places["branch name"] != plan+"-the-thing" {
+		t.Errorf("entries: %q", got)
+	}
+	n := 0
+	for place, text := range places {
+		if strings.HasPrefix(place, "commit ") && (strings.Contains(text, plan+" the thing") || strings.Contains(text, plan+"-other")) {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("the two commit messages are not entries: %q", got)
+	}
+	empty := t.TempDir()
+	git(t, empty, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, empty)
+	git(t, empty, "commit", "-q", "--allow-empty", "-m", "Base")
+	git(t, empty, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, empty, "switch", "-q", "--detach", "refs/remotes/origin/main")
+	if code := runShapes(t.Context(), nil, []string{"-C", empty, "--base", "refs/remotes/origin/main", "--out", out}, &stdout, &stderr); code == 0 {
+		t.Errorf("nothing pushed is green")
+	}
+}
+
+// shapesCheckRepo is a throwaway repository on a branch named branch, with a base on origin/main and one commit
+// past it whose message is msg, holding the tree's own copies of the public-text reader and patterns. tools is a
+// folder holding a node: the checkout's pinned one, else the one on PATH (a hosted runner has no .tools).
+func shapesCheckRepo(t *testing.T, branch, msg string) (string, string) {
+	t.Helper()
+	node := filepath.Join("..", "..", ".tools", "bin", "node")
+	if _, err := os.Stat(node); err != nil {
+		var lerr error
+		if node, lerr = exec.LookPath("node"); lerr != nil {
+			t.Fatalf("no node to run the reader: run task tools (%v)", lerr)
+		}
+	}
+	tools, err := filepath.Abs(filepath.Dir(node))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "gate", "public-text"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"check.mjs", "patterns.json"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "gate", "public-text", n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "gate", "public-text", n), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, dir, "switch", "-q", "--create", branch)
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", msg)
+	return dir, tools
+}
+
+// TestShapesCheckIsRedOnEachClassInEachPlace plants each class the reader holds (a plan id, a milestone, a bare
+// decision) in each place a push carries one: a commit subject, a merge subject made from a branch of that name,
+// and the branch name. Each is red, names its place and class, and prints none of the
+// matched text; a gosec rule id such as G204 and a clean push stay green. The ids are joined from parts here, so
+// this file holds none.
+func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
+	t.Parallel()
+	ids := map[string]string{"plan": "g" + "12.3", "milestone": "G" + "4", "bare-decision": "D" + "7"}
+	for class, id := range ids {
+		cases := []struct{ name, branch, msg, place string }{
+			{"commit subject", "fine-branch", "Land " + id + " now", "commit"},
+			{"merge subject", "fine-branch", "Merge branch '" + id + "-x' into main", "commit"},
+			{"branch name", id + "-the-thing", "Fine message", "branch name"},
+		}
+		for _, c := range cases {
+			t.Run(class+"/"+c.name, func(t *testing.T) {
+				t.Parallel()
+				dir, tools := shapesCheckRepo(t, c.branch, c.msg)
+				var stdout, stderr strings.Builder
+				code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+				if code == 0 {
+					t.Fatalf("a %s in a %s is green", class, c.name)
+				}
+				out := stdout.String() + stderr.String()
+				if !strings.Contains(out, c.place) || !strings.Contains(out, class) {
+					t.Errorf("the report does not name the place %q and class %q: %q", c.place, class, out)
+				}
+				if strings.Contains(out, id) {
+					t.Errorf("the report prints the matched text: %q", out)
+				}
+			})
+		}
+	}
+	t.Run("clean", func(t *testing.T) {
+		t.Parallel()
+		dir, tools := shapesCheckRepo(t, "fine-branch", "Silence gosec G"+"204 on the call")
+		var stdout, stderr strings.Builder
+		if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+			t.Errorf("a clean push is red (%d): %s%s", code, stdout.String(), stderr.String())
+		}
+	})
+	t.Run("pushed ref name", func(t *testing.T) {
+		t.Parallel()
+		for class, id := range ids {
+			dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+			ref := hex.EncodeToString([]byte("refs/heads/" + id + "-the-thing"))
+			env := []string{"HATCH_HOOK_REFS=" + strings.Repeat("a", 40) + ":" + strings.Repeat("0", 40) + ":" + ref}
+			var stdout, stderr strings.Builder
+			code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+			out := stdout.String() + stderr.String()
+			if code == 0 || !strings.Contains(out, "pushed ref name") || !strings.Contains(out, class) || strings.Contains(out, id) {
+				t.Errorf("a %s in a remote ref name, local branch clean: exit %d, %q", class, code, out)
+			}
+		}
+		clean := hex.EncodeToString([]byte("refs/heads/fine-branch"))
+		dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+		var stdout, stderr strings.Builder
+		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + strings.Repeat("a", 40) + ":" + strings.Repeat("0", 40) + ":" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+			t.Errorf("a clean remote ref is red (%d): %s%s", code, stdout.String(), stderr.String())
+		}
+		a, z := strings.Repeat("a", 40), strings.Repeat("0", 40)
+		bad64 := strings.Repeat("b", 64)
+		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad64 + ":" + z + ":" + clean + "," + a + ":" + strings.Repeat("0", 64) + ":" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+			t.Errorf("a 64-digit sha or an all-zero remote sha is red (%d): %s%s", code, stdout.String(), stderr.String())
+		}
+		for _, bad := range []string{
+			"aa:00", "aa:00:zz", "aa:00:", a + ":" + z,
+			"aa:00:" + clean, // shas too short
+			a + ":" + z + ":" + strings.ToUpper(clean),                 // upper-case hex name
+			strings.ToUpper(a) + ":" + z + ":" + clean,                 // upper-case local sha
+			a + ":" + strings.Repeat("0", 41) + ":" + clean,            // a sha of 41
+			a + ":" + strings.Repeat("g", 40) + ":" + clean,            // a sha that is no hex
+			a + ":" + z + ":" + hex.EncodeToString([]byte("a\x00b")),   // a NUL in the name
+			a + ":" + z + ":" + hex.EncodeToString([]byte{0xff, 0xfe}), // no UTF-8
+		} {
+			if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+				t.Errorf("an unreadable entry %q is green", bad)
+			}
+		}
+	})
+	t.Run("no node", func(t *testing.T) {
+		t.Parallel()
+		dir, _ := shapesCheckRepo(t, "fine-branch", "Fine")
+		var stdout, stderr strings.Builder
+		if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", t.TempDir(), "--check"}, &stdout, &stderr); code == 0 {
+			t.Errorf("a missing node is green")
+		}
+	})
+}
+
+// TestShapesCheckReadsTheLinesEachCommitAdds plants a plan id, joined from parts, in a line a commit adds to a file
+// and a later commit removes, so the head diff holds none: the commit's own patch is public, and the check is red
+// on it, naming the commit and the class and printing none of the text. A pushed range whose added lines are
+// clean stays green.
+func TestShapesCheckReadsTheLinesEachCommitAdds(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Add a note")
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "note.txt")
+	git(t, dir, "commit", "-q", "-m", "Add the note")
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+		t.Fatalf("a plan id in an added line is green")
+	} else if out := stdout.String() + stderr.String(); !strings.Contains(out, "note.txt") || !strings.Contains(out, "plan") || strings.Contains(out, id) {
+		t.Errorf("the report does not name the file and class, or prints the text (%d): %q", code, out)
+	}
+	git(t, dir, "rm", "-q", "note.txt")
+	git(t, dir, "commit", "-q", "-m", "Drop the note")
+	stdout.Reset()
+	stderr.Reset()
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+		t.Errorf("a plan id a later commit removes is green: the earlier commit's patch is public")
+	}
+	clean, ctools := shapesCheckRepo(t, "fine-branch", "Add a note")
+	if err := os.WriteFile(filepath.Join(clean, "note.txt"), []byte("a plain line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, clean, "add", "note.txt")
+	git(t, clean, "commit", "-q", "-m", "Add the note")
+	stdout.Reset()
+	stderr.Reset()
+	if code := runShapes(t.Context(), nil, []string{"-C", clean, "--tools", ctools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a clean added line is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// TestShapesReadsOnlyWhatAPushNewlyPublishes holds the lower bound of the added lines to the remote sha the hook
+// hands on: an old commit with a plan id, already on the remote, does not refuse a push of a clean commit past it
+// (an existing branch); a new commit past it that adds one is red; and a push with no entry for the head, or a
+// new ref (an all-zero remote sha), reads the whole range from origin/main and is red on the old commit.
+func TestShapesReadsOnlyWhatAPushNewlyPublishes(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Base of the branch")
+	add := func(file, line, msg string) string {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		git(t, dir, "add", file)
+		git(t, dir, "commit", "-q", "-m", msg)
+		return strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+	}
+	old := add("old.txt", "see "+id+" here", "Add the old note")
+	clean := add("clean.txt", "a plain line", "Add a clean note")
+	ref := hex.EncodeToString([]byte("refs/heads/fine-branch"))
+	refs := func(local, remote string) []string {
+		return []string{"HATCH_HOOK_REFS=" + local + ":" + remote + ":" + ref}
+	}
+	run := func(env []string) (int, string) {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	if code, out := run(refs(clean, old)); code != 0 {
+		t.Errorf("a clean commit past an old hit already on the remote is red (%d): %s", code, out)
+	}
+	if code, _ := run(refs(clean, strings.Repeat("0", 40))); code == 0 {
+		t.Errorf("a new ref reads the whole range, and the old commit's plan id is green")
+	}
+	if code, out := run(refs(clean, strings.Repeat("b", 40))); code == 0 || !strings.Contains(out, "old.txt") || strings.Contains(out, id) {
+		t.Errorf("a remote sha this clone does not hold reads from origin/main, and the old commit's plan id is not red, or the text is printed (%d): %q", code, out)
+	}
+	if code, _ := run(nil); code == 0 {
+		t.Errorf("a push with no refs reads the whole range, and the old commit's plan id is green")
+	}
+	fresh := add("new.txt", "see "+id+" again", "Add the new note")
+	if code, out := run(refs(fresh, old)); code == 0 || !strings.Contains(out, "new.txt") || strings.Contains(out, id) {
+		t.Errorf("a new commit adding a plan id is not red, or prints the text (%d): %q", code, out)
+	}
+}
+
+// TestShapesReaderIgnoresActionsVariables runs the check with the variables a scheduled Actions run holds: the reader
+// must not read them (it would end 2 off a pull request, or take another range from the event file).
+func TestShapesReaderIgnoresActionsVariables(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	empty := filepath.Join(t.TempDir(), "event.json")
+	if err := os.WriteFile(empty, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule", "GITHUB_EVENT_PATH=" + empty, "GITHUB_TOKEN=placeholder", "PR_BRANCH=other", "BASE_SHA=x", "HEAD_SHA=y"}
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a clean push is red under Actions' variables (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// TestShapesDoesNotReadTheBaseBranchMergedIn pushes a branch again after it merged origin/main: the commits of main
+// (one holds a plan id) are public already and are not the push's, while a new commit of the branch that adds one is red.
+func TestShapesDoesNotReadTheBaseBranchMergedIn(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
+	pushed := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+	git(t, dir, "switch", "-q", "main")
+	if err := os.WriteFile(filepath.Join(dir, "main.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "main.txt")
+	git(t, dir, "commit", "-q", "-m", "Main note")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, dir, "switch", "-q", "fine-branch")
+	git(t, dir, "merge", "-q", "--no-ff", "-m", "Merge main", "main")
+	ref := hex.EncodeToString([]byte("refs/heads/fine-branch"))
+	run := func() (int, string) {
+		head := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + head + ":" + pushed + ":" + ref}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	if code, out := run(); code != 0 {
+		t.Errorf("a merge of main into a pushed branch reads main's commits (%d): %s", code, out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "new.txt"), []byte("see "+id+" again\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "new.txt")
+	git(t, dir, "commit", "-q", "-m", "Add the new note")
+	if code, out := run(); code == 0 || !strings.Contains(out, "new.txt") || strings.Contains(out, id) {
+		t.Errorf("a new commit after the merge is not red, or prints the text (%d): %q", code, out)
+	}
+}
+
+// TestShapesReadsTheMessageOfAPushedCommitThatIsNotHead pushes a commit whose message holds a plan id from a checkout
+// whose HEAD has the same tree and a clean message (the commit amended in its message only): the hook runs the task
+// once on the checkout, and the pushed commit's own message is red.
+func TestShapesReadsTheMessageOfAPushedCommitThatIsNotHead(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	git(t, dir, "branch", "other")
+	git(t, dir, "switch", "-q", "other")
+	git(t, dir, "commit", "-q", "--amend", "--allow-empty", "-m", "Note about "+"g"+"12.3")
+	bad := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+	git(t, dir, "switch", "-q", "fine-branch")
+	ref := hex.EncodeToString([]byte("refs/heads/other"))
+	var stdout, stderr strings.Builder
+	code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad + ":" + strings.Repeat("0", 40) + ":" + ref}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code == 0 || !strings.Contains(out, "message") || strings.Contains(out, "g"+"12.3") {
+		t.Errorf("the message of a pushed commit that is not HEAD is not red, or the text is printed (%d): %q", code, out)
+	}
+}
+
+// TestShapesPassesOnADetachedHeadAtTheBase is the nightly's checkout: main's head by its sha, no branch, no pushed ref.
+// Nothing is published, so it is green; a detached head past the base reads that commit's message as before.
+func TestShapesPassesOnADetachedHeadAtTheBase(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	git(t, dir, "switch", "-q", "--detach", "origin/main")
+	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule"}
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a detached head at the base is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+	git(t, dir, "switch", "-q", "--detach", "fine-branch")
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a detached head past the base, its message clean, is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// TestShapesPassesOnADetachedHeadBehindTheBase is the nightly after a landing: the run's sha is main as it was, and
+// the job fetched a main that has moved on, so HEAD is an ancestor of origin/main and holds no commit past it.
+func TestShapesPassesOnADetachedHeadBehindTheBase(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	old := strings.TrimSpace(gitIn(t, dir, "rev-parse", "origin/main"))
+	git(t, dir, "switch", "-q", "main")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "A landing")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	git(t, dir, "switch", "-q", "--detach", old)
+	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule"}
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a detached head behind the base is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// TestShapesReadsTheMessageOfAPushedAnnotatedTag pushes an annotated tag whose own message holds a plan id, from a
+// checkout whose HEAD and commits are clean: the tag's message is published too, and is red without being printed.
+func TestShapesReadsTheMessageOfAPushedAnnotatedTag(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	git(t, dir, "tag", "-a", "-m", "Note about "+"g"+"12.3", "v1")
+	tag := strings.TrimSpace(gitIn(t, dir, "rev-parse", "v1"))
+	ref := hex.EncodeToString([]byte("refs/tags/v1"))
+	var stdout, stderr strings.Builder
+	code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + tag + ":" + strings.Repeat("0", 40) + ":" + ref}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code == 0 || !strings.Contains(out, "tag") || strings.Contains(out, "g"+"12.3") {
+		t.Errorf("the message of a pushed annotated tag is not red, or the text is printed (%d): %q", code, out)
+	}
+}
+
+// TestShapesReaderEnvDropsANameInAnyCase holds that a variable's name is dropped in whatever case it is set.
+func TestShapesReaderEnvDropsANameInAnyCase(t *testing.T) {
+	t.Parallel()
+	got := shapesReaderEnv([]string{"github_actions=true", "Github_Token=x", "pr_branch=b", "Base_Sha=1", "head_sha=2", "LANG=C"})
+	if len(got) != 1 || got[0] != "LANG=C" {
+		t.Errorf("a name in another case passes the filter: %q", got)
+	}
+}

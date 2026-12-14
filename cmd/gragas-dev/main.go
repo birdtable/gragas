@@ -59,6 +59,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tools-cross --platforms goos/goarch,... id=package... [--bin dir] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
+       gragas-dev public-text-patterns [--apply] [-C dir]
+       gragas-dev shapes (--out file | --check [--tools dir]) [--base ref] [--branch name]... [-C dir]
        gragas-dev pin-place [-C dir]
        gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
@@ -133,6 +135,13 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
            grafts file, a line git wrote to gitleaks's stderr, or a count of commits
            scanned that is not git's own log's
+  public-text-patterns  fetch ci's public-text files at the commit public-text.yml calls and, with
+           --apply, write the copies and then the pin under gate/public-text, each by
+           Writer.Replace; a failed or empty fetch writes nothing and is red
+  shapes   write what a diff does not carry as JSON, a list of {place, text}: each commit
+           message past the base, the checked-out and each --branch name, and each ref name the hook's HATCH_HOOK_REFS publishes, (a pull request's title is public-text.yml's);
+           with --check, read by gate/public-text/check.mjs under the pinned node and end with its exit;
+           red when the base is no commit or nothing was read; prints no text
   pin-place  fetch the rulebook release .gragas/pin.yaml names into .tools/releases,
            kept only on the pin's content_hash; a pin with no content_hash yet
            prints the line to add and keeps nothing
@@ -233,6 +242,10 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runPnpm(ctx, m.environ, args[1:], stdout, stderr)
 		case "secrets":
 			return runSecrets(ctx, m.environ, args[1:], stdout, stderr)
+		case "public-text-patterns":
+			return runPublicTextPatterns(ctx, m.environ, args[1:], stdout, stderr)
+		case "shapes":
+			return runShapes(ctx, m.environ, args[1:], stdout, stderr)
 		case "fuzz":
 			return runFuzz(ctx, args[1:], stdout, stderr)
 		case "wide":
