@@ -313,15 +313,16 @@ func TestTheJournalGoldens(t *testing.T) {
 // that finds nothing open.
 func TestTheJournalJSONDocuments(t *testing.T) {
 	t.Parallel()
-	// list, restore and recover are each a journal document, at the one
-	// JournalSchema, 2 since a run lost its torn count and its end time.
+	// A document's schema moves only when its shape does: list and restore
+	// are at 2, since a run lost its torn count and its end time, and
+	// recover, whose shape did not move, stays at 1.
 	for name, c := range map[string]struct {
 		schema float64
 		args   []string
 	}{
 		"json-journal-list":    {2, []string{"journal", "list", "--json"}},
 		"json-journal-restore": {2, []string{"journal", "restore", "r1", "--json"}},
-		"json-journal-recover": {2, []string{"journal", "recover", "--apply", "--json"}},
+		"json-journal-recover": {1, []string{"journal", "recover", "--apply", "--json"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newJournalWorld(t)

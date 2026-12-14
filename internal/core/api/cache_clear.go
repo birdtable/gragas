@@ -35,6 +35,11 @@ type (
 	Cleared = model.Cleared
 )
 
+// CacheClearSchema is the schema number of ClearPlan and Cleared. A
+// document's number moves only when its shape does, and the file journal
+// left these two as they were.
+const CacheClearSchema = 1
+
 // CacheClearPlan counts, from the journal, the Sandbox and the Steps alone,
 // what a clear would remove at keepSeconds: the scratch folders are the ones
 // the Sandbox's Sweep would remove now, and the cache folders the ones the
@@ -44,7 +49,7 @@ func CacheClearPlan(_ context.Context, ports port.Ports, root model.Root, keepSe
 	if err != nil {
 		return ClearPlan{}, fmt.Errorf("the journal could not be read: %w", err)
 	}
-	out := ClearPlan{Schema: JournalSchema, Runs: []string{}}
+	out := ClearPlan{Schema: CacheClearSchema, Runs: []string{}}
 	old, keep, open := forgettable(runs, ports.Clock.Now().Unix(), keepSeconds)
 	out.Runs = append(out.Runs, old...)
 	out.Remove, out.Keep, out.Open = len(old), keep, open
@@ -102,7 +107,7 @@ func forgetOld(ports port.Ports, root model.Root, keepSeconds int64) (int, error
 func CacheClear(ctx context.Context, ports port.Ports, root model.Root, keepSeconds int64) (Cleared, error) {
 	hold, err := ports.Lock.Take(ctx, root, model.RootLock)
 	if errors.Is(err, port.ErrHeld) {
-		return Cleared{Schema: JournalSchema, Word: model.Busy, Observed: err.Error()}, nil
+		return Cleared{Schema: CacheClearSchema, Word: model.Busy, Observed: err.Error()}, nil
 	}
 	if err != nil {
 		return Cleared{}, fmt.Errorf("the lock could not be taken: %w", err)
@@ -128,7 +133,7 @@ func CacheClear(ctx context.Context, ports port.Ports, root model.Root, keepSeco
 	if rerr := ports.Lock.Release(hold); rerr != nil {
 		serr = errors.Join(serr, fmt.Errorf("the lock could not be put back: %w", rerr))
 	}
-	got := Cleared{Schema: JournalSchema, Word: model.Done, Removed: n, Scratch: folders, InUse: inUse, Tools: tools}
+	got := Cleared{Schema: CacheClearSchema, Word: model.Done, Removed: n, Scratch: folders, InUse: inUse, Tools: tools}
 	if serr != nil {
 		got.Word = model.Failed
 		return got, serr

@@ -24,6 +24,10 @@ type (
 	Recovery = model.Recovery
 )
 
+// RecoverSchema is the schema number of Recovery. A document's number moves
+// only when its shape does, and the file journal left this one's as it was.
+const RecoverSchema = 1
+
 // JournalRecover rolls back every open record of root, under the root lock.
 // An open record that cannot be rolled back ends failed and stays open.
 func JournalRecover(ctx context.Context, ports port.Ports, root model.Root, ask RecoverAsk) (Recovery, error) {
@@ -32,7 +36,7 @@ func JournalRecover(ctx context.Context, ports port.Ports, root model.Root, ask 
 		Plan:   func(context.Context) (model.Plan, error) { return model.Plan{}, nil },
 		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
 	})
-	got := Recovery{Schema: JournalSchema, Word: out.Word, Run: out.Run, Recovered: []Recovered{}}
+	got := Recovery{Schema: RecoverSchema, Word: out.Word, Run: out.Run, Recovered: []Recovered{}}
 	for _, r := range out.Recovered {
 		got.Recovered = append(got.Recovered, Recovered{Run: r.Run, Command: r.Command})
 	}
