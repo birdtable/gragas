@@ -112,14 +112,14 @@ func coveredTypes() []any {
 		model.RulebookIdentity{}, model.Licences{}, model.Extends{}, model.Import{}, model.Governance{}, model.Tested{},
 		model.Version{}, model.Budgets{}, model.Structure{}, model.Layer{}, model.Part{}, model.Concern{}, model.ProgramKind{},
 		model.Rule{}, model.RuleScope{}, model.Exemption{}, model.Reasoning{}, model.Pair{}, model.Relations{}, model.Citation{},
-		model.Binding{}, model.Term{}, model.Source{}, model.Decision{}, model.Cites{}, model.Exclusion{}, model.Lifted{},
-		model.Translation{}, model.Proposal{}, model.HistoryEntry{}, model.Lifecycle{}, model.RuleMapDecl{}, model.RuleMapRow{},
+		model.Binding{}, model.Term{}, model.Source{}, model.Decision{}, model.Cites{},
+		model.HistoryEntry{}, model.Lifecycle{}, model.RuleMapDecl{}, model.RuleMapRow{},
 	}
 }
 
 // bookFields are the fields of Book that are lists or maps of the types above,
 // named as the coverage table names them.
-func bookFields() []string { return []string{"Book.anchors", "Book.binding_records"} }
+func bookFields() []string { return []string{"Book.anchors"} }
 
 // fieldTag is the name a field is written under, "" for one with no name.
 func fieldTag(f reflect.StructField) string {
@@ -186,9 +186,6 @@ func exercisedBy(books []model.Book) map[string]bool {
 		exercised(reflect.ValueOf(b), seen)
 		if len(b.Anchors) > 0 {
 			seen["Book.anchors"] = true
-		}
-		if len(b.BindingRecords) > 0 {
-			seen["Book.binding_records"] = true
 		}
 	}
 	return seen
@@ -376,9 +373,6 @@ func TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames(t *testing.T) {
 		for _, s := range b.Sources {
 			use("source", string(s.Kind))
 		}
-		for _, p := range b.Proposals {
-			use("proposal", string(p.State))
-		}
 		for _, m := range b.RuleMaps {
 			for _, row := range m.Rows {
 				use("mark", string(row.Mark))
@@ -392,7 +386,7 @@ func TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames(t *testing.T) {
 		{"kind", strs(model.IdentityKinds())}, {"contribution", strs(model.Contributions())}, {"proof", strs(model.ProofLevels())},
 		{"strength", strs(model.Strengths())}, {"status", strs(model.Statuses())}, {"origin", strs(model.Origins())},
 		{"backs", strs(model.Backings())}, {"target", strs(model.TargetTypes())}, {"severity", strs(model.Severities())},
-		{"runpoint", strs(model.RunPoints())}, {"source", strs(model.SourceKinds())}, {"proposal", strs(model.ProposalStates())}, {"mark", strs(model.MapMarks())},
+		{"runpoint", strs(model.RunPoints())}, {"source", strs(model.SourceKinds())}, {"mark", strs(model.MapMarks())},
 	}
 	notHeld := map[string][]string{"kind": {"companion", "fork", "archived"}, "contribution": {"closed"}, "proof": {"isolated"}}
 	readme, _ := readmeAndFiles(t)
@@ -537,33 +531,6 @@ func TestANameOffTheStandInListIsFound(t *testing.T) {
 	for _, want := range []string{"who.yaml: maya", "owners.yaml: team-z", "url.yaml: git.corp.test", "ip.yaml: 10.1.2.3", "key.yaml: maya@laptop", "json.jsonl: maya"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the scan missed %q:\n%s", want, got)
-		}
-	}
-}
-
-// TestEachFixtureProposalCarriesItsStatesContractDocument: the
-// document of each of the base fixture's four proposals is the contract's
-// golden proposal in that state, as core/contract encodes it, read as YAML.
-// cmd/gragas holds those goldens to the real contract schema, so each
-// fixture document is one contract validate takes. Planted failure: a
-// fixture document that differs from its golden in one field.
-func TestEachFixtureProposalCarriesItsStatesContractDocument(t *testing.T) {
-	t.Parallel()
-	l := loadFixture(t, "base")
-	if len(l.Book.Proposals) != len(model.ProposalStates()) {
-		t.Fatalf("the base fixture has %d proposals, want one per state", len(l.Book.Proposals))
-	}
-	for _, p := range l.Book.Proposals {
-		b, err := os.ReadFile(filepath.Join("..", "contract", "testdata", "proposal-"+string(p.State)+".json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var want map[string]any
-		if err := json.Unmarshal(b, &want); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(p.Document, want) {
-			t.Errorf("proposals/%s.yaml's document is\n%v\nwant the %s golden\n%v", p.Slug, p.Document, p.State, want)
 		}
 	}
 }

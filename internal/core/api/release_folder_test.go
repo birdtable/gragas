@@ -11,7 +11,7 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -189,7 +189,7 @@ func TestAReleaseThatIsWrittenAlreadyIsRefused(t *testing.T) {
 		t.Fatalf("WriteRelease: %v", err)
 	}
 	err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, plan)
-	if r, ok := errors.AsType[*lifecycle.Refusal](err); !ok || !strings.Contains(r.Msg, "written already") {
+	if r, ok := errors.AsType[*release.Refusal](err); !ok || !strings.Contains(r.Msg, "written already") {
 		t.Errorf("a second write: %v; want it refused as written already", err)
 	}
 }
@@ -203,12 +203,12 @@ func TestAReleaseIsRefusedWhereItCannotBeWritten(t *testing.T) {
 	gone := w.Ports()
 	gone.Tree = absentTree{gone.Tree, "/elsewhere"}
 	err := coreapi.WriteRelease(t.Context(), gone, "/elsewhere", plan)
-	if r, ok := errors.AsType[*lifecycle.Refusal](err); !ok || !strings.Contains(r.Msg, "does not exist") {
+	if r, ok := errors.AsType[*release.Refusal](err); !ok || !strings.Contains(r.Msg, "does not exist") {
 		t.Errorf("a write to a folder that does not exist: %v; want it refused", err)
 	}
 	empty := plan
 	empty.Fingerprint = ""
-	if _, ok := errors.AsType[*lifecycle.Refusal](coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, empty)); !ok {
+	if _, ok := errors.AsType[*release.Refusal](coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, empty)); !ok {
 		t.Error("a plan with no fingerprint was written")
 	}
 	if _, ok := w.File(releaseOut, path.Join(plan.Version, coreapi.FolderBundle)); ok {
@@ -234,7 +234,7 @@ func TestAnOwnerInputNamedOutsideItsPlaceIsRefused(t *testing.T) {
 			w, ask := ownerWorld(t, "package wrap\n")
 			change(&ask.Inputs)
 			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
-			if _, ok := errors.AsType[*lifecycle.Refusal](err); !ok {
+			if _, ok := errors.AsType[*release.Refusal](err); !ok {
 				t.Errorf("PlanRelease = fingerprint %q, %v; want the input refused", got.Fingerprint, err)
 			}
 		})
@@ -280,7 +280,7 @@ func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
 	w.Seed("/releases/none", map[string]string{"notes.md": "x\n"})
 	ask.Previous = "/releases/none"
 	_, err = coreapi.PlanRelease(t.Context(), w.Ports(), ask)
-	if r, ok := errors.AsType[*lifecycle.Refusal](err); !ok || !strings.Contains(r.Msg, "not a release folder") {
+	if r, ok := errors.AsType[*release.Refusal](err); !ok || !strings.Contains(r.Msg, "not a release folder") {
 		t.Errorf("a previous folder with no bundle.json: %v; want it refused", err)
 	}
 }

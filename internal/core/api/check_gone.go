@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -16,7 +16,7 @@ import (
 // check's, when the merge base holds no one rulebook either; a gate finding
 // when it holds one; not ready when the merge base cannot be found.
 func checkGone(ctx context.Context, p port.Ports, ask CheckAsk, missing error) (model.RulebookCheck, *model.Refusal, error) {
-	out := model.RulebookCheck{BaseRef: ask.BaseRef, Unavailable: lifecycle.NotAvailable()}
+	out := model.RulebookCheck{BaseRef: ask.BaseRef, Unavailable: release.NotAvailable()}
 	h, err := ask.OpenHistory()
 	if r, ok := AsRefusal(err); ok {
 		return out, r, nil
@@ -43,7 +43,7 @@ func checkGone(ctx context.Context, p port.Ports, ask CheckAsk, missing error) (
 		return out, nil, fmt.Errorf("the merge base's rulebook could not be found: %w", err)
 	}
 	out.Base = base
-	out.Gate = lifecycle.Gate(lifecycle.GateIn{Gone: "the working folder " + holds(missing), GoneFile: join(book, format.IdentityFile)})
+	out.Gate = release.Gate(release.GateIn{Gone: "the working folder " + holds(missing), GoneFile: join(book, format.IdentityFile)})
 	return out, nil, ctx.Err()
 }
 

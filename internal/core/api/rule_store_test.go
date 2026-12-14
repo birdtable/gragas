@@ -8,7 +8,7 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
@@ -59,7 +59,7 @@ func TestRuleNewAddsOneRuleLineAndOneHistoryEntry(t *testing.T) {
 	if n := strings.Count(hist, "\n"); n != 1 {
 		t.Fatalf("history.jsonl has %d lines, want 1:\n%s", n, hist)
 	}
-	e := lifecycle.ReadFile([]byte(hist)).Entries
+	e := release.ReadFile([]byte(hist)).Entries
 	if len(e) != 1 || e[0].Kind != "new" || e[0].Entity != "rule:go.style.3" || e[0].Before != nil || e[0].After.Status != model.Proposed {
 		t.Errorf("the entry is %+v", e)
 	}
@@ -89,7 +89,7 @@ func TestRuleEditAndRetireEachAppendTheirEntryAndTouchOneLine(t *testing.T) {
 		t.Fatalf("rules.jsonl is\n%s", rules)
 	}
 	hist, _ := w.File(root, "history.jsonl")
-	chain := lifecycle.ReadFile([]byte(hist))
+	chain := release.ReadFile([]byte(hist))
 	if len(chain.Entries) != 2 || len(chain.Findings) != 0 || chain.Entries[1].Previous != chain.Entries[0].Digest {
 		t.Fatalf("the chain is %+v", chain)
 	}

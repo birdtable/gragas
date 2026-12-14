@@ -248,12 +248,6 @@ func TestAFolderThatCannotBeListedEndsOnTheRightWordWithTheRightNextLine(t *test
 	}
 }
 
-func (s *session) GuardEdit(context.Context) (model.Guard, *model.Refusal, error) {
-	return model.Guard{}, nil, nil
-}
-func (s *session) GuardStaged(context.Context, bool) (model.Guard, *model.Refusal, error) {
-	return model.Guard{}, nil, nil
-}
 func (s *session) Aside(string) {}
 
 // The plan forms are the changes of a run, which this command never makes.

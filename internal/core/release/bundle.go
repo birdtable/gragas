@@ -28,9 +28,6 @@ type Inputs struct {
 	Released bool
 	// Held is the standing and marks of each rule, in the order of the rules.
 	Held []model.Held
-	// Stale says whether a translation's text changed after it was
-	// translated; nil reads every translation as current.
-	Stale func(model.Translation) bool
 	// Guides are the path of each part's guide, by part slug.
 	Guides map[string]string
 	// Grid is the proof grid and its tested set.
@@ -102,9 +99,6 @@ func AssembleBundle(in Inputs) model.Bundle {
 		Governance: in.Book.Identity.Governance,
 		History:    in.Book.History,
 	})
-	for _, t := range in.Book.Translations {
-		b.Translations = append(b.Translations, model.BundleTranslation{Translation: t, Stale: in.Stale != nil && in.Stale(t)})
-	}
 	for _, r := range in.Book.Rules {
 		for _, x := range r.Bindings {
 			if in.Proof == nil {

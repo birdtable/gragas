@@ -526,16 +526,16 @@ func TestAPackageMissingFromTheTableFails(t *testing.T) {
 func TestAnImportNoRowAllowsFails(t *testing.T) {
 	t.Parallel()
 	tb, w := planted(t, pkg{path: "internal/core/proof", name: "proof", files: []string{"gen.go"},
-		imports: []string{table(t).Module + "/internal/core/lifecycle"}})
-	fires(t, edges(tb, w), "internal/core/proof -> internal/core/lifecycle")
+		imports: []string{table(t).Module + "/internal/core/release"}})
+	fires(t, edges(tb, w), "internal/core/proof -> internal/core/release")
 }
 
 func TestATestReachingASiblingItsPackageMayNotFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"}, tests: []string{"book_test.go"},
+	tb, w := planted(t, pkg{path: "internal/core/release", name: "release", files: []string{"book.go"}, tests: []string{"book_test.go"},
 		testImports: []string{table(t).Module + "/internal/host/fs", table(t).Module + "/internal/port/testing"}})
 	f := edges(tb, w)
-	fires(t, f, "internal/core/lifecycle (its tests) -> internal/host/fs")
+	fires(t, f, "internal/core/release (its tests) -> internal/host/fs")
 	if slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "-> internal/port/testing") }) {
 		t.Errorf("a test taking a stand-in was refused: %q", f)
 	}

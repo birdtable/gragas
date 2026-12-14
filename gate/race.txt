@@ -29,7 +29,6 @@ internal/core/api
 internal/core/audit
 internal/core/contract
 internal/core/format
-internal/core/lifecycle
 internal/core/link
 internal/core/plugins
 internal/core/plugintest

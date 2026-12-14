@@ -608,29 +608,6 @@
       "who": "alex"
     }
   ],
-  "exclusions": [
-    {
-      "decision": "house-call",
-      "number": 1,
-      "overlay": "fixture-base",
-      "rule": "std.errors.2",
-      "when": "2026-10-21T09:00:00Z",
-      "who": "alex"
-    },
-    {
-      "decision": "house-call",
-      "lifted": {
-        "decision": "wrap-errors-again",
-        "when": "2026-11-02T09:00:00Z",
-        "who": "alex"
-      },
-      "number": 1,
-      "overlay": "fixture-base",
-      "rule": "std.errors.3",
-      "when": "2026-10-22T09:00:00Z",
-      "who": "alex"
-    }
-  ],
   "format": 3,
   "health": {
     "numbers": [
@@ -1381,25 +1358,7 @@
       "standing": "planned",
       "statement": "Wrap an error with what was being done.",
       "status": "active",
-      "strength": "must",
-      "translations": [
-        {
-          "authoritative_hash": "sha256:2eeaad265b9cd5c91e2783a32f74a5d2dc23b123c29cc116289d71c7d0a1d690",
-          "entity": "go.errors.1",
-          "field": "statement",
-          "language": "fr",
-          "stale": false,
-          "text": "Enveloppez une erreur avec ce qui était en cours."
-        },
-        {
-          "authoritative_hash": "sha256:f3e17c194cc69178a98115219e19f39e89a7079df9c805a6d52f938a4d8399db",
-          "entity": "go.errors.1",
-          "field": "reasoning",
-          "language": "fr",
-          "stale": false,
-          "text": "Une erreur dit ce qui a échoué et ce qui était en cours."
-        }
-      ]
+      "strength": "must"
     },
     {
       "bindings": [
@@ -1684,31 +1643,11 @@
     {
       "definition": "A check that stops a push when it fails.",
       "literal": "make check",
-      "slug": "gate",
-      "translations": [
-        {
-          "authoritative_hash": "sha256:e9f040762370206a21747369cc9370f28651fdf1cc0e93572bced06b19827bf9",
-          "entity": "gate",
-          "field": "definition",
-          "language": "fr",
-          "stale": false,
-          "text": "Un contrôle qui arrête un envoi quand il échoue."
-        }
-      ]
+      "slug": "gate"
     },
     {
       "definition": "Add what was being done to an error before it is returned.",
-      "slug": "wrap",
-      "translations": [
-        {
-          "authoritative_hash": "sha256:258d54cd5a8e4542ac88e7f282f01d52566d7e08144201512f3475283bc30386",
-          "entity": "wrap",
-          "field": "definition",
-          "language": "fr",
-          "stale": true,
-          "text": "Ajouter ce qui était en cours à une erreur avant de la rendre."
-        }
-      ]
+      "slug": "wrap"
     },
     {
       "definition": "A word no statement uses any more.",

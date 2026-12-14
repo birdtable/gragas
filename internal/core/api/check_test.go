@@ -10,7 +10,7 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -345,7 +345,7 @@ func TestCheckCountsOnlyReleaseTagsAndSaysWhenItReadNone(t *testing.T) {
 		if ref != nil || out.Releases != c.releases {
 			t.Errorf("%s: read %d release tags (refused %v), want %d", name, out.Releases, ref, c.releases)
 		}
-		said := slices.ContainsFunc(out.Unavailable, func(u model.Unavailable) bool { return u.Name == lifecycle.NoReleaseRead().Name })
+		said := slices.ContainsFunc(out.Unavailable, func(u model.Unavailable) bool { return u.Name == release.NoReleaseRead().Name })
 		if said != c.said {
 			t.Errorf("%s: the lack of a release is said = %v, want %v: %+v", name, said, c.said, out.Unavailable)
 		}

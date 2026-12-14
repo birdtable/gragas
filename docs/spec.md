@@ -429,7 +429,7 @@ One card per domain, and one for the terminal. "Context" says where a command ru
 - **Purpose.** Define how a rulebook is written, and tell its owner when it is not written that way.
 - **Owns.** The format spec and its versions; the rulebook's identity (name, version, licences per kind, authoritative language, extends and imports each with a content hash, owners, governance, tested set, format version, the published base URL for pages and optionally for an explorer the owner hosts, S72); structure (layers, parts, concerns, kinds); guides and chapters as prose; the rule's shape and required fields, exemptions among them; the two source forms and the block; ids and aliases; the overlay and import contracts; translations and their stale hash; the names check and the prose lint; schemas per format version; migration forward; the rulebook door of init. Domain 1 owns the format of every rulebook file; it does not own the entities inside them (section 16.1). Files in a rulebook: the identity file, the structure file, the rule files or the guides with blocks, the term file, the translation files.
 - **Commands.** validate (rulebook): a listing of findings and notices. migrate (rulebook): a plan that moves the rulebook to the next format version. init (the "neither" context, when the answer is "a rulebook"): a plan that writes identity and structure from a form, prints the guard's hook line and the gate's rule, and makes the first history entry (S67).
-- **Reads and hands over.** Reads the rulebook's files. Hands the parsed model (identity, structure, rules, terms, translations, exemptions, contracts, budgets) to 2, 3, 4, 5, 6 and 9; the rest read the bundle. Hands validation findings to the terminal and, as SARIF, to the contract.
+- **Reads and hands over.** Reads the rulebook's files. Hands the parsed model (identity, structure, rules, terms, exemptions, contracts, budgets) to 2, 3, 4, 5, 6 and 9; the rest read the bundle. Hands validation findings to the terminal and, as SARIF, to the contract.
 - **Invariants.** One id means one rule forever; an alias never points at two rules. Every rule file parses to the same model whichever source form it uses. A statement passes the prose lint before a rule leaves proposed. A translation always names the hash it translated. An overlay never defines a rule under a parent's id; its tightening records, and an importer's, name a parent's or an import's id only as their subject. The format version a rulebook declares is one the engine reads, or the engine says "not ready" and names both versions.
 - **States.** Format version: current, previous major (read and migrated forward), newer than the engine (not ready). Translation: current, stale. Rule shape: complete, incomplete (which fields are missing). Pins: current, behind its pins (a pin changed or added without its upgrade entry).
 - **Findings.** Unknown field, missing required field, id clash, alias clash, broken link, undefined term, names check hit, prose lint hit, exemption without a reason, overlay contract breach (a parent id edited in place), import of an unknown part, format version mismatch, a pin changed without its upgrade entry (an added import is a pin changed from nothing, S69). Notice: a stale translation.
@@ -583,7 +583,7 @@ An arrow A → B means B reads what A hands over. The core (3 enforcement link, 
 
 | From | To | What crosses |
 |---|---|---|
-| 1 Format | 2, 3, 4, 5, 6, 9 | the parsed model: identity, structure, rules, terms, translations, exemptions, contracts, budgets |
+| 1 Format | 2, 3, 4, 5, 6, 9 | the parsed model: identity, structure, rules, terms, exemptions, contracts, budgets |
 | 2 Authoring and lifecycle | 3, 5, 6 | status, trial state, owners, review-by, zero-by, exemptions, exclusions, sources, decisions, history |
 | 3 Enforcement link (core) | 2, 5, 6, 8, 9, 4 | standing, marks, coverage, conflicts, the resolved chain with provenance, observations, presets, checker code by name and publisher; to 4 the pair placement |
 | 4 Proof (core) | 3, 5, 6, 9 | proof results and levels per binding and tool version; the proposed tested set; pairs as eval fixtures |
@@ -666,10 +666,9 @@ One rule for ownership: the owning domain is the one whose commands change the e
 | Rulebook | name (short name resolved by the index) | version (declared once at init for the first release, S68), licences per kind, authoritative language, extends (parent at a pin, with its content hash), imports (rulebook, parts, content hash), owners, governance, tested set, format version, kind (base, overlay, companion, fork, archived), published base URL for pages, optional base URL for an explorer the owner hosts (S72) | 1 | created → released repeatedly → archived with a successor; releases may be withdrawn |
 | Layer, part, concern | slug path; no part slug or alias is `gragas`, the first word of the engine's own check ids (a rulebook's name may be, since an imported id has four words and a check's three) | name, order; a part also has its guide and owners | 1 | added → renamed with an alias → retired when empty |
 | Kind | slug | name, description | 1 | added → retired when no rule or project names it |
-| Guide, chapter | the part's id; a chapter's slug | prose, anchors, translations | 1 | edited as prose |
-| Term | slug | definition, literal (optional); translations live in `translations/<lang>/` | 2 | defined → retired when unused |
-| Rule | frozen id with aliases | statement, strength, scope (parts, paths, kinds), exemptions (path or kind, with a reason), reasoning, pairs, status, owner, review-by, zero-by, relations, origin, sources, bindings, translations, replaced-by, anchor (Markdown form) | 2 | proposed → trial → active → retired; restore; replace |
-| Exclusion | overlay, parent rule id and a sequence number | decision, who, when, lifted by (decision, who, when) | 2 | made by exclude → lifted by include; a lifted record stays |
+| Guide, chapter | the part's id; a chapter's slug | prose, anchors | 1 | edited as prose |
+| Term | slug | definition, literal (optional) | 2 | defined → retired when unused |
+| Rule | frozen id with aliases | statement, strength, scope (parts, paths, kinds), exemptions (path or kind, with a reason), reasoning, pairs, status, owner, review-by, zero-by, relations, origin, sources, bindings, replaced-by, anchor (Markdown form) | 2 | proposed → trial → active → retired; restore; replace |
 | Example pair | rule id and a pair number | good example, bad example, target type; the files sit in the rulebook's pairs folder, one folder per pair, named by rule id and number | 4 | written → proven per binding and tool version |
 | Binding | rule, tool, key | target type, value, options, severity, rung, run point, remedy, pair, the path the pair stands at, proof; in an overlay or an importer, the parent's or imported rule it tightens | 3 | declared → proven or unproven, blocked while in a conflict → removed by unbind |
 | Plugin | tool and plugin version | the manifest's facts (tool version range, targets, whether a docs URL can be set), the five operations (plan, entries, findings, rank, preset) and the grants it asks for | 3 | published → installed and pinned by digest → approved on a machine → superseded by a new version |
@@ -679,8 +678,6 @@ One rule for ownership: the owning domain is the one whose commands change the e
 | Source | slug | kind (standard, guide, study, incident, decision record, vendor document, own decision), title, locator, attribution | 2 | added → edited |
 | Decision | slug | title, text, rejected options, cites (sources, rules, bindings), who, date, supersedes, superseded-by | 2 | made → superseded |
 | History entry | sequence number | kind, entity, lifecycle fields before and after, who, when, plan digest, decision | 2 | appended, never changed |
-| Proposal | slug | target rulebook, the change (anatomy, pair, draft binding, sources), evidence, state, link; recorded in an overlay's proposals file, or from a project in its history line and the printed document | 2 | open → accepted, declined or withdrawn |
-| Translation | entity, field, language | text, hash of the authoritative text, stale | 1 | written → stale → re-translated |
 | Proof result | binding and tool version | result (pass, fail, not run, reviewed), run level, plugin version, reason when not run (no pair, tool missing, limit hit) | 4 | recomputed when inputs change |
 | Tested set | release | tool, tool-plugin, kit and gragas-plugin versions (the last under the name `adapters`); minimum engine | 5 | proposed by prove from the versions it found → fixed at the release's yes |
 | Release | version | bump kind, date, release note (plain words, S75), content hash, assets by digest, checker code by digest and publisher, tested set, health, rule map, changelog, format and contract versions | 5 | planned → tagged → withdrawn or archived |
@@ -807,8 +804,8 @@ Per machine, outside version control; the handbook says so and init prints the i
 | versions | contract, format and engine versions; the release version and date |
 | identity | the rulebook's identity, governance and licences per kind |
 | structure | layers, parts, concerns, kinds, guides and chapters as rendered text |
-| terms | every term with its literal and translations |
-| rules | every rule with every field of 16.1, its aliases and translations; retired rules included and marked; an overlay's exclusions with their decisions. A pair is written by its number and target: its good and bad texts are files under `<releases>/<version>/pairs/`, at the paths the rulebook keeps them. A translation of a list item, a decision or a source has no field in contract 1.4, and the writer refuses it by name |
+| terms | every term with its literal |
+| rules | every rule with every field of 16.1, its aliases; retired rules included and marked. A pair is written by its number and target: its good and bad texts are files under `<releases>/<version>/pairs/`, at the paths the rulebook keeps them. |
 | released | whether this bundle is a release or a working build marked unreleased |
 | bindings | every binding with its proof summary |
 | adapters used | by tool and plugin version (the field is still named `adapters_used`) |

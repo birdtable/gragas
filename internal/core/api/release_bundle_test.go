@@ -115,7 +115,7 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
+		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json",
 		"v2/document-changelog.schema.json")
 	assets := map[string]string{}
@@ -492,7 +492,9 @@ func knownDifferences() map[string]string {
 		noPlugin  = "the test's world serves no plugin, so no tool used an adapter"
 		pairText  = "16.9 writes a pair by its number and target, its texts staying in the release tree; the contract " +
 			"allows the texts absent, and the fixture bundle carries them for the explorer's rule view"
-		gateWords = "the bundle carries the gate's finding as the gate words it; the fixture bundle's was worded by hand"
+		gateWords   = "the bundle carries the gate's finding as the gate words it; the fixture bundle's was worded by hand"
+		noAuthoring = "the engine reads no exclusions or translations since the YAML authoring family went; the fixture " +
+			"bundle keeps them for the explorer's views"
 		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
 		codeBytes = "the fixture bundle's checker code digest was written by hand; the assembled one is the digest of " +
 			"the base fixture's checkers/wrapcheck-plugin files, which its history reviews"
@@ -530,14 +532,15 @@ func knownDifferences() map[string]string {
 		"history[15]":         apart,
 		// a base rulebook names no successor, and the identity format has no
 		// field for one yet
-		"identity.successor": apart,
-		"rules[1].owner":     apart,
-		"rules[6].cons[0]":   apart,
-		"rules[6].pros[0]":   apart,
-		"rules[6].pros[1]":   apart,
-		"rules[6].translations[0].authoritative_hash": apart,
-		"rules[6].translations[1].stale":              apart,
-		"terms[0].translations[0].authoritative_hash": apart,
+		"identity.successor":    apart,
+		"rules[1].owner":        apart,
+		"rules[6].cons[0]":      apart,
+		"rules[6].pros[0]":      apart,
+		"rules[6].pros[1]":      apart,
+		"exclusions":            noAuthoring,
+		"rules[6].translations": noAuthoring,
+		"terms[0].translations": noAuthoring,
+		"terms[1].translations": noAuthoring,
 		// a term the base fixture holds for the stale-word finding
 		"terms[2]": apart,
 

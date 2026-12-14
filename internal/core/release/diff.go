@@ -11,7 +11,6 @@ package release
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
@@ -22,8 +21,8 @@ import (
 type RuleChange string
 
 // The changes of a rule, in the order a rule's changes are listed. The
-// statement and the explanation are prose: S11 gives them, the translations
-// and the remedy the patch level, and a changelog sentence of a fetched
+// statement and the explanation are prose: S11 gives them, the remedy
+// the patch level, and a changelog sentence of a fetched
 // release never decides one (A46).
 const (
 	// RuleAdded is a rule the new release has and the old one does not.
@@ -50,8 +49,6 @@ const (
 	RuleStatement RuleChange = "statement changed"
 	// RuleExplanation is a rule whose reasoning differs: prose only.
 	RuleExplanation RuleChange = "explanation changed"
-	// RuleTranslation is a rule one of whose translations differs.
-	RuleTranslation RuleChange = "translation changed"
 	// RuleRemedy is a rule one of whose bindings names another remedy.
 	RuleRemedy RuleChange = "remedy changed"
 )
@@ -68,7 +65,7 @@ func (c RuleChange) Inverse() RuleChange {
 		return RuleRestored
 	case RuleRestored:
 		return RuleRetired
-	case RuleRenumbered, RuleReplaced, RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy:
+	case RuleRenumbered, RuleReplaced, RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleRemedy:
 		return c
 	}
 	return c
@@ -224,37 +221,6 @@ type PresetDiff struct {
 	Change PresetChange
 }
 
-// TranslationDiff is one translation that differs between the releases.
-type TranslationDiff struct {
-	// Entity, Field and Language are the translation's key. Decides.
-	Entity, Field, Language string
-	// Change is added, removed or changed. Decides.
-	Change TranslationChange
-}
-
-// TranslationChange is how a translation differs.
-type TranslationChange string
-
-// The three changes of a translation.
-const (
-	TranslationAdded   TranslationChange = "added"
-	TranslationRemoved TranslationChange = "removed"
-	TranslationChanged TranslationChange = "changed"
-)
-
-// Inverse is the change the reverse diff gives the same difference.
-func (c TranslationChange) Inverse() TranslationChange {
-	switch c {
-	case TranslationAdded:
-		return TranslationRemoved
-	case TranslationRemoved:
-		return TranslationAdded
-	case TranslationChanged:
-		return c
-	}
-	return c
-}
-
 // Delta is what differs between two releases. Every list is in canon order,
 // so the same two bundles are always the same diff.
 type Delta struct {
@@ -262,13 +228,11 @@ type Delta struct {
 	Rules []RuleDiff
 	// Presets are the entries the presets gain or lose.
 	Presets []PresetDiff
-	// Translations are the translations that differ.
-	Translations []TranslationDiff
 }
 
 // Empty says whether the two releases do not differ in anything listed.
 func (d Delta) Empty() bool {
-	return len(d.Rules) == 0 && len(d.Presets) == 0 && len(d.Translations) == 0
+	return len(d.Rules) == 0 && len(d.Presets) == 0
 }
 
 // Diff is how the new release differs from the old one. Rules are
@@ -278,15 +242,14 @@ func (d Delta) Empty() bool {
 // at an entry of both; a binding whose difference it cannot rank is
 // BindingCannotCompare.
 func Diff(old, now model.Bundle, cmp CompareBinding) Delta {
-	trans := translationDiffs(old.Book.Translations, now.Book.Translations)
-	d := Delta{Rules: ruleDiffs(old.Book.Rules, now.Book.Rules, trans, cmp), Translations: trans}
+	d := Delta{Rules: ruleDiffs(old.Book.Rules, now.Book.Rules, cmp)}
 	d.Presets = presetDiffs(presetEntries(old.Book.Rules), presetEntries(now.Book.Rules))
 	return d
 }
 
 // ruleDiffs pairs the rules of the two releases and lists each pair, and each
 // rule left alone, that differs.
-func ruleDiffs(old, now []model.Rule, trans []TranslationDiff, cmp CompareBinding) []RuleDiff {
+func ruleDiffs(old, now []model.Rule, cmp CompareBinding) []RuleDiff {
 	was := map[model.RuleID]model.Rule{}
 	for _, r := range old {
 		was[r.ID] = r
@@ -295,17 +258,11 @@ func ruleDiffs(old, now []model.Rule, trans []TranslationDiff, cmp CompareBindin
 	for _, r := range now {
 		is[r.ID] = r
 	}
-	translated := map[model.RuleID]bool{}
-	for _, t := range trans {
-		if id, ok := strings.CutPrefix(t.Entity, "rule:"); ok {
-			translated[model.RuleID(id)] = true
-		}
-	}
 	var out []RuleDiff
 	var lostOld, lostNew []model.Rule
 	for _, r := range now {
 		if o, ok := was[r.ID]; ok {
-			out = appendIf(out, pairDiff(o, r, translated[r.ID], cmp))
+			out = appendIf(out, pairDiff(o, r, cmp))
 		} else {
 			lostNew = append(lostNew, r)
 		}
@@ -325,7 +282,7 @@ func ruleDiffs(old, now []model.Rule, trans []TranslationDiff, cmp CompareBindin
 		}
 		n := lostNew[i]
 		lostNew = slices.Delete(lostNew, i, i+1)
-		d := pairDiff(o, n, translated[n.ID] || translated[o.ID], cmp)
+		d := pairDiff(o, n, cmp)
 		d.Was = o.ID
 		d.Changes = slices.Insert(d.Changes, 0, RuleRenumbered)
 		sortChanges(d.Changes)
@@ -358,7 +315,7 @@ func renamed(a, b model.Rule) bool {
 // are listed in.
 func ruleOrder() []RuleChange {
 	return []RuleChange{RuleAdded, RuleRemoved, RuleRenumbered, RuleRetired, RuleRestored, RuleReplaced,
-		RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy}
+		RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleRemedy}
 }
 
 func sortChanges(cs []RuleChange) {
@@ -367,7 +324,7 @@ func sortChanges(cs []RuleChange) {
 }
 
 // pairDiff is how a rule differs from the rule it was.
-func pairDiff(old, now model.Rule, translated bool, cmp CompareBinding) RuleDiff {
+func pairDiff(old, now model.Rule, cmp CompareBinding) RuleDiff {
 	d := RuleDiff{ID: now.ID, WasStrength: old.Strength, Strength: now.Strength, WasStatus: old.Status, Status: now.Status, ReplacedBy: now.ReplacedBy}
 	if now.Status == model.Retired && old.Status != model.Retired {
 		d.Changes = append(d.Changes, RuleRetired)
@@ -392,9 +349,6 @@ func pairDiff(old, now model.Rule, translated bool, cmp CompareBinding) RuleDiff
 	}
 	if reasonText(old) != reasonText(now) {
 		d.Changes = append(d.Changes, RuleExplanation)
-	}
-	if translated {
-		d.Changes = append(d.Changes, RuleTranslation)
 	}
 	d.Bindings = bindingDiffs(old.Bindings, now.Bindings, cmp)
 	if slices.ContainsFunc(d.Bindings, func(b BindingDiff) bool { return b.Change == BindingRemedy }) {
@@ -701,45 +655,6 @@ func presetDiffs(old, now map[BoundEntry]bool) []PresetDiff {
 			return c
 		}
 		return canon.Compare(string(a.Change), string(b.Change))
-	})
-	return out
-}
-
-// translationDiffs lists the translations that differ, by entity, field and
-// language: one is changed when its text or the hash of the text it
-// translated differs.
-func translationDiffs(old, now []model.Translation) []TranslationDiff {
-	type key struct{ entity, field, language string }
-	of := func(ts []model.Translation) map[key]model.Translation {
-		m := map[key]model.Translation{}
-		for _, t := range ts {
-			m[key{t.Entity, t.Field, t.Language}] = t
-		}
-		return m
-	}
-	was, is := of(old), of(now)
-	var out []TranslationDiff
-	for k, n := range is {
-		o, ok := was[k]
-		switch {
-		case !ok:
-			out = append(out, TranslationDiff{k.entity, k.field, k.language, TranslationAdded})
-		case o.Text != n.Text || o.Hash != n.Hash:
-			out = append(out, TranslationDiff{k.entity, k.field, k.language, TranslationChanged})
-		}
-	}
-	for k := range was {
-		if _, ok := is[k]; !ok {
-			out = append(out, TranslationDiff{k.entity, k.field, k.language, TranslationRemoved})
-		}
-	}
-	slices.SortFunc(out, func(a, b TranslationDiff) int {
-		for _, c := range []int{canon.Compare(a.Entity, b.Entity), canon.Compare(a.Field, b.Field), canon.Compare(a.Language, b.Language)} {
-			if c != 0 {
-				return c
-			}
-		}
-		return 0
 	})
 	return out
 }

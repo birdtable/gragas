@@ -10,7 +10,7 @@ import (
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -106,7 +106,7 @@ func (b *ruleStoreBook) rewrite(ctx context.Context, sg ruleSigned, target ruleT
 func (b *ruleStoreBook) plan(ctx context.Context, sg ruleSigned, ch ruleChange) (*model.RuleStorePlan, error) {
 	p, who, at := sg.p, sg.who, sg.at
 	command, summary, rule, entry, w := ch.command, ch.summary, ch.rule, ch.entry, ch.w
-	chain := lifecycle.ReadFile(b.history)
+	chain := release.ReadFile(b.history)
 	entry.Format, entry.Number, entry.Previous = model.FormatVersion, chain.Next(), chain.Last()
 	entry.Who, entry.When = who, at.UTC().Format("2006-01-02T15:04:05Z")
 	h := sha256Of(command, w.Data)

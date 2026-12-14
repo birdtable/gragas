@@ -54,19 +54,17 @@ func (disk) List(dir string) ([]string, error) {
 // fileKinds are the file kinds of section 7.1 and the adapter of section 4.1, and the schema of each.
 func fileKinds() map[string]string {
 	return map[string]string{
-		"checker":      "v3/checker.schema.json",
-		"identity":     "v3/identity.schema.json",
-		"structure":    "v3/structure.schema.json",
-		"terms":        "v3/terms.schema.json",
-		"rules":        "v3/rules.schema.json",
-		"block":        "v3/block.schema.json",
-		"sources":      "v3/sources.schema.json",
-		"decisions":    "v3/decisions.schema.json",
-		"exclusions":   "v3/exclusions.schema.json",
-		"rulemap":      "v3/rulemap.schema.json",
-		"proposals":    "v3/proposals.schema.json",
-		"translations": "v3/translations.schema.json",
-		"history":      "v3/history.schema.json",
+		"checker":    "v3/checker.schema.json",
+		"identity":   "v3/identity.schema.json",
+		"structure":  "v3/structure.schema.json",
+		"terms":      "v3/terms.schema.json",
+		"rules":      "v3/rules.schema.json",
+		"block":      "v3/block.schema.json",
+		"sources":    "v3/sources.schema.json",
+		"decisions":  "v3/decisions.schema.json",
+		"exclusions": "v3/exclusions.schema.json",
+		"rulemap":    "v3/rulemap.schema.json",
+		"history":    "v3/history.schema.json",
 	}
 }
 
