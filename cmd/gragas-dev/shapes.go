@@ -26,7 +26,7 @@ type shapesText struct {
 
 // shapesGather turns what a push carries into the texts to read: each commit's whole message past the base (log is
 // git log --format=%H%x00%B%x01, so a message may hold any line), and each pushed branch name. It reads no diff: the files of a push are read by the leak tier's other members, and
-// what this holds is the text a diff does not carry.
+// what this holds is the text a diff does not carry (shapesCheck reads each commit's added lines on its own).
 func shapesGather(log string, branches []string) ([]shapesText, error) {
 	var out []shapesText
 	for rec := range strings.SplitSeq(log, "\x01") {
@@ -72,7 +72,8 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text("shapes: --base is empty: the commits of the push cannot be told" + "\n")
 		return exitUsage
 	}
-	if _, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", *base+"^{commit}"); err != nil {
+	baseSha, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", *base+"^{commit}")
+	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
 		return exitFailed
 	}
@@ -104,7 +105,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitUsage
 	}
 	if *check {
-		return shapesCheck(ctx, environ, *dir, *tools, texts, stderr)
+		return shapesCheck(ctx, environ, shapesPush{dir: *dir, tools: *tools, base: strings.TrimSpace(baseSha)}, texts, stderr)
 	}
 	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
@@ -147,11 +148,15 @@ func shapesJSON(texts []shapesText) []byte {
 	return []byte(b.String())
 }
 
+// shapesPush is where a push is read: the repository, the folder of the pinned node and the sha its range starts at.
+type shapesPush struct{ dir, tools, base string }
+
 // shapesCheck writes texts to a private temp file, runs the pinned node on gate/public-text/check.mjs in texts mode
 // over it and removes the file. Node is the tools folder's alone, as runPnpm finds it, never PATH's. The reader
 // names each hit by place, line and class and never prints the matched text; its exit is this one's, with a
 // failed run, a usage error and a hit all red.
-func shapesCheck(ctx context.Context, environ []string, dir, tools string, texts []shapesText, stderr io.Writer) int {
+func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts []shapesText, stderr io.Writer) int {
+	dir, tools, baseSha := push.dir, push.tools, push.base
 	talk := &say.Speaker{W: stderr}
 	bin, err := filepath.Abs(tools)
 	if err != nil {
@@ -178,17 +183,39 @@ func shapesCheck(ctx context.Context, environ []string, dir, tools string, texts
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return exitFailed
 	}
-	args := []string{"gate/public-text/check.mjs", "--patterns", "gate/public-text/patterns.json", "--texts", file}
-	res, err := progRun{name: node, dir: dir, args: args, env: environ, timeout: outputTimeout, stdout: stderr, stderr: stderr}.do(ctx)
+	// Two runs of the one reader, both always made so each reports: the texts, then the repository's own mode over
+	// the pushed range, which reads the lines each commit's patch adds (a line a later commit removes is still
+	// public on the commit that added it) and the head diff. The repository mode is given the range and no branch,
+	// title or body (the texts hold the branch), no names list and no gitleaks (the leak step reads both).
+	headSha, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: HEAD is no commit, so no added line was read: %v\n", err))
+		return exitFailed
+	}
+	repoEnv := append(slices.Clone(environ), "BASE_SHA="+baseSha, "HEAD_SHA="+strings.TrimSpace(headSha))
+	code := shapesReader(ctx, node, dir, environ, stderr, "--texts", file)
+	if c := shapesReader(ctx, node, dir, repoEnv, stderr, "--repo", "."); c > code {
+		code = c
+	}
+	if code != exitDone {
+		talk.Text("shapes: a commit message, branch name or added line holds a shape the public text refuses, or the check did not run\n")
+	}
+	return code
+}
+
+// shapesReader runs check.mjs once, with the pinned patterns and the given mode's flag and value (mode), and returns its
+// exit as the gate reads it: a failed run, a usage error and a hit are each red.
+func shapesReader(ctx context.Context, node, dir string, env []string, stderr io.Writer, mode ...string) int {
+	talk := &say.Speaker{W: stderr}
+	args := []string{"gate/public-text/check.mjs", "--patterns", "gate/public-text/patterns.json"}
+	args = append(args, mode...)
+	res, err := progRun{name: node, dir: dir, args: args, env: env, timeout: outputTimeout, stdout: stderr, stderr: stderr}.do(ctx)
 	code, why := taskEnd(res.Code, err)
 	if why != "" {
 		talk.Text("shapes: node " + why + "\n")
 	}
-	if code != exitDone {
-		talk.Text("shapes: a commit message or branch name holds a shape the public text refuses, or the check did not run\n")
-		if code < exitFailed {
-			code = exitFailed
-		}
+	if code != exitDone && code < exitFailed {
+		code = exitFailed
 	}
 	return code
 }

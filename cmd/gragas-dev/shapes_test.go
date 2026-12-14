@@ -240,3 +240,42 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		}
 	})
 }
+
+// TestShapesCheckReadsTheLinesEachCommitAdds plants a plan id, joined from parts, in a line a commit adds to a file
+// and a later commit removes, so the head diff holds none: the commit's own patch is public, and the check is red
+// on it, naming the commit and the class and printing none of the text. A pushed range whose added lines are
+// clean stays green.
+func TestShapesCheckReadsTheLinesEachCommitAdds(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Add a note")
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "note.txt")
+	git(t, dir, "commit", "-q", "-m", "Add the note")
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+		t.Fatalf("a plan id in an added line is green")
+	} else if out := stdout.String() + stderr.String(); !strings.Contains(out, "note.txt") || !strings.Contains(out, "plan") || strings.Contains(out, id) {
+		t.Errorf("the report does not name the file and class, or prints the text (%d): %q", code, out)
+	}
+	git(t, dir, "rm", "-q", "note.txt")
+	git(t, dir, "commit", "-q", "-m", "Drop the note")
+	stdout.Reset()
+	stderr.Reset()
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+		t.Errorf("a plan id a later commit removes is green: the earlier commit's patch is public")
+	}
+	clean, ctools := shapesCheckRepo(t, "fine-branch", "Add a note")
+	if err := os.WriteFile(filepath.Join(clean, "note.txt"), []byte("a plain line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, clean, "add", "note.txt")
+	git(t, clean, "commit", "-q", "-m", "Add the note")
+	stdout.Reset()
+	stderr.Reset()
+	if code := runShapes(t.Context(), nil, []string{"-C", clean, "--tools", ctools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a clean added line is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}

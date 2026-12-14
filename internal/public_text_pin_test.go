@@ -43,7 +43,9 @@ func publicTextPinProblems(workflow, pin string, copies map[string][]byte) []str
 }
 
 // TestPublicTextCopiesHoldToThePin holds the tree's copies to the pin and the pin to the workflow, and plants a
-// stale pin, an edited copy and a missing copy, each red.
+// stale pin, an edited copy and a missing copy, each red. It reads no network, so it holds the copies to the pin's
+// digests and never the digests to birdtable/ci: a change that edits a copy and its digest line together passes it.
+// The hosted reader runs ci's own copy, so that run is the guard.
 func TestPublicTextCopiesHoldToThePin(t *testing.T) {
 	t.Parallel()
 	workflow, pin := read(t, ".github/workflows/public-text.yml"), read(t, "gate/public-text/pin")
