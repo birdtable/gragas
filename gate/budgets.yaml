@@ -97,7 +97,7 @@ budgets:
     unit: seconds
     limit: 60
   # The push's shapes: one git log, a temp file and one node run of the reader over a handful of texts, a few tenths of a second.
-  # The limit is a ceiling with room, under the push's own 10 s; the member's command timeout is the guard for a hang.
+  # The limit is a ceiling with room, under the push's own budget; the member's command timeout is the guard for a hang.
   - id: member-shapes
     kind: member
     scope: "task shapes: the push member that reads the commit messages past origin/main, the branch name with the public text's check"

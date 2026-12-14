@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the entries it makes: each commit's whole
@@ -67,6 +69,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	plan := "g" + "12.3"
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, dir, "switch", "-q", "--create", plan+"-the-thing")
@@ -106,6 +109,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	}
 	empty := t.TempDir()
 	git(t, empty, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, empty)
 	git(t, empty, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, empty, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, empty, "switch", "-q", "--detach", "refs/remotes/origin/main")
@@ -144,6 +148,7 @@ func shapesCheckRepo(t *testing.T, branch, msg string) (string, string) {
 		}
 	}
 	git(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, dir, "switch", "-q", "--create", branch)
