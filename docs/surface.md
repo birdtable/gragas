@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:71ae3ea81f82ac9c5e3a0e4e2a77733b7ade2f661ad60a07e551bd85d3bb3571`
+Listing digest: `sha256:3aec178f7a4e646c1cbab0c60edbcd5b7d10ba1ba393319dbdd90880f3bc526e`
 
-Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
+Listing sum: `bcb1763aa0454d5194f244eda517b041614431d64b83871c47af9f6feb7021c1`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
 
 ## internal/model
 
-739 exported names.
+727 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
