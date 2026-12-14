@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -217,11 +218,19 @@ func shapesPushedRefs(environ []string) ([]shapesText, error) {
 		if len(f) != 3 {
 			return nil, errors.New(shapesRefsVar + " holds an entry that is not <local sha>:<remote sha>:<name>")
 		}
+		if !shapesFullSha(f[0]) || !shapesFullSha(f[1]) {
+			return nil, errors.New(shapesRefsVar + " holds an entry whose sha is not 40 or 64 lower-case hex")
+		}
 		name, err := hex.DecodeString(f[2])
-		if err != nil || len(name) == 0 || !utf8.Valid(name) {
-			return nil, errors.New(shapesRefsVar + " holds a ref name that is not hex of a UTF-8 name")
+		if err != nil || f[2] != hex.EncodeToString(name) || len(name) == 0 || !utf8.Valid(name) || slices.Contains(name, 0) {
+			return nil, errors.New(shapesRefsVar + " holds a ref name that is not lower-case hex of a non-empty UTF-8 name")
 		}
 		out = append(out, shapesText{Place: "pushed ref name", Text: string(name)})
 	}
 	return out, nil
+}
+
+// shapesFullSha is a whole object id: 40 or 64 lower-case hex digits, all zeros (a ref the remote does not hold) included.
+func shapesFullSha(s string) bool {
+	return (len(s) == 40 || len(s) == 64) && strings.Trim(s, "0123456789abcdef") == ""
 }

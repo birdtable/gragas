@@ -208,10 +208,24 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		clean := hex.EncodeToString([]byte("refs/heads/fine-branch"))
 		dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
 		var stdout, stderr strings.Builder
-		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=aa:00:" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + strings.Repeat("a", 40) + ":" + strings.Repeat("0", 40) + ":" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 			t.Errorf("a clean remote ref is red (%d): %s%s", code, stdout.String(), stderr.String())
 		}
-		for _, bad := range []string{"aa:00", "aa:00:zz", "aa:00:"} {
+		a, z := strings.Repeat("a", 40), strings.Repeat("0", 40)
+		bad64 := strings.Repeat("b", 64)
+		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad64 + ":" + z + ":" + clean + "," + a + ":" + strings.Repeat("0", 64) + ":" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+			t.Errorf("a 64-digit sha or an all-zero remote sha is red (%d): %s%s", code, stdout.String(), stderr.String())
+		}
+		for _, bad := range []string{
+			"aa:00", "aa:00:zz", "aa:00:", a + ":" + z,
+			"aa:00:" + clean, // shas too short
+			a + ":" + z + ":" + strings.ToUpper(clean),                 // upper-case hex name
+			strings.ToUpper(a) + ":" + z + ":" + clean,                 // upper-case local sha
+			a + ":" + strings.Repeat("0", 41) + ":" + clean,            // a sha of 41
+			a + ":" + strings.Repeat("g", 40) + ":" + clean,            // a sha that is no hex
+			a + ":" + z + ":" + hex.EncodeToString([]byte("a\x00b")),   // a NUL in the name
+			a + ":" + z + ":" + hex.EncodeToString([]byte{0xff, 0xfe}), // no UTF-8
+		} {
 			if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
 				t.Errorf("an unreadable entry %q is green", bad)
 			}
