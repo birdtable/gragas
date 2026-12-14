@@ -16,8 +16,11 @@ func (s *session) PluginLockApprovals(context.Context) ([]model.PluginApproval, 
 }
 
 func (s *session) PluginLockApprove(context.Context) ([]model.PluginApproval, error) {
-	if s.err == nil {
+	if s.err == nil && s.applyErr == nil {
 		s.lockApplied++
+	}
+	if s.applyErr != nil {
+		return s.lock, s.applyErr
 	}
 	return s.lock, s.err
 }
@@ -131,7 +134,7 @@ func TestApproveFromLockNamesEachDigestTrusted(t *testing.T) {
 // ending drops the written ones. Risk: an approval on disk that no output says.
 func TestApproveFromLockReportsAPartialWriteThenFails(t *testing.T) {
 	t.Parallel()
-	s := &session{lock: lockOf("alpha"), apply: true, err: errors.New("the record cannot be written"), json: true}
+	s := &session{lock: lockOf("alpha"), apply: true, applyErr: errors.New("the record cannot be written"), json: true}
 	run(t, s, "approve", "--from-lock", "--apply")
 	if s.ending == nil || s.ending.Word != model.Failed || !strings.Contains(s.ending.What, "1 written before") {
 		t.Fatalf("ending %+v, want failed naming the one written", s.ending)

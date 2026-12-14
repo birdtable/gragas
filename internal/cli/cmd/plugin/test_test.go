@@ -27,12 +27,14 @@ type session struct {
 	// lock is what the lock's plugins show; lockApplied counts the runs that approved them.
 	lock        []model.PluginApproval
 	lockApplied int
-	apply       bool
-	given       []model.Digest
-	err         error
-	json        bool
-	asked       []string
-	added       []string
+	// applyErr is the failure of the approving call alone, after the plan was read whole.
+	applyErr error
+	apply    bool
+	given    []model.Digest
+	err      error
+	json     bool
+	asked    []string
+	added    []string
 	// upgraded is each upgrade's source and ref, joined by a space.
 	upgraded []string
 	doc      any
