@@ -2,10 +2,11 @@
 // it (arch.ports.1, arch.ports.10): every effect a run asks for, a file read
 // or replaced, a line journalled, a tag read, a tool run, the time, a
 // question asked, is a method of an interface here, and one package under
-// internal/host fills it. There are nineteen ports: the sixteen declared in
+// internal/host fills it. There are twenty-one ports: the sixteen declared in
 // this file, which include Owned, FileNames, Trust, Steps and Bundles (Tool
-// went, its finds and runs being Steps'), Plugins, declared in plugin.go, and
-// FileJournal, declared in filejournal.go. Each is one
+// went, its finds and runs being Steps'), Plugins, declared in plugin.go,
+// FileJournal, declared in filejournal.go, Dependencies, declared in
+// dependencies.go, and Store, declared in store.go. Each is one
 // subject, named by a singular noun, narrow, in the core's verbs. A method
 // says nothing about how an adapter does it, and no field or name here is one
 // platform's (arch.ports.5).
@@ -856,10 +857,15 @@ type Ports struct {
 	// that end whole, declared in filejournal.go. No command writes through it
 	// yet.
 	FileJournal FileJournal `port:"required"`
-	// Dependencies is the nineteenth port: the dependencies a root's
+	// Dependencies is the twentieth port: the dependencies a root's
 	// manifests name, declared in dependencies.go. A platform that has no
 	// adapter for it fills it with one that answers ErrUnavailable.
 	Dependencies Dependencies `port:"optional"`
+	// Store is the twenty-first port: the published tables and rule files, handed
+	// to it as values and bytes and loaded into a store the core asks, declared
+	// in store.go. It reads no folder and takes no path. Optional until its
+	// adapter is filled in cmd/gragas; no command asks it yet.
+	Store Store `port:"optional"`
 }
 
 // Bundles is the installed bundles of one root as they lie on disk: the lock's
