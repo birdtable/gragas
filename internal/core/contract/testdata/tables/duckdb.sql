@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS dimensions (
   when_missing VARCHAR DEFAULT 'nothing' NOT NULL CHECK (when_missing IN ('refuse', 'warn', 'nothing')),
   PRIMARY KEY (dimension_id)
 );
-COMMENT ON TABLE dimensions IS 'dimensions are the ways a tag can say what a package or a file is. A name is a row value, never a table or a column (D30).';
+COMMENT ON TABLE dimensions IS 'dimensions are the ways a tag can say what a package or a file is. A name is a row value, never a table or a column.';
 COMMENT ON COLUMN dimensions.dimension_id IS 'the dimension''s own name, read from the rulebook';
 COMMENT ON COLUMN dimensions.description IS 'what the dimension tells about a package';
 COMMENT ON COLUMN dimensions.when_missing IS 'what happens when a package has no tag of it';
