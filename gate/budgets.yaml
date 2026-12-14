@@ -39,7 +39,7 @@ budgets:
   # and stays in full.
   - id: tier-pre-push
     kind: tier
-    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest, the tree's operating-system code and the gate's lists"
+    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest, the tree's operating-system code, the gate's lists and the shapes of the push's commit messages and ref names"
     unit: seconds
     limit: 10
     cpu_limit: 1065
@@ -96,6 +96,13 @@ budgets:
     scope: "task standin: the push member that holds standin.wasm to the digest the tree holds and runs C24's two modules against the host's limits"
     unit: seconds
     limit: 60
+  # The push's shapes: one git log, a temp file and one node run of the reader over a handful of texts, a few tenths of a second.
+  # The limit is a ceiling with room, under the push's own budget; the member's command timeout is the guard for a hang.
+  - id: member-shapes
+    kind: member
+    scope: "task shapes: the push member that reads the commit messages past origin/main, the branch name with the public text's check"
+    unit: seconds
+    limit: 10
 
   # A CI job's row (kind: job): a job the shared go-lib workflow runs for .github/workflows/test.yml. job-go-lib-unit is the
   # deadline go test is given per package in a unit job of that workflow (internal/ci_callers_test.go holds the

@@ -1200,13 +1200,13 @@ func TestNoTaskLineJoinsAPathWithABareColonAndTheNodeCheckCallsTheToolsNode(t *t
 // pre-push's own cmds. task tools is no part of the push:
 // tools-check holds the tools instead.
 func pushMembers() []string {
-	return []string{"leak", "format", "secrets", "lint-diff", "standin", "os-code", "gate-lists"}
+	return []string{"leak", "format", "secrets", "lint-diff", "standin", "os-code", "gate-lists", "shapes"}
 }
 
 // checkMembers are the deps of push-checks, which full and the release run: the commit-level
 // checks the push held before it came down to the leak tier. secrets is the push's too.
 func checkMembers() []string {
-	return []string{"commit-checks", "build", "secrets", "vet", "gate-lists", "generated-files", "os-code", "standin", "workflows"}
+	return []string{"commit-checks", "build", "secrets", "vet", "gate-lists", "generated-files", "os-code", "standin", "workflows", "shapes"}
 }
 
 // fullMembers are the deps of full-members and full-checks beside push-checks:
@@ -1217,10 +1217,10 @@ func fullMembers() []string {
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists, which runs the list tests that hold the
-// gate's own lists, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
+// gate's own lists, shapes, which reads the push's commit messages and the names of the refs it publishes, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak and format, and self-check, gragas check over gragas's own project and its pinned book.
 func addedMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format", "self-check"}
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format", "self-check", "shapes"}
 }
 
 // retiredMembers are members of the old push that no tier holds any more, each gone with what it ran:
@@ -1405,7 +1405,7 @@ func tierMemberProblems(push, full []string) []string {
 		}
 	}
 	for _, name := range push {
-		if !slices.Contains([]string{"secrets", "standin", "os-code", "gate-lists"}, name) && slices.Contains(full, name) {
+		if !slices.Contains([]string{"secrets", "standin", "os-code", "gate-lists", "shapes"}, name) && slices.Contains(full, name) {
 			bad = append(bad, name+" is in both the push and full")
 		}
 	}
