@@ -22,6 +22,11 @@ import (
 // and a file-reading function or a bare path in a FROM is refused by the engine.
 const readOnlySettings = "?access_mode=read_only&enable_external_access=false"
 
+// writeSettings open the handle that writes with no access to the files of the
+// host either: the definitions and the checks run on it, and a view's FROM is
+// bound when the view is made. The load inserts bound values and needs none.
+const writeSettings = "?enable_external_access=false"
+
 // New is the adapter of port.Store: each Load makes a store of its own. files
 // is the file each table is read from, by table name, as the contract declares
 // them; the adapter holds no name of the product, so the caller hands the map
@@ -31,9 +36,12 @@ func New(files map[string]string) port.Store { return adapter{files: maps.Clone(
 type adapter struct{ files map[string]string }
 
 // Load makes the tables in a database file inside a private folder, loads the
-// files into them, makes the definitions as views, runs the checks (the keys among them), closes the handle that wrote,
-// and opens the file again for reading alone. Nothing it holds is shared with
-// another Load, and a Load that fails leaves no folder behind.
+// files into them, makes the definitions as views, runs the checks (the keys
+// among them), closes the handle that wrote, and opens the file again for
+// reading alone. The tables and the files load in a transaction each, and the
+// definitions and the checks run outside any: the whole is atomic because no
+// other handle sees the file and a Load that fails removes the folder, leaving
+// nothing behind. Nothing it holds is shared with another Load.
 func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (rb port.Rulebook, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("store: load: %w", err)
@@ -64,7 +72,7 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 // write is the one handle that writes: it makes the tables, loads the files,
 // verifies, and is closed before the store is read.
 func (a adapter) write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (err error) {
-	db, err := open(ctx, file)
+	db, err := open(ctx, file+writeSettings)
 	if err != nil {
 		return err
 	}
