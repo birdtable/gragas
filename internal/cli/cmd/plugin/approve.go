@@ -16,8 +16,9 @@ import (
 // approveCmd is gragas plugin approve.
 func approveCmd(s kit.Session) *cobra.Command {
 	var digest string
+	var fromLock bool
 	c := &cobra.Command{
-		Use:   "approve <name>[@<version>]",
+		Use:   "approve <name>[@<version>] | --from-lock",
 		Short: "Show what approving a plugin covers, and record the approval",
 		Long: `Shows what an approval of one installed plugin covers, read from its
 manifest alone: the name and version, the digest of the bundle as it lies on
@@ -36,14 +37,30 @@ changes nothing. The approval is of the bytes: a plugin whose module or grants
 change by a byte has another digest and is not approved. A name the lock holds
 in more than one version takes name@version.
 
+--from-lock takes the place of the name: it approves every plugin the lock
+names, each for the digest its bundle has, which is the lock's. A bundle that
+differs from the lock, or whose manifest is refused, approves nothing. With no
+lock it says so and records nothing.
+
   gragas plugin approve alpha
-  gragas plugin approve alpha@1.0.0 --digest sha256:<digest> --apply`,
-		Args:        cobra.ExactArgs(1),
+  gragas plugin approve alpha@1.0.0 --digest sha256:<digest> --apply
+  gragas plugin approve --from-lock --apply`,
+		Args:        cobra.MaximumNArgs(1),
 		Annotations: map[string]string{kit.Writes: "with --apply"},
 		RunE: func(c *cobra.Command, args []string) error {
+			if fromLock {
+				if len(args) != 0 || digest != "" {
+					return s.Exit(s.End(kit.Ending{Word: model.Refused, What: "--from-lock takes no name and no --digest: it approves the lock's own digests", Next: "gragas plugin approve --from-lock"}))
+				}
+				return s.Exit(runApproveLock(c, s))
+			}
+			if len(args) != 1 {
+				return s.Exit(s.End(kit.Ending{Word: model.Refused, What: "name the plugin to approve, or give --from-lock", Next: "gragas plugin list"}))
+			}
 			return s.Exit(runApprove(c, s, args[0], model.Digest(digest)))
 		},
 	}
+	c.Flags().BoolVar(&fromLock, "from-lock", false, "Approve every plugin the lock names")
 	c.Flags().StringVar(&digest, "digest", "", "The digest of the bundle shown, which --apply records")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c

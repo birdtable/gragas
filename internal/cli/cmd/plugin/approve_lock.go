@@ -1,0 +1,56 @@
+package plugin
+
+import (
+	"strconv"
+
+	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/cli/kit"
+	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// runApproveLock is gragas plugin approve --from-lock: the plan of approving
+// every plugin the lock names, and under --apply the approval of them all.
+func runApproveLock(c *cobra.Command, s kit.Session) int {
+	shown, err := s.PluginLockApprovals(c.Context())
+	if err != nil {
+		return approveEnding(s, "--from-lock", err)
+	}
+	if len(shown) == 0 {
+		if s.JSON() {
+			s.Document(shown)
+		}
+		return s.End(kit.Ending{Word: model.Done, What: "the lock names no plugin, or there is no lock: nothing to approve"})
+	}
+	const line = "gragas plugin approve --from-lock --apply"
+	if !s.Applying() {
+		if s.JSON() {
+			s.Document(shown)
+			return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: line})
+		}
+		pending := 0
+		var lead []model.Block
+		for _, a := range shown {
+			if !a.Approved {
+				pending++
+			}
+			lead = append(lead, approvalScreen(a)...)
+		}
+		what := strconv.Itoa(pending) + " of " + strconv.Itoa(len(shown)) + " locked plugins are not approved yet; nothing was recorded yet"
+		next := line
+		if pending == 0 {
+			what, next = "every locked plugin is already approved; nothing to record", ""
+		}
+		return s.End(kit.Ending{Word: model.Done, What: what, Next: next, Lead: append(lead, model.DryRunFooter{Flag: "--apply"})})
+	}
+	got, err := s.PluginLockApprove(c.Context())
+	if err != nil {
+		return approveEnding(s, "--from-lock", err)
+	}
+	if s.JSON() {
+		s.Document(got)
+		return exit.Done
+	}
+	return s.End(kit.Ending{Word: model.Done, What: strconv.Itoa(len(got)) + " locked plugins are approved on this machine, each as the digest its bundle has"})
+}

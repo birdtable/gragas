@@ -24,12 +24,15 @@ type session struct {
 	answer model.PluginTest
 	list   model.PluginsListing
 	shown  model.PluginApproval
-	apply  bool
-	given  []model.Digest
-	err    error
-	json   bool
-	asked  []string
-	added  []string
+	// lock is what the lock's plugins show; lockApplied counts the runs that approved them.
+	lock        []model.PluginApproval
+	lockApplied int
+	apply       bool
+	given       []model.Digest
+	err         error
+	json        bool
+	asked       []string
+	added       []string
 	// upgraded is each upgrade's source and ref, joined by a space.
 	upgraded []string
 	doc      any
