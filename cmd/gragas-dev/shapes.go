@@ -426,9 +426,14 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 		return fail(err)
 	}
 	store := []string{"GIT_OBJECT_DIRECTORY=" + tmp, "GIT_ALTERNATE_OBJECT_DIRECTORIES=" + real}
+	// An empty file is the empty tree's source for a root commit.
+	empty := filepath.Join(tmp, "empty")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		return fail(err)
+	}
 	code := exitDone
 	for sha := range strings.FieldsSeq(list) {
-		base, tip, err := shapesPatchPair(ctx, environ, store, dir, sha)
+		base, tip, err := shapesPatchPair(ctx, environ, store, dir, empty, sha)
 		if err != nil {
 			return fail(err)
 		}
@@ -441,8 +446,9 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 	return code
 }
 
-// shapesPatchPair makes the two commits shapesPatches describes for the commit sha, in the scratch store.
-func shapesPatchPair(ctx context.Context, environ, store []string, dir, sha string) (string, string, error) {
+// shapesPatchPair makes the two commits shapesPatches describes for the commit sha, in the scratch store; empty is an
+// empty file.
+func shapesPatchPair(ctx context.Context, environ, store []string, dir, empty, sha string) (string, string, error) {
 	git := func(env []string, words ...string) (string, error) {
 		return secretsGit(ctx, overVars(environ, store), dir, words...) // env is set by the caller through the words' own variables below
 	}
@@ -466,7 +472,7 @@ func shapesPatchPair(ctx context.Context, environ, store []string, dir, sha stri
 	var auto string
 	switch {
 	case len(parents) == 0:
-		auto, err = secretsGit(ctx, environ, dir, "hash-object", "-t", "tree", "/dev/null")
+		auto, err = secretsGit(ctx, environ, dir, "hash-object", "-t", "tree", empty)
 	case len(parents) == 1 || len(parents) > 2:
 		// An octopus is read against its first parent, which is stricter.
 		auto, err = secretsGit(ctx, environ, dir, "rev-parse", parents[0]+"^{tree}")
