@@ -1,6 +1,7 @@
 package porttest_test
 
 import (
+	"io"
 	"io/fs"
 	"path"
 	"strings"
@@ -46,8 +47,8 @@ func (f follows) Locate(start, marker string) (model.Root, error) {
 	return f.tree.Locate(start, marker)
 }
 func (f follows) Read(r model.Root, p string) ([]byte, error) { return f.tree.Read(r, f.resolve(p)) }
-func (f follows) ReadSoleWithin(r model.Root, p string, max int64) ([]byte, error) {
-	return f.tree.ReadSoleWithin(r, f.resolve(p), max)
+func (f follows) ReadWithin(r model.Root, p string, max int64, names port.Names) ([]byte, error) {
+	return f.tree.ReadWithin(r, f.resolve(p), max, names)
 }
 func (f follows) Stat(r model.Root, p string) (model.Entry, error) {
 	return f.tree.Stat(r, f.resolve(p))
@@ -63,6 +64,9 @@ func (f follows) OpenIn(r model.Root, d string) (model.Root, error) {
 func (f follows) FS(r model.Root) (fs.FS, error) { return f.tree.FS(r) }
 func (f follows) Replace(r model.Root, p string, data []byte) error {
 	return f.writer.Replace(r, f.resolve(p), data)
+}
+func (f follows) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	return f.writer.ReplaceFrom(r, f.resolve(p), src)
 }
 func (f follows) Append(r model.Root, p string, line []byte) error {
 	return f.writer.Append(r, f.resolve(p), line)

@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -29,7 +30,7 @@ type CacheKind struct {
 	Name, Holds string
 	// Dir is the folder the kind lives in, "" when the machine has none.
 	Dir string
-	// Names are the files of the kind, as path.Match patterns relative to Dir.
+	// Names are the files of the kind, as glob patterns (internal/pathglob) relative to Dir.
 	Names []string
 	// Journal is whether the files are journal files, which say how old an
 	// entry is.
@@ -141,12 +142,12 @@ func fill(ctx context.Context, ports port.Ports, k CacheKind, row *CacheKindRow,
 }
 
 // named is whether name is a file of the kind: one of its patterns, or, for a
-// nested kind, a path below a folder one matches. path.Match stops at a slash,
-// so a nested name is matched on as many leading folders as the pattern has
-// parts, and the files below the last of them come with it.
+// nested kind, a path below a folder one matches. A name's part stops at a
+// slash, so a nested name is matched on as many leading folders as the pattern
+// has parts, and the files below the last of them come with it.
 func named(k CacheKind, name string) bool {
 	return slices.ContainsFunc(k.Names, func(p string) bool {
-		if ok, err := path.Match(p, name); err == nil && ok {
+		if ok, err := pathglob.Matches(p, name); err == nil && ok {
 			return true
 		}
 		if !k.Nested {
@@ -156,7 +157,7 @@ func named(k CacheKind, name string) bool {
 		if len(parts) <= strings.Count(p, "/")+1 {
 			return false // no file below a folder the name could match
 		}
-		ok, err := path.Match(p, strings.Join(parts[:len(parts)-1], "/"))
+		ok, err := pathglob.Matches(p, strings.Join(parts[:len(parts)-1], "/"))
 		return err == nil && ok
 	})
 }

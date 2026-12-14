@@ -24,16 +24,12 @@ type readChoices func(f initFlags, kinds []string) (coreapi.ProjectChoices, erro
 
 // askParts asks which parts to follow, as a picker over the release when it can
 // be read, and as a list to type when it cannot, saying why.
-func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags, found []string, read readChoices) []string {
+func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags, read readChoices) []string {
 	const typed = "The parts of the rulebook to follow, comma separated"
 	if read == nil {
 		return s.askPartList(ctx, cmd, typed)
 	}
-	kinds := f.kinds
-	if len(kinds) == 0 {
-		kinds = found
-	}
-	got, err := read(f, kinds)
+	got, err := read(f, f.kinds)
 	if err != nil {
 		s.say("The release could not be read, so its parts are not listed: " + err.Error())
 		return s.askPartList(ctx, cmd, typed)

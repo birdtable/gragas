@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -114,6 +115,10 @@ type onlyReads struct {
 
 func (o onlyReads) Replace(model.Root, string, []byte) error {
 	o.t.Error("Writer.Replace was called")
+	return errors.New("no")
+}
+func (o onlyReads) ReplaceFrom(model.Root, string, io.Reader) error {
+	o.t.Error("Writer.ReplaceFrom was called")
 	return errors.New("no")
 }
 func (o onlyReads) Append(model.Root, string, []byte) error {

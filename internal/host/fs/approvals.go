@@ -256,7 +256,7 @@ func (a *Approvals) trusted() error {
 // file in place write this machine's approvals, and the port keeps them
 // outside every repository. The owned
 // read judges the record and opens no handle a caller holds, so the record is
-// read again by Tree.ReadSoleWithin, which counts its names (confine.NamesFile) on
+// read again by Tree.ReadWithin of SoleName, which counts its names (confine.NamesFile) on
 // the handle it opened and reads through that same handle. What is decoded is
 // what that handle read, and it must be what the owned read judged. A count
 // the system will not give is a refusal, never one name. A volume that cannot
@@ -271,7 +271,7 @@ func (a *Approvals) read() ([]approval, error) {
 	if err != nil {
 		return nil, fmt.Errorf("trust: the state folder could not be opened: %w", err)
 	}
-	b, err := a.writer.Tree.ReadSoleWithin(state, approvalsName, hosttrust.MaxOwned)
+	b, err := a.writer.Tree.ReadWithin(state, approvalsName, hosttrust.MaxOwned, port.SoleName)
 	if err != nil {
 		return nil, fmt.Errorf("trust: %w", err)
 	}

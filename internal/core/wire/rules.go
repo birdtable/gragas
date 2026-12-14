@@ -9,8 +9,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/readglob"
 )
 
 // rules holds what a schema cannot say, as functions that answer why not, or
@@ -35,14 +35,13 @@ func (r rules) pathFault(p string) string {
 
 // globFault says why g is not a glob of the contract: a path whose parts may
 // hold * and ? and which may be ** and nothing else. The grammar is
-// internal/readglob (Parts), the one every reader of a glob shares; what is
+// internal/pathglob (Parse), the one every reader of a glob shares; what is
 // asked here is the port's table, that each part could be one file's name.
 func (r rules) globFault(g string) string {
-	parts, err := readglob.Parts(g)
-	if err != nil {
+	if _, err := pathglob.Parse(g); err != nil {
 		return err.Error()
 	}
-	for _, part := range parts {
+	for part := range strings.SplitSeq(g, "/") {
 		sample := strings.NewReplacer("**", "x", "*", "x", "?", "x").Replace(part)
 		if _, err := r.names.Portable(sample); err != nil {
 			return fmt.Sprintf("is not a glob: %q is refused: %v", part, err)

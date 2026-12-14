@@ -2,6 +2,7 @@ package apply_test
 
 import (
 	"context"
+	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -36,6 +37,11 @@ type cancelAfter struct {
 func (c cancelAfter) Replace(r model.Root, p string, data []byte) error {
 	defer c.tick()
 	return c.Writer.Replace(r, p, data)
+}
+
+func (c cancelAfter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	defer c.tick()
+	return c.Writer.ReplaceFrom(r, p, src)
 }
 
 func (c cancelAfter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
@@ -225,6 +231,13 @@ func (w putsOther) Replace(r model.Root, p string, data []byte) error {
 		data = []byte("other: bytes\n")
 	}
 	return w.Writer.Replace(r, p, data)
+}
+
+func (w putsOther) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	if p == w.path {
+		src = strings.NewReader("other: bytes\n")
+	}
+	return w.Writer.ReplaceFrom(r, p, src)
 }
 
 func (w putsOther) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {

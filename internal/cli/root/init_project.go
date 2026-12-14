@@ -43,9 +43,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		}
 		return coreapi.ReadProjectChoices(ctx, world, form, kinds)
 	}
-	// No version named and a source that lists its versions: the newest one
-	// its withdrawn list does not name. A source that does not list them (git
-	// until its tags can be listed) is asked for the version as before.
+	// No version named: the newest version the source lists that its
+	// withdrawn list does not name. A source that holds none, or whose
+	// versions cannot be read, is asked for the version as before.
 	chosen := false
 	if !cmd.Flags().Changed("version") && f.source != "" {
 		if v, notes, err := coreapi.NewestRelease(ctx, world, f.source); err == nil && v != "" {
@@ -55,7 +55,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 			f.version, chosen = v, true
 		}
 	}
-	versionAsked := s.askProject(ctx, cmd, root, &f, read) || chosen
+	versionAsked := s.askProject(ctx, cmd, &f, read) || chosen
 	s.applied = applyGiven(cmd)
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read

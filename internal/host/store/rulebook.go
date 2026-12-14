@@ -1,0 +1,252 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/birdtable/go-sql/ddl"
+	"github.com/birdtable/go-sql/query"
+	"github.com/duckdb/duckdb-go/v2"
+
+	"github.com/birdtable/gragas/internal/host/trust"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// The limits of each query a rulebook answers: the most rows an answer holds,
+// the most bytes it holds as go-sql counts them, the longest a query runs with
+// its rows read, and DuckDB's memory and threads. A rulebook's questions are small, so a query past one is refused,
+// never cut short.
+const (
+	maxRows    = 100_000
+	maxBytes   = 64 << 20
+	maxTime    = 10 * time.Second
+	maxMemory  = 512 << 20
+	maxThreads = 2
+)
+
+// writeSettings open the handle that writes with no access to the files of the
+// host either: the definitions and the checks run on it, and a view's FROM is
+// bound when the view is made. The load inserts bound values and needs none.
+const writeSettings = "?enable_external_access=false"
+
+// privateName is the database file's name in a Load's private folder, a fresh
+// load's and a copy's alike.
+const privateName = "rulebook.duckdb"
+
+// New is the adapter of port.Store: each Load makes a store of its own. files
+// is the file each table is read from, by table name, as the contract declares
+// them; the adapter holds no name of the product, so the caller hands the map
+// over. A table with no entry reads no file.
+func New(files map[string]string) port.Store {
+	return newStore(files, limits())
+}
+
+// limits are the limits of each query a rulebook answers, the speed copy's
+// as well as a fresh load's.
+func limits() query.Limits {
+	return query.Limits{Rows: maxRows, Bytes: maxBytes, Timeout: maxTime, Memory: maxMemory, Threads: maxThreads}
+}
+
+// newStore is the adapter with the limits l, so a test can pass each limit
+// with a small query.
+func newStore(files map[string]string, l query.Limits) port.Store {
+	return adapter{files: maps.Clone(files), limits: l}
+}
+
+type adapter struct {
+	files  map[string]string
+	limits query.Limits
+	cache  *Cache // nil: no speed copy (WithCache sets it)
+}
+
+// Load makes the tables in a database file inside a private folder, loads the
+// files into them, makes the definitions as views, runs the checks (the keys
+// among them), and closes the handle that wrote. go-sql's guarded runner then
+// opens the file read only and locked down, and answers every Select. The
+// tables and the files load in a transaction each, and the definitions and
+// the checks run outside any: the whole is atomic because no other handle
+// sees the file and a Load that fails removes the folder, leaving nothing
+// behind. Nothing it holds is shared with another Load.
+func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (rb port.Rulebook, err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("store: load: %w", err)
+	}
+	if len(tables) == 0 {
+		return nil, fmt.Errorf("store: load: no tables: %w", port.ErrRulebookRefused)
+	}
+	if a.cache != nil {
+		if rb, ok, err := a.fromCopy(ctx, tables, checks, definitions, files); err != nil || ok {
+			return rb, err
+		}
+	}
+	dir, remove, err := trust.FreshFolder(nil, "store-")
+	if err != nil {
+		return nil, fmt.Errorf("store: load: the private folder: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, remove())
+		}
+	}()
+	file := filepath.Join(dir, privateName)
+	if err := a.write(ctx, file, tables, checks, definitions, files); err != nil {
+		return nil, err
+	}
+	run, err := query.Open(ctx, file, a.limits)
+	if err != nil {
+		return nil, fmt.Errorf("store: load: %w", err)
+	}
+	return &rulebook{run: run, dir: dir, remove: remove}, nil
+}
+
+// fromCopy opens a private copy of the cache's copy of this load for reading
+// alone, the cache's built by write when it is missing or stale, and true; or
+// false below the threshold. Close removes the private copy alone.
+func (a adapter) fromCopy(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, bool, error) {
+	stmts, err := ddl.Render(ddl.DuckDB, tables)
+	if err != nil {
+		return nil, false, fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
+	}
+	key := keyOf(stmts, checks, definitions, a.files, files)
+	path, ok, err := a.cache.copyOf(ctx, rowsIn(files), key, func(ctx context.Context, file string) error {
+		return a.write(ctx, file, tables, checks, definitions, files)
+	})
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	rb, err := a.cache.openPrivate(ctx, path, a.limits)
+	if err != nil {
+		return nil, false, err
+	}
+	return rb, true, nil
+}
+
+// write is the one handle that writes: it makes the tables, loads the files,
+// verifies, and is closed before the store is read.
+func (a adapter) write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (err error) {
+	db, err := open(ctx, file+writeSettings)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	if err := apply(ctx, db, tables); err != nil {
+		return err
+	}
+	if err := loadFiles(ctx, db, tables, a.files, files); err != nil {
+		return err
+	}
+	if err := define(ctx, db, definitions); err != nil {
+		return err
+	}
+	return verify(ctx, db, checks)
+}
+
+// rulebook is one loaded store, answered by go-sql's guarded runner. A Select
+// holds the read lock and Close the write lock, so no query runs on a closed
+// database.
+type rulebook struct {
+	mu     sync.RWMutex
+	run    *query.Runner
+	dir    string
+	remove func() error
+	closed bool
+}
+
+// Select answers q, which go-sql's runner takes only as one SELECT, with
+// params as its bound values, and answers its rows. What is not one SELECT
+// matches port.ErrNotSelect and runs nothing, and so does a query the engine
+// refuses (refusedByEngine). A query past the limits is refused whole: its
+// error matches query.ErrTooManyRows (maxRows), query.ErrTooManyBytes
+// (maxBytes) or context.DeadlineExceeded (maxTime), or is DuckDB's
+// out-of-memory error (maxMemory), a *duckdb.Error of ErrorTypeOutOfMemory.
+// A query that would spill past the memory limit reaches for a file, which
+// the lockdown refuses, so its error matches port.ErrNotSelect, as above.
+func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.StoreRows, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", port.ErrClosed)
+	}
+	a, err := r.run.Run(ctx, q, params...)
+	if errors.Is(err, query.ErrNotOneSelect) || refusedByEngine(err) {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", errors.Join(port.ErrNotSelect, err))
+	}
+	if err != nil {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", err)
+	}
+	return answer(a), nil
+}
+
+// refusedByEngine is whether err is DuckDB's refusal of a SELECT that reaches
+// past the database, a file or the network, which the lockdown refuses as a
+// permission error, read from the error's type and never its text. A write
+// inside a WITH, which go-sql's check takes for one SELECT, is refused by the
+// read-only database as an invalid input; DuckDB gives that refusal no
+// narrower type, so it is not mapped, and its error stays the database's
+// until go-sql's check refuses it.
+func refusedByEngine(err error) bool {
+	var de *duckdb.Error
+	return errors.As(err, &de) && de.Type == duckdb.ErrorTypePermission
+}
+
+// Close releases the database and removes the private folder. A second Close
+// does nothing.
+func (r *rulebook) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return nil
+	}
+	r.closed = true
+	return errors.Join(r.run.Close(), r.remove())
+}
+
+// answer is a, with the cells the port names.
+func answer(a query.Answer) model.StoreRows {
+	out := model.StoreRows{Columns: a.Columns, Rows: make([][]any, 0, len(a.Rows))}
+	for _, row := range a.Rows {
+		cells := make([]any, len(row))
+		for i, c := range row {
+			cells[i] = cell(c)
+		}
+		out.Rows = append(out.Rows, cells)
+	}
+	return out
+}
+
+// cell is v as nil, a string, an int64, a float64 or a bool: the driver's own
+// types never cross the port.
+func cell(v any) any {
+	switch x := v.(type) {
+	case nil, string, int64, float64, bool:
+		return x
+	case int8:
+		return int64(x)
+	case int16:
+		return int64(x)
+	case int32:
+		return int64(x)
+	case int:
+		return int64(x)
+	case uint8:
+		return int64(x)
+	case uint16:
+		return int64(x)
+	case uint32:
+		return int64(x)
+	case float32:
+		return float64(x)
+	case []byte:
+		return string(x)
+	case interface{ Float64() float64 }: // the driver's decimal
+		return x.Float64()
+	default:
+		return fmt.Sprint(x)
+	}
+}

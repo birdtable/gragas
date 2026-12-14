@@ -38,7 +38,10 @@ func unseededTable() []unseededCase {
 		{method: "Tree.Open", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Open("/x"); return err }},
 		{method: "Tree.Locate", answers: fs.ErrNotExist, call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Locate("/x", "m"); return err }},
 		{method: "Tree.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Read(root, "a"); return err }},
-		{method: "Tree.ReadSoleWithin", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.ReadSoleWithin(root, "a", 1); return err }},
+		{method: "Tree.ReadWithin", call: func(_ context.Context, p port.Ports) error {
+			_, err := p.Tree.ReadWithin(root, "a", 1, port.SoleName)
+			return err
+		}},
 		{method: "Tree.Stat", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.Stat(root, "a"); return err }},
 		{method: "Tree.List", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.List(root, "", model.Every); return err }},
 		{method: "Owned.ReadOwned", answers: fs.ErrNotExist, call: func(_ context.Context, p port.Ports) error { _, err := p.Owned.ReadOwned("/x/a"); return err }},
@@ -47,6 +50,9 @@ func unseededTable() []unseededCase {
 		{method: "Tree.OpenIn", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.OpenIn(root, "a"); return err }},
 		{method: "Tree.FS", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.FS(root); return err }},
 		{method: "Writer.Replace", call: func(_ context.Context, p port.Ports) error { return p.Writer.Replace(root, "a", nil) }},
+		{method: "Writer.ReplaceFrom", call: func(_ context.Context, p port.Ports) error {
+			return p.Writer.ReplaceFrom(root, "a", strings.NewReader(""))
+		}},
 		{method: "Writer.ReplaceHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.ReplaceHeld(root, "a", nil, "") }},
 		{method: "Writer.RemoveHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.RemoveHeld(root, "a", "sha256:0") }},
 		{method: "Writer.Append", call: func(_ context.Context, p port.Ports) error { return p.Writer.Append(root, "a", nil) }},
