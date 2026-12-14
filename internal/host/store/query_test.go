@@ -30,7 +30,7 @@ func testLimits() query.Limits {
 // of its private folder as Load left them.
 func guarded(t *testing.T) (*rulebook, map[string]string) {
 	t.Helper()
-	rb, err := newStore(testLimits()).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
+	rb, err := newStore(nil, testLimits()).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

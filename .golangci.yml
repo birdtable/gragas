@@ -328,7 +328,7 @@ linters:
           files: ["**/cmd/gragas/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
+              desc: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the store adapter the file of each published table (core/contract's TableFiles), since an adapter never imports the core (arch.layers.7); it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
           allow:
             - github.com/birdtable/gragas/cmd/gragas$
             - github.com/birdtable/gragas/internal/apply$
@@ -336,6 +336,7 @@ linters:
             - github.com/birdtable/gragas/internal/config$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/plugins$
             - github.com/birdtable/gragas/internal/core/wire$
             - github.com/birdtable/gragas/internal/exit$
@@ -4551,6 +4552,20 @@ linters:
               desc: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
             - pkg: github.com/birdtable/go-sql/query/
               desc: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
+        own-birdtable-go-sql-load:
+          files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-sql/load$
+              desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
+            - pkg: github.com/birdtable/go-sql/load/
+              desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
+        own-birdtable-go-files-jsonl:
+          files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-files/jsonl$
+              desc: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"
+            - pkg: github.com/birdtable/go-files/jsonl/
+              desc: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"
         own-birdtable-go-console-ui:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:

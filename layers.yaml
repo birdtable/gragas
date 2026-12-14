@@ -70,6 +70,7 @@ layers:
       - internal/cli/root
       - internal/config
       - internal/core/api
+      - internal/core/contract
       - internal/core/plugins
       - internal/core/wire
       - internal/exit
@@ -77,7 +78,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/port
-    why: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
+    why: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the store adapter the file of each published table (core/contract's TableFiles), since an adapter never imports the core (arch.layers.7); it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
 
   - layer: entry-subset
     kind: edge
@@ -1146,6 +1147,15 @@ external:
   - path: github.com/birdtable/go-sql/query
     owner: internal/host/store
     why: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
+  # The store adapter reads each table's file into it through go-sql's load, by
+  # the bytes the caller hands over, and names a bad line by go-files' jsonl
+  # LineError, which load answers.
+  - path: github.com/birdtable/go-sql/load
+    owner: internal/host/store
+    why: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
+  - path: github.com/birdtable/go-files/jsonl
+    owner: internal/host/store
+    why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
