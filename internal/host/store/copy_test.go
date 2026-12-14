@@ -7,11 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/birdtable/go-sql/ddl"
+	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -376,5 +378,77 @@ func TestAQueryOnTheCopyAndOnTheFilesReturnsEqualRows(t *testing.T) {
 	}
 	if seen == 0 {
 		t.Fatal("no query answered a row, so equal rows prove nothing")
+	}
+}
+
+// TestAFolderOrALinkNamedLikeACopyIsPassedOverAndFailsNoLoad plants, in this
+// version's folder and another's, a folder and a link named like a copy:
+// the sweep passes both over, the Load at the threshold opens its copy, and
+// the folder, the link and the link's target stay.
+func TestAFolderOrALinkNamedLikeACopyIsPassedOverAndFailsNoLoad(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	target := filepath.Join(t.TempDir(), "target.duckdb")
+	if err := os.WriteFile(target, []byte("not the cache's"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var planted []string
+	for _, version := range []string{c.Version, "v0"} {
+		folder := filepath.Join(c.Dir, version, "folder"+suffix)
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(c.Dir, version, "link"+suffix)
+		testenv.Link(t, target, link)
+		planted = append(planted, folder, link)
+	}
+	loadWith(t, c, "p2")
+	if n := builds.Load(); n != 1 {
+		t.Fatalf("%d builds; want the one copy built", n)
+	}
+	for _, kept := range append(planted, target) {
+		if _, err := os.Lstat(kept); err != nil {
+			t.Errorf("%s, no copy, was removed (%v); want it kept", kept, err)
+		}
+	}
+}
+
+// refusing is the writer whose Remove refuses every copy, as a system does a
+// file another process holds open.
+type refusing struct{ writer }
+
+func (refusing) Remove(_ model.Root, path string) error {
+	return fmt.Errorf("remove %s: held open", path)
+}
+
+// TestASweepThatCannotRemoveAStaleCopyFailsNoLoad: once the copy is in place,
+// a stale copy the sweep cannot remove stays, and the Load opens its copy.
+func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	c.Writer = refusing{writer{builds: &builds}}
+	var told []string
+	c.Report = func(msg string) { told = append(told, msg) }
+	stale := filepath.Join(c.Dir, "v0", "x"+suffix)
+	if err := os.MkdirAll(filepath.Dir(stale), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stale, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rb := loadWith(t, c, "p2")
+	if n := countOf(t, rb, "parents"); n != 2 {
+		t.Fatalf("the copy holds %d parents; want 2", n)
+	}
+	if got := copies(t, c); len(got) != 1 {
+		t.Fatalf("copies %v; want the one built", got)
+	}
+	if _, err := os.Lstat(stale); err != nil {
+		t.Fatalf("the stale copy the writer refused is gone (%v); want it kept", err)
+	}
+	if len(told) != 1 || !strings.Contains(told[0], "x"+suffix) {
+		t.Fatalf("Report was told %q; want the one stale copy named", told)
 	}
 }

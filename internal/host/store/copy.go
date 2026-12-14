@@ -55,6 +55,9 @@ type Cache struct {
 	// Writer puts a copy in place whole, so a reader sees no copy or all of
 	// it, and removes the copies it replaces.
 	Writer port.Writer
+	// Report is told of a fault that fails no Load: a stale copy the sweep
+	// could not remove once the new copy is in place. Nil is not told.
+	Report func(msg string)
 }
 
 // WithCache is New with the speed copy: a Load handed at least c.Threshold
@@ -93,8 +96,11 @@ func (c *Cache) copyOf(ctx context.Context, rows int, key string, build func(ctx
 			return "", false, err
 		}
 	}
-	if err := c.sweep(name); err != nil {
-		return "", false, fmt.Errorf("store: clean the speed copies: %w", err)
+	// The copy is in place, so a copy the sweep cannot remove (one another
+	// process holds open, on a system that refuses that) fails no Load: it
+	// stays until a later build's sweep removes it, and Report is told.
+	if err := c.sweep(name); err != nil && c.Report != nil {
+		c.Report(fmt.Sprintf("store: a stale speed copy is left for a later sweep: %v", err))
 	}
 	return path, true, nil
 }
@@ -195,7 +201,9 @@ func built(folder, name string) bool {
 // Each goes through the Writer, which removes one plain file and refuses a
 // link or a folder; no port removes a folder, so another version's folder
 // stays, empty of copies. A link in Dir where a version's folder would be is
-// not a folder, and is passed over. Nothing but a copy is removed.
+// not a folder, and is passed over; so is an entry named like a copy that is
+// not a plain file (a folder or a link), which the Writer would refuse.
+// Nothing but a copy is removed.
 func (c *Cache) sweep(keep string) error {
 	versions, err := os.ReadDir(c.Dir)
 	if err != nil {
@@ -213,7 +221,7 @@ func (c *Cache) sweep(keep string) error {
 			continue
 		}
 		for _, f := range copies {
-			stale := strings.HasSuffix(f.Name(), suffix) && (v.Name() != c.Version || f.Name() != keep)
+			stale := f.Type().IsRegular() && strings.HasSuffix(f.Name(), suffix) && (v.Name() != c.Version || f.Name() != keep)
 			if stale {
 				errs = append(errs, c.Writer.Remove(model.Root(folder), f.Name()))
 			}
