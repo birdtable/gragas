@@ -115,3 +115,26 @@ func TestASlashFormRootIsSummedAndDiscardedAsTheFolderItNames(t *testing.T) {
 		t.Errorf("the folder is still there after Discard of its slash form: %v", err)
 	}
 }
+
+// TestSumIsTheTreesumDigestWithTheGitFolderLeftOut: Sum of a release folder
+// is go-files' treesum digest of it, pinned here byte for byte so a content
+// hash a lock names keeps matching, and a .git folder in it is left out: the
+// digest is the same with one as without.
+// Planted failure: the .git folder walked (Skip dropped), or another digest.
+func TestSumIsTheTreesumDigestWithTheGitFolderLeftOut(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "release")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"bundle.json": "{}\n", "rules/a.yaml": "a\n"})
+	const want = "t2:16cac00125b05a9ea48935fa0edcf26f201b52d47f84fec48e56cab128d28d19"
+	if got, err := g.Sum(t.Context(), model.Root(dir)); err != nil || got != want {
+		t.Fatalf("Sum(%s) = %q, %v; want %q", dir, got, err, want)
+	}
+	write(t, dir, map[string]string{".git/HEAD": "ref: refs/heads/main\n", "bundle.json": "{}\n", "rules/a.yaml": "a\n"})
+	if got, err := g.Sum(t.Context(), model.Root(dir)); err != nil || got != want {
+		t.Errorf("Sum(%s) with a .git folder = %q, %v; want %q, the .git folder left out", dir, got, err, want)
+	}
+}

@@ -440,7 +440,7 @@ layers:
       - internal/host/fs
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge
@@ -1215,7 +1215,7 @@ external:
       - {owner: internal/host/sandbox, why: "the held child takes a temporary variable only when proc.TempEnv gives its name, the predicate it hands ParseHeld, so a held argv sets no other variable and gragas names none", files: [held.go]}
       - {owner: internal/config/testing, why: "tests.isolation: Rerun starts the test binary again through proc.Run, with go-testkit (imported as testenv) beside it, and HoldOf asks proc.Holds what this system does with a run held to a memory limit, so a test expects the host's answer, never the GOOS's, and TempNames hands a journey the temporary variables of proc.TempEnv for the held argv, naming none; a test helper, not a host adapter, so it does not go through host/tool"}
       - {owner: cmd/gragas-release, why: "the toolchain's environment is proc.Needed, proc.Bare and proc.HomeEnv, and a program's file name is proc.FileName for the system its row names, not a list of variables or a .exe of gragas's own", files: [toolchain.go, verify.go, tests]}
-      - {owner: cmd/gragas-dev, why: "fetch names a tool's program for its row's system through proc.FileName, not a windows/ prefix and a .exe of its own, and its tests name this system's programs through proc.LocalFileName; and the allowlist of the environment landing run hands git and task starts from proc.Needed and proc.HomeEnv's names, so no file of the gate names a system variable", files: [fetch.go, taskrun.go, tests]}
+      - {owner: cmd/gragas-dev, why: "tools-check and tools-go name a tool's program for its row's system through proc.FileName, not a windows/ prefix and a .exe of its own, and its tests name this system's programs through proc.LocalFileName; and the allowlist of the environment landing run hands git and task starts from proc.Needed and proc.HomeEnv's names, so no file of the gate names a system variable", files: [toolscheck.go, taskrun.go, tests]}
       - {owner: cmd/gragas-tmp, why: "its base test points every home and temp variable at a folder of its own through proc.HomeEnv, and names none of them", files: [tests]}
   - path: github.com/birdtable/go-proc/load
     owner: internal/host/clock
@@ -1309,6 +1309,8 @@ external:
     # The pinned digest of the browsers folder Playwright's own install places:
     # one owner, a host adapter; gragas-dev reads it through that.
     owner: internal/host/treepin
+    also:
+      - {owner: internal/host/git, files: [remote.go], why: "Sum gives a fetched release folder's content hash by treesum.Sum, .git left out and the walk capped, with no copy of gragas's own; treepin keeps the browsers pin for internal/dev/pinned and cmd/gragas-dev"}
   - path: github.com/birdtable/go-files/write
     owner: internal/host/fs
     # The dev commands replace a file whole through the package, not a copy of
@@ -1368,6 +1370,12 @@ external:
     owner: internal/host/fs
   - path: github.com/santhosh-tekuri/jsonschema
     owner: internal/host/jsonschema
+  - path: github.com/Masterminds/semver/v3
+    owner: internal/model
+    pure: true
+    # The one reading of a release's version, major.minor.patch with no
+    # prerelease or build part: core/release's bump and host/git's versions
+    # folder read and order versions through model, not a parser of their own.
   - path: golang.org/x/mod/semver
     owner: internal/model
     pure: true
@@ -1494,7 +1502,7 @@ ports:
       subject: "releases from elsewhere, and the two writes release makes"
       adapter: internal/host/git
     - port: Medium
-      subject: "where a rulebook's releases are kept: the versions, one release and the withdrawn list of a git repository or a versions folder"
+      subject: "where a rulebook's releases are kept: the versions (a folder's version folders, a git repository's version tags), one release and the withdrawn list of a git repository or a versions folder"
       adapter: internal/host/git
     - port: Sandbox
       subject: "a prepared run at a named level"

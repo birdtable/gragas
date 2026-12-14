@@ -596,9 +596,9 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 
 // callSkippedProblems is what is wrong with the verdict's call-skipped, skipped, against the ci job's if, ciIf: the if
 // must be the private-repository guard around the events that run the call, with one synchronize term, and call-skipped
-// must be the negation of those events without that term, word for word. So a skip is green only where the call is
-// meant to skip (a builder's pull request without ci:full, a draft drain), and a ready drain pushed to without ci:full,
-// whose call the synchronize term skips, is red.
+// must be the negation of those events without that term, word for word. So the verdict is told the call skipped where
+// it does not run (a builder's pull request without ci:full, a draft drain), and the action turns that red on a pull
+// request; a ready drain pushed to without ci:full, whose call the synchronize term skips, is red by its needs.
 func callSkippedProblems(ciIf, skipped string) []string {
 	unwrap := func(s string) string {
 		s = strings.TrimSpace(s)

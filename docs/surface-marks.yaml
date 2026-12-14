@@ -509,5 +509,7 @@ changes:
     reason: "one bounded read: port.Tree's ReadSoleWithin becomes ReadWithin(root, path, max, names), and port gains Names (SoleName, AnyName), a value with no method that each adapter compares to the two itself. Of SoleName it refuses a file of more than one name, as ReadSoleWithin did; of AnyName it reads one by any name, so plugin locate reads a package manager's hard-linked manifest within its bound, never Stat then a whole Read; a names that is neither is refused with no bytes. Tree keeps ten methods."
   - step: "2a5e9354a60eecbe29a5f79e0f91ba33fd0058a7477c02948a337f754203f625"
     reason: "port.Names loses String and Known: the port package holds no function or method (arch.ports.10), so each adapter compares a names to SoleName and AnyName itself. Experimental."
+  - step: "641826eea725d93f3612e623999c92803498adaad26c624e9ae8eea19a8708f4"
+    reason: "model gains ReleaseVersion, ParseReleaseVersion, Compare and String: the one reading and order of a release's version major.minor.patch, on Masterminds/semver's strict parse with no prerelease or build part, which core/release's bump and host/git's versions folder both use in place of a parser each. Experimental."
   - step: "038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a"
     reason: "the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental."
