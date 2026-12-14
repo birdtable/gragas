@@ -108,7 +108,7 @@ func (c *Cache) copyOf(ctx context.Context, rows int, key string, build func(ctx
 
 // build runs build in a fresh private folder, from trust.FreshFolder as a
 // Load's own folder is, so a half-built copy is never at the copy's name,
-// and puts its bytes in place through the Writer.
+// and streams its bytes into place through the Writer.
 func (c *Cache) build(ctx context.Context, folder, name string, build func(ctx context.Context, file string) error) (err error) {
 	tmp, remove, err := trust.FreshFolder(nil, "copy-")
 	if err != nil {
@@ -122,29 +122,28 @@ func (c *Cache) build(ctx context.Context, folder, name string, build func(ctx c
 	if err := build(ctx, filepath.Join(tmp, name)); err != nil {
 		return err
 	}
-	data, err := readIn(tmp, name)
+	return c.put(folder, tmp, name)
+}
+
+// put streams the built file name in tmp, opened as a root so a name that is
+// a link out of the folder is refused and not read (G304), to the copy's name
+// in folder through the Writer's ReplaceFrom, so a copy of any size is never
+// held in memory whole.
+func (c *Cache) put(folder, tmp, name string) (err error) {
+	root, err := os.OpenRoot(tmp)
 	if err != nil {
-		return fmt.Errorf("store: build the speed copy: %w", err)
+		return fmt.Errorf("store: build the speed copy: open root: %w", err)
 	}
-	if err := c.Writer.Replace(model.Root(folder), name, data); err != nil {
+	defer func() { err = errors.Join(err, root.Close()) }()
+	f, err := root.Open(name)
+	if err != nil {
+		return fmt.Errorf("store: build the speed copy: root open: %w", err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	if err := c.Writer.ReplaceFrom(model.Root(folder), name, f); err != nil {
 		return fmt.Errorf("store: write the speed copy: %w", err)
 	}
 	return nil
-}
-
-// readIn reads the file name in folder, opened as a root, so a name that is
-// a link out of the folder is refused and not read (G304).
-func readIn(folder, name string) (data []byte, err error) {
-	root, err := os.OpenRoot(folder)
-	if err != nil {
-		return nil, fmt.Errorf("open root: %w", err)
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	data, err = root.ReadFile(name)
-	if err != nil {
-		return nil, fmt.Errorf("root read: %w", err)
-	}
-	return data, nil
 }
 
 // rowsIn is the number of rows handed in: the lines of the files that are not

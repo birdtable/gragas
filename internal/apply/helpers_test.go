@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -102,6 +103,11 @@ type spyWriter struct{ s *spy }
 func (x spyWriter) Replace(r model.Root, p string, data []byte) error {
 	x.s.add("replace %s", p)
 	return x.s.inner.Writer.Replace(r, p, data)
+}
+
+func (x spyWriter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	x.s.add("replace-from %s", p)
+	return x.s.inner.Writer.ReplaceFrom(r, p, src)
 }
 
 func (x spyWriter) Append(r model.Root, p string, line []byte) error {
@@ -341,6 +347,14 @@ type killingWriter struct {
 
 func (k killingWriter) Replace(r model.Root, p string, data []byte) error {
 	if err := k.Writer.Replace(r, p, data); err != nil {
+		return err
+	}
+	k.tick()
+	return nil
+}
+
+func (k killingWriter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	if err := k.Writer.ReplaceFrom(r, p, src); err != nil {
 		return err
 	}
 	k.tick()

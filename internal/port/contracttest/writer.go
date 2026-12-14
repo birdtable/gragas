@@ -2,7 +2,9 @@ package contracttest
 
 import (
 	"errors"
+	"io"
 	"io/fs"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/digest"
@@ -45,6 +47,7 @@ func Writer(t *testing.T, build WriterMaker) {
 		return tr, w, root
 	}
 	writerReplace(t, open)
+	writerReplaceFrom(t, open)
 	writerAppend(t, open)
 	writerRemove(t, open)
 	writerRemoveRefuses(t, open)
@@ -148,6 +151,84 @@ func writerReplace(t *testing.T, open writerOpener) {
 			t.Fatal(err)
 		}
 		holds(t, tr, root, "old.txt", "")
+	})
+}
+
+// errSource is what a source that fails part way answers.
+var errSource = errors.New("the source failed part way")
+
+// failsAfter is a source that gives its bytes and then errSource, never io.EOF.
+type failsAfter struct{ r io.Reader }
+
+func (f *failsAfter) Read(p []byte) (int, error) {
+	n, err := f.r.Read(p)
+	if errors.Is(err, io.EOF) {
+		return n, errSource
+	}
+	return n, err
+}
+
+// writerReplaceFrom holds ReplaceFrom to Replace's contract with the bytes
+// read from a source: what it gives until io.EOF is the file, its folder
+// made, and a source that gives nothing is an empty file.
+func writerReplaceFrom(t *testing.T, open writerOpener) {
+	t.Helper()
+	t.Run("a replace from a source makes the file whole, with its folder", func(t *testing.T) {
+		tr, w, root := open(t)
+		if err := w.ReplaceFrom(root, "new/deep/f.txt", strings.NewReader("new\n")); err != nil {
+			t.Fatal(err)
+		}
+		holds(t, tr, root, "new/deep/f.txt", "new\n")
+		if err := w.ReplaceFrom(root, "old.txt", strings.NewReader("newer")); err != nil {
+			t.Fatal(err)
+		}
+		holds(t, tr, root, "old.txt", "newer")
+	})
+	t.Run("a source that gives nothing is an empty file", func(t *testing.T) {
+		tr, w, root := open(t)
+		if err := w.ReplaceFrom(root, "old.txt", strings.NewReader("")); err != nil {
+			t.Fatal(err)
+		}
+		holds(t, tr, root, "old.txt", "")
+	})
+	writerReplaceFromRefusals(t, open)
+}
+
+// writerReplaceFromRefusals holds ReplaceFrom's failures: a source that
+// fails, a nil one and a path out of the root write nothing.
+func writerReplaceFromRefusals(t *testing.T, open writerOpener) {
+	t.Helper()
+	t.Run("a source that fails part way leaves the old file whole and nothing beside it", func(t *testing.T) {
+		tr, w, root := open(t)
+		err := w.ReplaceFrom(root, "old.txt", &failsAfter{r: strings.NewReader("half of the new")})
+		if !errors.Is(err, errSource) {
+			t.Errorf("ReplaceFrom from a failing source = %v, want it to match the source's error", err)
+		}
+		holds(t, tr, root, "old.txt", "old\n")
+		if got, err := tr.List(root, "", model.Every); err != nil || len(got) != 4 {
+			t.Errorf("after the failed write the root holds %+v, %v, want only its four entries", got, err)
+		}
+	})
+	t.Run("a nil source is refused and writes nothing", func(t *testing.T) {
+		tr, w, root := open(t)
+		if err := w.ReplaceFrom(root, "old.txt", nil); err == nil {
+			t.Error("ReplaceFrom with a nil source succeeded")
+		}
+		holds(t, tr, root, "old.txt", "old\n")
+	})
+	t.Run("a path that leaves the root, or the root itself, is refused and writes nothing", func(t *testing.T) {
+		tr, w, root := open(t)
+		for _, p := range leaving(t) {
+			if err := w.ReplaceFrom(root, p, strings.NewReader("x")); !errors.Is(err, port.ErrOutside) {
+				t.Errorf("ReplaceFrom(%q) = %v, want ErrOutside", p, err)
+			}
+		}
+		if err := w.ReplaceFrom(root, "", strings.NewReader("x")); err == nil {
+			t.Error("ReplaceFrom of the root itself succeeded")
+		}
+		if got, err := tr.List(root, "", model.Every); err != nil || len(got) != 4 {
+			t.Errorf("after the refusals the root holds %+v, %v, want only its four entries", got, err)
+		}
 	})
 }
 

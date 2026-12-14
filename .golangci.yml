@@ -1783,7 +1783,7 @@ linters:
           files: ["**/internal/port/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, and io/fs the read-only view Tree.FS answers"
+              desc: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, io the reader Writer.ReplaceFrom streams a file's bytes from, and io/fs the read-only view Tree.FS answers"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/model$
@@ -3914,6 +3914,7 @@ linters:
           allow:
             - context$
             - errors$
+            - io$
             - io/fs$
             - time$
             - github.com/birdtable/gragas

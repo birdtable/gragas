@@ -3,7 +3,9 @@ package store
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -49,11 +51,12 @@ func (l *lock) Release(model.Hold) error {
 	return nil
 }
 
-// writer is a port.Writer whose Replace and Remove work on the disk, as the
-// wiring's do: Remove takes one plain file and refuses anything else. It
-// counts each copy it puts in place, and replacing, when set, hears each
-// Replace and holds it until release closes. A Cache calls nothing else, so
-// the rest is left nil and would panic.
+// writer is a port.Writer whose ReplaceFrom and Remove work on the disk, as
+// the wiring's do: ReplaceFrom streams src into the file, and Remove takes one
+// plain file and refuses anything else. It counts each copy it puts in place,
+// and replacing, when set, hears each ReplaceFrom and holds it until release
+// closes. A Cache calls nothing else, so the rest, Replace among them, is
+// left nil and would panic: a copy is never handed over whole.
 type writer struct {
 	port.Writer
 	builds    *atomic.Int32
@@ -61,7 +64,7 @@ type writer struct {
 	release   chan struct{}
 }
 
-func (w writer) Replace(root model.Root, path string, data []byte) error {
+func (w writer) ReplaceFrom(root model.Root, path string, src io.Reader) (err error) {
 	if w.replacing != nil {
 		w.replacing <- struct{}{}
 		<-w.release
@@ -71,7 +74,13 @@ func (w writer) Replace(root model.Root, path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(full, data, 0o600)
+	f, err := os.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	_, err = io.Copy(f, src)
+	return err
 }
 
 func (writer) Remove(root model.Root, path string) error {
