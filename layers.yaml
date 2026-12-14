@@ -1356,6 +1356,12 @@ external:
     owner: internal/host/fs
   - path: github.com/santhosh-tekuri/jsonschema
     owner: internal/host/jsonschema
+  - path: github.com/Masterminds/semver/v3
+    owner: internal/model
+    pure: true
+    # The one reading of a release's version, major.minor.patch with no
+    # prerelease or build part: core/release's bump and host/git's versions
+    # folder read and order versions through model, not a parser of their own.
   - path: golang.org/x/mod/semver
     owner: internal/model
     pure: true

@@ -323,3 +323,46 @@ func TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused(t *testing.T) {
 		t.Errorf("Withdrawn of a folder named withdrawn.yaml = %v; want an error matching fs.ErrNotExist", err)
 	}
 }
+
+// TestAVersionThatIsNoReleaseIsLeftOutOfAFolderAndAGitSource: a folder or a
+// tag that names a semantic version with a prerelease or build part, a zero
+// before a digit or a number past 64 bits names no release, so a versions
+// folder and a git source both leave it out with one note each, by the one
+// reading model.ParseReleaseVersion gives.
+// Planted failure: the prerelease and build check dropped from that reading,
+// so 1.2.3-rc.1 and 1.2.3+build.5, which the old reading here refused, are
+// listed.
+func TestAVersionThatIsNoReleaseIsLeftOutOfAFolderAndAGitSource(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	none := []string{"1.2.3-rc.1", "1.2.3+build.5", "01.2.4", "18446744073709551616.0.0"}
+	for _, v := range append([]string{"1.2.3"}, none...) {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		story(t, w.home, w.src, "tag", "v"+v)
+	}
+	folder, folderNotes, err := g.Versions(t.Context(), dir)
+	if err != nil {
+		t.Fatalf("Versions of the folder: %v", err)
+	}
+	tags, tagNotes, err := g.Versions(t.Context(), w.src)
+	if err != nil {
+		t.Fatalf("Versions of the git source: %v", err)
+	}
+	if want := []string{"1.2.3"}; !slices.Equal(folder, want) || !slices.Equal(tags, want) {
+		t.Errorf("Versions: the folder's %v, the git source's %v; want both %v", folder, tags, want)
+	}
+	for _, v := range none {
+		if !slices.ContainsFunc(folderNotes, func(n string) bool { return strings.HasPrefix(n, strconv.Quote(v)+" ") }) {
+			t.Errorf("the folder's notes = %q; want one for %s", folderNotes, v)
+		}
+		if !slices.ContainsFunc(tagNotes, func(n string) bool { return strings.Contains(n, "the tag "+strconv.Quote("v"+v)+" ") }) {
+			t.Errorf("the git source's notes = %q; want one for the tag v%s", tagNotes, v)
+		}
+	}
+}

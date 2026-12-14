@@ -9,7 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -65,7 +65,7 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 		}
 		versions = append(versions, e.Name())
 	}
-	sort.Slice(versions, func(i, j int) bool { return versionLess(versions[i], versions[j]) })
+	slices.SortFunc(versions, versionCompare)
 	return versions, notes, nil
 }
 
@@ -90,7 +90,7 @@ func (g *Git) tagVersions(ctx context.Context, from string, src value) ([]string
 		}
 		versions = append(versions, v)
 	}
-	sort.Slice(versions, func(i, j int) bool { return versionLess(versions[i], versions[j]) })
+	slices.SortFunc(versions, versionCompare)
 	return versions, notes, nil
 }
 
@@ -163,25 +163,17 @@ func (g *Git) isFolder(from string, src value) (bool, error) {
 	return folderSource(from, src)
 }
 
-// number is the whole number s spells, 0 for one that is none: a version
-// folder's parts were read as digits before.
-func number(s string) int {
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0
+// versionCompare orders two versions versionOf took, by
+// model.ReleaseVersion's order: major, then minor, then patch, each a number.
+// Each passed versionOf, so neither parse fails; text order stands in if one
+// ever did.
+func versionCompare(a, b string) int {
+	va, errA := model.ParseReleaseVersion(a)
+	vb, errB := model.ParseReleaseVersion(b)
+	if errA != nil || errB != nil {
+		return strings.Compare(a, b)
 	}
-	return n
-}
-
-// versionLess orders two major.minor.patch versions by number.
-func versionLess(a, b string) bool {
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := range 3 {
-		if x, y := number(pa[i]), number(pb[i]); x != y {
-			return x < y
-		}
-	}
-	return false
+	return va.Compare(vb)
 }
 
 // Release places the version of from and answers it with what the source

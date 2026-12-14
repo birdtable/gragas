@@ -3,6 +3,7 @@ module github.com/birdtable/gragas
 go 1.27.5
 
 require (
+	github.com/Masterminds/semver/v3 v3.4.0
 	github.com/birdtable/go-console v0.20.0
 	github.com/birdtable/go-files v0.27.3
 	github.com/birdtable/go-gitrun v0.5.0
