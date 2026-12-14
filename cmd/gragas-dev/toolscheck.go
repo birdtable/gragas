@@ -12,14 +12,15 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-proc/proc"
+
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// runToolsCheck is `tools-check --platform goos/goarch --go name,... id...`: the
+// runToolsCheck is `tools-check --platform goos/goarch --go name,...`: the
 // whole of the Taskfile's tools-check in one process. Each go tool named by
-// --go must be in .tools/bin and built from the lock, and each release tool id
-// must be the program tools.yaml pins; each pnpm tree named by --pnpm must be
+// --go must be in .tools/bin and built from the lock; each pnpm tree named by --pnpm must be
 // installed from its lockfile; all of them are checked, and each that
 // is not is named, so one run reports every stale pin. Nothing is fetched or
 // installed: a red check names task tools (supply.install.10).
@@ -35,12 +36,12 @@ func runToolsCheck(ctx context.Context, environ, args []string, stdout, stderr i
 	goTools := fl.String("go", "", "the go tools, comma separated, built into .tools/bin from tools/go.mod")
 	pnpmTrees := fl.String("pnpm", "", "the folders, comma separated, whose node_modules pnpm installs from their pnpm-lock.yaml")
 	nodeVersion := fl.String("node-version", "", "the file that pins the node .tools/bin holds, as its version without the v (.node-version)")
-	ids, err := parseInterspersed(fl, args)
-	if err != nil || *platform == "" {
+	words, err := parseInterspersed(fl, args)
+	if err != nil || len(words) > 0 || *platform == "" {
 		talk.Text(usage)
 		return exitUsage
 	}
-	problems := toolsCheck(ctx, toolsCheckJob{dir: *dir, lock: *lock, pins: *pins, bin: *bin, platform: *platform, goTools: commaList(*goTools), pnpmTrees: commaList(*pnpmTrees), nodeVersion: *nodeVersion, ids: ids, environ: environ}, &say.Speaker{W: stdout})
+	problems := toolsCheck(ctx, toolsCheckJob{dir: *dir, lock: *lock, pins: *pins, bin: *bin, platform: *platform, goTools: commaList(*goTools), pnpmTrees: commaList(*pnpmTrees), nodeVersion: *nodeVersion, environ: environ}, &say.Speaker{W: stdout})
 	for _, p := range problems {
 		talk.Text(p + "\n")
 	}
@@ -62,10 +63,10 @@ func commaList(s string) []string {
 }
 
 // toolsCheckJob is one tools-check: the repository, the platform, the go tools,
-// the pnpm trees and the release tool ids to hold to their pins.
+// and the pnpm trees to hold to their pins; hatch tools check holds the release tools.
 type toolsCheckJob struct {
 	dir, lock, pins, bin, platform string
-	goTools, pnpmTrees, ids        []string
+	goTools, pnpmTrees             []string
 	// nodeVersion is the file .node-version, when node's version is held to it.
 	nodeVersion string
 	// environ is the environment main read, the whole of what node and go run with.
@@ -107,11 +108,6 @@ func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problem
 	for _, tree := range j.pnpmTrees {
 		if p := pnpmTreeProblem(under(j.dir, tree), tree); p != "" {
 			problems = append(problems, "tools-check: "+p)
-		}
-	}
-	for _, id := range j.ids {
-		if err := fetchTool(ctx, fetchJob{dir: j.dir, pins: j.pins, bin: j.bin, id: id, platform: j.platform, check: true}, out); err != nil {
-			problems = append(problems, "gragas-dev tools-check: "+err.Error())
 		}
 	}
 	if j.nodeVersion != "" {
@@ -409,4 +405,27 @@ func lockKey(f []string) (key string, sum bool) {
 		return "", false
 	}
 	return fmt.Sprintf("%s %s %s", f[1], f[2], strings.Join(f[3:], " ")), true
+}
+
+// programName is the name id has in .tools/bin for platform, a goos/goarch
+// pair: the program's file name on that system, proc.FileName's.
+func programName(id, platform string) string {
+	goos, _, _ := strings.Cut(platform, "/")
+	return proc.FileName(goos, id)
+}
+
+// parseInterspersed parses fl over args, with its flags before or after the
+// words the command takes, and answers the words that are not flags.
+func parseInterspersed(fl *flag.FlagSet, args []string) ([]string, error) {
+	var words []string
+	for {
+		if err := fl.Parse(args); err != nil {
+			return nil, fmt.Errorf("flag set parse: %w", err)
+		}
+		if fl.NArg() == 0 {
+			return words, nil
+		}
+		words = append(words, fl.Arg(0))
+		args = fl.Args()[1:]
+	}
 }
