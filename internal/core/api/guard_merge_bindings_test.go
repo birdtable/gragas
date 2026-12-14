@@ -44,17 +44,17 @@ func TestAMergeOfTwoSidesBindingOneRuleIsTheirUnion(t *testing.T) {
 		{name: "the union in the other order", ours: ours, theirs: theirs, merged: boundBook(once, nil1, warned)},
 		{name: "a binding neither side touched", ours: ours, theirs: theirs,
 			merged: boundBook(warned, nil1, once, model.Binding{Tool: "lint-b", Target: model.TargetSource, Key: "wrap-errors", Severity: "error"}),
-			why:    "neither side's history records it", command: "gragas bind go.errors.1"},
+			why:    "neither side's history records it", command: ""},
 		{name: "their rebind dropped", ours: ours, theirs: theirs, merged: boundBook(wrap, nil1, once),
-			why: "the other side's history leaves it at", command: "gragas rebind go.errors.1"},
+			why: "the other side's history leaves it at", command: ""},
 		{name: "our bind dropped", ours: ours, theirs: theirs, merged: boundBook(warned, once),
-			why: "HEAD holds", command: "gragas bind go.errors.1"},
+			why: "HEAD holds", command: ""},
 		{name: "both rebind one binding otherwise", ours: boundBook(lintA("wrap-errors", "info")), theirs: theirs, merged: boundBook(warned),
-			why: "both sides change binding lint-a source wrap-errors of rule:go.errors.1", command: "gragas rebind go.errors.1"},
+			why: "both sides change binding lint-a source wrap-errors of rule:go.errors.1", command: ""},
 		{name: "one unbinds what the other rebinds", ours: boundBook(), theirs: theirs, merged: boundBook(warned),
-			why: "both sides change binding lint-a source wrap-errors", command: "gragas rebind go.errors.1"},
+			why: "both sides change binding lint-a source wrap-errors", command: ""},
 		{name: "one binding held twice", ours: ours, theirs: boundBook(wrap, once), merged: boundBook(wrap, nil1, once, once),
-			why: "the other side's history leaves it at", command: "gragas bind go.errors.1"},
+			why: "the other side's history leaves it at", command: ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

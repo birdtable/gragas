@@ -46,18 +46,18 @@ func TestAHandEditOfASourceOrATermIsRefusedNamingTheFieldAndTheCommand(t *testin
 		name, entity, field, command string
 		input                        []byte
 	}{
-		{"locator", "source:effective-go", "locator", "gragas source edit effective-go --locator",
+		{"locator", "source:effective-go", "locator", "",
 			edit(t, guardSourcesAt, "https://go.dev/doc/effective_go", "https://example.org/effective_go")},
-		{"title", "source:effective-go", "title", "gragas source edit effective-go --title",
+		{"title", "source:effective-go", "title", "",
 			edit(t, guardSourcesAt, "title: Effective Go", "title: Effective Go, 2nd")},
-		{"slug", "source:effective-go", "slug", "gragas source remove effective-go",
+		{"slug", "source:effective-go", "slug", "",
 			edit(t, guardSourcesAt, "slug: effective-go", "slug: effective")},
-		{"a new source", "source:go-faq", "slug", "gragas source new",
+		{"a new source", "source:go-faq", "slug", "",
 			hook(t, "Write", map[string]any{"file_path": guardSourcesAt, "content": promoteSources +
 				"  - slug: go-faq\n    kind: guide\n    title: Go FAQ\n    locator: https://go.dev/doc/faq\n"})},
-		{"literal", "term:spare", "literal", "gragas term edit spare --literal",
+		{"literal", "term:spare", "literal", "",
 			edit(t, guardTermsAt, "literal: spare-part", "literal: spare-tyre")},
-		{"retired by hand", "term:spare", "status", "gragas term retire spare",
+		{"retired by hand", "term:spare", "status", "",
 			edit(t, guardTermsAt, "literal: spare-part\n", "literal: spare-part\n    status: retired\n")},
 	}
 	for _, c := range cases {

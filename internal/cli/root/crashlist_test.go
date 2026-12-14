@@ -297,22 +297,26 @@ func coversProblems(rows []crashRow, commands []string) []string {
 func TestEveryWritingCommandIsNamedOnTheCrashList(t *testing.T) {
 	t.Parallel()
 	rows, commands := crashList(t), annotatedCommands(tree(t))
-	if len(commands) < 20 {
+	if len(commands) < 12 {
 		t.Fatalf("the tree has %d commands that carry the writes annotation, %v: the walk read nothing", len(commands), commands)
 	}
 	if bad := coversProblems(rows, commands); len(bad) > 0 {
 		t.Errorf("gate/crash.json does not name every writing command:\n%s", strings.Join(bad, "\n"))
 	}
-	ruleRow := slices.IndexFunc(rows, func(r crashRow) bool { return r.Command == "rule" })
-	if ruleRow < 0 {
-		t.Fatal("the crash list has no rule row to plant on")
+	rowOf := func(command string) int {
+		i := slices.IndexFunc(rows, func(r crashRow) bool { return r.Command == command })
+		if i < 0 {
+			t.Fatalf("the crash list has no %s row to plant on", command)
+		}
+		return i
 	}
-	with := func(f func(r *crashRow)) []crashRow {
+	with := func(command string, f func(r *crashRow)) []crashRow {
 		out := slices.Clone(rows)
-		r := out[ruleRow]
+		i := rowOf(command)
+		r := out[i]
 		r.Covers, r.Args = slices.Clone(r.Covers), slices.Clone(r.Args)
 		f(&r)
-		out[ruleRow] = r
+		out[i] = r
 		return out
 	}
 	for _, p := range []struct {
@@ -321,10 +325,10 @@ func TestEveryWritingCommandIsNamedOnTheCrashList(t *testing.T) {
 		commands []string
 		want     string
 	}{
-		{"a new writer in an existing family", rows, append(slices.Clone(commands), "rule frobnicate"), "rule frobnicate writes and no crash-list row names it"},
-		{"a covered name with no annotation", with(func(r *crashRow) { r.Covers = append(r.Covers, "rule nonsense") }), commands, `the row of rule covers "rule nonsense", which carries no writes annotation`},
-		{"a command named twice", append(slices.Clone(rows), crashRow{Command: "rule", Covers: []string{"rule new"}, Outside: "planted"}), commands, "rule new is named by 2 crash-list rows"},
-		{"a workload of none of its covers", with(func(r *crashRow) { r.Args[1] = "frobnicate" }), commands, "which is none of the commands its row covers"},
+		{"a new writer in an existing family", rows, append(slices.Clone(commands), "plugin frobnicate"), "plugin frobnicate writes and no crash-list row names it"},
+		{"a covered name with no annotation", with("plugin", func(r *crashRow) { r.Covers = append(r.Covers, "plugin nonsense") }), commands, `the row of plugin covers "plugin nonsense", which carries no writes annotation`},
+		{"a command named twice", append(slices.Clone(rows), crashRow{Command: "plugin", Covers: []string{"plugin add"}, Outside: "planted"}), commands, "plugin add is named by 2 crash-list rows"},
+		{"a workload of none of its covers", with("withdraw", func(r *crashRow) { r.Args[0] = "frobnicate" }), commands, "which is none of the commands its row covers"},
 	} {
 		t.Run(p.claim, func(t *testing.T) {
 			t.Parallel()

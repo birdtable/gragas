@@ -5,22 +5,22 @@ import (
 	"testing"
 )
 
-// The criss-cross journeys: main and side each promote a rule, then each
+// The criss-cross journeys: main and side each withdraw a release, then each
 // merges the other's commit before either sees the other's merge, as a drain
 // does whenever a branch merges the drain back. The next merge of the two then
 // has two merge bases, and git picks none. The gate and guard staged hold such
 // a merge to every merge base git names, and pass it only where each passes
 // it; a merge of sides with no commit in common has none, and is refused.
 
-// crossed is twoBranchRepo with side's promote of go.errors.2 and main's of
-// go.errors.3 each merged into the other, committed; the repository is left
+// crossed is twoBranchRepo with side's withdraw of 1.0.0 and main's of
+// 2.0.0 each merged into the other, committed; the repository is left
 // on main. The journey fails unless main and side then have two merge bases.
 func crossed(t *testing.T) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = twoBranchRepo(t)
 	twoBranches(t, dir, env,
-		func() { promoteCiting(t, dir, env, "go.errors.2", "keep-a") },
-		func() { promoteCiting(t, dir, env, "go.errors.3", "keep-b") })
+		func() { withdrawApplied(t, dir, env, "1.0.0") },
+		func() { withdrawApplied(t, dir, env, "2.0.0") })
 	onMain := strings.TrimSpace(gitIn(t, dir, env, "rev-parse", "main"))
 	mergeSide(t, dir, env)
 	commitAll(t, dir, env)
@@ -49,7 +49,7 @@ func crissCrossed(t *testing.T) (dir string, env map[string]string) {
 func mergeCrossed(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
 	_ = gitTry(t, dir, env, "merge", "-q", "--no-ff", "--no-commit", "side")
-	gitIn(t, dir, env, "checkout", "HEAD", "--", "history.jsonl")
+	gitIn(t, dir, env, "checkout", "HEAD", "--", "history.jsonl", "withdrawn.yaml")
 	if left := strings.TrimSpace(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U")); left != "" {
 		t.Fatalf("the criss-cross merge leaves files in conflict:\n%s", left)
 	}
@@ -96,31 +96,6 @@ func TestACrissCrossMergeIsHeldToEachMergeBase(t *testing.T) {
 	refusedNaming(t, "guard staged on the criss-cross merge with a hand edit", staged(t, dir, env), "2 merge bases", "held to each", "go.errors.1")
 	commitAll(t, dir, env)
 	gateFinds(t, "the criss-cross merge with a hand edit", dir, env, "lifecycle field changed without its entry", "rule:go.errors.1", headShort(t, dir, env))
-}
-
-// TestACrissCrossMergeThatUndoesOneSidesPromoteIsRefused: after the cross,
-// main promotes go.errors.1 to trial and commits it; a merge of side that
-// takes side's errors.yaml, where go.errors.1 is still proposed, and keeps
-// main's history.jsonl, with the promote's line, is refused by guard staged,
-// and committed is a gate finding naming the merge commit and the rule.
-// Risk: a merge held only to its parents keeps the stale parent's value and
-// drops the other side's recorded change, and the book no longer matches its
-// history. Cheaper: none holds it; the stale side is only a parent, never the
-// merge base, after a real criss-cross.
-func TestACrissCrossMergeThatUndoesOneSidesPromoteIsRefused(t *testing.T) {
-	t.Parallel()
-	dir, env := crossed(t)
-	promoteApplied(t, dir, env, "go.errors.1")
-	commitAll(t, dir, env)
-	mergeCrossed(t, dir, env)
-	gitIn(t, dir, env, "checkout", "side", "--", "language/go/rules/errors.yaml")
-	gitIn(t, dir, env, "add", "-A")
-	if !strings.Contains(read(t, dir, "history.jsonl"), "go.errors.1") || !strings.Contains(read(t, dir, "language/go/rules/errors.yaml"), "statement: Wrap an error.\n    strength: must\n    status: proposed") {
-		t.Fatalf("the merge does not undo main's promote of go.errors.1 while keeping its line:\n%s", read(t, dir, "language/go/rules/errors.yaml"))
-	}
-	refusedNaming(t, "guard staged on the criss-cross merge that undoes main's promote", staged(t, dir, env), "2 merge bases", "go.errors.1")
-	commitAll(t, dir, env)
-	gateFinds(t, "the criss-cross merge that undoes main's promote", dir, env, "lifecycle field changed without its entry", "rule:go.errors.1", headShort(t, dir, env))
 }
 
 // TestAMergeOfUnrelatedHistoriesIsRefused: a branch with no commit in common

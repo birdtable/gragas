@@ -42,16 +42,16 @@ func headShort(t *testing.T, dir string, env map[string]string) string {
 	return strings.TrimSpace(gitIn(t, dir, env, "rev-parse", "--short=12", "HEAD"))
 }
 
-// TestCheckPassesACommandsChangeAndListsAStatusCommittedByHand: a rule
-// promote committed with its line ends done; the same status committed by
+// TestCheckPassesACommandsChangeAndListsAStatusCommittedByHand: a
+// withdraw committed with its line ends done; the same status committed by
 // hand, with no hook to refuse it, is a gate finding naming the commit, the
-// field and the command that records it (agents.guards.1).
+// field and that no command changes it by hand (agents.guards.1).
 // Risk: a hand edit that bypassed the hook passes the gate, or a command's own
 // change is held to be one.
 func TestCheckPassesACommandsChangeAndListsAStatusCommittedByHand(t *testing.T) {
 	t.Parallel()
 	dir, env := gateRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
+	withdrawApplied(t, dir, env, "1.0.0")
 	commitAll(t, dir, env)
 	if r := gateCheck(t, dir, env); r.code != 0 || !strings.Contains(flat(r.stdout), "0 gate findings against base, 1 commit") {
 		t.Fatalf("a promote committed whole: exit %d, want done (0) over 1 commit\n%s%s", r.code, r.stdout, r.stderr)
@@ -64,20 +64,20 @@ func TestCheckPassesACommandsChangeAndListsAStatusCommittedByHand(t *testing.T) 
 	if r.code != 1 {
 		t.Fatalf("a status committed by hand: exit %d, want findings (1)\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	for _, w := range []string{"lifecycle field changed without its entry", "commit " + headShort(t, dir, env), "rule:go.errors.2", "gragas rule promote go.errors.2"} {
+	for _, w := range []string{"lifecycle field changed without its entry", "commit " + headShort(t, dir, env), "rule:go.errors.2", "no command changes it by hand"} {
 		if !strings.Contains(flat(r.stdout), flat(w)) {
 			t.Errorf("the listing does not name %q:\n%s%s", w, r.stdout, r.stderr)
 		}
 	}
 }
 
-// TestCheckListsALineOfTheBaseRemovedFromTheHistory: the promote's line on
+// TestCheckListsALineOfTheBaseRemovedFromTheHistory: the withdraw's line on
 // base, then removed on the branch, is a rewritten line of the merge base.
 // Risk: an entry the base shipped is taken back unseen.
 func TestCheckListsALineOfTheBaseRemovedFromTheHistory(t *testing.T) {
 	t.Parallel()
 	dir, env := stagedRepo(t)
-	promoteApplied(t, dir, env, "go.errors.2")
+	withdrawApplied(t, dir, env, "1.0.0")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
 	env["GRAGAS_BASE_REF"] = gateBase
@@ -180,7 +180,7 @@ func TestTheCheckGoldens(t *testing.T) {
 	} {
 		for _, cols := range []string{"80", "40"} {
 			dir, env := gateRepo(t)
-			promoteApplied(t, dir, env, "go.errors.2")
+			withdrawApplied(t, dir, env, "1.0.0")
 			commitAll(t, dir, env)
 			env["GRAGAS_BASE_REF"], env["COLUMNS"] = tc.ref, cols
 			r := gateCheck(t, dir, env)
@@ -204,11 +204,13 @@ func TestTheCheckLinkFindingsGoldens(t *testing.T) {
 	t.Parallel()
 	for _, cols := range []string{"80", "40"} {
 		dir, env := gateRepo(t)
-		promoteApplied(t, dir, env, "go.errors.2")
+		withdrawApplied(t, dir, env, "1.0.0")
 		commitAll(t, dir, env)
 		rules := filepath.Join(dir, "language", "go", "rules", "errors.yaml")
 		before := read(t, dir, filepath.Join("language", "go", "rules", "errors.yaml"))
-		bound := strings.Replace(before, "    statement: Log an error once.\n",
+		// a proposed rule is in no preset, so the may is made active by hand, in
+		// the working folder, beside its binding; neither is committed
+		bound := strings.Replace(strings.Replace(before, "strength: may\n    status: proposed", "strength: may\n    status: active", 1), "    statement: Log an error once.\n",
 			"    statement: Log an error once.\n    bindings:\n      - tool: zq-lint\n        target: source\n        key: log-once\n        value: true\n        severity: error\n        rung: 1\n        run_point: commit\n", 1)
 		if bound == before {
 			t.Fatal("the plant did not apply: go.errors.2's statement is not in errors.yaml")

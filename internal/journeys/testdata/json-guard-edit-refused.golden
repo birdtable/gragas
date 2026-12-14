@@ -13,12 +13,12 @@ $ gragas guard edit --json
       "field": "status",
       "before": "proposed",
       "after": "active",
-      "command": "gragas rule promote go.errors.2"
+      "command": ""
     }
   ],
   "why": "language/go/rules/errors.yaml changes status of rule:go.errors.2 by hand",
-  "next": "gragas rule promote go.errors.2"
+  "next": "leave status as it is: no command changes it by hand"
 }
 --- stderr
 refused: language/go/rules/errors.yaml changes status of rule:go.errors.2 by hand
-instead: gragas rule promote go.errors.2
+instead: leave status as it is: no command changes it by hand

@@ -25,8 +25,6 @@ func (e Refusing) Error() string { return e.What }
 // the session holds. An error is a read or a write that failed; the ones the
 // session worded itself are a Said.
 type Records interface {
-	// History lists the entries of the rulebook of the working folder.
-	History(ctx context.Context, ask model.HistoryAsk) (model.HistoryListing, error)
 	// CacheList lists what gragas keeps and how old it is.
 	CacheList(ctx context.Context) (model.CacheListing, error)
 	// CacheClearPlan counts, from the journal of the working folder, what a
