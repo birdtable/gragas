@@ -597,3 +597,19 @@ func TestTheMemberBuildsUnderThePinNotTheHostsGo(t *testing.T) {
 		t.Errorf("presetplugins.go runs %d go commands under the pin, want 2 (go env GOEXE and go build)", n)
 	}
 }
+
+// TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError plants a failing step after the run's folder is made
+// and its cleanup registered: gragas is to be built from a folder that holds no module. The error comes back with no
+// run, the cleanup does not panic (a panic fails the test), and the folder is taken away.
+func TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError(t *testing.T) {
+	t.Parallel()
+	const prefix = "gragas-approved-run-removed-test-"
+	run, err := newApprovedRun(t.Context(), configtest.Inherited(), t.TempDir(), filepath.Join("..", ".."), runOpts{prefix: prefix})
+	if err == nil || run != nil {
+		t.Fatalf("run %v, error %v: the failed build is not returned as an error", run, err)
+	}
+	left, globErr := filepath.Glob(filepath.Join(os.TempDir(), prefix+"*"))
+	if globErr != nil || len(left) != 0 {
+		t.Errorf("the run's folder is left behind: %v (%v)", left, globErr)
+	}
+}
