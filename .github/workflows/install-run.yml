@@ -50,7 +50,7 @@ jobs:
   # for its verdict.
   install-run:
     if: github.ref_type != 'tag'
-    uses: birdtable/ci/.github/workflows/go-release.yml@c6ec70d2e274b2cfd3e576866e0324b8629cd7fc # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@3b76d701832e24292ea7ad3c99789682768c0c27 # main
     permissions:
       contents: write
       actions: read

@@ -51,7 +51,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@c6ec70d2e274b2cfd3e576866e0324b8629cd7fc # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@3b76d701832e24292ea7ad3c99789682768c0c27 # main, 2026-12-13
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -114,7 +114,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@c6ec70d2e274b2cfd3e576866e0324b8629cd7fc # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-release.yml@3b76d701832e24292ea7ad3c99789682768c0c27 # main, 2026-12-13
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
@@ -149,9 +149,9 @@ jobs:
       issues: write
       actions: write
     steps:
-      - uses: birdtable/ci/actions/nightly-report@c6ec70d2e274b2cfd3e576866e0324b8629cd7fc # main, 2026-12-13
+      - uses: birdtable/ci/actions/nightly-report@3b76d701832e24292ea7ad3c99789682768c0c27 # main, 2026-12-13
         with:
-          ref: c6ec70d2e274b2cfd3e576866e0324b8629cd7fc
+          ref: 3b76d701832e24292ea7ad3c99789682768c0c27
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}
