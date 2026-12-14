@@ -449,10 +449,6 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 // shapesPatchPair makes the two commits shapesPatches describes for the commit sha, in the scratch store; empty is an
 // empty file.
 func shapesPatchPair(ctx context.Context, environ, store []string, dir, empty, sha string) (string, string, error) {
-	git := func(env []string, words ...string) (string, error) {
-		return secretsGit(ctx, overVars(environ, store), dir, words...) // env is set by the caller through the words' own variables below
-	}
-	_ = git
 	ids, err := secretsGit(ctx, environ, dir, "log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%T", sha)
 	if err != nil {
 		return "", "", err
