@@ -8,8 +8,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/readglob"
 )
 
 // A config's set is what the plugin's plan reads: the scratch
@@ -45,7 +45,7 @@ func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugi
 // the scratch folder. A glob outside the grammar mirrors nothing: the host's
 // read step refuses it.
 func (c closing) mirror(glob string) error {
-	parts, err := readglob.Parts(glob)
+	g, err := pathglob.Parse(glob)
 	if err != nil {
 		return nil
 	}
@@ -60,7 +60,7 @@ func (c closing) mirror(glob string) error {
 		}
 		rel := strings.TrimPrefix(e.Path, c.dir)
 		rel = strings.TrimPrefix(rel, "/")
-		if rel == "" || !readglob.Match(parts, strings.Split(rel, "/")) {
+		if rel == "" || !g.Match(rel) {
 			continue
 		}
 		if e.Size > plugin.MaxFile {

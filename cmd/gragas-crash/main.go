@@ -403,6 +403,10 @@ func (c countingWriter) Replace(r model.Root, path string, data []byte) error {
 	return c.write(path, func() error { return c.Writer.Replace(r, path, data) })
 }
 
+func (c countingWriter) ReplaceFrom(r model.Root, path string, src io.Reader) error {
+	return c.write(path, func() error { return c.Writer.ReplaceFrom(r, path, src) })
+}
+
 func (c countingWriter) Remove(r model.Root, path string) error {
 	return c.write(path, func() error { return c.Writer.Remove(r, path) })
 }

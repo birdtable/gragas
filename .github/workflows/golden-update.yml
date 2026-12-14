@@ -1,10 +1,10 @@
-# Writes the goldens of one test on Linux, by hand alone: never on a push, a tag or a pull request,
+# Writes the goldens of one test on Linux, by dispatch alone: never on a push, a tag or a pull request,
 # by birdtable/ci's go-golden-update, pinned by commit. It runs `go test <package> -run <pattern>
 # -update` at a branch's head and uploads what that changed: each changed or new file, and one
 # `git diff` of them all. It pushes nothing: its token reads the repository's contents alone and the
-# checkout keeps no credential. The person who dispatched it reads the diff and commits the goldens
-# themselves, with the cause, as every rewrite made with -update is. No gate passes -update, and this
-# is not a gate: internal/golden_update_test.go holds both.
+# checkout keeps no credential. The agent that builds the change dispatches it and commits the goldens
+# with the change, and the PR's body lists each golden changed and why; the team's reviewer reads every changed line.
+# No gate passes -update, and this is not a gate: internal/golden_update_test.go holds both.
 #
 # go-golden-update refuses a branch that is not a plain branch name, a package that is not a ./ path
 # (or ./...) and a pattern that is empty or more than one line, before any checkout; it resolves
@@ -52,7 +52,7 @@ permissions:
 jobs:
   # birdtable/ci's go-golden-update at a commit of its main. Its job holds contents: read alone.
   update:
-    uses: birdtable/ci/.github/workflows/go-golden-update.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
+    uses: birdtable/ci/.github/workflows/go-golden-update.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main
     permissions:
       contents: read
     with:

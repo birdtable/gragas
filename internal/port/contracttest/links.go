@@ -3,6 +3,7 @@ package contracttest
 import (
 	"errors"
 	"io/fs"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -75,10 +76,11 @@ func Links(t *testing.T, build LinksMaker) {
 		{"a link below a real folder", "deep/via/config", "deep/via"},
 	}
 	for _, c := range cases {
-		t.Run(c.name+" is refused for Replace, Remove and Read", func(t *testing.T) {
+		t.Run(c.name+" is refused for Replace, ReplaceFrom, Remove and Read", func(t *testing.T) {
 			tr, w, root := open(t)
 			refusedAt(t, "Read", c.path, c.link, func() error { _, err := tr.Read(root, c.path); return err })
 			refusedAt(t, "Replace", c.path, c.link, func() error { return w.Replace(root, c.path, []byte("x\n")) })
+			refusedAt(t, "ReplaceFrom", c.path, c.link, func() error { return w.ReplaceFrom(root, c.path, strings.NewReader("x\n")) })
 			refusedAt(t, "Remove", c.path, c.link, func() error { return w.Remove(root, c.path) })
 			for p, want := range LinkFiles() {
 				holds(t, tr, root, p, want)

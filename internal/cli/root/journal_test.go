@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"slices"
 	"strings"
@@ -204,6 +205,10 @@ func (o onlyReads) Replace(model.Root, string, []byte) error {
 	o.t.Error("Writer.Replace was called")
 	return errors.New("no")
 }
+func (o onlyReads) ReplaceFrom(model.Root, string, io.Reader) error {
+	o.t.Error("Writer.ReplaceFrom was called")
+	return errors.New("no")
+}
 func (o onlyReads) Remove(model.Root, string) error {
 	o.t.Error("Writer.Remove was called")
 	return errors.New("no")
@@ -348,6 +353,59 @@ func TestJournalAnswersCarryNoFolderAndTheContractField(t *testing.T) {
 			t.Errorf("%v: document is\n%s", args, doc)
 		}
 	}
+}
+
+// TestTheClearAndRecoverDocumentsKeepSchemaOne: a document's schema moves only
+// when its shape does. The file journal moved the list's and the restore's,
+// and left cache clear's plan, its answer and recover's as they were, so
+// those three stay at 1.
+// Risk: a reader of cache clear or recover refusing a document whose fields
+// never changed, because it was renumbered with the journal's.
+func TestTheClearAndRecoverDocumentsKeepSchemaOne(t *testing.T) {
+	t.Parallel()
+	schemaOne := func(t *testing.T, doc string) {
+		t.Helper()
+		if !strings.Contains(doc, `"schema": 1,`) {
+			t.Errorf("not at schema 1:\n%s", doc)
+		}
+	}
+	t.Run("cache clear plan", func(t *testing.T) {
+		t.Parallel()
+		j := newJournal(t, map[string]string{"a.txt": "x"}, "cache", "clear", "--json")
+		j.clearOld(t.Context())
+		var out strings.Builder
+		j.p.Stdout = &out
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("exit %d", code)
+		}
+		schemaOne(t, out.String())
+	})
+	t.Run("cache clear apply", func(t *testing.T) {
+		t.Parallel()
+		p, _ := process(t, world(t), "cache", "clear", "--apply", "--json")
+		p.Config.Settings, p.Config.StateDir = config.Defaults(), fakeState()
+		p, sc := attach(t, p)
+		sc.out.Instant(time.Unix(clock, 0))
+		j := &journalProcess{t: t, p: p, sc: sc, root: sc.out.Seed(".", map[string]string{"a.txt": "x"})}
+		j.clearOld(t.Context())
+		var out strings.Builder
+		j.p.Stdout = &out
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("exit %d", code)
+		}
+		schemaOne(t, out.String())
+	})
+	t.Run("journal recover", func(t *testing.T) {
+		t.Parallel()
+		j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "recover", "--apply", "--json")
+		j.oneRun()
+		var out strings.Builder
+		j.p.Stdout = &out
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("exit %d", code)
+		}
+		schemaOne(t, out.String())
+	})
 }
 
 // clearOld is a journal with a closed run past the keep age and an open one.

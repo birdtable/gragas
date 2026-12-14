@@ -412,6 +412,7 @@ A run carries in its extra the same fixed fields whoever did the work (the comma
 | `.gragas/state.yaml` | status, check, prove, upgrade | yes, by the next fetch | replaced whole |
 | the file journal's runs and the old bytes they keep | `apply` | no, but it is transient: ended runs are kept for the age in the settings file | go-files' journal: each step journalled and flushed before the file changes [store.seams.6] |
 | the explain index, the config cache, the releases cache | `cache`-managed, written by explain, tools, check and fetch | yes | replaced whole |
+| the speed copy, `<cache>/copy/<version>/<digest of what a load is handed>.duckdb` | the store adapter's own file (`internal/host/store`): the database file a Load writes, built under its lock when missing or stale and only when the rows handed in reach the caller's threshold, then opened for reading alone and never removed by Close; never inside a root, never committed or released | yes, from the tables, checks, definitions and files a Load is handed; a changed file names another copy, and building one removes the stale copies and every other version's copies, leaving their folders | replaced whole |
 | the lock files | `apply`, `proof.Run` | not state | a kernel advisory lock, no content that matters |
 
 Backup of the two non-rebuildable kinds is git, the owner's own. The engine owns no store that git does not carry and that cannot be rebuilt, so a restore drill has nothing to restore beyond crash injection's before-or-after invariant [store.recovery.1, store.recovery.2].

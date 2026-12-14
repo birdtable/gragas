@@ -114,7 +114,7 @@ func TestThePerOSVetRunsForEverySystemInTheList(t *testing.T) {
 	if i := strings.Index(rest, "\n  lint:\n"); i >= 0 {
 		rest = rest[:i]
 	}
-	for _, want := range []string{"ref: .CROSS", "GOOS=", "go vet ./..."} {
+	for _, want := range []string{"ref: .CROSS", "gate/cgo-system.sh vet", "go vet ./..."} {
 		if !strings.Contains(rest, want) {
 			t.Errorf("the vet task has no %q:\n%s", want, rest)
 		}

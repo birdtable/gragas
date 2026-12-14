@@ -16,7 +16,9 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// JournalSchema is the schema number of JournalListing.
+// JournalSchema is the schema number of JournalListing and Restoration: 2
+// since a run lost its torn count and its end time and the root became the
+// folder's digest. Recovery and the cache clear documents keep their own.
 const JournalSchema = 2
 
 // ErrNoRun is a run id the journal holds no record of.

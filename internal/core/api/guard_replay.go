@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -244,5 +245,6 @@ func (noJournal) Forget(model.Root, string) error { return errReplayWrites }
 // noWriter is the writer of a replay, which refuses every write.
 type noWriter struct{}
 
-func (noWriter) Replace(model.Root, string, []byte) error { return errReplayWrites }
-func (noWriter) Remove(model.Root, string) error          { return errReplayWrites }
+func (noWriter) Replace(model.Root, string, []byte) error        { return errReplayWrites }
+func (noWriter) ReplaceFrom(model.Root, string, io.Reader) error { return errReplayWrites }
+func (noWriter) Remove(model.Root, string) error                 { return errReplayWrites }

@@ -263,7 +263,7 @@ func TestCheckProjectSaysWhenAWalkOfTheWorkTreeFoundThePackages(t *testing.T) {
 	}
 }
 
-// Planted failure: a path of a scope or an exemption that readglob cannot
+// Planted failure: a path of a scope or an exemption that pathglob cannot
 // read is taken as matching no folder, which drops the rule, or lifts
 // nothing, in silence.
 func TestCheckProjectRefusesAPathItCannotReadAsAGlob(t *testing.T) {

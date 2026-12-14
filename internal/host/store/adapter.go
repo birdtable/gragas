@@ -1,0 +1,228 @@
+// Package store is the adapter of the Store port and the one importer of the
+// DuckDB driver. It makes the tables it is handed, loads the bytes it is
+// handed into them, refuses a load whose rows break a rule of the tables,
+// and runs one statement. It holds no table name, no view and no rule of the
+// product: those come in with each load.
+package store
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+
+	"github.com/birdtable/go-files/jsonl"
+	"github.com/birdtable/go-sql/ddl"
+	"github.com/birdtable/go-sql/load"
+	"github.com/birdtable/go-sql/query"
+	"github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// ErrBroken is the refusal of a load whose rows break a rule of the tables:
+// a key that names no row, or a check that found a row.
+// It is a refusal of the rulebook itself, so it matches port.ErrRulebookRefused.
+var ErrBroken = fmt.Errorf("store: the rows break a rule of the tables: %w", port.ErrRulebookRefused)
+
+// open starts a database at dsn: the empty one in memory when dsn is empty, or
+// the file a path names, with the settings after a question mark.
+func open(ctx context.Context, dsn string) (*sql.DB, error) {
+	db, err := sql.Open("duckdb", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("store: open: %w", err)
+	}
+	if err := db.PingContext(ctx); err != nil {
+		return nil, errors.Join(fmt.Errorf("store: open: %w", err), db.Close())
+	}
+	return db, nil
+}
+
+// apply renders tables for DuckDB and makes them in one transaction, so a
+// table go-sql refuses leaves no table behind.
+func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
+	stmts, err := ddl.Render(ddl.DuckDB, tables)
+	if err != nil {
+		return fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: the tables: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, tx.Rollback())
+		}
+	}()
+	for _, s := range stmts {
+		if _, err := tx.ExecContext(ctx, s); err != nil {
+			return fmt.Errorf("store: the tables: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: the tables: %w", err)
+	}
+	return nil
+}
+
+// filesByName is the handed files by name, refused when one is handed twice or
+// when no table names it: an unknown file is a fault, never skipped.
+func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model.StoreFile) (map[string][]byte, error) {
+	named := make(map[string]bool, len(tables))
+	for _, t := range tables {
+		if name, ok := tableFiles[t.Name]; ok {
+			named[name] = true
+		}
+	}
+	byName := make(map[string][]byte, len(files))
+	for _, f := range files {
+		if _, dup := byName[f.Name]; dup {
+			return nil, fmt.Errorf("store: the file %q is handed twice: %w", f.Name, port.ErrRulebookRefused)
+		}
+		if !named[f.Name] {
+			return nil, fmt.Errorf("store: the file %q names no table: %w", f.Name, port.ErrRulebookRefused)
+		}
+		byName[f.Name] = f.Data
+	}
+	return byName, nil
+}
+
+// refusesTheRulebook: a failure of load.Lines is refused when jsonl.Reader refuses its line read again, it is a load or jsonl
+// sentinel, or it is a DuckDB constraint, conversion or range error; anything else is the engine's and passes through as it is.
+func refusesTheRulebook(err error, data []byte) bool {
+	if de, ok := errors.AsType[*duckdb.Error](err); ok {
+		return de.Type == duckdb.ErrorTypeConstraint || de.Type == duckdb.ErrorTypeConversion || de.Type == duckdb.ErrorTypeOutOfRange
+	}
+	for _, sentinel := range []error{
+		load.ErrUnknownColumn, load.ErrMissingColumn, load.ErrColumnType,
+		jsonl.ErrDuplicateName, jsonl.ErrBlankLine, jsonl.ErrNotObject,
+		jsonl.ErrNotCanonical, jsonl.ErrLineTooLong, jsonl.ErrInexactInteger,
+	} {
+		if errors.Is(err, sentinel) {
+			return true
+		}
+	}
+	// A line the reader refuses (not JSON, a CR, bad UTF-8, a lone surrogate)
+	// is the file's fault, and the engine's is not: the line is read again by
+	// the same reader, so the set is exactly jsonl's rules. Each value stays
+	// raw, as load's jsontext.Value does: an any would refuse a number load
+	// takes (1e400). jsontext itself is canon's alone (layers.yaml).
+	if line, ok := errors.AsType[*jsonl.LineError](err); ok {
+		lines := bytes.Split(data, []byte("\n"))
+		if line.Line < 1 || line.Line > len(lines) {
+			return false
+		}
+		var row map[string]json.RawMessage
+		again := jsonl.NewReader(bytes.NewReader(append(slices.Clone(lines[line.Line-1]), '\n')))
+		return again.Next(&row) != nil
+	}
+	return false
+}
+
+// loadFiles reads each table's file into it, in one transaction, so a file with
+// a bad line leaves no row of any. A table's file is the one tableFiles names
+// for it, found by the name of a StoreFile at the folder root; the bytes are all
+// the adapter reads, never a path. A table with no entry or no file is empty,
+// and a file no table names is refused, never skipped. Each JSON line is a row, mapped by the
+// table's own definition through go-sql, and a line that does not fit is a
+// refusal naming the file and the line. Two files of one name are refused.
+func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles map[string]string, files []model.StoreFile) (err error) {
+	byName, err := filesByName(tables, tableFiles, files)
+	if err != nil {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: the files: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, tx.Rollback())
+		}
+	}()
+	for _, t := range tables {
+		name, ok := tableFiles[t.Name]
+		if !ok {
+			continue
+		}
+		data, ok := byName[name]
+		if !ok {
+			continue
+		}
+		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
+			if refusesTheRulebook(err, data) {
+				err = errors.Join(port.ErrRulebookRefused, err)
+			}
+			return fmt.Errorf("store: the file %q: %w", name, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: the files: %w", err)
+	}
+	return nil
+}
+
+// verify runs every check after the load, the dangling-key queries of the
+// tables among them: DuckDB is given no key, so the caller hands each one over
+// as a check. It refuses on the first that finds a row, naming it.
+func verify(ctx context.Context, db *sql.DB, checks []port.TableCheck) error {
+	for _, c := range checks {
+		found, err := anyRow(ctx, db, c.Query)
+		if err != nil {
+			return fmt.Errorf("store: the check %q: %w", c.Name, err)
+		}
+		if found {
+			return fmt.Errorf("%w: the check %q found a row", ErrBroken, c.Name)
+		}
+	}
+	return nil
+}
+
+// viewName is what a definition may be called: a lower-case word of letters,
+// digits and underscores, so a name from the caller is never SQL text.
+var viewName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// define makes each definition a view over the tables, after them, and refuses
+// a name that is no word or a query that is not one SELECT, as go-sql's
+// query.OneSelect judges it: the check Runner.Run makes, on the handle that
+// writes, where the read-only runner cannot make the view.
+func define(ctx context.Context, db *sql.DB, definitions []port.Definition) error {
+	for _, d := range definitions {
+		if !viewName.MatchString(d.Name) {
+			return fmt.Errorf("store: the definition %q is not a lower-case word: %w", d.Name, port.ErrRulebookRefused)
+		}
+		if err := query.OneSelect(ctx, d.Query); errors.Is(err, query.ErrNotOneSelect) {
+			return fmt.Errorf("store: the definition %q is not one SELECT: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+		} else if err != nil {
+			return fmt.Errorf("store: the definition %q: %w", d.Name, err)
+		}
+		statements, err := ddl.RenderViews(ddl.DuckDB, []ddl.View{{Name: d.Name, Query: d.Query}})
+		if err != nil {
+			return fmt.Errorf("store: the definition %q: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+		}
+		for _, statement := range statements {
+			if _, err := db.ExecContext(ctx, statement); err != nil {
+				return fmt.Errorf("store: the definition %q: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+			}
+		}
+	}
+	return nil
+}
+
+func anyRow(ctx context.Context, db *sql.DB, query string) (found bool, err error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return false, fmt.Errorf("store: query: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	found = rows.Next()
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("store: rows: %w", err)
+	}
+	return found, nil
+}

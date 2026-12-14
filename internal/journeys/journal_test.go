@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -36,6 +37,9 @@ type journalWorld struct {
 	env   map[string]string
 	root  string // the digest of the folder, as the state folder names it
 	runs  []plantedRun
+	// from and to are the clock in Unix seconds just before the first plant
+	// and just after the last: every run's began lies between them.
+	from, to int64
 }
 
 // plantedRun is one run as gragas-crash plant reads it: its id, its extra,
@@ -76,12 +80,30 @@ func (w *journalWorld) run(id, end string, files map[string]string) {
 }
 
 // write puts files in the folder, then makes the runs, oldest first, in its
-// file journal.
+// file journal, with the clock read on each side of the plant.
 func (w *journalWorld) write(files map[string]string) {
 	w.t.Helper()
 	put(w.t, w.repo, files)
+	if w.from == 0 {
+		w.from = fileClock(w.t)
+	}
 	plantRuns(w.t, w.repo, w.state, w.runs)
+	w.to = fileClock(w.t)
 	w.runs = nil
+}
+
+// fileClock is the time now in Unix seconds, as the modification time of a
+// file made for the reading. The journeys import no Clock (arch.ports.1), and
+// the file's time is the one system clock the file journal stamps a run with.
+func fileClock(t *testing.T) int64 {
+	t.Helper()
+	dir := t.TempDir()
+	put(t, dir, map[string]string{"now": ""})
+	info, err := os.Stat(filepath.Join(dir, "now"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info.ModTime().Unix()
 }
 
 // plantRuns has gragas-crash plant make runs, oldest first, in the file
@@ -133,8 +155,10 @@ func movedAndOpen(w *journalWorld, c string) {
 // the given one may be the tail of it. A word the product quoted only because
 // the state path is not one a shell reads bare is read as the bare word it is
 // once masked; where the state path is bare, nothing is unquoted, so the
-// goldens still hold that quote leaves a bare path bare.
+// goldens still hold that quote leaves a bare path bare. A --json run's began
+// is masked as BEGAN once it is held to the clock around the plant.
 func (w *journalWorld) scrubbed(s string) string {
+	s = w.beganMasked(s)
 	s = strings.ReplaceAll(s, w.root, "ROOT")
 	s = strings.ReplaceAll(s, w.root[:12], "ROOT")
 	// The path with its links followed goes first: the path as given is the
@@ -164,6 +188,24 @@ func (w *journalWorld) scrubbed(s string) string {
 		return s
 	}
 	return unquoteMasked(s)
+}
+
+// beganJSON is a run's began in a --json document: Unix seconds.
+var beganJSON = regexp.MustCompile(`"began": ?(-?\d+)`)
+
+// beganMasked is s with each began masked as BEGAN, after it is held between
+// the clock read just before the first plant and just after the last. The
+// file journal stamps a run's Begin with the real clock and gragas-crash plant
+// has no clock to fix it to, so the number moves with every run; the window
+// keeps the golden from hiding a began that is not the plant's.
+func (w *journalWorld) beganMasked(s string) string {
+	return beganJSON.ReplaceAllStringFunc(s, func(m string) string {
+		n, err := strconv.ParseInt(beganJSON.FindStringSubmatch(m)[1], 10, 64)
+		if err != nil || n < w.from || n > w.to {
+			w.t.Errorf("%s is not a time between %d and %d, when the runs were planted (%v)", m, w.from, w.to, err)
+		}
+		return `"began": BEGAN`
+	})
 }
 
 // statePath is a $STATE run up to a space or a quote: the state mask reached it,
@@ -271,15 +313,16 @@ func TestTheJournalGoldens(t *testing.T) {
 // that finds nothing open.
 func TestTheJournalJSONDocuments(t *testing.T) {
 	t.Parallel()
-	// list, restore and recover are each a journal document, at the one
-	// JournalSchema, 2 since a run lost its torn count and its end time.
+	// A document's schema moves only when its shape does: list and restore
+	// are at 2, since a run lost its torn count and its end time, and
+	// recover, whose shape did not move, stays at 1.
 	for name, c := range map[string]struct {
 		schema float64
 		args   []string
 	}{
 		"json-journal-list":    {2, []string{"journal", "list", "--json"}},
 		"json-journal-restore": {2, []string{"journal", "restore", "r1", "--json"}},
-		"json-journal-recover": {2, []string{"journal", "recover", "--apply", "--json"}},
+		"json-journal-recover": {1, []string{"journal", "recover", "--apply", "--json"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newJournalWorld(t)

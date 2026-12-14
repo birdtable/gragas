@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"path"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -400,7 +400,7 @@ func FuzzVet(f *testing.F) {
 		}) >= 0 {
 			t.Errorf("%q passed the vet with a code point HFS+ ignores", p)
 		}
-		if ok, err := path.Match(scope, p); err != nil || !ok {
+		if ok, err := pathglob.Matches(scope, p); err != nil || !ok {
 			t.Errorf("%q passed the vet outside the scope %q", p, scope)
 		}
 	})
