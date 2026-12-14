@@ -3,13 +3,13 @@
 # whole tree with CGO_ENABLED=1 on the host's own system alone. A foreign system is not run here: it ends green and named
 # only when gate/cgo-covered.txt names the engine row of the release that builds it with cgo on a runner of its own system,
 # and the line printed on stderr says that row; a system no row covers ends red.
-#   usage: gate/cgo-system.sh <leg> <GOOS/GOARCH>
+#   usage: gate/cgo-system.sh <leg> <GOOS/GOARCH>   (CGO_SYSTEM stands for the system when no second argument is given)
 #   prints "run" on stdout when the leg runs here, "skip" when a row covers the system; exits 1 when none does.
 # CGO_HOST_SYSTEM replaces the host's own GOOS/GOARCH, for a test that plants a host.
 set -eu
 
 leg=$1
-system=$2
+system=${2:-${CGO_SYSTEM:?no system}}
 host=${CGO_HOST_SYSTEM:-$(go env GOOS)/$(go env GOARCH)}
 if [ "$system" = "$host" ]; then
 	echo run
