@@ -53,7 +53,7 @@ func TestScrubChangesOnlyWhatMovesWithTheMachine(t *testing.T) {
 	}
 }
 
-// TestNoGateRewritesAGolden: -update is a person's act, so nothing the gates
+// TestNoGateRewritesAGolden: -update is the builder's act, so nothing the gates
 // run passes it (tests.generated.5). A planted line must be seen.
 func TestNoGateRewritesAGolden(t *testing.T) {
 	t.Parallel()

@@ -14,8 +14,9 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// goldenUpdateFile is the one workflow that passes -update: a person dispatches it, and birdtable/ci's
-// go-golden-update writes the goldens of one test and uploads them for that person to read and commit.
+// goldenUpdateFile is the one workflow that passes -update: a change's builder dispatches it, and birdtable/ci's
+// go-golden-update writes the goldens of one test and uploads them for the builder to commit with the change, for the
+// team's reviewer to read.
 const goldenUpdateFile = ".github/workflows/golden-update.yml"
 
 // goldenSetupScript is golden-update.yml's prepare: the host and the tools, before go test -update.
