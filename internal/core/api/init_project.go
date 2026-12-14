@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
@@ -48,10 +49,10 @@ func (f ProjectInit) pin() model.Pin {
 	return model.Pin{Rulebook: f.Rulebook, Source: f.Source, Parts: f.Parts, Version: f.Version, ContentHash: f.ContentHash, Kinds: f.Kinds}
 }
 
-// projectInitFiles are the files the project form writes: the pin, the lock
-// and the state file, and no other.
+// projectInitFiles are the files the project form writes: the pin, the lock,
+// the state file and the history its yes is appended to, and no other.
 func projectInitFiles() []string {
-	return []string{projectPinPath, projectLockPath, projectStatePath}
+	return []string{projectPinPath, projectLockPath, projectStatePath, format.ProjectHistoryFile}
 }
 
 // problem is the first thing wrong with the form, "" when there is none, as
@@ -114,12 +115,13 @@ func (f ProjectInit) Check(p port.Ports) error {
 
 // InitProject is the project form of init (S39): it fetches the release the
 // form names, held to the hash given, and plans the three files a project is
-// made of: the pin, the state file and, as the record of its yes, the lock,
-// which names the resolved release and the digest of its bundle. It writes
-// nothing else, and a project that already has any of them is not this
-// command's to change. A release the cache does not hold is fetched only when
-// rs.Fetch says so, which the command sets for a dry run too, the fetch going
-// to the releases cache and not into the project; the refusal of
+// made of: the pin, the state file and the lock, which names the resolved
+// release and the digest of each of its files. Its yes is one line appended to the
+// project's history, the run's last step. It writes nothing else, and a
+// project that already has any of the three is not this command's to change. A
+// release the cache does not hold is fetched only when rs.Fetch says so,
+// which the command sets for a dry run too, the fetch going to the releases
+// cache and not into the project; the refusal of
 // a release that is not the one asked for is the fetch's own, wrapped, never
 // a file written. A form with something wrong in it is an error that names the
 // flag.
@@ -127,10 +129,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	if err := f.Check(p); err != nil {
 		return nil, err
 	}
-	var (
-		targets []model.Target
-		lock    model.LockRecord
-	)
+	var targets []model.Target
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
 		if err != nil {
@@ -148,14 +147,14 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash
 		}
-		lock, targets, pl, err = projectPlan(f, got.held, inputs)
+		targets, pl, err = projectPlan(f, got.held, inputs)
 		if err == nil {
 			pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
 		}
 		if err != nil {
 			return model.Plan{}, err
 		}
-		same, err := heldAlready(p.Tree, root, inputs, lock, targets)
+		same, err := heldAlready(inputs, targets)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -167,16 +166,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		return pl, nil
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
-	record := func(y model.Yes) (model.Target, error) {
-		l := lock
-		plan := acceptedPlan(y)
-		l.Accepted = []model.LockAccepted{{Who: y.Who, When: p.Clock.Now().UTC().Format("2006-01-02"), Plan: plan, Command: y.Command}}
-		data, err := project.WriteLockRecord(l)
-		if err != nil {
-			return model.Target{}, fmt.Errorf("init: the lock: %w", err)
-		}
-		return model.Target{Path: lockPath(), Data: data}, nil
-	}
+	record := format.ProjectRecord(p.Tree, p.Schema, root, format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
 		Scope: projectInitFiles(), Plan: plan, Render: render, Record: record,
@@ -230,8 +220,8 @@ func projectSummary(f ProjectInit, file string) string {
 	return "what gragas found of this machine's tools, none yet"
 }
 
-// projectPlan is the lock, the files and the plan for the release got.
-func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (model.LockRecord, []model.Target, model.Plan, error) {
+// projectPlan is the files, the lock last, and the plan for the release got.
+func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]model.Target, model.Plan, error) {
 	var files []model.LockFile
 	var plugins []string
 	for _, e := range got.List.Files {
@@ -242,7 +232,7 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 	}
 	lock := model.LockRecord{
 		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
-		Files: files, Tools: []model.LockFile{}, Accepted: []model.LockAccepted{}, Plugins: []model.LockPlugin{},
+		Files: files, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{},
 	}
 	targets := []model.Target{
 		{Path: projectPinPath, Data: project.RenderPin(f.pin())},
@@ -253,6 +243,11 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)})
 	}
 	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of each of its files"})
+	data, err := project.WriteLockRecord(lock)
+	if err != nil {
+		return nil, model.Plan{}, fmt.Errorf("init: the lock: %w", err)
+	}
+	targets = append(targets, model.Target{Path: lockPath(), Data: data})
 	pl.Sections = []model.Section{{Title: "what changes", Lines: []string{
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
@@ -267,16 +262,5 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 	if row := WithoutAdapter(f.Wiring); row != "" {
 		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
 	}
-	return lock, targets, pl, nil
-}
-
-// acceptedPlan is the plan digest the lock's yes holds. The first call of the
-// record, made to count it into the plan, comes before the plan has its digest,
-// so it gets a digest's length of zeros, which the second call, with the digest,
-// takes the place of.
-func acceptedPlan(y model.Yes) string {
-	if y.Plan == "" {
-		return digest.Prefix + strings.Repeat("0", 64)
-	}
-	return string(y.Plan)
+	return targets, pl, nil
 }

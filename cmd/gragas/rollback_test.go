@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -21,29 +20,38 @@ import (
 // cancelling cancels its context once left writes have landed: a SIGINT or
 // a SIGTERM arriving mid-write, as signal.NotifyContext delivers one.
 type cancelling struct {
-	port.Writer
+	port.FileJournal
 	left   *int
 	cancel context.CancelFunc
 }
 
-func (c cancelling) Replace(r model.Root, p string, data []byte) error {
-	defer c.tick()
-	return c.Writer.Replace(r, p, data)
+// Begin begins the run, and answers a change that counts its writes.
+func (c cancelling) Begin(root model.Root, run string, extra []byte) (port.FileChange, error) {
+	ch, err := c.FileJournal.Begin(root, run, extra)
+	if err != nil {
+		return nil, err
+	}
+	return cancelChange{FileChange: ch, c: c}, nil
 }
 
-func (c cancelling) ReplaceFrom(r model.Root, p string, src io.Reader) error {
-	defer c.tick()
-	return c.Writer.ReplaceFrom(r, p, src)
+type cancelChange struct {
+	port.FileChange
+	c cancelling
 }
 
-func (c cancelling) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
-	defer c.tick()
-	return c.Writer.ReplaceHeld(r, p, data, holds)
+func (c cancelChange) Replace(p string, data []byte, holds string) error {
+	defer c.c.tick()
+	return c.FileChange.Replace(p, data, holds)
 }
 
-func (c cancelling) Append(r model.Root, p string, line []byte) error {
-	defer c.tick()
-	return c.Writer.Append(r, p, line)
+func (c cancelChange) Append(p string, line []byte) error {
+	defer c.c.tick()
+	return c.FileChange.Append(p, line)
+}
+
+func (c cancelChange) Remove(p string) error {
+	defer c.c.tick()
+	return c.FileChange.Remove(p)
 }
 
 func (c cancelling) tick() {
@@ -114,9 +122,9 @@ func TestACancelledApplyOverHostFsRollsEveryFileBackByteForByte(t *testing.T) {
 		left := cancelAt
 		p := port.Ports{
 			Tree: tree, FileNames: tree,
-			Writer:  cancelling{Writer: hostfs.Writer{Tree: tree}, left: &left, cancel: cancel},
-			Lock:    &hostfs.Lock{Dir: state, Clock: clk},
-			Journal: hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: clk, Dir: state},
+			Writer:      hostfs.Writer{Tree: tree},
+			Lock:        &hostfs.Lock{Dir: state, Clock: clk},
+			FileJournal: cancelling{FileJournal: hostfs.FileJournal{Tree: tree, Dir: state}, left: &left, cancel: cancel},
 		}
 		root, err := tree.Open(dir)
 		if err != nil {

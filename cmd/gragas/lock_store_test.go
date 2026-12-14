@@ -108,8 +108,5 @@ func selectStoredLock(t *testing.T, rb port.Rulebook) (model.LockRecord, bool) {
 	for _, r := range ask(`SELECT name, version, digest FROM lock_plugins ORDER BY name`) {
 		l.Plugins = append(l.Plugins, model.LockPlugin{Name: s(r[0]), Version: s(r[1]), Digest: s(r[2])})
 	}
-	for _, r := range ask(`SELECT who, day, plan, command FROM lock_accepted ORDER BY entry`) {
-		l.Accepted = append(l.Accepted, model.LockAccepted{Who: s(r[0]), When: s(r[1]), Plan: s(r[2]), Command: s(r[3])})
-	}
 	return l, true
 }

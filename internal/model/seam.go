@@ -72,66 +72,6 @@ type Problem struct {
 	Msg  string
 }
 
-// RecordVersion is the version of the journal's line this engine writes and
-// the newest it reads. A line of an older version is read as it is; one of a
-// newer version is refused, saying both.
-const RecordVersion = 1
-
-// The five kinds of a journal record.
-const (
-	// KindIntent is the whole plan, written before the first effect.
-	KindIntent = "intent"
-	// KindCopy says a file's old content is kept, and its digest.
-	KindCopy = "copy"
-	// KindStep says one effect is about to be made, or was.
-	KindStep = "step"
-	// KindStart says a program of a plugin's plan is about to be started: its
-	// Detail is the plugin.Noted of the step, written before the start.
-	// It is no effect on a file, so a rollback reads nothing from it, and it
-	// is never a KindStep: a step's Detail is a path, what is done and a
-	// digest, and recovery refuses any other.
-	KindStart = "start"
-	// KindClose ends a run, with each written file's copy and digest after.
-	KindClose = "close"
-)
-
-// KnownKind is whether kind is one of the kinds of a record.
-func KnownKind(kind string) bool {
-	switch kind {
-	case KindIntent, KindCopy, KindStep, KindStart, KindClose:
-		return true
-	}
-	return false
-}
-
-// Record is one line of a run's journal. The fixed fields are the same
-// whoever did the work; what a tool or the platform adds goes in Detail, one
-// JSON value the journal passes through and never reads inside. The journal
-// holds argv, paths and digests, never a token, a key or a credential.
-type Record struct {
-	// Version is the version of the line. The journal sets it on a write; a
-	// read answers the version the line had.
-	Version int
-	// Run is the id of the run the line belongs to.
-	Run string
-	// Kind is one of KindIntent, KindCopy, KindStep, KindStart, KindClose.
-	Kind string
-	// At is when the line was written, in seconds since the Unix epoch,
-	// UTC. The journal sets it on a write.
-	At int64
-	// Command is the command that did the work, as a person types it.
-	Command string
-	// Plan is the digest of the plan the run carries out.
-	Plan string
-	// Root is the digest of the root the journal is of. The journal sets it
-	// on a write.
-	Root string
-	// Engine is the version of the engine that wrote the line.
-	Engine string
-	// Detail is one JSON value, or nothing.
-	Detail []byte
-}
-
 // Lock names one of the three locks a run takes. The order is Run, then Root,
 // then Log, never the reverse.
 type Lock string

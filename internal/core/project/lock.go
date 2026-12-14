@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -42,6 +43,9 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 		jsonl.Decode(json.RejectUnknownMembers(true)))
 	var out model.LockRecord
 	if err := rd.Next(&out); err != nil {
+		if holdsAYes(data) {
+			return refuse(1, "accepted is not a key of the lock: the lock holds no yes, as each yes is a line of .gragas/history.jsonl; take the key out")
+		}
 		if le, ok := errors.AsType[*jsonl.LineError](err); ok {
 			return refuse(le.Line, "the lock is not the one canonical line of a lock: %v", le.Err)
 		}
@@ -81,7 +85,6 @@ func normalLock(l model.LockRecord) model.LockRecord {
 	}
 	l.Files = sortedFiles(l.Files)
 	l.Tools = sortedFiles(l.Tools)
-	l.Accepted = append([]model.LockAccepted{}, l.Accepted...)
 	l.Plugins = append([]model.LockPlugin{}, l.Plugins...)
 	slices.SortFunc(l.Plugins, func(a, b model.LockPlugin) int { return strings.Compare(a.Name, b.Name) })
 	return l
@@ -92,8 +95,6 @@ func sortedFiles(in []model.LockFile) []model.LockFile {
 	slices.SortFunc(out, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })
 	return out
 }
-
-var lockDay = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 var lockVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 
@@ -114,8 +115,8 @@ func lockFault(l model.LockRecord) string {
 		return fmt.Sprintf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", l.Commit)
 	case l.Fingerprint == "":
 		return "fingerprint is empty: name the key the release is signed by"
-	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins) || unset(l.Accepted):
-		return "files, tools, accepted and plugins are each a list, empty as []"
+	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins):
+		return "files, tools and plugins are each a list, empty as []"
 	}
 	for _, set := range []struct {
 		name string
@@ -130,18 +131,6 @@ func lockFault(l model.LockRecord) string {
 			case i > 0 && set.in[i-1].Path >= f.Path:
 				return fmt.Sprintf("%s: %s is not after %s: write each path once, in byte order", set.name, f.Path, set.in[i-1].Path)
 			}
-		}
-	}
-	for i, y := range l.Accepted {
-		switch {
-		case y.Who == "":
-			return fmt.Sprintf("accepted: entry %d has no who", i+1)
-		case y.Command == "":
-			return fmt.Sprintf("accepted: entry %d has no command", i+1)
-		case !isLockDigest(y.Plan):
-			return fmt.Sprintf("accepted: entry %d: plan %q is not a digest, sha256: and 64 hex digits", i+1, y.Plan)
-		case !lockDay.MatchString(y.When):
-			return fmt.Sprintf("accepted: entry %d: when %q is not a day as 2006-01-02", i+1, y.When)
 		}
 	}
 	for i, p := range l.Plugins {
@@ -189,7 +178,7 @@ func validLockPath(p string) bool {
 	return true
 }
 
-// LockRows is the lock as the rows of its five tables, one JSON line a row, by
+// LockRows is the lock as the rows of its four tables, one JSON line a row, by
 // table name: the files the store loads. Each table holds a row for each
 // entry of the record, and the lock table the one row of its head.
 func LockRows(l model.LockRecord) (map[string][]byte, error) {
@@ -213,11 +202,8 @@ func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	for _, p := range l.Plugins {
 		rows["lock_plugins"] = append(rows["lock_plugins"], map[string]any{"name": p.Name, "version": p.Version, "digest": p.Digest})
 	}
-	for i, a := range l.Accepted {
-		rows["lock_accepted"] = append(rows["lock_accepted"], map[string]any{"entry": i + 1, "who": a.Who, "day": a.When, "plan": a.Plan, "command": a.Command})
-	}
 	out := map[string][]byte{}
-	for _, name := range []string{"lock", "lock_files", "lock_tools", "lock_plugins", "lock_accepted"} {
+	for _, name := range []string{"lock", "lock_files", "lock_tools", "lock_plugins"} {
 		var buf bytes.Buffer
 		for _, r := range rows[name] {
 			line, err := jsonl.Marshal(r)
@@ -233,3 +219,15 @@ func LockRows(l model.LockRecord) (map[string][]byte, error) {
 
 // unset is whether a list was never made: a lock names each list, empty as [].
 func unset[T any](list []T) bool { return list == nil }
+
+// holdsAYes is whether data, read as one JSON object, has the member accepted:
+// the yes the lock held before it went to the history. The refusal names it, as
+// it names no other member the record does not hold.
+func holdsAYes(data []byte) bool {
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(bytes.TrimSpace(data), &members); err != nil {
+		return false
+	}
+	_, ok := members["accepted"]
+	return ok
+}

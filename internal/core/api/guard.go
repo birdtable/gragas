@@ -21,8 +21,8 @@ const GuardSchema = 1
 const GuardCommand = "gragas guard edit"
 
 // GuardAsk is one guard edit: the repository's root, the hook's input or why
-// it could not be read, and the run and engine its refusal is journalled
-// under. A Run of "" is a run of the refusal's own.
+// it could not be read, and the run and engine its refusal or a crash of
+// the guard is journalled under. A Run of "" is a run of its own.
 type GuardAsk struct {
 	Root   model.Root
 	Input  []byte
@@ -43,10 +43,9 @@ type GuardAsk struct {
 // Every refusal made here is journalled, and a journal that cannot be written
 // leaves it refused. A fault of the guard's own, a panic, is the root's one
 // recover's: it ends guard edit refused, exit 5, and the root journals that
-// refusal too, through JournalGuardCrash, once the guard has opened the
-// rulebook's root; a crash before the root is open has no journal to keep it, and says so on
-// standard error. So every refusal is journalled that has a root to be
-// journalled in. The one error is a folder with no rulebook, or with one not
+// crash, through JournalGuardCrash, once the guard has opened the rulebook's
+// root; a crash before the root is open has no journal to keep it, and says so
+// on standard error. The one error is a folder with no rulebook, or with one not
 // ready to read (ErrNoBook, ErrTwoBooks, ErrNotReady): the guard is not for a
 // project (S1).
 func GuardEdit(ctx context.Context, p port.Ports, ask GuardAsk) (model.Guard, *model.Refusal, error) {
@@ -59,8 +58,7 @@ func GuardEdit(ctx context.Context, p port.Ports, ask GuardAsk) (model.Guard, *m
 	case why == "":
 		return g, nil, nil
 	}
-	ask.Run = guardRun(p, ask)
-	if jerr := journalRefusal(context.WithoutCancel(ctx), p, ask, GuardCommand, g, why); jerr != nil {
+	if jerr := journalRefusal(p, ask, GuardCommand, g, why); jerr != nil {
 		why += ". The refusal could not be journalled: " + jerr.Error()
 	}
 	r, rerr := model.NewRefusal(model.Refused, why, nil, hint)
@@ -183,43 +181,14 @@ func guardLoadErr(err error) error {
 	return err
 }
 
-// guardRun is the run a guard's refusal is journalled under: the run's own
-// record where it has one, and otherwise, since guard edit writes no file, a
-// run of one close named by the instant and the input.
+// guardRun is the run a guard's refusal or crash is journalled under: the run's own id
+// where it has one, and otherwise, since guard edit writes no file, a run
+// named by the instant and the input.
 func guardRun(p port.Ports, ask GuardAsk) string {
 	if ask.Run != "" {
 		return ask.Run
 	}
 	return fmt.Sprintf("guard-%d-%s", p.Clock.Now().UnixNano(), digest.Hex(ask.Input)[:8])
-}
-
-// JournalGuardCrash journals the refusal of a guard that crashed, guard edit
-// or guard staged as command names it, from the root's crash path, as a guard's own refusal is journalled: one close record
-// under the guard's run, outcome refused, the command named and the cause a
-// crash. It never holds the panic's text, which is the crashed code's and
-// may carry anything the change held; the trace is on standard error.
-func JournalGuardCrash(ctx context.Context, p port.Ports, ask GuardAsk, command string) error {
-	detail, err := json.Marshal(map[string]any{"outcome": "refused", "cause": "crash",
-		"why": command + " hit a bug and stopped, so the change is refused"})
-	if err != nil {
-		return fmt.Errorf("encode the crash detail: %w", err)
-	}
-	return p.Journal.Append(ctx, ask.Root, model.Record{Run: guardRun(p, ask), Kind: model.KindClose, Command: command, Engine: ask.Engine, Detail: detail})
-}
-
-// journalRefusal writes the refusal of the guard command named to the journal
-// of ask's root, under its run and engine, in one record (agents.guards.1; a
-// refusal is journalled).
-func journalRefusal(ctx context.Context, p port.Ports, ask GuardAsk, command string, g model.Guard, why string) error {
-	fields := make([]map[string]string, 0, len(g.Changes))
-	for _, c := range g.Changes {
-		fields = append(fields, map[string]string{"entity": c.Entity, "field": c.Field})
-	}
-	detail, err := json.Marshal(map[string]any{"outcome": "refused", "path": g.Path, "why": why, "fields": fields})
-	if err != nil {
-		return fmt.Errorf("encode the refusal detail: %w", err)
-	}
-	return p.Journal.Append(ctx, ask.Root, model.Record{Run: ask.Run, Kind: model.KindClose, Command: command, Engine: ask.Engine, Detail: detail})
 }
 
 // GuardDocument is guard edit's answer under --json: the closing word, the

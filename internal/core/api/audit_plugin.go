@@ -20,14 +20,14 @@ import (
 // Where a plugin of the tool is installed the check asks it; where none is,
 // the rules of the tool are not checked, and the reason names the tool and
 // how to install a plugin of it (release 1 ships no adapter that answers in
-// its place). Each plugin read is a read run in the
-// journal, intent then starts then close, the same run the import's read has.
+// its place). Each plugin read is a read run in the file journal, begun and
+// then ended, the same run the import's read has.
 type AuditPlugins struct {
-	Plugins port.Plugins
-	Steps   port.Steps
-	Sandbox port.Sandbox
-	Journal port.Journal
-	Clock   port.Clock
+	Plugins     port.Plugins
+	Steps       port.Steps
+	Sandbox     port.Sandbox
+	FileJournal port.FileJournal
+	Clock       port.Clock
 	// Tree and Writer mirror the files a read step matches into the scratch
 	// folder; with neither, a read mirrors nothing.
 	Tree   port.Tree
@@ -80,7 +80,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in p
 		}
 		name, data = c.Path, []byte(*c.Data.Text)
 	}
-	run, err := beginReadRun(ctx, a.Journal, a.Clock, model.ChangeAsk{Root: a.Root, Command: a.Command, Engine: a.Engine}, tool)
+	run, err := beginReadRun(ctx, a.FileJournal, a.Clock, model.ChangeAsk{Root: a.Root, Command: a.Command, Engine: a.Engine}, tool)
 	if err != nil {
 		return plugin.EntriesResponse{}, err
 	}

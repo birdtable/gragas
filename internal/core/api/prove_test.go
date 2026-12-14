@@ -1,18 +1,20 @@
 package coreapi_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"maps"
 	"os"
 	"path"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -174,7 +176,7 @@ func TestProveWithoutApplyPlansAndWritesNothing(t *testing.T) {
 	if pw.steps.bound != 0 {
 		t.Errorf("a dry run bound %d step runners, want none", pw.steps.bound)
 	}
-	if read(t, pw.w, pw.root, proveGrid) != "" || len(pw.w.JournalBytes(pw.root)) != 0 {
+	if read(t, pw.w, pw.root, proveGrid) != "" || len(proveRuns(t, pw)) != 0 {
 		t.Errorf("a dry run wrote the grid or the journal")
 	}
 }
@@ -203,32 +205,16 @@ func TestProveApplyWritesTheGridAndASecondRunChangesNothing(t *testing.T) {
 	if grid == "" || !strings.Contains(grid, `"lint-a"`) {
 		t.Fatalf("the grid is %q, want the cell of lint-a", grid)
 	}
-	journal := pw.w.JournalBytes(pw.root)
-	all, _, err := pw.ports.Journal.Records(t.Context(), pw.root)
-	if err != nil {
-		t.Fatal(err)
+	journal := proveRuns(t, pw)
+	after := digest.Hex([]byte(grid))
+	if len(journal) != 1 || journal[0].Outcome != "done" || len(journal[0].Kept) != 1 {
+		t.Fatalf("the journal holds %+v, want the write's one run, done, with one kept file", journal)
 	}
-	// Each step the sides ran journals its own start; the rest is the write's.
-	var recs []model.Record
-	for _, r := range all {
-		if r.Kind != model.KindStart {
-			recs = append(recs, r)
-		}
+	if k := journal[0].Kept[0]; k.Path != proveGrid || k.Existed || k.Before != "" || k.After != after {
+		t.Errorf("the kept file is %+v, want %s that did not exist, with the digest %s after", k, proveGrid, after)
 	}
-	after := journalDigestOf(grid)
-	want := []struct{ kind, detail string }{
-		{model.KindIntent, `"write":"` + proveGrid + `"`},
-		{model.KindCopy, `{"before":"","existed":false,"path":"` + proveGrid + `"}`},
-		{model.KindStep, `{"after":"` + after + `","op":"replace","path":"` + proveGrid + `"}`},
-		{model.KindClose, `"files":[{"after":"` + after + `","before":"","path":"` + proveGrid + `"}],"outcome":"done"`},
-	}
-	if len(recs) != len(want) {
-		t.Fatalf("the journal holds %d records but the starts, want %d:\n%s", len(recs), len(want), journal)
-	}
-	for i, w := range want {
-		if recs[i].Kind != w.kind || !strings.Contains(string(recs[i].Detail), w.detail) {
-			t.Errorf("record %d = %s %s, want %s holding %s", i, recs[i].Kind, recs[i].Detail, w.kind, w.detail)
-		}
+	if e := apply.ExtraOf(journal[0]); !strings.Contains(string(e.Detail), `"write":"`+proveGrid+`"`) {
+		t.Errorf("the run's extra is %+v, want it naming the grid it writes", e)
 	}
 
 	ask := proveAsk(pw.root, true)
@@ -240,7 +226,7 @@ func TestProveApplyWritesTheGridAndASecondRunChangesNothing(t *testing.T) {
 	if again.Word != model.Done || again.Run != 0 || again.Kept != 1 || again.Wrote || pw.steps.bound != 2 {
 		t.Fatalf("a second run is %+v with %d runners bound, want done, nothing run or written", again, pw.steps.bound)
 	}
-	if read(t, pw.w, pw.root, proveGrid) != grid || !bytes.Equal(pw.w.JournalBytes(pw.root), journal) {
+	if read(t, pw.w, pw.root, proveGrid) != grid || !reflect.DeepEqual(proveRuns(t, pw), journal) {
 		t.Errorf("a second run changed the grid or the journal")
 	}
 
@@ -324,67 +310,91 @@ func TestProveOfAFolderWithNoRulebookIsErrNoBook(t *testing.T) {
 	}
 }
 
-// shortWriter writes one byte less than asked: a write the goal's re-read
-// must catch.
-type shortWriter struct{ port.Writer }
+// shortJournal is a FileJournal whose changes write one byte less than asked:
+// a write the goal's re-read must catch.
+type shortJournal struct{ port.FileJournal }
 
-func (s shortWriter) Replace(root model.Root, p string, data []byte) error {
-	return s.Writer.Replace(root, p, data[:len(data)-1])
+func (s shortJournal) Begin(root model.Root, run string, extra []byte) (port.FileChange, error) {
+	ch, err := s.FileJournal.Begin(root, run, extra)
+	return shortChange{ch}, err
+}
+
+type shortChange struct{ port.FileChange }
+
+func (s shortChange) Replace(p string, data []byte, holds string) error {
+	return s.FileChange.Replace(p, data[:len(data)-1], holds)
 }
 
 // TestProveRefusesAGridThatDoesNotReadBackAsWritten: the goal reads the file
 // again, and bytes other than the grid's are the run's error; the run is
-// left open, as the write path leaves a run whose goal does not hold.
+// rolled back (ruling 2), so no grid is left that does not hold what the run
+// meant.
 func TestProveRefusesAGridThatDoesNotReadBackAsWritten(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, proveRules(), nil)
-	pw.ports.Writer = shortWriter{pw.ports.Writer}
+	pw.ports.FileJournal = shortJournal{pw.ports.FileJournal}
 	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err == nil || !strings.Contains(err.Error(), "does not hold the grid just written") {
 		t.Fatalf("err = %v, want the re-read to refuse the grid", err)
 	}
-	if bytes.Contains(pw.w.JournalBytes(pw.root), []byte(`"`+model.KindClose+`"`)) {
-		t.Errorf("the run closed, want it left open:\n%s", pw.w.JournalBytes(pw.root))
+	runs := proveRuns(t, pw)
+	if len(runs) != 1 || runs[0].Outcome != "rolled back" {
+		t.Errorf("the journal holds %+v, want the one run rolled back", runs)
+	}
+	if _, there := pw.w.File(pw.root, proveGrid); there {
+		t.Error("the grid is still there after the roll-back, want it removed")
 	}
 }
 
-// failingWriter makes the replace and then says it failed: a grid written
-// that the run cannot know was, as a crash after the rename leaves it.
-type failingWriter struct{ port.Writer }
+// failingJournal is a FileJournal whose changes make the replace and then say
+// it failed: a grid written that the run cannot know was, as a crash after
+// the rename leaves it.
+type failingJournal struct{ port.FileJournal }
 
-func (f failingWriter) Replace(root model.Root, p string, data []byte) error {
-	if err := f.Writer.Replace(root, p, data); err != nil {
+func (f failingJournal) Begin(root model.Root, run string, extra []byte) (port.FileChange, error) {
+	ch, err := f.FileJournal.Begin(root, run, extra)
+	return failingChange{ch}, err
+}
+
+type failingChange struct{ port.FileChange }
+
+func (f failingChange) Replace(p string, data []byte, holds string) error {
+	if err := f.FileChange.Replace(p, data, holds); err != nil {
 		return err
 	}
 	return errors.New("the disk went away")
 }
 
-// TestAProveWhoseWriteFailsIsLeftOpenAndRecoverTakesTheGridAway: a replace
-// that fails after the copy is journalled leaves the run open, never closed
-// "failed" over a file it may have changed, and the next recover rolls it
-// back from the copy: the grid did not exist, so it is removed. Risk: a
-// half-written proof run that no recovery can see.
-func TestAProveWhoseWriteFailsIsLeftOpenAndRecoverTakesTheGridAway(t *testing.T) {
+// TestAProveWhoseWriteFailsIsRolledBackAndTheGridTakenAway (ruling 2): a
+// replace that fails after the file is written ends the run rolled back, never
+// done over a file it may have changed, and the grid, which did not exist, is
+// removed by the roll-back itself. Risk: a half-written proof run left in the
+// tree.
+func TestAProveWhoseWriteFailsIsRolledBackAndTheGridTakenAway(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, proveRules(), nil)
-	pw.ports.Writer = failingWriter{pw.ports.Writer}
+	pw.ports.FileJournal = failingJournal{pw.ports.FileJournal}
 	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err == nil || !strings.Contains(err.Error(), "the disk went away") {
 		t.Fatalf("err = %v, want the replace's error", err)
 	}
-	if read(t, pw.w, pw.root, proveGrid) == "" {
-		t.Fatal("the grid was not written, so the roll-back below proves nothing")
-	}
-	if bytes.Contains(pw.w.JournalBytes(pw.root), []byte(`"`+model.KindClose+`"`)) {
-		t.Fatalf("the run closed, want it left open:\n%s", pw.w.JournalBytes(pw.root))
-	}
-	got, err := coreapi.JournalRecover(t.Context(), pw.ports, pw.root, coreapi.RecoverAsk{Run: "rec1", Engine: "t"})
-	if err != nil || got.Word != model.Done || len(got.Recovered) != 1 || got.Recovered[0].Completed {
-		t.Fatalf("recover = %+v, %v; want done, the prove run rolled back", got, err)
+	runs := proveRuns(t, pw)
+	if len(runs) != 1 || runs[0].Outcome != "rolled back" || len(runs[0].Kept) != 1 || runs[0].Kept[0].Path != proveGrid {
+		t.Fatalf("the journal holds %+v, want the one run rolled back over the grid", runs)
 	}
 	if _, there := pw.w.File(pw.root, proveGrid); there {
 		t.Error("the grid is still there after the roll-back, want it removed")
 	}
+}
+
+// proveRuns is the runs of the prove world's file journal, newest first.
+func proveRuns(t *testing.T, pw proveWorld) []model.FileRun {
+	t.Helper()
+	runs, err := pw.ports.FileJournal.Runs(pw.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return runs
 }
 
 // lintBBinding is a second binding of go.errors.1, of lint-b, on the same pair.
@@ -503,15 +513,13 @@ func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.
 	if dry.Word != model.Done || dry.Run != 1 || dry.Wrote || len(dry.Unserved) != 0 || pw.steps.bound != 1 {
 		t.Fatalf("a dry run is %+v with %d runners bound, want one case planned at the version found", dry, pw.steps.bound)
 	}
-	recs, _, err := pw.ports.Journal.Records(t.Context(), pw.root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(recs) == 0 || recs[len(recs)-1].Kind != model.KindClose {
-		t.Fatalf("the dry run's journal is %s, want the find's read run closed", pw.w.JournalBytes(pw.root))
+	if runs := proveRuns(t, pw); len(runs) == 0 || runs[0].Outcome == "" {
+		t.Fatalf("the dry run's journal is %+v, want the find's read run ended", runs)
 	}
 	// The dry run's find was bound first, so the apply's find is even and its
-	// good side odd, as sidedSteps reads the sides.
+	// good side odd, as sidedSteps reads the sides. The clock moves on, so the
+	// apply's read run has an id of its own.
+	pw.w.Instant(time.Unix(now+60, 0))
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)

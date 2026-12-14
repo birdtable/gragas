@@ -5,19 +5,19 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // heldAlready reports whether the files init would write are all there and say
-// what this run would write: the pin and the state file byte for byte, and the
-// lock for the release and the bundle it resolves. The yes a lock records is
-// the first run's own and is not compared, so a second run changes nothing and
-// says so. A file that is there and says anything else is an error naming it,
+// byte for byte what this run would write: the pin, the state file and the
+// lock, which holds no yes, so a second run changes nothing and says so. The
+// history is left out, as the record of yeses and not a file the project is
+// made of. A file that is there and says anything else is an error naming it,
 // as moving a pin is upgrade and switch. Files none of which are there answer
 // false, and a plan goes on.
-func heldAlready(tree port.Tree, root model.Root, inputs []model.Input, lock model.LockRecord, targets []model.Target) (bool, error) {
+func heldAlready(inputs []model.Input, targets []model.Target) (bool, error) {
+	inputs = slices.DeleteFunc(slices.Clone(inputs), func(in model.Input) bool { return in.Path == format.ProjectHistoryFile })
 	var there []string
 	for _, in := range inputs {
 		if in.Digest != "" {
@@ -41,17 +41,6 @@ func heldAlready(tree port.Tree, root model.Root, inputs []model.Input, lock mod
 				return false, moved(t.Path)
 			}
 		}
-	}
-	b, err := tree.Read(root, lockPath())
-	if err != nil {
-		return false, fmt.Errorf("%s could not be read: %w", lockPath(), err)
-	}
-	held, err := project.ReadLockRecord(lockPath(), b)
-	if err != nil {
-		return false, fmt.Errorf("%s does not read: %w", lockPath(), err)
-	}
-	if held.Release != lock.Release || held.Version != lock.Version || held.Commit != lock.Commit || !slices.Equal(held.Files, lock.Files) {
-		return false, moved(lockPath())
 	}
 	return true, nil
 }

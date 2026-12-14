@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "lock.schema.json",
-  "title": "A project's lock: .gragas/lock.json, what the release fixed and what a yes decided",
+  "title": "A project's lock: .gragas/lock.json, what the release fixed",
   "description": "One canonical line (RFC 8785). The lock names every field it holds, and a member it does not name is refused. Each list is in byte order of its path or name, and empty as [].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "release", "version", "commit", "fingerprint", "files", "tools", "accepted", "plugins"],
+  "required": ["format", "release", "version", "commit", "fingerprint", "files", "tools", "plugins"],
   "properties": {
     "format": {"const": 1, "description": "The number of the lock's form, from 1; the pin holds the same key."},
     "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
@@ -14,21 +14,6 @@
     "fingerprint": {"type": "string", "minLength": 1, "description": "The release's fingerprint, the sum of its tree."},
     "files": {"type": "array", "description": "The digest of each rule file of the release.", "items": {"$ref": "#/$defs/file"}},
     "tools": {"type": "array", "description": "The tool files installed for the release, each with its digest.", "items": {"$ref": "#/$defs/file"}},
-    "accepted": {
-      "type": "array",
-      "description": "Every plan accepted, oldest first.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["who", "when", "plan", "command"],
-        "properties": {
-          "who": {"type": "string", "minLength": 1},
-          "when": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
-          "plan": {"$ref": "#/$defs/digest"},
-          "command": {"type": "string", "minLength": 1}
-        }
-      }
-    },
     "plugins": {
       "type": "array",
       "description": "The plugin entries the release resolved.",

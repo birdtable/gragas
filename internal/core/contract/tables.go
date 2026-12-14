@@ -25,7 +25,7 @@ func Tables() []ddl.Table {
 		dimensions(), tags(), tagRelations(), tagTerms(), tagMatchers(), scopes(), scopeTags(),
 		rules(), ruleReasoning(), rulebook(), ruleTags(), ruleScopes(),
 		exemptions(), exemptionSources(), ruleSources(), ruleRelations(),
-		locks(), lockFiles(), lockTools(), lockAccepted(), lockPlugins(),
+		locks(), lockFiles(), lockTools(), lockPlugins(),
 	}
 }
 

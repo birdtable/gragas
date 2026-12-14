@@ -19,10 +19,9 @@ func lockSum(s string) string { return digest.Prefixed([]byte(s)) }
 func aLock() model.LockRecord {
 	return model.LockRecord{
 		Format: project.LockFormat, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
-		Files:    []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
-		Tools:    []model.LockFile{{Path: ".gragas/tools/lint.json", Digest: lockSum("t")}},
-		Accepted: []model.LockAccepted{{Who: "ana", When: "2026-12-01", Plan: lockSum("plan"), Command: "init"}},
-		Plugins:  []model.LockPlugin{{Name: "docs", Version: "0.3.1", Digest: lockSum("p")}},
+		Files:   []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
+		Tools:   []model.LockFile{{Path: ".gragas/tools/lint.json", Digest: lockSum("t")}},
+		Plugins: []model.LockPlugin{{Name: "docs", Version: "0.3.1", Digest: lockSum("p")}},
 	}
 }
 
@@ -61,7 +60,7 @@ func TestTheLockWritesAndReadsBackByteEqual(t *testing.T) {
 	if bytes.Count(first, []byte("\n")) != 1 || !bytes.HasSuffix(first, []byte("\n")) {
 		t.Errorf("the lock is not one line: %q", first)
 	}
-	if !strings.HasPrefix(string(first), `{"accepted":`) {
+	if !strings.HasPrefix(string(first), `{"commit":`) {
 		t.Errorf("members are not in key order: %s", first)
 	}
 }
@@ -71,7 +70,7 @@ func TestTheLockWritesAndReadsBackByteEqual(t *testing.T) {
 func TestAnEmptyListIsWrittenAsOneAndReadBack(t *testing.T) {
 	t.Parallel()
 	l := aLock()
-	l.Tools, l.Plugins, l.Accepted = []model.LockFile{}, []model.LockPlugin{}, []model.LockAccepted{}
+	l.Tools, l.Plugins = []model.LockFile{}, []model.LockPlugin{}
 	out, err := project.WriteLockRecord(l)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +109,7 @@ func TestAListGivenOutOfOrderIsWrittenInOrder(t *testing.T) {
 // refused, at the top and in each row of each list.
 func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
 	t.Parallel()
-	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.LockAccepted]()} {
+	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin]()} {
 		for f := range typ.Fields() {
 			if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != strings.ToLower(f.Name) {
 				t.Errorf("%s.%s has the json name %q: name it %q", typ.Name(), f.Name, name, strings.ToLower(f.Name))
@@ -121,13 +120,29 @@ func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, at := range map[string]string{"top": `{"bundle_digest":"x",`, "a file": `"files":[{"aaa":1,`, "a tool": `"tools":[{"aaa":1,`, "a plugin": `"plugins":[{"aaa":1,`, "an accepted": `"accepted":[{"aaa":1,`} {
+	for name, at := range map[string]string{"top": `{"bundle_digest":"x",`, "a file": `"files":[{"aaa":1,`, "a tool": `"tools":[{"aaa":1,`, "a plugin": `"plugins":[{"aaa":1,`} {
 		in := strings.Replace(string(good), "{", at, 1)
 		if name != "top" {
 			key, _, _ := strings.Cut(at[1:], `"`)
 			in = strings.Replace(string(good), `"`+key+`":[{`, at, 1)
 		}
 		lockRefused(t, []byte(in))
+	}
+}
+
+// TestTheLockRefusesAYes: a project's yes is a line of its history, never a
+// member of the lock, so a lock that holds accepted is refused by name,
+// pointing at the history. Risk: a yes kept where no history reader looks.
+func TestTheLockRefusesAYes(t *testing.T) {
+	t.Parallel()
+	good, err := project.WriteLockRecord(aLock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := strings.Replace(string(good), "{", `{"accepted":[],`, 1)
+	fe := lockRefused(t, []byte(in))
+	if want := "accepted is not a key of the lock: the lock holds no yes, as each yes is a line of .gragas/history.jsonl"; !strings.Contains(fe.Msg, want) {
+		t.Errorf("refused as %q, want it to say %q", fe.Msg, want)
 	}
 }
 
@@ -146,7 +161,6 @@ func TestTheLockIsRefusedWhenItHoldsWhatIsWrong(t *testing.T) {
 		"an escaping path":  {func(l *model.LockRecord) { l.Files[0].Path = "../x" }, "not a slash path"},
 		"a repeated path":   {func(l *model.LockRecord) { l.Files[1].Path = l.Files[0].Path }, "once, in byte order"},
 		"a repeated plugin": {func(l *model.LockRecord) { l.Plugins = append(l.Plugins, l.Plugins[0]) }, "once, in byte order"},
-		"an accepted entry": {func(l *model.LockRecord) { l.Accepted[0].When = "yesterday" }, "accepted: entry 1"},
 		"a plugin version":  {func(l *model.LockRecord) { l.Plugins[0].Version = "latest" }, "not a semantic version"},
 	} {
 		l := aLock()
@@ -163,7 +177,7 @@ func TestTheLockIsRefusedWhenItIsNotOneCanonicalLine(t *testing.T) {
 	for name, in := range map[string]string{
 		"empty":      "",
 		"two lines":  string(good) + string(good),
-		"spaced":     strings.Replace(string(good), `{"accepted"`, `{ "accepted"`, 1),
+		"spaced":     strings.Replace(string(good), `{"commit"`, `{ "commit"`, 1),
 		"duplicated": strings.Replace(string(good), `"release":"house"`, `"release":"house","release":"x"`, 1),
 		"not json":   "release: house\n",
 	} {

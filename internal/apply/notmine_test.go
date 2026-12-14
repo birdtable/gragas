@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -29,13 +29,14 @@ func (notMineLock) Take(context.Context, model.Root, model.Lock) (model.Hold, er
 	return model.Hold{}, errNotMine
 }
 
-// TestAFolderAnotherAccountOwnsEndsRefused: the lock or the replace answers
-// ErrNotOwner, and the command ends "refused", the closing word a person
-// reads, never "failed": the observed line is the host's sentence, saying
-// whose folder it is, the hint says to type the command again as that
-// account, and no file of the root is written. Each place the error can
-// come from: the run's lock, its first replace, the reading check's lock
-// over an open record, and the replace of a roll-back of an interrupted run.
+// TestAFolderAnotherAccountOwnsEndsRefused: the lock, the begin or a
+// recovery answers ErrNotOwner, and the command ends "refused", the closing
+// word a person reads, never "failed": the observed line is the host's
+// sentence, saying whose folder it is, the hint says to type the command
+// again as that account, and no file of the root is written and no run of
+// the journal changes. Each place the error can come from: the run's lock,
+// its begin, the reading check's lock over an open run, and the recovery of
+// an interrupted run.
 // Risk: a refusal for safety read as the engine breaking.
 func TestAFolderAnotherAccountOwnsEndsRefused(t *testing.T) {
 	t.Parallel()
@@ -43,23 +44,18 @@ func TestAFolderAnotherAccountOwnsEndsRefused(t *testing.T) {
 	for name, tc := range map[string]struct {
 		arrange func(f *fixture)
 		run     func(f *fixture) apply.Outcome
-		// records are the kinds of the records the refusal leaves after
-		// the ones before it: a roll-back journals its step before it
-		// writes. outcome is what this run's close says, "" for none.
-		records []string
-		outcome string
 	}{
 		"the run's lock": {
 			arrange: func(f *fixture) { f.p.Lock = notMineLock{f.p.Lock} },
 			run:     func(f *fixture) apply.Outcome { return f.run(f.plan(edits...).spec()) },
 		},
-		"the first replace": {
-			arrange: func(f *fixture) { f.w.WriteFails("rules/a.yaml", errNotMine) },
-			run:     func(f *fixture) apply.Outcome { return f.run(f.plan(edits...).spec()) },
-			records: []string{"intent", "copy", "step", "close"},
-			outcome: "refused",
+		"the begin": {
+			arrange: func(f *fixture) {
+				f.p.FileJournal = hookJournal{FileJournal: f.p.FileJournal, begin: errNotMine}
+			},
+			run: func(f *fixture) apply.Outcome { return f.run(f.plan(edits...).spec()) },
 		},
-		"the check's lock over an open record": {
+		"the check's lock over an open run": {
 			arrange: func(f *fixture) {
 				f.interrupt("run-0", 1, f.threeFiles().spec())
 				f.p.Lock = notMineLock{f.p.Lock}
@@ -69,20 +65,19 @@ func TestAFolderAnotherAccountOwnsEndsRefused(t *testing.T) {
 				return o
 			},
 		},
-		"the roll-back's replace": {
+		"the recovery of an interrupted run": {
 			arrange: func(f *fixture) {
 				f.interrupt("run-0", 1, f.threeFiles().spec())
 				f.w.WriteFails("", errNotMine)
 			},
-			run:     func(f *fixture) apply.Outcome { return f.run(f.plan(edits...).spec()) },
-			records: []string{"step"},
+			run: func(f *fixture) apply.Outcome { return f.run(f.plan(edits...).spec()) },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
 			tc.arrange(f)
-			before, n, writes, open := f.snapshot(fixturePaths()...), len(f.records()), len(f.w.Writes), f.open()
+			before, runs, writes, open := f.snapshot(fixturePaths()...), f.runs(), len(f.w.Writes), f.open()
 
 			o := tc.run(f)
 
@@ -99,16 +94,10 @@ func TestAFolderAnotherAccountOwnsEndsRefused(t *testing.T) {
 				t.Errorf("the refusal wrote %v", f.w.Writes[writes:])
 			}
 			if got := f.open(); !slices.Equal(got, open) {
-				t.Errorf("open records %v, want %v as they were", got, open)
+				t.Errorf("open runs %v, want %v as they were", got, open)
 			}
-			recs := f.records()[n:]
-			if got := kinds(recs); !slices.Equal(got, tc.records) {
-				t.Errorf("records %q, want %q", got, tc.records)
-			}
-			if tc.outcome != "" {
-				if c := f.closeOf(runID); c["outcome"] != canon.String(tc.outcome) {
-					t.Errorf("the close says %v, want %q", c, tc.outcome)
-				}
+			if got := f.runs(); !reflect.DeepEqual(got, runs) {
+				t.Errorf("the journal's runs are\n %+v\nwant them as they were\n %+v", got, runs)
 			}
 		})
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -195,8 +196,13 @@ func TestValidateOverARootWithAnOpenRunEndsNotReadyNamingJournalRecover(t *testi
 		t.Fatal(err)
 	}
 	w.root = sum(filepath.ToSlash(real))
-	w.line("r1", "intent", 1779000200, "")
-	w.copy("r1", "rulebook.yaml", "x", true, 1779000201)
+	// The open run gives rulebook.yaml the bytes it holds, so only the run is
+	// what makes the root not ready.
+	book, err := os.ReadFile(filepath.Join(w.repo, "rulebook.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.run("r1", "open", map[string]string{"rulebook.yaml": string(book)})
 	w.write(nil)
 	for _, cols := range []string{"80", "60", "40"} {
 		t.Run(cols, func(t *testing.T) {

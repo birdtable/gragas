@@ -28,7 +28,7 @@ type Remade struct {
 // (arch.ports.19). ok is false with the outcome when the plan ends
 // refused or failed, or has nothing to do.
 func Remake(ctx context.Context, p port.Ports, root model.Root, s Spec) (Remade, Outcome, bool) {
-	r := &run{ctx: ctx, jctx: context.WithoutCancel(ctx), p: p, root: root, s: s, out: Outcome{Run: s.Run}}
+	r := &run{ctx: ctx, p: p, root: root, s: s, out: Outcome{Run: s.Run}}
 	if s.Plan == nil || s.Render == nil || s.Run == "" {
 		return Remade{}, r.fail(FailWiring, errors.New("a plan made again needs a run id, a plan function and a render function")), false
 	}

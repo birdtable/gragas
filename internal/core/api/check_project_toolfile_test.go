@@ -63,7 +63,7 @@ func (c toolFileWorld) check(t *testing.T) (model.ProjectCheck, projWorld, proje
 	a.Files = names
 	a.Today = func() string { return "2026-11-22" }
 	ports := w.Ports()
-	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, Journal: ports.Journal, Clock: ports.Clock,
+	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer}
 	got, err := checkIn(t, w, l, a)
 	if err != nil {

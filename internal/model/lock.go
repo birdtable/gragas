@@ -5,7 +5,8 @@ package model
 // .gragas/lock.json. It names every field it holds; a lock with a member it
 // does not name is refused when read, so a field added in a file is never
 // dropped quietly. It holds no digest of the bundle: the release is held by
-// the digest of each of its rule files.
+// the digest of each of its rule files. It holds no yes: each yes is a line of
+// the project's history, .gragas/history.jsonl.
 type LockRecord struct {
 	// Format is the number of the lock's form, from 1, the same key and
 	// numbering as the pin's. A gragas refuses a lock of a newer form.
@@ -28,9 +29,6 @@ type LockRecord struct {
 	// Tools are the tool files installed for the release, each with its
 	// digest, in byte order of the path.
 	Tools []LockFile `json:"tools"`
-	// Accepted is every plan a person accepted, oldest first. It stays in the
-	// lock until the project's yes is held by the history.
-	Accepted []LockAccepted `json:"accepted"`
 	// Plugins are the plugin entries the release resolved, in byte order of
 	// the name.
 	Plugins []LockPlugin `json:"plugins"`
@@ -52,18 +50,6 @@ type LockPlugin struct {
 	Version string `json:"version"`
 	// Digest is the digest of the plugin's module.
 	Digest string `json:"digest"`
-}
-
-// LockAccepted is a plan accepted, with the command that carried it.
-type LockAccepted struct {
-	// Who is who accepted it.
-	Who string `json:"who"`
-	// When is the day, as 2006-01-02.
-	When string `json:"when"`
-	// Plan is the digest of the plan.
-	Plan string `json:"plan"`
-	// Command is the command that carried the plan.
-	Command string `json:"command"`
 }
 
 // ReleaseVersion is the release the lock holds, or "" when there is no lock.

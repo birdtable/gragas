@@ -4,7 +4,7 @@ import "github.com/birdtable/go-sql/ddl"
 
 // The tables of a project's lock, declared beside the rulebook's so the
 // store adapter is handed one list and the files are named once: the lock of a
-// project is these five tables, each a .jsonl file, and the record the core
+// project is these four tables, each a .jsonl file, and the record the core
 // reads is model.LockRecord. There is no column for a digest of the bundle: the
 // release is held by the digest of each of its rule files.
 
@@ -60,22 +60,5 @@ func lockPlugins() ddl.Table {
 			required("digest", "the digest of the plugin's module"),
 		},
 		PrimaryKey: []string{"name"},
-	}
-}
-
-// lockAccepted is the yes of each plan the project accepted, in the order given.
-// A project's yes moves to its history file, and this table goes with it.
-func lockAccepted() ddl.Table {
-	return ddl.Table{
-		Name:    "lock_accepted",
-		Comment: "lock_accepted is the yes of each plan the project accepted, in the order given. A project's yes moves to its history file, and this table goes with it.",
-		Columns: []ddl.Column{
-			{Name: "entry", Type: ddl.Integer, Check: "entry >= 1", Comment: "the place of the yes, from 1"},
-			required("who", "who said yes"),
-			required("day", "the day, as 2006-01-02"),
-			required("plan", "the digest of the plan accepted"),
-			required("command", "the command that was run"),
-		},
-		PrimaryKey: []string{"entry"},
 	}
 }

@@ -48,7 +48,7 @@ func lockJSON(rulebook, version, bundle, commit, fingerprint string) string {
 	data, err := project.WriteLockRecord(model.LockRecord{
 		Release: rulebook, Version: version, Commit: commit, Fingerprint: fingerprint,
 		Files: []model.LockFile{{Path: coreapi.BundlePath, Digest: bundle}}, Tools: []model.LockFile{},
-		Accepted: []model.LockAccepted{}, Plugins: []model.LockPlugin{},
+		Plugins: []model.LockPlugin{},
 	})
 	if err != nil {
 		panic(err)

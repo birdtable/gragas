@@ -129,18 +129,6 @@ func TestAReplaceInARootAnotherAccountOwnsIsRefused(t *testing.T) {
 	})
 }
 
-// TestAnAppendInARootAnotherAccountOwnsIsRefused: Append refuses a root
-// another account owns as Replace does, before it makes a folder or opens a
-// file, and says whose root it is.
-// Risk: a run as root raced into appending through a name another account's
-// tree swapped.
-func TestAnAppendInARootAnotherAccountOwnsIsRefused(t *testing.T) {
-	t.Parallel()
-	refusedIn(t, "Append", "sub/new/log", func(w hostfs.Writer, root model.Root, path string) error {
-		return w.Append(root, path, []byte("line"))
-	})
-}
-
 // TestARemoveInARootAnotherAccountOwnsIsRefused: Remove refuses a root
 // another account owns as Replace does, before it removes anything, and says
 // whose root it is. Risk: a run as root

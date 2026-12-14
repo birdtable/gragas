@@ -4,7 +4,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -18,11 +17,10 @@ func TestRestoreNeverReadsOrSaysAPathUnderGit(t *testing.T) {
 	t.Parallel()
 	for _, p := range []string{".git/config", ".git/hooks/post-checkout", ".GIT/hooks/pre-commit", "../outside.txt", "/outside.txt", "sub/../../x"} {
 		j := newJournalWorld(t, map[string]string{"a.txt": "new"})
-		j.record("r1", model.KindIntent, now-300, nil)
-		j.copied("r1", p, "", false, now-299)
-		j.record("r1", model.KindClose, now-290, object(canon.Object{"outcome": canon.String("done"), "file": canon.String(""), "files": canon.Array{
-			canon.Object{"path": canon.String(p), "before": canon.String(""), "after": canon.String("")},
-		}}))
+		j.ports.FileJournal = canned{j.ports.FileJournal, []model.FileRun{{
+			ID: "r1", Outcome: "done", Began: now - 300,
+			Kept: []model.FileKept{{Path: p, At: "/state/c/1"}},
+		}}}
 		got, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), posix)
 		if !errors.Is(err, coreapi.ErrUnsafePath) {
 			t.Errorf("%s: restore ended %v, want %v", p, err, coreapi.ErrUnsafePath)

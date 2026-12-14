@@ -59,7 +59,7 @@ func releaseWorldOf(t *testing.T, identity, found, engine string, files map[stri
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
 	a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: tool, Files: []string{"a.json"}, Kind: "entries"}}}
-	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, Journal: ports.Journal, Clock: ports.Clock,
+	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: root, Command: "check", Engine: "v0.0.0-test"}
 	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json"}
 	a.Engine = engine
