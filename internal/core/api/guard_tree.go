@@ -28,7 +28,7 @@ import (
 // and new-name rules first, so the reason is one on every host, one whose
 // Within answers the disk's spelling, an 8.3 short name expanded, included.
 //
-// The file is read by ReadSoleWithin, so a file with more than one name, by hard
+// The file is read by ReadWithin of SoleName, so a file with more than one name, by hard
 // links, is refused: an edit to it changes it under every name it has, and
 // the guard judged it by one. Its names are counted on the
 // handle the content is read through, so the bytes judged are those of the
@@ -36,7 +36,7 @@ import (
 // holds no handle past its judgment, and the host's tool opens the file again
 // to write it.
 func current(tree port.Tree, file port.FileNames, root model.Root, rel, written string, asked map[string]bool) (data []byte, exists bool, why, hint string) {
-	data, err := tree.ReadSoleWithin(root, rel, MaxHookInput)
+	data, err := tree.ReadWithin(root, rel, MaxHookInput, port.SoleName)
 	exists = err == nil
 	if errors.Is(err, port.ErrManyNames) {
 		return nil, false, rel + " has more than one name, by hard links, so an edit to it changes a file the guard judged by one name only",

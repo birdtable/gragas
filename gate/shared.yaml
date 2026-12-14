@@ -66,7 +66,7 @@ shared:
   # ReadCapped does not give. The list only shrinks.
   - capability: capped-read
     owner: internal/host/fs
-    export: Tree.ReadSoleWithin
+    export: Tree.ReadWithin
     shared: {package: github.com/birdtable/go-files/confine, export: ReadCapped}
     primitives:
       - call: io.LimitReader
