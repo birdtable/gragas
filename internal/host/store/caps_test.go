@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -14,12 +15,12 @@ import (
 )
 
 // The caps of a rulebook's queries, each held at its value. New hands go-sql
-// the four, and TestNewLoadsEveryCapAtItsValue holds what it hands at the
+// the five, and TestNewLoadsEveryCapAtItsValue holds what it hands at the
 // values themselves, so a cap lowered or raised, in its constant or in
-// limits, fails it. The rows are also crossed at their value, by one row. The
-// time is crossed under testLimits, by a query with no end refused in 2 s
-// (TestAQueryPastALimitIsRefusedAndTheNextIsAnswered): crossing it at 10 s
-// proves no more. The memory and the threads are DuckDB settings: each reads
+// limits, fails it. The rows are also crossed at their value, by one row, and
+// the bytes by one byte. The time is crossed under testLimits, by a query with
+// no end refused in 2 s (TestAQueryPastALimitIsRefusedAndTheNextIsAnswered):
+// crossing it at 10 s proves no more. The memory and the threads are DuckDB settings: each reads
 // back as the cap, and a SET that would raise it by one is refused by go-sql's
 // one-SELECT check (port.ErrNotSelect), not by the cap, and leaves it as it
 // was.
@@ -66,7 +67,7 @@ func memoryLimit(t *testing.T, rb port.Rulebook, when string) {
 // boundary: maxTime
 func TestNewLoadsEveryCapAtItsValue(t *testing.T) {
 	t.Parallel()
-	want := query.Limits{Rows: 100_000, Timeout: 10 * time.Second, Memory: 512 << 20, Threads: 2}
+	want := query.Limits{Rows: 100_000, Bytes: 64 << 20, Timeout: 10 * time.Second, Memory: 512 << 20, Threads: 2}
 	if got := New(nil).(adapter).limits; got != want {
 		t.Fatalf("the limits New loads with = %+v, want %+v", got, want)
 	}
@@ -83,6 +84,22 @@ func TestAnAnswerOfMaxRowsIsWholeAndOneMoreIsRefused(t *testing.T) {
 	got, err = rb.Select(t.Context(), "SELECT * FROM range(?)", maxRows+1)
 	if !errors.Is(err, query.ErrTooManyRows) {
 		t.Fatalf("an answer one past the row cap = %d rows, %v; want %v", len(got.Rows), err, query.ErrTooManyRows)
+	}
+}
+
+// boundary: maxBytes
+func TestAnAnswerOfMaxBytesIsWholeAndOneMoreIsRefused(t *testing.T) {
+	t.Parallel()
+	rb := loaded(t)
+	// go-sql counts 8 for a value and the length of its text: one text of
+	// maxBytes-8 bytes is an answer of maxBytes.
+	got, err := rb.Select(t.Context(), "SELECT repeat('x', ?)", maxBytes-8)
+	if err != nil || len(got.Rows) != 1 || len(got.Rows[0]) != 1 || len(fmt.Sprint(got.Rows[0][0])) != maxBytes-8 {
+		t.Fatalf("an answer at the byte cap = %d rows, %v; want one text of %d bytes", len(got.Rows), err, maxBytes-8)
+	}
+	got, err = rb.Select(t.Context(), "SELECT repeat('x', ?)", maxBytes-7)
+	if !errors.Is(err, query.ErrTooManyBytes) {
+		t.Fatalf("an answer one byte past the byte cap = %d rows, %v; want %v", len(got.Rows), err, query.ErrTooManyBytes)
 	}
 }
 

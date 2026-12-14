@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-sql/query"
+	"github.com/duckdb/duckdb-go/v2"
 
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -83,6 +84,19 @@ func refused(t *testing.T, rb *rulebook, q string, want error) {
 	if want != nil && !errors.Is(err, want) {
 		t.Errorf("Select(%q) error = %v, want %v", q, err, want)
 	}
+}
+
+// pastMemory fails the test unless Select refuses q, a query past the memory
+// limit, with DuckDB's out-of-memory error or the time limit, whichever ends
+// it first under load, and with nothing else.
+func pastMemory(t *testing.T, rb *rulebook, q string) {
+	t.Helper()
+	got, err := rb.Select(t.Context(), q)
+	var de *duckdb.Error
+	if errors.As(err, &de) && de.Type == duckdb.ErrorTypeOutOfMemory || errors.Is(err, context.DeadlineExceeded) {
+		return
+	}
+	t.Errorf("Select(%q) = %v, %v; want DuckDB's out-of-memory error or %v", q, got, err, context.DeadlineExceeded)
 }
 
 // sqlText is s as a quoted SQL text.
@@ -235,6 +249,6 @@ func TestAQueryPastALimitIsRefusedAndTheNextIsAnswered(t *testing.T) {
 		t.Errorf("an answer at the row cap = %v, %v; want its 3 rows whole", got.Rows, err)
 	}
 	refused(t, rb, "SELECT sum(hash(range)) FROM range(1000000000000000)", context.DeadlineExceeded)
-	refused(t, rb, "SELECT count(DISTINCT md5(range::VARCHAR)) FROM range(20000000)", nil)
+	pastMemory(t, rb, "SELECT list(range) FROM range(50000000)")
 	unchanged(t, rb, before)
 }

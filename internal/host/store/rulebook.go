@@ -19,11 +19,12 @@ import (
 )
 
 // The limits of each query a rulebook answers: the most rows an answer holds,
-// the longest a query runs with its rows read, and DuckDB's memory and
-// threads. A rulebook's questions are small, so a query past one is refused,
+// the most bytes it holds as go-sql counts them, the longest a query runs with
+// its rows read, and DuckDB's memory and threads. A rulebook's questions are small, so a query past one is refused,
 // never cut short.
 const (
 	maxRows    = 100_000
+	maxBytes   = 64 << 20
 	maxTime    = 10 * time.Second
 	maxMemory  = 512 << 20
 	maxThreads = 2
@@ -49,7 +50,7 @@ func New(files map[string]string) port.Store {
 // limits are the limits of each query a rulebook answers, the speed copy's
 // as well as a fresh load's.
 func limits() query.Limits {
-	return query.Limits{Rows: maxRows, Timeout: maxTime, Memory: maxMemory, Threads: maxThreads}
+	return query.Limits{Rows: maxRows, Bytes: maxBytes, Timeout: maxTime, Memory: maxMemory, Threads: maxThreads}
 }
 
 // newStore is the adapter with the limits l, so a test can pass each limit
