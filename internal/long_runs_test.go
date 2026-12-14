@@ -254,7 +254,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	}
 	for _, plant := range []struct{ name, from, to string }{
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
-		{"a call at main", "go-nightly.yml@3b76d701832e24292ea7ad3c99789682768c0c27", "go-nightly.yml@main"},
+		{"a call at main", "go-nightly.yml@c02d902165131e1cb1ce12402c23ffdb8204e865", "go-nightly.yml@main"},
 		{"the job renamed", "  nightly:\n", "  night:\n"},
 		{"a job the report leaves out", "needs: [nightly, release-dry-run]", "needs: [nightly]"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
