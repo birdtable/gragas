@@ -119,11 +119,11 @@ func (a adapter) fromCopy(ctx context.Context, tables []ddl.Table, checks []port
 	if err != nil || !ok {
 		return nil, false, err
 	}
-	run, err := query.Open(ctx, path, a.limits)
+	rb, err := a.cache.openPrivate(ctx, path, a.limits)
 	if err != nil {
-		return nil, false, fmt.Errorf("store: load: %w", err)
+		return nil, false, err
 	}
-	return &rulebook{run: run, remove: func() error { return nil }}, true, nil
+	return rb, true, nil
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,

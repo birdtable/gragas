@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -64,12 +65,16 @@ type writer struct {
 	release   chan struct{}
 }
 
+// ReplaceFrom counts, and holds when asked, a copy put in the cache; a Load's
+// private copy of it, at privateName, is written with neither.
 func (w writer) ReplaceFrom(root model.Root, path string, src io.Reader) (err error) {
-	if w.replacing != nil {
-		w.replacing <- struct{}{}
-		<-w.release
+	if path != privateName {
+		if w.replacing != nil {
+			w.replacing <- struct{}{}
+			<-w.release
+		}
+		w.builds.Add(1)
 	}
-	w.builds.Add(1)
 	full := filepath.Join(string(root), path)
 	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
 		return err
@@ -347,6 +352,56 @@ func TestACloseLeavesTheCopy(t *testing.T) {
 	}
 	if _, err := rb.Select(t.Context(), "SELECT 1"); err == nil {
 		t.Fatal("a Select after Close answered; want the store closed")
+	}
+}
+
+func TestTwoLoadsOfOneCopyAtOnceBothQueryAndCloseRemovesOnlyItsOwnFolder(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	loaded := make([]port.Rulebook, 2)
+	var wg sync.WaitGroup
+	for i := range loaded {
+		wg.Go(func() {
+			rb, err := WithCache(fileOf(), c).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, threeRows("p2"))
+			if err != nil {
+				t.Errorf("Load %d of the one copy: %v", i, err)
+				return
+			}
+			t.Cleanup(func() { _ = rb.Close() })
+			loaded[i] = rb
+		})
+	}
+	wg.Wait()
+	if t.Failed() {
+		return
+	}
+	if built := copies(t, c); len(built) != 1 || builds.Load() != 1 {
+		t.Fatalf("copies %v after %d builds; want the one copy both Loads read", built, builds.Load())
+	}
+	for i, rb := range loaded {
+		if n := countOf(t, rb, "parents"); n != 2 {
+			t.Fatalf("Load %d holds %d parents with both open; want the 2 of the files", i, n)
+		}
+	}
+	first, second := loaded[0].(*rulebook).dir, loaded[1].(*rulebook).dir
+	if first == "" || first == second {
+		t.Fatalf("the two Loads' folders are %q and %q; want one private folder each", first, second)
+	}
+	if err := loaded[0].Close(); err != nil {
+		t.Fatalf("Close of the first: %v", err)
+	}
+	if _, err := os.Stat(first); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("after its Close the first folder stats %v; want it removed", err)
+	}
+	if _, err := os.Stat(second); err != nil {
+		t.Fatalf("after the first Close the second folder stats %v; want it kept", err)
+	}
+	if built := copies(t, c); len(built) != 1 {
+		t.Fatalf("after the first Close the cache holds copies %v; want its one copy kept", built)
+	}
+	if n := countOf(t, loaded[1], "parents"); n != 2 {
+		t.Fatalf("after the first Close the second holds %d parents; want 2", n)
 	}
 }
 

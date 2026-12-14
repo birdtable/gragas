@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/go-sql/query"
+
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
@@ -129,21 +131,58 @@ func (c *Cache) build(ctx context.Context, folder, name string, build func(ctx c
 // a link out of the folder is refused and not read (G304), to the copy's name
 // in folder through the Writer's ReplaceFrom, so a copy of any size is never
 // held in memory whole.
-func (c *Cache) put(folder, tmp, name string) (err error) {
-	root, err := os.OpenRoot(tmp)
+func (c *Cache) put(folder, tmp, name string) error {
+	if err := c.stream(tmp, name, folder, name); err != nil {
+		return fmt.Errorf("store: build the speed copy: %w", err)
+	}
+	return nil
+}
+
+// stream puts the file name in from, opened as a root so a name that is a
+// link out of the folder is refused and not read (G304), at toName in to
+// through the Writer's ReplaceFrom: the one way a copy's bytes move, into the
+// cache and out of it.
+func (c *Cache) stream(from, name, to, toName string) (err error) {
+	root, err := os.OpenRoot(from)
 	if err != nil {
-		return fmt.Errorf("store: build the speed copy: open root: %w", err)
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	f, err := root.Open(name)
 	if err != nil {
-		return fmt.Errorf("store: build the speed copy: root open: %w", err)
+		return fmt.Errorf("root open: %w", err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
-	if err := c.Writer.ReplaceFrom(model.Root(folder), name, f); err != nil {
-		return fmt.Errorf("store: write the speed copy: %w", err)
+	if err := c.Writer.ReplaceFrom(model.Root(to), toName, f); err != nil {
+		return fmt.Errorf("write: %w", err)
 	}
 	return nil
+}
+
+// openPrivate copies the copy at path into a private folder of its own,
+// through the Writer, and opens that with go-sql's guarded runner, so each
+// rulebook holds a database and a lockdown of its own: DuckDB keeps one
+// database per file in a process, and a second open of the shared copy would
+// meet the first's locked settings. Close removes the private folder; the
+// cache's copy stays.
+func (c *Cache) openPrivate(ctx context.Context, path string, l query.Limits) (rb port.Rulebook, err error) {
+	dir, remove, err := trust.FreshFolder(nil, "store-")
+	if err != nil {
+		return nil, fmt.Errorf("store: load: the private folder: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, remove())
+		}
+	}()
+	if err := c.stream(filepath.Dir(path), filepath.Base(path), dir, privateName); err != nil {
+		return nil, fmt.Errorf("store: load: the speed copy: %w", err)
+	}
+	run, err := query.Open(ctx, filepath.Join(dir, privateName), l)
+	if err != nil {
+		return nil, fmt.Errorf("store: load: %w", err)
+	}
+	return &rulebook{run: run, dir: dir, remove: remove}, nil
 }
 
 // rowsIn is the number of rows handed in: the lines of the files that are not
