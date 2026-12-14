@@ -493,3 +493,7 @@ changes:
     reason: "port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental"
   - step: "83690e450ed1a7659e1d8a1c91b7d25e44f8108634cb30ef04b5694c62d1b141"
     reason: "plugin contract 3, a major, the manifest and the lock as JSON: the manifest type a tool reads is plugin.Tool (it was plugin.Manifest) and model/plugin gains Harness, Lock and a Manifest reader that tells a tool from a harness by its kind; ManifestJudge, Plugin.Manifest and Plugins.Try take and answer plugin.Tool; a bundle of contract 2, with a plugin.yaml, is refused with a plain line; experimental"
+  - step: "e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350"
+    reason: "port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental."
+  - step: "42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f"
+    reason: "Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental."
