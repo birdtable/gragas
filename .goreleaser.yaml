@@ -8,19 +8,24 @@ version: 2
 project_name: gragas
 
 builds:
+  # Each target's binary is built before goreleaser runs, with cgo on, on a runner of that system
+  # (release-build.sh engine, the engine job of birdtable/ci's go-release): DuckDB needs cgo, which
+  # has no cross build. tool is not go: engine-copy.sh places the engine's binary at the path
+  # goreleaser asks for and refuses one that is missing or not a cgo build of its system. The
+  # prebuilt builder that does this is GoReleaser Pro's; this config builds with the one tools.yaml pins.
+  # CGO_ENABLED=1 breaks go.layout.4, and gate/exemptions.yaml's row go-layout-4-cgo-release waives it.
   - id: gragas
     main: ./cmd/gragas
     binary: gragas
+    tool: ./.github/scripts/engine-copy.sh
     env:
-      - CGO_ENABLED=0
+      - CGO_ENABLED=1
       - GOTOOLCHAIN=local
       - GOWORK=off
       - GOFLAGS=-mod=readonly
     flags:
       - -trimpath
       - -buildvcs=false
-    ldflags:
-      - -X main.version=v{{ .Version }} -X main.commit={{ .ShortCommit }}
     # The file times of the binary are the commit's, so two builds of one
     # commit are the same bytes (supply.release.3).
     mod_timestamp: "{{ .CommitTimestamp }}"

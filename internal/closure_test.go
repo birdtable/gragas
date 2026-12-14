@@ -14,7 +14,7 @@ import (
 
 // closurePlatforms mirrors internal/dev/gate's ShippedPlatforms(): the systems
 // the shipped binary is built for, whose linked modules gate/closure.txt is the
-// union of, read with cgo off and joined, so the list is the same on every host
+// union of, read with cgo on and joined, so the list is the same on every host
 // (A67). The repository's tests may not link the gate
 // (arch.layers.1), so they hold the same list here; a change to
 // gate.ShippedPlatforms() moves gate/closure.txt, and the union this reads no
@@ -140,7 +140,7 @@ func TestTheShippedBinaryLinksNoDevCode(t *testing.T) {
 const closureFile = "gate/closure.txt"
 
 // shippedModules are the external modules the shipped binary links, as go list
-// reads them for each of closurePlatforms with cgo off, joined, so the set is
+// reads them for each of closurePlatforms with cgo on, joined, so the set is
 // the same on every host and holds a module one platform links and another does
 // not (A67): mousetrap on Windows, termios on Unix, the flock
 // library go-files' lock takes on Windows. It reads the same
@@ -155,7 +155,7 @@ func shippedModules(t *testing.T) []string {
 		if !ok {
 			t.Fatalf("closurePlatforms names %q, which is not a system and an architecture", p)
 		}
-		err := golistOn([]string{"GOOS=" + goos, "GOARCH=" + goarch, "CGO_ENABLED=0"}, func(dec *json.Decoder) error {
+		err := golistOn([]string{"GOOS=" + goos, "GOARCH=" + goarch, "CGO_ENABLED=1"}, func(dec *json.Decoder) error {
 			var lp struct {
 				Standard bool
 				Module   *struct {

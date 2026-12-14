@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/birdtable/go-files/confine"
 	files "github.com/birdtable/go-files/journal"
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/trust"
@@ -107,6 +108,10 @@ func asPort(err error) error {
 		return fmt.Errorf("%w: %w", port.ErrRunOpen, err)
 	case errors.Is(err, files.ErrChanged):
 		return fmt.Errorf("%w: %w", port.ErrFileChanged, err)
+	case errors.Is(err, confine.ErrOutside):
+		// A link, a swap or a second name go-files' change refused when it
+		// opened the file, as the walk's own refusal reads.
+		return offRoot{err}
 	}
 	return err
 }
