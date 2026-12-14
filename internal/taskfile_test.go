@@ -1025,6 +1025,15 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build of the fake go: %v\n%s", err, out)
 	}
+	// runTask runs the pinned task in dir with env and the arguments, and gives its output.
+	runTask := func(dir string, env []string, args ...string) []byte {
+		cmd := exec.CommandContext(t.Context(), pinned)
+		cmd.Args = append(cmd.Args, args...)
+		cmd.Dir = dir
+		cmd.Env = env
+		out, _ := cmd.CombinedOutput()
+		return out
+	}
 	given := func(taskfile, goflags string) ([]string, string) {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o600); err != nil {
@@ -1039,14 +1048,11 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 			}
 		}
 		log, flagsLog := filepath.Join(t.TempDir(), "maxprocs.log"), filepath.Join(t.TempDir(), "goflags.log")
-		cmd := exec.CommandContext(t.Context(), pinned)
+		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
+		env := append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+goflags, "GOMAXPROCS=2", "MAXPROCS_LOG="+log, "GOFLAGS_LOG="+flagsLog, "PATH="+path)
 		// GATE is the binary gate-build builds, and this folder has none: tools-check's gate call is the
 		// go the test fakes, as it was when GATE was go run.
-		cmd.Args = append(cmd.Args, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
-		cmd.Dir = dir
-		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
-		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+goflags, "GOMAXPROCS=2", "MAXPROCS_LOG="+log, "GOFLAGS_LOG="+flagsLog, "PATH="+path)
-		out, _ := cmd.CombinedOutput()
+		out := runTask(dir, env, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
 		b, err := os.ReadFile(log)
 		if err != nil {
 			t.Fatalf("no go command ran: %v\n%s", err, out)
@@ -1097,11 +1103,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 		if tc.caller != "" {
 			env = append(env, "GOMAXPROCS="+tc.caller)
 		}
-		cmd := exec.CommandContext(t.Context(), pinned)
-		cmd.Args = append(cmd.Args, "push")
-		cmd.Dir = dir
-		cmd.Env = append(env, "MAXPROCS_LOG="+log, "PATH="+fake+string(os.PathListSeparator)+inheritedPath())
-		out, _ := cmd.CombinedOutput()
+		out := runTask(dir, append(env, "MAXPROCS_LOG="+log, "PATH="+fake+string(os.PathListSeparator)+inheritedPath()), "push")
 		b, err := os.ReadFile(log)
 		if err != nil {
 			t.Fatalf("caller %q: the push line ran no go command: %v\n%s", tc.caller, err, out)
