@@ -424,6 +424,7 @@ func shapesRemote(t *testing.T, dir string) string {
 	t.Helper()
 	bare := t.TempDir()
 	git(t, bare, "init", "-q", "--bare")
+	configtest.QuietRepo(t, bare)
 	git(t, dir, "remote", "add", "origin", bare)
 	git(t, dir, "push", "-q", "origin", "main")
 	return bare
