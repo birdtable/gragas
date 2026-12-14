@@ -124,14 +124,16 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 	return answer(a), nil
 }
 
-// refusedByEngine is whether err is DuckDB's refusal of what the lockdown
-// keeps out, read from the error's type and never its text: a permission
-// error is a SELECT that reaches past the database, a file or the network,
-// and an invalid input is a write the read-only database refuses, which
-// go-sql's check takes for one SELECT when it sits in a WITH.
+// refusedByEngine is whether err is DuckDB's refusal of a SELECT that reaches
+// past the database, a file or the network, which the lockdown refuses as a
+// permission error, read from the error's type and never its text. A write
+// inside a WITH, which go-sql's check takes for one SELECT, is refused by the
+// read-only database as an invalid input; DuckDB gives that refusal no
+// narrower type, so it is not mapped, and its error stays the database's
+// until go-sql's check refuses it.
 func refusedByEngine(err error) bool {
 	var de *duckdb.Error
-	return errors.As(err, &de) && (de.Type == duckdb.ErrorTypePermission || de.Type == duckdb.ErrorTypeInvalidInput)
+	return errors.As(err, &de) && de.Type == duckdb.ErrorTypePermission
 }
 
 // Close releases the database and removes the private folder. A second Close

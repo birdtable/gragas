@@ -54,7 +54,6 @@ func TestSelectRefusesWhatIsNotOneSelect(t *testing.T) {
 		"INSERT INTO parents VALUES ('x')",
 		"ATTACH 'x.db' AS x",
 		"SELECT 1; DROP TABLE parents",
-		"WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
 		"PRAGMA table_info('parents')",
 		"PRAGMA database_list",
 		"SELECT * FROM read_csv('x.csv')",

@@ -100,11 +100,17 @@ func TestAWriteIsRefusedAndChangesNothing(t *testing.T) {
 		"ALTER TABLE parents ADD COLUMN extra VARCHAR",
 		"CHECKPOINT",
 		"SELECT 1; DROP TABLE children",
-		// go-sql's check takes a DELETE inside a WITH for one SELECT; the
-		// read-only database refuses it.
-		"WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
 	} {
 		refused(t, rb, q, port.ErrNotSelect)
+	}
+	// go-sql's check takes a write inside a WITH for one SELECT, and the
+	// read-only database refuses it, so the error is the database's.
+	// ErrNotSelect waits for go-sql's check to refuse it.
+	for _, q := range []string{
+		"WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
+		"WITH i AS (INSERT INTO parents VALUES ('p9') RETURNING parent_id) SELECT * FROM i",
+	} {
+		refused(t, rb, q, nil)
 	}
 	unchanged(t, rb, before)
 }
