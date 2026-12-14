@@ -18,6 +18,12 @@ import (
 type StoreSeed struct {
 	// Selects is the rows of each query, by its text with white space at both ends trimmed.
 	Selects map[string]model.StoreRows
+	// Refuses, when set, is what Load answers once it has taken the files, as
+	// the real store answers a rulebook that breaks a table or a check: an
+	// error that matches port.ErrRulebookRefused. Fails is the engine's own failure
+	// instead, one that matches nothing of the rulebook.
+	Refuses error
+	Fails   error
 }
 
 // StoreLoad is one Load the fake took: the tables, the checks and the files as given.
@@ -45,7 +51,7 @@ func (w *World) SeedStore(s StoreSeed) {
 			return
 		}
 	}
-	w.store = &StoreSeed{Selects: maps.Clone(s.Selects)}
+	w.store = &StoreSeed{Selects: maps.Clone(s.Selects), Refuses: s.Refuses, Fails: s.Fails}
 }
 
 // StoreLoaded is every Load the fake took, in order, each with its own copy of
@@ -90,6 +96,12 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 		kept.Files[i] = model.StoreFile{Name: f.Name, Data: slices.Clone(f.Data)}
 	}
 	w.storeLoaded = append(w.storeLoaded, kept)
+	if w.store.Fails != nil {
+		return nil, w.store.Fails
+	}
+	if w.store.Refuses != nil {
+		return nil, fmt.Errorf("%w: %w", port.ErrRulebookRefused, w.store.Refuses)
+	}
 	return &rulebook{w: w, seed: *w.store}, nil
 }
 

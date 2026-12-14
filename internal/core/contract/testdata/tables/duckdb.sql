@@ -1,3 +1,58 @@
+CREATE TABLE IF NOT EXISTS binding_options (
+  rule_id VARCHAR NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  value_type VARCHAR NOT NULL CHECK (value_type IN ('string', 'number', 'boolean', 'list', 'object')),
+  is_required BOOLEAN NOT NULL,
+  config_key VARCHAR NOT NULL CHECK (config_key <> ''),
+  stricter VARCHAR NOT NULL CHECK (stricter IN ('higher', 'lower', 'on', 'off', 'none')),
+  PRIMARY KEY (rule_id, n, name)
+);
+COMMENT ON TABLE binding_options IS 'binding_options are the options a binding declares for its tool''s entry, one row for each option: what it is called, the type of its value, whether the entry must set it, the key the tool''s own config calls it, and which way of the option''s values is the stricter.';
+COMMENT ON COLUMN binding_options.rule_id IS 'the rule the binding holds';
+COMMENT ON COLUMN binding_options.n IS 'the binding''s position in the rule''s list, from 1';
+COMMENT ON COLUMN binding_options.name IS 'the option''s name in the rule''s file';
+COMMENT ON COLUMN binding_options.value_type IS 'the type of the option''s value';
+COMMENT ON COLUMN binding_options.is_required IS 'whether the entry must set the option';
+COMMENT ON COLUMN binding_options.config_key IS 'the key the tool''s own config calls it';
+COMMENT ON COLUMN binding_options.stricter IS 'which way of its values is the stricter; none when they have no order';
+CREATE TABLE IF NOT EXISTS bindings (
+  rule_id VARCHAR NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  tool_id VARCHAR NOT NULL,
+  target VARCHAR NOT NULL CHECK (target <> ''),
+  entry VARCHAR NOT NULL CHECK (entry <> ''),
+  entry_value JSON,
+  options JSON,
+  severity VARCHAR NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
+  reason VARCHAR CHECK (reason <> '' AND severity = 'off'),
+  rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
+  run_point VARCHAR NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
+  remedy VARCHAR CHECK (remedy <> ''),
+  pair BIGINT CHECK (pair >= 1),
+  pair_path VARCHAR CHECK (pair_path <> ''),
+  tightens VARCHAR CHECK (tightens <> ''),
+  checker VARCHAR CHECK (checker <> ''),
+  PRIMARY KEY (rule_id, n)
+);
+COMMENT ON TABLE bindings IS 'bindings are the checks that hold a rule, one per tool entry. A binding''s entry and its value are named entry and entry_value, since key and value are reserved words. The rule''s line carries no position for a binding, so n is derived at load from its place in the list, as a source''s is.';
+COMMENT ON COLUMN bindings.rule_id IS 'the rule the binding holds';
+COMMENT ON COLUMN bindings.n IS 'the binding''s position in the rule''s list, from 1';
+COMMENT ON COLUMN bindings.tool_id IS 'the tool that checks';
+COMMENT ON COLUMN bindings.target IS 'the target type the tool is run on';
+COMMENT ON COLUMN bindings.entry IS 'the tool''s entry; at rung 6 the review question';
+COMMENT ON COLUMN bindings.entry_value IS 'the entry''s value, any value, as JSON';
+COMMENT ON COLUMN bindings.options IS 'the entry''s options, a mapping, as JSON';
+COMMENT ON COLUMN bindings.severity IS 'error, warning, info or off';
+COMMENT ON COLUMN bindings.reason IS 'why the entry is off';
+COMMENT ON COLUMN bindings.rung IS '0 an upstream preset to 6 a review';
+COMMENT ON COLUMN bindings.run_point IS 'when it runs';
+COMMENT ON COLUMN bindings.remedy IS 'the tool''s fixer, named and never run';
+COMMENT ON COLUMN bindings.pair IS 'the number of the pair that proves the binding';
+COMMENT ON COLUMN bindings.pair_path IS 'the path the pair stands at in the fixture it runs in';
+COMMENT ON COLUMN bindings.tightens IS 'the rule of a parent or an import this binding tightens';
+COMMENT ON COLUMN bindings.checker IS 'the checker-code declaration the entry comes from';
+CREATE UNIQUE INDEX IF NOT EXISTS bindings_entry ON bindings (rule_id, tool_id, target, entry);
 CREATE TABLE IF NOT EXISTS decisions (
   decision_id VARCHAR NOT NULL CHECK (decision_id <> ''),
   title VARCHAR NOT NULL CHECK (title <> ''),
@@ -56,6 +111,16 @@ COMMENT ON TABLE documents IS 'documents are the guides a rulebook carries, each
 COMMENT ON COLUMN documents.document_id IS 'the document''s slug';
 COMMENT ON COLUMN documents.source_id IS 'the source the document is';
 COMMENT ON COLUMN documents.title IS 'what it is called';
+CREATE TABLE IF NOT EXISTS example_pairs (
+  rule_id VARCHAR NOT NULL,
+  number BIGINT NOT NULL CHECK (number >= 1),
+  target VARCHAR NOT NULL CHECK (target <> ''),
+  PRIMARY KEY (rule_id, number)
+);
+COMMENT ON TABLE example_pairs IS 'example_pairs are the pairs of a rule, each one a good file and a bad one in a target type, which a proof run places at a binding''s pair path.';
+COMMENT ON COLUMN example_pairs.rule_id IS 'the rule the pair is of';
+COMMENT ON COLUMN example_pairs.number IS 'the pair''s folder number, from 1';
+COMMENT ON COLUMN example_pairs.target IS 'the target type the pair is written in';
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id VARCHAR NOT NULL,
   scope_id VARCHAR NOT NULL,
@@ -295,3 +360,11 @@ COMMENT ON COLUMN terms.term_id IS 'the term''s slug';
 COMMENT ON COLUMN terms.definition IS 'what the word means';
 COMMENT ON COLUMN terms.literal IS 'the header name, package or other literal it stands for';
 COMMENT ON COLUMN terms.status IS 'a retired term stays in the file and no statement may use it';
+CREATE TABLE IF NOT EXISTS tools (
+  tool_id VARCHAR NOT NULL CHECK (tool_id <> ''),
+  description VARCHAR NOT NULL CHECK (description <> ''),
+  PRIMARY KEY (tool_id)
+);
+COMMENT ON TABLE tools IS 'tools are the checking tools a binding names, by their slug.';
+COMMENT ON COLUMN tools.tool_id IS 'the tool''s slug';
+COMMENT ON COLUMN tools.description IS 'what the tool checks';
