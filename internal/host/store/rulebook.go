@@ -162,7 +162,11 @@ type rulebook struct {
 // params as its bound values, and answers its rows. What is not one SELECT
 // matches port.ErrNotSelect and runs nothing, and so does a query the engine
 // refuses (refusedByEngine). A query past the limits is refused whole: its
-// error matches query.ErrTooManyRows or context.DeadlineExceeded.
+// error matches query.ErrTooManyRows (maxRows), query.ErrTooManyBytes
+// (maxBytes) or context.DeadlineExceeded (maxTime), or is DuckDB's
+// out-of-memory error (maxMemory), a *duckdb.Error of ErrorTypeOutOfMemory.
+// A query that would spill past the memory limit reaches for a file, which
+// the lockdown refuses, so its error matches port.ErrNotSelect, as above.
 func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.StoreRows, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
