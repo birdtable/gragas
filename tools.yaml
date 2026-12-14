@@ -227,11 +227,11 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.26.1), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.19.5 requires; v0.19.5's go.mod
-  # is v0.19.4's, and v0.19.4's was v0.19.3's. It prints no version through a flag, so the build info is the read-back.
+  # carries the go-proc (v0.26.1), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.19.6 requires; v0.19.6's go.mod
+  # is v0.19.5's, v0.19.5's was v0.19.4's, and v0.19.4's was v0.19.3's. It prints no version through a flag, so the build info is the read-back.
   # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.19.5's four sums were built on darwin/arm64 with the stated build, twice for each platform (the second with -a), the
+  # v0.19.6's four sums were built on darwin/arm64 with the stated build, twice for each platform (the second with -a), the
   # two alike: darwin/arm64 is built here, and linux/amd64, linux/arm64 and darwin/amd64 are built across from it; no run on
   # those systems measured its own. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
@@ -243,20 +243,23 @@ tools:
   # the push after it lands on main; hatch secrets reads its --config from the base ref and never the pushed copy; and a
   # push that changes a gitleaks config is scanned with the base's copy as the rules and the pushed file as text.
   # hatch hook pre-push takes git's remote and url as its first two arguments, and the Windows hang is fixed.
+  # Since v0.19.6 a push that changes the root .gitleaks.toml is scanned under the base's rules: hatch scans the whole text
+  # and refuses only a finding that touches an added line, so the file's own key lines no longer read as a secret, and
+  # hatch leak takes --secrets-config.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.19.5
+    version: v0.19.6
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 0696dc58a135027c51ccff16390506c95b9bbcca0e967793d6b79cc37a13895b}
-      darwin/amd64: {sha256: 26e19cd0e938f805c6ce78d5825db1657df79afef0e9e4c317d5d2339a536fab}
-      linux/amd64: {sha256: c6bf56509a60c64ebf5289dcc6fd7149f2da4bd9a940927de2583923effc8a4a}
-      linux/arm64: {sha256: 0ca0cbef996c480ac677ad0518c06df71d999735df68ee923cc28b451e788f67}
+      darwin/arm64: {sha256: 809ecc60b2decef92bbfe0242ce46f2644c6bb866b7880375bed9b83f8f9af0f}
+      darwin/amd64: {sha256: 25c732a00df79b1e7f9b83552a1812d85fc724485e0195ddf4fb78df23bf975b}
+      linux/amd64: {sha256: f477c2cff78f1366b7041aacc268232f54128889db8ae5ee67a98e0065c08abe}
+      linux/arm64: {sha256: 2eee873f9ca7813ba5bb65278ab763fc0ca8c4e7e42c74e4985fa487795fceb6}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
