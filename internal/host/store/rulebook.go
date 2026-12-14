@@ -34,12 +34,22 @@ const (
 // bound when the view is made. The load inserts bound values and needs none.
 const writeSettings = "?enable_external_access=false"
 
+// privateName is the database file's name in a Load's private folder, a fresh
+// load's and a copy's alike.
+const privateName = "rulebook.duckdb"
+
 // New is the adapter of port.Store: each Load makes a store of its own. files
 // is the file each table is read from, by table name, as the contract declares
 // them; the adapter holds no name of the product, so the caller hands the map
 // over. A table with no entry reads no file.
 func New(files map[string]string) port.Store {
-	return newStore(files, query.Limits{Rows: maxRows, Timeout: maxTime, Memory: maxMemory, Threads: maxThreads})
+	return newStore(files, limits())
+}
+
+// limits are the limits of each query a rulebook answers, the speed copy's
+// as well as a fresh load's.
+func limits() query.Limits {
+	return query.Limits{Rows: maxRows, Timeout: maxTime, Memory: maxMemory, Threads: maxThreads}
 }
 
 // newStore is the adapter with the limits l, so a test can pass each limit
@@ -51,6 +61,7 @@ func newStore(files map[string]string, l query.Limits) port.Store {
 type adapter struct {
 	files  map[string]string
 	limits query.Limits
+	cache  *Cache // nil: no speed copy (WithCache sets it)
 }
 
 // Load makes the tables in a database file inside a private folder, loads the
@@ -68,6 +79,11 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 	if len(tables) == 0 {
 		return nil, fmt.Errorf("store: load: no tables: %w", port.ErrRulebookRefused)
 	}
+	if a.cache != nil {
+		if rb, ok, err := a.fromCopy(ctx, tables, checks, definitions, files); err != nil || ok {
+			return rb, err
+		}
+	}
 	dir, remove, err := trust.FreshFolder(nil, "store-")
 	if err != nil {
 		return nil, fmt.Errorf("store: load: the private folder: %w", err)
@@ -77,7 +93,7 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 			err = errors.Join(err, remove())
 		}
 	}()
-	file := filepath.Join(dir, "rulebook.duckdb")
+	file := filepath.Join(dir, privateName)
 	if err := a.write(ctx, file, tables, checks, definitions, files); err != nil {
 		return nil, err
 	}
@@ -86,6 +102,28 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 		return nil, fmt.Errorf("store: load: %w", err)
 	}
 	return &rulebook{run: run, dir: dir, remove: remove}, nil
+}
+
+// fromCopy opens the cache's copy of this load for reading alone, built by
+// write when it is missing or stale, and true; or false below the threshold.
+// The copy is the cache's, so Close leaves it in place.
+func (a adapter) fromCopy(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, bool, error) {
+	stmts, err := ddl.Render(ddl.DuckDB, tables)
+	if err != nil {
+		return nil, false, fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
+	}
+	key := keyOf(stmts, checks, definitions, a.files, files)
+	path, ok, err := a.cache.copyOf(ctx, rowsIn(files), key, func(ctx context.Context, file string) error {
+		return a.write(ctx, file, tables, checks, definitions, files)
+	})
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	run, err := query.Open(ctx, path, a.limits)
+	if err != nil {
+		return nil, false, fmt.Errorf("store: load: %w", err)
+	}
+	return &rulebook{run: run, remove: func() error { return nil }}, true, nil
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,

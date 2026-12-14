@@ -1783,7 +1783,7 @@ linters:
           files: ["**/internal/port/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, and io/fs the read-only view Tree.FS answers"
+              desc: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, io the reader Writer.ReplaceFrom streams a file's bytes from, and io/fs the read-only view Tree.FS answers"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/model$
@@ -2065,9 +2065,10 @@ linters:
           files: ["**/internal/host/store/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7: the store imports the port it implements, the values the port names and the trust folder its database file lives in, and DuckDB is its library alone (the external table below)"
+              desc: "arch.layers.7: the store imports the port it implements, the values the port names, the trust folder its database file lives in, and the digest that names a speed copy; DuckDB is its library alone (the external table below)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/host/store$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
@@ -3913,6 +3914,7 @@ linters:
           allow:
             - context$
             - errors$
+            - io$
             - io/fs$
             - time$
             - github.com/birdtable/gragas
@@ -4595,7 +4597,7 @@ linters:
             - pkg: github.com/birdtable/go-run/version/
               desc: "arch.ports.6: github.com/birdtable/go-run/version is imported by internal/cli/root only"
         own-birdtable-go-testkit:
-          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/store/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-testkit$
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"

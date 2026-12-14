@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"path"
@@ -231,6 +232,20 @@ func (w *World) failing(p string) error {
 
 func (x writerPort) Replace(root model.Root, p string, data []byte) error {
 	return x.replace("Writer.Replace", root, p, data, nil)
+}
+
+// ReplaceFrom is Replace with the bytes src gives until io.EOF. The fake
+// holds files in memory, so it reads src whole first; an error from src
+// writes nothing and comes back matching it, and a nil src is refused.
+func (x writerPort) ReplaceFrom(root model.Root, p string, src io.Reader) error {
+	if src == nil {
+		return fmt.Errorf("replace %q: no reader gives the file's bytes: %w", p, fs.ErrInvalid)
+	}
+	data, err := io.ReadAll(src)
+	if err != nil {
+		return fmt.Errorf("replace %q: read the file's bytes: %w", p, err)
+	}
+	return x.replace("Writer.ReplaceFrom", root, p, data, nil)
 }
 
 // ReplaceHeld is Replace while the file at p holds what holds names.
