@@ -596,9 +596,9 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 
 // callSkippedProblems is what is wrong with the verdict's call-skipped, skipped, against the ci job's if, ciIf: the if
 // must be the private-repository guard around the events that run the call, with one synchronize term, and call-skipped
-// must be the negation of those events without that term, word for word. So a skip is green only where the call is
-// meant to skip (a builder's pull request without ci:full, a draft drain), and a ready drain pushed to without ci:full,
-// whose call the synchronize term skips, is red.
+// must be the negation of those events without that term, word for word. So the verdict is told the call skipped where
+// it does not run (a builder's pull request without ci:full, a draft drain), and the action turns that red on a pull
+// request; a ready drain pushed to without ci:full, whose call the synchronize term skips, is red by its needs.
 func callSkippedProblems(ciIf, skipped string) []string {
 	unwrap := func(s string) string {
 		s = strings.TrimSpace(s)
@@ -623,12 +623,17 @@ func callSkippedProblems(ciIf, skipped string) []string {
 	return nil
 }
 
-// TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip holds test.yml's verdict's call-skipped to the ci job's
-// if: the negation of the events that run the call, without the term that skips a ready drain's synchronize. The
-// plants: call-skipped true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the
-// private guard gone, and the synchronize term gone. Risk: a ready drain pushed to without ci:full, or any run whose
-// call skipped, getting a green verdict with nothing run, which a reader of the check takes for a test.
-func TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip(t *testing.T) {
+// TestTheVerdictIsToldTheCallSkippedOnAPullRequestWhoseCallDoesNotRun holds test.yml's verdict's call-skipped to the
+// ci job's if: the negation of the events that run the call, without the term that skips a ready drain's
+// synchronize. What holds: the verdict passes call-skipped through, and birdtable/ci's verdict action turns a
+// skipped call red on a pull request. A builder's pull request without ci:full and a draft drain are told the call
+// skipped. A ready drain's synchronize is the exception: its call does not run and it is not told so, and its
+// verdict is red by its needs. Only a head whose call ran reads green: a pull request labelled ci:full, a ready
+// drain that is not a synchronize, and merge_group. The plants: call-skipped true, call-skipped keeping the
+// synchronize term, the ci:full term gone from the if alone, the private guard gone, and the synchronize term gone.
+// Risk: a run whose call skipped getting a green verdict with nothing run, which a reader of the check takes for
+// a test.
+func TestTheVerdictIsToldTheCallSkippedOnAPullRequestWhoseCallDoesNotRun(t *testing.T) {
 	const path = ".github/workflows/test.yml"
 	var f callerFile
 	workflowInto(t, path, &f)
