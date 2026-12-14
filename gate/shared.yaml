@@ -67,7 +67,7 @@ shared:
   # ReadCapped does not give. The list only shrinks.
   - capability: capped-read
     owner: internal/host/fs
-    export: Tree.ReadSoleWithin
+    export: Tree.ReadWithin
     shared: {package: github.com/birdtable/go-files/confine, export: ReadCapped}
     primitives:
       - call: io.LimitReader
@@ -243,14 +243,17 @@ shared:
     since: 0.1.0
   # The dangling-reference queries: ddl.References gives one query for each
   # foreign key, which a database that holds no key (DuckDB holds none) runs
-  # after a load. The contract context owns the call, so the store adapter takes
-  # the queries from there and no second copy of one is written by hand.
+  # after a load. The contract context owns both calls, References and Render
+  # (the SQL of a table), so the store adapter takes the queries from there and
+  # no second copy of one is written by hand; port and its fakes import ddl for
+  # the type alone.
   - capability: table-references
     owner: internal/core/contract
     export: References
     shared: {package: github.com/birdtable/go-sql/ddl, export: References}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.References
+      - call: github.com/birdtable/go-sql/ddl.Render
     status: shared
     since: 0.1.0
   # The golden files of the tables: ddl.CheckGoldens compares what the tables

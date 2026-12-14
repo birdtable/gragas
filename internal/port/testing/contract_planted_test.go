@@ -59,8 +59,9 @@ func wants() map[string]string {
 		"the one merge base answered as none":                 "Bases(v2, side) = [], <nil>; want [",
 		"no merge base as a nil list":                         "Bases(v2, lone) = []string(nil), <nil>; want an empty list",
 		"follows a link":                                      "Read(\"state/HEAD\") = <nil>, want ErrOutside",
-		"reads any name":                                      "ReadSoleWithin(\"rules/twin.yaml\") = \"a\\n\", <nil>, want no bytes and ErrManyNames",
-		"reads past its bound":                                "ReadSoleWithin(rules/b.yaml, 1) = \"b\\n\", <nil>, want no bytes and ErrOverBound",
+		"reads any name":                                      "ReadWithin(\"rules/twin.yaml\", SoleName) = \"a\\n\", <nil>, want no bytes and ErrManyNames",
+		"reads past its bound":                                "ReadWithin(rules/b.yaml, 1, SoleName) = \"b\\n\", <nil>, want no bytes and ErrOverBound",
+		"AnyName counts names":                                "ReadWithin(\"rules/twin.yaml\", AnyName) = \"\", ",
 		"places a link":                                       "Within(\"/work/tree/history.jsonl\") = \"history.jsonl\", <nil>, want ErrLinked and no path",
 	}
 }

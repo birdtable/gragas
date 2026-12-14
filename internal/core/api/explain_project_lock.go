@@ -24,7 +24,7 @@ func heldToLock(tree port.Tree, lock *model.ProjectLock) func(model.Root) error 
 			return nil
 		}
 		want := lock.BundleDigest
-		data, err := tree.ReadSoleWithin(book, BundlePath, release.MaxFile)
+		data, err := tree.ReadWithin(book, BundlePath, release.MaxFile, port.SoleName)
 		if err != nil {
 			return fmt.Errorf("read the copy's %s: %w", BundlePath, err)
 		}
