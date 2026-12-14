@@ -28,7 +28,10 @@ const readOnlySettings = "?access_mode=read_only&enable_external_access=false"
 // over. A table with no entry reads no file.
 func New(files map[string]string) port.Store { return adapter{files: maps.Clone(files)} }
 
-type adapter struct{ files map[string]string }
+type adapter struct {
+	files map[string]string
+	cache *Cache // nil: no speed copy (WithCache sets it)
+}
 
 // Load makes the tables in a database file inside a private folder, loads the
 // files into them, makes the definitions as views, runs the checks (the keys among them), closes the handle that wrote,
@@ -40,6 +43,11 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 	}
 	if len(tables) == 0 {
 		return nil, fmt.Errorf("store: load: no tables: %w", port.ErrRulebookRefused)
+	}
+	if a.cache != nil {
+		if rb, ok, err := a.fromCopy(ctx, tables, checks, definitions, files); err != nil || ok {
+			return rb, err
+		}
 	}
 	dir, remove, err := trust.FreshFolder(nil, "store-")
 	if err != nil {
@@ -59,6 +67,28 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 		return nil, err
 	}
 	return &rulebook{db: db, dir: dir, remove: remove}, nil
+}
+
+// fromCopy opens the cache's copy of this load for reading alone, built by
+// write when it is missing or stale, and true; or false below the threshold.
+// The copy is the cache's, so Close leaves it in place.
+func (a adapter) fromCopy(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, bool, error) {
+	stmts, err := ddl.Render(ddl.DuckDB, tables)
+	if err != nil {
+		return nil, false, fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
+	}
+	key := keyOf(stmts, checks, definitions, a.files, files)
+	path, ok, err := a.cache.copyOf(ctx, rowsIn(files), key, func(ctx context.Context, file string) error {
+		return a.write(ctx, file, tables, checks, definitions, files)
+	})
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	db, err := open(ctx, path+readOnlySettings)
+	if err != nil {
+		return nil, false, err
+	}
+	return &rulebook{db: db, remove: func() error { return nil }}, true, nil
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,

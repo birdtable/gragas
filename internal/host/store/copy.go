@@ -5,9 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
+	"maps"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -19,8 +18,8 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// suffix ends the name of every copy: <key>.duckdb, the key the digest of the
-// rule files it was built from.
+// suffix ends the name of every copy: <key>.duckdb, the key the digest of
+// what the copy was built from.
 const suffix = ".duckdb"
 
 // versionName is a version folder's name: a letter or digit, then letters,
@@ -28,16 +27,16 @@ const suffix = ".duckdb"
 // neither "." nor "..", can be one.
 var versionName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// Cache finds the speed copy of the rule files under a folder, a DuckDB
-// database a large rulebook is queried from in place of the files, and
-// builds it when it is missing or stale. The copy is this adapter's own file
-// in the machine cache, one folder for each version of its format, never
-// inside a root and never committed or released; it can be rebuilt from the
-// rule files at any time and is replaced whole (architecture 5.5). Its name
-// is the digest of the rule files, so a changed rule file names another copy,
-// and the one it replaces is removed when that one is built.
+// Cache keeps the speed copy of a load: the database file a Load writes, kept
+// in the machine cache so a large rulebook is not loaded again while nothing
+// it was made from changed. The copy is this adapter's own file, one folder
+// for each version of its format, never inside a root and never committed or
+// released; it can be made again from what the Load is handed at any time and
+// is replaced whole (architecture 5.5). Its name is the digest of the tables,
+// checks, definitions and files handed in, so a changed file names another
+// copy, and the one it replaces is removed when that one is built.
 type Cache struct {
-	// Dir is the folder of the copies: the wiring sets it to "copy" in
+	// Dir is the folder of the copies: the wiring sets it to a folder in
 	// config's CacheDir, the cache folder go-files' appdirs places on this
 	// system, so the place is the platform package's and no setting moves
 	// it. Each version has a folder in it, and the lock its file.
@@ -45,83 +44,82 @@ type Cache struct {
 	// Version is the copy's format. Building a copy removes the copies of
 	// every other version.
 	Version string
-	// Threshold is the number of rules at which a copy starts. Below it Path
-	// answers no copy, builds none, and the caller reads the files. The
-	// caller sets it.
+	// Threshold is the number of rows handed in at which a copy starts: the
+	// lines of the files that are not blank. Below it a Load writes its own
+	// private file and keeps no copy. The caller sets it.
 	Threshold int
 	// Lock is taken on the version's folder, waiting for another process
 	// that builds there, so two never build at once. The wiring backs it
-	// with internal/host/fs's Lock, its state folder Dir.
+	// with internal/host/fs's Lock.
 	Lock port.Lock
 	// Writer puts a copy in place whole, so a reader sees no copy or all of
 	// it, and removes the copies it replaces.
 	Writer port.Writer
-	// Build writes the copy of the rule files under dir at file: Copy, in
-	// the wiring.
-	Build func(ctx context.Context, file, dir string) error
 }
 
-// Path answers the path of the copy of the rule files under dir
-// (<part>/<concern>.jsonl), built first when it is missing or stale, and
-// true; or "" and false below the threshold, with nothing built.
-func (c *Cache) Path(ctx context.Context, dir string) (path string, ok bool, err error) {
-	files, err := ruleFiles(dir)
-	if err != nil {
-		return "", false, err
-	}
-	if rules(files) < c.Threshold {
+// WithCache is New with the speed copy: a Load handed at least c.Threshold
+// rows opens c's copy of what it is handed, built first when it is missing
+// or stale, and a Load handed fewer is New's.
+func WithCache(files map[string]string, c *Cache) port.Store {
+	return adapter{files: maps.Clone(files), cache: c}
+}
+
+// copyOf answers the path of the copy named key, built by build when it is
+// missing, and true; or "" and false below the threshold, with nothing built.
+func (c *Cache) copyOf(ctx context.Context, rows int, key string, build func(ctx context.Context, file string) error) (path string, ok bool, err error) {
+	if rows < c.Threshold {
 		return "", false, nil
 	}
 	if !versionName.MatchString(c.Version) {
-		return "", false, fmt.Errorf("the speed copy: %q is not a version folder's name", c.Version)
+		return "", false, fmt.Errorf("store: the speed copy: %q is not a version folder's name", c.Version)
 	}
 	folder := filepath.Join(c.Dir, c.Version)
-	name := key(files) + suffix
+	name := key + suffix
 	path = filepath.Join(folder, name)
 	if built(folder, name) {
 		return path, true, nil
 	}
 	hold, err := c.Lock.Wait(ctx, model.Root(folder), model.RootLock)
 	if err != nil {
-		return "", false, fmt.Errorf("the speed copy: %w", err)
+		return "", false, fmt.Errorf("store: the speed copy: %w", err)
 	}
 	defer func() {
 		if rerr := c.Lock.Release(hold); rerr != nil {
-			path, ok, err = "", false, errors.Join(err, fmt.Errorf("the speed copy: %w", rerr))
+			path, ok, err = "", false, errors.Join(err, fmt.Errorf("store: the speed copy: %w", rerr))
 		}
 	}()
 	if !built(folder, name) {
-		if err := c.build(ctx, folder, name, dir); err != nil {
+		if err := c.build(ctx, folder, name, build); err != nil {
 			return "", false, err
 		}
 	}
 	if err := c.sweep(name); err != nil {
-		return "", false, fmt.Errorf("clean the speed copies: %w", err)
+		return "", false, fmt.Errorf("store: clean the speed copies: %w", err)
 	}
 	return path, true, nil
 }
 
-// build runs Build in a fresh temporary folder, so a half-built copy is never
+// build runs build in a fresh temporary folder, so a half-built copy is never
 // at the copy's name, and puts its bytes in place through the Writer.
-func (c *Cache) build(ctx context.Context, folder, name, dir string) (err error) {
+func (c *Cache) build(ctx context.Context, folder, name string, build func(ctx context.Context, file string) error) (err error) {
 	tmp, err := os.MkdirTemp("", "gragas-copy-")
 	if err != nil {
-		return fmt.Errorf("build the speed copy: %w", err)
+		return fmt.Errorf("store: build the speed copy: %w", err)
 	}
 	defer func() {
 		if rerr := os.RemoveAll(tmp); rerr != nil {
-			err = errors.Join(err, fmt.Errorf("build the speed copy: %w", rerr))
+			err = errors.Join(err, fmt.Errorf("store: build the speed copy: %w", rerr))
 		}
 	}()
-	if err := c.Build(ctx, filepath.Join(tmp, name), dir); err != nil {
-		return fmt.Errorf("build the speed copy: %w", err)
+	if err := build(ctx, filepath.Join(tmp, name)); err != nil {
+		return err
 	}
 	data, err := readIn(tmp, name)
 	if err != nil {
-		return fmt.Errorf("build the speed copy: %w", err)
+		return fmt.Errorf("store: build the speed copy: %w", err)
 	}
 	if err := c.Writer.Replace(model.Root(folder), name, data); err != nil {
-		return fmt.Errorf("write the speed copy: %w", err)
+		return fmt.Errorf("store: write the speed copy: %w", err)
 	}
 	return nil
 }
@@ -141,76 +139,12 @@ func readIn(folder, name string) (data []byte, err error) {
 	return data, nil
 }
 
-// ruleFile is one rule file: its path below dir, slash-separated, and its
-// bytes.
-type ruleFile struct {
-	path string
-	data []byte
-}
-
-// ruleFiles reads the rule files under dir, <part>/<concern>.jsonl, every
-// one that Copy's glob reads. dir is opened as a root, and a part folder or a
-// rule file that cannot be read inside it, a link out of dir among them, fails
-// the walk: Copy's glob follows such a link, so a file skipped here would be
-// in the copy but in neither its key nor the count (G304). Each folder is
-// walked with its error kept; fs.Glob drops them.
-func ruleFiles(dir string) (files []ruleFile, err error) {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, fmt.Errorf("the speed copy: %w", err)
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	parts, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		return nil, fmt.Errorf("the speed copy: %w", err)
-	}
-	for _, p := range parts {
-		part, err := partFiles(root, p)
-		if err != nil {
-			return nil, fmt.Errorf("the speed copy: part %s: %w", p.Name(), err)
-		}
-		files = append(files, part...)
-	}
-	return files, nil
-}
-
-// partFiles reads the rule files of the part folder p in root: none when p
-// is no folder. A link is followed inside root alone; one out of it fails.
-func partFiles(root *os.Root, p fs.DirEntry) ([]ruleFile, error) {
-	fsys := root.FS()
-	if !p.IsDir() {
-		info, err := fs.Stat(fsys, p.Name())
-		if err != nil {
-			return nil, fmt.Errorf("stat: %w", err)
-		}
-		if !info.IsDir() {
-			return nil, nil
-		}
-	}
-	concerns, err := fs.ReadDir(fsys, p.Name())
-	if err != nil {
-		return nil, fmt.Errorf("read dir: %w", err)
-	}
-	var files []ruleFile
-	for _, c := range concerns {
-		if !strings.HasSuffix(c.Name(), ".jsonl") {
-			continue
-		}
-		name := path.Join(p.Name(), c.Name())
-		data, err := root.ReadFile(name)
-		if err != nil {
-			return nil, fmt.Errorf("root read: %w", err)
-		}
-		files = append(files, ruleFile{path: name, data: data})
-	}
-	return files, nil
-}
-
-// rules is the number of rules in files: their lines that are not blank.
-func rules(files []ruleFile) int {
+// rowsIn is the number of rows handed in: the lines of the files that are not
+// blank, counted before anything is built.
+func rowsIn(files []model.StoreFile) int {
 	n := 0
 	for _, f := range files {
-		for line := range bytes.Lines(f.data) {
+		for line := range bytes.Lines(f.Data) {
 			if len(bytes.TrimSpace(line)) > 0 {
 				n++
 			}
@@ -219,14 +153,33 @@ func rules(files []ruleFile) int {
 	return n
 }
 
-// key is the digest of files, in the order of their paths: each path, its
-// length in bytes and its bytes, so no two sets of files share a key.
-func key(files []ruleFile) string {
-	sorted := slices.SortedFunc(slices.Values(files), func(a, b ruleFile) int { return strings.Compare(a.path, b.path) })
+// keyOf is the digest of everything a Load writes from: the tables as the
+// statements DuckDB is given (tables), each check, each definition, the file
+// of each table, and each file handed in, in name order. Every field is
+// written after its length, so no two loads share a key unless they write
+// the same database.
+func keyOf(tables []string, checks []port.TableCheck, definitions []port.Definition, tableFiles map[string]string, files []model.StoreFile) string {
 	h := digest.New()
+	field := func(kind string, parts ...string) {
+		for _, p := range append([]string{kind}, parts...) {
+			h.Write([]byte(strconv.Itoa(len(p)) + ":" + p))
+		}
+	}
+	for _, s := range tables {
+		field("table", s)
+	}
+	for _, c := range checks {
+		field("check", c.Name, c.Query)
+	}
+	for _, d := range definitions {
+		field("definition", d.Name, d.Query)
+	}
+	for _, t := range slices.Sorted(maps.Keys(tableFiles)) {
+		field("file of", t, tableFiles[t])
+	}
+	sorted := slices.SortedFunc(slices.Values(files), func(a, b model.StoreFile) int { return strings.Compare(a.Name, b.Name) })
 	for _, f := range sorted {
-		h.Write([]byte(f.path + "\x00" + strconv.Itoa(len(f.data)) + "\x00"))
-		h.Write(f.data)
+		field("file", f.Name, string(f.Data))
 	}
 	return digest.HexOf(h)
 }
