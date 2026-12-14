@@ -32,6 +32,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/npm"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/host/sandbox"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -121,6 +122,9 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 
 		// One adapter for each ecosystem, in the order of their names.
 		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},
+
+		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
+		Store: hoststore.New(),
 	}
 }
 
