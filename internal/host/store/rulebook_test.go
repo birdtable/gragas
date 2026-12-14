@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -135,6 +136,33 @@ func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
 	} {
 		if _, err := New(nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil); !errors.Is(err, port.ErrRulebookRefused) {
 			t.Errorf("Load with %s = %v, want ErrRulebookRefused", name, err)
+		}
+	}
+}
+
+// query.OneSelect names no file function, so the writing handle's
+// enable_external_access=false is what refuses a definition that reads a file
+// of the host. The file is real and readable: a refusal for any other cause
+// than the lockdown, a missing file among them, is not the permission error.
+func TestADefinitionThatReadsAFileIsRefusedByTheWritersLockdown(t *testing.T) {
+	t.Parallel()
+	csv := filepath.Join(t.TempDir(), "outside.csv")
+	if err := os.WriteFile(csv, []byte("secret\nfound\n"), 0o600); err != nil {
+		t.Fatalf("write the outside file: %v", err)
+	}
+	for name, q := range map[string]string{
+		"read_csv": "SELECT * FROM read_csv(" + sqlText(csv) + ")",
+		"glob":     "SELECT * FROM glob(" + sqlText(csv) + ")",
+	} {
+		d := port.Definition{Name: "v", Query: q}
+		rb, err := New(nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil)
+		if err == nil {
+			_ = rb.Close()
+			t.Errorf("Load with a %s definition = a rulebook, <nil>; want a refusal", name)
+			continue
+		}
+		if !errors.Is(err, port.ErrRulebookRefused) || !refusedByEngine(err) {
+			t.Errorf("Load with a %s definition = %v, want ErrRulebookRefused from the engine's permission refusal", name, err)
 		}
 	}
 }
