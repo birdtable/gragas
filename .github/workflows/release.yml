@@ -56,7 +56,7 @@ jobs:
   # more than this job holds: contents: write for its publish, actions: read for its verdict and the
   # nightly's read.
   release:
-    uses: birdtable/ci/.github/workflows/go-release.yml@29024427851e812b3904ba542431fe55409d1f27 # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@3b76d701832e24292ea7ad3c99789682768c0c27 # main
     permissions:
       contents: write
       actions: read
