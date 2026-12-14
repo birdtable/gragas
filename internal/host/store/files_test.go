@@ -182,7 +182,7 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 		"an I/O fail": &jsonl.LineError{Line: 1, Err: &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "disk"}},
 		"bad conn":    &jsonl.LineError{Line: 1, Err: driver.ErrBadConn},
 	} {
-		if refusesTheRulebook(err, []byte("{}\n{}\n")) {
+		if refusesTheRulebook(err) {
 			t.Errorf("%s: %v is a refusal of the rulebook, want the engine's own failure", name, err)
 		}
 	}
@@ -190,7 +190,7 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 		"a bad line": &jsonl.LineError{Line: 2, Err: load.ErrColumnType},
 		"a key":      &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "dup"}},
 	} {
-		if !refusesTheRulebook(err, []byte("{}\n{}\n")) {
+		if !refusesTheRulebook(err) {
 			t.Errorf("%s: %v is not a refusal, want one", name, err)
 		}
 	}
