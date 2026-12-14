@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -207,62 +206,4 @@ func cell(v any) any {
 	default:
 		return fmt.Sprint(x)
 	}
-}
-
-// refused are the words that make a statement more than one plain read, wherever
-// they stand outside a quoted text: a write, a setting, an attach, a pragma, and
-// the functions that read a file of the host.
-func isRefused(w string) bool {
-	switch w {
-	case "insert", "update", "delete", "drop", "create", "alter",
-		"attach", "detach", "copy", "pragma", "call", "set",
-		"install", "load", "export", "import", "truncate", "merge",
-		"vacuum", "checkpoint", "use",
-		"read_csv", "read_csv_auto", "read_json", "read_json_auto",
-		"read_ndjson", "read_parquet", "read_text", "read_blob", "glob":
-		return true
-	}
-	return false
-}
-
-// oneSelect is whether q is one SELECT or WITH statement: it starts with one of
-// the two, holds no semicolon but a last one, and names no refused word outside
-// a quoted text. It guards the definitions alone: they are made as views on
-// the handle that writes, where go-sql's runner, read only, cannot run. Select
-// goes through the runner.
-func oneSelect(q string) bool {
-	low := strings.ToLower(strings.TrimSpace(q))
-	low = strings.TrimSpace(strings.TrimSuffix(low, ";"))
-	if !strings.HasPrefix(low, "select ") && !strings.HasPrefix(low, "with ") {
-		return false
-	}
-	var quote rune
-	var word strings.Builder
-	ok := func() bool {
-		w := word.String()
-		word.Reset()
-		return !isRefused(w)
-	}
-	for _, c := range low {
-		switch {
-		case quote != 0:
-			if c == quote {
-				quote = 0
-			}
-		case c == '\'' || c == '"':
-			if !ok() {
-				return false
-			}
-			quote = c
-		case c == ';':
-			return false
-		case c == '_' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9':
-			word.WriteRune(c)
-		default:
-			if !ok() {
-				return false
-			}
-		}
-	}
-	return quote == 0 && ok()
 }
