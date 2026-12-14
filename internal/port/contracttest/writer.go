@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -191,7 +192,73 @@ func writerReplaceFrom(t *testing.T, open writerOpener) {
 		}
 		holds(t, tr, root, "old.txt", "")
 	})
+	writerReplaceFromReads(t, open)
 	writerReplaceFromRefusals(t, open)
+}
+
+// shortReads is a source that gives at most max bytes a read, fewer than it is
+// asked for, with no error, as a pipe or a socket may.
+type shortReads struct {
+	r   io.Reader
+	max int
+}
+
+func (s *shortReads) Read(p []byte) (int, error) {
+	if len(p) > s.max {
+		p = p[:s.max]
+	}
+	return s.r.Read(p)
+}
+
+// spread is n bytes that do not repeat within 251, so a byte lost, doubled or
+// moved shows.
+func spread(n int) string {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = byte(i % 251)
+	}
+	return string(b)
+}
+
+// holdsAll fails the test unless the file at path holds want, byte for byte,
+// and names the length and the first byte that differs rather than both files.
+func holdsAll(t *testing.T, tr port.Tree, root model.Root, path, want string) {
+	t.Helper()
+	got, err := tr.Read(root, path)
+	if err != nil {
+		t.Fatalf("Read(%q) = %v", path, err)
+	}
+	if string(got) == want {
+		return
+	}
+	at := 0
+	for at < len(got) && at < len(want) && got[at] == want[at] {
+		at++
+	}
+	t.Errorf("Read(%q) holds %d bytes, want %d; the first to differ is at %d", path, len(got), len(want), at)
+}
+
+// writerReplaceFromReads holds ReplaceFrom to read its source until io.EOF,
+// not once: a source that gives one byte a read, and one that gives fewer
+// bytes than asked over more than one copy buffer, both make the file whole.
+func writerReplaceFromReads(t *testing.T, open writerOpener) {
+	t.Helper()
+	t.Run("a source that gives one byte a read makes the file whole", func(t *testing.T) {
+		tr, w, root := open(t)
+		want := spread(600)
+		if err := w.ReplaceFrom(root, "old.txt", iotest.OneByteReader(strings.NewReader(want))); err != nil {
+			t.Fatal(err)
+		}
+		holdsAll(t, tr, root, "old.txt", want)
+	})
+	t.Run("a source that gives short reads past one copy buffer makes the file whole", func(t *testing.T) {
+		tr, w, root := open(t)
+		want := spread(3*32*1024 + 7)
+		if err := w.ReplaceFrom(root, "new/f.bin", &shortReads{r: strings.NewReader(want), max: 4093}); err != nil {
+			t.Fatal(err)
+		}
+		holdsAll(t, tr, root, "new/f.bin", want)
+	})
 }
 
 // writerReplaceFromRefusals holds ReplaceFrom's failures: a source that
