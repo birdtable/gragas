@@ -138,7 +138,7 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 }
 
 // pinPath is the project's pin, relative to the folder that holds .gragas/.
-const pinPath = ".gragas/pin.yaml"
+const pinPath = ".gragas/pin.json"
 
 // CheckProject is check below a pin: the project is found from the working
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin

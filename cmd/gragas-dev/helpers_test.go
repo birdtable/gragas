@@ -35,22 +35,14 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	// the person's.
 	identity := []string{"GIT_AUTHOR_NAME=Alex", "GIT_AUTHOR_EMAIL=alex@example.com", "GIT_COMMITTER_NAME=Alex", "GIT_COMMITTER_EMAIL=alex@example.com",
 		"GIT_AUTHOR_DATE=2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z"}
-	out, err := outputIn(t.Context(), dir, overVars(gittest.Git(dir), identity), "git", configtest.GitArgs(args...)...)
-	if err != nil {
-		t.Fatal(err)
-	}
+	out := configtest.MustGit(t, dir, overVars(gittest.Git(dir), identity), args...)
 	return strings.TrimSpace(string(out))
 }
 
 // git runs git in dir with an identity, failing the test on error.
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := configtest.GitCommand(t.Context(), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v: %s", args, err, out)
-	}
+	configtest.MustGit(t, dir, configtest.Inherited(), append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
 }
 
 // countRE is the count line a check prints when it passes, with

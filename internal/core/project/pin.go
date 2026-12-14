@@ -1,50 +1,54 @@
 package project
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"slices"
 	"strings"
 	"unicode"
 
-	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// PinFormat is the newest version of the pin file this gragas reads.
-const PinFormat = 3
+// PinFormat is the newest version of the pin file this gragas reads, the
+// pin's format member, an integer from 1 named as the lock's is.
+const PinFormat = 1
 
-// pinKeys are the keys every pin holds, in the order a missing one is named.
+// pinKeys are the members every pin holds, in the order a missing one is
+// named.
 func pinKeys() []string { return []string{"rulebook", "source", "parts", "format"} }
 
-// releaseKeys are the keys pin format 2 adds, both or neither: the release a
-// pin follows and the hash its tree must have.
+// releaseKeys are the members that name a release, both or neither: the
+// release a pin follows and the hash its tree must have.
 func releaseKeys() []string { return []string{"version", "content_hash"} }
 
-// declaredKeys are the keys pin format 3 adds, each on its own: the kinds
-// the project declares (spec 16.2) and the fingerprint of the key its
-// releases are signed with, written key as the spec's pins write it.
+// declaredKeys are the members each on its own: the kinds the project
+// declares (spec 16.2) and the fingerprint of the key its releases are signed
+// with, written key as the spec's pins write it.
 func declaredKeys() []string { return []string{"kinds", "key"} }
 
-// keysOf is the keys a pin of format n may hold.
-func keysOf(n int64) []string {
-	switch {
-	case n < 2:
-		return pinKeys()
-	case n == 2:
-		return append(pinKeys(), releaseKeys()...)
-	}
-	return slices.Concat(pinKeys(), releaseKeys(), declaredKeys())
-}
+// allKeys is every member a pin may hold.
+func allKeys() []string { return slices.Concat(pinKeys(), releaseKeys(), declaredKeys()) }
+
+// maxPinLine is the longest pin line read, in bytes: a pin is a few names and
+// a hash, so a longer line is no pin, and is refused before it is held whole.
+const maxPinLine = 64 << 10
 
 // hashPrefix starts a content hash: t2, the format of go-files' treesum,
 // whose digest a pin holds as treesum gives it (the sha256 of the tree's
 // listing). A digest of another format is refused, so a newer treesum format
 // is a pin format of its own.
 const hashPrefix = "t2:"
+
+// fingerprintPrefix starts a key's fingerprint, in the form
+// ssh.FingerprintSHA256 gives.
+const fingerprintPrefix = "SHA256:"
 
 // PinError is a pin refused: a Finding, its file, the line (0 for the whole
 // file) and what is wrong.
@@ -64,7 +68,7 @@ type CopyRefused struct{ PinError }
 func (e *CopyRefused) Unwrap() error { return &e.PinError }
 
 // PinNotReady is a pin written in a format newer than this gragas reads. It
-// names both, and the line of the format key.
+// names both, and the line of the format member.
 type PinNotReady struct {
 	Path  string
 	Line  int
@@ -76,45 +80,79 @@ func (e *PinNotReady) Error() string {
 	return fmt.Sprintf("%s:%d: the pin is format %d, and this gragas reads pin format %d: install a gragas that reads pin format %d", e.Path, e.Line, e.Found, e.Reads, e.Found)
 }
 
+// RenderPin is p as the pin's bytes: one canonical line, written by go-files'
+// jsonl, its members in byte order, a member p leaves empty left out, so a pin
+// read and rendered again is the same bytes. An empty Format is PinFormat.
+// The error is jsonl's: a string that is not UTF-8.
+func RenderPin(p model.Pin) ([]byte, error) {
+	if p.Format == 0 {
+		p.Format = PinFormat
+	}
+	b, err := jsonl.Marshal(p)
+	if err != nil {
+		return nil, fmt.Errorf("render the pin: %w", err)
+	}
+	return b, nil
+}
+
 // ParsePin reads a project's pin: file is its path, for the refusals, and
-// data its bytes. It is read strictly (ordered.ParseStrict: no anchor, alias,
-// merge key or tag, and no key written twice), and every fault is refused as
-// "path:line: message" in a *PinError. No fault answers a pin with a nil error.
+// data its bytes. Every fault is refused as "path:line: message" in a
+// *PinError. No fault answers a pin with a nil error.
 //
-// A format key is judged first, by ordered.Version, since a newer file's
-// other keys are not this reader's to judge: a format newer than PinFormat is
-// a *PinNotReady naming both, and one below 1 or not a whole number is
-// refused. Then each key the pin holds beside those of its format is refused
-// by name: format 1 holds four keys, format 2 adds version and content_hash,
-// and format 3 adds kinds and key (a pin with no format key is judged by the
-// newest). Then a missing key, format among them, which is never read as
-// format 1. Then each key's value: rulebook a name, parts a list of at least
-// one name, and source a folder of the repository (sourceFault), or, with a
-// version, where the release is fetched from (releaseValues); kinds a list
-// of names, none twice, and key a fingerprint, with a version alone. Whether
-// a path written in source is absolute on this system is names' to answer
-// (port.FileNames.Absolute), and names is asked nothing else: no file is read.
+// The pin is one line, read by go-files' jsonl under Canonical: one JSON
+// object in the form RenderPin writes, no space outside its strings, its
+// members in byte order, no member twice, a newline at its end, and nothing
+// after it. A format member is judged first, since a newer file's other
+// members are not this reader's to judge: one newer than PinFormat is a
+// *PinNotReady naming both, and one below 1 or not a whole number is refused.
+// Then each member a pin does not hold is refused by name, then a missing
+// one, format among them. Then each member's value: rulebook a name, parts a
+// list of at least one name, and source a folder of the repository
+// (sourceFault), or, with a version, where the release is fetched from
+// (releaseValues); kinds a list of names, none twice, and key a fingerprint,
+// with a version alone. Whether a path written in source is absolute on this
+// system is names' to answer (port.FileNames.Absolute), and names is asked
+// nothing else: no file is read.
 func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error) {
 	pin, _, err := pinReader{file: file, names: names}.parse(data)
 	return pin, err
 }
 
+// pinReader is one pin being read: its path, for the refusals, and its
+// members once read, with the line they are on. first is whether a version
+// with no content_hash is read, as a first pin, whose hash fetch says: only
+// fetch reads one so. names answers whether a release's path is absolute
+// (releaseSource).
+type pinReader struct {
+	file  string
+	doc   map[string]any
+	at    int
+	first bool
+	names port.FileNames
+}
+
+func (r pinReader) refuse(line int, format string, args ...any) error {
+	return &PinError{Finding{Path: r.file, Line: line, Msg: fmt.Sprintf(format, args...)}}
+}
+
 // parse reads data as a pin, with r's file and its first-pin leave.
 func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
-	v, err := ordered.ParseStrict(data)
-	if se, ok := errors.AsType[*ordered.SyntaxError](err); ok {
-		return model.Pin{}, r, r.refuse(se.Line, "%s", strings.TrimPrefix(se.Detail, fmt.Sprintf("line %d: ", se.Line)))
-	} else if err != nil {
-		return model.Pin{}, r, r.refuse(0, "%v", err)
-	}
-	if v == nil {
+	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.Canonical(), jsonl.MaxLine(maxPinLine))
+	var doc map[string]any
+	if err := rd.Next(&doc); errors.Is(err, io.EOF) {
 		return model.Pin{}, r, r.refuse(0, "is empty: a pin holds %s", keyList())
+	} else if err != nil {
+		return model.Pin{}, r, r.lineFault(err)
 	}
-	doc, ok := v.(*ordered.Map)
-	if !ok {
-		return model.Pin{}, r, r.refuse(1, "is not a mapping: a pin holds %s", keyList())
+	r.doc, r.at = doc, rd.Line()
+	var more map[string]any
+	if err := rd.Next(&more); !errors.Is(err, io.EOF) {
+		line := r.at + 1
+		if le, ok := errors.AsType[*jsonl.LineError](err); ok {
+			line = le.Line
+		}
+		return model.Pin{}, r, r.refuse(line, "is a second line: a pin is one JSON object on one line")
 	}
-	r.doc = doc
 	if err := r.keys(); err != nil {
 		return model.Pin{}, r, err
 	}
@@ -125,80 +163,136 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 	return pin, r, nil
 }
 
-// pinReader is one pin being read: its path, for the refusals, and its
-// mapping once parsed. first is whether a version with no content_hash is
-// read, as a first pin, whose hash fetch says: only fetch reads one so.
-// names answers whether a release's path is absolute (releaseSource).
-type pinReader struct {
-	file  string
-	doc   *ordered.Map
-	first bool
-	names port.FileNames
-}
-
-func (r pinReader) refuse(line int, format string, args ...any) error {
-	return &PinError{Finding{Path: r.file, Line: line, Msg: fmt.Sprintf(format, args...)}}
-}
-
-// line is the line of key k, or of the mapping when k is not there.
-func (r pinReader) line(k string) int {
-	if l := r.doc.KeyLine(k); l > 0 {
-		return l
+// lineFault is jsonl's refusal of the pin's line as a *PinError at that line.
+func (r pinReader) lineFault(err error) error {
+	le, ok := errors.AsType[*jsonl.LineError](err)
+	if !ok {
+		return r.refuse(0, "%v", err)
 	}
-	return max(r.doc.Line, 1)
+	switch {
+	case errors.Is(le.Err, jsonl.ErrBlankLine):
+		return r.refuse(le.Line, "is a blank line: a pin is one JSON object on one line, and holds %s", keyList())
+	case errors.Is(le.Err, jsonl.ErrNotObject):
+		return r.refuse(le.Line, "is not a JSON object: a pin holds %s", keyList())
+	case errors.Is(le.Err, jsonl.ErrDuplicateName):
+		return r.refuse(le.Line, "names a member twice (%v): a pin names each once", le.Err)
+	case errors.Is(le.Err, jsonl.ErrLineTooLong):
+		return r.refuse(le.Line, "is longer than %d bytes, which no pin is: a pin holds %s", maxPinLine, keyList())
+	case errors.Is(le.Err, jsonl.ErrNotCanonical):
+		return r.refuse(le.Line, "is not in the form gragas writes (%v): write the pin as one line, no space outside its strings, its members in byte order and a newline at its end", le.Err)
+	}
+	return r.refuse(le.Line, "is not one JSON object (%v): a pin is one JSON object on one line, and holds %s", le.Err, keyList())
 }
 
-// keys judges a present format, then the keys beside the four, then a missing
-// one, in that order.
+// kindOf is the kind of JSON value v is, as jsonl reads a member into an any,
+// for a refusal that names a value's kind and not its text.
+func kindOf(v any) string {
+	switch v.(type) {
+	case string:
+		return "a string"
+	case float64:
+		return "a number"
+	case []any:
+		return "a list"
+	case map[string]any:
+		return "an object"
+	case bool:
+		return "true or false"
+	case nil:
+		return "null"
+	}
+	return "no JSON value"
+}
+
+// asJSON is v as JSON, in the canonical form the pin is read in: the value of
+// the one member of the line jsonl writes of {"v": v}.
+func asJSON(v any) string {
+	b, err := jsonl.Marshal(map[string]any{"v": v})
+	if err != nil {
+		return kindOf(v)
+	}
+	return strings.TrimSuffix(strings.TrimPrefix(string(b), `{"v":`), "}\n")
+}
+
+// keys judges a present format, then the members beside a pin's, then a
+// missing one, in that order.
 func (r pinReader) keys() error {
-	if format, ok := r.doc.Get("format"); ok {
-		n, is := ordered.Version(format, PinFormat)
-		switch is {
-		case ordered.VersionNotWhole:
-			return r.refuse(r.line("format"), "format must be a whole number, %d, and it is %s", PinFormat, ordered.Repr(format))
-		case ordered.VersionBelowOne:
-			return r.refuse(r.line("format"), "format %d is not a pin format: write format: %d", n, PinFormat)
-		case ordered.VersionNewer:
-			return &PinNotReady{Path: r.file, Line: r.line("format"), Found: n, Reads: PinFormat}
-		case ordered.VersionRead:
+	if raw, ok := r.doc["format"]; ok {
+		n, isNumber := raw.(float64)
+		// 2^53 bounds the integers a double holds exactly, and so a whole
+		// format any JSON reader reads alike.
+		if !isNumber || n >= 1<<53 || n <= -(1<<53) || n != float64(int64(n)) {
+			return r.refuse(r.at, "format must be a whole number, %d, and it is %s", PinFormat, asJSON(raw))
+		}
+		switch format := int64(n); {
+		case format < 1:
+			return r.refuse(r.at, "format %d is not a pin format: write format %d", format, PinFormat)
+		case format > PinFormat:
+			return &PinNotReady{Path: r.file, Line: r.at, Found: format, Reads: PinFormat}
 		}
 	}
-	// The format chooses which keys the pin may hold. Its answer is taken
-	// without its error only because the check above has already refused or
-	// stopped every format this gragas does not read: keep this below it.
-	format := int64(PinFormat)
-	if v, ok := r.doc.Get("format"); ok {
-		format, _ = ordered.Version(v, PinFormat)
+	names := make([]string, 0, len(r.doc))
+	for k := range r.doc {
+		names = append(names, k)
 	}
-	for _, k := range r.doc.Keys() {
-		if !slices.Contains(keysOf(format), k) {
-			return r.refuse(r.line(k), "%s is not a key of the pin: %s", k, formatKeys(format))
+	slices.Sort(names)
+	for _, k := range names {
+		if !slices.Contains(allKeys(), k) {
+			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, %s, and %s", k, PinFormat, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
 		}
 	}
 	for _, k := range pinKeys() {
-		if _, ok := r.doc.Get(k); !ok {
-			return r.refuse(r.line(""), "has no %s key: a pin holds %s", k, keyList())
+		if _, ok := r.doc[k]; !ok {
+			return r.refuse(r.at, "has no %s member: a pin holds %s", k, keyList())
 		}
 	}
 	return nil
 }
 
-// values judges each key's value, once keys has passed: format is then a
+// str is member k as a string, and whether it is one.
+func (r pinReader) str(k string) (string, bool) {
+	s, ok := r.doc[k].(string)
+	return s, ok
+}
+
+// nameList is member k as a list of names, nil when it is not a list: what is
+// wrong with it is told by bad, which is "" when each is a name, none blank,
+// and names it by what, its kind of name. The first of each name is kept.
+func (r pinReader) nameList(k, what string) (list []string, bad string) {
+	items, ok := r.doc[k].([]any)
+	if !ok {
+		return nil, fmt.Sprintf("%s must be a list of %s names, and it is %s", k, what, asJSON(r.doc[k]))
+	}
+	list = make([]string, 0, len(items))
+	for i, v := range items {
+		name, ok := v.(string)
+		switch {
+		case !ok:
+			return nil, fmt.Sprintf("%s %d must be a %s's name, a string, and it is %s", what, i+1, what, asJSON(v))
+		case strings.TrimSpace(name) == "":
+			return nil, fmt.Sprintf("%s %d is empty: write the %s's name", what, i+1, what)
+		}
+		list = append(list, name)
+	}
+	return list, ""
+}
+
+// values judges each member's value, once keys has passed: format is then a
 // version this gragas reads.
 func (r pinReader) values() (model.Pin, error) {
-	rulebook, ok := r.doc.Val("rulebook").(string)
+	rulebook, ok := r.str("rulebook")
 	switch {
 	case !ok:
-		return model.Pin{}, r.refuse(r.line("rulebook"), "rulebook must be the rulebook's name, a string, and it is %s", ordered.Repr(r.doc.Val("rulebook")))
+		return model.Pin{}, r.refuse(r.at, "rulebook must be the rulebook's name, a string, and it is %s", asJSON(r.doc["rulebook"]))
 	case strings.TrimSpace(rulebook) == "":
-		return model.Pin{}, r.refuse(r.line("rulebook"), "rulebook is empty: write the rulebook's name")
+		return model.Pin{}, r.refuse(r.at, "rulebook is empty: write the rulebook's name")
 	}
-	source, ok := r.doc.Val("source").(string)
+	source, ok := r.str("source")
 	if !ok {
-		return model.Pin{}, r.refuse(r.line("source"), "source must be a folder of the repository or where a release is fetched from, a string, and it is %s", ordered.Repr(r.doc.Val("source")))
+		return model.Pin{}, r.refuse(r.at, "source must be a folder of the repository or where a release is fetched from, a string, and it is %s, not shown, since a secret in it would be", kindOf(r.doc["source"]))
 	}
 	if why := secretFault(source); why != "" {
-		return model.Pin{}, r.refuse(r.line("source"), "source %s: the pin names where a secret is asked for, never the secret, so source is not shown", why)
+		return model.Pin{}, r.refuse(r.at, "source %s: the pin names where a secret is asked for, never the secret, so source is not shown", why)
 	}
 	version, hash, err := r.releaseValues(source)
 	if err != nil {
@@ -216,33 +310,23 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	format, _ := ordered.Version(r.doc.Val("format"), PinFormat)
-	return model.Pin{Rulebook: rulebook, Source: source, Parts: parts, Format: int(format), Version: version, ContentHash: hash, Kinds: kinds, KeyFingerprint: key}, nil
+	return model.Pin{Rulebook: rulebook, Source: source, Parts: parts, Format: PinFormat, Version: version, ContentHash: hash, Kinds: kinds, KeyFingerprint: key}, nil
 }
 
 // kinds is the pin's list of kinds, nil when it names none: each a name,
 // none blank and none twice.
 func (r pinReader) kinds() ([]string, error) {
-	v, ok := r.doc.Get("kinds")
-	if !ok {
+	if _, ok := r.doc["kinds"]; !ok {
 		return nil, nil
 	}
-	list, ok := v.([]any)
-	if !ok {
-		return nil, r.refuse(r.line("kinds"), "kinds must be a list of kind names, and it is %s", ordered.Repr(v))
+	kinds, bad := r.nameList("kinds", "kind")
+	if bad != "" {
+		return nil, r.refuse(r.at, "%s", bad)
 	}
-	kinds := make([]string, 0, len(list))
-	for i, k := range list {
-		name, ok := k.(string)
-		switch {
-		case !ok:
-			return nil, r.refuse(r.line("kinds"), "kind %d must be a kind's name, a string, and it is %s", i+1, ordered.Repr(k))
-		case strings.TrimSpace(name) == "":
-			return nil, r.refuse(r.line("kinds"), "kind %d is empty: write the kind's name", i+1)
-		case slices.Contains(kinds, name):
-			return nil, r.refuse(r.line("kinds"), "kinds names %s twice", name)
+	for i, k := range kinds {
+		if slices.Contains(kinds[:i], k) {
+			return nil, r.refuse(r.at, "kinds names %s twice", k)
 		}
-		kinds = append(kinds, name)
 	}
 	if len(kinds) == 0 {
 		return nil, nil
@@ -254,21 +338,33 @@ func (r pinReader) kinds() ([]string, error) {
 // when the pin names none. Only a pin with a version names one: a folder of
 // the repository is not signed.
 func (r pinReader) key(version string) (string, error) {
-	v, ok := r.doc.Get("key")
-	if !ok {
+	if _, ok := r.doc["key"]; !ok {
 		return "", nil
 	}
 	if version == "" {
-		return "", r.refuse(r.line("key"), "has key and no version: a key's fingerprint verifies a release, and a folder of the repository is not signed; write the version, or take key out")
+		return "", r.refuse(r.at, "has key and no version: a key's fingerprint verifies a release, and a folder of the repository is not signed; write the version, or take key out")
 	}
-	s, ok := v.(string)
-	if !ok || !canon.IsFingerprint(s) {
-		return "", r.refuse(r.line("key"), "key must be the fingerprint of the key the release is signed with, %s and 43 characters of base64, as gragas prints it, and it is %s", canon.FingerprintPrefix, ordered.Repr(v))
+	s, ok := r.str("key")
+	if !ok || !isFingerprint(s) {
+		return "", r.refuse(r.at, "key must be the fingerprint of the key the release is signed with, %s and 43 characters of base64, as gragas prints it, and it is %s", fingerprintPrefix, asJSON(r.doc["key"]))
 	}
 	return s, nil
 }
 
-// releaseValues judges source with version and content_hash, the two keys
+// isFingerprint is whether s has the form ssh.FingerprintSHA256 gives:
+// fingerprintPrefix and 43 characters of unpadded standard base64 of a
+// sha256, the last character carrying no stray bits. It says nothing of which
+// key it is.
+func isFingerprint(s string) bool {
+	b64, ok := strings.CutPrefix(s, fingerprintPrefix)
+	if !ok || len(b64) != 43 {
+		return false
+	}
+	sum, err := base64.RawStdEncoding.Strict().DecodeString(b64)
+	return err == nil && len(sum) == 32 // the bytes of a SHA-256 sum
+}
+
+// releaseValues judges source with version and content_hash, the two members
 // that come both or neither. With neither, source is a folder of the
 // repository (sourceFault). With both, version is a semantic version written
 // whole, major.minor.patch with no build and no v (the tag is v and the
@@ -276,44 +372,44 @@ func (r pinReader) key(version string) (string, error) {
 // hex digits, and source is one of the three forms a release is fetched
 // from (releaseSource): an https:// or ssh:// URL, or an absolute, clean path.
 func (r pinReader) releaseValues(source string) (version, hash string, err error) {
-	_, hasVersion := r.doc.Get("version")
-	_, hasHash := r.doc.Get("content_hash")
+	_, hasVersion := r.doc["version"]
+	_, hasHash := r.doc["content_hash"]
 	switch {
 	case hasVersion && !hasHash && !r.first:
-		return "", "", r.refuse(r.line("version"), "has version and no content_hash: a pinned release names the hash of its tree, %s and 64 hex digits", hashPrefix)
+		return "", "", r.refuse(r.at, "has version and no content_hash: a pinned release names the hash of its tree, %s and 64 hex digits", hashPrefix)
 	case hasHash && !hasVersion:
-		return "", "", r.refuse(r.line("content_hash"), "has content_hash and no version: write the version of the release the hash is of")
+		return "", "", r.refuse(r.at, "has content_hash and no version: write the version of the release the hash is of")
 	case !hasVersion:
 		if why := sourceFault(source); why != "" {
-			return "", "", r.refuse(r.line("source"), "source %q %s", source, why)
+			return "", "", r.refuse(r.at, "source %q %s", source, why)
 		}
 		return "", "", nil
 	}
-	version, ok := r.doc.Val("version").(string)
+	version, ok := r.str("version")
 	switch {
 	case !ok:
-		return "", "", r.refuse(r.line("version"), "version must be a semantic version, a string, and it is %s", ordered.Repr(r.doc.Val("version")))
+		return "", "", r.refuse(r.at, "version must be a semantic version, a string, and it is %s", asJSON(r.doc["version"]))
 	case strings.HasPrefix(version, "v"):
-		return "", "", r.refuse(r.line("version"), "version %q starts with v: write the version alone, as %s; its tag is v and the version", version, strings.TrimPrefix(version, "v"))
+		return "", "", r.refuse(r.at, "version %q starts with v: write the version alone, as %s; its tag is v and the version", version, strings.TrimPrefix(version, "v"))
 	case !model.VersionWhole(version):
-		return "", "", r.refuse(r.line("version"), "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", version)
+		return "", "", r.refuse(r.at, "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", version)
 	}
 	if hasHash {
-		hash, ok = r.doc.Val("content_hash").(string)
+		hash, ok = r.str("content_hash")
 		if !ok {
-			return "", "", r.refuse(r.line("content_hash"), "content_hash must be %s and 64 hex digits, a string, and it is %s", hashPrefix, ordered.Repr(r.doc.Val("content_hash")))
+			return "", "", r.refuse(r.at, "content_hash must be %s and 64 hex digits, a string, and it is %s", hashPrefix, asJSON(r.doc["content_hash"]))
 		}
 		if !contentHash(hash) {
-			return "", "", r.refuse(r.line("content_hash"), "content_hash %q is not %s and 64 lowercase hex digits", hash, hashPrefix)
+			return "", "", r.refuse(r.at, "content_hash %q is not %s and 64 lowercase hex digits", hash, hashPrefix)
 		}
 	}
 	switch {
 	case source == "":
-		return "", "", r.refuse(r.line("source"), "source is empty: write where the release is fetched from, a git host, a mirror or a path")
+		return "", "", r.refuse(r.at, "source is empty: write where the release is fetched from, a git host, a mirror or a path")
 	case sourceFault(source) == "":
-		return "", "", r.refuse(r.line("source"), "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", source)
+		return "", "", r.refuse(r.at, "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", source)
 	case !r.releaseSource(source):
-		return "", "", r.refuse(r.line("source"), "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
+		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
 	}
 	return version, hash, nil
 }
@@ -382,23 +478,12 @@ func contentHash(h string) bool {
 
 // parts is the pin's list of part names: at least one, none blank.
 func (r pinReader) parts() ([]string, error) {
-	list, ok := r.doc.Val("parts").([]any)
-	if !ok {
-		return nil, r.refuse(r.line("parts"), "parts must be a list of part names, and it is %s", ordered.Repr(r.doc.Val("parts")))
-	}
-	if len(list) == 0 {
-		return nil, r.refuse(r.line("parts"), "parts is empty: name at least one part")
-	}
-	parts := make([]string, 0, len(list))
-	for i, p := range list {
-		name, ok := p.(string)
-		switch {
-		case !ok:
-			return nil, r.refuse(r.line("parts"), "part %d must be a part's name, a string, and it is %s", i+1, ordered.Repr(p))
-		case strings.TrimSpace(name) == "":
-			return nil, r.refuse(r.line("parts"), "part %d is empty: write the part's name", i+1)
-		}
-		parts = append(parts, name)
+	parts, bad := r.nameList("parts", "part")
+	switch {
+	case bad != "":
+		return nil, r.refuse(r.at, "%s", bad)
+	case len(parts) == 0:
+		return nil, r.refuse(r.at, "parts is empty: name at least one part")
 	}
 	return parts, nil
 }
@@ -429,19 +514,8 @@ func sourceFault(source string) string {
 	return ""
 }
 
-// keyList is the four keys every pin holds, for a refusal.
+// keyList is the four members every pin holds, for a refusal.
 func keyList() string { return listOf(pinKeys()) }
-
-// formatKeys says which keys a pin of format n holds, for a refusal.
-func formatKeys(n int64) string {
-	switch {
-	case n < 2:
-		return fmt.Sprintf("pin format 1 holds %s, pin format 2 adds %s, and pin format 3 adds %s", keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
-	case n == 2:
-		return fmt.Sprintf("pin format 2 holds %s, and %s; pin format 3 adds %s", keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
-	}
-	return fmt.Sprintf("pin format %d holds %s, %s, and %s", n, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
-}
 
 // listOf is keys as "a, b and c", "a" alone, or "nothing".
 func listOf(keys []string) string {

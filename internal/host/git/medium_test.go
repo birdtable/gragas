@@ -12,9 +12,9 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
@@ -252,7 +252,8 @@ func TestABareGitSourceListsItsOwnTagsByItsGitDir(t *testing.T) {
 	story(t, w.home, w.src, "tag", "v1.2.3")
 	bare := filepath.Join(w.base, "bare.git")
 	gitIn(t, w.home, w.base, "clone", "-q", "--bare", w.src, bare)
-	configtest.QuietRepo(t, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	gitIn(t, w.home, bare, "tag", "v1.9.0", "v1.2.3")
 	g := w.adapter(t)
 	got, notes, err := g.Versions(t.Context(), bare)

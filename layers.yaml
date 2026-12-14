@@ -240,6 +240,7 @@ layers:
       - bytes
       - cmp
       - context
+      - encoding/base64
       - encoding/hex
       - errors
       - fmt
@@ -257,7 +258,7 @@ layers:
       - strings
       - time
       - unicode
-    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
 
   - layer: contract
     kind: pure
@@ -1023,7 +1024,7 @@ layers:
       - internal/repo/gatetest
       - internal/repo/nettest
       - internal/repo/repotest
-    holds: "gatetest: the rulebook for the gate's tests, the rulebook folder of the release .gragas/pin.yaml names, read from the clone's releases folder through internal/dev/pinned; and the shipped list of the generated presets, the rule ids the repository's committed presets name on their generated lines. repotest: the helpers internal and internal/repo/<group> share, the pinned tools, the Taskfile run from the clone and the reads of tools.yaml and the lint config; archivetest: the gzipped tars the tests of the readers are fed; nettest: net/http's values and the servers the tests serve and fetch from"
+    holds: "gatetest: the rulebook for the gate's tests, the rulebook folder of the release .gragas/pin.json names, read from the clone's releases folder through internal/dev/pinned; and the shipped list of the generated presets, the rule ids the repository's committed presets name on their generated lines. repotest: the helpers internal and internal/repo/<group> share, the pinned tools, the Taskfile run from the clone and the reads of tools.yaml and the lint config; archivetest: the gzipped tars the tests of the readers are fed; nettest: net/http's values and the servers the tests serve and fetch from"
     template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
     product: "gragas's: internal/repo/gatetest reads gragas's own pinned rulebook and its own presets for its gate's tests; it serves no other program, and no platform home is named in this table"
     may:
@@ -1121,6 +1122,16 @@ external:
   - path: github.com/duckdb
     owner: internal/host/store
     why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
+  # The JSON-lines codec is go-files': a line is read and written whole, in the
+  # canonical member order, and the package does no I/O, so a pure package may
+  # import it. The project context reads and writes the lock, and reads and
+  # renders the pin's one line, through it, in place of a codec of its own.
+  - path: github.com/birdtable/go-files/jsonl
+    owner: internal/core/project
+    pure: true
+    also:
+      - {owner: internal/core/api, why: "the rule editor's plan reads rules.jsonl and history.jsonl and writes the lines of its change through it, in place of a codec of its own"}
+      - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The Store port takes the values as they
@@ -1144,16 +1155,6 @@ external:
   - path: github.com/birdtable/go-sql/load
     owner: internal/host/store
     why: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
-  # The JSON-lines codec is go-files': a line is read and written whole, in the
-  # canonical member order, and the package does no I/O, so a pure package may
-  # import it. The project context reads and writes the lock through it, in
-  # place of a codec of its own.
-  - path: github.com/birdtable/go-files/jsonl
-    owner: internal/core/project
-    pure: true
-    also:
-      - {owner: internal/core/api, why: "the rule editor's plan reads rules.jsonl and history.jsonl and writes the lines of its change through it, in place of a codec of its own"}
-      - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1234,7 +1235,7 @@ external:
     also:
       - {owner: internal/host/git, why: "the stand-in git of its tests runs the real git it wraps through proc.Run; the adapter itself starts git only through go-gitrun's gitrun, which runs it through proc.Run", files: [tests]}
       - {owner: internal/host/sandbox, why: "the held child takes a temporary variable only when proc.TempEnv gives its name, the predicate it hands ParseHeld, so a held argv sets no other variable and gragas names none", files: [held.go]}
-      - {owner: internal/config/testing, why: "tests.isolation: Rerun starts the test binary again through proc.Run, with go-testkit (imported as testenv) beside it, and HoldOf asks proc.Holds what this system does with a run held to a memory limit, so a test expects the host's answer, never the GOOS's, and TempNames hands a journey the temporary variables of proc.TempEnv for the held argv, naming none; a test helper, not a host adapter, so it does not go through host/tool"}
+      - {owner: internal/config/testing, why: "tests.isolation: Rerun starts the test binary again through proc.Run, with go-testkit (imported as testenv) beside it, and HoldOf asks proc.Holds what this system does with a run held to a memory limit, so a test expects the host's answer, never the GOOS's, and TempNames hands a journey the temporary variables of proc.TempEnv for the held argv, naming none, and the git runners GitRun, GitPiped, MustGit and PipedGit start the host's git through proc.Run, a tree killed whole at the test's end, with auto gc and maintenance off; a test helper, not a host adapter, so it does not go through host/tool"}
       - {owner: cmd/gragas-release, why: "the toolchain's environment is proc.Needed, proc.Bare and proc.HomeEnv, and a program's file name is proc.FileName for the system its row names, not a list of variables or a .exe of gragas's own", files: [toolchain.go, verify.go, tests]}
       - {owner: cmd/gragas-dev, why: "tools-check and tools-go name a tool's program for its row's system through proc.FileName, not a windows/ prefix and a .exe of its own, and its tests name this system's programs through proc.LocalFileName; and the allowlist of the environment landing run hands git and task starts from proc.Needed and proc.HomeEnv's names, so no file of the gate names a system variable", files: [toolscheck.go, taskrun.go, tests]}
       - {owner: cmd/gragas-tmp, why: "its base test points every home and temp variable at a folder of its own through proc.HomeEnv, and names none of them", files: [tests]}
@@ -1276,6 +1277,8 @@ external:
       - {owner: cmd/gragas-new, why: "the copy test runs git in gittest.Git's environment, no configuration of the account or the system reaching it", files: [tests]}
       - {owner: internal/journeys, why: "a journey's git runs in gittest.Git of the test's environment, so the identity is the test home's .gitconfig alone and no GIT_ of this process, GIT_CONFIG_GLOBAL among them, reaches it", files: [tests]}
       - {owner: internal/repo/docs, why: "the ignore test builds its repository, one commit on the default branch, through gittest.Repo", files: [tests]}
+      - {owner: internal/host/git, why: "a repository its tests make by a raw init or clone, as the story it plays needs, is set to gc.auto 0 and maintenance.auto false through gittest.SetConfig, so no git it starts after leaves a detached child", files: [tests]}
+      - {owner: cmd/gragas-release, why: "the build's test repositories, made by a raw init, are set to gc.auto 0 and maintenance.auto false through gittest.SetConfig, so no git it starts after leaves a detached child", files: [tests]}
   - path: github.com/birdtable/go-files/trust
     owner: internal/host/trust
     # The one trust walk is go-files': host/trust names
@@ -1357,7 +1360,7 @@ external:
       - {owner: cmd/gragas-release, why: "a name the checksum file lists is held to confine.Local, the one reading of a path inside a root, before verify reads the archive it names", files: [archive.go]}
       - {owner: internal/port/testing, why: "the fake of port.FileNames is confine.Portable, the one table of what a disk does with a name, so the fake and host/fs answer alike and gragas holds none of its own", files: [world_names.go]}
       - {owner: internal/host/tool, why: "trust-walk: makeHome makes the run's home folders by confine.Mkdir, no link followed; the version run's empty folder is made by confine.MkdirFresh and removed by confine.RemoveAll in locate.go; a plugin's step holds each path to the scratch folder by confine.Local and reads by confine.Open in step_words.go and step_read.go, and places its files by confine.MkdirPrivate and confine.Open in step.go, no link followed; a package's manifest is read through confine.ReadCapped in packagebin.go, at its cap; a grant's cache folders, the tools cache, its key folder, each variable's folder and the folder its Home cache is kept in (proc.HomeEnvCache), are made by confine.MkdirPrivate below the folder host/trust's Private judged and made private, so no link a step left at any of them is followed; a held run makes its code file by confine.Open, new and no link followed, in a folder confine.Below finds under no grant, and names the program's folder and gragas's own binary by confine.Resolve in held.go", files: [cache.go, home.go, locate.go, packagebin.go, step.go, step_read.go, step_words.go, held.go]}
-      - {owner: internal/config/testing, why: "configtest.MkdirPrivate makes the folders a test's set-up needs, each missing level of a name below a folder the test made, through confine.MkdirPrivate below an os.Root, so a test in cmd/gragas names no mode and imports no go-files package; and standin.go's moduleRootFrom finds the go.mod standin.wasm is built from by confine.Nearest, the walk host/fs's Locate makes, held to the os.Stat answer as Locate is: StandinWasm runs in a test's set-up, before any port.Tree exists, and the stand-in layer may not import host/fs (arch.layers.10), so the walk is the shared one, not a copy", files: [mkdir.go, standin.go]}
+      - {owner: internal/config/testing, why: "standin.go's moduleRootFrom finds the go.mod standin.wasm is built from by confine.Nearest, the walk host/fs's Locate makes, held to the os.Stat answer as Locate is: StandinWasm runs in a test's set-up, before any port.Tree exists, and the stand-in layer may not import host/fs (arch.layers.10), so the walk is the shared one, not a copy", files: [standin.go]}
   - path: github.com/birdtable/go-run/exit
     owner: internal/exit
     pure: true

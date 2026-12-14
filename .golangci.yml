@@ -857,7 +857,7 @@ linters:
           files: ["**/internal/core/format/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -883,7 +883,7 @@ linters:
           files: ["**/internal/core/audit/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -909,7 +909,7 @@ linters:
           files: ["**/internal/core/link/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -935,7 +935,7 @@ linters:
           files: ["**/internal/core/project/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -961,7 +961,7 @@ linters:
           files: ["**/internal/core/proof/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -987,7 +987,7 @@ linters:
           files: ["**/internal/core/release/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -2764,6 +2764,7 @@ linters:
             - bytes$
             - cmp$
             - context$
+            - encoding/base64$
             - encoding/hex$
             - errors$
             - fmt$
@@ -2805,6 +2806,7 @@ linters:
             - bytes$
             - cmp$
             - context$
+            - encoding/base64$
             - encoding/hex$
             - errors$
             - fmt$
@@ -2847,6 +2849,7 @@ linters:
             - bytes$
             - cmp$
             - context$
+            - encoding/base64$
             - encoding/hex$
             - errors$
             - fmt$
@@ -2888,6 +2891,7 @@ linters:
             - bytes$
             - cmp$
             - context$
+            - encoding/base64$
             - encoding/hex$
             - errors$
             - fmt$
@@ -2931,6 +2935,7 @@ linters:
             - bytes$
             - cmp$
             - context$
+            - encoding/base64$
             - encoding/hex$
             - errors$
             - fmt$
@@ -2972,6 +2977,7 @@ linters:
             - bytes$
             - cmp$
             - context$
+            - encoding/base64$
             - encoding/hex$
             - errors$
             - fmt$
@@ -4189,6 +4195,13 @@ linters:
               desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
             - pkg: github.com/duckdb/
               desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
+        own-birdtable-go-files-jsonl:
+          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/core/api/*.go", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-files/jsonl$
+              desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/project only"
+            - pkg: github.com/birdtable/go-files/jsonl/
+              desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/project only"
         own-birdtable-go-sql-ddl:
           files: ["$all", "!**/internal/core/contract/*.go", "!**/internal/port/*.go", "!**/internal/port/testing/world_store.go", "!**/internal/port/testing/*_test.go", "!**/internal/port/contracttest/store.go", "!**/internal/host/store/adapter.go", "!**/internal/host/store/rulebook.go", "!**/internal/host/store/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4210,13 +4223,6 @@ linters:
               desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
             - pkg: github.com/birdtable/go-sql/load/
               desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
-        own-birdtable-go-files-jsonl:
-          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/core/api/*.go", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
-          deny:
-            - pkg: github.com/birdtable/go-files/jsonl$
-              desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/project only"
-            - pkg: github.com/birdtable/go-files/jsonl/
-              desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/project only"
         own-birdtable-go-console-ui:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4293,12 +4299,12 @@ linters:
             - pkg: github.com/birdtable/go-gitrun/gitenv$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-below:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-release/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-gittest:
-          files: ["$all", "!**/internal/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-release/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/gittest$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv/gittest is imported by internal only"
@@ -4343,7 +4349,7 @@ linters:
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-release/archive.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/mkdir.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-release/archive.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"

@@ -704,14 +704,18 @@ Thirty-nine rows, forty-four entities: four rows hold kin with one owner and one
 
 ### 16.2 The pin
 
+The pin is `.gragas/pin.json`: one JSON object on one line, in canonical form (no space outside its strings, its members in byte order, a newline at its end). Its member names are the fields below, `content_hash` for the content hash, with `format`, the pin format, a whole number from 1, as the lock's. A pin in another form is refused, and a newer format ends "not ready".
+
 | Field | Meaning |
 |---|---|
+| format | the pin format, 1 |
 | rulebook | the short name, resolved through the index, or a full location |
 | version | the release this project follows |
 | source | where releases come from: a git host, a path or a mirror |
 | kinds | the kinds this project declares, any trait the rulebook defines as a kind, those that switch rules off included (S73); status and the agent files filter by them |
 | parts | the parts in play for this project; a monorepo's manifests narrow them per package |
 | content hash | the hash of the release the project pinned for this rulebook; a release whose content hashes to another value is a mismatch |
+| key | optional, with a version: the SHA256 fingerprint of the key the project trusts for this rulebook's releases, in the form ssh-keygen prints |
 
 ### 16.3 The lock
 

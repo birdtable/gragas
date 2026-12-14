@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // The history union journeys (A38) run the built binary over a real git
@@ -67,7 +67,8 @@ func TestInitGivesTheHistoryGitsUnionMerge(t *testing.T) {
 	dir, env := newFolder(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	if r := run(t, dir, env, "init", "--kind", "rulebook", "--name", "demo", "--owner", "team-a", "--apply"); r.code != 0 {
 		t.Fatalf("init: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}

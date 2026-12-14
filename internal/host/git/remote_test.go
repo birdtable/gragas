@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-gitrun/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
@@ -45,7 +46,8 @@ func newRemote(t *testing.T, files map[string]string) remoteWorld {
 	w.src = filepath.Join(w.base, "src")
 	mkdir(t, w.src)
 	gitIn(t, home, w.src, "init", "-q")
-	configtest.QuietRepo(t, w.src)
+	gittest.SetConfig(t, w.src, "gc.auto", "0")
+	gittest.SetConfig(t, w.src, "maintenance.auto", "false")
 	commitAll(t, w.home, w.src, contracttest.TheRelease(), "v1")
 	story(t, home, w.src, "tag", "-a", "-m", contracttest.TheTagMessage, "v1")
 	story(t, home, w.src, "tag", "light")
@@ -810,7 +812,8 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 	story(t, w.home, w.src, "tag", "-a", "-m", "v2", "v2")
 	mirror := filepath.Join(w.base, "mirror.git")
 	gitIn(t, w.home, w.base, "clone", "-q", "--mirror", w.src, mirror)
-	configtest.QuietRepo(t, mirror)
+	gittest.SetConfig(t, mirror, "gc.auto", "0")
+	gittest.SetConfig(t, mirror, "maintenance.auto", "false")
 	// A file's executable bit is a fact of a system that keeps mode bits, which a checkout elsewhere does not.
 	exec := ""
 	if testenv.KeepsModes(t) {
@@ -959,7 +962,8 @@ func TestAFetchRefusesASourceOthersCouldChangeBeforeAnythingRuns(t *testing.T) {
 	empty := filepath.Join(w.base, "x")
 	mkdir(t, empty)
 	gitIn(t, w.home, w.base, "clone", "-q", "--bare", w.src, empty+".git")
-	configtest.QuietRepo(t, empty+".git")
+	gittest.SetConfig(t, empty+".git", "gc.auto", "0")
+	gittest.SetConfig(t, empty+".git", "maintenance.auto", "false")
 	common := filepath.Join(w.base, "y")
 	writeFile(t, filepath.Join(common, "HEAD"), "ref: refs/heads/main\n")
 	writeFile(t, filepath.Join(common, "commondir"), filepath.Join(w.src, ".git")+"\n")
@@ -1004,7 +1008,8 @@ func TestAFetchRefusesASourceOthersCouldChangeBeforeAnythingRuns(t *testing.T) {
 	mkdir(t, filepath.Join(odd, "objects"))
 	mkdir(t, filepath.Join(odd, "refs"))
 	gitIn(t, w.home, w.base, "clone", "-q", "--bare", w.src, odd+".git")
-	configtest.QuietRepo(t, odd+".git")
+	gittest.SetConfig(t, odd+".git", "gc.auto", "0")
+	gittest.SetConfig(t, odd+".git", "maintenance.auto", "false")
 	if got, err := w.adapter(t).Fetch(t.Context(), odd, "v1"); err == nil || got != "" {
 		t.Errorf("Fetch(%s) = %q, %v; want it failed, not fetched from %s.git", odd, got, err, odd)
 	}
@@ -1033,11 +1038,9 @@ func rawTreeOf(t *testing.T, home, dir string, entries ...[2]string) string {
 		}
 		body = append(append(body, "100644 "+e[0]+"\x00"...), oid...)
 	}
-	cmd := configtest.GitCommand(t.Context(), "hash-object", "-t", "tree", "-w", "--literally", "--stdin")
-	cmd.Dir, cmd.Env, cmd.Stdin = dir, fixtureEnv(home), bytes.NewReader(body)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("hash-object: %v", err)
+	out, errOut, code, err := configtest.GitPiped(t, dir, fixtureEnv(home), configtest.Pipes{Stdin: bytes.NewReader(body)}, "hash-object", "-t", "tree", "-w", "--literally", "--stdin")
+	if err != nil || code != 0 {
+		t.Fatalf("hash-object: exit %d, %v: %s", code, err, errOut)
 	}
 	return strings.TrimSpace(string(out))
 }

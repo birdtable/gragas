@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -24,7 +25,8 @@ func stagedRepo(t *testing.T) (dir string, env map[string]string) {
 	dir, env = promoteRepo(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	if who := strings.TrimSpace(gitIn(t, dir, env, "log", "-1", "--format=%an <%ae>")); who != "Test Person <test@example.test>" {
 		t.Fatalf("git committed as %q, not ruleEnv's person: the home's .gitconfig was not read", who)
@@ -45,14 +47,11 @@ func gitEnv(env map[string]string) []string {
 // gitIn runs git in dir as the binary runs it, in gitEnv.
 func gitIn(t *testing.T, dir string, env map[string]string, args ...string) string {
 	t.Helper()
-	c := configtest.GitCommand(t.Context(), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
-	c.Dir = dir
-	c.Env = gitEnv(env)
-	out, err := c.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
+	stdout, stderr, code, err := configtest.GitRun(t, dir, gitEnv(env), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
+	if err != nil || code != 0 {
+		t.Fatalf("git %v: exit %d, %v\n%s", args, code, err, append(stdout, stderr...))
 	}
-	return string(out)
+	return string(append(stdout, stderr...))
 }
 
 // commitAll stages every file and commits it.
@@ -101,10 +100,11 @@ func edit(t *testing.T, dir, name, old, new string) {
 // stops on a conflict the journey then resolves by hand.
 func gitTry(t *testing.T, dir string, env map[string]string, args ...string) error {
 	t.Helper()
-	c := configtest.GitCommand(t.Context(), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
-	c.Dir = dir
-	c.Env = gitEnv(env)
-	return c.Run()
+	_, _, code, err := configtest.GitRun(t, dir, gitEnv(env), append([]string{"-c", "commit.gpgsign=false"}, args...)...)
+	if err == nil && code != 0 {
+		return fmt.Errorf("exit status %d", code)
+	}
+	return err
 }
 
 func write(t *testing.T, dir, name, body string) {

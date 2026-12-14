@@ -38,7 +38,7 @@ func pinWorld(t *testing.T, hash string) (root, dir string) {
 	if err := os.MkdirAll(filepath.Dir(pin), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	text := "rulebook: book\nsource: https://example.com/book.git\nparts: [go]\nformat: 2\nversion: 1.0.0\ncontent_hash: " + hash + "\n"
+	text := `{"content_hash":"` + hash + `","format":1,"parts":["go"],"rulebook":"book","source":"https://example.com/book.git","version":"1.0.0"}` + "\n"
 	if err := os.WriteFile(pin, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

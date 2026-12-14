@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:be2be92ff839e5b88c8d91c97d6937408200ded1d118d2777b6fe11e85777d76`
+Listing digest: `sha256:c618083e474879a578040af9efb2d199e6954a2d3359de000329986e7bf60db8`
 
-Listing sum: `4cc1b33520a4a23248aad9c3a8a406ddb98434ceb1c2893777b033c6179c5553`
+Listing sum: `5eca8b70a255841beb2f44b0fecfcfed49e0b0eb707bce7d7bd606bc6b1f8d2e`
 
 ## internal/port
 
@@ -629,7 +629,7 @@ Listing sum: `4cc1b33520a4a23248aad9c3a8a406ddb98434ceb1c2893777b033c6179c5553`
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
 - `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
-- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string; Kinds []string; KeyFingerprint string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
+- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Parts []string `json:"parts"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; Kinds []string `json:"kinds,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -1908,6 +1908,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7409848374ed091906eb2272a57ae7bba1bb94fcfa9f2cc997a35f9bee0b66f8` the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental
 - step `96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430` port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental
 - step `3099754ba985024da6d375e05303fc8ecd054d6242ea870676a5dd1784b18040` the write path journals through the file journal: port.Ports loses Journal, whose records, kinds and errors go (model.Record, RecordVersion, the Kind constants, KnownKind, NewerRecordError, OlderJournalError); port.Writer keeps Replace and Remove for the files no run journals and loses Append, ReplaceHeld, RemoveHeld and ErrChanged; model gains RunExtra, the extra of a file journal's run, and the journal listing names each run's began time and drops torn; a project's yes is a line of .gragas/history.jsonl, so ProjectLock and model lose LockYes; experimental
+- step `1208d83b81b0e1e9a2846aed562bc90f905c7c1cbeb945460425d2f6538337db` model.Pin gains json tags: the pin is .gragas/pin.json, one canonical JSON line that go-files jsonl writes and reads, its version member format, a whole number from 1, as the lock's; the YAML pin is not read. Experimental.
 - step `7c14a2c99188e1755d66d7cad7ca3984ab67d8d9764ec7050e8330c45645b43b` the Store port takes the definitions of its tables and the bytes of files, model.StoreFile, and not a root: Load(ctx, definitions, files). Rulebook loses View and port loses ErrNoView, the views being left to a later step. Experimental.
 - step `0eff1b29a8b9918e6712a9ba3a06cec73338a39fabe3d99dfe0ffc12f0cda89c` Store.Load takes the tables as go-sql ddl.Table values and the rules over them as port.TableCheck (a name, a comment and a SELECT), with the files, in place of definitions as bytes; port gains TableCheck. Experimental.
 - step `e1e1cc379003c4c9ab14882e1dab410671cac991b7c0f3fbf87c6141d192371b` model.Rule gains Tags (model.RuleTag, a tag and its dimension) and Standing, both from the tables and hidden from the JSON; model.Backing takes the published values, BacksStatement and BacksCheck, and BacksRule and BacksThreshold are deleted. Experimental.
