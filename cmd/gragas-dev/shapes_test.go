@@ -450,8 +450,8 @@ func TestShapesReadsTheMessageOfAPushedAnnotatedTag(t *testing.T) {
 // TestShapesReaderEnvDropsANameInAnyCase holds that a variable's name is dropped in whatever case it is set.
 func TestShapesReaderEnvDropsANameInAnyCase(t *testing.T) {
 	t.Parallel()
-	got := shapesReaderEnv([]string{"github_actions=true", "Github_Token=x", "pr_branch=b", "Base_Sha=1", "head_sha=2", "PATH=/bin"})
-	if len(got) != 1 || got[0] != "PATH=/bin" {
+	got := shapesReaderEnv([]string{"github_actions=true", "Github_Token=x", "pr_branch=b", "Base_Sha=1", "head_sha=2", "LANG=C"})
+	if len(got) != 1 || got[0] != "LANG=C" {
 		t.Errorf("a name in another case passes the filter: %q", got)
 	}
 }
