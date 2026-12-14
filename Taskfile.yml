@@ -1497,7 +1497,7 @@ tasks:
   # milestone and bare-decision shapes and the rest of the public text's classes. It reports place, line and class
   # and prints none of the text. No node, no commit past the base and nothing to read are each red.
   shapes:
-    desc: The commit messages past origin/main, the branch name, read by the public text's check (gate/public-text, the pinned node)
+    desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node)
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
