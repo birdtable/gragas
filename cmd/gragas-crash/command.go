@@ -111,18 +111,17 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 }
 
 // world is cmd/gragas's ports, with the clock fixed and the writer and the
-// journal counted by b.
+// file journal counted by b.
 func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port.Ports {
 	a := assets.New()
 	tree := &hostfs.Tree{}
-	writer, lock := hostfs.Writer{Tree: tree}, &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clk, Tree: tree}
+	writer, lock := hostfs.Writer{Tree: tree}, &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clk}
 	plugins, trust, bundles := pluginHost(tree, writer, clk, cfg.StateDir, cfg.Mounts)
 	return port.Ports{
 		Tree:         tree,
 		Owned:        tree,
 		Writer:       countingWriter{Writer: writer, b: b},
 		Lock:         lock,
-		Journal:      countingJournal{Journal: hostfs.Journal{Tree: tree, Writer: writer, Clock: clk, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: keepAge(cfg), Lock: lock}, b: b},
 		Sandbox:      sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts}),
 		Clock:        clk,
 		Schema:       jsonschema.Embedded(a, formatSchemas, contractSchemas),
@@ -136,8 +135,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		History:      root.NoHistory{},
 		Terminal:     out, FileNames: tree,
 
-		// No command writes through it yet, so no write of it is counted.
-		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts},
+		FileJournal: countingFileJournal{FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts}, b: b, w: writer},
 	}
 }
 
@@ -152,12 +150,3 @@ func history(tree port.Tree, tags []string) func(string) (port.History, error) {
 // history file of a rulebook at the root or in a folder of it. The path is
 // the writer's, a path of this system, so filepath names its last element.
 func isRecord(p string) bool { return filepath.Base(p) == recordPath }
-
-// keepAge is the journal's keep age from the settings, as cmd/gragas reads
-// it: zero, the journal's own, for a keep that does not parse.
-func keepAge(cfg config.Config) time.Duration {
-	if secs, err := cfg.Settings.KeepSeconds(); err == nil {
-		return time.Duration(secs) * time.Second
-	}
-	return 0
-}

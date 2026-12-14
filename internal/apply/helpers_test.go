@@ -7,13 +7,14 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/canon"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -35,12 +36,12 @@ type spy struct {
 	inner port.Ports
 }
 
-// newSpy wraps the lock, journal, writer and tree of w, and answers the ports
+// newSpy wraps the lock, file journal, writer and tree of w, and answers the ports
 // to hand Run.
 func newSpy(w *porttest.World) (*spy, port.Ports) {
 	s := &spy{inner: w.Ports()}
 	p := s.inner
-	p.Lock, p.Journal, p.Writer, p.Tree = spyLock{s}, spyJournal{s}, spyWriter{s}, spyTree{s}
+	p.Lock, p.FileJournal, p.Writer, p.Tree = spyLock{s}, spyJournal{s}, spyWriter{s}, spyTree{s}
 	return s, p
 }
 
@@ -67,67 +68,73 @@ func (x spyLock) Release(h model.Hold) error {
 
 type spyJournal struct{ s *spy }
 
-func (x spyJournal) Append(ctx context.Context, r model.Root, rec model.Record) error {
-	x.s.add("journal %s", rec.Kind)
-	return x.s.inner.Journal.Append(ctx, r, rec)
+func (x spyJournal) Begin(r model.Root, run string, extra []byte) (port.FileChange, error) {
+	x.s.add("begin %s", run)
+	ch, err := x.s.inner.FileJournal.Begin(r, run, extra)
+	if err != nil {
+		return nil, err
+	}
+	return spyChange{s: x.s, ch: ch}, nil
 }
 
-func (x spyJournal) Keep(r model.Root, run, p string, old []byte) error {
-	x.s.add("keep %s", p)
-	return x.s.inner.Journal.Keep(r, run, p, old)
+func (x spyJournal) Recover(r model.Root) error {
+	x.s.add("recover")
+	return x.s.inner.FileJournal.Recover(r)
 }
 
-func (x spyJournal) Kept(r model.Root, run, p string) ([]byte, error) {
-	return x.s.inner.Journal.Kept(r, run, p)
+func (x spyJournal) Runs(r model.Root) ([]model.FileRun, error) { return x.s.inner.FileJournal.Runs(r) }
+
+func (x spyJournal) Forget(r model.Root, run string) error {
+	x.s.add("forget %s", run)
+	return x.s.inner.FileJournal.Forget(r, run)
 }
 
-func (x spyJournal) KeptAt(r model.Root, run, p string) (string, error) {
-	return x.s.inner.Journal.KeptAt(r, run, p)
+// spyChange logs each write of a run, its end and its roll-back.
+type spyChange struct {
+	s  *spy
+	ch port.FileChange
 }
 
-func (x spyJournal) Records(ctx context.Context, r model.Root) ([]model.Record, int, error) {
-	return x.s.inner.Journal.Records(ctx, r)
+func (c spyChange) Replace(p string, data []byte, holds string) error {
+	c.s.add("replace %s", p)
+	return c.ch.Replace(p, data, holds)
 }
 
-func (x spyJournal) RecordsOf(ctx context.Context, data []byte) ([]model.Record, int, error) {
-	return x.s.inner.Journal.RecordsOf(ctx, data)
+func (c spyChange) Append(p string, data []byte) error {
+	c.s.add("append %s", p)
+	return c.ch.Append(p, data)
 }
 
-func (x spyJournal) Sweep(ctx context.Context, r model.Root) (int, error) {
-	x.s.add("sweep")
-	return x.s.inner.Journal.Sweep(ctx, r)
+func (c spyChange) Remove(p string) error {
+	c.s.add("remove %s", p)
+	return c.ch.Remove(p)
+}
+
+func (c spyChange) Done() error {
+	c.s.add("done")
+	return c.ch.Done()
+}
+
+func (c spyChange) RollBack() error {
+	c.s.add("rollback")
+	return c.ch.RollBack()
 }
 
 type spyWriter struct{ s *spy }
 
 func (x spyWriter) Replace(r model.Root, p string, data []byte) error {
-	x.s.add("replace %s", p)
+	x.s.add("writer replace %s", p)
 	return x.s.inner.Writer.Replace(r, p, data)
 }
 
 func (x spyWriter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
-	x.s.add("replace-from %s", p)
+	x.s.add("writer replace-from %s", p)
 	return x.s.inner.Writer.ReplaceFrom(r, p, src)
 }
 
-func (x spyWriter) Append(r model.Root, p string, line []byte) error {
-	x.s.add("append %s", p)
-	return x.s.inner.Writer.Append(r, p, line)
-}
-
 func (x spyWriter) Remove(r model.Root, p string) error {
-	x.s.add("remove %s", p)
+	x.s.add("writer remove %s", p)
 	return x.s.inner.Writer.Remove(r, p)
-}
-
-func (x spyWriter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
-	x.s.add("replace-held %s", p)
-	return x.s.inner.Writer.ReplaceHeld(r, p, data, holds)
-}
-
-func (x spyWriter) RemoveHeld(r model.Root, p string, holds model.Digest) error {
-	x.s.add("remove-held %s", p)
-	return x.s.inner.Writer.RemoveHeld(r, p, holds)
 }
 
 type spyTree struct{ s *spy }
@@ -293,26 +300,30 @@ func (f *fixture) run(s apply.Spec) apply.Outcome {
 	return apply.Run(f.t.Context(), f.p, f.root, s)
 }
 
-// records are the journal's lines of the fixture's root, as the fake kept them.
-func (f *fixture) records() []model.Record {
+// runs are the file journal's runs of the fixture's root, newest first, as
+// the fake kept them.
+func (f *fixture) runs() []model.FileRun {
 	f.t.Helper()
-	recs, _, err := f.inner().Journal.Records(f.t.Context(), f.root)
+	runs, err := f.inner().FileJournal.Runs(f.root)
 	if err != nil {
-		f.t.Fatalf("Records: %v", err)
+		f.t.Fatalf("Runs: %v", err)
 	}
-	return recs
+	return runs
+}
+
+// runOf is the run named id, which the test fails without.
+func (f *fixture) runOf(id string) model.FileRun {
+	f.t.Helper()
+	for _, r := range f.runs() {
+		if r.ID == id {
+			return r
+		}
+	}
+	f.t.Fatalf("the journal holds no run %s", id)
+	return model.FileRun{}
 }
 
 func (f *fixture) inner() port.Ports { return f.spy.inner }
-
-// kinds is the kind of each record, in order.
-func kinds(recs []model.Record) []string {
-	var out []string
-	for _, r := range recs {
-		out = append(out, r.Kind)
-	}
-	return out
-}
 
 // content is the file at p now, "<absent>" when it is not there.
 func (f *fixture) content(p string) string {
@@ -334,73 +345,184 @@ func wantDone(t *testing.T, o apply.Outcome) {
 // a spent-error that a test's wrapped port answers.
 var errBoom = errors.New("boom")
 
-// killed is what a killingWriter panics with: the process dying there.
+// killed is what a killing change panics with: the process dying there.
 type killed struct{}
 
-// A killingWriter writes through to its Writer and, once left writes have
-// landed, panics, as a process killed right after a write: nothing of the
-// run after that point happens, and the lock goes with the process.
-type killingWriter struct {
-	port.Writer
+// A killingJournal begins runs that write through to the journal and, once
+// left writes have landed, panic, as a process killed right after a write:
+// nothing of the run after that point happens, and the lock goes with the
+// process.
+type killingJournal struct {
+	port.FileJournal
 	left *int
 }
 
-func (k killingWriter) Replace(r model.Root, p string, data []byte) error {
-	if err := k.Writer.Replace(r, p, data); err != nil {
-		return err
+func (k killingJournal) Begin(r model.Root, run string, extra []byte) (port.FileChange, error) {
+	ch, err := k.FileJournal.Begin(r, run, extra)
+	if err != nil {
+		return nil, err
 	}
-	k.tick()
-	return nil
+	return killingChange{FileChange: ch, left: k.left}, nil
 }
 
-func (k killingWriter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
-	if err := k.Writer.ReplaceFrom(r, p, src); err != nil {
-		return err
-	}
-	k.tick()
-	return nil
+type killingChange struct {
+	port.FileChange
+	left *int
 }
 
-func (k killingWriter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
-	if err := k.Writer.ReplaceHeld(r, p, data, holds); err != nil {
-		return err
-	}
-	k.tick()
-	return nil
+func (k killingChange) Replace(p string, data []byte, holds string) error {
+	return k.tick(k.FileChange.Replace(p, data, holds))
 }
 
-func (k killingWriter) Append(r model.Root, p string, line []byte) error {
-	if err := k.Writer.Append(r, p, line); err != nil {
-		return err
-	}
-	k.tick()
-	return nil
+func (k killingChange) Append(p string, data []byte) error {
+	return k.tick(k.FileChange.Append(p, data))
 }
 
-func (k killingWriter) tick() {
+func (k killingChange) Remove(p string) error { return k.tick(k.FileChange.Remove(p)) }
+
+func (k killingChange) tick(err error) error {
+	if err != nil {
+		return err
+	}
 	if *k.left--; *k.left == 0 {
 		panic(killed{})
 	}
+	return nil
 }
 
 // interrupt runs s as the run id run, killed once n files are written: its
-// record stays open and the files it wrote stay written, as a process killed
+// run stays open and the files it wrote stay written, as a process killed
 // there leaves them.
 func (f *fixture) interrupt(run string, n int, s apply.Spec) {
 	f.t.Helper()
 	p, left := f.p, n
-	p.Writer = killingWriter{Writer: p.Writer, left: &left}
+	p.FileJournal = killingJournal{FileJournal: p.FileJournal, left: &left}
 	s.Run = run
 	defer func() {
-		if v := recover(); v != nil && v != (killed{}) {
+		v := recover()
+		if v != nil && v != (killed{}) {
 			panic(v)
 		}
+		if v == nil {
+			f.t.Fatalf("run %s was not killed after %d writes", run, n)
+		}
+		f.w.Kill(f.root)
 	}()
 	apply.Run(f.t.Context(), p, f.root, s)
-	f.t.Fatalf("run %s was not killed after %d writes", run, n)
 }
 
-// open is the run ids of the root's open records.
+// A hookJournal is a file journal that can fail Begin, and can wrap each
+// change it begins, to fail or to meddle with one of its calls.
+type hookJournal struct {
+	port.FileJournal
+	// begin, when set, is what Begin answers, and nothing is begun.
+	begin error
+	// wrap, when set, wraps each change Begin answers.
+	wrap func(port.FileChange) port.FileChange
+}
+
+func (h hookJournal) Begin(r model.Root, run string, extra []byte) (port.FileChange, error) {
+	if h.begin != nil {
+		return nil, h.begin
+	}
+	ch, err := h.FileJournal.Begin(r, run, extra)
+	if err != nil || h.wrap == nil {
+		return ch, err
+	}
+	return h.wrap(ch), nil
+}
+
+// A hookChange is a change whose calls go through hooks. A hook is handed
+// the real call and answers the error of the call: it may make it first,
+// after, or not at all. A hook left nil makes the real call.
+type hookChange struct {
+	port.FileChange
+	// write is the hook of Replace, Append and Remove, with the verb and path.
+	write          func(verb, p string, do func() error) error
+	done, rollBack func(do func() error) error
+}
+
+func (c hookChange) wrote(verb, p string, do func() error) error {
+	if c.write == nil {
+		return do()
+	}
+	return c.write(verb, p, do)
+}
+
+func (c hookChange) Replace(p string, data []byte, holds string) error {
+	return c.wrote("replace", p, func() error { return c.FileChange.Replace(p, data, holds) })
+}
+
+func (c hookChange) Append(p string, data []byte) error {
+	return c.wrote("append", p, func() error { return c.FileChange.Append(p, data) })
+}
+
+func (c hookChange) Remove(p string) error {
+	return c.wrote("remove", p, func() error { return c.FileChange.Remove(p) })
+}
+
+func (c hookChange) Done() error {
+	if c.done == nil {
+		return c.FileChange.Done()
+	}
+	return c.done(c.FileChange.Done)
+}
+
+func (c hookChange) RollBack() error {
+	if c.rollBack == nil {
+		return c.FileChange.RollBack()
+	}
+	return c.rollBack(c.FileChange.RollBack)
+}
+
+// hook puts hc, with each change filled in, between the run and the journal.
+func (f *fixture) hook(h hookChange) {
+	f.p.FileJournal = hookJournal{FileJournal: f.p.FileJournal, wrap: func(ch port.FileChange) port.FileChange {
+		h.FileChange = ch
+		return h
+	}}
+}
+
+// hex is the SHA-256 in lower-case hex of s, as a kept file names its bytes.
+func hex(s string) string { return digest.Hex([]byte(s)) }
+
+// earlier is a run, run-0, that ended done over state/waive.yaml, so that a
+// journal a refusal leaves is shown unchanged against one that is not empty.
+// It forgets the calls and the writes it made, and answers the runs.
+func (f *fixture) earlier() []model.FileRun {
+	f.t.Helper()
+	s := f.plan(edit{path: "state/waive.yaml", data: "waivers: [src/old]\n"}).spec()
+	s.Run = "run-0"
+	wantDone(f.t, f.run(s))
+	return f.quiet()
+}
+
+// quiet forgets the calls and the writes so far, and answers the runs.
+func (f *fixture) quiet() []model.FileRun {
+	f.t.Helper()
+	f.spy.log, f.w.Writes = nil, nil
+	return f.runs()
+}
+
+// wantUntouched fails the test unless the journal holds the runs it held
+// before, deeply, nothing was written, and the run never called Begin,
+// Recover or Forget: a refusal changes nothing.
+func (f *fixture) wantUntouched(before []model.FileRun) {
+	f.t.Helper()
+	if got := f.runs(); !reflect.DeepEqual(got, before) {
+		f.t.Errorf("the journal's runs changed: got %s, want %s", brief(got), brief(before))
+	}
+	if w := f.w.Writes; len(w) != 0 {
+		f.t.Errorf("wrote %v", w)
+	}
+	for _, c := range f.spy.log {
+		if strings.HasPrefix(c, "begin ") || c == "recover" || strings.HasPrefix(c, "forget ") {
+			f.t.Errorf("the run called %q, in the calls %q", c, f.spy.log)
+		}
+	}
+}
+
+// open is the run ids of the root's open runs, oldest first.
 func (f *fixture) open() []string {
 	f.t.Helper()
 	open, err := apply.Open(f.t.Context(), f.inner(), f.root)
@@ -429,25 +551,15 @@ func fixturePaths() []string {
 	return []string{"identity.yaml", "rules/a.yaml", "rules/b.yaml", "history.jsonl", "state/waive.yaml", "state/new.yaml"}
 }
 
-// closeOf is the detail of run's last close record, decoded.
-func (f *fixture) closeOf(run string) canon.Object {
-	f.t.Helper()
-	var last []byte
-	for _, r := range f.records() {
-		if r.Run == run && r.Kind == model.KindClose {
-			last = r.Detail
+// brief is the runs in a line: each run's id and outcome, "open" for none.
+func brief(runs []model.FileRun) string {
+	var out []string
+	for _, r := range runs {
+		o := r.Outcome
+		if o == "" {
+			o = "open"
 		}
+		out = append(out, r.ID+" "+o)
 	}
-	if last == nil {
-		f.t.Fatalf("run %s has no close record", run)
-	}
-	v, err := canon.Decode(last)
-	if err != nil {
-		f.t.Fatalf("the close of %s: %v", run, err)
-	}
-	o, ok := v.(canon.Object)
-	if !ok {
-		f.t.Fatalf("the close of %s is %T", run, v)
-	}
-	return o
+	return "[" + strings.Join(out, ", ") + "]"
 }

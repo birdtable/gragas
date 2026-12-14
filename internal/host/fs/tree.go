@@ -4,12 +4,11 @@
 // sets the modes it makes files with and how its errors read
 // (store.seams.3), so no path, link or .. reaches outside a root. A root
 // follows a link that stays inside it, so every path from outside is first
-// held to a clean local name by go-files' confine.Local, and Replace, Append,
+// held to a clean local name by go-files' confine.Local, and Replace,
 // Remove and Read walk it by handle with confine.NoLinks, refusing a link or
 // another reparse point at any component, the last included.
-// Read and Append then open the file with confine.Open, which follows no
-// link at any component and refuses a file with a second name opened to be
-// written, a hard link, which no walk sees. Replace and Remove open the
+// Read then opens the file with confine.Open, which follows no
+// link at any component. Replace and Remove open the
 // file's folder by handle, hold it to be the folder walked, and work inside
 // it, so a folder swapped on the path after the walk is never followed,
 // inside the root or out of it.
@@ -26,14 +25,13 @@
 // What it stores is not rebuilt: a root is a person's repository or project,
 // or the engine's state folder, and the file there is the only copy
 // (store.seams.6). Every write is durable when it returns: Replace flushes the
-// new file and then its folder, and Append flushes the file, and its folder
-// when it made the file. There is no checkpoint, since nothing is buffered
-// here between writes; a run cut short between two writes will be found and
-// rolled back from the run journal by the next run that writes (M0b-04,
-// M0b-05), not by this package.
+// new file and then its folder. There is no checkpoint, since nothing is
+// buffered here between writes; a run cut short between two writes will be
+// found and rolled back from the file journal by the next run that writes
+// (M0b-04, M0b-05), not by this package.
 //
 // A store makes a file 0644 and a folder 0755 whatever the umask, so others
-// may read what it makes. No secret goes in a store, the run journal and
+// may read what it makes. No secret goes in a store, the file journal and
 // history.jsonl included; a file that is there keeps its own
 // mode, and a file aside is 0600 until it is in place.
 package fs
@@ -169,11 +167,8 @@ type Tree struct {
 	Mounts []string
 	mu     sync.Mutex
 	roots  map[model.Root]*store
-	// adopted counts the folders adopt has put among roots, so each has a
-	// name of its own.
-	adopted int
 	// opening, when a test of this package sets it, is called with the
-	// path between the walk and the open of a Read or an Append, so the
+	// path between the walk and the open of a Read, so the
 	// test can swap the last component there. It is never called outside a
 	// test binary.
 	opening func(path string)
@@ -192,13 +187,9 @@ func (t *Tree) opened(path string) {
 // a path, and OpenIn the one place one is made inside another's folder. A
 // file and a folder it makes are shared, other accounts reading them, in the
 // library's terms: write.Shared for a file Replace makes,
-// confine.MkdirShared for a folder a write makes for its file, and Append's
-// own open (appendTo). A file replaced keeps its own mode.
+// confine.MkdirShared for a folder a write makes for its file. A file replaced keeps its own mode.
 type store struct {
 	root *os.Root
-	// held is a folder Tree.adopt put among the roots, which its caller
-	// closes, not Tree.Close.
-	held bool
 }
 
 // openStore opens the folder real, absolute and with no link in it, as a
@@ -293,7 +284,7 @@ func (t *Tree) Open(dir string) (model.Root, error) {
 // systemName is the system's own name for the folder at real, a path
 // confine.Resolve answered, by go-files' confine.Final: a Windows 8.3 short
 // name and the long name, or two cases of a name on a disk that folds them,
-// are one root, and so one journal and one lock. It answers real where Final
+// are one root, and so one file journal and one lock. It answers real where Final
 // cannot say (errors.ErrUnsupported: a share, a macOS volume that is not
 // APFS, a Linux with no /proc), where this account may not read the folder
 // (fs.ErrPermission), and where nothing is there (fs.ErrNotExist), which the
@@ -312,34 +303,6 @@ func systemName(real string) (string, error) {
 	return "", nil
 }
 
-// adopt puts dir, a folder its caller opened and holds open, among t's roots
-// under a name of its own, never a path Open answers, until drop: the state
-// folder a Lock holds, which the Journal writes through while the lock is held.
-// Whoever adopts dir closes it, after drop; Close leaves it
-// open. A nil t adopts nothing and answers "": a Lock given no Tree holds
-// its folder for the note alone.
-func (t *Tree) adopt(dir *os.Root) model.Root {
-	if t == nil {
-		return ""
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.adopted++
-	name := model.Root(fmt.Sprintf("held %d: %s", t.adopted, filepath.ToSlash(dir.Name())))
-	if t.roots == nil {
-		t.roots = map[model.Root]*store{}
-	}
-	t.roots[name] = &store{root: dir, held: true}
-	return name
-}
-
-// drop takes the folder adopt put under name out of t's roots, open.
-func (t *Tree) drop(name model.Root) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	delete(t.roots, name)
-}
-
 // Close lets go of every folder the tree opened. Windows refuses to remove a
 // folder that is held open, so whoever makes a Tree for a folder that is then
 // removed closes it first. A root is not usable after it; the zero Tree, or one
@@ -349,9 +312,7 @@ func (t *Tree) Close() error {
 	defer t.mu.Unlock()
 	var err error
 	for name, s := range t.roots {
-		if !s.held {
-			err = errors.Join(err, s.root.Close())
-		}
+		err = errors.Join(err, s.root.Close())
 		delete(t.roots, name)
 	}
 	return err
@@ -751,8 +712,7 @@ func kindOf(m fs.FileMode) string {
 }
 
 // folder is the folder root names, as the *os.Root t holds open for it, from
-// Open, OpenIn or adopt until Close or drop. The Journal hands it to go-run's
-// runlog as Log.Root, so the journal is opened through the
+// Open or OpenIn until Close. The FileJournal opens its journal through the
 // folder held, never by its path. The caller does not close it.
 func (t *Tree) folder(root model.Root) (*os.Root, error) {
 	t.mu.Lock()

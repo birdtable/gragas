@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -23,12 +26,14 @@ func dig(s string) string {
 }
 
 // journalProcess is a run of args over a working folder holding files and a
-// journal written by hand.
+// file journal written by hand, through its own port.
 type journalProcess struct {
-	t    *testing.T
-	p    Process
-	sc   screens
-	root model.Root
+	t      *testing.T
+	p      Process
+	sc     screens
+	root   model.Root
+	before map[string]map[string]string // run, then path, then the bytes before it
+	copies map[string]map[string]string // the kept copies planted, by folder
 }
 
 func newJournal(t *testing.T, files map[string]string, args ...string) *journalProcess {
@@ -41,56 +46,129 @@ func newJournal(t *testing.T, files map[string]string, args ...string) *journalP
 	return &journalProcess{t: t, p: p, sc: sc, root: sc.out.Seed(".", files)}
 }
 
-func (j *journalProcess) rec(run, kind string, at int64, detail []byte) {
-	j.t.Helper()
-	j.recIn(j.t.Context(), run, kind, at, detail)
+// A step is one write of a run: the bytes a file is given, or none to take it
+// away.
+type step struct {
+	path, data string
+	remove     bool
 }
 
-// recIn is rec under ctx.
-func (j *journalProcess) recIn(ctx context.Context, run, kind string, at int64, detail []byte) {
+func put(p, data string) step { return step{path: p, data: data} }
+
+// begin makes the run id at the instant at, with the steps, and ends it as
+// outcome says: "done", "rolled back", or "" to leave it open, as a process
+// that died leaves it. An open run is the last one a test begins.
+func (j *journalProcess) begin(id, outcome string, at int64, steps ...step) {
 	j.t.Helper()
-	err := j.p.World.Journal.Append(ctx, j.root, model.Record{Run: run, Kind: kind, At: at, Command: "gragas gen --apply", Plan: dig("plan " + run), Root: "ab12cd34ef56ab12", Detail: detail})
+	extra, err := coreapi.ExtraBytes(model.RunExtra{Command: "gragas gen --apply", Plan: dig("plan " + id), Engine: "t"})
+	if err != nil {
+		j.t.Fatal(err)
+	}
+	j.sc.out.Instant(time.Unix(at, 0))
+	defer j.sc.out.Instant(time.Unix(clock, 0))
+	ch, err := j.p.World.FileJournal.Begin(j.root, id, extra)
+	if err != nil {
+		j.t.Fatal(err)
+	}
+	if j.before == nil {
+		j.before, j.copies = map[string]map[string]string{}, map[string]map[string]string{}
+	}
+	j.before[id] = map[string]string{}
+	for _, s := range steps {
+		if old, there := j.sc.out.File(j.root, s.path); there {
+			if _, seen := j.before[id][s.path]; !seen {
+				j.before[id][s.path] = old
+			}
+		}
+		if s.remove {
+			err = ch.Remove(s.path)
+		} else {
+			err = ch.Replace(s.path, []byte(s.data), "")
+		}
+		if err != nil {
+			j.t.Fatal(err)
+		}
+	}
+	switch outcome {
+	case "done":
+		err = ch.Done()
+	case "rolled back":
+		err = ch.RollBack()
+	default:
+		j.sc.out.Kill(j.root)
+	}
 	if err != nil {
 		j.t.Fatal(err)
 	}
 }
 
-func (j *journalProcess) copied(run, path, before string, existed bool, at int64) {
+// keptAt is where the journal says the copy of p under run lies.
+func (j *journalProcess) keptAt(run, p string) string {
 	j.t.Helper()
-	d, old := "", []byte(nil)
-	if existed {
-		d, old = dig(before), []byte(before)
-	}
-	if err := j.p.World.Journal.Keep(j.root, run, path, old); err != nil {
+	runs, err := j.p.World.FileJournal.Runs(j.root)
+	if err != nil {
 		j.t.Fatal(err)
 	}
-	j.rec(run, model.KindCopy, at, []byte(fmt.Sprintf(`{"path":%q,"existed":%t,"before":%q}`, path, existed, d)))
-}
-
-func (j *journalProcess) closed(run, outcome, path, before, after string, at int64) {
-	j.t.Helper()
-	j.closedIn(j.t.Context(), run, outcome, closedFiles(path, before, after), at)
-}
-
-// closedFiles is the files a close record names: none for an empty path.
-func closedFiles(path, before, after string) string {
-	if path == "" {
-		return ""
+	for _, r := range runs {
+		if r.ID != run {
+			continue
+		}
+		for _, k := range r.Kept {
+			if k.Path == p {
+				return k.At
+			}
+		}
 	}
-	return fmt.Sprintf(`{"path":%q,"before":%q,"after":%q}`, path, dig(before), dig(after))
+	j.t.Fatalf("run %s kept no copy of %s", run, p)
+	return ""
 }
 
-// closedIn is closed under ctx, with its files already rendered.
-func (j *journalProcess) closedIn(ctx context.Context, run, outcome, files string, at int64) {
+// plant puts the copies a run kept where the journal says they lie, each
+// holding the bytes its file had before the run, as the adapter's do.
+func (j *journalProcess) plant(run string) {
 	j.t.Helper()
-	j.recIn(ctx, run, model.KindClose, at, []byte(fmt.Sprintf(`{"outcome":%q,"file":"","files":[%s]}`, outcome, files)))
+	runs, err := j.p.World.FileJournal.Runs(j.root)
+	if err != nil {
+		j.t.Fatal(err)
+	}
+	i := slices.IndexFunc(runs, func(r model.FileRun) bool { return r.ID == run })
+	if i < 0 {
+		j.t.Fatalf("the journal holds no run %s", run)
+	}
+	dirs := map[string]map[string]string{}
+	for _, k := range runs[i].Kept {
+		if !k.Existed {
+			continue
+		}
+		if dirs[path.Dir(k.At)] == nil {
+			dirs[path.Dir(k.At)] = map[string]string{}
+		}
+		dirs[path.Dir(k.At)][path.Base(k.At)] = j.before[run][k.Path]
+	}
+	for dir, files := range dirs {
+		j.copies[dir] = files
+		j.sc.out.Seed(dir, files)
+	}
 }
 
-// oneRun is r1, closed, that replaced a.txt "old" with "new".
+// replant puts other bytes where the copy of p under run lies, as a copy
+// somebody changed after the run kept it.
+func (j *journalProcess) replant(run, p, data string) {
+	j.t.Helper()
+	at := j.keptAt(run, p)
+	if j.copies[path.Dir(at)] == nil {
+		j.copies[path.Dir(at)] = map[string]string{}
+	}
+	j.copies[path.Dir(at)][path.Base(at)] = data
+	j.sc.out.Seed(path.Dir(at), j.copies[path.Dir(at)])
+}
+
+// oneRun is r1, done, that replaced a.txt "old" with "new"; the copy it kept
+// is planted.
 func (j *journalProcess) oneRun() {
-	j.rec("r1", model.KindIntent, clock-300, nil)
-	j.copied("r1", "a.txt", "old", true, clock-299)
-	j.closed("r1", "done", "a.txt", "old", "new", clock-290)
+	j.t.Helper()
+	j.begin("r1", "done", clock-300, put("a.txt", "new"))
+	j.plant("r1")
 }
 
 func (j *journalProcess) run() int { return Execute(j.t.Context(), j.p) }
@@ -107,6 +185,16 @@ func (j *journalProcess) file(p string) string {
 	return s
 }
 
+// runs is what the file journal holds of the root, newest first.
+func (j *journalProcess) runs() []model.FileRun {
+	j.t.Helper()
+	runs, err := j.p.World.FileJournal.Runs(j.root)
+	if err != nil {
+		j.t.Fatal(err)
+	}
+	return runs
+}
+
 // onlyReads is a Writer that fails the test on any call.
 type onlyReads struct {
 	t *testing.T
@@ -121,20 +209,6 @@ func (o onlyReads) ReplaceFrom(model.Root, string, io.Reader) error {
 	o.t.Error("Writer.ReplaceFrom was called")
 	return errors.New("no")
 }
-func (o onlyReads) Append(model.Root, string, []byte) error {
-	o.t.Error("Writer.Append was called")
-	return errors.New("no")
-}
-func (o onlyReads) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
-	o.t.Error("Writer.ReplaceHeld was called")
-	return errors.New("no writes")
-}
-
-func (o onlyReads) RemoveHeld(model.Root, string, model.Digest) error {
-	o.t.Error("Writer.RemoveHeld was called")
-	return errors.New("no writes")
-}
-
 func (o onlyReads) Remove(model.Root, string) error {
 	o.t.Error("Writer.Remove was called")
 	return errors.New("no")
@@ -149,9 +223,9 @@ func TestJournalListEndsDoneOnEmptyAndOnRuns(t *testing.T) {
 	if code := e.run(); code != exit.Done || e.sc.closing() != model.Done || !strings.Contains(e.sc.output(), "no run has written") {
 		t.Fatalf("empty: exit %d, said:\n%s", code, e.sc.output())
 	}
-	j := newJournal(t, map[string]string{"a.txt": "new"}, "journal", "list")
+	j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "list")
 	j.oneRun()
-	j.rec("r2", model.KindIntent, clock-100, nil)
+	j.begin("r2", "", clock-100, put("a.txt", "half"))
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("exit %d, said:\n%s", code, j.sc.output())
 	}
@@ -169,18 +243,15 @@ func TestRestoreHasNoApplyAndCallsNoWriterMethod(t *testing.T) {
 	if c, _, err := tree(t).Find([]string{"journal", "restore"}); err != nil || c.Flags().Lookup("apply") != nil {
 		t.Fatalf("restore: %v, apply flag %v, want a command with no --apply", err, c.Flags().Lookup("apply"))
 	}
-	bad := newJournal(t, map[string]string{"a.txt": "new"}, "journal", "restore", "r1", "--apply")
+	bad := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "restore", "r1", "--apply")
 	bad.oneRun()
 	if code := bad.run(); code != exit.Usage {
 		t.Errorf("restore --apply: exit %d, want usage %d", code, exit.Usage)
 	}
-	j := newJournal(t, map[string]string{"a.txt": "new"}, "journal", "restore", "r1")
+	j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "restore", "r1")
 	j.oneRun()
 	j.p.World.Writer = onlyReads{t, j.p.World.Writer}
-	kept, err := j.p.World.Journal.KeptAt(j.root, "r1", "a.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
+	kept := j.keptAt("r1", "a.txt")
 	if code := j.run(); code != exit.Done || !strings.Contains(j.sc.output(), "cp -- ") || !strings.Contains(j.sc.output(), kept) || !strings.Contains(j.sc.output(), " a.txt") {
 		t.Errorf("exit %d, said:\n%s\nwant a cp line for a.txt, then %s (state %s)", code, j.told(), kept, fakeState())
 	}
@@ -191,11 +262,10 @@ func TestRestoreHasNoApplyAndCallsNoWriterMethod(t *testing.T) {
 // gives the line to type; the clean control above ends done.
 func TestRestoreOfAMovedFileEndsRefusedOnExit5(t *testing.T) {
 	t.Parallel()
-	j := newJournal(t, map[string]string{"a.txt": "newer"}, "journal", "restore", "r1")
+	j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "restore", "r1")
 	j.oneRun()
-	j.rec("r2", model.KindIntent, clock-200, nil)
-	j.copied("r2", "a.txt", "new", true, clock-199)
-	j.closed("r2", "done", "a.txt", "new", "newer", clock-190)
+	j.begin("r2", "done", clock-200, put("a.txt", "newer"))
+	j.plant("r2")
 	code := j.run()
 	out := j.sc.output()
 	if code != exit.Refused || j.sc.closing() != model.Refused || !strings.Contains(out, "run r2 changed it since") || !strings.Contains(out, "gragas journal restore r2") {
@@ -210,20 +280,18 @@ func TestRestoreOfAMovedFileEndsRefusedOnExit5(t *testing.T) {
 func TestRestoreOfAnOpenOrUnknownRunIsRefusedWithTheLineToType(t *testing.T) {
 	t.Parallel()
 	for run, want := range map[string]string{"r9": "gragas journal list", "r2": "gragas journal recover --apply"} {
-		j := newJournal(t, map[string]string{"a.txt": "half"}, "journal", "restore", run)
-		j.rec("r2", model.KindIntent, clock-100, nil)
+		j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "restore", run)
+		j.begin("r2", "", clock-100, put("a.txt", "half"))
 		if code := j.run(); code != exit.Refused || !strings.Contains(j.sc.output(), want) {
 			t.Errorf("restore %s: exit %d, said:\n%s\nwant refused with %q", run, code, j.sc.output(), want)
 		}
 	}
 }
 
+// openRun leaves r1 open: it replaced a.txt and made b.txt, and the process
+// died.
 func (j *journalProcess) openRun() {
-	j.rec("r1", model.KindIntent, clock-100, []byte(`{"files":["a.txt","b.txt"]}`))
-	j.copied("r1", "a.txt", "old", true, clock-99)
-	// The roll-back puts a file back only if it holds its before or what a step
-	// of the run left, so the run's one step is the "half" the tests plant.
-	j.rec("r1", model.KindStep, clock-98, []byte(fmt.Sprintf(`{"path":"a.txt","op":"write","after":%q}`, dig("half"))))
+	j.begin("r1", "", clock-100, put("a.txt", "half"), put("b.txt", "made"))
 }
 
 // TestRecoverDryRunWritesNothingAndEndsOnTheApplyLine: without --apply the
@@ -231,7 +299,7 @@ func (j *journalProcess) openRun() {
 // the screen ends on the apply line.
 func TestRecoverDryRunWritesNothingAndEndsOnTheApplyLine(t *testing.T) {
 	t.Parallel()
-	j := newJournal(t, map[string]string{"a.txt": "half"}, "journal", "recover")
+	j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "recover")
 	j.openRun()
 	j.p.World.Writer = onlyReads{t, j.p.World.Writer}
 	code := j.run()
@@ -242,13 +310,16 @@ func TestRecoverDryRunWritesNothingAndEndsOnTheApplyLine(t *testing.T) {
 	if j.file("a.txt") != "half" {
 		t.Error("the dry run changed a.txt")
 	}
+	if runs := j.runs(); len(runs) != 1 || runs[0].Outcome != "" {
+		t.Errorf("the dry run left the runs %+v, want r1 still open", runs)
+	}
 }
 
 // TestRecoverApplyRollsBackNeverResumesAndRecordsTheRun: --apply puts a.txt
-// back, makes no b.txt, ends done and opens a run record.
+// back, takes away the b.txt the run made, ends done and opens a run record.
 func TestRecoverApplyRollsBackNeverResumesAndRecordsTheRun(t *testing.T) {
 	t.Parallel()
-	j := newJournal(t, map[string]string{"a.txt": "half"}, "journal", "recover", "--apply")
+	j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "recover", "--apply")
 	j.openRun()
 	code := j.run()
 	if code != exit.Done || j.sc.closing() != model.Done || !strings.Contains(j.sc.output(), "1 run rolled back") {
@@ -256,6 +327,11 @@ func TestRecoverApplyRollsBackNeverResumesAndRecordsTheRun(t *testing.T) {
 	}
 	if _, made := j.sc.out.File(j.root, "b.txt"); j.file("a.txt") != "old" || made {
 		t.Errorf("a.txt %q, b.txt made %v, want the copy and no b.txt", j.file("a.txt"), made)
+	}
+	for _, r := range j.runs() {
+		if r.Outcome == "" {
+			t.Errorf("run %s is still open after the recovery", r.ID)
+		}
 	}
 }
 
@@ -265,7 +341,7 @@ func TestRecoverApplyRollsBackNeverResumesAndRecordsTheRun(t *testing.T) {
 func TestJournalAnswersCarryNoFolderAndTheContractField(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{{"journal", "list", "--json"}, {"journal", "restore", "r1", "--json"}} {
-		j := newJournal(t, map[string]string{"a.txt": "new"}, args...)
+		j := newJournal(t, map[string]string{"a.txt": "old"}, args...)
 		j.oneRun()
 		var out strings.Builder
 		j.p.Stdout = &out
@@ -273,18 +349,70 @@ func TestJournalAnswersCarryNoFolderAndTheContractField(t *testing.T) {
 			t.Fatalf("%v: exit %d", args, code)
 		}
 		doc := out.String()
-		if !strings.Contains(doc, `"schema": 1`) || !strings.Contains(doc, "ab12cd34ef56ab12") || strings.Contains(doc, "/work") {
+		if !strings.Contains(doc, `"schema": 2`) || !strings.Contains(doc, dig(string(j.root))) || strings.Contains(doc, "/work") {
 			t.Errorf("%v: document is\n%s", args, doc)
 		}
 	}
 }
 
-// clearOld is a journal with a closed run past the keep age.
-func (j *journalProcess) clearOld(ctx context.Context) {
+// TestTheClearAndRecoverDocumentsKeepSchemaOne: a document's schema moves only
+// when its shape does. The file journal moved the list's and the restore's,
+// and left cache clear's plan, its answer and recover's as they were, so
+// those three stay at 1.
+// Risk: a reader of cache clear or recover refusing a document whose fields
+// never changed, because it was renumbered with the journal's.
+func TestTheClearAndRecoverDocumentsKeepSchemaOne(t *testing.T) {
+	t.Parallel()
+	schemaOne := func(t *testing.T, doc string) {
+		t.Helper()
+		if !strings.Contains(doc, `"schema": 1,`) {
+			t.Errorf("not at schema 1:\n%s", doc)
+		}
+	}
+	t.Run("cache clear plan", func(t *testing.T) {
+		t.Parallel()
+		j := newJournal(t, map[string]string{"a.txt": "x"}, "cache", "clear", "--json")
+		j.clearOld(t.Context())
+		var out strings.Builder
+		j.p.Stdout = &out
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("exit %d", code)
+		}
+		schemaOne(t, out.String())
+	})
+	t.Run("cache clear apply", func(t *testing.T) {
+		t.Parallel()
+		p, _ := process(t, world(t), "cache", "clear", "--apply", "--json")
+		p.Config.Settings, p.Config.StateDir = config.Defaults(), fakeState()
+		p, sc := attach(t, p)
+		sc.out.Instant(time.Unix(clock, 0))
+		j := &journalProcess{t: t, p: p, sc: sc, root: sc.out.Seed(".", map[string]string{"a.txt": "x"})}
+		j.clearOld(t.Context())
+		var out strings.Builder
+		j.p.Stdout = &out
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("exit %d", code)
+		}
+		schemaOne(t, out.String())
+	})
+	t.Run("journal recover", func(t *testing.T) {
+		t.Parallel()
+		j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "recover", "--apply", "--json")
+		j.oneRun()
+		var out strings.Builder
+		j.p.Stdout = &out
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("exit %d", code)
+		}
+		schemaOne(t, out.String())
+	})
+}
+
+// clearOld is a journal with a closed run past the keep age and an open one.
+func (j *journalProcess) clearOld(_ context.Context) {
 	old := int64(clock - 90*86400)
-	j.recIn(ctx, "old1", model.KindIntent, old, nil)
-	j.closedIn(ctx, "old1", "done", closedFiles("a.txt", "x", "y"), old+1)
-	j.recIn(ctx, "open1", model.KindIntent, old, nil)
+	j.begin("old1", "done", old, put("a.txt", "y"))
+	j.begin("open1", "", old+1, put("a.txt", "z"))
 }
 
 // TestCacheClearDryRunWritesNothingAndEndsOnTheApplyLine.
@@ -298,8 +426,8 @@ func TestCacheClearDryRunWritesNothingAndEndsOnTheApplyLine(t *testing.T) {
 	if code != exit.Done || !strings.Contains(out, "remove     run old1") || !strings.Contains(out, "gragas cache clear --apply") || !strings.Contains(out, "Add --apply") {
 		t.Errorf("exit %d, said:\n%s", code, out)
 	}
-	if recs, _, _ := j.p.World.Journal.Records(t.Context(), j.root); len(recs) != 3 {
-		t.Errorf("the dry run left %d records, want the 3 it found", len(recs))
+	if runs := j.runs(); len(runs) != 2 {
+		t.Errorf("the dry run left %d runs, want the 2 it found", len(runs))
 	}
 }
 
@@ -317,20 +445,19 @@ func TestCacheClearApplyKeepsOpenRunsAndASecondRunChangesNothing(t *testing.T) {
 	if code := j.run(); code != exit.Done || !strings.Contains(sc.output(), "1 run removed") {
 		t.Fatalf("exit %d, said:\n%s", code, sc.output())
 	}
-	recs, _, _ := p.World.Journal.Records(t.Context(), j.root)
-	for _, r := range recs {
-		if r.Run == "old1" {
+	for _, r := range j.runs() {
+		if r.ID == "old1" {
 			t.Errorf("old1 is still in the journal: %+v", r)
 		}
 	}
-	if len(recs) != 1 || recs[0].Run != "open1" {
-		t.Errorf("records left %d, want the open run's intent alone", len(recs))
+	if runs := j.runs(); len(runs) != 1 || runs[0].ID != "open1" {
+		t.Errorf("runs left %+v, want the open run alone", runs)
 	}
 	// The run log's line; the lock files are held to the table in cmd/gragas.
 	if missing, checked := unheld(config.Persisted(), p.Config, f); len(missing) != 0 || checked < 1 {
 		t.Errorf("not in the table: %v (checked %d)", missing, checked)
 	}
-	for _, name := range []string{"0123abcd.journal", "0123abcd.copies/r1/ff00"} {
+	for _, name := range []string{"0123abcd.files/journal", "0123abcd.files/copies/r1/1"} {
 		if _, ok := config.Holds(config.Persisted(), config.InState, name); !ok {
 			t.Errorf("the table does not hold %s, which a sweep removes or rewrites", name)
 		}
@@ -339,27 +466,23 @@ func TestCacheClearApplyKeepsOpenRunsAndASecondRunChangesNothing(t *testing.T) {
 	if code := j.run(); code != exit.Done || !strings.Contains(sc.output(), "0 runs removed") {
 		t.Errorf("second clear: exit %d, said:\n%s", code, sc.output())
 	}
-	if after, _, _ := p.World.Journal.Records(t.Context(), j.root); len(after) != 1 {
-		t.Errorf("the second clear left %d records, want 1", len(after))
+	if after := j.runs(); len(after) != 1 {
+		t.Errorf("the second clear left %d runs, want 1", len(after))
 	}
 }
 
 // TestRestoreOfADamagedCopyEndsRefusedOnExit5: the copy r1 kept of a.txt holds
-// other bytes than its record names, so the restore is refused (exit 5, the
-// word refused), names the file and the copy, and prints no cp line; the clean
+// other bytes than the run kept, so the restore is refused (exit 5, the word
+// refused), names the file and the copy, and prints no cp line; the clean
 // control above ends done. Risk: a damaged restore that falls through to done.
 func TestRestoreOfADamagedCopyEndsRefusedOnExit5(t *testing.T) {
 	t.Parallel()
-	j := newJournal(t, map[string]string{"a.txt": "new"}, "journal", "restore", "r1")
-	j.rec("r1", model.KindIntent, clock-300, nil)
-	if err := j.p.World.Journal.Keep(j.root, "r1", "a.txt", []byte("other bytes")); err != nil {
-		t.Fatal(err)
-	}
-	j.rec("r1", model.KindCopy, clock-299, []byte(fmt.Sprintf(`{"path":"a.txt","existed":true,"before":%q}`, dig("old"))))
-	j.closed("r1", "done", "a.txt", "old", "new", clock-290)
+	j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "restore", "r1")
+	j.oneRun()
+	j.replant("r1", "a.txt", "other bytes")
 	code := j.run()
 	out := j.sc.output()
-	if code != exit.Refused || j.sc.closing() != model.Refused || !strings.Contains(out, "a.txt") || !strings.Contains(out, ".copies/r1/") {
+	if code != exit.Refused || j.sc.closing() != model.Refused || !strings.Contains(out, "a.txt") || !strings.Contains(out, ".files/copies/r1/") {
 		t.Errorf("exit %d, closing %q, said:\n%s", code, j.sc.closing(), out)
 	}
 	if strings.Contains(out, "cp ") || strings.Contains(out, "rm ") {

@@ -2,11 +2,9 @@ package project
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // LockFormat is the newest version of the lock this gragas reads, and the
@@ -17,21 +15,23 @@ const LockFormat = 2
 
 // lockKeys are the keys of a lock beside format, in the order it is written.
 func lockKeys() []string {
-	return []string{"release", "bundle_digest", "files", "presets", "copied", "checkers", "adapters_used", "agents", "renderings", "accepted", "provenance"}
+	return []string{"release", "bundle_digest", "files", "presets", "copied", "checkers", "adapters_used", "agents", "renderings", "provenance"}
 }
 
 // ParseLock reads a project's lock: file is its path, for the refusals, and
 // data its bytes. Every fault is a *FileError naming the file and line; a
 // newer format is a *NewerFile naming both. The release and its bundle
 // digest are required, every list may be missing or empty, and provenance
-// is there only after an upgrade or a switch. The yes entries are written
-// under accepted, and no key is a word a YAML 1.1 loader reads as a
-// boolean (yes, no, on, off), so an older loader reads the same lock. An
-// engine key is refused by name, after the format: the lock pins no engine,
-// whose minimum is the release's tested set's.
+// is there only after an upgrade or a switch. The lock holds no yes, which is a
+// line of the project's history, and an accepted key is refused by name. No
+// key is a word a YAML 1.1 loader reads as a boolean (yes, no, on, off), so an
+// older loader reads the same lock. An engine key is refused by name, after
+// the format: the lock pins no engine, whose minimum is the release's tested
+// set's.
 func ParseLock(file string, data []byte) (model.ProjectLock, error) {
 	r := reader{file: file, name: "the lock", refused: map[string]string{
-		"engine": "the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out",
+		"engine":   "the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out",
+		"accepted": "the lock holds no yes, as each yes is a line of .gragas/history.jsonl; take the key out",
 	}}
 	m, format, err := r.open(data, LockFormat, lockKeys())
 	if err != nil {
@@ -75,10 +75,6 @@ func ParseLock(file string, data []byte) (model.ProjectLock, error) {
 		f.done(ag)
 	}
 	out.Renderings = digested(f, "renderings", "path", "rendering")
-	for _, row := range f.rows("accepted", []string{"who", "when", "plan", "command"}, func(i int, _ *ordered.Map) string { return "accepted " + strconv.Itoa(i) }) {
-		out.Yes = append(out.Yes, model.LockYes{Who: row.str("who", true), When: row.date("when", true), Plan: row.digest("plan", true), Command: row.str("command", true)})
-		f.done(row)
-	}
 	if p := f.sub("provenance", false, "provenance", []string{"from", "to", "when", "map"}); p != nil {
 		out.Provenance = &model.LockProvenance{From: p.str("from", true), To: p.str("to", true), When: p.date("when", true), Map: p.str("map", true)}
 		f.done(p)
@@ -129,7 +125,7 @@ func RenderLock(l model.ProjectLock) []byte {
 		rows("files", digestRows(l.Files, "path")).
 		rows("presets", digestRows(l.Presets, "name")).
 		rows("copied", digestRows(l.Copied, "path"))
-	var checkers, adapters, yes []any
+	var checkers, adapters []any
 	for _, c := range l.Checkers {
 		checkers = append(checkers, newDoc().put("name", c.Name).put("digest", c.Digest).put("publisher", c.Publisher).m)
 	}
@@ -145,10 +141,6 @@ func RenderLock(l model.ProjectLock) []byte {
 		d.put("agents", newDoc().list("folders", l.Agents.Folders).opt("reviewer", l.Agents.Reviewer).rows("hooks", hooks).m)
 	}
 	d = d.rows("renderings", digestRows(l.Renderings, "path"))
-	for _, y := range l.Yes {
-		yes = append(yes, newDoc().put("who", y.Who).put("when", y.When).put("plan", y.Plan).put("command", y.Command).m)
-	}
-	d = d.rows("accepted", yes)
 	if p := l.Provenance; p != nil {
 		d.put("provenance", newDoc().put("from", p.From).put("to", p.To).put("when", p.When).put("map", p.Map).m)
 	}

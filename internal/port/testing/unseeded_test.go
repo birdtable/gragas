@@ -53,9 +53,6 @@ func unseededTable() []unseededCase {
 		{method: "Writer.ReplaceFrom", call: func(_ context.Context, p port.Ports) error {
 			return p.Writer.ReplaceFrom(root, "a", strings.NewReader(""))
 		}},
-		{method: "Writer.ReplaceHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.ReplaceHeld(root, "a", nil, "") }},
-		{method: "Writer.RemoveHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.RemoveHeld(root, "a", "sha256:0") }},
-		{method: "Writer.Append", call: func(_ context.Context, p port.Ports) error { return p.Writer.Append(root, "a", nil) }},
 		{method: "Writer.Remove", call: func(_ context.Context, p port.Ports) error { return p.Writer.Remove(root, "a") }},
 		{method: "Lock.Take", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Lock.Take(ctx, root, model.RootLock)
@@ -71,20 +68,6 @@ func unseededTable() []unseededCase {
 			}
 			return nil
 		}},
-		{method: "Journal.Append", call: func(ctx context.Context, p port.Ports) error {
-			return p.Journal.Append(ctx, root, model.Record{Run: "r", Kind: "intent"})
-		}},
-		{method: "Journal.Keep", call: func(_ context.Context, p port.Ports) error { return p.Journal.Keep(root, "r", "a", nil) }},
-		{method: "Journal.Kept", call: func(_ context.Context, p port.Ports) error { _, err := p.Journal.Kept(root, "r", "a"); return err }},
-		{method: "Journal.KeptAt", call: func(_ context.Context, p port.Ports) error { _, err := p.Journal.KeptAt(root, "r", "a"); return err }},
-		{method: "Journal.Records", call: func(ctx context.Context, p port.Ports) error { _, _, err := p.Journal.Records(ctx, root); return err }},
-		// RecordsOf reads the bytes it is given and names no root, so no
-		// World needs seeding for it.
-		{method: "Journal.RecordsOf", pure: true, call: func(ctx context.Context, p port.Ports) error {
-			_, _, err := p.Journal.RecordsOf(ctx, nil)
-			return err
-		}},
-		{method: "Journal.Sweep", call: func(ctx context.Context, p port.Ports) error { _, err := p.Journal.Sweep(ctx, root); return err }},
 		{method: "FileJournal.Begin", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Begin(root, "r", nil); return err }},
 		{method: "FileJournal.Recover", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Recover(root) }},
 		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},

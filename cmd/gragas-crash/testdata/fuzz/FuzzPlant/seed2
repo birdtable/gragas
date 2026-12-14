@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[{\"run\":\"r1\",\"writes\":[{\"path\":\"a.txt\",\"data\":\"a\"}],\"end\":\"done\"},{\"run\":\"r2\",\"writes\":[{\"path\":\"b.txt\",\"data\":\"b\"}],\"end\":\"rolled back\"},{\"run\":\"r3\",\"writes\":[{\"path\":\"a.txt\",\"remove\":true}],\"end\":\"open\"}]")
