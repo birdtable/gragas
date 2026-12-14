@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -66,6 +67,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the repository the push is read from")
 	base := fl.String("base", "refs/remotes/origin/main", "the ref the pushed commits are counted from")
+	remote := fl.String("remote", "origin", "the remote whose refs the push is counted against (git ls-remote of it)")
 	outFile := fl.String("out", "", "write the texts as JSON to this file")
 	check := fl.Bool("check", false, "read the texts with gate/public-text/check.mjs, run by the pinned node, and end with its exit")
 	tools := fl.String("tools", ".tools/bin", "the folder of the pinned node (with --check)")
@@ -86,14 +88,19 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
 		return exitFailed
 	}
-	log, err := secretsGit(ctx, environ, *dir, "log", "--format=%H%x00%B%x01", *base+"..HEAD")
+	not, err := shapesPublished(ctx, environ, stderr, *dir, *remote, strings.TrimSpace(baseSha))
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
+		return exitFailed
+	}
+	log, err := secretsGit(ctx, environ, *dir, append([]string{"log", "--format=%H%x00%B%x01", "HEAD"}, not...)...)
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: git log of the push failed, so no message was read: %v\n", err))
 		return exitFailed
 	}
 	// A pushed ref whose commit is not HEAD still runs this task when its tree is HEAD's, so its own messages are read
-	// too: base..<local sha> for each such entry (git pushes only commits it holds, so a sha this clone lacks is no push and is skipped).
-	more, err := shapesPushedLog(ctx, environ, *dir, *base)
+	// too: the unpublished commits of each such local sha (git pushes only commits it holds, so a sha this clone lacks is no push and is skipped).
+	more, err := shapesPushedLog(ctx, environ, *dir, not)
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
 		return exitFailed
@@ -128,7 +135,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitUsage
 	}
 	if *check {
-		return shapesCheck(ctx, environ, shapesPush{dir: *dir, tools: *tools, base: strings.TrimSpace(baseSha)}, texts, stderr)
+		return shapesCheck(ctx, environ, shapesPush{dir: *dir, tools: *tools, not: not}, texts, stderr)
 	}
 	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
@@ -171,15 +178,19 @@ func shapesJSON(texts []shapesText) []byte {
 	return []byte(b.String())
 }
 
-// shapesPush is where a push is read: the repository, the folder of the pinned node and the sha its range starts at.
-type shapesPush struct{ dir, tools, base string }
+// shapesPush is where a push is read: the repository, the folder of the pinned node and the rev-list words that leave
+// out what is public already (shapesPublished).
+type shapesPush struct {
+	dir, tools string
+	not        []string
+}
 
 // shapesCheck writes texts to a private temp file, runs the pinned node on gate/public-text/check.mjs in texts mode
 // over it and removes the file. Node is the tools folder's alone, as runPnpm finds it, never PATH's. The reader
 // names each hit by place, line and class and never prints the matched text; its exit is this one's, with a
 // failed run, a usage error and a hit all red.
 func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts []shapesText, stderr io.Writer) int {
-	dir, tools, baseSha := push.dir, push.tools, push.base
+	dir, tools := push.dir, push.tools
 	talk := &say.Speaker{W: stderr}
 	bin, err := filepath.Abs(tools)
 	if err != nil {
@@ -220,9 +231,8 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 	// and read its event file), so both runs get the caller's environment without those names, and the range is given
 	// by BASE_SHA and HEAD_SHA alone.
 	readEnv := shapesReaderEnv(environ)
-	repoEnv := append(slices.Clone(readEnv), "BASE_SHA="+shapesNewSince(ctx, environ, dir, head, baseSha), "HEAD_SHA="+head)
 	code := shapesReader(ctx, node, dir, readEnv, stderr, "--texts", file)
-	if c := shapesReader(ctx, node, dir, repoEnv, stderr, "--repo", "."); c > code {
+	if c := shapesPatches(ctx, environ, push, shapesRead{node: node, head: head, env: readEnv}, stderr); c > code {
 		code = c
 	}
 	if code != exitDone {
@@ -301,15 +311,15 @@ func shapesPushedRefs(environ []string) ([]shapesText, error) {
 	return out, nil
 }
 
-// shapesPushedLog is the git-log form (shapesGather's) of what each pushed local sha adds past the base: the messages of its
+// shapesPushedLog is the git-log form (shapesGather's) of what each pushed local sha adds that is not public yet: the messages of its
 // commits, and for an annotated tag its own message, the part of the tag object after its headers, which a push publishes too.
-func shapesPushedLog(ctx context.Context, environ []string, dir, base string) (string, error) {
+func shapesPushedLog(ctx context.Context, environ []string, dir string, not []string) (string, error) {
 	var log strings.Builder
 	for _, local := range shapesPushedLocals(environ) {
 		if _, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err != nil {
 			continue
 		}
-		more, err := secretsGit(ctx, environ, dir, "log", "--format=%H%x00%B%x01", base+".."+local)
+		more, err := secretsGit(ctx, environ, dir, append([]string{"log", "--format=%H%x00%B%x01", local}, not...)...)
 		if err != nil {
 			return "", fmt.Errorf("git log of a pushed commit failed: %w", err)
 		}
@@ -349,47 +359,197 @@ func shapesFullSha(s string) bool {
 	return (len(s) == 40 || len(s) == 64) && strings.Trim(s, "0123456789abcdef") == ""
 }
 
-// shapesNewSince is the sha the added lines are read from: what the push newly publishes. It is the first remote sha
-// of a pushed ref whose local sha is head that this clone holds (the HATCH_HOOK_REFS entries, read by
-// shapesPushedRefs first, so each is well formed): the commits up to it are on the remote and public already, and a
-// push is not refused for them. A new ref (an all-zero remote sha), a run with no entry for head and a run with no
-// held remote sha read from base, the origin/main sha, which is stricter. So does a push whose range past the remote
-// sha holds commits of the base's own history (the branch merged origin/main): the reader's range is one sha to head
-// and cannot leave those out, and what the branch adds over main was read when it was first pushed.
-func shapesNewSince(ctx context.Context, environ []string, dir, head, base string) string {
+// shapesPublished is the rev-list words (--not and what follows) that leave out what the remote holds now, so a push
+// is read for what it publishes and nothing else. "Held by the remote" means held by a ref the remote holds at push
+// time: git ls-remote of the remote (heads and tags), and the remote sha of each pushed ref the hook hands on
+// (HATCH_HOOK_REFS, read by shapesPushedRefs first, so each is well formed), each kept when this clone holds the
+// commit, with all its ancestors. The clone's own remote-tracking refs are never trusted: a fetch that does not prune
+// leaves one for a branch the remote deleted, or one fetched from an earlier url of the remote. A commit is read again
+// once no ref of the remote holds it, so the range relies on the remote's refs staying (the landers hold a branch's
+// deletion until the order is done). No refs/pull is read, and nothing is fetched, pruned or written. It fails closed:
+// when ls-remote fails or lists nothing, the push is read from the base alone, as before the remote was asked, and
+// stderr says so. A new ref (an all-zero remote sha) leaves out nothing of its own.
+func shapesPublished(ctx context.Context, environ []string, stderr io.Writer, dir, remote, base string) ([]string, error) {
+	var live []string
+	add := func(sha string) {
+		if shapesFullSha(sha) && strings.Trim(sha, "0") != "" && !slices.Contains(live, sha) {
+			live = append(live, sha)
+		}
+	}
 	var raw string
 	for _, kv := range environ {
 		if v, ok := strings.CutPrefix(kv, shapesRefsVar+"="); ok {
 			raw = v
 		}
 	}
-	since := ""
 	for entry := range strings.SplitSeq(raw, ",") {
-		f := strings.Split(entry, ":")
-		if len(f) != 3 || f[0] != head {
-			continue
-		}
-		if strings.Trim(f[1], "0") == "" {
-			return base
-		}
-		if since == "" {
-			if sha, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", f[1]+"^{commit}"); err == nil {
-				since = strings.TrimSpace(sha)
-			}
+		if f := strings.Split(entry, ":"); len(f) == 3 {
+			add(f[1])
 		}
 	}
-	if since == "" {
-		return base
+	listed, why := shapesLsRemote(ctx, environ, dir, remote)
+	not := []string{"--not"}
+	if why != "" {
+		talk := &say.Speaker{W: stderr}
+		talk.Text(fmt.Sprintf("shapes: the refs of %s were not read (%s): the push is read from %s, the base, as the remote's own refs are unknown\n", remote, why, base))
+		not = append(not, base)
 	}
-	// Every merge base of head and base must be at or before since, or since..head holds commits of the base's history.
-	bases, err := secretsGit(ctx, environ, dir, "merge-base", "--all", base, head)
-	if err != nil || bases == "" {
-		return base
+	for _, sha := range listed {
+		add(sha)
 	}
-	for mb := range strings.FieldsSeq(bases) {
-		if _, err := secretsGit(ctx, environ, dir, "merge-base", "--is-ancestor", mb, since); err != nil {
-			return base
+	if len(live) == 0 {
+		return not, nil
+	}
+	// --missing=print lists a sha this clone lacks as ?<sha>, and each commit it holds as itself, so the kept ones are
+	// the lines without the mark (a tag is peeled to its commit).
+	held, err := secretsGit(ctx, environ, dir, append([]string{"rev-list", "--no-walk", "--missing=print"}, live...)...)
+	if err != nil {
+		return nil, fmt.Errorf("git rev-list of the remote's refs failed: %w", err)
+	}
+	for line := range strings.FieldsSeq(held) {
+		if !strings.HasPrefix(line, "?") && !slices.Contains(not, line) {
+			not = append(not, line)
 		}
 	}
-	return since
+	return not, nil
+}
+
+// shapesLsRemote is the shas the remote lists for its heads and tags, or why they could not be read: the listing
+// failed, or it was empty. It asks with the caller's own git configuration (a credential helper among it) and never
+// prompts, and writes nothing to the clone.
+func shapesLsRemote(ctx context.Context, environ []string, dir, remote string) ([]string, string) {
+	res, err := progRun{name: "git", dir: dir, args: []string{"ls-remote", "--heads", "--tags", remote}, env: overVars(environ, []string{"GIT_TERMINAL_PROMPT=0"}), timeout: shapesLsRemoteWait}.do(ctx)
+	if err != nil || res.Code != 0 {
+		return nil, "ls-remote failed"
+	}
+	var out []string
+	for line := range strings.SplitSeq(string(res.Stdout), "\n") {
+		if sha, _, ok := strings.Cut(line, "\t"); ok && shapesFullSha(sha) {
+			out = append(out, sha)
+		}
+	}
+	if len(out) == 0 {
+		return nil, "ls-remote listed nothing"
+	}
+	return out, ""
+}
+
+// shapesLsRemoteWait is how long the remote has to list its refs: the push itself goes to the same remote.
+const shapesLsRemoteWait = 30 * time.Second
+
+// shapesRead is the reader of a push: the pinned node, HEAD's sha and the environment the reader gets.
+type shapesRead struct {
+	node, head string
+	env        []string
+}
+
+// shapesPatches reads the lines each unpublished commit of HEAD adds, with the reader's repository mode, one run a
+// commit. The reader takes a base sha and reads merge-base..head, and no range of it can leave out a merged branch's
+// commits that are public already, so each commit is given as a pair of made commits in a scratch object store (the
+// repository's own is not written): the base holds the tree the commit's parents make on their own (a merge's
+// automatic merge, so a merge reads what it changes from that, as the reader's remerge diff does, and none of the
+// merged branch's lines), the head holds the commit's tree and its author and committer. The reader's range is that one
+// commit, and its patch is the commit's own. The message is read in the texts run, and is empty here.
+func shapesPatches(ctx context.Context, environ []string, push shapesPush, read shapesRead, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
+	dir := push.dir
+	fail := func(err error) int {
+		talk.Text(fmt.Sprintf("shapes: the unpublished commits could not be read: %v\n", err))
+		return exitFailed
+	}
+	list, err := secretsGit(ctx, environ, dir, append([]string{"rev-list", "--reverse", "--topo-order", read.head}, push.not...)...)
+	if err != nil {
+		return fail(err)
+	}
+	if list == "" {
+		return exitDone
+	}
+	tmp, err := os.MkdirTemp("", "shapes-objects-")
+	if err != nil {
+		return fail(err)
+	}
+	defer func() {
+		if rerr := os.RemoveAll(tmp); rerr != nil {
+			talk.Text(fmt.Sprintf("shapes: the temp folder was not removed: %v\n", rerr))
+		}
+	}()
+	real, err := secretsGit(ctx, environ, dir, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	if err != nil {
+		return fail(err)
+	}
+	store := []string{"GIT_OBJECT_DIRECTORY=" + tmp, "GIT_ALTERNATE_OBJECT_DIRECTORIES=" + real}
+	// An empty file is the empty tree's source for a root commit.
+	empty := filepath.Join(tmp, "empty")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		return fail(err)
+	}
+	code := exitDone
+	for sha := range strings.FieldsSeq(list) {
+		base, tip, err := shapesPatchPair(ctx, environ, store, dir, empty, sha)
+		if err != nil {
+			return fail(err)
+		}
+		env := append(slices.Clone(read.env), store...)
+		env = append(env, "BASE_SHA="+base, "HEAD_SHA="+tip)
+		if c := shapesReader(ctx, read.node, dir, env, stderr, "--repo", "."); c > code {
+			code = c
+		}
+	}
+	return code
+}
+
+// shapesPatchPair makes the two commits shapesPatches describes for the commit sha, in the scratch store; empty is an
+// empty file.
+func shapesPatchPair(ctx context.Context, environ, store []string, dir, empty, sha string) (string, string, error) {
+	ids, err := secretsGit(ctx, environ, dir, "log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%T", sha)
+	if err != nil {
+		return "", "", err
+	}
+	f := strings.Split(ids, "\x00")
+	if len(f) != 7 {
+		return "", "", errors.New("git log wrote a record the check cannot read")
+	}
+	who := append(slices.Clone(store),
+		"GIT_AUTHOR_NAME="+f[0], "GIT_AUTHOR_EMAIL="+f[1], "GIT_AUTHOR_DATE="+f[2],
+		"GIT_COMMITTER_NAME="+f[3], "GIT_COMMITTER_EMAIL="+f[4], "GIT_COMMITTER_DATE="+f[5])
+	line, err := secretsGit(ctx, environ, dir, "rev-list", "--parents", "-n", "1", sha)
+	if err != nil {
+		return "", "", err
+	}
+	parents := strings.Fields(line)[1:]
+	var auto string
+	switch {
+	case len(parents) == 0:
+		auto, err = secretsGit(ctx, environ, dir, "hash-object", "-t", "tree", empty)
+	case len(parents) == 1 || len(parents) > 2:
+		// An octopus is read against its first parent, which is stricter.
+		auto, err = secretsGit(ctx, environ, dir, "rev-parse", parents[0]+"^{tree}")
+	default:
+		// A conflicted merge ends 1 and still writes the tree it made, with the markers in it: that is the tree read.
+		res, rerr := progRun{name: "git", dir: dir, args: []string{"merge-tree", "--write-tree", "--no-messages", parents[0], parents[1]}, env: overVars(overVars(environ, gitScanEnv()), who), timeout: outputTimeout}.do(ctx)
+		if rerr != nil || res.Code > 1 {
+			return "", "", fmt.Errorf("git merge-tree of a merge failed (%d): %w", res.Code, rerr)
+		}
+		auto, _, _ = strings.Cut(strings.TrimSpace(string(res.Stdout)), "\n")
+	}
+	if err != nil {
+		return "", "", err
+	}
+	mk := func(tree string, parent ...string) (string, error) {
+		args := []string{"commit-tree", tree, "-m", "x"}
+		for _, p := range parent {
+			args = append(args, "-p", p)
+		}
+		out, err := output(ctx, environ, dir, append(gitScanEnv(), who...), "git", args...)
+		return strings.TrimSpace(string(out)), err
+	}
+	base, err := mk(auto)
+	if err != nil {
+		return "", "", err
+	}
+	tip, err := mk(f[6], base)
+	if err != nil {
+		return "", "", err
+	}
+	return base, tip, nil
 }
