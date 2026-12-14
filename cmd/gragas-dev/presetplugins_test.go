@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -86,7 +87,8 @@ func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 	v, src := fakeGragasModule(t)
 	account := t.TempDir()
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+account)
-	n, marked, said, err := presetPlugins(t.Context(), environ, src, "../..", "", 0)
+	root, environ := contract3Root(t, environ)
+	n, marked, said, err := presetPlugins(t.Context(), environ, src, root, "", 0)
 	// The member names each pinned plugin no rule binds before the check's
 	// answer, so the fake's line is the last.
 	lines := strings.Split(said, "\n")
@@ -111,7 +113,8 @@ func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 	t.Parallel()
 	v, src := fakeGragasModule(t)
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
-	_, _, wrote, said, err := presetPluginsRun(t.Context(), environ, src, "../..", presetOpts{write: true})
+	root, environ := contract3Root(t, environ)
+	_, _, wrote, said, err := presetPluginsRun(t.Context(), environ, src, root, presetOpts{write: true})
 	if wrote != 0 {
 		t.Fatalf("the member with -write over the tree wrote %d files; want none, the fake's apply changes nothing", wrote)
 	}
@@ -121,6 +124,62 @@ func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 	if lines := strings.Split(said, "\n"); lines[len(lines)-1] != "the fake: 1 preset file compared" {
 		t.Errorf("the member with -write said %q; want the fake's check after the apply", said)
 	}
+}
+
+// contract3Root is a root of the tree's own pins, plugins and presets, in a
+// folder of the test's, with the plugin lock the contract 3 form holds: the
+// tree's plugins/lock.json once its bundles are at contract 3, and until then
+// one written here from the pins of tools.yaml, so the member's lock check is
+// held to the lock this gragas reads and not to the tree's. environ gains the
+// tree's releases folder, which the pin of the root is found in.
+func contract3Root(t *testing.T, environ []string) (string, []string) {
+	t.Helper()
+	root := t.TempDir()
+	for _, name := range []string{".gragas", "plugins", "presets"} {
+		if err := os.CopyFS(filepath.Join(root, name), os.DirFS(filepath.Join("..", "..", name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"tools.yaml"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pins, err := readPluginPins(mustRead(t, filepath.Join(root, "tools.yaml")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The lock is sorted by name and then version.
+	slices.SortFunc(pins, func(a, b pluginPin) int { return strings.Compare(a.ref(), b.ref()) })
+	entries := make([]string, 0, len(pins))
+	for _, p := range pins {
+		entries = append(entries, `{"name": "`+p.name+`", "version": "`+p.version+`", "source": "file:`+p.name+`", "digest": "`+p.digest+`"}`)
+	}
+	lock := `{"contract": 3, "plugins": [` + strings.Join(entries, ", ") + "]}\n"
+	if err := os.WriteFile(filepath.Join(root, "plugins", "lock.json"), []byte(lock), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "plugins", "lock.yaml")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	rels, err := filepath.Abs(filepath.Join("..", "..", pinned.Releases))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root, append(slices.Clone(environ), pinned.ReleasesVar+"="+rels)
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 // fakeGragasModule is the state folder's variable and a module whose
@@ -170,7 +229,8 @@ func TestTheMembersCallLimitIsStampedOnTheGragasItBuilds(t *testing.T) {
 		{2 * time.Minute, "the fake: 1 preset file compared, its calls held to 2m0s", "each plugin call held to a limit of 2m0s this run's build stamped"},
 	} {
 		environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
-		_, _, said, err := presetPlugins(t.Context(), environ, src, "../..", "", row.limit)
+		root, environ := contract3Root(t, environ)
+		_, _, said, err := presetPlugins(t.Context(), environ, src, root, "", row.limit)
 		lines := strings.Split(said, "\n")
 		if err != nil || lines[len(lines)-1] != row.last || !strings.HasPrefix(lines[0], "gragas preset --check ran in ") || !strings.HasSuffix(lines[0], row.held) {
 			t.Errorf("the member with a call limit of %s: said %q, error %v; want its first line to end %q and its last %q", row.limit, said, err, row.held, row.last)
@@ -522,7 +582,7 @@ func TestTheWriteIsThePinnedPluginsPresetsAlone(t *testing.T) {
 }
 
 func TestTheLockIsHeldToThePins(t *testing.T) {
-	lock, err := hostfs.DecodePluginLock([]byte("version: 1\nplugins:\n  -\n    name: golangci-lint\n    version: 1.0.0\n    source: local\n    digest: \"" + pinDigest + "\"\n"))
+	lock, err := hostfs.DecodePluginLock([]byte(`{"contract": 3, "plugins": [{"name": "golangci-lint", "version": "1.0.0", "source": "file:golangci-lint", "digest": "` + pinDigest + `"}]}` + "\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
