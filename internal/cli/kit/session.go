@@ -29,7 +29,7 @@ type Build struct {
 type Session interface {
 	Screen
 	// Aside writes line on standard error, whatever the answer's form: the
-	// hook hands it to the agent whose edit guard edit refuses.
+	// a hook hands it to the agent.
 	Aside(line string)
 	// End draws how the run ended and returns the code it ends with.
 	End(e Ending) int
@@ -73,27 +73,6 @@ type Operations interface {
 	// Listings are what the folder holds, listed, and the contract commands'
 	// operations beside them.
 	Listings
-	// Guarding is what guard reaches.
-	Guarding
-}
-
-// Guarding is what the guard reaches of a run: the core's judgement of the
-// edit on standard input.
-type Guarding interface {
-	// GuardEdit reads the proposed edit from standard input, as the agent's
-	// hook gives it, and judges it in the working folder: allowed with no
-	// lifecycle field changed, refused otherwise, and refused whenever it
-	// cannot be read or judged. The one error is a folder that holds no
-	// rulebook or one not ready to read.
-	GuardEdit(ctx context.Context) (model.Guard, *model.Refusal, error)
-	// GuardStaged judges the change staged in the working folder's
-	// repository, HEAD against the index: allowed when every lifecycle field
-	// it changes is recorded by a history line it appends, and every line it
-	// appends replays to its own plan digest and to the staged bytes; refused
-	// otherwise, and whenever it cannot be read or replayed. The one error is
-	// a folder that holds no rulebook or one not ready to read. mergeHook is
-	// a run as git's pre-merge-commit hook, before git records the merge.
-	GuardStaged(ctx context.Context, mergeHook bool) (model.Guard, *model.Refusal, error)
 }
 
 // Cmd is the cobra command of a run, which only the root knows the type of.

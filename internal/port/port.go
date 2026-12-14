@@ -463,7 +463,7 @@ type Lock interface {
 // merge, and none, an empty list, for histories with no common commit; a
 // rev that does not exist is an error matching ErrNoRev. It is a capability
 // a caller tests for by type assertion, kept off the interface, which holds
-// ten methods (go.style.1). guard staged and the gate ask it of a merge
+// ten methods (go.style.1). the gate asks it of a merge
 // whose sides have no one merge base, and judge no such merge without it.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.

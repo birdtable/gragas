@@ -22,16 +22,14 @@ const (
 )
 
 // CheckAsk is one check in a rulebook: the repository's root, the base ref
-// the settings name, "" for none, the names file validate reads, the
-// replayer of the history lines' commands, as guard staged's, and the opener
-// of the repository's history. OpenHistory is called only once the folder is
+// the settings name, "" for none, the names file validate reads and the
+// opener of the repository's history. OpenHistory is called only once the folder is
 // known to hold one rulebook: a folder with none is the old check's, which
 // needs no git.
 type CheckAsk struct {
 	Root        model.Root
 	BaseRef     string
 	NamesFile   string
-	Replay      Replayer
 	OpenHistory func() (port.History, error)
 	// Contracts is the Schema port over the contract's schemas, which the
 	// proof grid is read by. A nil Contracts refuses a rulebook that holds a
@@ -46,10 +44,7 @@ type CheckAsk struct {
 // CheckRulebook is gragas check in a rulebook (S14, S40, A38): validate's
 // findings of the working folder, then the gate over HEAD's history against
 // the merge base of HEAD and the base ref, read through History and never
-// from the disk (cli.process.2). Each commit since the merge base is judged
-// as guard staged judges a commit a merge brings in, so a change committed
-// with the hooks bypassed is found as the hook would have found it
-// (agents.guards.1). The listing and its word come from this one function
+// from the disk (cli.process.2). The listing and its word come from this one function
 // (cli.commands.17). No base ref, no git, a shallow clone, or a base ref with
 // no one merge base with HEAD is a refusal, not ready, naming what to set or
 // fetch. The error is a folder with no rulebook, or one not ready to read,
@@ -64,7 +59,7 @@ type CheckAsk struct {
 func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.RulebookCheck, *model.Refusal, error) {
 	// The one rulebook first, before the names file or the journal is read.
 	if _, err := format.Find(p.Tree, ask.Root); err != nil {
-		if !noOneBook(err) || ask.BaseRef == "" || ask.Replay == nil || ask.OpenHistory == nil {
+		if !noOneBook(err) || ask.BaseRef == "" || ask.OpenHistory == nil {
 			return model.RulebookCheck{}, nil, fmt.Errorf("find the rulebook: %w", err)
 		}
 		return checkGone(ctx, p, ask, err)
@@ -86,8 +81,8 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		}
 		return out, &r, err
 	}
-	if ask.Replay == nil || ask.OpenHistory == nil {
-		return out, nil, errors.New("check needs a replayer and a history")
+	if ask.OpenHistory == nil {
+		return out, nil, errors.New("check needs a history")
 	}
 	h, err := ask.OpenHistory()
 	if r, ok := AsRefusal(err); ok {
@@ -162,48 +157,11 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 	if in.History, err = readOr(head, ask.Root, hist); err != nil {
 		return in, nil, err
 	}
-	if in.Unrecorded, out.Commits, err = judgeCommits(ctx, p, ask, base, hist); err != nil {
-		return in, nil, err
-	}
 	in.Releases, out.Releases, err = releases(ctx, p, ask.Root, hist)
 	if err == nil && out.Releases == 0 {
 		out.Unavailable = append(out.Unavailable, lifecycle.NoReleaseRead())
 	}
 	return in, nil, err
-}
-
-// judgeCommits judges each commit since base as guard staged judges a commit
-// a merge brings in: against its own parent, so a branch that merged
-// another holds each side's plans over the tree they were made on. Every
-// commit is judged, never only up to the first refused: a commit after a
-// hand edit is held to its own lines over a parent that holds the edit.
-func judgeCommits(ctx context.Context, p port.Ports, ask CheckAsk, base, hist string) ([]model.GateFinding, int, error) {
-	commits, err := p.History.Commits(ctx, ask.Root, base, "HEAD")
-	if err != nil {
-		return nil, 0, err
-	}
-	s := &staged{ctx: ctx, p: p, ask: StagedAsk{Root: ask.Root, Replay: ask.Replay}}
-	var out []model.GateFinding
-	for _, c := range commits {
-		// A merge whose sides have more than one merge base, as after a
-		// criss-cross merge, is held to each (staged.threeWay); one whose
-		// sides have none is refused, and so is a finding here.
-		g, why, hint, err := s.broughtIn(c)
-		switch {
-		case err != nil:
-			return nil, 0, err
-		case why == "":
-		case len(g.Changes) > 0:
-			out = append(out, lifecycle.Unrecorded(short(c.ID), g.Changes)...)
-		default:
-			file := g.Path
-			if file == "" {
-				file = hist
-			}
-			out = append(out, lifecycle.UnrecordedCommit(short(c.ID), file, why, hint))
-		}
-	}
-	return out, len(commits), ctx.Err()
 }
 
 // releases are the repository's release tags, each with the digests of the

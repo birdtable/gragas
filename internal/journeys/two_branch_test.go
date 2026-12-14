@@ -13,9 +13,9 @@ import (
 // The two-branch journeys run the built binary over a
 // real git repository (tests.doubles.5): two branches off one base each change
 // the rulebook through its commands, are merged as a person merges them, and
-// the merge is then judged by guard staged, validate and check. Each is one
+// the merge is then judged by validate and check. Each is one
 // longest path, from the base to the merged tree's verdict; a unit test of the
-// gate or the guard alone holds hand-written files, never what git leaves after
+// gate alone holds hand-written files, never what git leaves after
 // a real merge of what the commands wrote, which is what these hold.
 
 // twoBranchRules is the promote rulebook with go.errors.3 a may, so two rules
@@ -75,7 +75,7 @@ func twoBranches(t *testing.T, dir string, env map[string]string, onSide, onMain
 }
 
 // mergeSide merges side into main, uncommitted. A conflict in history.jsonl
-// is resolved as guard staged's own hint says, by git merge-file --union of
+// is resolved as a person resolves it, by git merge-file --union of
 // the three stages, and one in withdrawn.yaml by taking HEAD's list with what
 // the other side added, unless it is named in ours; each file of ours is taken
 // as main holds it, and is not combined first; any
@@ -122,8 +122,7 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 // TestTwoBranchesThatEachPromoteARuleMergeAndEndDone (A38): main withdraws
 // 2.0.0 and side 1.0.0, each appending to the withdrawn list the base holds;
 // side merged, withdrawn.yaml taken as HEAD's with side's entry added and
-// history.jsonl resolved by union as guard staged's hint says, passes guard
-// staged and is committed; validate and check against the base then end done,
+// history.jsonl resolved by union, is committed; validate and check against the base then end done,
 // its listing at 80 columns the golden, and the history holds each withdraw.
 // Risk: two people who each change the rulebook by a command on their own
 // branch cannot merge and keep a rulebook the gate passes, or the merge loses
@@ -137,7 +136,6 @@ func TestTwoBranchesThatEachPromoteARuleMergeAndEndDone(t *testing.T) {
 		func() { withdrawApplied(t, dir, env, "1.0.0") },
 		func() { withdrawApplied(t, dir, env, "2.0.0") })
 	mergeSide(t, dir, env)
-	allowed(t, "guard staged on the merge", staged(t, dir, env))
 	commitAll(t, dir, env)
 
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))
@@ -175,7 +173,6 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 	if n := strings.Count(read(t, dir, "withdrawn.yaml"), "release: 1.0.0\n"); n != 1 {
 		t.Fatalf("the merged withdrawn list holds 1.0.0 %d times, want once:\n%s", n, read(t, dir, "withdrawn.yaml"))
 	}
-	allowed(t, "guard staged on the merge", staged(t, dir, env))
 	commitAll(t, dir, env)
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))
 

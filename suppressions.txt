@@ -39,8 +39,6 @@ exec-args internal/host/git/git_test.go # test: git with the case's words in a t
 exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
 exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
 exec-args internal/host/git/remote_ssh_test.go # test: the stand-in ssh runs git upload-pack of the temp repository
-exec-args internal/journeys/guard_merge_test.go # test: git with the journey's words in a temp repository
-exec-args internal/journeys/guard_staged_test.go # test: git with the journey's words in a temp repository
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags

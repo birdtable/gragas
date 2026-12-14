@@ -8,8 +8,6 @@ $ gragas --help
 
     gragas validate                            list the findings and notices
     gragas validate --json                     as one JSON document
-    gragas guard edit                          judge an edit on standard input
-    gragas guard staged                        judge the staged change
     gragas coverage                            list it
     gragas coverage --json                     as one JSON document
     gragas tools                               list them
@@ -81,8 +79,6 @@ $ gragas --help
                                           holds it
     fetch [--flags]                       Fetch the rulebook release a project's
                                           pin or a rulebook's parent names
-    guard [command]                       Refuse a hand edit of a lifecycle
-                                          field
     help [command]                        Help about any command
     init [--flags]                        Set up a project or a rulebook
     journal [command]                     List, recover or restore runs that

@@ -1,7 +1,5 @@
   gragas validate                            list the findings and notices
   gragas validate --json                     as one JSON document
-  gragas guard edit                          judge an edit on standard input
-  gragas guard staged                        judge the staged change
   gragas coverage                            list it
   gragas coverage --json                     as one JSON document
   gragas tools                               list them

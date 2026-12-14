@@ -120,24 +120,8 @@ func byID(id string, later bool) filesOf {
 	}
 }
 
-// exclusionFiles are the files of an exclusion plan: the overlay's
-// exclusions, the sources and decisions its decision may add, and the
-// history. No rule's file.
-func exclusionFiles(l format.Loaded) (model.PlanFiles, error) {
-	return model.PlanFiles{
-		Exclusions: path.Join(l.Dir, format.ExclusionsFile), Sources: path.Join(l.Dir, format.SourcesFile),
-		Decisions: path.Join(l.Dir, format.DecisionsFile), History: path.Join(l.Dir, format.HistoryFile),
-	}, nil
-}
-
 func compose(ctx context.Context, p port.Ports, ask model.ChangeAsk, id string, plan planOf) (*Change, *model.Refusal, error) {
 	return composeTo(ctx, p, ask, byID(id, false), plan)
-}
-
-// composeAt is compose, and where the id is one that two rules took, it writes
-// to the file of the later rule when later is set: the rule a renumber means.
-func composeAt(ctx context.Context, p port.Ports, ask model.ChangeAsk, id string, plan planOf, later bool) (*Change, *model.Refusal, error) {
-	return composeTo(ctx, p, ask, byID(id, later), plan)
 }
 
 func composeTo(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesOf, plan planOf) (*Change, *model.Refusal, error) {

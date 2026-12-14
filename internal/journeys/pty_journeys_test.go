@@ -110,17 +110,6 @@ func TestThePtyProve(t *testing.T) {
 	runJourney(t, "prove")
 }
 
-// TestThePtyOwnerFlow: the owner at a terminal, in a
-// rulebook under git: a status changed by hand refused by guard staged naming
-// the command that records it, and check over a promote committed whole
-// ending done against the base.
-// Risk: the flow a person runs most draws a screen that misleads them, or a
-// refusal that names no way through.
-func TestThePtyOwnerFlow(t *testing.T) {
-	t.Parallel()
-	runJourney(t, "owner")
-}
-
 // TestThePtyLink: explain at a terminal, in the link journey's rulebook
 // with go.errors.1 promoted and bound, reads the rule as planned, unproven, with
 // its binding. Risk: a rule bound and not yet proved that a person at a

@@ -223,19 +223,6 @@ func commandOf(t *testing.T, bin, dir string, env map[string]string, args ...str
 	return c
 }
 
-// gitSettings names git's own settings for a test's home, for a test that runs
-// git itself (the binary's git is handed its environment by host/git, which
-// starts it empty and sets HOME alone): its .gitconfig as the global file, since Inherited keeps testenv's GIT_CONFIG_GLOBAL, which would hide
-// it, and no system file. These are git's variables, the same on every system, so
-// git finds the identity wherever the system keeps the home.
-func gitSettings(env map[string]string) []string {
-	home := env[homeKey]
-	if home == "" {
-		return nil
-	}
-	return []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + filepath.Join(home, ".gitconfig")}
-}
-
 // fixture is a rulebook repository in a folder of the test's own: the base
 // fixture book, which validate reads done (fixture_test.go).
 func fixture(t *testing.T) string {

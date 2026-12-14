@@ -206,17 +206,6 @@ func example(tree port.Tree, root model.Root, word, from string) ([]byte, string
 	return nil, "", fmt.Errorf("read %s: %w", from, err)
 }
 
-// confinePairPath refuses a binding's pair path that proof would not place:
-// one that is not relative, clean and inside the fixture (proof.Confine). A
-// nil or empty path is none, and holds.
-func confinePairPath(p *string) error {
-	if p == nil || *p == "" || proof.Confine(*p) == nil {
-		return nil
-	}
-	return &lifecycle.Refusal{Msg: fmt.Sprintf("the pair path %q does not name a place inside the fixture", *p),
-		Hint: "give a relative path with no empty, \".\" or \"..\" part, such as src/bad.go"}
-}
-
 // notWordRune is a rune an extension of letters and digits does not hold.
 func notWordRune(c rune) bool {
 	return (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9')

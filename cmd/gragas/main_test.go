@@ -16,10 +16,8 @@ import (
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/assets"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
-	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -78,17 +76,6 @@ func TestMainFindsTheTableOfEndingsWhole(t *testing.T) {
 	t.Parallel()
 	if err := endings(); err != nil {
 		t.Errorf("main's check of the table: %v", err)
-	}
-}
-
-// TestTheLineCapHoldsTheHooksInput: the terminal main wires reads a line as
-// long as the guard's hook input, the largest real input it is handed, so the
-// cap on a line never refuses what guard edit would take.
-// Risk: the hook input's cap is raised and the terminal refuses it first.
-func TestTheLineCapHoldsTheHooksInput(t *testing.T) {
-	t.Parallel()
-	if term.MaxLineBytes < coreapi.MaxHookInput {
-		t.Errorf("term.MaxLineBytes = %d, below coreapi.MaxHookInput = %d", term.MaxLineBytes, coreapi.MaxHookInput)
 	}
 }
 

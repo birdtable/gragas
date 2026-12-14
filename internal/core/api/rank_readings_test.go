@@ -12,65 +12,6 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// TestARankedRebindIsPlannedPreviewedAndAppliedWithTheRankersOfEachReading:
-// a rebind of go.errors.1's
-// lint-a value, true to false, that the plugin of lint-a ranks tighter or the
-// same needs no decision at the first reading, at the dry run and at the
-// apply, and the apply writes the value; each reading opens the plugin to
-// rank, asks it once and closes it before the next. The weaker word wants a decision at
-// the first reading. The plant is rankers made once for the request and
-// closed after the first reading, which ranks the dry run's value unknown,
-// so the dry run fails on a loosening.
-func TestARankedRebindIsPlannedPreviewedAndAppliedWithTheRankersOfEachReading(t *testing.T) {
-	t.Parallel()
-	rules := strings.Replace(presetRules, "key: wrap-errors\n        value: true\n        severity: error\n",
-		"key: wrap-errors\n        value: true\n        severity: error\n        rung: 1\n        run_point: commit\n", 1)
-	for _, word := range []plugin.Word{plugin.WordTighter, plugin.WordSame} {
-		w, root := presetWorldWith(t, rules)
-		p, asked := ranking(w, root, word)
-		ctx := context.Background()
-		value := any(false)
-		req := model.RebindRule{ID: "go.errors.1", Tool: "lint-a", Target: "source", Key: "wrap-errors", Value: &value}
-		c, ref, err := coreapi.Rebind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas rebind go.errors.1")}, req)
-		if err != nil || ref != nil {
-			t.Fatalf("%s: rebind: %v, %v", word, ref, err)
-		}
-		// each reading opens the plugin twice, once for its preset
-		// (presetPlugins) and once to rank, and closes both before it ends
-		readings := func(at string, n int) {
-			t.Helper()
-			if opened, closed := p.Opened(); opened != 2*n || closed != 2*n || len(asked()) != n {
-				t.Errorf("%s: after %s opened %d, closed %d, asked %d; want %d opened and closed and %d asked", word, at, opened, closed, len(asked()), 2*n, n)
-			}
-		}
-		readings("the first reading", 1)
-		shown, ok := c.Preview(ctx)
-		if !ok {
-			t.Fatalf("%s: the dry run: %+v", word, shown)
-		}
-		readings("the dry run", 2)
-		out := c.Apply(ctx, "")
-		if out.Word != model.Done || out.Nothing {
-			t.Fatalf("%s: apply ended %q (%v)", word, out.Word, out.Cause)
-		}
-		if opened, closed := p.Opened(); opened != 2*len(asked()) || opened != closed || len(asked()) < 3 {
-			t.Errorf("%s: after the apply opened %d, closed %d, asked %d; want the apply's readings each to open, ask and close", word, opened, closed, len(asked()))
-		}
-		if rules := read(t, w, root, "book/language/go/rules/errors.yaml"); !strings.Contains(rules, "key: wrap-errors\n        value: false") {
-			t.Errorf("%s: the value is not written:\n%s", word, rules)
-		}
-	}
-
-	w, root := presetWorldWith(t, rules)
-	ranking(w, root, plugin.WordWeaker)
-	value := any(false)
-	req := model.RebindRule{ID: "go.errors.1", Tool: "lint-a", Target: "source", Key: "wrap-errors", Value: &value}
-	_, ref, err := coreapi.Rebind(context.Background(), w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas rebind go.errors.1")}, req)
-	if err != nil || ref == nil || !strings.Contains(ref.Observed(), "decision") {
-		t.Errorf("a weaker value: %v, %v; want refused for a decision", ref, err)
-	}
-}
-
 // TestTheRankingPluginOfAToolIsTheOneThatServesTheTestedVersion: of two plugins of lint-a, tested at
 // 2.5.0, the one whose range serves 2.5.0 ranks, at 2.5.0, wherever List puts
 // it, and the other is opened, closed and never asked; two that both serve

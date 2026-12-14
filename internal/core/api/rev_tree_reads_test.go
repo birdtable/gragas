@@ -1,12 +1,10 @@
 package coreapi_test
 
 import (
-	"context"
 	"errors"
 	"io/fs"
 	"math"
 	"reflect"
-	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -155,48 +153,4 @@ func TestARevTreeReadsWithTheDisksBoundsAndRefusals(t *testing.T) {
 			t.Errorf("%s of the rev tree's root = %v, want it refused there", name, err)
 		}
 	}
-}
-
-// TestAReplayReadsItsInputAtTheRevAndNeverFromTheWorkingTree: a replayed
-// command that reads a file by ReadWithin of SoleName, as rule pair reads its
-// examples, reads the commit's file when the working tree has none, and is
-// refused when only the working tree has it.
-// Risk: a commit that records pairs and removes their sources refused though
-// history holds every byte, and a pair recorded from an untracked file passing.
-func TestAReplayReadsItsInputAtTheRevAndNeverFromTheWorkingTree(t *testing.T) {
-	t.Parallel()
-	const src = "pairs-src/go.logging.1/1/good.go"
-	reading := func(root model.Root, promote func(context.Context, port.Ports) (*coreapi.Change, *model.Refusal, error)) func(context.Context, port.Ports, string) (*coreapi.Change, *model.Refusal, error) {
-		return func(ctx context.Context, p port.Ports, _ string) (*coreapi.Change, *model.Refusal, error) {
-			if _, err := p.Tree.ReadWithin(root, src, 1<<10, port.SoleName); err != nil {
-				return nil, nil, err
-			}
-			return promote(ctx, p)
-		}
-	}
-	t.Run("at the rev only", func(t *testing.T) {
-		t.Parallel()
-		w, root, promote := promoteStagedWith(t, testWho, map[string]string{src: "package good\n"})
-		if _, err := w.Ports().Tree.Stat(root, src); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("the working tree holds %s (%v), want it only at the rev", src, err)
-		}
-		_, ref, err := coreapi.GuardStaged(t.Context(), w.Ports(), coreapi.StagedAsk{Root: root, Replay: reading(root, promote), Run: "guard-1", Engine: "v0.0.0-test"})
-		if err != nil || ref != nil {
-			t.Fatalf("a replay whose input the commit holds: ref = %v, err = %v; want it allowed", ref, err)
-		}
-	})
-	t.Run("on disk only", func(t *testing.T) {
-		t.Parallel()
-		w, root, promote := promoteStaged(t)
-		if err := w.Ports().Writer.Replace(root, src, []byte("package good\n")); err != nil {
-			t.Fatal(err)
-		}
-		_, ref, err := coreapi.GuardStaged(t.Context(), w.Ports(), coreapi.StagedAsk{Root: root, Replay: reading(root, promote), Run: "guard-1", Engine: "v0.0.0-test"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if ref == nil || !strings.Contains(ref.Observed(), src) {
-			t.Fatalf("a replay whose input only the working tree holds: ref = %v; want it refused naming %s", ref, src)
-		}
-	})
 }

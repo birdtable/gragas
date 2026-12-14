@@ -124,10 +124,10 @@ func TestInitGoldens(t *testing.T) {
 	}
 }
 
-// TestInitJSONCarriesTheGuardLines: the three guard lines, the gate's rule and
-// the ignore line are in the document of the dry run and of the apply, and
-// the validate of the result says zero rules in JSON.
-func TestInitJSONCarriesTheGuardLines(t *testing.T) {
+// TestInitJSONCarriesTheIgnoreLine: the ignore line is in the document of the
+// dry run and of the apply, and the validate of the result says zero rules in
+// JSON.
+func TestInitJSONCarriesTheIgnoreLine(t *testing.T) {
 	t.Parallel()
 	dir := newFolder(t)
 	r := initRun(t, dir, "80", append(initFlags(), "--json")...)
@@ -136,15 +136,13 @@ func TestInitJSONCarriesTheGuardLines(t *testing.T) {
 	}
 	var d struct {
 		Data struct {
-			Guard  []string `json:"guard"`
-			Gate   string   `json:"gate"`
-			Ignore string   `json:"ignore"`
+			Ignore string `json:"ignore"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("not one JSON document: %v\n%s", err, r.stdout)
 	}
-	if len(d.Data.Guard) != 3 || d.Data.Guard[0] != "gragas guard staged || exit 2" || d.Data.Guard[1] != "gragas guard edit || exit 2" || d.Data.Guard[2] != "gragas guard staged --merge-hook || exit 2" || d.Data.Ignore != ".gragas/state.yaml" {
+	if d.Data.Ignore != ".gragas/state.yaml" {
 		t.Errorf("data = %+v", d.Data)
 	}
 	uitest.Golden(t, "json-init-declined", r.stdout)

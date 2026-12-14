@@ -86,7 +86,7 @@ func withApply(argv []string, end int) []string {
 // plan is made with. record is the spelling the plan, its digest, the journal
 // and a rule's history hold: always POSIX, whatever the run's dialect, so the
 // record is data that does not move with the shell. A plan made in PowerShell
-// is the same plan checked from Git Bash, and guard staged splits a history
+// is the same plan checked from Git Bash, and splitLine splits a history
 // line back into its words by POSIX's rules alone (splitLine). applies is
 // argv with --apply as the run prints it to type, in the run's dialect.
 // A value either line cannot carry is an error.

@@ -159,11 +159,11 @@ func TestTwoRecordsUnderOneKeyAreListedByLoadAndNotLifted(t *testing.T) {
 		!strings.Contains(found[0].Msg, "example/base.errors.1/2 is written twice (first on line 15)") {
 		t.Fatalf("findings %+v", l.Findings)
 	}
-	// the finding names the way guard staged's refusal of the
-	// merge names, never a hand renumber, which guard staged refuses too
+	// the finding names the way through the merge,
+	// never a hand renumber
 	if f := found[0]; strings.Contains(f.Msg+f.Fix, "highest number") ||
 		!strings.Contains(f.Fix, "drop one side's commit") || !strings.Contains(f.Fix, "gragas rule exclude") {
-		t.Errorf("the finding names a way the guard refuses: %q, fix %q", f.Msg, f.Fix)
+		t.Errorf("the finding names a hand renumber: %q, fix %q", f.Msg, f.Fix)
 	}
 	if _, err := render(lift("2", map[string]string{"who": "team-b"})); err == nil || !strings.Contains(err.Error(), "2 records share the key") {
 		t.Errorf("lifting a doubled key: %v", err)

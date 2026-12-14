@@ -102,10 +102,9 @@ func (r reader) loadRest(st model.Structure) error {
 
 // exclusionKeys reads the exclusions and lists a key written twice: two
 // branches that each excluded the rule took the same next number, and a
-// merge made past guard staged holds both records (S4). No command
-// renumbers or removes a record, and a hand renumber is a change with no
-// line, so the finding names the way guard staged's refusal of that merge
-// names: one side's commit dropped, and its exclusion made again through
+// merge holds both records (S4). No command renumbers or removes a
+// record, and a hand renumber is a change with no line, so the finding
+// names the way through: one side's commit dropped, and its exclusion made again through
 // its command on the merge (A38).
 func (r reader) exclusionKeys() func(*ordered.Map) model.Exclusion {
 	first := map[string]int{}
@@ -114,7 +113,7 @@ func (r reader) exclusionKeys() func(*ordered.Map) model.Exclusion {
 		key := fmt.Sprintf("%s/%s/%d", e.Overlay, e.Rule, e.Number)
 		if line, ok := first[key]; ok {
 			r.out.Findings = append(r.out.Findings, Finding{File: join(r.dir, ExclusionsFile), Line: m.Line, Msg: fmt.Sprintf(
-				"the exclusion %s is written twice (first on line %d): two branches each took the number, and guard staged refuses the merge that keeps both", key, line),
+				"the exclusion %s is written twice (first on line %d): two branches each took the number, and the merge that keeps both is refused", key, line),
 				Fix: "make the merge again: drop one side's commit that takes the number, merge again, then exclude the rule again with gragas rule exclude on the merge, which takes the next number"})
 		} else {
 			first[key] = m.Line

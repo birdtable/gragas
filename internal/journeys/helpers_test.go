@@ -141,16 +141,6 @@ func localParent(t *testing.T, dir string, env map[string]string) string {
 	return source
 }
 
-// fetchParent fetches the parent localParent pinned, as a person does, by
-// fetch --apply, so the release is in the cache.
-func fetchParent(t *testing.T, dir string, env map[string]string) {
-	t.Helper()
-	r := run(t, dir, env, "fetch", "--apply")
-	if r.code != 0 || !cachedParent(t, env) {
-		t.Fatalf("fetch --apply did not keep the parent: exit %d\n%s%s", r.code, r.stdout, r.stderr)
-	}
-}
-
 // cachedParent says whether the releases cache holds a release's bundle:
 // a folder a fetch kept.
 func cachedParent(t *testing.T, env map[string]string) bool {
