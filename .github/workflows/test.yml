@@ -61,6 +61,11 @@ jobs:
     with:
       select: domain
       domains-file: gate/domains.txt
+      # The next release is v0.2.0, a new minor version of a v0 module, so the api job (apidiff against v0.1.1)
+      # takes a removal as new by design, and a release with any other tag is red. Here it is the exported
+      # cmd/gragas-dev.FetchHTTPS, deleted because the pinned tools are fetched and checked by hatch tools.
+      # Drop this line once v0.2.0 is tagged.
+      api-next: v0.2.0
       # cgo: each job that sets up Go sets CGO_ENABLED=1, so the store's DuckDB engine is compiled, vetted and tested
       # as it ships. build-targets' cross builds stay CGO_ENABLED=0.
       cgo: true
