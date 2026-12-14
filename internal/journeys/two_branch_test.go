@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
@@ -153,6 +154,17 @@ func TestTwoBranchesThatEachPromoteARuleMergeAndEndDone(t *testing.T) {
 	}
 }
 
+// nextSecond returns when the wall clock's second has changed, at most a second
+// on. Two withdraws of one release that fall in the same second write one
+// history line byte for byte, which git merges as one change and leaves nothing
+// to commit; the journey needs the two lines it was written to read.
+func nextSecond() {
+	start := time.Now().Unix()
+	for time.Now().Unix() == start {
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries (A38):
 // 1.0.0 withdrawn on main and on side, the two lines kept by the union, is
 // one gate finding of check that names the release and both entries. Each
@@ -167,7 +179,7 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 	dir, env := twoBranchRepo(t)
 	twoBranches(t, dir, env,
 		func() { withdrawApplied(t, dir, env, "1.0.0") },
-		func() { withdrawApplied(t, dir, env, "1.0.0") })
+		func() { nextSecond(); withdrawApplied(t, dir, env, "1.0.0") })
 	mergeSide(t, dir, env)
 	allowed(t, "guard staged on the merge", staged(t, dir, env))
 	commitAll(t, dir, env)
