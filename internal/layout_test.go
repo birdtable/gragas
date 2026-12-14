@@ -342,7 +342,7 @@ func releaseTagsExcept(files map[string]string, waived map[string][]string) []st
 
 // layoutWaivers is what gate/exemptions.yaml waives of go.layout.4 on the day
 // today: a row's path is a recipe, a colon and the comma-separated names of
-// the members it exempts ("Taskfile.yml:lint,lint-diff-system"), and the row
+// the members it exempts ("Taskfile.yml:lint,lint-diff-system,vet-system,vuln-system,licences-system,cross"), and the row
 // holds while its expiry is not before today; an empty today judges no
 // expiry, as the tree's check does, since no test reads a clock and the gate's
 // own exemptions check fails an expired row on its clock. A row past its expiry waives
