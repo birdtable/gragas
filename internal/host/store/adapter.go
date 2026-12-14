@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/go-sql/load"
-	_ "github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
+	"github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -88,6 +88,22 @@ func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model
 	return byName, nil
 }
 
+// refusesTheRulebook is whether a failure of load.Lines is the rulebook's fault:
+// a line that does not read as the table's row, or a row the table's own rules
+// refuse (a key, a type or a range). A cancelled context and the engine's own
+// failures, a DuckDB I/O error among them, say nothing of the rulebook and pass
+// through as they are.
+func refusesTheRulebook(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	if de, ok := errors.AsType[*duckdb.Error](err); ok {
+		return de.Type == duckdb.ErrorTypeConstraint || de.Type == duckdb.ErrorTypeConversion || de.Type == duckdb.ErrorTypeOutOfRange
+	}
+	line, isLine := errors.AsType[*jsonl.LineError](err)
+	return isLine && line != nil
+}
+
 // loadFiles reads each table's file into it, in one transaction, so a file with
 // a bad line leaves no row of any. A table's file is the one tableFiles names
 // for it, found by the name of a StoreFile at the folder root; the bytes are all
@@ -119,8 +135,8 @@ func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles m
 			continue
 		}
 		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
-			if line, ok := errors.AsType[*jsonl.LineError](err); ok {
-				err = errors.Join(port.ErrRulebookRefused, line)
+			if refusesTheRulebook(err) {
+				err = errors.Join(port.ErrRulebookRefused, err)
 			}
 			return fmt.Errorf("store: the file %q: %w", name, err)
 		}
