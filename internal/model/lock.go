@@ -1,6 +1,6 @@
 package model
 
-// LockRecord is the lock of a project in its final form (D18): what the release
+// LockRecord is the lock of a project in its final form: what the release
 // resolved to and the digests that hold it, read from and written to
 // .gragas/lock.json. It names every field it holds; a lock with a member it
 // does not name is refused when read, so a field added in a file is never
