@@ -10,7 +10,7 @@ require (
 	github.com/birdtable/go-proc v0.26.2
 	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-socket v0.8.0
-	github.com/birdtable/go-sql v0.3.0
+	github.com/birdtable/go-sql v0.4.0
 	github.com/birdtable/go-testkit v0.14.0
 	github.com/birdtable/go-testkit/contain v0.1.2
 	github.com/bmatcuk/doublestar/v4 v4.10.7

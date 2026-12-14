@@ -218,9 +218,14 @@ func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	t.Cleanup(func() { _ = rb.Close() })
-	db := rb.(*rulebook).db
-	for _, stmt := range []string{`INSERT INTO parents VALUES ('p9')`, `DELETE FROM parents`, `CREATE TABLE extra (a INTEGER)`} {
-		if _, err := db.ExecContext(t.Context(), stmt); err == nil {
+	// go-sql's guarded runner is the reopened handle: it opens the file read
+	// only, and a write inside a WITH, which its one-SELECT check passes, is
+	// refused by that read-only database.
+	for _, stmt := range []string{
+		`INSERT INTO parents VALUES ('p9')`, `DELETE FROM parents`, `CREATE TABLE extra (a INTEGER)`,
+		`WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d`,
+	} {
+		if _, err := rb.Select(t.Context(), stmt); err == nil {
 			t.Errorf("%s ran on the reopened handle, want it refused", stmt)
 		}
 	}

@@ -67,8 +67,6 @@ func storeRefusals(t *testing.T, build StoreMaker) {
 			"INSERT INTO t VALUES (1)",
 			"ATTACH 'x.db' AS x",
 			"SELECT 1; DROP TABLE t",
-			"WITH d AS (DELETE FROM t RETURNING c) SELECT * FROM d",
-			"WITH i AS (INSERT INTO t VALUES (1) RETURNING 1) SELECT * FROM i",
 			"PRAGMA table_info('t')",
 			"PRAGMA database_list",
 			"SELECT * FROM read_csv('x.csv')",
@@ -80,6 +78,26 @@ func storeRefusals(t *testing.T, build StoreMaker) {
 			if _, err := rb.Select(t.Context(), q); !errors.Is(err, port.ErrNotSelect) {
 				t.Errorf("Select(%q) error = %v, want ErrNotSelect", q, err)
 			}
+		}
+	})
+	// A write inside a WITH is refused and changes no row. The read-only
+	// database is the guard today: go-sql's one-SELECT check takes the
+	// statement for one SELECT, so the error is the database's and not yet
+	// ErrNotSelect. When go-sql's check refuses it, this asks ErrNotSelect.
+	t.Run("Select refuses a write inside a WITH and changes no row", func(t *testing.T) {
+		t.Parallel()
+		s := build(t)
+		rb := mustLoad(t, s)
+		for _, q := range []string{
+			"WITH d AS (DELETE FROM t RETURNING c) SELECT * FROM d",
+			"WITH i AS (INSERT INTO t VALUES (1) RETURNING 1) SELECT * FROM i",
+		} {
+			if got, err := rb.Select(t.Context(), q); err == nil {
+				t.Errorf("Select(%q) = %v, <nil>; want a refusal (ErrNotSelect waits for go-sql's one-SELECT check to refuse a write inside a WITH)", q, got)
+			}
+		}
+		if got, err := rb.Select(t.Context(), s.Query, s.Params...); err != nil || !reflect.DeepEqual(got, s.Rows) {
+			t.Errorf("Select(%q, %v) after the refused writes = %v, %v; want %v", s.Query, s.Params, got, err, s.Rows)
 		}
 	})
 }

@@ -1151,6 +1151,11 @@ external:
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
       - {owner: internal/host/store, why: "the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract", files: [adapter.go, rulebook.go, tests]}
+  # The guarded runner answers each Select: one SELECT on the loaded file,
+  # opened read only and locked down, under the store's limits.
+  - path: github.com/birdtable/go-sql/query
+    owner: internal/host/store
+    why: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
   # The store adapter reads each table's file into it through go-sql's load, by
   # the bytes the caller hands over, and names a bad line by go-files' jsonl
   # LineError, which load answers.
