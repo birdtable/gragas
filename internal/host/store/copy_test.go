@@ -63,10 +63,30 @@ type writer struct {
 	builds    *atomic.Int32
 	replacing chan struct{}
 	release   chan struct{}
+	streamed  *folders
+}
+
+// folders are the private folders a writer was handed a Load's copy for.
+type folders struct {
+	mu   sync.Mutex
+	dirs []string
+}
+
+func (f *folders) add(dir string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dirs = append(f.dirs, dir)
+}
+
+func (f *folders) all() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.dirs...)
 }
 
 // ReplaceFrom counts, and holds when asked, a copy put in the cache; a Load's
-// private copy of it, at privateName, is written with neither.
+// private copy of it, at privateName, is written with neither, and its folder
+// is kept in streamed when that is set.
 func (w writer) ReplaceFrom(root model.Root, path string, src io.Reader) (err error) {
 	if path != privateName {
 		if w.replacing != nil {
@@ -74,6 +94,8 @@ func (w writer) ReplaceFrom(root model.Root, path string, src io.Reader) (err er
 			<-w.release
 		}
 		w.builds.Add(1)
+	} else if w.streamed != nil {
+		w.streamed.add(string(root))
 	}
 	full := filepath.Join(string(root), path)
 	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
@@ -402,6 +424,36 @@ func TestTwoLoadsOfOneCopyAtOnceBothQueryAndCloseRemovesOnlyItsOwnFolder(t *test
 	}
 	if n := countOf(t, loaded[1], "parents"); n != 2 {
 		t.Fatalf("after the first Close the second holds %d parents; want 2", n)
+	}
+}
+
+func TestACancelledLoadOfTheCopyStreamsNothingAndLeavesNoFolderBehind(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	loadWith(t, c, "p2")
+	built := copies(t, c)
+	if len(built) != 1 {
+		t.Fatalf("copies %v; want the one copy to open", built)
+	}
+	var streamed folders
+	c.Writer = writer{builds: &builds, streamed: &streamed}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	rb, err := c.openPrivate(ctx, built[0], limits())
+	if rb != nil {
+		t.Cleanup(func() { _ = rb.Close() })
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("openPrivate with a cancelled context = %v, %v; want context.Canceled", rb, err)
+	}
+	for _, dir := range streamed.all() {
+		if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the private folder %s stats %v after the cancelled open; want it removed", dir, err)
+		}
+	}
+	if dirs := streamed.all(); len(dirs) != 0 {
+		t.Errorf("a private copy was streamed into %v after the context was cancelled; want none", dirs)
 	}
 }
 

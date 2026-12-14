@@ -164,8 +164,12 @@ func (c *Cache) stream(from, name, to, toName string) (err error) {
 // rulebook holds a database and a lockdown of its own: DuckDB keeps one
 // database per file in a process, and a second open of the shared copy would
 // meet the first's locked settings. Close removes the private folder; the
-// cache's copy stays.
+// cache's copy stays. A cancelled ctx is answered before a folder is made or
+// a byte streamed.
 func (c *Cache) openPrivate(ctx context.Context, path string, l query.Limits) (rb port.Rulebook, err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("store: load: %w", err)
+	}
 	dir, remove, err := trust.FreshFolder(nil, "store-")
 	if err != nil {
 		return nil, fmt.Errorf("store: load: the private folder: %w", err)

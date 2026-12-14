@@ -104,9 +104,9 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 	return &rulebook{run: run, dir: dir, remove: remove}, nil
 }
 
-// fromCopy opens the cache's copy of this load for reading alone, built by
-// write when it is missing or stale, and true; or false below the threshold.
-// The copy is the cache's, so Close leaves it in place.
+// fromCopy opens a private copy of the cache's copy of this load for reading
+// alone, the cache's built by write when it is missing or stale, and true; or
+// false below the threshold. Close removes the private copy alone.
 func (a adapter) fromCopy(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, bool, error) {
 	stmts, err := ddl.Render(ddl.DuckDB, tables)
 	if err != nil {
