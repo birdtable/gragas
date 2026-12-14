@@ -72,6 +72,7 @@ layers:
       - internal/core/api
       - internal/core/contract
       - internal/core/plugins
+      - internal/core/project
       - internal/core/wire
       - internal/exit
       - internal/host/...
@@ -1145,9 +1146,15 @@ external:
   - path: github.com/birdtable/go-sql/load
     owner: internal/host/store
     why: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
+  # The JSON-lines codec is go-files': a line is read and written whole, in the
+  # canonical member order, and the package does no I/O, so a pure package may
+  # import it. The project context reads and writes the lock through it, in
+  # place of a codec of its own.
   - path: github.com/birdtable/go-files/jsonl
-    owner: internal/host/store
-    why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"
+    owner: internal/core/project
+    pure: true
+    also:
+      - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1473,6 +1480,10 @@ external:
     also:
       - {owner: internal/ordered, why: "ordered writes the committed rules.json layout through the jsontext encoder (strings, separators, indent); canon writes the canonical bytes"}
     why: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
+  - path: encoding/json/v2
+    owner: internal/core/project
+    pure: true
+    why: "the lock's reader refuses a member the record does not name (RejectUnknownMembers), the one option the standard library's v2 decoder gives for it; the project's lock record alone reads JSON through it"
   - path: github.com/russross/blackfriday
     why: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"
   - path: github.com/gomarkdown/markdown

@@ -30,10 +30,11 @@ func ProjectTableFiles() map[string]string {
 // packages are the folders of the project that hold a manifest.
 func packages() ddl.Table {
 	return ddl.Table{
-		Name: "packages",
+		Name:    "packages",
+		Comment: "packages are the folders of the project that hold a manifest.",
 		Columns: []ddl.Column{
-			{Name: "package_id", Type: ddl.Integer, Identity: true}, // the database numbers a package
-			required("path"), // the package's folder, from the project's root; . for the root
+			{Name: "package_id", Type: ddl.Integer, Identity: true, Comment: "the database numbers a package"},
+			required("path", "the package's folder, from the project's root; . for the root"),
 		},
 		PrimaryKey: []string{"package_id"},
 	}
@@ -42,10 +43,11 @@ func packages() ddl.Table {
 // files are the files of the project, each in one package.
 func files() ddl.Table {
 	return ddl.Table{
-		Name: "files",
+		Name:    "files",
+		Comment: "files are the files of the project, each in one package.",
 		Columns: []ddl.Column{
-			required("path"),                        // from the project's root, with / between the parts
-			{Name: "package_id", Type: ddl.Integer}, // the package the file is in
+			required("path", "from the project's root, with / between the parts"),
+			{Name: "package_id", Type: ddl.Integer, Comment: "the package the file is in"},
 		},
 		PrimaryKey:  []string{"path"},
 		ForeignKeys: []ddl.ForeignKey{refer("packages", "package_id")},
@@ -56,12 +58,13 @@ func files() ddl.Table {
 // held the file, and the path it read.
 func fileTags() ddl.Table {
 	return ddl.Table{
-		Name: "file_tags",
+		Name:    "file_tags",
+		Comment: "file_tags are the tags of a file, one row a tag: the first path matcher that held the file, and the path it read.",
 		Columns: []ddl.Column{
-			required("path"),
-			required("tag_id"),
-			{Name: "matcher_id", Type: ddl.Integer}, // the tag_matchers row that gave the tag
-			required("evidence"),                    // what it read: the path
+			required("path", "the file the tag is of"),
+			required("tag_id", "the tag the file has"),
+			{Name: "matcher_id", Type: ddl.Integer, Comment: "the tag_matchers row that gave the tag"},
+			required("evidence", "what it read: the path"),
 		},
 		PrimaryKey:  []string{"path", "tag_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("files", "path"), refer("tags", "tag_id"), refer("tag_matchers", "matcher_id")},
@@ -73,12 +76,13 @@ func fileTags() ddl.Table {
 // the file's path, the dependency's name and version, or the declared name.
 func packageTags() ddl.Table {
 	return ddl.Table{
-		Name: "package_tags",
+		Name:    "package_tags",
+		Comment: "package_tags are the tags of a package, one row a tag: the first matcher of a file present, a dependency or a declaration that held it, and what it read.",
 		Columns: []ddl.Column{
-			{Name: "package_id", Type: ddl.Integer},
-			required("tag_id"),
-			{Name: "matcher_id", Type: ddl.Integer}, // the tag_matchers row that gave the tag
-			required("evidence"),
+			{Name: "package_id", Type: ddl.Integer, Comment: "the package the tag is of"},
+			required("tag_id", "the tag the package has"),
+			{Name: "matcher_id", Type: ddl.Integer, Comment: "the tag_matchers row that gave the tag"},
+			required("evidence", "what it read: the file's path, the dependency's name and version, or the declared name"),
 		},
 		PrimaryKey:  []string{"package_id", "tag_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("packages", "package_id"), refer("tags", "tag_id"), refer("tag_matchers", "matcher_id")},

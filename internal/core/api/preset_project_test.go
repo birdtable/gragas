@@ -117,11 +117,11 @@ func TestOverridesThatDoNotFitThePresetAreNotReadyAndWriteNothing(t *testing.T) 
 // preset written over the project's own file, or over the folder.
 func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	files := coreapi.ProjectNames{Lock: ".gragas/lock.yaml", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml", Manifest: ".gragas/manifest.yaml"}
+	files := coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml", Manifest: ".gragas/manifest.yaml"}
 	for _, tc := range []struct{ name, at, say string }{
 		{"the overrides", "dir/project.yml", "lint/project.yml"},
 		{"the pin", "pin.yaml", ".gragas/pin.yaml"},
-		{"the lock", "x/lock.yaml", ".gragas/lock.yaml"},
+		{"the lock", "x/lock.json", ".gragas/lock.json"},
 		{"the waivers", "waivers.yaml", ".gragas/waivers.yaml"},
 		{"the baselines", "baselines.yaml", ".gragas/baselines.yaml"},
 		{"the state", "state.yaml", ".gragas/state.yaml"},
@@ -155,7 +155,7 @@ func TestAPresetNamedForAFileTheEngineDoesNotKeepIsTaken(t *testing.T) {
 	t.Parallel()
 	w, l := lintProject(t, nil)
 	l.PinPath = ".gragas/pin.yaml"
-	got, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), "a/.golangci.yml", "lint-a", coreapi.ProjectNames{Lock: ".gragas/lock.yaml"})
+	got, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), "a/.golangci.yml", "lint-a", coreapi.ProjectNames{Lock: ".gragas/lock.json"})
 	if err != nil || got.Path != ".golangci.yml" {
 		t.Fatalf("got %q, %v, want .golangci.yml", got.Path, err)
 	}

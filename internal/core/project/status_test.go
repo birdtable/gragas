@@ -110,7 +110,7 @@ func TestStatusOfAFolderPinHasNoReleaseRows(t *testing.T) {
 func TestStatusWarnsOfALockBehindAnArchivedBookAndAnOldEngine(t *testing.T) {
 	t.Parallel()
 	in := statusOf()
-	in.Loaded.Records.Lock = &model.ProjectLock{Release: model.LockRelease{Version: "1.1.0"}}
+	in.Loaded.Records.Lock = &model.LockRecord{Version: "1.1.0"}
 	in.Book.Identity.Kind = model.KindArchived
 	in.Book.Identity.Tested.MinEngine = "1.3.0"
 	got := project.Status(in)

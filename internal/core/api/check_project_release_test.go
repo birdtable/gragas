@@ -61,7 +61,7 @@ func releaseWorldOf(t *testing.T, identity, found, engine string, files map[stri
 	a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: tool, Files: []string{"a.json"}, Kind: "entries"}}}
 	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: root, Command: "check", Engine: "v0.0.0-test"}
-	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.yaml"}
+	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json"}
 	a.Engine = engine
 	return pw, l, a
 }
@@ -196,7 +196,7 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 			l.Pin.Version = c.pin
 			l.Bumped = c.bumped
 			if c.lock != "" {
-				l.Records.Lock = &model.ProjectLock{Release: model.LockRelease{Rulebook: "example", Version: c.lock}}
+				l.Records.Lock = &model.LockRecord{Release: "example", Version: c.lock}
 			}
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
@@ -210,7 +210,7 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 			if c.bumped != "" {
 				own = c.bumped
 			}
-			if c.how != "" && (f[0].File != ".gragas/lock.yaml" || !strings.Contains(f[0].Msg, "release "+c.lock+", which "+c.how+" the pin's "+own)) {
+			if c.how != "" && (f[0].File != ".gragas/lock.json" || !strings.Contains(f[0].Msg, "release "+c.lock+", which "+c.how+" the pin's "+own)) {
 				t.Errorf("finding = %+v, want it at the lock, saying %q", f[0], c.how)
 			}
 		})

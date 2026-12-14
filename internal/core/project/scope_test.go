@@ -15,7 +15,7 @@ import (
 
 func names() project.Names {
 	return project.Names{
-		Lock: ".gragas/lock.yaml", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml",
+		Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml",
 		State: ".gragas/state.yaml", Manifest: ".gragas/manifest.yaml",
 	}
 }
