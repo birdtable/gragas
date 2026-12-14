@@ -584,7 +584,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the eighteen ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the twenty ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside
@@ -1120,6 +1120,17 @@ external:
     modules:
       - store
     why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+  # The published tables are go-sql ddl.Table values: the contract context
+  # declares them and holds their goldens, and ddl imports the standard library
+  # alone, so the package stays pure. The Store port takes the values as they
+  # are, so the port and its fake import ddl too.
+  - path: github.com/birdtable/go-sql/ddl
+    owner: internal/core/contract
+    pure: true
+    also:
+      - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
+      - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
+      - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1454,6 +1465,7 @@ ports:
     - FileChange
     - Plugin
     - Plugins
+    - Rulebook
     - Run
     - Runs
     - StepRunner
@@ -1520,6 +1532,9 @@ ports:
     - port: Dependencies
       subject: "the dependencies a root's manifests name, as rows of name, version and ecosystem, one adapter for each ecosystem"
       adapter: internal/host/gomod
+    - port: Store
+      subject: "the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path"
+      adapter: internal/host/store
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas
