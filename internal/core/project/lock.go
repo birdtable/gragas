@@ -2,7 +2,6 @@ package project
 
 import (
 	"bytes"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -224,7 +223,7 @@ func unset[T any](list []T) bool { return list == nil }
 // the yes the lock held before it went to the history. The refusal names it, as
 // it names no other member the record does not hold.
 func holdsAYes(data []byte) bool {
-	var members map[string]jsontext.Value
+	var members map[string]any
 	if err := json.Unmarshal(bytes.TrimSpace(data), &members); err != nil {
 		return false
 	}
