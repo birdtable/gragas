@@ -1,7 +1,7 @@
 # gragas's layer table: the one place its Go packages, their layers and the
 # imports between them are written (arch.layers.1, .8, .9). `gragas-dev layers`
 # (task gen) renders from it docs/layers.md, the ESLint boundary golden and the
-# .golangci.yml (whole, from presets/golangci-lint/.golangci.yml and
+# .golangci.yml (whole, from presets/golangci-lint/golangci.yml and
 # lint/project.yml), and `task generated-files` fails
 # when any of them differs from this file. internal/layers_test.go holds the
 # tree to it with go list: every package in one row, every import on an edge a
@@ -19,7 +19,7 @@ module: github.com/birdtable/gragas
 renders:
   doc: docs/layers.md
   lint: .golangci.yml
-  lint-base: presets/golangci-lint/.golangci.yml
+  lint-base: presets/golangci-lint/golangci.yml
   lint-project: lint/project.yml
   eslint: docs/explorer-boundaries.json
 
@@ -608,7 +608,10 @@ layers:
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
       - internal/host/clock
+      - internal/host/gomod
+      - internal/host/npm
       - internal/host/plugin
+      - internal/host/store
       - internal/host/trust
     may:
       - internal/canon
@@ -642,6 +645,44 @@ layers:
       - internal/port
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
+
+  - layer: host-store
+    kind: host
+    packages:
+      - internal/host/store
+    holds: "the store: the one package that touches data and speaks SQL, over DuckDB linked through cgo, the adapter of the Store port: it makes the tables it is handed in a database file in a private folder, loads the bytes it is handed, refuses a load whose rows break a key or a check, and answers one SELECT; it holds no table, view or rule of the product"
+    template: "a host package that reads or runs one thing of the system"
+    product: "gragas's: the store of its rules; no platform home is named in this table"
+    may:
+      - internal/host/store
+      - internal/host/trust
+      - internal/model
+      - internal/port
+    why: "arch.layers.7: the store imports the port it implements, the values the port names and the trust folder its database file lives in, and DuckDB is its library alone (the external table below)"
+
+  - layer: host-gomod
+    kind: host
+    packages:
+      - internal/host/gomod
+    holds: "the adapter of port.Dependencies for the Go ecosystem: the requires of a root's go.mod, indirect ones included, as go reads them, by modfile.Parse and no parser of its own, read through port.Tree to a cap of 8 MiB"
+    template: "a host package that reads one thing of the system"
+    product: "gragas's: the rows of a go.mod as the Dependencies port gives them; the parse is golang.org/x/mod's, and no platform home is named in this table"
+    may:
+      - internal/model
+      - internal/port
+    why: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/gomod"
+
+  - layer: host-npm
+    kind: host
+    packages:
+      - internal/host/npm
+    holds: "the adapter of port.Dependencies for the npm ecosystem: the dependencies and devDependencies of a root's package.json by encoding/json and no parser of its own, read through port.Tree to a cap of 8 MiB"
+    template: "a host package that reads one thing of the system"
+    product: "gragas's: the rows of a package.json as the Dependencies port gives them; the parse is the standard library's, and no platform home is named in this table"
+    may:
+      - internal/model
+      - internal/port
+    why: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/npm"
 
   - layer: host-plugin
     kind: host
@@ -862,6 +903,23 @@ layers:
       - io
     why: "arch.layers.7, arch.shared.8: a leaf imports nothing of gragas's; it alone sums with crypto/sha256, so every package that sums imports it and nothing else does; shared package of the row: internal/digest"
 
+  - layer: answer
+    kind: pure
+    packages:
+      - internal/answer
+    holds: "answer: the size guard of an answer; groups of rows in (one group per scope that held), text or one JSON document out, cut to a token limit with every group's description and count kept, file-level groups first, and the next command given by the caller"
+    template: "a leaf package"
+    product: "gragas's until platform rules otherwise: the answer the query command and the hooks print; no platform home is named in this table"
+    may: []
+    std:
+      - bytes
+      - encoding/json
+      - errors
+      - fmt
+      - slices
+      - strings
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file and runs nothing, so what it prints is a function of the groups and the options handed in; shared package of the row: internal/answer"
+
   - layer: canon
     kind: pure
     packages:
@@ -1062,21 +1120,12 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
-  # The store (G15) is a Go module of its own, store/, linked through cgo, which
-  # the root module is not: no owner, so no file of the root imports the driver
-  # or the store, and the root's CGO_ENABLED=0 builds and the release stay as
-  # they are. Gragas links the store when the release form is decided.
-  # modules: the folder of the module that holds the library; its own lint run
-  # (lint-store, from store/) reads these rows, and the module that holds a
-  # library cannot refuse itself. Any other file is refused, as before.
+  # The store is a package of the root module, internal/host/store, linked
+  # through cgo: its package alone imports the driver, and no other file of the
+  # root does.
   - path: github.com/duckdb
-    modules:
-      - store
-    why: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
-  - path: github.com/birdtable/gragas/store
-    modules:
-      - store
-    why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+    owner: internal/host/store
+    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The Store port takes the values as they
@@ -1088,6 +1137,7 @@ external:
       - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
+      - {owner: internal/host/store, why: "the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract", files: [adapter.go, rulebook.go, tests]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1334,7 +1384,7 @@ external:
     owner: cmd/gragas-dev
     pure: true
     also:
-      - {owner: internal/core/plugins, files: [locate.go], why: "a plugin's go-tool locate (plugin contract 2) reads the version of one module from the require line of the project's modfile as go reads it, by modfile.Parse (ParseLax drops the replace lines), and refuses a replace of it; it parses bytes the core was handed and reaches nothing"}
+      - {owner: internal/host/gomod, files: [gomod.go], why: "the project's dependency rows (name, version, ecosystem) are the requires of its go.mod as go reads them, by modfile.Parse, not a hand-written parse; it parses the bytes port.Tree answered"}
     # The commit tier's read of go.mod and tools/go.mod (supply.health.2):
     # each require, its // indirect mark and each replace as go itself
     # reads them, not a hand-written parse of the file.
@@ -1342,7 +1392,7 @@ external:
     owner: cmd/gragas-dev
     pure: true
     also:
-      - {owner: internal/core/plugins, files: [locate.go], why: "a go-tool locate holds the module and version of a go.sum line to module.Check, as go names them, not a hand-written pattern"}
+      - {owner: internal/host/gomod, files: [gomod.go], why: "each require of a go.mod is held to module.Check, as go names a module and its version, not a hand-written pattern; the go-tool locate reads its module and version from the rows, so the core imports no x/mod"}
     # module.IsPseudoVersion: a pseudo-version in each of its three forms,
     # as go names it, not a hand-written pattern of the version.
   - path: golang.org/x/text
@@ -1486,6 +1536,9 @@ ports:
     - port: FileJournal
       subject: "the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten"
       adapter: internal/host/fs
+    - port: Dependencies
+      subject: "the dependencies a root's manifests name, as rows of name, version and ecosystem, one adapter for each ecosystem"
+      adapter: internal/host/gomod
     - port: Store
       subject: "the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path"
       adapter: internal/host/store

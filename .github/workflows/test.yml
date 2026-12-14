@@ -35,9 +35,15 @@ on:
 # labelled ci:full, starts its proof again. A run takes its group before a job's if, so a run that will skip every
 # job, a push to a drain without ci:full among them, has a group of its own and cancels nothing, as have main and the
 # merge queue, which nothing cancels.
+# A tag's runs share test-release-<tag>, so a second waits for the first. A label other than ci:full, ci:os or
+# ci:race-all, and an edit that changes neither the title nor the body, run in a group of their own, so neither
+# cancels a running proof.
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('test-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('test-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('test-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('test-ci-full-{0}', github.ref)
     || format('test-{0}', github.run_id) }}
@@ -51,7 +57,7 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@29024427851e812b3904ba542431fe55409d1f27 # main
     with:
       select: domain
       domains-file: gate/domains.txt
@@ -104,8 +110,7 @@ jobs:
          {"task": "ci-cross-tools-3", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
          {"task": "ci-explorer-test", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
-         {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
-         {"task": "ci-store", "timeout": 8, "paths": ["store/**", "Taskfile.yml", "gate/budgets.yaml", ".github/**"]}]
+         {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 
   # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. Its green where
   # the call was meant to skip is no test, so a lander reads the drain's ci job, never this green alone.
@@ -119,7 +124,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@d3328abd2cc74948ca3e2ce303bdc7c6221e8713 # main
+      - uses: birdtable/ci/actions/verdict@29024427851e812b3904ba542431fe55409d1f27 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}

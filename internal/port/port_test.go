@@ -55,9 +55,11 @@ func theSixteen() []string {
 }
 
 // theTwenty is the fields of Ports: the sixteen of port.go, then Plugins
-// of plugin.go, which the core reaches the plugins through, and FileJournal
-// of filejournal.go.
-func theTwenty() []string { return append(theSixteen(), "Plugins", "FileJournal", "Store") }
+// of plugin.go, which the core reaches the plugins through, FileJournal of
+// filejournal.go, Dependencies of dependencies.go and Store of store.go.
+func theTwenty() []string {
+	return append(theSixteen(), "Plugins", "FileJournal", "Dependencies", "Store")
+}
 
 // source is the package's one file, read from disk.
 func source(t *testing.T) *ast.File {
@@ -89,7 +91,7 @@ func extra(f *ast.File) (more, lacks []string) {
 
 // TestThePackageDeclaresExactlySixteenInterfaces: the interfaces are the
 // sixteen of section 4 and nothing else, and Ports has a field for each,
-// and for Plugins of plugin.go and FileJournal of filejournal.go, each of the
+// and for Plugins of plugin.go, FileJournal of filejournal.go and Dependencies of dependencies.go, each of the
 // interface of the same name (arch.ports.15; twelve since
 // release-pin-by-hash, thirteen with Owned, which took ReadOwned out of Tree,
 // fourteen with FileNames, fifteen with Trust, sixteen with Steps, and
@@ -285,7 +287,7 @@ func TestEveryPortSaysIfAPlatformMustFillIt(t *testing.T) {
 			optional = append(optional, f.Name)
 		}
 	}
-	if !slices.Equal(optional, []string{"Sandbox", "Store"}) {
-		t.Errorf("the optional ports are %v, want [Sandbox Store]", optional)
+	if !slices.Equal(optional, []string{"Sandbox", "Dependencies", "Store"}) {
+		t.Errorf("the optional ports are %v, want [Sandbox Dependencies Store]", optional)
 	}
 }
