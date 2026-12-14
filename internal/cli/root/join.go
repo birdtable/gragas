@@ -326,18 +326,6 @@ func (k kitSession) Tools(ctx context.Context) (model.ToolsListing, error) {
 	return listed(ctx, k, coreapi.ListTools)
 }
 
-// Attention lists what needs the maintainer of the working folder's rulebook.
-func (k kitSession) Attention(ctx context.Context) (model.AttentionListing, error) {
-	return listed(ctx, k, func(ctx context.Context, p port.Ports, root model.Root) (model.AttentionListing, error) {
-		return coreapi.Attention(ctx, p, root, k.s.p.Contract)
-	})
-}
-
-// Conflicts lists the entry conflicts of the rulebook of the working folder.
-func (k kitSession) Conflicts(ctx context.Context) (model.ConflictsListing, error) {
-	return listed(ctx, k, coreapi.ListConflicts)
-}
-
 // Coverage lists the coverage of the rulebook of the working folder.
 func (k kitSession) Coverage(ctx context.Context) (model.Coverage, error) {
 	return listed(ctx, k, coreapi.ListCoverage)
@@ -408,21 +396,6 @@ func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explai
 func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.Explained, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
 		return coreapi.ExplainEntry(ctx, p, r, tool, key, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract})
-	})
-}
-
-// Resolve lists the effective rulebook of the working folder's chain, the
-// parent read from the releases cache alone: resolve writes nothing, so it
-// fetches nothing (A10).
-func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
-	rs := k.s.releases(false, "")
-	ask := coreapi.ChainAsk(rs)
-	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.ResolveReport, error) {
-		p, err := k.s.withRemote(p, "resolve")
-		if err != nil {
-			return model.ResolveReport{}, err
-		}
-		return coreapi.ResolveChain(ctx, p, r, ask)
 	})
 }
 

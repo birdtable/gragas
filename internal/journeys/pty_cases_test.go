@@ -111,20 +111,11 @@ func ptyCases() []ptyCase {
 		{journey: "menu", name: "menu-both", steps: answerMenu(), world: both},
 		{journey: "happy-path", name: "journal-list", args: []string{"journal", "list"}, world: closedRun},
 		{journey: "refusal", name: "journal-restore-refused", args: []string{"journal", "restore", "r1"}, code: 5, world: movedFile},
-		{journey: "prompt", name: "term-retire-asked", args: []string{"term", "retire", "spare"}, steps: answerTitleOnly(), code: 6, world: rulebook},
 		{journey: "prove", name: "prove-apply", args: []string{"prove", "--apply"}, world: proving},
-		{journey: "owner", name: "owner-rule-new", args: append(newArgs(), "--apply"), world: ownerWorld(func(*testing.T, string, map[string]string) {})},
-		{journey: "owner", name: "owner-rule-promote", args: with([]string{"rule", "promote", "go.errors.2"}, append(decide(), "--apply")...),
-			world: ownerWorld(func(*testing.T, string, map[string]string) {})},
 		{journey: "owner", name: "owner-hand-edit-refused", args: []string{"guard", "staged"}, code: 5, world: ownerWorld(func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
 			handPromote(t, dir)
 			gitIn(t, dir, env, "add", "-A")
-		})},
-		{journey: "owner", name: "owner-check", args: []string{"check"}, world: ownerWorld(func(t *testing.T, dir string, env map[string]string) {
-			t.Helper()
-			promoteApplied(t, dir, env, "go.errors.2")
-			commitAll(t, dir, env)
 		})},
 		{journey: "link", name: "link-explain", args: []string{"explain", "go.errors.1"}, world: linked},
 	}
@@ -143,21 +134,6 @@ func ownerWorld(set func(t *testing.T, dir string, env map[string]string)) func(
 		dir, env := gateRepo(t)
 		set(t, dir, env)
 		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return runMasked(day.ReplaceAllString(scrub(s, dir), "<day>")) }}
-	}
-}
-
-// answerTitleOnly answers the first of the two questions a change on a
-// decision asks when none is given, and leaves the second empty, so the run
-// ends declined (6) before the book is read. The plan needs a name to record,
-// which only git gives, and inside a user namespace that maps this account and
-// not root, the trust walk refuses every path to git, as / shows as the overflow
-// account's, and go-files' Who.Overflow, which trusts it there,
-// is a test binary's alone and refused in the built gragas;
-// the plan a decision leads to is the piped term-retire-declined golden's.
-func answerTitleOnly() []ptyStep {
-	return []ptyStep{
-		{waitFor: "What is the decision called?", send: "It no longer holds\r"},
-		{waitFor: "What did you decide, and why?", send: "\r"},
 	}
 }
 

@@ -49,14 +49,14 @@ func stashed(t *testing.T, make func(dir string, env map[string]string), args ..
 func TestCheckFindsAHandEditAFastForwardBroughtIn(t *testing.T) {
 	t.Parallel()
 	dir, env := stashed(t, func(dir string, env map[string]string) {
-		promoteApplied(t, dir, env, "go.errors.2")
+		withdrawApplied(t, dir, env, "1.0.0")
 		gitIn(t, dir, env, "add", "-A")
 	})
 	if r := gateCheck(t, dir, env); r.code != 0 {
 		t.Fatalf("the control, a fast-forward to a stash of a promote staged whole: exit %d, want done (0)\n%s%s", r.code, r.stdout, r.stderr)
 	}
 
-	field := []string{"lifecycle field changed without its entry", "rule:go.errors.2", "gragas rule promote go.errors.2"}
+	field := []string{"lifecycle field changed without its entry", "rule:go.errors.2", "no command changes it by hand"}
 	for name, c := range map[string]struct {
 		plant func() (string, map[string]string)
 		names []string

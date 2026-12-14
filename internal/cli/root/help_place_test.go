@@ -33,17 +33,17 @@ func hasVerb(verbs []string, want string) bool { return slices.Contains(verbs, w
 
 // projectVerbs are the commands a project's help must name.
 func projectVerbs() []string {
-	return []string{"init", "status", "explain", "check", "waive", "baseline", "upgrade", "fix", "preset", "fetch"}
+	return []string{"init", "status", "explain", "check", "waive", "baseline", "upgrade", "preset", "fetch"}
 }
 
 // rulebookVerbs are the commands a rulebook's help must name.
 func rulebookVerbs() []string {
-	return []string{"rule", "term", "source", "decision", "bind", "prove"}
+	return []string{"prove", "release", "withdraw"}
 }
 
 // TestHelpInAProjectListsTheProjectsCommandsAndNotTheRulebooks: in a project
 // the root's help names init, status, explain, check, waive, baseline, upgrade,
-// fix, preset and fetch, and none of rule, term, source, decision, bind or prove.
+// preset and fetch, and none of prove, release or withdraw.
 // Risk: help that prints the whole tree where a project only needs its own.
 func TestHelpInAProjectListsTheProjectsCommandsAndNotTheRulebooks(t *testing.T) {
 	t.Parallel()
@@ -93,10 +93,10 @@ func TestHelpInARepositoryThatIsBothShowsBothGroupsRulebookFirst(t *testing.T) {
 		t.Fatalf("no break between the two groups: %v", got)
 	}
 	first, second := got[:blank], got[blank+1:]
-	if !hasVerb(first, "rule") || !hasVerb(first, "bind") {
+	if !hasVerb(first, "prove") || !hasVerb(first, "release") {
 		t.Errorf("the first group is not the rulebook's: %v", first)
 	}
-	if !hasVerb(second, "status") || !hasVerb(second, "waive") || hasVerb(second, "rule") {
+	if !hasVerb(second, "status") || !hasVerb(second, "waive") || hasVerb(second, "prove") {
 		t.Errorf("the second group is not the project's: %v", second)
 	}
 }
@@ -137,8 +137,8 @@ func TestHelpWithAllInAProjectNamesTheRulebooksCommandsToo(t *testing.T) {
 			if !hasVerb(got, "status") {
 				t.Errorf("help does not name status: %v", got)
 			}
-			if hasVerb(got, "rule") != tc.rule {
-				t.Errorf("help names rule = %v, want %v: %v", hasVerb(got, "rule"), tc.rule, got)
+			if hasVerb(got, "prove") != tc.rule {
+				t.Errorf("help names prove = %v, want %v: %v", hasVerb(got, "prove"), tc.rule, got)
 			}
 		})
 	}
@@ -175,7 +175,7 @@ func TestFlagsWithNoCommandAreTheRootsHelpToo(t *testing.T) {
 	p, sc := attach(t, p)
 	sc.out.Seed(".", map[string]string{".gragas/pin.yaml": "x"})
 	Execute(t.Context(), p)
-	if got := helpVerbs(out.String()); !hasVerb(got, "status") || hasVerb(got, "rule") {
+	if got := helpVerbs(out.String()); !hasVerb(got, "status") || hasVerb(got, "prove") {
 		t.Errorf("gragas --plain in a project lists %v, want the project's commands only", got)
 	}
 }
@@ -208,7 +208,7 @@ func TestHelpAsJSONListsTheCommandsOfThePlace(t *testing.T) {
 			for _, c := range doc.Commands {
 				names = append(names, c.Name)
 			}
-			if hasVerb(names, "rule") != tc.rule || !hasVerb(names, "status") {
+			if hasVerb(names, "prove") != tc.rule || !hasVerb(names, "status") {
 				t.Errorf("commands = %v, want rule listed = %v and status listed", names, tc.rule)
 			}
 		})
@@ -232,7 +232,7 @@ func TestTheCommandTreeCarriesEveryCommandsContext(t *testing.T) {
 	if len(doc.Commands) == 0 {
 		t.Fatal("the tree file has no commands")
 	}
-	want := map[string]string{"gragas status": "project", "gragas rule new": "rulebook", "gragas explain": "both", "gragas init": "anywhere"}
+	want := map[string]string{"gragas status": "project", "gragas prove": "rulebook", "gragas explain": "both", "gragas init": "anywhere"}
 	for _, c := range doc.Commands {
 		switch c.Context {
 		case "rulebook", "project", "both", "anywhere":

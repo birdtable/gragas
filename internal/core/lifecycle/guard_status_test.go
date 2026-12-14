@@ -17,14 +17,14 @@ func TestAStatusChangeNamesACommandOnlyWhereOneMovesIt(t *testing.T) {
 		from, to model.Status
 		want     string
 	}{
-		{model.Proposed, model.Trial, "gragas rule promote x"},
-		{model.Proposed, model.Active, "gragas rule promote x"},
-		{model.Trial, model.Active, "gragas rule promote x"},
+		{model.Proposed, model.Trial, ""},
+		{model.Proposed, model.Active, ""},
+		{model.Trial, model.Active, ""},
 		{model.Active, model.Trial, ""},
-		{model.Active, model.Proposed, "gragas rule demote x"},
-		{model.Trial, model.Proposed, "gragas rule demote x"},
-		{model.Active, model.Retired, "gragas rule retire x"},
-		{model.Retired, model.Active, "gragas rule restore x"},
+		{model.Active, model.Proposed, ""},
+		{model.Trial, model.Proposed, ""},
+		{model.Active, model.Retired, ""},
+		{model.Retired, model.Active, ""},
 	} {
 		t.Run(fmt.Sprintf("%s to %s", c.from, c.to), func(t *testing.T) {
 			t.Parallel()
