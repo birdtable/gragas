@@ -1,8 +1,34 @@
+CREATE TABLE IF NOT EXISTS bindings (
+  rule_id VARCHAR NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  tool_id VARCHAR NOT NULL,
+  target VARCHAR NOT NULL CHECK (target <> ''),
+  entry VARCHAR NOT NULL CHECK (entry <> ''),
+  entry_value JSON,
+  options JSON,
+  severity VARCHAR NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
+  reason VARCHAR CHECK (reason <> '' AND severity = 'off'),
+  rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
+  run_point VARCHAR NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
+  remedy VARCHAR CHECK (remedy <> ''),
+  pair BIGINT CHECK (pair >= 1),
+  pair_path VARCHAR CHECK (pair_path <> ''),
+  tightens VARCHAR CHECK (tightens <> ''),
+  checker VARCHAR CHECK (checker <> ''),
+  PRIMARY KEY (rule_id, n)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS bindings_entry ON bindings (rule_id, tool_id, target, entry);
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
   when_missing VARCHAR DEFAULT 'nothing' NOT NULL CHECK (when_missing IN ('refuse', 'warn', 'nothing')),
   PRIMARY KEY (dimension_id)
+);
+CREATE TABLE IF NOT EXISTS example_pairs (
+  rule_id VARCHAR NOT NULL,
+  number BIGINT NOT NULL CHECK (number >= 1),
+  target VARCHAR NOT NULL CHECK (target <> ''),
+  PRIMARY KEY (rule_id, number)
 );
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id VARCHAR NOT NULL,
@@ -104,4 +130,9 @@ CREATE TABLE IF NOT EXISTS tags (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
   PRIMARY KEY (tag_id)
+);
+CREATE TABLE IF NOT EXISTS tools (
+  tool_id VARCHAR NOT NULL CHECK (tool_id <> ''),
+  description VARCHAR NOT NULL CHECK (description <> ''),
+  PRIMARY KEY (tool_id)
 );

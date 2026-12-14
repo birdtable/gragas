@@ -1,8 +1,34 @@
+CREATE TABLE IF NOT EXISTS bindings (
+  rule_id TEXT NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  tool_id TEXT NOT NULL,
+  target TEXT NOT NULL CHECK (target <> ''),
+  entry TEXT NOT NULL CHECK (entry <> ''),
+  entry_value TEXT,
+  options TEXT,
+  severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
+  reason TEXT CHECK (reason <> '' AND severity = 'off'),
+  rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
+  run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
+  remedy TEXT CHECK (remedy <> ''),
+  pair BIGINT CHECK (pair >= 1),
+  pair_path TEXT CHECK (pair_path <> ''),
+  tightens TEXT CHECK (tightens <> ''),
+  checker TEXT CHECK (checker <> ''),
+  PRIMARY KEY (rule_id, n)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS bindings_entry ON bindings (rule_id, tool_id, target, entry);
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id TEXT NOT NULL CHECK (dimension_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
   when_missing TEXT NOT NULL DEFAULT 'nothing' CHECK (when_missing IN ('refuse', 'warn', 'nothing')),
   PRIMARY KEY (dimension_id)
+);
+CREATE TABLE IF NOT EXISTS example_pairs (
+  rule_id TEXT NOT NULL,
+  number BIGINT NOT NULL CHECK (number >= 1),
+  target TEXT NOT NULL CHECK (target <> ''),
+  PRIMARY KEY (rule_id, number)
 );
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id TEXT NOT NULL,
@@ -104,6 +130,31 @@ CREATE TABLE IF NOT EXISTS tags (
   description TEXT NOT NULL CHECK (description <> ''),
   PRIMARY KEY (tag_id)
 );
+CREATE TABLE IF NOT EXISTS tools (
+  tool_id TEXT NOT NULL CHECK (tool_id <> ''),
+  description TEXT NOT NULL CHECK (description <> ''),
+  PRIMARY KEY (tool_id)
+);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bindings_rule_id_fkey' AND conrelid = 'bindings'::regclass) THEN
+    ALTER TABLE bindings ADD CONSTRAINT bindings_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bindings_tool_id_fkey' AND conrelid = 'bindings'::regclass) THEN
+    ALTER TABLE bindings ADD CONSTRAINT bindings_tool_id_fkey FOREIGN KEY (tool_id) REFERENCES tools (tool_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bindings_rule_id_pair_fkey' AND conrelid = 'bindings'::regclass) THEN
+    ALTER TABLE bindings ADD CONSTRAINT bindings_rule_id_pair_fkey FOREIGN KEY (rule_id, pair) REFERENCES example_pairs (rule_id, number) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'example_pairs_rule_id_fkey' AND conrelid = 'example_pairs'::regclass) THEN
+    ALTER TABLE example_pairs ADD CONSTRAINT example_pairs_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exemption_sources_rule_id_scope_id_fkey' AND conrelid = 'exemption_sources'::regclass) THEN
     ALTER TABLE exemption_sources ADD CONSTRAINT exemption_sources_rule_id_scope_id_fkey FOREIGN KEY (rule_id, scope_id) REFERENCES exemptions (rule_id, scope_id) DEFERRABLE INITIALLY DEFERRED;

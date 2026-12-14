@@ -1,3 +1,11 @@
+-- bindings(rule_id) -> rules(rule_id)
+SELECT count(*) FROM "bindings" AS c WHERE c."rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."rule_id");
+-- bindings(tool_id) -> tools(tool_id)
+SELECT count(*) FROM "bindings" AS c WHERE c."tool_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "tools" AS p WHERE p."tool_id" = c."tool_id");
+-- bindings(rule_id, pair) -> example_pairs(rule_id, number)
+SELECT count(*) FROM "bindings" AS c WHERE c."rule_id" IS NOT NULL AND c."pair" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "example_pairs" AS p WHERE p."rule_id" = c."rule_id" AND p."number" = c."pair");
+-- example_pairs(rule_id) -> rules(rule_id)
+SELECT count(*) FROM "example_pairs" AS c WHERE c."rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."rule_id");
 -- exemption_sources(rule_id, scope_id) -> exemptions(rule_id, scope_id)
 SELECT count(*) FROM "exemption_sources" AS c WHERE c."rule_id" IS NOT NULL AND c."scope_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "exemptions" AS p WHERE p."rule_id" = c."rule_id" AND p."scope_id" = c."scope_id");
 -- exemptions(rule_id) -> rules(rule_id)
