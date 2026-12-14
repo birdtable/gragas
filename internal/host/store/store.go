@@ -1,7 +1,7 @@
-// Package store is the one package that touches data and speaks SQL (D15).
-// This slice reads and writes the rule files, which are JSON lines (D16): one
+// Package store is the one package that touches data and speaks SQL.
+// This slice reads and writes the rule files, which are JSON lines: one
 // rule a line, one file a concern, under <part>/<concern>.jsonl. The tables'
-// schema is SQL constraints (D17).
+// schema is SQL constraints.
 package store
 
 import (
@@ -85,14 +85,28 @@ func closeRows(rows *sql.Rows) error {
 	return nil
 }
 
+// literal is SQL text that no caller's string reached: a constant, text made of the
+// schema's constants, or what quote made of a string. statement takes only it.
+type literal string
+
 // quote is a SQL string literal.
 // A name that is not valid text, or holds a NUL, cannot be made safe by
 // quoting, so it is refused.
-func quote(v string) (string, error) {
+func quote(v string) (literal, error) {
 	if !utf8.ValidString(v) || strings.ContainsRune(v, 0) {
 		return "", fmt.Errorf("store: %q cannot be a SQL string literal", v)
 	}
-	return "'" + strings.ReplaceAll(v, "'", "''") + "'", nil
+	return literal("'" + strings.ReplaceAll(v, "'", "''") + "'"), nil
+}
+
+// statement joins fixed SQL text with the literals quote made, since a path of read_json and a
+// target of COPY cannot be bound parameters.
+func statement(parts ...literal) string {
+	var b strings.Builder
+	for _, p := range parts {
+		b.WriteString(string(p))
+	}
+	return b.String()
 }
 
 // Load reads every <part>/<concern>.jsonl under dir into the rules table.
@@ -102,7 +116,7 @@ func (s *Store) Load(ctx context.Context, dir string) error {
 		return err
 	}
 	// The path of read_json cannot be a bound parameter; quote made it a literal.
-	_, err = s.db.ExecContext(ctx, `INSERT INTO rules SELECT * FROM read_json(`+glob+`, format='newline_delimited', columns={`+colStruct()+`})`) //nolint:gosec // G202: read_json takes a literal path, which quote() makes safe or refuses
+	_, err = s.db.ExecContext(ctx, statement(`INSERT INTO rules SELECT * FROM read_json(`, glob, `, format='newline_delimited', columns={`, colStruct(), `})`))
 	if err != nil {
 		return fmt.Errorf("store: load %s: %w", dir, err)
 	}
@@ -110,13 +124,13 @@ func (s *Store) Load(ctx context.Context, dir string) error {
 }
 
 // colStruct is columns as read_json's columns argument.
-func colStruct() string {
+func colStruct() literal {
 	var out []string
 	for c := range strings.SplitSeq(columns, ", ") {
 		name, typ, _ := strings.Cut(c, " ")
 		out = append(out, name+": '"+typ+"'")
 	}
-	return strings.Join(out, ", ")
+	return literal(strings.Join(out, ", "))
 }
 
 // Write writes every concern back as dir/<part>/<concern>.jsonl, a rule a
@@ -144,14 +158,14 @@ func (s *Store) Write(ctx context.Context, dir string) error {
 		if err := os.MkdirAll(filepath.Join(dir, f[0]), 0o750); err != nil {
 			return fmt.Errorf("store: write %s: %w", f[0], err)
 		}
-		var lit [3]string
+		var lit [3]literal
 		for i, v := range []string{f[0], f[1], filepath.ToSlash(filepath.Join(dir, f[0], f[1]+".jsonl"))} {
 			if lit[i], err = quote(v); err != nil {
 				return err
 			}
 		}
 		// A COPY target cannot be a bound parameter; quote made each value a literal.
-		q := `COPY (SELECT ` + strings.Join(names(), ", ") + ` FROM rules WHERE part = ` + lit[0] + ` AND concern = ` + lit[1] + ` ORDER BY rowid) TO ` + lit[2] + ` (FORMAT json)` //nolint:gosec // G202: COPY takes a literal target, which quote() makes safe or refuses
+		q := statement(`COPY (SELECT `, nameList(), ` FROM rules WHERE part = `, lit[0], ` AND concern = `, lit[1], ` ORDER BY rowid) TO `, lit[2], ` (FORMAT json)`)
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return fmt.Errorf("store: write %s/%s: %w", f[0], f[1], err)
 		}
@@ -159,13 +173,13 @@ func (s *Store) Write(ctx context.Context, dir string) error {
 	return nil
 }
 
-func names() []string {
+func nameList() literal {
 	var out []string
 	for c := range strings.SplitSeq(columns, ", ") {
 		n, _, _ := strings.Cut(c, " ")
 		out = append(out, n)
 	}
-	return out
+	return literal(strings.Join(out, ", "))
 }
 
 // Count is the number of rules held.
@@ -205,7 +219,7 @@ func hits(ctx context.Context, db *sql.DB, from, path string) (out []Hit, err er
 }
 
 // ExplainFiles answers which rules hold path by reading the JSON lines under
-// dir directly, with no database kept (D19's first case).
+// dir directly, with no database kept.
 func ExplainFiles(ctx context.Context, dir, path string) (out []Hit, err error) {
 	db, err := connect("", false)
 	if err != nil {
@@ -216,11 +230,11 @@ func ExplainFiles(ctx context.Context, dir, path string) (out []Hit, err error) 
 	if err != nil {
 		return nil, err
 	}
-	return hits(ctx, db, `read_json(`+glob+`, format='newline_delimited', columns={`+colStruct()+`})`, path)
+	return hits(ctx, db, statement(`read_json(`, glob, `, format='newline_delimited', columns={`, colStruct(), `})`), path)
 }
 
 // Copy writes the database file at file from the JSON lines under dir: the
-// per-version speed copy of the machine cache (D19).
+// per-version speed copy of the machine cache.
 func Copy(ctx context.Context, file, dir string) error {
 	s, err := Open(ctx, file)
 	if err != nil {
@@ -233,7 +247,7 @@ func Copy(ctx context.Context, file, dir string) error {
 }
 
 // ExplainCopy answers which rules hold path from the copy at file, opened
-// read-only (D19's second case).
+// read-only.
 func ExplainCopy(ctx context.Context, file, path string) (out []Hit, err error) {
 	db, err := connect(file, true)
 	if err != nil {
@@ -245,7 +259,7 @@ func ExplainCopy(ctx context.Context, file, path string) (out []Hit, err error) 
 
 // BuildFind adds the --find index to the copy at file: one row for each
 // distinct word of a rule's id and statement (lowercase, letters and digits),
-// ordered by word, so a lookup reads the one run of rows (D11). It is built
+// ordered by word, so a lookup reads the one run of rows. It is built
 // when the copy is written, not when a word is asked for, and needs no
 // extension: the index is a table.
 func BuildFind(ctx context.Context, file string) (err error) {

@@ -197,10 +197,9 @@ func isPathGated(task string) bool { return strings.HasPrefix(task, "ci-cross-to
 const gatedWho = "the ci-cross-tools-N targets"
 
 // mayCarryPaths says whether a target's entry may carry paths: the path-gated one, whose paths are held to what it reads, and
-// the explorer's targets, which run only when a change touches the explorer or what builds it, and the store's, which runs only
-// when a change touches store/ or what runs it.
+// the explorer's targets, which run only when a change touches the explorer or what builds it.
 func mayCarryPaths(task string) bool {
-	return isPathGated(task) || task == "ci-store" || strings.HasPrefix(task, "ci-explorer-")
+	return isPathGated(task) || strings.HasPrefix(task, "ci-explorer-")
 }
 
 func gatedInputs() []string {
