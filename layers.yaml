@@ -235,6 +235,7 @@ layers:
       - internal/ordered
       - internal/port
       - internal/rendered
+      - internal/sharedrow
     std:
       - bufio
       - bytes
@@ -351,6 +352,7 @@ layers:
       - internal/digest
       - internal/ordered
       - internal/rendered
+      - internal/sharedrow
       - internal/slots
       - internal/wcag
     std:
@@ -718,10 +720,11 @@ layers:
       - internal/markdown
       - internal/model
       - internal/rendered
+      - internal/sharedrow
       - internal/wcag
-    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the splice of a text between two marker lines and the compare of rendered files with the tree)"
+    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the splice of a text between two marker lines and the compare of rendered files with the tree), sharedrow (what a shared row's owner exclusion matches in the lint file: the generator that renders it and the count that leaves it out both call it)"
     template: "a leaf package"
-    product: "internal/ordered and internal/rendered stay in gragas until a second live program needs them; platform builds no YAML and no text package; internal/markdown and internal/wcag are gragas's too, and no platform home is named for them in this table"
+    product: "internal/ordered and internal/rendered stay in gragas until a second live program needs them; platform builds no YAML and no text package; internal/markdown, internal/sharedrow and internal/wcag are gragas's too, and no platform home is named for them in this table"
     may: []
     std:
       - bytes
@@ -738,7 +741,7 @@ layers:
       - strconv
       - strings
       - unicode
-    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
 
   - layer: readglob
     kind: pure

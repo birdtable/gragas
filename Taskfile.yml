@@ -1239,35 +1239,10 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          pkgs="$(GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} sh gate/cgo-free.sh)" || { echo "vuln: the packages without cgo cannot be listed" >&2; exit 1; }
-          GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0 {{.TOOLS}}/govulncheck{{exeExt}} $pkgs || { echo "vuln: {{.PLATFORM}} is red" >&2; exit 1; }
+          how="$(sh gate/cgo-system.sh vuln {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 5m
-
-  # The store (internal/host/store) links DuckDB through cgo, so every leg above that builds with CGO_ENABLED=0 or for another system
-  # leaves out the store and each package that imports it (gate/cgo-free.sh, computed by go list at run time), and the store's own run is
-  # the host's with CGO_ENABLED=1 and no cross build. It runs where the driver has prebuilt libraries and a runner has a C toolchain,
-  # linux/amd64 and darwin/arm64, and on the nightly's Windows leg, where that toolchain is platform's; the other systems wait on the cgo
-  # release builds and the member says so and is red, since a pass would say the store was scanned, and the tiers name no other machine in a platforms key.
-  vuln-store:
-    internal: true
-    cmds:
-      - cmd: |
-          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "vuln: the store builds where DuckDB ships a library and cgo has a compiler; the cgo release builds come after" >&2; exit 1; }
-          CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./internal/host/store/... || { echo "vuln: store is red" >&2; exit 1; }
-        timeout: 5m
-
-  # The store's lint, as vuln-store runs it: the pinned golangci-lint with the repository's own .golangci.yml over the store's packages
-  # with CGO_ENABLED=1, since `task lint` reads the rest with cgo off and leaves them out. A hit is red and nothing
-  # waives one but a line-level nolint with its reason; a plant holds that (TestTheStoreLintIsRedOnAStoreHit).
-  lint-store:
-    desc: golangci-lint with the repository's .golangci.yml over the store (internal/host/store), with cgo on, where DuckDB ships a library and cgo has a compiler
-    cmds:
-      - cmd: |
-          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "lint-store: the store builds where DuckDB ships a library and cgo has a compiler; the cgo release builds come after" >&2; exit 1; }
-          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners ./internal/host/store/... || { echo "lint-store is red" >&2; exit 1; }
-        timeout: 10m
 
   licences:
     desc: go-licenses on each system of the list, side by side
@@ -1275,34 +1250,6 @@ tasks:
       - task: licences-system
         for: {matrix: {PLATFORM: {ref: .CROSS}}}
         vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-
-  # The store's licences (internal/host/store), as vuln-store runs it: the host's own system with CGO_ENABLED=1, on the two systems that
-  # build it. The report must list the driver, or it read nothing. The root's own module is passed over as licences-system passes it, and
-  # the other legs leave the store out (gate/cgo-free.sh), so this is the one that reads the driver's licence.
-  licences-store:
-    internal: true
-    vars:
-      INPUTS: "{{.LICENCES_INPUTS}}"
-    status:
-      - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.SKIP_UNCHANGED}}" = 1 ]'
-      - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
-      - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
-    cmds:
-      - cmd: |
-          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./internal/host/store/... || { echo "licences: the store builds where DuckDB ships a library and cgo has a compiler; the cgo release builds come after" >&2; exit 1; }
-          ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
-          ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
-          [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }
-          GOROOT="$(go env GOROOT)"
-          export GOROOT CGO_ENABLED=1
-          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./internal/host/store/... --ignore "$ignore")" || { echo "licences: store report is red" >&2; exit 1; }
-          case "$listed" in
-            *github.com/duckdb/duckdb-go/v2,*) ;;
-            *) echo "licences: store report lists no known dependency (github.com/duckdb/duckdb-go/v2): it read nothing" >&2; exit 1 ;;
-          esac
-          {{.TOOLS}}/go-licenses{{exeExt}} check ./internal/host/store/... --allowed_licenses="$ids" --ignore "$ignore" || { echo "licences: store is red" >&2; exit 1; }
-        timeout: 5m
 
   licences-system:
     internal: true
@@ -1314,21 +1261,22 @@ tasks:
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
       - cmd: |
+          how="$(sh gate/cgo-system.sh licences {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
           ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }
           # go-licenses is built -trimpath, so it cannot find GOROOT itself and takes every package for the standard library.
           GOROOT="$(go env GOROOT)"
-          export GOROOT GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0
+          export GOROOT CGO_ENABLED=1
           cd "{{.LICENCES_TREE}}" || { echo "licences: the tree {{.LICENCES_TREE}} cannot be entered" >&2; exit 1; }
           # Fail closed: a report that lists no known dependency read nothing.
-          pkgs="$(sh gate/cgo-free.sh)" || { echo "licences: the packages without cgo cannot be listed" >&2; exit 1; }
-          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report $pkgs --ignore "$ignore" 2>/dev/null)" || { echo "licences: {{.PLATFORM}} report is red" >&2; exit 1; }
+          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./... --ignore "$ignore" 2>/dev/null)" || { echo "licences: {{.PLATFORM}} report is red" >&2; exit 1; }
           case "$listed" in
             *go.yaml.in/yaml/v3,*) ;;
             *) echo "licences: {{.PLATFORM}} report lists no known dependency (go.yaml.in/yaml/v3): it read nothing" >&2; exit 1 ;;
           esac
-          {{.TOOLS}}/go-licenses{{exeExt}} check $pkgs --allowed_licenses="$ids" --ignore "$ignore" || { echo "licences: {{.PLATFORM}} is red" >&2; exit 1; }
+          {{.TOOLS}}/go-licenses{{exeExt}} check ./... --allowed_licenses="$ids" --ignore "$ignore" || { echo "licences: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 5m
 
   vet:
@@ -1368,8 +1316,9 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          pkgs="$(GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} sh gate/cgo-free.sh)" || { echo "vet: the packages without cgo cannot be listed" >&2; exit 1; }
-          GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0 go vet $pkgs || { echo "vet: {{.PLATFORM}} is red" >&2; exit 1; }
+          how="$(sh gate/cgo-system.sh vet {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 go vet ./... || { echo "vet: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 10m
 
   # One lint run: TestNoFileIsLeftOut holds that go list ignores no file under any system of the list, so
@@ -1380,10 +1329,8 @@ tasks:
       - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify"
         timeout: 10m
       - cmd: |
-          pkgs="$(sh gate/cgo-free.sh)" || { echo "lint: the packages without cgo cannot be listed" >&2; exit 1; }
-          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners $pkgs || { echo "lint is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners ./... || { echo "lint is red" >&2; exit 1; }
         timeout: 10m
-      - task: lint-store
 
   # The push's lint: the same one run, reporting only the findings of the
   # files changed since the merge base with origin/main (--whole-files: a function-level finding
@@ -1413,8 +1360,7 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          pkgs="$(sh gate/cgo-free.sh)" || { echo "lint-diff: the packages without cgo cannot be listed" >&2; exit 1; }
-          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --new-from-merge-base origin/main --whole-files $pkgs || { echo "lint-diff is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
         timeout: 10m
 
   test:
@@ -1627,7 +1573,10 @@ tasks:
     desc: Build for every system of the list
     cmds:
       - for: {matrix: {PLATFORM: {ref: .CROSS}}}
-        cmd: GOOS={{index (splitList "/" .ITEM.PLATFORM) 0}} GOARCH={{index (splitList "/" .ITEM.PLATFORM) 1}} CGO_ENABLED=0 go build $(GOOS={{index (splitList "/" .ITEM.PLATFORM) 0}} GOARCH={{index (splitList "/" .ITEM.PLATFORM) 1}} sh gate/cgo-free.sh)
+        cmd: |
+          how="$(sh gate/cgo-system.sh cross {{.ITEM.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 go build ./...
         timeout: 10m
 
   release-fetch:
@@ -1774,22 +1723,6 @@ tasks:
     desc: explorer-lint, as the caller's extra check until the shared web input holds it
     cmds:
       - task: explorer-lint
-
-  # The store (internal/host/store) links DuckDB through cgo, which the ubuntu runner builds with its own C toolchain, and the call's
-  # own tests and lint leave it out (gate/cgo-free.sh), so this job is its proof: its vuln, licences and lint members, and its tests.
-  ci-store:
-    desc: the store's tests, as the caller's extra check, on ubuntu-latest with cgo on
-    env:
-      CGO_ENABLED: "1"
-    cmds:
-      - task: vuln-store
-        timeout: 6m
-      - task: licences-store
-        timeout: 6m
-      - task: lint-store
-        timeout: 10m
-      - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} ./internal/host/store/...
-        timeout: 30m
 
   ci-generated-files:
     desc: generated-files, as the caller's extra check until the shared generated input holds it

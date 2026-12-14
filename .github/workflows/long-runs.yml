@@ -51,13 +51,14 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@29024427851e812b3904ba542431fe55409d1f27 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main, 2026-12-13
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
-      # cgo in the test legs: Linux and macOS runners carry a C compiler and Go turns cgo on by itself. The Windows leg
-      # stays cgo-off until go-lib takes the Windows C toolchain (birdtable/ci's input for it is not out yet); the release
-      # build of windows/amd64 is cgo on, through the engine job above.
+      # cgo in every leg: each job that sets up Go sets CGO_ENABLED=1, so the store's DuckDB engine is compiled and tested
+      # on each system; the Windows amd64 leg gets MinGW (the image's gcc, or 14.2.0 installed). No leg is Windows arm64,
+      # where cgo: true is red. The release build of each target is cgo on too, through the engine job above.
+      cgo: true
       os-pr: '["ubuntu-latest", "windows-latest"]'
       os-extra: '["macos-latest", "macos-26-intel"]'
       macos-max-parallel: 2
@@ -113,7 +114,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@29024427851e812b3904ba542431fe55409d1f27 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-release.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main, 2026-12-13
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
@@ -148,9 +149,9 @@ jobs:
       issues: write
       actions: write
     steps:
-      - uses: birdtable/ci/actions/nightly-report@29024427851e812b3904ba542431fe55409d1f27 # main, 2026-12-13
+      - uses: birdtable/ci/actions/nightly-report@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main, 2026-12-13
         with:
-          ref: 29024427851e812b3904ba542431fe55409d1f27
+          ref: 1baf934594f948a853a61e51ddebfd69f83dbdc8
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}
