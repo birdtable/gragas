@@ -128,19 +128,22 @@ func Backings() []Backing { return []Backing{BacksStatement, BacksCheck} }
 // reader and the writers of format-3 YAML both use it, through
 // BackingOfFormat3 and Format3, here because the contexts may not import
 // each other. It goes with the format-3 YAML reader, when the pinned
-// rulebook moves to the table release.
-var format3Backs = []struct {
+// rulebook moves to the table release. It is a function, not a package
+// variable, so a build that never maps a backing (the stand-in) links none of it.
+func format3Backs() [2]format3Pair {
+	return [2]format3Pair{{BacksStatement, "rule"}, {BacksCheck, "check"}}
+}
+
+// format3Pair is one backing and the word format 3 writes for it.
+type format3Pair struct {
 	backing Backing
 	word    string
-}{
-	{BacksStatement, "rule"},
-	{BacksCheck, "check"},
 }
 
 // Format3 is the word format 3 writes for b; a backing the table lacks is
 // written as it is, for the schema to name.
 func (b Backing) Format3() string {
-	for _, p := range format3Backs {
+	for _, p := range format3Backs() {
 		if p.backing == b {
 			return p.word
 		}
@@ -155,7 +158,8 @@ const format3ReadOnly = "threshold"
 // Format3Words is every backs word format 3 takes, in its schema's order:
 // the table's words, with threshold read only.
 func Format3Words() []string {
-	return []string{format3Backs[0].word, format3ReadOnly, format3Backs[1].word}
+	t := format3Backs()
+	return []string{t[0].word, format3ReadOnly, t[1].word}
 }
 
 // BackingOfFormat3 is the backing a format-3 backs word reads as. threshold
@@ -165,7 +169,7 @@ func BackingOfFormat3(word string) Backing {
 	if word == format3ReadOnly {
 		return BacksStatement
 	}
-	for _, p := range format3Backs {
+	for _, p := range format3Backs() {
 		if p.word == word {
 			return p.backing
 		}
