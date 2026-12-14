@@ -45,6 +45,16 @@ func onePlaceless() port.TableCheck {
 	}
 }
 
+// The one key of the test tables, as a check: a child whose parent names no
+// row. The test tables are the tests' own, so the query is written here; the
+// contract context owns the queries of the tables it declares.
+func danglingParent() port.TableCheck {
+	return port.TableCheck{
+		Name:  "children(parent_id) -> parents(parent_id)",
+		Query: `SELECT c.child_id FROM children AS c WHERE c.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM parents AS p WHERE p.parent_id = c.parent_id)`,
+	}
+}
+
 func applied(t *testing.T) *sql.DB {
 	t.Helper()
 	ctx := context.Background()
@@ -102,18 +112,17 @@ func TestVerifyRefusesAKeyThatNamesNoRow(t *testing.T) {
 	t.Parallel()
 	db := applied(t)
 	ctx := context.Background()
+	keys := []port.TableCheck{danglingParent()}
+	if _, err := db.ExecContext(ctx, `INSERT INTO children VALUES ('c0', 'p1', 'a', NULL)`); err != nil {
+		t.Fatalf("plant the held key: %v", err)
+	}
+	if err := verify(ctx, db, keys); err != nil {
+		t.Fatalf("verify of a held key = %v, want nil", err)
+	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO children VALUES ('c1', 'nobody', 'a', NULL)`); err != nil {
 		t.Fatalf("plant: %v", err)
 	}
-	refs, err := ddl.References(testTables())
-	if err != nil {
-		t.Fatalf("References: %v", err)
-	}
-	var keys []port.TableCheck
-	for _, r := range refs {
-		keys = append(keys, port.TableCheck{Name: r.Name, Query: r.Query})
-	}
-	err = verify(ctx, db, keys)
+	err := verify(ctx, db, keys)
 	if !errors.Is(err, ErrBroken) || !strings.Contains(err.Error(), "children(parent_id) -> parents(parent_id)") {
 		t.Fatalf("verify = %v, want ErrBroken naming the key", err)
 	}

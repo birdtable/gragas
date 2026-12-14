@@ -5506,10 +5506,6 @@ linters:
       - path: '(^|/)internal/core/contract/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: table-references belongs to "
-      # test files may make table-references's calls until the store's tests check references through tables the contract context declares: the store's test files build the reference queries of their own test tables
-      - path: '_test\.go$'
-        linters: [forbidigo]
-        text: "arch\\.shared\\.8: table-references belongs to "
       # internal/host/store owns table-render, so it makes the calls.
       - path: '(^|/)internal/host/store/[^/]+\.go$'
         linters: [forbidigo]

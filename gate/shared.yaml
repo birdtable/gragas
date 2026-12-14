@@ -241,19 +241,14 @@ shared:
   # after a load. The contract context owns the call, so the store adapter takes
   # the queries from there and no second copy of one is written by hand; port
   # and its fakes import ddl for the type alone. Render left this row for its
-  # own, below, on the decision named here. Test files are spared: the store's
-  # tests build the queries of their own small tables, which the contract
-  # context does not declare.
+  # own, below, on the decision named here. Test files are spared nothing: the
+  # store's tests write the one check of their own small tables by hand.
   - capability: table-references
     owner: internal/core/contract
     export: References
     shared: {package: github.com/birdtable/go-sql/ddl, export: References}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.References
-    tests:
-      spared: "the store's test files build the reference queries of their own test tables"
-      until: "the store's tests check references through tables the contract context declares"
-      decision: store-adapter-renders-the-tables
     status: shared
     decision: store-adapter-renders-the-tables
     since: 0.1.0
