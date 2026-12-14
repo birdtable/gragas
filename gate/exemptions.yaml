@@ -139,3 +139,10 @@ exemptions:
     exit: .goreleaser.yaml
     owner: engine-gate
     expires: "2027-06-30"
+  - id: gen-preset-plugins-waits-for-contract-3
+    rule: gates.command.1
+    path: Taskfile.yml
+    reason: "task gen's preset-plugins step skips, with exit 0 and a line on stderr, while plugins/lock.yaml holds the contract 2 bundles and plugins/lock.json is absent, since this gragas refuses a contract 2 bundle before it sums it; with neither file, or a lock.json that fails to decode, the step stays red; retired by the change that brings the bundles to contract 3 and writes plugins/lock.json, which deletes plugins/lock.yaml, the step's skip and this row"
+    exit: plugins/lock.yaml
+    owner: gate
+    expires: "2027-03-31"

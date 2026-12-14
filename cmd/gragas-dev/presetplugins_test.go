@@ -613,3 +613,58 @@ func TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError(t *testing.T)
 		t.Errorf("the run's folder is left behind: %v (%v)", left, globErr)
 	}
 }
+
+// While plugins/lock.yaml holds the contract 2 bundles and there is no
+// plugins/lock.json, the preset step has nothing this gragas can open: it
+// says so on stderr and exits 0. The change that brings the bundles to
+// contract 3 deletes the skip and these tests.
+func TestThePresetStepWaitsForContract3WhenOnlyTheYAMLLockIsHeld(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "plugins"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "plugins", "lock.yaml"), []byte("version: 1\nplugins: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errw strings.Builder
+	if got := runPresetPlugins(t.Context(), nil, []string{"-C", root}, &out, &errw); got != exitDone {
+		t.Fatalf("exit %d, want %d; stderr %q", got, exitDone, errw.String())
+	}
+	for _, want := range []string{"plugins/lock.yaml", "contract 2", "plugins/lock.json", "waits for the contract 3 bundles"} {
+		if !strings.Contains(errw.String(), want) {
+			t.Errorf("stderr %q lacks %q", errw.String(), want)
+		}
+	}
+}
+
+func TestThePresetStepStaysRedWithNoLockAndWithALockJSONThatFails(t *testing.T) {
+	for _, c := range []struct{ name, file, body string }{
+		{"neither file", "", ""},
+		{"a lock.json that fails to decode", "lock.json", "{not json"},
+		{"a lock.json beside a lock.yaml", "lock.json", "{not json"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, "plugins"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if c.name == "a lock.json beside a lock.yaml" {
+				if err := os.WriteFile(filepath.Join(root, "plugins", "lock.yaml"), []byte("version: 1\nplugins: []\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.file != "" {
+				if err := os.WriteFile(filepath.Join(root, "plugins", c.file), []byte(c.body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if lockWaitsForContract3(root) {
+				t.Fatalf("%s: the step would skip, want it to run and fail", c.name)
+			}
+			var out, errw strings.Builder
+			if got := runPresetPlugins(t.Context(), nil, []string{"-C", root}, &out, &errw); got != exitFailed {
+				t.Errorf("exit %d, want %d; stderr %q", got, exitFailed, errw.String())
+			}
+		})
+	}
+}
