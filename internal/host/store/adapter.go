@@ -6,8 +6,10 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -15,7 +17,7 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/go-sql/load"
-	_ "github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
+	"github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -88,6 +90,34 @@ func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model
 	return byName, nil
 }
 
+// refusesTheRulebook is whether a failure of load.Lines is the rulebook's fault:
+// a line the table's own definition or JSON lines refuse (one of load's or
+// jsonl's sentinels, or a line that is not JSON), or a row the table's rules
+// refuse (a DuckDB constraint, conversion or range error). Anything else, a
+// cancelled context, a dropped connection or an I/O failure of the engine
+// among it, says nothing of the rulebook and passes through as it is.
+func refusesTheRulebook(err error, data []byte) bool {
+	if de, ok := errors.AsType[*duckdb.Error](err); ok {
+		return de.Type == duckdb.ErrorTypeConstraint || de.Type == duckdb.ErrorTypeConversion || de.Type == duckdb.ErrorTypeOutOfRange
+	}
+	for _, sentinel := range []error{
+		load.ErrUnknownColumn, load.ErrMissingColumn, load.ErrColumnType,
+		jsonl.ErrDuplicateName, jsonl.ErrBlankLine, jsonl.ErrNotObject,
+		jsonl.ErrNotCanonical, jsonl.ErrLineTooLong, jsonl.ErrInexactInteger,
+	} {
+		if errors.Is(err, sentinel) {
+			return true
+		}
+	}
+	// A line that is not JSON at all is the file's fault, and the engine's is
+	// not: the line is read again to tell them apart.
+	if line, ok := errors.AsType[*jsonl.LineError](err); ok {
+		lines := bytes.Split(data, []byte("\n"))
+		return line.Line >= 1 && line.Line <= len(lines) && !json.Valid(lines[line.Line-1])
+	}
+	return false
+}
+
 // loadFiles reads each table's file into it, in one transaction, so a file with
 // a bad line leaves no row of any. A table's file is the one tableFiles names
 // for it, found by the name of a StoreFile at the folder root; the bytes are all
@@ -119,8 +149,8 @@ func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles m
 			continue
 		}
 		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
-			if line, ok := errors.AsType[*jsonl.LineError](err); ok {
-				err = errors.Join(port.ErrRulebookRefused, line)
+			if refusesTheRulebook(err, data) {
+				err = errors.Join(port.ErrRulebookRefused, err)
 			}
 			return fmt.Errorf("store: the file %q: %w", name, err)
 		}
