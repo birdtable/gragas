@@ -1380,8 +1380,7 @@ tasks:
       - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify"
         timeout: 10m
       - cmd: |
-          pkgs="$(sh gate/cgo-free.sh)" || { echo "lint: the packages without cgo cannot be listed" >&2; exit 1; }
-          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners $pkgs || { echo "lint is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners ./... || { echo "lint is red" >&2; exit 1; }
         timeout: 10m
       - task: lint-store
 
@@ -1413,8 +1412,7 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          pkgs="$(sh gate/cgo-free.sh)" || { echo "lint-diff: the packages without cgo cannot be listed" >&2; exit 1; }
-          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --new-from-merge-base origin/main --whole-files $pkgs || { echo "lint-diff is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
         timeout: 10m
 
   test:
