@@ -9,7 +9,6 @@ import (
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -25,8 +24,8 @@ const GuardStagedCommand = "gragas guard staged"
 type Replayer func(ctx context.Context, p port.Ports, line string) (*Change, *model.Refusal, error)
 
 // StagedAsk is one guard staged: the repository's root, the replayer of the
-// history lines' commands, and the run and engine a refusal is journalled
-// under. A Run of "" is a run of the refusal's own. MergeHook is a run as
+// history lines' commands, and the run and engine a refusal or a crash is
+// journalled under. A Run of "" is a run of its own. MergeHook is a run as
 // git's pre-merge-commit hook, which git runs before it records the merge.
 type StagedAsk struct {
 	Root      model.Root
@@ -82,10 +81,9 @@ func GuardStaged(ctx context.Context, p port.Ports, ask StagedAsk) (model.Guard,
 	case why == "":
 		return g, nil, nil
 	}
-	if ask.Run == "" {
-		ask.Run = fmt.Sprintf("guard-%d-%s", p.Clock.Now().UnixNano(), digest.Hex([]byte(why))[:8])
-	}
-	if jerr := journalRefusal(context.WithoutCancel(ctx), p, GuardAsk{Root: ask.Root, Run: ask.Run, Engine: ask.Engine}, GuardStagedCommand, g, why); jerr != nil {
+	// journalRefusal names a run of the refusal's own by the instant and why,
+	// as guard edit's is named by its input and why.
+	if jerr := journalRefusal(p, GuardAsk{Root: ask.Root, Run: ask.Run, Engine: ask.Engine}, GuardStagedCommand, g, why); jerr != nil {
 		why += ". The refusal could not be journalled: " + jerr.Error()
 	}
 	r, rerr := model.NewRefusal(model.Refused, why, nil, hint)

@@ -18,41 +18,71 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// plantOpenRun writes, into the state folder at state, the journal of an open
-// run r0 of root as a clone that carries the folder could write it: a kept
-// copy of rules/b.yaml holding planted bytes, and of hook.sh, which is not
-// there, holding others, each with a step its file now matches. The journal
-// is written by the host's own Journal over a folder outside the root, then
-// moved to state, so the adapter's own judgement of state plays no part in
-// the planting. It writes over a Tree of its own, closed before the move,
-// since a system may refuse to move a folder held open.
+// plantOpenRun writes, into the state folder at state, the file journal of an
+// open run r0 of root as a clone that carries the folder could write it: a
+// kept copy of rules/b.yaml and of hook.sh, each holding planted bytes, with
+// the files now holding others. The journal is written by the host's own
+// FileJournal over a folder outside the root, then copied to state, so the
+// adapter's own judgement of state plays no part in the planting.
 func plantOpenRun(t *testing.T, root model.Root, dir, state string) {
+	t.Helper()
+	for p, c := range map[string]string{"rules/b.yaml": "status: planted\n", "hook.sh": "planted\n"} {
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(p)), []byte(c), 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plantOpen(t, root, dir, state, func(c port.FileChange) error {
+		if err := c.Replace("rules/b.yaml", []byte("status: active\n"), ""); err != nil {
+			return err
+		}
+		return c.Replace("hook.sh", []byte("other\n"), "")
+	})
+}
+
+// plantOpen begins the run r0 of root in a state folder of its own, over a
+// Tree of its own, lets write change the root, and copies the folder, the
+// run still open, to state. The run is then ended in the folder it was made
+// in, so the copy holds the only open run, with no lock held on it.
+func plantOpen(t *testing.T, root model.Root, dir, state string, write func(port.FileChange) error) {
 	t.Helper()
 	elsewhere := filepath.Join(t.TempDir(), "state")
 	tree := planter(t, dir)
-	jr := hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: fixedClock{}, Dir: elsewhere}
-	add := func(kind, detail string) {
-		t.Helper()
-		if err := jr.Append(t.Context(), root, model.Record{Run: "r0", Kind: kind, Command: "gragas gen --apply", Detail: []byte(detail)}); err != nil {
-			t.Fatal(err)
+	defer func() {
+		if err := tree.Close(); err != nil {
+			t.Error(err)
 		}
-	}
-	now, err := os.ReadFile(filepath.Join(dir, "rules", "b.yaml"))
+	}()
+	c, err := hostfs.FileJournal{Tree: tree, Dir: elsewhere}.Begin(root, "r0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	add(model.KindIntent, "{}")
-	for _, f := range []struct{ path, kept, after string }{
-		{"rules/b.yaml", "status: planted\n", string(apply.DigestBytes(now))},
-		{"hook.sh", "planted\n", ""},
-	} {
-		if err := jr.Keep(root, "r0", f.path, []byte(f.kept)); err != nil {
-			t.Fatal(err)
-		}
-		add(model.KindCopy, `{"path":"`+f.path+`","existed":true,"before":"`+string(apply.DigestBytes([]byte(f.kept)))+`"}`)
-		add(model.KindStep, `{"path":"`+f.path+`","op":"write","after":"`+f.after+`"}`)
+	if err := write(c); err != nil {
+		t.Fatal(err)
 	}
-	moveClosed(t, tree, elsewhere, state)
+	err = filepath.WalkDir(elsewhere, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(elsewhere, p)
+		if err != nil {
+			return err
+		}
+		to := filepath.Join(state, rel)
+		if d.IsDir() {
+			return os.MkdirAll(to, 0o700)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(to, b, 0o600)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Done(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // planter is a Tree of the planting's own with the folder at dir opened.
@@ -63,17 +93,6 @@ func planter(t *testing.T, dir string) *hostfs.Tree {
 		t.Fatal(err)
 	}
 	return tree
-}
-
-// moveClosed lets go of every folder tree holds and moves from to to.
-func moveClosed(t *testing.T, tree *hostfs.Tree, from, to string) {
-	t.Helper()
-	if err := tree.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(from, to); err != nil {
-		t.Fatal(err)
-	}
 }
 
 // TestAStateFolderInsideTheRootIsRefusedBeforeItsOpenRunIsRolledBack:
@@ -254,26 +273,20 @@ func refusedRun(t *testing.T, p port.Ports, root model.Root, where string) {
 }
 
 // TestCacheListRefusesAStateFolderTheCacheCarries: cache
-// list over the adapters world wires judges the state kind's folder as the
-// Journal does before it reads a journal there, so a state folder in the
-// cache holding a planted open run ends the listing matching ErrCarried, and
-// the run is counted nowhere. Planted: fill not asking the reader first, with
-// RecordsOf judging nothing (the listing then counts the planted run open,
-// red here).
+// list over the adapters world wires, asked for the working folder's runs,
+// asks the FileJournal for them before it lists a file of the state kind, so
+// a state folder in the cache holding a planted open run ends the listing
+// matching ErrCarried, and the run is counted nowhere. Planted: fill listing
+// the state kind's files with no runs asked first (the listing then counts
+// the planted journal's files and ends with no error, red here).
 func TestCacheListRefusesAStateFolderTheCacheCarries(t *testing.T) {
 	t.Parallel()
 	cfg := inCache(t)
 	p := world(nil, cfg)
-	elsewhere := filepath.Join(t.TempDir(), "state")
 	dir := t.TempDir()
 	root := opened(t, p, dir)
-	tree := planter(t, dir)
-	jr := hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: fixedClock{}, Dir: elsewhere}
-	if err := jr.Append(t.Context(), root, model.Record{Run: "r0", Kind: model.KindIntent, Command: "gragas gen --apply", Detail: []byte("{}")}); err != nil {
-		t.Fatal(err)
-	}
-	moveClosed(t, tree, elsewhere, cfg.StateDir)
-	var ask coreapi.CacheAsk
+	plantOpen(t, root, dir, cfg.StateDir, func(port.FileChange) error { return nil })
+	ask := coreapi.CacheAsk{Root: root}
 	for _, k := range config.CacheKinds() {
 		dir := cfg.StateDir
 		if k.Place == config.InCache {
@@ -323,7 +336,7 @@ func TestAHomeVariableNamingAProjectIsNoAccountsOwnFolder(t *testing.T) {
 
 // TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder:
 // the state folder the system's home gives, with no variable moving it,
-// is not judged by the Journal or the locks, so a run whose working folder is
+// is not judged by the file journal or the locks, so a run whose working folder is
 // that home, here this package's folder inside the repository, is no
 // refusal; one a variable moved under the same home is judged and refused.
 // The approvals keep their roots. Planted: stateRoots answering roots for
@@ -371,7 +384,7 @@ func TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := &hostfs.Lock{Dir: moved.StateDir, Clock: clock.Clock{}, Tree: tree, Roots: judged}
+	l := &hostfs.Lock{Dir: moved.StateDir, Clock: clock.Clock{}, Roots: judged}
 	if h, err := l.Take(t.Context(), root, model.RunLock); !errors.Is(err, port.ErrCarried) {
 		t.Errorf("the run lock in a moved state folder in the working folder = %v, want ErrCarried", err)
 		if err == nil {

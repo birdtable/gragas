@@ -1,7 +1,6 @@
 package root
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -23,12 +22,12 @@ type listFails struct {
 
 func (l listFails) List(model.Root, string, model.Scope) ([]model.Entry, error) { return nil, l.err }
 
-// carriedJournal is a Journal whose reader refuses its state folder, as
-// host/fs's does for one a clone carries.
-type carriedJournal struct{ port.Journal }
+// carriedJournal is a FileJournal whose runs it refuses, as host/fs's does for
+// a state folder a clone carries.
+type carriedJournal struct{ port.FileJournal }
 
-func (carriedJournal) RecordsOf(context.Context, []byte) ([]model.Record, int, error) {
-	return nil, 0, fmt.Errorf("journal records: the state folder lies in a project: %w", port.ErrCarried)
+func (carriedJournal) Runs(model.Root) ([]model.FileRun, error) {
+	return nil, fmt.Errorf("file journal: the state folder lies in a project: %w", port.ErrCarried)
 }
 
 // TestCacheListOverACarriedStateFolderEndsRefused: cache list
@@ -44,7 +43,7 @@ func TestCacheListOverACarriedStateFolderEndsRefused(t *testing.T) {
 	sc.out.Instant(time.Unix(1_800_000_000, 0))
 	sc.out.Seed(fakeState(), map[string]string{})
 	sc.out.Seed(fakeCache(), map[string]string{})
-	p.World.Journal = carriedJournal{p.World.Journal}
+	p.World.FileJournal = carriedJournal{p.World.FileJournal}
 	code := Execute(t.Context(), p)
 	if code != exit.Refused || sc.closing() != model.Refused {
 		t.Fatalf("exit %d, closing %q, want %d and refused", code, sc.closing(), exit.Refused)

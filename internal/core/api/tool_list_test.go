@@ -195,7 +195,7 @@ func TestListToolsEndsNotReadyOnAnOpenRun(t *testing.T) {
 	t.Parallel()
 	j := newJournalWorld(t, boundBook(""))
 	j.w.SeedSchemas(validateSchemas()...)
-	j.copied("run-open", "rulebook.yaml", "x", true, now)
+	j.openRun()
 	if _, err := coreapi.ListTools(context.Background(), j.ports, j.root); !coreapi.IsOpenRecord(err) || !errors.Is(err, coreapi.ErrNotReady) {
 		t.Errorf("an open run: %v; want the open record, not ready", err)
 	}

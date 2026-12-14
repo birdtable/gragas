@@ -79,18 +79,10 @@ func ptyCases() []ptyCase {
 		return t.TempDir()
 	})
 	closedRun := journalWorldOf(func(w *journalWorld) {
-		w.line("r1", "intent", 1779000000, "")
-		w.copy("r1", "a.txt", "old", true, 1779000001)
-		w.closed("r1", "done", "a.txt", "old", "new", 1779000010)
-		w.write(map[string]string{"a.txt": "new"})
+		w.run("r1", "done", map[string]string{"a.txt": "new"})
+		w.write(map[string]string{"a.txt": "old"})
 	})
-	movedFile := journalWorldOf(func(w *journalWorld) {
-		closedAndOpen(w, "half")
-		w.line("r4", "intent", 1779000300, "")
-		w.copy("r4", "a.txt", "new", true, 1779000301)
-		w.closed("r4", "done", "a.txt", "new", "newer", 1779000310)
-		w.write(map[string]string{"a.txt": "newer"})
-	})
+	movedFile := journalWorldOf(func(w *journalWorld) { movedAndOpen(w, "half") })
 	proving := func(t *testing.T) ptyWorld {
 		t.Helper()
 		dir, env := proveProject(t, "BAD\n")

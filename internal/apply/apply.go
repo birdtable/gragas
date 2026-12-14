@@ -217,7 +217,7 @@ type Outcome struct {
 // gives. It takes the root lock, non-blocking, and puts it back on every path
 // (go.concurrency.3).
 func Run(ctx context.Context, p port.Ports, root model.Root, s Spec) (out Outcome) {
-	r := &run{ctx: ctx, jctx: context.WithoutCancel(ctx), p: p, root: root, s: s, out: Outcome{Run: s.Run}}
+	r := &run{ctx: ctx, p: p, root: root, s: s, out: Outcome{Run: s.Run}}
 	if s.Plan == nil || s.Render == nil || s.Run == "" {
 		return r.fail(FailWiring, errors.New("a run needs a run id, a plan function and a render function"))
 	}
@@ -244,12 +244,11 @@ func Run(ctx context.Context, p port.Ports, root model.Root, s Spec) (out Outcom
 
 // run is one Run's state.
 type run struct {
-	ctx context.Context
-	// jctx is the context of the run's journal reads and writes: ctx, never
-	// cancelled, since a run cancelled halfway still reads its records,
-	// rolls back and closes its record (go.concurrency.4). The
-	// run itself stops at its own checks of ctx, before the next effect.
-	jctx context.Context
+	// ctx is the run's context. The file journal takes none, so a run
+	// cancelled halfway still rolls back and ends its run
+	// (go.concurrency.4); the run stops at its own checks of ctx, before the
+	// next effect.
+	ctx  context.Context
 	p    port.Ports
 	root model.Root
 	s    Spec
@@ -261,9 +260,13 @@ type run struct {
 	seen map[string]snapshot
 	// files are the targets in write order, the record last.
 	files []model.Target
-	// open says this run journalled its intent and not yet its close; it is
-	// cleared when the close is written (go.concurrency.5).
-	open bool
+	// ch is this run's live change in the file journal: begun, and not yet
+	// ended done or rolled back. It is cleared when the run ends
+	// (go.concurrency.5).
+	ch port.FileChange
+	// recovered are the open runs recoverOpen rolled back, oldest first,
+	// named in this run's extra.
+	recovered []string
 }
 
 // apply is Run's body once the lock is held.
@@ -281,12 +284,17 @@ func (r *run) apply() Outcome {
 	if r.s.Agreed != "" && r.plan.Digest != r.s.Agreed {
 		return r.moved()
 	}
-	if err := r.journal(r.jctx, model.KindIntent, planValue(r.plan, true)); err != nil {
+	if out, ok := r.check(); !ok {
+		return out
+	}
+	if err := r.begin(model.RunExtra{}); err != nil {
+		if errors.Is(err, port.ErrNotOwner) {
+			return r.notMine(err)
+		}
 		return r.fail(FailJournal, err)
 	}
-	r.open = true
-	out := r.change()
-	if r.open {
+	out := r.write()
+	if r.ch != nil {
 		return r.undo()
 	}
 	return out
@@ -297,17 +305,9 @@ func empty(p model.Plan) bool { return len(p.Delta.Changes) == 0 && len(p.Files)
 
 // moved ends a run whose plan, made again under the lock, is not the plan a
 // person said yes to (A44): the tree changed while they read. Nothing is
-// written; the refusal is journalled under the run id as a close holding
-// both digests, and the new plan goes back for the form to show and ask of.
+// written, and nothing is journalled: the refusal changes nothing, and the
+// new plan goes back for the form to show and ask of.
 func (r *run) moved() Outcome {
-	detail := canon.Object{
-		"outcome": canon.String("moved"),
-		"agreed":  canon.String(string(r.s.Agreed)),
-		"planned": canon.String(string(r.plan.Digest)),
-	}
-	if err := r.journal(r.jctx, model.KindClose, detail); err != nil {
-		return r.fail(FailJournal, err)
-	}
 	r.out.Moved = true
 	return r.refuse("the plan changed after it was shown: the tree moved between the plan and the yes, and nothing was written",
 		nil, r.s.Command)
@@ -324,7 +324,7 @@ func (r *run) moved() Outcome {
 // false when the run ends on out: not ready or busy over an open record,
 // refused, failed, or done with nothing to do.
 func Preview(ctx context.Context, p port.Ports, root model.Root, s Spec) (out Outcome, ok bool) {
-	r := &run{ctx: ctx, jctx: context.WithoutCancel(ctx), p: p, root: root, s: s, out: Outcome{Run: s.Run}}
+	r := &run{ctx: ctx, p: p, root: root, s: s, out: Outcome{Run: s.Run}}
 	if s.Plan == nil || s.Render == nil || s.Run == "" || s.Applies == "" {
 		return r.fail(FailWiring, errors.New("a preview needs a run id, a plan function, a render function and the line that applies it")), false
 	}
@@ -339,14 +339,6 @@ func Preview(ctx context.Context, p port.Ports, root model.Root, s Spec) (out Ou
 		return r.out, false
 	}
 	return r.out, true
-}
-
-// change checks the tree and writes the plan, once the intent is journalled.
-func (r *run) change() Outcome {
-	if out, ok := r.check(); !ok {
-		return out
-	}
-	return r.write()
 }
 
 // seal plans, renders, checks the paths, sets the goal and the digest. The
@@ -564,8 +556,8 @@ func (r *run) remember(p string, s snapshot) {
 
 // check reads every input and every target again and compares: a plan made
 // from a tree that moved is refused, naming the file, before any write
-// (cli.commands.22). The journal is closed as refused, so no record stays
-// open for a run that wrote nothing.
+// (cli.commands.22). It runs under the lock and before Begin, so a refusal
+// writes nothing and the file journal is as it was.
 func (r *run) check() (Outcome, bool) {
 	type want struct {
 		path   string
@@ -581,13 +573,13 @@ func (r *run) check() (Outcome, bool) {
 	for _, w := range wants {
 		got, err := r.read(w.path)
 		if errors.Is(err, port.ErrOutside) {
-			return r.refuseAfterIntent(fmt.Sprintf("%s leaves the root: %v", w.path, err), w.path), false
+			return r.refuse(fmt.Sprintf("%s leaves the root: %v", w.path, err), nil, r.s.Command), false
 		}
 		if err != nil {
 			return r.fail(FailRead, fmt.Errorf("%s could not be read: %w", w.path, err)), false
 		}
 		if got.digest != w.digest {
-			return r.refuseAfterIntent(fmt.Sprintf("%s changed since the plan was made", w.path), w.path), false
+			return r.refuse(fmt.Sprintf("%s changed since the plan was made", w.path), nil, r.s.Command), false
 		}
 	}
 	return Outcome{}, true
