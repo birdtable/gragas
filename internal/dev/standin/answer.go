@@ -74,6 +74,8 @@ func Answer(op string, body []byte) []byte {
 		return rank(b)
 	case plugin.OpPreset:
 		return preset(b)
+	case plugin.OpMerge:
+		return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 	}
 	return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 }
