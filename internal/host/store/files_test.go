@@ -233,3 +233,20 @@ func TestALineThatIsNotJSONIsRefusedNamingTheFile(t *testing.T) {
 		t.Fatalf("Load = %v, want a refusal naming parents.jsonl", err)
 	}
 }
+
+func TestALineWithACarriageReturnOrBadUTF8IsRefused(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string]string{
+		"CRLF":           `{"parent_id":"p1"}` + "\r\n",
+		"bad UTF-8":      `{"parent_id":"p` + "\xff" + `"}` + "\n",
+		"lone surrogate": `{"parent_id":"\ud800"}` + "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", data)})
+			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"parents.jsonl"`) {
+				t.Fatalf("Load = %v, want a refusal naming parents.jsonl", err)
+			}
+		})
+	}
+}
