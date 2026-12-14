@@ -54,6 +54,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -139,7 +140,7 @@ type Spec struct {
 	Engine string
 	// Run is the run id the journal files this run under. The caller made it.
 	Run string
-	// Scope are the path.Match patterns, relative to the root, that the
+	// Scope are glob patterns (internal/pathglob), relative to the root, that the
 	// command writes inside (cli.commands.4). A target outside every pattern
 	// is refused. No pattern is a refusal of every write.
 	Scope []string
@@ -521,7 +522,7 @@ func (s Spec) HintLine(argv ...string) (string, bool) {
 
 func inScope(scope []string, p string) bool {
 	for _, pat := range scope {
-		if ok, err := path.Match(pat, p); err == nil && ok {
+		if ok, err := pathglob.Matches(pat, p); err == nil && ok {
 			return true
 		}
 	}

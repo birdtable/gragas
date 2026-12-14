@@ -102,15 +102,7 @@ func TestARowThatBreaksATableRuleRefusesTheLoad(t *testing.T) {
 
 func TestAKeyThatNamesNoRowStillRefusesAfterTheLoad(t *testing.T) {
 	t.Parallel()
-	refs, err := ddl.References(testTables())
-	if err != nil {
-		t.Fatalf("References: %v", err)
-	}
-	var keys []port.TableCheck
-	for _, r := range refs {
-		keys = append(keys, port.TableCheck{Name: r.Name, Query: r.Query})
-	}
-	_, err = New(fileOf()).Load(t.Context(), testTables(), keys, nil, []model.StoreFile{
+	_, err := New(fileOf()).Load(t.Context(), testTables(), []port.TableCheck{danglingParent()}, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
 		file("children.jsonl", `{"child_id":"c1","parent_id":"nobody","kind":"a"}`+"\n"),
 	})
@@ -191,9 +183,17 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 			t.Errorf("%s: %v is a refusal of the rulebook, want the engine's own failure", name, err)
 		}
 	}
+	// load reads a number past float64's range, so the re-read must too: a
+	// cancel on such a line is the engine's.
+	if err := (&jsonl.LineError{Line: 1, Err: context.Canceled}); refusesTheRulebook(err, []byte(`{"n":1e400}`+"\n")) {
+		t.Errorf("a cancel on a line holding 1e400: %v is a refusal of the rulebook, want the engine's own failure", err)
+	}
 	for name, err := range map[string]error{
 		"a bad line": &jsonl.LineError{Line: 2, Err: load.ErrColumnType},
 		"a key":      &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "dup"}},
+		"a sentinel": &jsonl.LineError{Line: 2, Err: jsonl.ErrDuplicateName},
+		"a cast":     &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConversion, Msg: "cast"}},
+		"a range":    &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeOutOfRange, Msg: "range"}},
 	} {
 		if !refusesTheRulebook(err, data) {
 			t.Errorf("%s: %v is not a refusal, want one", name, err)
@@ -218,9 +218,14 @@ func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	t.Cleanup(func() { _ = rb.Close() })
-	db := rb.(*rulebook).db
-	for _, stmt := range []string{`INSERT INTO parents VALUES ('p9')`, `DELETE FROM parents`, `CREATE TABLE extra (a INTEGER)`} {
-		if _, err := db.ExecContext(t.Context(), stmt); err == nil {
+	// go-sql's guarded runner is the reopened handle: it opens the file read
+	// only, and a write inside a WITH, which its one-SELECT check passes, is
+	// refused by that read-only database.
+	for _, stmt := range []string{
+		`INSERT INTO parents VALUES ('p9')`, `DELETE FROM parents`, `CREATE TABLE extra (a INTEGER)`,
+		`WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d`,
+	} {
+		if _, err := rb.Select(t.Context(), stmt); err == nil {
 			t.Errorf("%s ran on the reopened handle, want it refused", stmt)
 		}
 	}

@@ -185,9 +185,9 @@ layers:
       - internal/model/contract
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/pluginbundle
       - internal/port
-      - internal/readglob
       - internal/rendered
       - internal/slots
     std:
@@ -233,6 +233,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/port
       - internal/rendered
       - internal/sharedrow
@@ -307,6 +308,7 @@ layers:
       - internal/canon
       - internal/digest
       - internal/model
+      - internal/pathglob
       - internal/port
     std:
       - context
@@ -588,7 +590,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the twenty ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the twenty-one ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside
@@ -599,9 +601,10 @@ layers:
     std:
       - context
       - errors
+      - io
       - io/fs
       - time
-    why: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, and io/fs the read-only view Tree.FS answers"
+    why: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, io the reader Writer.ReplaceFrom streams a file's bytes from, and io/fs the read-only view Tree.FS answers"
 
   - layer: host
     kind: host
@@ -626,9 +629,9 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/pluginbundle
       - internal/port
-      - internal/readglob
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: an adapter imports the port, the leaves, the one bundle judge, the one trust walk and the table of endings (host/term hands it the kit), never another adapter or the core; internal/model/plugin is the plugin contract's types, which port.StepRunner carries and host/tool's step runner answers in, with the caps of a step it holds a read to; shared packages of the row: internal/host/toml and internal/host/treepin"
 
@@ -658,11 +661,12 @@ layers:
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the store of its rules; no platform home is named in this table"
     may:
+      - internal/digest
       - internal/host/store
       - internal/host/trust
       - internal/model
       - internal/port
-    why: "arch.layers.7: the store imports the port it implements, the values the port names and the trust folder its database file lives in, and DuckDB is its library alone (the external table below)"
+    why: "arch.layers.7: the store imports the port it implements, the values the port names, the trust folder its database file lives in, and the digest that names a speed copy; DuckDB is its library alone (the external table below)"
 
   - layer: host-gomod
     kind: host
@@ -743,19 +747,19 @@ layers:
       - unicode
     why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
 
-  - layer: readglob
+  - layer: pathglob
     kind: pure
     packages:
-      - internal/readglob
-    holds: "plugin contract 2's read-glob grammar: the glob a plugin's read step names and the match of a path against it, moved from host/tool so that the host's read step, the plugin test (C23) and the engine's codec match by one matcher and none keeps a copy; contract/plugin/v2 holds the two schemas alone; pure, no I/O"
+      - internal/pathglob
+    holds: "the one home for path matching: gragas's glob grammar (a name that may hold * and ?, or ** alone, with [, ], {, } and the backslash refused) and the match of a path against it, on bmatcuk/doublestar, which this package alone imports; the host's read step, the plugin test (C23), the engine's codec, core/api's mirror and the project context's tag matchers match by it and none keeps a copy; pure, no I/O"
     template: "a leaf package"
-    product: "gragas's: the contract's read-glob grammar, which only gragas's schemas and plugins write; no platform home is named in this table"
+    product: "gragas's: the grammar of the globs only gragas's schemas, plugins and rulebooks write; the match is open source (doublestar), and no platform home is named in this table"
     may: []
     std:
       - errors
       - fmt
       - strings
-    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the contract's grammar says; internal/readglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire) and core/api's mirror of the files a read step matches"
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the grammar says; internal/pathglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire), core/api's mirror of the files a read step matches and core/project's tag matchers"
 
   - layer: contract-model
     kind: pure
@@ -803,8 +807,8 @@ layers:
     may:
       - internal/canon
       - internal/model/plugin
+      - internal/pathglob
       - internal/port
-      - internal/readglob
     std:
       - encoding/base64
       - errors
@@ -827,7 +831,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
-      - internal/readglob
+      - internal/pathglob
     std:
       - context
       - errors
@@ -988,6 +992,7 @@ layers:
     product: "gragas's: its settings, its config, state and cache paths and its table of kept files; no platform home is named in this table"
     may:
       - internal/ordered
+      - internal/pathglob
     std:
       - embed
       - errors
@@ -1125,6 +1130,10 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
+  - path: github.com/bmatcuk/doublestar/v4
+    owner: internal/pathglob
+    pure: true
+    why: "the one matcher of a path against a glob (open source, MIT, pinned in go.mod); internal/pathglob puts gragas's grammar check in front of it, so no second matcher exists"
   # The store is a package of the root module, internal/host/store, linked
   # through cgo: its package alone imports the driver, and no other file of the
   # root does.
@@ -1143,6 +1152,11 @@ external:
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
       - {owner: internal/host/store, why: "the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract", files: [adapter.go, rulebook.go, tests]}
+  # The guarded runner answers each Select: one SELECT on the loaded file,
+  # opened read only and locked down, under the store's limits.
+  - path: github.com/birdtable/go-sql/query
+    owner: internal/host/store
+    why: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
   # The store adapter reads each table's file into it through go-sql's load, by
   # the bytes the caller hands over, and names a bad line by go-files' jsonl
   # LineError, which load answers.
@@ -1206,6 +1220,7 @@ external:
       - {owner: internal/host/fs, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/git, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/sandbox, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/store, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/tool, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/treepin, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
@@ -1239,7 +1254,7 @@ external:
       - {owner: internal/host/sandbox, why: "the held child takes a temporary variable only when proc.TempEnv gives its name, the predicate it hands ParseHeld, so a held argv sets no other variable and gragas names none", files: [held.go]}
       - {owner: internal/config/testing, why: "tests.isolation: Rerun starts the test binary again through proc.Run, with go-testkit (imported as testenv) beside it, and HoldOf asks proc.Holds what this system does with a run held to a memory limit, so a test expects the host's answer, never the GOOS's, and TempNames hands a journey the temporary variables of proc.TempEnv for the held argv, naming none; a test helper, not a host adapter, so it does not go through host/tool"}
       - {owner: cmd/gragas-release, why: "the toolchain's environment is proc.Needed, proc.Bare and proc.HomeEnv, and a program's file name is proc.FileName for the system its row names, not a list of variables or a .exe of gragas's own", files: [toolchain.go, verify.go, tests]}
-      - {owner: cmd/gragas-dev, why: "fetch names a tool's program for its row's system through proc.FileName, not a windows/ prefix and a .exe of its own, and its tests name this system's programs through proc.LocalFileName; and the allowlist of the environment landing run hands git and task starts from proc.Needed and proc.HomeEnv's names, so no file of the gate names a system variable", files: [fetch.go, taskrun.go, tests]}
+      - {owner: cmd/gragas-dev, why: "tools-check and tools-go name a tool's program for its row's system through proc.FileName, not a windows/ prefix and a .exe of its own, and its tests name this system's programs through proc.LocalFileName; and the allowlist of the environment landing run hands git and task starts from proc.Needed and proc.HomeEnv's names, so no file of the gate names a system variable", files: [toolscheck.go, taskrun.go, tests]}
       - {owner: cmd/gragas-tmp, why: "its base test points every home and temp variable at a folder of its own through proc.HomeEnv, and names none of them", files: [tests]}
   - path: github.com/birdtable/go-proc/load
     owner: internal/host/clock

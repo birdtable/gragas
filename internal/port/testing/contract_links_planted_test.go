@@ -1,6 +1,7 @@
 package porttest_test
 
 import (
+	"io"
 	"io/fs"
 	"path"
 	"strings"
@@ -63,6 +64,9 @@ func (f follows) OpenIn(r model.Root, d string) (model.Root, error) {
 func (f follows) FS(r model.Root) (fs.FS, error) { return f.tree.FS(r) }
 func (f follows) Replace(r model.Root, p string, data []byte) error {
 	return f.writer.Replace(r, f.resolve(p), data)
+}
+func (f follows) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	return f.writer.ReplaceFrom(r, f.resolve(p), src)
 }
 func (f follows) Append(r model.Root, p string, line []byte) error {
 	return f.writer.Append(r, f.resolve(p), line)

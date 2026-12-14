@@ -270,15 +270,6 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 	return lock, targets, pl, nil
 }
 
-// DetectKinds is the kinds the files of root show, for init to offer ticked.
-func DetectKinds(p port.Ports, root model.Root) ([]string, error) {
-	kinds, err := project.DetectKinds(p.Tree, root)
-	if err != nil {
-		return nil, fmt.Errorf("read the kinds of the project's files: %w", err)
-	}
-	return kinds, nil
-}
-
 // acceptedPlan is the plan digest the lock's yes holds. The first call of the
 // record, made to count it into the plan, comes before the plan has its digest,
 // so it gets a digest's length of zeros, which the second call, with the digest,

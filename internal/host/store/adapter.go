@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -17,6 +18,7 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/go-sql/load"
+	"github.com/birdtable/go-sql/query"
 	"github.com/duckdb/duckdb-go/v2" // the driver, registered as "duckdb"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -107,13 +109,15 @@ func refusesTheRulebook(err error, data []byte) bool {
 	}
 	// A line the reader refuses (not JSON, a CR, bad UTF-8, a lone surrogate)
 	// is the file's fault, and the engine's is not: the line is read again by
-	// the same reader, so the set is exactly jsonl's rules.
+	// the same reader, so the set is exactly jsonl's rules. Each value stays
+	// raw, as load's jsontext.Value does: an any would refuse a number load
+	// takes (1e400). jsontext itself is canon's alone (layers.yaml).
 	if line, ok := errors.AsType[*jsonl.LineError](err); ok {
 		lines := bytes.Split(data, []byte("\n"))
 		if line.Line < 1 || line.Line > len(lines) {
 			return false
 		}
-		var row map[string]any
+		var row map[string]json.RawMessage
 		again := jsonl.NewReader(bytes.NewReader(append(slices.Clone(lines[line.Line-1]), '\n')))
 		return again.Next(&row) != nil
 	}
@@ -184,14 +188,18 @@ func verify(ctx context.Context, db *sql.DB, checks []port.TableCheck) error {
 var viewName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // define makes each definition a view over the tables, after them, and refuses
-// a name that is no word or a query that is not one SELECT.
+// a name that is no word or a query that is not one SELECT, as go-sql's
+// query.OneSelect judges it: the check Runner.Run makes, on the handle that
+// writes, where the read-only runner cannot make the view.
 func define(ctx context.Context, db *sql.DB, definitions []port.Definition) error {
 	for _, d := range definitions {
 		if !viewName.MatchString(d.Name) {
 			return fmt.Errorf("store: the definition %q is not a lower-case word: %w", d.Name, port.ErrRulebookRefused)
 		}
-		if !oneSelect(d.Query) {
-			return fmt.Errorf("store: the definition %q is not one SELECT: %w", d.Name, port.ErrRulebookRefused)
+		if err := query.OneSelect(ctx, d.Query); errors.Is(err, query.ErrNotOneSelect) {
+			return fmt.Errorf("store: the definition %q is not one SELECT: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+		} else if err != nil {
+			return fmt.Errorf("store: the definition %q: %w", d.Name, err)
 		}
 		statements, err := ddl.RenderViews(ddl.DuckDB, []ddl.View{{Name: d.Name, Query: d.Query}})
 		if err != nil {

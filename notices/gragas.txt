@@ -407,7 +407,7 @@ Copyright 2026 The go-console Authors
 go-console is licensed under the Apache License, Version 2.0; the text is in LICENSE.
 
 ========================================================================
-github.com/birdtable/go-files v0.28.1
+github.com/birdtable/go-files v0.30.0
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 
@@ -1367,7 +1367,7 @@ Copyright (c) the go-run authors, under the licence in LICENSE.
 It requires golang.org/x/mod (BSD-3-Clause, Copyright The Go Authors).
 
 ========================================================================
-github.com/birdtable/go-sql v0.3.0
+github.com/birdtable/go-sql v0.4.0
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 
@@ -1581,12 +1581,42 @@ Copyright 2026 The go-sql Authors
 
 This product is licensed under the Apache License 2.0 (see LICENSE).
 
-The library uses no module outside the standard library: a program that imports it builds no
-third-party code of this module. Its tests use a SQLite driver, modernc.org/sqlite, and the modules
-ddl/duckdbtest and migrate/duckdbtest test with a DuckDB driver. No build of the library takes either
-driver, and each keeps its own licence.
+The library uses one module outside the standard library, github.com/birdtable/go-files v0.28.1,
+whose jsonl package load reads its lines with, and no other package of it:
+  go-files
+  Copyright 2026 The go-files Authors
+  Licensed under the Apache License, Version 2.0.
+Its tests use a SQLite driver, modernc.org/sqlite, and the modules ddl/duckdbtest,
+migrate/duckdbtest, query/duckdbtest and load/duckdbtest test with a DuckDB driver. No build of the
+library takes either driver, and each keeps its own licence.
 
 write and ddl were first written as part of skein.
+
+========================================================================
+github.com/bmatcuk/doublestar/v4 v4.10.7
+Licence: MIT
+------------------------------------------------------------------------
+The MIT License (MIT)
+
+Copyright (c) 2014 Bob Matcuk
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ========================================================================
 github.com/catppuccin/go v0.2.0

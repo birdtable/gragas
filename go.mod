@@ -5,14 +5,15 @@ go 1.27.5
 require (
 	github.com/Masterminds/semver/v3 v3.4.0
 	github.com/birdtable/go-console v0.20.0
-	github.com/birdtable/go-files v0.28.1
+	github.com/birdtable/go-files v0.30.0
 	github.com/birdtable/go-gitrun v0.5.0
 	github.com/birdtable/go-proc v0.26.2
 	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-socket v0.8.0
-	github.com/birdtable/go-sql v0.3.0
+	github.com/birdtable/go-sql v0.4.0
 	github.com/birdtable/go-testkit v0.14.0
 	github.com/birdtable/go-testkit/contain v0.1.2
+	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/pelletier/go-toml/v2 v2.4.3
