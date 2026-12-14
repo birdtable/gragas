@@ -342,7 +342,7 @@ func releaseTagsExcept(files map[string]string, waived map[string][]string) []st
 
 // layoutWaivers is what gate/exemptions.yaml waives of go.layout.4 on the day
 // today: a row's path is a recipe, a colon and the comma-separated names of
-// the members it exempts ("Taskfile.yml:vuln-store,ci-store"), and the row
+// the members it exempts ("Taskfile.yml:lint,lint-diff-system"), and the row
 // holds while its expiry is not before today; an empty today judges no
 // expiry, as the tree's check does, since no test reads a clock and the gate's
 // own exemptions check fails an expired row on its clock. A row past its expiry waives
@@ -491,7 +491,7 @@ func TestTheStoreMembersAreExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 	fires(t, got, "CGO_ENABLED=1 go build ./cmd/gragas: a build with cgo on")
 	// a plant: a member right after a waived one, whose head has a comment, or a name of _ . : or capitals, is no waived member
 	for _, head := range []string{"  next: # note", "  next_x:", "  Next.x:", "  \"next:y\":", "  next:y:"} {
-		for _, store := range []string{"vuln-store", "licences-store", "lint-store"} {
+		for _, store := range []string{"lint", "lint-diff-system"} {
 			at := strings.Index(files["Taskfile.yml"], "\n  "+store+":\n")
 			end := at + strings.Index(files["Taskfile.yml"][at+1:], "\n\n")
 			planted := files["Taskfile.yml"][:end+1] + "\n" + head + "\n    cmds:\n      - cmd: CGO_ENABLED=1 go build ./cmd/gragas\n" + files["Taskfile.yml"][end+1:]
@@ -502,7 +502,7 @@ func TestTheStoreMembersAreExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 	text = files["Taskfile.yml"] + "\n  plant-store-word:\n    cmds:\n      - cmd: cd store && CGO_ENABLED=1 go build ./cmd/measure\n"
 	fires(t, releaseTagsExcept(map[string]string{"Taskfile.yml": text}, waived), "cd store && CGO_ENABLED=1 go build ./cmd/measure: CGO_ENABLED set to")
 	// a plant: another recipe file is not the Taskfile
-	fires(t, releaseTagsExcept(map[string]string{"scripts/x.sh": "  vuln-store:\nCGO_ENABLED=1 go build ./x\n"}, waived), "CGO_ENABLED set to")
+	fires(t, releaseTagsExcept(map[string]string{"scripts/x.sh": "  lint:\nCGO_ENABLED=1 go build ./x\n"}, waived), "CGO_ENABLED set to")
 	// a path that names no members is a finding
 	if _, bad := layoutWaivers([]exemptRow{{"x", "store/", "2027-03-31"}}, "2026-12-13"); len(bad) != 1 {
 		t.Errorf("a path with no members: findings %q", bad)
@@ -809,7 +809,7 @@ func TestTheCgoReleaseIsExemptFromGoLayout4AndNothingElseIs(t *testing.T) {
 		t.Error("an expired row hides the release config's findings")
 	}
 	// a plant: no other file is waived whole, and the whole-file mark is no member
-	for _, p := range []string{"Taskfile.yml", "Taskfile.yml:" + wholeRelease, "Taskfile.yml:vuln-store," + wholeRelease, ".github/workflows/release.yml"} {
+	for _, p := range []string{"Taskfile.yml", "Taskfile.yml:" + wholeRelease, "Taskfile.yml:lint," + wholeRelease, ".github/workflows/release.yml"} {
 		w, bad := layoutWaivers([]exemptRow{{id: "planted", path: p, expires: "2027-06-30"}}, "2026-12-13")
 		if len(w) != 0 {
 			t.Errorf("path %q waives %v, want nothing", p, w)
