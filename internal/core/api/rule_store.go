@@ -185,18 +185,7 @@ func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *mo
 		before[i] = cur
 	}
 	for i, w := range plan.Writes {
-		var err error
-		if w.Append {
-			// The writer has no append: the plan was read from this file's bytes, which
-			// the digest check above holds, so the line goes after them whole.
-			whole := bytes.Clone(before[i])
-			if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
-				whole = append(whole, '\n') // a torn last line is ended first
-			}
-			err = p.Writer.Replace(root, w.Path, append(whole, w.Data...))
-		} else {
-			err = p.Writer.Replace(root, w.Path, w.Data)
-		}
+		err := writePlanned(p, root, w, before[i])
 		if err != nil {
 			err = fmt.Errorf("write %s: %w", w.Path, err)
 			for j := i; j >= 0; j-- {
@@ -208,6 +197,20 @@ func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *mo
 		}
 	}
 	return nil
+}
+
+// writePlanned puts one write of the plan in place. The writer has no append: the
+// plan was read from this file's bytes, which the digest check holds, so a line
+// goes after them whole.
+func writePlanned(p port.Ports, root model.Root, w model.RuleWrite, was []byte) error {
+	if !w.Append {
+		return p.Writer.Replace(root, w.Path, w.Data)
+	}
+	whole := bytes.Clone(was)
+	if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
+		whole = append(whole, '\n') // a torn last line is ended first
+	}
+	return p.Writer.Replace(root, w.Path, append(whole, w.Data...))
 }
 
 // putBack returns a file a plan wrote to what the plan read: its bytes, or no
