@@ -44,12 +44,10 @@ func TestTheFilesOfTheTablesLoadAsRows(t *testing.T) {
 	}
 }
 
-func TestATableWithNoFileIsEmptyAndAnUnnamedFileIsNotRead(t *testing.T) {
+func TestATableWithNoFileIsEmpty(t *testing.T) {
 	t.Parallel()
 	rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
-		file("notes.jsonl", `not json at all`),
-		file("sub/children.jsonl", `not json either`),
 	})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -57,6 +55,22 @@ func TestATableWithNoFileIsEmptyAndAnUnnamedFileIsNotRead(t *testing.T) {
 	t.Cleanup(func() { _ = rb.Close() })
 	if p, c := countOf(t, rb, "parents"), countOf(t, rb, "children"); p != 1 || c != 0 {
 		t.Fatalf("rows = %d parents, %d children; want 1 and 0", p, c)
+	}
+}
+
+func TestAFileNoTableNamesIsRefusedAndLeavesNoRow(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"notes.jsonl", "sub/children.jsonl", "parents.json"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+				file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
+				file(name, `{"parent_id":"p2"}`+"\n"),
+			})
+			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"`+name+`"`) {
+				t.Fatalf("Load = %v, want a refusal naming %s", err, name)
+			}
+		})
 	}
 }
 
