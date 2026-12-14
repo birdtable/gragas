@@ -91,5 +91,6 @@ internal/port/contracttest
 internal/port/testing
 internal/readglob
 internal/rendered
+internal/sharedrow
 internal/slots
 internal/wcag

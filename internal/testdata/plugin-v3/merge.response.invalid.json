@@ -1,0 +1,5 @@
+[
+  {"name": "merged with no files", "patch": [{"op": "remove", "path": "/0/files"}], "problem": "'files' is a required property"},
+  {"name": "an unknown key", "patch": [{"op": "add", "path": "/0/surprise", "value": 1}], "problem": "Additional properties are not allowed"},
+  {"name": "merged that is not a flag", "patch": [{"op": "replace", "path": "/1/merged", "value": "no"}], "problem": "is not of type"}
+]

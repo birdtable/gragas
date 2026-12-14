@@ -106,7 +106,7 @@ func bumpOf(b model.Bundle, d Derivation) (Derived, Delta, error) {
 			out.Bumped = Bumped{Version: version, Level: LevelMajor}
 			return out, Delta{}, nil
 		}
-		if _, err := parseVersion(version); err != nil {
+		if _, err := model.ParseReleaseVersion(version); err != nil {
 			return Derived{}, Delta{}, fmt.Errorf("reading the version of the first release: %w", err)
 		}
 		out.Bumped = Bumped{Version: version, Level: LevelMajor}

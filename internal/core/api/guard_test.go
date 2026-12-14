@@ -333,7 +333,7 @@ func TestTheGuardRefusesAnEditWhoseLastPartIsALink(t *testing.T) {
 // TestTheGuardRefusesAnEditToAFileWithASecondName. Planted: with book/twin.yaml a second name of
 // the rule file, by a hard link, an edit of its prose by either name, allowed
 // once the file has one name, is refused, naming the path and saying to give
-// the file one name. With the guard's read by ReadSoleWithin put back to Read, both
+// the file one name. With the guard's read by ReadWithin of SoleName put back to Read, both
 // edits are allowed. Control: the same edit, once the second name is removed,
 // is allowed. Risk: the guard judges the edit by the
 // one name it is given, and the file changes under the other too, unjudged.

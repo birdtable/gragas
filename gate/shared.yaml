@@ -67,7 +67,7 @@ shared:
   # ReadCapped does not give. The list only shrinks.
   - capability: capped-read
     owner: internal/host/fs
-    export: Tree.ReadSoleWithin
+    export: Tree.ReadWithin
     shared: {package: github.com/birdtable/go-files/confine, export: ReadCapped}
     primitives:
       - call: io.LimitReader
@@ -213,6 +213,43 @@ shared:
     owner: internal/dev/say
     export: Speaker
     status: local
+    since: 0.1.0
+  # The published tables: go-sql's ddl.Table values, declared once in the
+  # contract context, so a table is written in one place. No primitive is banned: a
+  # declaration is a value, not a call. A hand-written CREATE TABLE or CREATE
+  # VIEW is refused by an arch test (TestNoCreateStatementIsWrittenOutsideTheContractContext), whose
+  # list of the strings still standing only falls.
+  - capability: table-declaration
+    owner: internal/core/contract
+    export: Tables
+    shared: {package: github.com/birdtable/go-sql/ddl, export: Table}
+    status: shared
+    since: 0.1.0
+  # The dangling-reference queries: ddl.References gives one query for each
+  # foreign key, which a database that holds no key (DuckDB holds none) runs
+  # after a load. The contract context owns both calls, References and Render
+  # (the SQL of a table), so the store adapter takes the queries from there and
+  # no second copy of one is written by hand; port and its fakes import ddl for
+  # the type alone.
+  - capability: table-references
+    owner: internal/core/contract
+    export: References
+    shared: {package: github.com/birdtable/go-sql/ddl, export: References}
+    primitives:
+      - call: github.com/birdtable/go-sql/ddl.References
+      - call: github.com/birdtable/go-sql/ddl.Render
+    status: shared
+    since: 0.1.0
+  # The golden files of the tables: ddl.CheckGoldens compares what the tables
+  # render to as each database gets them with the files held beside the
+  # declaration, so a change to a column is a diff in review.
+  - capability: table-goldens
+    owner: internal/core/contract
+    export: Tables
+    shared: {package: github.com/birdtable/go-sql/ddl, export: CheckGoldens}
+    primitives:
+      - call: github.com/birdtable/go-sql/ddl.CheckGoldens
+    status: shared
     since: 0.1.0
 removed:
   - capability: common-git-dir

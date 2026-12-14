@@ -82,7 +82,7 @@ func pluginAddInput(p port.Ports, ask PluginAddAsk) (plugins.AddInput, error) {
 	if st, err := p.Tree.Stat(root, pluginbundle.PluginLockPath); err == nil && st.Size > in.Bounds.Lock {
 		return in, fmt.Errorf("%s is %d bytes, over the %d it may be, and was not read: %w", pluginbundle.PluginLockPath, st.Size, in.Bounds.Lock, pluginbundle.ErrOverBound)
 	}
-	lock, err := p.Tree.ReadSoleWithin(root, pluginbundle.PluginLockPath, in.Bounds.Lock)
+	lock, err := p.Tree.ReadWithin(root, pluginbundle.PluginLockPath, in.Bounds.Lock, port.SoleName)
 	switch {
 	case err == nil:
 		in.LockFile, in.LockDigest = lock, apply.DigestBytes(lock)

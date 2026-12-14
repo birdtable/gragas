@@ -12,8 +12,8 @@ import (
 // Newest is the highest version, by number, the source holds that its
 // withdrawn list does not name, with the notes Versions gave for what it left
 // out. The version is "" with no error when the source holds none that is not
-// withdrawn. A source whose versions are not listed answers the medium's error
-// as it is, so the caller says to name the version.
+// withdrawn. A source whose versions cannot be listed answers the medium's
+// error as it is, so the caller says to name the version.
 func Newest(ctx context.Context, medium port.Medium, source string) (version string, notes []string, err error) {
 	versions, notes, err := medium.Versions(ctx, source)
 	if err != nil {
