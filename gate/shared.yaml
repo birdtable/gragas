@@ -243,29 +243,37 @@ shared:
     since: 0.1.0
   # The dangling-reference queries: ddl.References gives one query for each
   # foreign key, which a database that holds no key (DuckDB holds none) runs
-  # after a load. The contract context owns both calls, References and Render
-  # (the SQL of a table), so the store adapter takes the queries from there and
-  # no second copy of one is written by hand; port and its fakes import ddl for
-  # the type alone.
+  # after a load. The contract context owns the call, so the store adapter takes
+  # the queries from there and no second copy of one is written by hand; port
+  # and its fakes import ddl for the type alone. Render left this row for its
+  # own, below, on the decision named here. Test files are spared: the store's
+  # tests build the queries of their own small tables, which the contract
+  # context does not declare.
   - capability: table-references
     owner: internal/core/contract
     export: References
     shared: {package: github.com/birdtable/go-sql/ddl, export: References}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.References
-    status: later
-    until: "the store adapter runs the reference queries of the published tables, as its own row below says"
+    tests:
+      spared: "the store's test files build the reference queries of their own test tables"
+      until: "the store's tests check references through tables the contract context declares"
+      decision: store-adapter-renders-the-tables
+    status: shared
+    decision: store-adapter-renders-the-tables
     since: 0.1.0
-  # The render of the tables for DuckDB: the store adapter makes the tables it
-  # is handed by ddl.Render and holds no CREATE text of its own. The first import
-  # of ddl.Render, held back until the adapter's code existed.
+  # The render of the tables for DuckDB: the store adapter makes the tables and
+  # the views it is handed by ddl.Render and ddl.RenderViews and holds no CREATE
+  # text of its own. No other package renders a table or a view.
   - capability: table-render
     owner: internal/host/store
     export: New
     shared: {package: github.com/birdtable/go-sql/ddl, export: Render}
     primitives:
       - call: github.com/birdtable/go-sql/ddl.Render
+      - call: github.com/birdtable/go-sql/ddl.RenderViews
     status: shared
+    decision: store-adapter-renders-the-tables
     since: 0.1.0
   # The golden files of the tables: ddl.CheckGoldens compares what the tables
   # render to as each database gets them with the files held beside the

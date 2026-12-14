@@ -4998,7 +4998,13 @@ linters:
         - pattern: '^filepath\.WalkDir$'
           pkg: '^path/filepath$'
           msg: "arch.shared.8: walk belongs to internal/host/fs; use its Tree.List"
+        - pattern: '^ddl\.References$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-references belongs to internal/core/contract; use its References"
         - pattern: '^ddl\.Render$'
+          pkg: '^github\.com/birdtable/go-sql/ddl$'
+          msg: "arch.shared.8: table-render belongs to internal/host/store; use its New"
+        - pattern: '^ddl\.RenderViews$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
           msg: "arch.shared.8: table-render belongs to internal/host/store; use its New"
         - pattern: '^ddl\.CheckGoldens$'
@@ -5498,6 +5504,14 @@ linters:
       - path: '_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk belongs to "
+      # internal/core/contract owns table-references, so it makes the calls.
+      - path: '(^|/)internal/core/contract/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: table-references belongs to "
+      # test files may make table-references's calls until the store's tests check references through tables the contract context declares: the store's test files build the reference queries of their own test tables
+      - path: '_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: table-references belongs to "
       # internal/host/store owns table-render, so it makes the calls.
       - path: '(^|/)internal/host/store/[^/]+\.go$'
         linters: [forbidigo]
