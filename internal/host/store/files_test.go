@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"strings"
@@ -176,13 +177,17 @@ func TestIdentityRowsThatLeaveTheColumnOutAreNumbered(t *testing.T) {
 
 func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 	t.Parallel()
+	data := []byte("{}\n{}\n")
 	for name, err := range map[string]error{
-		"cancelled":   &jsonl.LineError{Line: 1, Err: context.Canceled},
-		"timed out":   &jsonl.LineError{Line: 1, Err: context.DeadlineExceeded},
-		"an I/O fail": &jsonl.LineError{Line: 1, Err: &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "disk"}},
-		"bad conn":    &jsonl.LineError{Line: 1, Err: driver.ErrBadConn},
+		"cancelled":     &jsonl.LineError{Line: 1, Err: context.Canceled},
+		"timed out":     &jsonl.LineError{Line: 1, Err: context.DeadlineExceeded},
+		"an I/O fail":   &jsonl.LineError{Line: 1, Err: &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "disk"}},
+		"bad conn":      &jsonl.LineError{Line: 1, Err: driver.ErrBadConn},
+		"conn done":     &jsonl.LineError{Line: 1, Err: sql.ErrConnDone},
+		"tx done":       &jsonl.LineError{Line: 1, Err: sql.ErrTxDone},
+		"unnamed error": &jsonl.LineError{Line: 1, Err: errors.New("something no one named")},
 	} {
-		if refusesTheRulebook(err) {
+		if refusesTheRulebook(err, data) {
 			t.Errorf("%s: %v is a refusal of the rulebook, want the engine's own failure", name, err)
 		}
 	}
@@ -190,7 +195,7 @@ func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
 		"a bad line": &jsonl.LineError{Line: 2, Err: load.ErrColumnType},
 		"a key":      &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "dup"}},
 	} {
-		if !refusesTheRulebook(err) {
+		if !refusesTheRulebook(err, data) {
 			t.Errorf("%s: %v is not a refusal, want one", name, err)
 		}
 	}

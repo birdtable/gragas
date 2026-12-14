@@ -6,12 +6,13 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
@@ -89,21 +90,34 @@ func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model
 	return byName, nil
 }
 
-// refusesTheRulebook is whether a failure of load.Lines is the rulebook's fault:
-// every line error is, a line the reader refuses or the table's definition or
-// rules refuse, except one whose cause is the engine's: a cancelled or expired
-// context, a dropped connection, or a DuckDB error that is not a constraint,
-// conversion or range error. Those say nothing of the rulebook and pass
-// through as they are.
-func refusesTheRulebook(err error) bool {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, driver.ErrBadConn) {
-		return false
-	}
+// refusesTheRulebook: a failure of load.Lines is refused when jsonl.Reader refuses its line read again, it is a load or jsonl
+// sentinel, or it is a DuckDB constraint, conversion or range error; anything else is the engine's and passes through as it is.
+func refusesTheRulebook(err error, data []byte) bool {
 	if de, ok := errors.AsType[*duckdb.Error](err); ok {
 		return de.Type == duckdb.ErrorTypeConstraint || de.Type == duckdb.ErrorTypeConversion || de.Type == duckdb.ErrorTypeOutOfRange
 	}
-	line, isLine := errors.AsType[*jsonl.LineError](err)
-	return isLine && line != nil
+	for _, sentinel := range []error{
+		load.ErrUnknownColumn, load.ErrMissingColumn, load.ErrColumnType,
+		jsonl.ErrDuplicateName, jsonl.ErrBlankLine, jsonl.ErrNotObject,
+		jsonl.ErrNotCanonical, jsonl.ErrLineTooLong, jsonl.ErrInexactInteger,
+	} {
+		if errors.Is(err, sentinel) {
+			return true
+		}
+	}
+	// A line the reader refuses (not JSON, a CR, bad UTF-8, a lone surrogate)
+	// is the file's fault, and the engine's is not: the line is read again by
+	// the same reader, so the set is exactly jsonl's rules.
+	if line, ok := errors.AsType[*jsonl.LineError](err); ok {
+		lines := bytes.Split(data, []byte("\n"))
+		if line.Line < 1 || line.Line > len(lines) {
+			return false
+		}
+		var row map[string]any
+		again := jsonl.NewReader(bytes.NewReader(append(slices.Clone(lines[line.Line-1]), '\n')))
+		return again.Next(&row) != nil
+	}
+	return false
 }
 
 // loadFiles reads each table's file into it, in one transaction, so a file with
@@ -137,7 +151,7 @@ func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles m
 			continue
 		}
 		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
-			if refusesTheRulebook(err) {
+			if refusesTheRulebook(err, data) {
 				err = errors.Join(port.ErrRulebookRefused, err)
 			}
 			return fmt.Errorf("store: the file %q: %w", name, err)
