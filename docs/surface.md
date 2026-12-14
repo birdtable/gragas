@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c9482fe0d43b64ba31ccb73256c78169d54f57e765f07c4b1e9101c005439779`
+Listing digest: `sha256:12fdc8b67d413755cfac33547229dd89cec6cad917eb9217c80f0dba2621f89f`
 
-Listing sum: `8199db7bb46c2b18d349077a8761628c750b067c8fef09e39fcb161725006765`
+Listing sum: `93a2b3b7361d0d0275cd7267dd8d2b9c056782994ea84f29a3f0e90d78839f40`
 
 ## internal/port
 
@@ -616,7 +616,7 @@ Listing sum: `8199db7bb46c2b18d349077a8761628c750b067c8fef09e39fcb161725006765`
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
 - `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
-- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string; Kinds []string; KeyFingerprint string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
+- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Parts []string `json:"parts"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; Kinds []string `json:"kinds,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -1894,3 +1894,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7409848374ed091906eb2272a57ae7bba1bb94fcfa9f2cc997a35f9bee0b66f8` the storage medium: port.Medium answers Versions, Release, Held and Withdrawn, port.Ports gains Medium, model gains Placed and Newest, and port.Remote loses Fetch, Fetched and TagInfo, which the git medium keeps to itself; experimental
 - step `96f9cc27c91b4118929cb21a5daa84b3259e274c12b82980b34e5e8275f87430` port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental
 - step `3099754ba985024da6d375e05303fc8ecd054d6242ea870676a5dd1784b18040` the write path journals through the file journal: port.Ports loses Journal, whose records, kinds and errors go (model.Record, RecordVersion, the Kind constants, KnownKind, NewerRecordError, OlderJournalError); port.Writer keeps Replace and Remove for the files no run journals and loses Append, ReplaceHeld, RemoveHeld and ErrChanged; model gains RunExtra, the extra of a file journal's run, and the journal listing names each run's began time and drops torn; a project's yes is a line of .gragas/history.jsonl, so ProjectLock and model lose LockYes; experimental
+- step `1208d83b81b0e1e9a2846aed562bc90f905c7c1cbeb945460425d2f6538337db` model.Pin gains json tags: the pin is .gragas/pin.json, one canonical JSON line that go-files jsonl writes and reads, its version member format, a whole number from 1, as the lock's; the YAML pin is not read. Experimental.

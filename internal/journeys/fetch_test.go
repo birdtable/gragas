@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -58,15 +59,11 @@ func shortFolders(t *testing.T, env map[string]string) {
 	env[stateKey], env[cacheKey] = filepath.Join(root, "state"), filepath.Join(root, "cache")
 }
 
-// releasePin is a format 2 pin of release 1.0.0 of example from source, with
-// the content hash sum, or none when sum is "".
+// releasePin is a pin of release 1.0.0 of example from source, with the
+// content hash sum, or none when sum is "".
 func releasePin(t *testing.T, dir, source, sum string) {
 	t.Helper()
-	pin := "rulebook: example\nsource: " + source + "\nparts: [go]\nformat: 2\nversion: 1.0.0\n"
-	if sum != "" {
-		pin += "content_hash: " + sum + "\n"
-	}
-	write(t, dir, filepath.Join(".gragas", "pin.yaml"), pin)
+	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(sum, `"format":1,"parts":["go"],"rulebook":"example","source":`+strconv.Quote(source)+`,"version":"1.0.0"`))
 }
 
 // cachedBooks is the rulebook.yaml of each copy the releases cache holds.
@@ -113,7 +110,7 @@ func ends(t *testing.T, what string, r result, code int, says ...string) {
 	}
 }
 
-var contentHashLine = regexp.MustCompile(`content_hash: "(t2:[0-9a-f]{64})"`)
+var contentHashLine = regexp.MustCompile(`"content_hash":"(t2:[0-9a-f]{64})",`)
 
 // TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain: the built
 // binary over a project that pins a release of a local tagged bare
@@ -138,7 +135,7 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 	if m == nil {
 		t.Fatalf("fetch of a first pin names no content_hash line\n%s%s", first.stdout, first.stderr)
 	}
-	pin, err := os.ReadFile(filepath.Join(dir, ".gragas", "pin.yaml"))
+	pin, err := os.ReadFile(filepath.Join(dir, ".gragas", "pin.json"))
 	if err != nil || strings.Contains(string(pin), "content_hash") {
 		t.Fatalf("fetch of a first pin wrote the pin: %q, %v", pin, err)
 	}
@@ -174,7 +171,7 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 }
 
 // TestFetchAndCheckOverAPinThatDoesNotLoadEndNotReadyOnItsEdit: the built
-// binary over a project whose pin holds a key its format refuses. fetch, with
+// binary over a project whose pin holds a member its format refuses. fetch, with
 // and without --apply, and check each end not ready, exit 4, in the pin's
 // words, with the edit at the pin's file and line and the run to type again
 // as the line to type; with no pin at all, fetch still ends not ready. Risk:
@@ -184,13 +181,13 @@ func TestFetchAndCheckOverAPinThatDoesNotLoadEndNotReadyOnItsEdit(t *testing.T) 
 	t.Parallel()
 	env := ruleEnv(t)
 	dir := projectRepo(t, "gate")
-	write(t, dir, filepath.Join(".gragas", "pin.yaml"), "rulebook: example\nsource: book\nparts: [go]\nformat: 1\nkinds: [service]\n")
-	refused := "kinds is not a key of the pin"
-	ends(t, "fetch over the pin", run(t, dir, env, "fetch"), 4, "not ready", refused, "edit .gragas/pin.yaml:5, then run gragas fetch")
-	ends(t, "fetch --apply over the pin", run(t, dir, env, "fetch", "--apply"), 4, "not ready", refused, "edit .gragas/pin.yaml:5, then run gragas fetch --apply")
-	ends(t, "check over the pin", run(t, dir, env, "check"), 4, "not ready", refused, "edit .gragas/pin.yaml:5, then run gragas check")
-	if err := os.Remove(filepath.Join(dir, ".gragas", "pin.yaml")); err != nil {
+	write(t, dir, filepath.Join(".gragas", "pin.json"), `{"format":1,"parts":["go"],"rulebook":"example","source":"book","tag":"1.0.0"}`+"\n")
+	refused := "tag is not a member of the pin"
+	ends(t, "fetch over the pin", run(t, dir, env, "fetch"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas fetch")
+	ends(t, "fetch --apply over the pin", run(t, dir, env, "fetch", "--apply"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas fetch --apply")
+	ends(t, "check over the pin", run(t, dir, env, "check"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas check")
+	if err := os.Remove(filepath.Join(dir, ".gragas", "pin.json")); err != nil {
 		t.Fatal(err)
 	}
-	ends(t, "fetch with no pin", run(t, dir, env, "fetch"), 4, "not ready", "no .gragas/pin.yaml")
+	ends(t, "fetch with no pin", run(t, dir, env, "fetch"), 4, "not ready", "no .gragas/pin.json")
 }

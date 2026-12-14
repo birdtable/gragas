@@ -14,7 +14,7 @@ import (
 )
 
 // the pin's name below a folder, as config.PinFile names it.
-const pinName = ".gragas/pin.yaml"
+const pinName = ".gragas/pin.json"
 
 // repoDir is the repository every test loads from, a folder of the world.
 const repoDir = "/w/repo"
@@ -53,20 +53,20 @@ func TestLoadFindsThePinNearestTheWorkingFolder(t *testing.T) {
 	cases := []struct {
 		name, start, pinPath, book string
 	}{
-		{"from a folder below the root", repoDir + "/src/deep", ".gragas/pin.yaml", "rulebook"},
-		{"from the root", repoDir, ".gragas/pin.yaml", "rulebook"},
-		{"from below a nearer pin", repoDir + "/sub/inner", "sub/.gragas/pin.yaml", "sub/rulebook"},
-		{"from the nearer pin's own folder", repoDir + "/sub", "sub/.gragas/pin.yaml", "sub/rulebook"},
+		{"from a folder below the root", repoDir + "/src/deep", ".gragas/pin.json", "rulebook"},
+		{"from the root", repoDir, ".gragas/pin.json", "rulebook"},
+		{"from below a nearer pin", repoDir + "/sub/inner", "sub/.gragas/pin.json", "sub/rulebook"},
+		{"from the nearer pin's own folder", repoDir + "/sub", "sub/.gragas/pin.json", "sub/rulebook"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			root := w.Seed(repoDir, git(map[string]string{
-				".gragas/pin.yaml":     cleanPin,
+				".gragas/pin.json":     cleanPin,
 				"rulebook/parts.yaml":  "root\n",
 				"src/deep/a.go":        "package a\n",
-				"sub/.gragas/pin.yaml": cleanPin,
+				"sub/.gragas/pin.json": cleanPin,
 				"sub/rulebook/x.yaml":  "sub\n",
 				"sub/inner/b.go":       "package b\n",
 			}))
@@ -96,7 +96,7 @@ func TestLoadNeverReadsAPinAboveTheRepository(t *testing.T) {
 		t.Run(start, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
-			w.Seed("/w", map[string]string{".gragas/pin.yaml": cleanPin, "rulebook/parts.yaml": "above\n"})
+			w.Seed("/w", map[string]string{".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "above\n"})
 			w.Seed(repoDir, git(map[string]string{"src/a.go": "package a\n"}))
 			got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, start, pinName)
 			if err == nil {
@@ -112,7 +112,7 @@ func TestLoadNeverReadsAPinAboveTheRepository(t *testing.T) {
 func TestLoadOutsideARepositoryIsNotReady(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	w.Seed("/w", map[string]string{".gragas/pin.yaml": cleanPin, "rulebook/parts.yaml": "x\n", "src/a.go": "package a\n"})
+	w.Seed("/w", map[string]string{".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "x\n", "src/a.go": "package a\n"})
 	_, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, "/w/src", pinName)
 	notReady(t, err, ".git", "/w/src")
 }
@@ -139,21 +139,21 @@ func TestLoadWithNoPinIsNotReady(t *testing.T) {
 // pin at the root.
 func TestLoadRefusesAPinItCannotRead(t *testing.T) {
 	t.Parallel()
-	const near = "sub/.gragas/pin.yaml"
+	const near = "sub/.gragas/pin.json"
 	cases := []struct {
 		name  string
 		files map[string]string
 		link  string
 	}{
 		{"a folder", map[string]string{near + "/x": "x\n"}, ""},
-		{"a pin whose folder is a link", map[string]string{near: cleanPin, "real/pin.yaml": cleanPin}, "sub/.gragas"},
-		{"a pin ParsePin refuses", map[string]string{near: "rulebook: [\n"}, ""},
+		{"a pin whose folder is a link", map[string]string{near: cleanPin, "real/pin.json": cleanPin}, "sub/.gragas"},
+		{"a pin ParsePin refuses", map[string]string{near: "{\"rulebook\":[\n"}, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
-			files := git(map[string]string{".gragas/pin.yaml": cleanPin, "rulebook/parts.yaml": "x\n", "sub/rulebook/y.yaml": "y\n"})
+			files := git(map[string]string{".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "x\n", "sub/rulebook/y.yaml": "y\n"})
 			maps.Copy(files, c.files)
 			root := w.Seed(repoDir, files)
 			if c.link != "" {
@@ -191,9 +191,9 @@ func (s statRefused) Stat(root model.Root, p string) (model.Entry, error) {
 // root.
 func TestLoadRefusesAPinItCannotStat(t *testing.T) {
 	t.Parallel()
-	const near = "sub/.gragas/pin.yaml"
+	const near = "sub/.gragas/pin.json"
 	w := porttest.NewWorld(t)
-	w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": cleanPin, near: cleanPin, "rulebook/parts.yaml": "x\n", "sub/rulebook/y.yaml": "y\n"}))
+	w.Seed(repoDir, git(map[string]string{".gragas/pin.json": cleanPin, near: cleanPin, "rulebook/parts.yaml": "x\n", "sub/rulebook/y.yaml": "y\n"}))
 	got, err := project.Load(t.Context(), statRefused{w.Ports().Tree, near}, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir+"/sub", pinName)
 	if err == nil {
 		t.Fatalf("Load = %+v, nil: the pin at %s was passed over", got, near)
@@ -214,7 +214,7 @@ func TestLoadRefusesASourceThroughALinkOut(t *testing.T) {
 		t.Helper()
 		w := porttest.NewWorld(t)
 		w.Seed("/w", map[string]string{"outside/parts.yaml": "outside\n"})
-		root := w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": with("source", "book"), "rulebook/parts.yaml": "x\n"}))
+		root := w.Seed(repoDir, git(map[string]string{".gragas/pin.json": with(t, "source", "book"), "rulebook/parts.yaml": "x\n"}))
 		w.Link(root, "book", target)
 		got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
 		return got, root, w.Ports().Tree, err
@@ -246,7 +246,7 @@ func TestLoadRefusesASourceThroughALinkOut(t *testing.T) {
 func TestLoadRefusesASourceThatIsNotThere(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": cleanPin, "src/a.go": "package a\n"}))
+	w.Seed(repoDir, git(map[string]string{".gragas/pin.json": cleanPin, "src/a.go": "package a\n"}))
 	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
@@ -259,7 +259,7 @@ func TestLoadRefusesASourceThatIsNotThere(t *testing.T) {
 func TestLoadRefusesASourceThatIsAFile(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": cleanPin, "rulebook": "a file\n"}))
+	w.Seed(repoDir, git(map[string]string{".gragas/pin.json": cleanPin, "rulebook": "a file\n"}))
 	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
@@ -272,7 +272,7 @@ func TestLoadRefusesASourceThatIsAFile(t *testing.T) {
 const releaseFrom = "https://example.com/rulebook.git"
 
 func pinOfRelease(hash string) string {
-	return "rulebook: rulebook\nsource: " + releaseFrom + "\nparts: [base]\nformat: 2\nversion: 1.0.0\ncontent_hash: " + hash + "\n"
+	return `{"content_hash":"` + hash + `","format":1,"parts":["base"],"rulebook":"rulebook","source":"` + releaseFrom + `","version":"1.0.0"}` + "\n"
 }
 
 // fetchedRelease seeds the release v1.0.0 of releaseFrom, fetches it into
@@ -305,7 +305,7 @@ func TestLoadOfAReleaseNotFetchedIsNotReady(t *testing.T) {
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}
-	notReady(t, err, pinName+":5:", "rulebook not fetched", "release 1.0.0 of rulebook from "+releaseFrom, project.FetchLine)
+	notReady(t, err, pinName+":1:", "rulebook not fetched", "release 1.0.0 of rulebook from "+releaseFrom, project.FetchLine)
 	if !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("Load = %v, want it to wrap port.ErrNotFetched", err)
 	}
@@ -372,7 +372,7 @@ func TestLoadRefusesACachedReleaseWhoseHashDiffers(t *testing.T) {
 			if !ok {
 				t.Fatalf("Load = %v, want a *project.PinError", err)
 			}
-			for _, s := range []string{pinName + ":6:", "content hash " + now, "content_hash is " + want} {
+			for _, s := range []string{pinName + ":1:", "content hash " + now, "content_hash is " + want} {
 				if !strings.Contains(pe.Error(), s) {
 					t.Errorf("Load = %q, want it to name %q", pe, s)
 				}
@@ -393,5 +393,35 @@ func TestLoadOfAReleaseWithNoGitIsNotReady(t *testing.T) {
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}
-	notReady(t, err, pinName+":5:", "release 1.0.0 of rulebook", "programs.git", "GRAGAS_GIT")
+	notReady(t, err, pinName+":1:", "release 1.0.0 of rulebook", "programs.git", "GRAGAS_GIT")
+}
+
+// TestLoadRefusesAYAMLPinByName: a folder that holds the pin in YAML, the
+// form before JSON, and no pin.json, is refused by the YAML file's name,
+// unread, in the folder of the path or one above it; and a pin.json beside
+// it is read. Risk: a project whose pin gragas no longer reads told only that
+// it has no pin, and so asked to run init over the pin it has.
+func TestLoadRefusesAYAMLPinByName(t *testing.T) {
+	t.Parallel()
+	const yamlPin = "rulebook: fixture-base\nsource: rulebook\nparts: [base]\nformat: 3\n"
+	// oldPin is the YAML pin's path, pinName's with .yaml for its extension.
+	oldPin := strings.TrimSuffix(pinName, ".json") + ".yaml"
+	for _, row := range []struct{ name, at, here string }{
+		{"at the root", oldPin, ""},
+		{"above the path", oldPin, "src"},
+		{"nearer than the root", "sub/" + oldPin, "sub/src"},
+	} {
+		w := porttest.NewWorld(t)
+		w.Seed(repoDir, git(map[string]string{row.at: yamlPin, "rulebook/parts.yaml": "x\n", "sub/src/a.go": "package a\n", "src/a.go": "package a\n"}))
+		_, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir+"/"+row.here, pinName)
+		var pe *project.PinError
+		if !errors.As(err, &pe) || !strings.HasPrefix(err.Error(), row.at+": is the pin in YAML, which this gragas does not read: write it as ") {
+			t.Errorf("%s: Load = %v, want the YAML pin refused by its name", row.name, err)
+		}
+	}
+	w := porttest.NewWorld(t)
+	w.Seed(repoDir, git(map[string]string{".gragas/pin.json": cleanPin, oldPin: yamlPin, "rulebook/parts.yaml": "x\n"}))
+	if got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName); err != nil || got.Pin.Rulebook != "fixture-base" {
+		t.Errorf("Load beside a pin.json = %+v, %v, want the JSON pin read", got.Pin, err)
+	}
 }

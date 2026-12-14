@@ -24,7 +24,7 @@ func names() project.Names {
 // one, packages/ops, that widens it.
 func monorepo() map[string]string {
 	return git(map[string]string{
-		".gragas/pin.yaml":                        "rulebook: fixture-base\nsource: rulebook\nparts: [base, go, web]\nkinds: [cli, service]\nformat: 3\n",
+		".gragas/pin.json":                        `{"format":1,"kinds":["cli","service"],"parts":["base","go","web"],"rulebook":"fixture-base","source":"rulebook"}` + "\n",
 		"rulebook/parts.yaml":                     "root\n",
 		".golangci.yml":                           "root\n",
 		"eslint.config.js":                        "root\n",
@@ -86,7 +86,7 @@ func TestTheNearestManifestNarrowsThePin(t *testing.T) {
 func TestScopeOfReadsNothingOutsideTheProject(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	w.Seed(repoDir, git(map[string]string{"sub/.gragas/pin.yaml": cleanPin, "sub/rulebook/x.yaml": "x\n", "other/a.go": "package a\n"}))
+	w.Seed(repoDir, git(map[string]string{"sub/.gragas/pin.json": cleanPin, "sub/rulebook/x.yaml": "x\n", "other/a.go": "package a\n"}))
 	tree := w.Ports().Tree
 	l, err := project.Load(t.Context(), tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir+"/sub", pinName)
 	if err != nil {
@@ -110,7 +110,7 @@ func TestReadRecordsTakesAnAbsentFileAsNone(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
-			files := git(map[string]string{".gragas/pin.yaml": cleanPin, "rulebook/parts.yaml": "root\n"})
+			files := git(map[string]string{".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "root\n"})
 			if c.waivers != "" {
 				files[".gragas/waivers.yaml"] = c.waivers
 			}

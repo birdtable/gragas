@@ -87,13 +87,13 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			if c.otherBundle {
 				bundle = digest.Prefixed([]byte("{}\n"))
 			}
-			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
+			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"parts":["go"],"rulebook":"example","source":"` + bookFrom + `","version":"1.1.0"}` + "\n"
 			files[".gragas/lock.yaml"] = lockOfRelease(c.lock, bundle)
 			if c.otherBook {
 				files[".gragas/lock.yaml"] = strings.Replace(files[".gragas/lock.yaml"], "rulebook: example", "rulebook: other", 1)
 			}
 			w.Seed(string(l.Root), files)
-			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
+			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
 			if c.notReady != "" {
 				if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), c.notReady) {
 					t.Fatalf("err = %v, want not ready saying %q", err, c.notReady)
@@ -192,12 +192,12 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			}
 			bundle := digest.Prefixed([]byte(bundleJSON))
 			w.SeedTag(bookFrom, "v1.1.0", c.at, "release example 1.1.0\n\nfingerprint: "+sum+"\n")
-			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
+			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"parts":["go"],"rulebook":"example","source":"` + bookFrom + `","version":"1.1.0"}` + "\n"
 			files[".gragas/lock.yaml"] = strings.Replace(lockOfRelease("1.1.0", bundle), "contract: \"1.0\"}", "contract: \"1.0\", commit: \""+locked+"\"}", 1)
 			w.Seed(string(l.Root), files)
 			w.Seed(releasesCache, nil)
 			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
-			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
+			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -1182,7 +1182,7 @@ func retiredMembers() []string {
 
 // oldPushMembers are the members of pre-push as it stood before the cut
 // (main at 7738a562b): what the push and full hold together, but lint-diff, and but rulebook, the
-// in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.yaml).
+// in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.json).
 func oldPushMembers() []string {
 	return []string{"wide-packages", "commit-checks", "build", "secrets", "gate-registry", "vuln", "licences", "vet", "lint", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "test"}
 }

@@ -13,7 +13,7 @@ import (
 const (
 	bookFrom  = "https://example.com/book.git"
 	fetchRepo = "/w/project"
-	pinFile   = ".gragas/pin.yaml"
+	pinFile   = ".gragas/pin.json"
 	listOf100 = "format: 1\nwithdrawn:\n  - release: 1.0.0\n    reason: a rule that refuses good code\n    date: 2026-11-20\n"
 )
 
@@ -40,7 +40,7 @@ func pinnedWorld(t *testing.T, list string) *porttest.World {
 	w.SeedRelease(bookFrom, "v1.0.0", bookFiles())
 	w.Seed(fetchRepo, map[string]string{
 		".git":  "gitdir: elsewhere\n",
-		pinFile: "rulebook: book\nsource: " + bookFrom + "\nparts: [base]\nformat: 2\nversion: 1.0.0\ncontent_hash: " + sum + "\n",
+		pinFile: `{"content_hash":"` + sum + `","format":1,"parts":["base"],"rulebook":"book","source":"` + bookFrom + `","version":"1.0.0"}` + "\n",
 	})
 	if list == "" {
 		w.CommitTip(bookFrom, "README.md", "a rulebook\n")

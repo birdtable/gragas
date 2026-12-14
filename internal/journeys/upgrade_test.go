@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -62,15 +63,11 @@ func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string)
 	return filepath.ToSlash(bare)
 }
 
-// upgradePin is a format 2 pin of release v of fixture-parent from source,
-// with the content hash sum, or none when sum is "".
+// upgradePin is a pin of release v of fixture-parent from source, with the
+// content hash sum, or none when sum is "".
 func upgradePin(t *testing.T, dir, source, v, sum string) {
 	t.Helper()
-	pin := "rulebook: fixture-parent\nsource: " + source + "\nparts: [go]\nformat: 2\nversion: " + v + "\n"
-	if sum != "" {
-		pin += "content_hash: " + sum + "\n"
-	}
-	write(t, dir, filepath.Join(".gragas", "pin.yaml"), pin)
+	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(sum, `"format":1,"parts":["go"],"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v)))
 }
 
 // fetchRelease pins release v, as a person does: a first fetch says the

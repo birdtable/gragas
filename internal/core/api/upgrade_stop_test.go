@@ -14,7 +14,7 @@ import (
 )
 
 func upgradePin(version string) project.Loaded {
-	return project.Loaded{Pin: model.Pin{Rulebook: "acme", Version: version, Source: "https://example.test/acme"}, PinPath: ".gragas/pin.yaml"}
+	return project.Loaded{Pin: model.Pin{Rulebook: "acme", Version: version, Source: "https://example.test/acme"}, PinPath: ".gragas/pin.json"}
 }
 
 func upgradeLock(rulebook, version string) *model.ProjectLock {
@@ -79,7 +79,7 @@ func TestAnUpgradeRefusesACopyNotHeldAndOffersTheFetch(t *testing.T) {
 		word model.Word
 		hint string
 	}{
-		{name: "a copy the load refused", err: &project.CopyRefused{Path: ".gragas/pin.yaml", Msg: "content_hash differs"}, word: model.Refused, hint: project.FetchLine},
+		{name: "a copy the load refused", err: &project.CopyRefused{Path: ".gragas/pin.json", Msg: "content_hash differs"}, word: model.Refused, hint: project.FetchLine},
 		{name: "a release refused", err: &release.Refused{}, word: model.Refused, hint: project.FetchLine},
 		{name: "a stop", err: &upgradeStop{word: model.NotReady, msg: "no lock", hint: project.InitLine}, word: model.NotReady, hint: project.InitLine},
 		{name: "anything else", err: errors.New("disk")},

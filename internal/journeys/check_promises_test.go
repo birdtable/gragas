@@ -146,14 +146,14 @@ func TestACheckThatCannotReadTheProjectNeverEndsDone(t *testing.T) {
 	}{
 		{"no pin", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
-			removeAll(t, filepath.Join(dir, ".gragas", "pin.yaml"), filepath.Join(dir, "book"))
+			removeAll(t, filepath.Join(dir, ".gragas", "pin.json"), filepath.Join(dir, "book"))
 			commitAll(t, dir, env)
 			gitIn(t, dir, env, "branch", "-f", gateBase)
-		}, 5, []string{"refused", ".gragas/pin.yaml"}},
+		}, 5, []string{"refused", ".gragas/pin.json"}},
 		{"a pin that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.yaml"), []byte("rulebook: [\n"))
-		}, 4, []string{"not ready", "pin.yaml"}},
+			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte("rulebook: [\n"))
+		}, 4, []string{"not ready", "pin.json"}},
 		{"a lock that cannot be read", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.yaml"), 0o755); err != nil {

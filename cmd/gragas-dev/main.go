@@ -114,7 +114,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            the build holds each plugin call to that limit, for a CI run over a real
            preset; with none, to the product's
   self-check  approve the plugins tools.yaml pins and fetch the rulebook release
-           .gragas/pin.yaml names, in a state and cache folder made for the run
+           .gragas/pin.json names, in a state and cache folder made for the run
            alone (never the account's), and run gragas check in root; gragas is
            built from the module here; red unless the check ends done
   place    make dst the program src holds and remove src; dst is left alone, its
@@ -139,7 +139,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
            grafts file, a line git wrote to gitleaks's stderr, or a count of commits
            scanned that is not git's own log's
-  pin-place  fetch the rulebook release .gragas/pin.yaml names into .tools/releases,
+  pin-place  fetch the rulebook release .gragas/pin.json names into .tools/releases,
            kept only on the pin's content_hash; a pin with no content_hash yet
            prints the line to add and keeps nothing
   pin-check  fail unless .tools/releases holds that release with its content_hash;

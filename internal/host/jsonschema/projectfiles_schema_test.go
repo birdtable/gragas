@@ -61,7 +61,7 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
 	files := map[string]string{
-		".gragas/pin.yaml": "pin", ".gragas/lock.yaml": "lock", ".gragas/state.yaml": "state",
+		".gragas/pin.json": "pin", ".gragas/lock.yaml": "lock", ".gragas/state.yaml": "state",
 		".gragas/waivers.yaml": "waivers", ".gragas/baselines.yaml": "baselines",
 		"packages/api/.gragas/manifest.yaml": "manifest", "packages/web/.gragas/manifest.yaml": "manifest",
 	}

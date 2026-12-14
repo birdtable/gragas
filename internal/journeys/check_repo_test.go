@@ -40,7 +40,7 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 	dir, env = t.TempDir(), ruleEnv(t)
 	copyTree(t, filepath.Join(moduleRoot(), "internal/core/api/testdata/tiers/clean"), dir)
 	files := map[string]string{
-		".gragas/pin.yaml": "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n",
+		".gragas/pin.json": bookPin,
 		"a.go":             "package p\n",
 		"notes.md":         "Notes of the project.\n",
 	}

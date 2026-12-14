@@ -39,7 +39,7 @@ type ProjectInit struct {
 }
 
 const (
-	projectPinPath   = ".gragas/pin.yaml"
+	projectPinPath   = ".gragas/pin.json"
 	projectLockPath  = ".gragas/lock.yaml"
 	projectStatePath = ".gragas/state.yaml"
 )
@@ -107,7 +107,11 @@ func (f ProjectInit) Check(p port.Ports) error {
 		// so the rest of the pin is still checked.
 		checked.ContentHash = release.TreeHash + strings.Repeat("0", 64)
 	}
-	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(checked.pin())); err != nil {
+	pin, err := project.RenderPin(checked.pin())
+	if err != nil {
+		return fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	if _, err := project.ParsePin(p.FileNames, projectPinPath, pin); err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
 	return nil
@@ -245,8 +249,12 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 		BundleDigest: bundle,
 		Files:        files,
 	}
+	pin, err := project.RenderPin(f.pin())
+	if err != nil {
+		return nil, model.Plan{}, fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
 	targets := []model.Target{
-		{Path: projectPinPath, Data: project.RenderPin(f.pin())},
+		{Path: projectPinPath, Data: pin},
 		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
 	}
 	pl := model.Plan{Inputs: inputs}

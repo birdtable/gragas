@@ -32,7 +32,7 @@ func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pin := strings.Replace(pinOfRelease(sum), "version: 1.0.0", "version: 1.1.0", 1)
+	pin := strings.Replace(pinOfRelease(sum), `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
 	w.Seed(repoDir, git(map[string]string{pinName: pin}))
 	l, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: r}, repoDir, pinName)
 	if err != nil {

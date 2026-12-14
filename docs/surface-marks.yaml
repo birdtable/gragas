@@ -493,3 +493,5 @@ changes:
     reason: "port.Readers names the Medium and the Remote a release is read through, so a function that reads one takes the two as one argument; experimental"
   - step: "3099754ba985024da6d375e05303fc8ecd054d6242ea870676a5dd1784b18040"
     reason: "the write path journals through the file journal: port.Ports loses Journal, whose records, kinds and errors go (model.Record, RecordVersion, the Kind constants, KnownKind, NewerRecordError, OlderJournalError); port.Writer keeps Replace and Remove for the files no run journals and loses Append, ReplaceHeld, RemoveHeld and ErrChanged; model gains RunExtra, the extra of a file journal's run, and the journal listing names each run's began time and drops torn; a project's yes is a line of .gragas/history.jsonl, so ProjectLock and model lose LockYes; experimental"
+  - step: "1208d83b81b0e1e9a2846aed562bc90f905c7c1cbeb945460425d2f6538337db"
+    reason: "model.Pin gains json tags: the pin is .gragas/pin.json, one canonical JSON line that go-files jsonl writes and reads, its version member format, a whole number from 1, as the lock's; the YAML pin is not read. Experimental."

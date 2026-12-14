@@ -184,7 +184,7 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]str
 		t.Fatalf("Fetch the release: %v", err)
 	}
 	root := w.Seed("/proj", map[string]string{})
-	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.yaml",
+	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.json",
 		Pin: model.Pin{Rulebook: "example", Source: parentSource, Version: "0.9.0", ContentHash: hash, Format: 1}}
 	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 }

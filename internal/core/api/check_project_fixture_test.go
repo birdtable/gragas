@@ -46,7 +46,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	book := w.Seed("/cache/fixture-base", filesBelow(t, fixtureBase))
 	files := filesBelow(t, path.Join(fixtureProjects, name))
 	root := w.Seed("/proj", files)
-	pin, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.yaml", []byte(files[".gragas/pin.yaml"]))
+	pin, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(files[".gragas/pin.json"]))
 	if err != nil {
 		t.Fatalf("the %s fixture's pin: %v", name, err)
 	}
@@ -57,7 +57,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	w.SeedRepo(root, porttest.Repo{Index: index,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})
-	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml", Folder: ".", Pin: pin}
+	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Folder: ".", Pin: pin}
 	a := coreapi.ProjectAsk{
 		Today:         func() string { return fixtureToday },
 		Readers:       coreapi.Readers{Refused: "the conformance suite holds no plugin"},

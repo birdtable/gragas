@@ -41,7 +41,7 @@ func kindsProject(t *testing.T, goFile string, files map[string]string, kinds ..
 		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
 	})
 	root := w.Seed("proj", files)
-	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml",
+	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json",
 		Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Kinds: kinds, Format: 1}}
 }
 
@@ -115,7 +115,7 @@ func TestCheckProjectWithNoKindsNarrowsNothingAndSaysSo(t *testing.T) {
 			row = n.Msg
 		}
 	}
-	if !strings.Contains(row, ".gragas/pin.yaml declares no kinds, so 1 rule(s) scoped or exempted by kind were not narrowed") {
+	if !strings.Contains(row, ".gragas/pin.json declares no kinds, so 1 rule(s) scoped or exempted by kind were not narrowed") {
 		t.Errorf("rows = %+v, want the kinds row counting one rule", got.NotChecked)
 	}
 }

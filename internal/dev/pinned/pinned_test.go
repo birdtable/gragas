@@ -14,9 +14,14 @@ import (
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
 
-// pinText is a pin of release 1.0.0 at hash.
+// pinText is a pin of release 1.0.0 at the content hash hash, with no
+// content_hash when hash is "".
 func pinText(hash string) string {
-	return "rulebook: book\nsource: https://example.com/book.git\nparts: [go]\nformat: 2\nversion: 1.0.0\n" + hash
+	const rest = `"format":1,"parts":["go"],"rulebook":"book","source":"https://example.com/book.git","version":"1.0.0"}` + "\n"
+	if hash == "" {
+		return "{" + rest
+	}
+	return `{"content_hash":"` + hash + `",` + rest
 }
 
 // world is a repository at a folder of the test's own whose releases folder holds one
@@ -57,13 +62,13 @@ func write(t *testing.T, file, text string) {
 func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 	t.Parallel()
 	root, dir, sum := world(t)
-	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText("content_hash: "+sum+"\n"))
+	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText(sum))
 	rel, err := pinned.BookIn(root, inClone(root))
 	if err != nil || rel.Dir != dir || rel.Pin.ContentHash != sum || rel.Releases != inClone(root) {
 		t.Fatalf("BookIn = %+v, %v; want %s at %s, found in %s", rel, err, dir, sum, inClone(root))
 	}
 	for _, c := range []struct{ name, pin, want string }{
-		{"another hash", pinText("content_hash: t2:" + strings.Repeat("0", 64) + "\n"), pinned.FetchLine},
+		{"another hash", pinText("t2:" + strings.Repeat("0", 64)), pinned.FetchLine},
 		{"no hash", pinText(""), "no content_hash"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -78,7 +83,7 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 	t.Run("none placed", func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
-		write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText("content_hash: "+sum+"\n"))
+		write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText(sum))
 		if _, err := pinned.BookIn(root, inClone(root)); err == nil || !strings.Contains(err.Error(), pinned.FetchLine) {
 			t.Errorf("BookIn with no releases folder = %v; want an error naming %q", err, pinned.FetchLine)
 		}
@@ -91,7 +96,7 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 func TestABookLookupChangesNothing(t *testing.T) {
 	t.Parallel()
 	root, _, sum := world(t)
-	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText("content_hash: "+sum+"\n"))
+	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText(sum))
 	before := snapshot(t, root)
 	if _, err := pinned.BookIn(root, inClone(root)); err != nil {
 		t.Fatal(err)

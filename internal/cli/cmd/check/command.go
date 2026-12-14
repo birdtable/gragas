@@ -45,7 +45,7 @@ checker code proven below the governance's checker_proof.
 // projectLong is what the help says of a project.
 const projectLong = `
 
-Below a .gragas/pin.yaml, in the repository the pin lies
+Below a .gragas/pin.json, in the repository the pin lies
 in, it checks the project: its tool configs held to the
 bindings of the rulebook the pin names, its tier contract
 and its exemptions. It ends done with the findings listed;
@@ -65,7 +65,7 @@ It writes nothing.
   gragas check --fail-on <kind>`
 
 // noBook is what a refused run says beside the reason.
-const noBook = ". check reads a rulebook, or a project below a .gragas/pin.yaml"
+const noBook = ". check reads a rulebook, or a project below a .gragas/pin.json"
 
 // Row is the one declaration of check (cli.commands.20, .26).
 func Row() kit.Command {

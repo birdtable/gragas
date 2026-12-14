@@ -63,7 +63,7 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	}
 	w.Seed(switchRepo, map[string]string{
 		".git":  "gitdir: elsewhere\n",
-		pinFile: "rulebook: " + pinned + "\nsource: " + switchFrom + "\nparts: [base]\nformat: 2\nversion: 0.9.0\ncontent_hash: " + fromHash + "\n",
+		pinFile: `{"content_hash":"` + fromHash + `","format":1,"parts":["base"],"rulebook":"` + pinned + `","source":"` + switchFrom + `","version":"0.9.0"}` + "\n",
 	})
 	return w, fromHash, toHash
 }
@@ -114,7 +114,7 @@ func TestASwitchHoldsEachReleaseToTheRulebookItNames(t *testing.T) {
 		{name: "a target of another rulebook", pinned: "fixture-parent", target: "globex",
 			says: "the target read for globex 0.9.0 is the rulebook fixture-parent", hint: "hold the switch's content hash to the content hash the maintainer of globex"},
 		{name: "a pinned release of another rulebook", pinned: "acme", renamed: "globex", target: "globex",
-			says: "the release read for acme 0.9.0 is the rulebook fixture-parent", hint: "hold .gragas/pin.yaml: content_hash to the content hash the maintainer of acme"},
+			says: "the release read for acme 0.9.0 is the rulebook fixture-parent", hint: "hold .gragas/pin.json: content_hash to the content hash the maintainer of acme"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

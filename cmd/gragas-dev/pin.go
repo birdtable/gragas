@@ -24,7 +24,7 @@ func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int 
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-check", flag.ContinueOnError)
 	fl.SetOutput(stderr)
-	dir := fl.String("C", ".", "the repository holding .gragas/pin.yaml")
+	dir := fl.String("C", ".", "the repository holding .gragas/pin.json")
 	print := fl.Bool("print", false, "print the release's folder alone, for a task that reads the book")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
 		talk.Text(usage)
@@ -54,7 +54,7 @@ func runPinPlace(ctx context.Context, environ []string, args []string, stdout, s
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-place", flag.ContinueOnError)
 	fl.SetOutput(stderr)
-	dir := fl.String("C", ".", "the repository holding .gragas/pin.yaml")
+	dir := fl.String("C", ".", "the repository holding .gragas/pin.json")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
 		talk.Text(usage)
 		return exitUsage
@@ -67,7 +67,7 @@ func runPinPlace(ctx context.Context, environ []string, args []string, stdout, s
 	out := &say.Speaker{W: stdout}
 	switch got.State {
 	case model.FetchFirst:
-		out.Text(fmt.Sprintf("pin-place: release %s of %s has content_hash: %s; write it in %s, nothing is kept\n", got.Version, got.Rulebook, got.Sum, pinned.PinFile))
+		out.Text(fmt.Sprintf("pin-place: release %s of %s has content hash %s; write \"content_hash\":%q first in %s, nothing is kept\n", got.Version, got.Rulebook, got.Sum, got.Sum, pinned.PinFile))
 	default:
 		out.Text(fmt.Sprintf("pin-place: release %s of %s is %s in %s\n", got.Version, got.Rulebook, got.State, rels))
 	}
