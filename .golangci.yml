@@ -2,7 +2,7 @@
 # Shared golangci-lint settings for Go projects, golangci-lint v2 pinned at
 # 2.15.0. The settings are written by hand, in presets/golangci-lint/settings.yml;
 # gragas merges them with the bindings of the rulebook's rules into
-# presets/golangci-lint/.golangci.yml, the file a project takes. Change the
+# presets/golangci-lint/golangci.yml, the file a project takes. Change the
 # settings in the hand-written file, never in the generated one. Each linter and
 # setting names the rule ids it holds; each of those rules names this preset in
 # its check. A project's .golangci.yml is made from the generated file and the
@@ -2059,6 +2059,40 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
+        layer-host-gomod:
+          list-mode: lax
+          files: ["**/internal/host/gomod/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/gomod"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/host/gomod$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-host-npm:
+          list-mode: lax
+          files: ["**/internal/host/npm/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.ports.6: one adapter for each ecosystem, built on the library that parses the manifest, importing the port and the row type alone; shared package of the row: internal/host/npm"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/host/npm$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-host-plugin:
           list-mode: lax
           files: ["**/internal/host/plugin/**"]
@@ -2324,6 +2358,21 @@ linters:
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/digest$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-answer:
+          list-mode: lax
+          files: ["**/internal/answer/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file and runs nothing, so what it prints is a function of the groups and the options handed in; shared package of the row: internal/answer"
+          allow:
+            - github.com/birdtable/gragas/internal/answer$
+            - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/archivetest$
@@ -4219,8 +4268,6 @@ linters:
             - strings$
             - unicode/utf8$
             - github.com/birdtable/gragas
-            - golang.org/x/mod/modfile
-            - golang.org/x/mod/module
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4273,6 +4320,32 @@ linters:
             - encoding/hex$
             - hash$
             - io$
+            - github.com/birdtable/gragas
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-answer:
+          list-mode: strict
+          files: ["**/internal/answer/**", "!$test"]
+          allow:
+            - bytes$
+            - encoding/json$
+            - errors$
+            - fmt$
+            - slices$
+            - strings$
             - github.com/birdtable/gragas
           deny:
             - pkg: os
@@ -4640,14 +4713,14 @@ linters:
             - pkg: golang.org/x/mod/semver/
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
         own-x-mod-modfile:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/host/gomod/gomod.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/modfile$
               desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
             - pkg: golang.org/x/mod/modfile/
               desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
         own-x-mod-module:
-          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/core/plugins/locate.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/host/gomod/gomod.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/module$
               desc: "arch.ports.6: golang.org/x/mod/module is imported by cmd/gragas-dev only"

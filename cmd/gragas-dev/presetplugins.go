@@ -56,14 +56,6 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 		talk.Text(presetPluginsUsage)
 		return exitUsage
 	}
-	if id, err := pluginOpensHeld(*root); err != nil || id != "" {
-		if err != nil {
-			talk.Text("gragas-dev preset-plugins: " + err.Error() + "\n")
-			return exitFailed
-		}
-		(&say.Speaker{W: stdout}).Text(heldLine("preset-plugins", id, "the pinned plugins are not opened, so no preset is generated") + "\n")
-		return exitDone
-	}
 	n, marked, wrote, said, err := presetPluginsRun(ctx, environ, ".", *root, presetOpts{built: *built, limit: *limit, write: *write})
 	if err != nil {
 		talk.Text("gragas-dev preset-plugins: " + err.Error() + "\n")

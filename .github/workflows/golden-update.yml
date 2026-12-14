@@ -32,10 +32,15 @@ on:
 
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
-# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
+# group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
+# for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor
+# the body, run in a group of their own and cancel nothing. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('golden-update-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('golden-update-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('golden-update-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('golden-update-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('golden-update-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('golden-update-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('golden-update-ci-full-{0}', github.ref)
     || format('golden-update-{0}', github.run_id) }}
@@ -47,7 +52,7 @@ permissions:
 jobs:
   # birdtable/ci's go-golden-update at a commit of its main. Its job holds contents: read alone.
   update:
-    uses: birdtable/ci/.github/workflows/go-golden-update.yml@d3328abd2cc74948ca3e2ce303bdc7c6221e8713 # main
+    uses: birdtable/ci/.github/workflows/go-golden-update.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
     permissions:
       contents: read
     with:

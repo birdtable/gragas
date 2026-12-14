@@ -35,9 +35,15 @@ on:
 # labelled ci:full, starts its proof again. A run takes its group before a job's if, so a run that will skip every
 # job, a push to a drain without ci:full among them, has a group of its own and cancels nothing, as have main and the
 # merge queue, which nothing cancels.
+# A tag's runs share test-release-<tag>, so a second waits for the first. A label other than ci:full, ci:os or
+# ci:race-all, and an edit that changes neither the title nor the body, run in a group of their own, so neither
+# cancels a running proof.
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('test-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('test-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('test-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('test-ci-full-{0}', github.ref)
     || format('test-{0}', github.run_id) }}
@@ -51,10 +57,13 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
     with:
       select: domain
       domains-file: gate/domains.txt
+      # cgo: each job that sets up Go sets CGO_ENABLED=1, so the store's DuckDB engine is compiled, vetted and tested
+      # as it ships. build-targets' cross builds stay CGO_ENABLED=0.
+      cgo: true
       # No race job on a drain, and so no race-file: `off` is given because the race run is the nightly's
       # (long-runs.yml, over gate/race.txt). The drain's proof is the unit jobs and the checks.
       race: 'off'
@@ -119,7 +128,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@d3328abd2cc74948ca3e2ce303bdc7c6221e8713 # main
+      - uses: birdtable/ci/actions/verdict@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
