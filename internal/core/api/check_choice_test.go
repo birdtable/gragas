@@ -48,7 +48,7 @@ func TestTheProjectCheckReadsAToolsConfigThroughThePluginThatServesTheTestedVers
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
 	ask := coreapi.ProjectAsk{
 		Readers: coreapi.Readers{Rows: []coreapi.Reader{{Tool: tool, Files: []string{"a.json"}, Kind: "entries"}}},
-		Plugins: coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, Journal: ports.Journal, Clock: ports.Clock,
+		Plugins: coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 			Root: root, Command: "check", Engine: "v0.0.0-test"},
 		Today: today, NamesFile: "/names",
 	}

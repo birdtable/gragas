@@ -1,7 +1,7 @@
 package fs
 
 // The one judgement of where a state folder may lie: the
-// approvals, the journal and both locks call it before they read, make or
+// approvals, the file journal and both locks call it before they read, make or
 // take anything in their folder, so a folder a clone carries is refused by
 // each the same way, matching port.ErrCarried.
 
@@ -227,7 +227,7 @@ func apartOf(dir string, roots []string) ([]string, error) {
 }
 
 // runApart is apartOf over the folders roots answers and also, the root a
-// call of the Journal or the Lock names: the folder the run reads and writes
+// call of the FileJournal or the Lock names: the folder the run reads and writes
 // is one a clone carries too. nil roots judges nothing and answers no folder
 // apart: the approvals' own lock over the state folder they judged first is
 // the one such Lock the program makes (Approvals.change).

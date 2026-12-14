@@ -646,6 +646,7 @@ func TestProjectPathMakesEachFile(t *testing.T) {
 	want := map[config.ProjectFile]string{
 		config.ProjectPin:       ".gragas/pin.yaml",
 		config.ProjectLock:      ".gragas/lock.yaml",
+		config.ProjectHistory:   ".gragas/history.jsonl",
 		config.ProjectWaivers:   ".gragas/waivers.yaml",
 		config.ProjectBaselines: ".gragas/baselines.yaml",
 		config.ProjectReport:    ".gragas/report.json",
@@ -725,6 +726,7 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		{config.InState, "notes.txt", false},
 		{config.InProject, ".gragas/pin.yaml", true},
 		{config.InProject, ".gragas/lock.yaml", true},
+		{config.InProject, ".gragas/history.jsonl", true},
 		{config.InProject, ".gragas/waivers.yaml", true},
 		{config.InProject, ".gragas/baselines.yaml", true},
 		{config.InProject, ".gragas/report.json", true},

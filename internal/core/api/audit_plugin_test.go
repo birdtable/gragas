@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -31,7 +32,7 @@ func auditWorld(t *testing.T, entries func(plugin.EntriesRequest) (plugin.Entrie
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
-	return w, coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, Journal: ports.Journal, Clock: ports.Clock,
+	return w, coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: root, Command: "check", Engine: "v0.0.0-test"}, p
 }
 
@@ -59,9 +60,9 @@ func TestTheAuditReadsAToolsConfigThroughItsInstalledPluginInARunOfItsOwn(t *tes
 	if opened, closed := p.Opened(); opened != 1 || closed != 1 {
 		t.Errorf("the plugin was opened %d and closed %d times, want once each", opened, closed)
 	}
-	recs, _, rerr := w.Ports().Journal.Records(context.Background(), a.Root)
-	if rerr != nil || len(recs) < 3 || recs[0].Kind != model.KindIntent || recs[1].Kind != model.KindStart || recs[len(recs)-1].Kind != model.KindClose || recs[0].Run != recs[len(recs)-1].Run || recs[0].Command != "check" {
-		t.Errorf("records %+v (%v), want one run of an intent, the starts and a close, for check", recs, rerr)
+	runs, rerr := w.Ports().FileJournal.Runs(a.Root)
+	if rerr != nil || len(runs) != 1 || runs[0].Outcome != "done" || apply.ExtraOf(runs[0]).Command != "check" {
+		t.Errorf("runs %+v (%v), want one run, done, for check", runs, rerr)
 	}
 }
 
@@ -81,9 +82,9 @@ func TestAnInterruptedCheckLeavesNoOpenRun(t *testing.T) {
 	if _, err := call(ctx, auditRequest("{}\n")); err == nil {
 		t.Fatal("the read of an interrupted check did not fail")
 	}
-	recs, _, rerr := w.Ports().Journal.Records(context.WithoutCancel(ctx), a.Root)
-	if rerr != nil || len(recs) < 2 || recs[len(recs)-1].Kind != model.KindClose || !strings.Contains(string(recs[len(recs)-1].Detail), "failed") {
-		t.Errorf("records %+v (%v), want the run closed as failed", recs, rerr)
+	runs, rerr := w.Ports().FileJournal.Runs(a.Root)
+	if rerr != nil || len(runs) != 1 || runs[0].Outcome != "rolled back" {
+		t.Errorf("runs %+v (%v), want the one run ended rolled back (ruling 2)", runs, rerr)
 	}
 }
 
@@ -99,8 +100,8 @@ func TestAToolWithNoPluginIsRefusedNamingItAndNoRunIsWritten(t *testing.T) {
 	if err == nil || !errors.Is(err, coreapi.ErrNoPlugin) || !strings.Contains(err.Error(), "golangci-lint") {
 		t.Errorf("err = %v, want ErrNoPlugin naming the tool", err)
 	}
-	if recs, _, _ := w.Ports().Journal.Records(context.Background(), a.Root); len(recs) != 0 {
-		t.Errorf("records %+v, want none", recs)
+	if runs, _ := w.Ports().FileJournal.Runs(a.Root); len(runs) != 0 {
+		t.Errorf("runs %+v, want none", runs)
 	}
 }
 

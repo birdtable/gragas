@@ -1,3 +1,5 @@
 go test fuzz v1
-[]byte("{\"path\":\"a.txt\",\"existed\":true,\"before\":\"sha256:00\"}")
-[]byte("{\"outcome\":\"done\",\"files\":[{\"Path\":\"a.txt\",\"Before\":\"sha256:00\",\"After\":\"sha256:11\"}]}")
+[]byte("{\"command\":\"gragas test\",\"plan\":\"sha256:p\"}")
+string("a.txt")
+string("00")
+string("11")

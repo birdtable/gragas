@@ -16,11 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// opening is the journal record every call here appends.
-func opening() model.Record {
-	return model.Record{Run: "r1", Kind: model.KindIntent, Command: "gragas test --apply", Detail: []byte("{}")}
-}
-
 // projectEntries is how many entries the project holds.
 func projectEntries(t *testing.T, project string) int {
 	t.Helper()
@@ -31,18 +26,16 @@ func projectEntries(t *testing.T, project string) int {
 	return len(got)
 }
 
-// TestTheJournalAndTheLockRefuseAStateFolderAProjectCarries: a state folder in
-// the project, or the project itself, is refused
-// by every call of the Journal and by the Lock's take, which the run
-// recorder makes before it begins its record, matching
+// TestTheFileJournalAndTheLockRefuseAStateFolderAProjectCarries: a state
+// folder in the project, or the project itself, is refused by every call of
+// the FileJournal and by the Lock's take, matching
 // ErrCarried, before anything is read or made there, so the project holds
 // what it held. It is refused by the root the call names alone too, with no
-// other folder answered,
-// and RecordsOf, which cache list asks first, refuses it.
+// other folder answered.
 // The control is the same state folder beside the project, which each takes.
 // Planted: runApart judging nothing (each call then makes its state folder in
-// the project, red here); RecordsOf judging nothing (its own call red).
-func TestTheJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T) {
+// the project, red here).
+func TestTheFileJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name  string
@@ -70,7 +63,7 @@ func TestTheJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T) {
 			}
 			held := projectEntries(t, project)
 			lock := &hostfs.Lock{Dir: dir, Clock: lockInstant(), Roots: roots}
-			jr := hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: lockInstant(), Dir: dir, Roots: roots}
+			jr := hostfs.FileJournal{Tree: tree, Dir: dir, Roots: roots}
 			calls := map[string]error{}
 			h, err := lock.Take(t.Context(), root, model.RootLock)
 			calls["Lock.Take"] = err
@@ -79,16 +72,17 @@ func TestTheJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			calls["Journal.Append"] = jr.Append(t.Context(), root, opening())
-			calls["Journal.Keep"] = jr.Keep(root, "r1", "a.txt", []byte("old"))
-			_, calls["Journal.Kept"] = jr.Kept(root, "r1", "a.txt")
-			_, calls["Journal.KeptAt"] = jr.KeptAt(root, "r1", "a.txt")
-			_, _, calls["Journal.Records"] = jr.Records(t.Context(), root)
-			_, calls["Journal.Sweep"] = jr.Sweep(t.Context(), root)
-			// RecordsOf names no root, so it judges only the folders
-			// answered: it has no row in the case that answers none.
-			if len(c.roots(project)) > 0 {
-				_, _, calls["Journal.RecordsOf"] = jr.RecordsOf(t.Context(), nil)
+			change, err := jr.Begin(root, "r1", nil)
+			calls["FileJournal.Begin"] = err
+			if err == nil {
+				if err := change.Done(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, calls["FileJournal.Runs"] = jr.Runs(root)
+			calls["FileJournal.Recover"] = jr.Recover(root)
+			if c.want != nil {
+				calls["FileJournal.Forget"] = jr.Forget(root, "r1")
 			}
 			for call, err := range calls {
 				switch {
@@ -363,15 +357,14 @@ func TestANameTheKeyCannotCompareIsRefusedWhereTheFolderMayFold(t *testing.T) {
 	}
 }
 
-// TestALinkMadeIntoAProjectAfterTheJudgementMakesNoJournalOrLockThere (as
+// TestALinkMadeIntoAProjectAfterTheJudgementMakesNoLockThere (as
 // TestALinkMadeIntoACloneAfterTheCheckMakesNothingThere is the approvals'):
-// the state folder is missing and clear of the project when the Journal or
-// the Lock judges it, and a link into the project is made at its name before
-// the make. The make holds the project apart, so the take and the append are
-// refused and the project holds nothing. Planted: the make judging with no
-// folder held apart (the lock file and the journal are then made in the
-// project, red here).
-func TestALinkMadeIntoAProjectAfterTheJudgementMakesNoJournalOrLockThere(t *testing.T) {
+// the state folder is missing and clear of the project when the Lock judges
+// it, and a link into the project is made at its name before the make. The
+// make holds the project apart, so the take is refused and the project holds
+// nothing. Planted: the make judging with no folder held apart (the lock file
+// is then made in the project, red here).
+func TestALinkMadeIntoAProjectAfterTheJudgementMakesNoLockThere(t *testing.T) {
 	t.Parallel()
 	setup := func(t *testing.T) (project, dir string, roots func() ([]string, error), tree *hostfs.Tree, root model.Root, link func()) {
 		t.Helper()
@@ -405,18 +398,6 @@ func TestALinkMadeIntoAProjectAfterTheJudgementMakesNoJournalOrLockThere(t *test
 		}
 		if got := projectEntries(t, project); got != 0 {
 			t.Errorf("the project holds %d entries after the refused take", got)
-		}
-	})
-
-	t.Run("the journal", func(t *testing.T) {
-		t.Parallel()
-		project, dir, roots, tree, root, link := setup(t)
-		jr := hostfs.JournalJudged(hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: lockInstant(), Dir: dir, Roots: roots}, link)
-		if err := jr.Append(t.Context(), root, opening()); err == nil {
-			t.Error("the append through a link into the project is no error")
-		}
-		if got := projectEntries(t, project); got != 0 {
-			t.Errorf("the project holds %d entries after the refused append", got)
 		}
 	})
 }

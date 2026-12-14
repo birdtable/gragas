@@ -42,8 +42,6 @@ type ProjectLock struct {
 	// Renderings are the sums of every agent and review file written, by
 	// path, so an edit shows.
 	Renderings []Digested
-	// Yes is every plan accepted, oldest first, written under accepted.
-	Yes []LockYes
 	// Provenance is the last upgrade or switch; nil when there was none.
 	Provenance *LockProvenance
 }
@@ -133,18 +131,6 @@ type LockAgentHook struct {
 	Folder string
 	// File is the file, relative to the project root and inside Folder.
 	File string
-}
-
-// LockYes is one plan accepted.
-type LockYes struct {
-	// Who accepted it: a person or team.
-	Who string
-	// When is the day, YYYY-MM-DD.
-	When string
-	// Plan is the plan's digest.
-	Plan string
-	// Command is the command whose plan it was.
-	Command string
 }
 
 // LockProvenance is the last upgrade or switch.

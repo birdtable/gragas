@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // historyLines are n lines of the shape of a history record, numbered after
@@ -91,14 +90,12 @@ func TestALineThatIsNotAHistoryRecordAmongSeveralIsRefusedAndNothingIsWritten(t 
 	}
 }
 
-// landedThenFails is a Writer whose append lands every line it is given and then
+// landedThenFails is a write hook whose append lands every line it is given and then
 // reports a failure, as a write does when the run is cut just after it: the plan's
 // lines are all in the file or none of them are, and the journal's roll-back, which
 // knows the file by its digest before and after, takes them all out.
-type landedThenFails struct{ port.Writer }
-
-func (w landedThenFails) Append(r model.Root, p string, lines []byte) error {
-	if err := w.Writer.Append(r, p, lines); err != nil {
+func landedThenFails(verb, _ string, do func() error) error {
+	if err := do(); err != nil || verb != "append" {
 		return err
 	}
 	return errBoom
@@ -115,7 +112,7 @@ func TestAnInterruptedAppendOfSeveralLinesLeavesNoneOfThemAndACompleteOneAllOfTh
 	t.Parallel()
 	f := newFixture(t)
 	before := f.snapshot(fixturePaths()...)
-	f.p.Writer = landedThenFails{Writer: f.p.Writer}
+	f.hook(hookChange{write: landedThenFails})
 	o := f.run(severalLines(f, func(y model.Yes) []string { return historyLines(3, y) }))
 	if o.Word != model.Failed || !o.RolledBack {
 		t.Fatalf("ended %q (cause %v) rolled back %v, want failed and rolled back", o.Word, o.Cause, o.RolledBack)

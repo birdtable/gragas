@@ -104,9 +104,6 @@ func TestAWriterWritesOnlyInTheRootsItsTreeOpened(t *testing.T) {
 	if err := w.Replace(model.Root(filepath.ToSlash(other)), "f", []byte("x")); err == nil {
 		t.Error("Replace in a root the tree never opened succeeded")
 	}
-	if err := w.Append(model.Root(filepath.ToSlash(other)), "f", []byte("x")); err == nil {
-		t.Error("Append in a root the tree never opened succeeded")
-	}
 	if _, err := os.Stat(filepath.Join(other, "f")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a refused write left %v", err)
 	}

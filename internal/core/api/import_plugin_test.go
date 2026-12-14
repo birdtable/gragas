@@ -20,7 +20,7 @@ type pluginImport struct {
 	change  *coreapi.Change
 	sandbox *scriptedSandbox
 	plugin  *porttest.StandinPlugin
-	records []model.Record
+	runs    []model.FileRun
 	err     error
 }
 
@@ -92,11 +92,11 @@ func importRun(t *testing.T, ctx context.Context, file [2]string, reached model.
 	c, _, err := coreapi.Import(ctx, ports, ask,
 		model.ImportInput{Part: "go", Concern: "errors", GuideDir: "guide", Tool: tool, Target: model.TargetSource, Configs: []string{config},
 			Guide: model.GuideRef{Slug: "g", Title: "G", URL: "https://example.org/g", Tag: "v1.0.0"}})
-	recs, _, rerr := ports.Journal.Records(context.WithoutCancel(ctx), root)
+	runs, rerr := ports.FileJournal.Runs(root)
 	if rerr != nil {
 		t.Fatal(rerr)
 	}
-	return pluginImport{change: c, sandbox: sb, plugin: p, records: recs, err: err}
+	return pluginImport{change: c, sandbox: sb, plugin: p, runs: runs, err: err}
 }
 
 func someEntry(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
@@ -215,11 +215,10 @@ func TestAManifestWhoseConfigLoadsCodeRaisesEveryConfigReadToSandboxed(t *testin
 }
 
 // TestAReadOfAConfigIsARunOfItsOwnThatBeginsBeforeItsFirstStart: a dry-run
-// import over a plugin journals its intent, then each start, then its close,
-// all under one real run id and not the label "dry-run", so the host reads no
-// start as torn and no run stays open. A failed read closes its run too.
-// Risk: a start written before the run's intent, or an open run left by a plan
-// nobody applied.
+// import over a plugin is one run of the file journal, under one real run id
+// and not the label "dry-run", ended done; a failed read ends its run rolled
+// back (ruling 2), so no run stays open.
+// Risk: an open run left by a plan nobody applied.
 func TestAReadOfAConfigIsARunOfItsOwnThatBeginsBeforeItsFirstStart(t *testing.T) {
 	t.Parallel()
 	oneStep := func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
@@ -235,18 +234,15 @@ func TestAReadOfAConfigIsARunOfItsOwnThatBeginsBeforeItsFirstStart(t *testing.T)
 		},
 	} {
 		got := importThrough(t, "a.json", "{}\n", model.Isolated, oneStep, entries)
-		var kinds []string
-		for _, r := range got.records {
-			kinds = append(kinds, r.Kind)
-			if r.Run == "dry-run" || r.Run != got.records[0].Run {
-				t.Errorf("%s: a record of kind %s is of run %q, want one real run id (%q)", name, r.Kind, r.Run, got.records[0].Run)
+		want := "done"
+		if name == "a failed read" {
+			want = "rolled back"
+			if got.err == nil {
+				t.Errorf("%s: err = nil, want the read failed", name)
 			}
 		}
-		if len(kinds) < 3 || kinds[0] != model.KindIntent || kinds[len(kinds)-1] != model.KindClose || !strings.Contains(strings.Join(kinds, " "), model.KindStart) {
-			t.Errorf("%s: the run's records are %v, want an intent, at least one start, and a close", name, kinds)
-		}
-		if name == "a failed read" && (got.err == nil || !strings.Contains(string(got.records[len(got.records)-1].Detail), "failed")) {
-			t.Errorf("%s: err = %v, close %s, want the read failed and closed so", name, got.err, got.records[len(got.records)-1].Detail)
+		if len(got.runs) != 1 || got.runs[0].ID == "dry-run" || got.runs[0].Outcome != want {
+			t.Errorf("%s: runs %+v, want one run under a real id, ended %s", name, got.runs, want)
 		}
 	}
 }
@@ -265,7 +261,7 @@ func TestAnInterruptedReadStillClosesItsRun(t *testing.T) {
 		return plugin.PlanResponse{}, errors.New("interrupted")
 	}
 	got := importThroughCtx(t, ctx, [2]string{"a.json", "{}\n"}, model.Isolated, plan, someEntry)
-	if got.err == nil || len(got.records) < 2 || got.records[len(got.records)-1].Kind != model.KindClose {
-		t.Errorf("err = %v, records %v, want the read failed and its close written last", got.err, got.records)
+	if got.err == nil || len(got.runs) != 1 || got.runs[0].Outcome != "rolled back" {
+		t.Errorf("err = %v, runs %+v, want the read failed and its run ended rolled back", got.err, got.runs)
 	}
 }

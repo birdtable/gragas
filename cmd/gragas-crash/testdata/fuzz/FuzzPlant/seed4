@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[{\"run\":\"r1\",\"end\":\"open\"},{\"run\":\"r2\",\"end\":\"done\"}]")
