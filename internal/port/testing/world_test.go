@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -487,6 +488,18 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			return contracttest.DependenciesSetup{D: w.Ports().Dependencies, Root: root, Path: "go.mod", Other: "package.json", Want: want, Empty: empty}
 		})
 	})
+	t.Run("Store", func(t *testing.T) {
+		t.Parallel()
+		contracttest.Store(t, func(t *testing.T) contracttest.StoreSetup {
+			t.Helper()
+			w := porttest.NewWorld(t)
+			const q = "SELECT ? AS value"
+			rows := model.StoreRows{Columns: []string{"value"}, Rows: [][]any{{"r1"}, {"r2"}}}
+			w.SeedStore(porttest.StoreSeed{Selects: map[string]model.StoreRows{q: rows}})
+			return contracttest.StoreSetup{S: w.Ports().Store, Tables: []ddl.Table{{Name: "t"}},
+				Files: []model.StoreFile{{Name: "a.jsonl", Data: []byte("{}\n")}}, Query: q, Params: []any{"go"}, Rows: rows}
+		})
+	})
 	t.Run("Lock", func(t *testing.T) {
 		t.Parallel()
 		contracttest.Lock(t, func(t *testing.T) contracttest.LockSetup {
@@ -827,7 +840,7 @@ func bests(parents map[string][]string, a, b string) []string {
 }
 
 // TestTheFakeFillsEveryPortOfThePortPackage: Ports has every one of its
-// eighteen fields filled, the optional ones too, Plugins among them
+// twenty-one fields filled, the optional ones too, Plugins among them
 // (arch.ports.17; Tool went).
 func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	t.Parallel()
@@ -836,8 +849,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 20 {
-		t.Errorf("Ports has %d fields, want 20", n)
+	if n := porttest.CountPorts(p); n != 21 {
+		t.Errorf("Ports has %d fields, want 21", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()

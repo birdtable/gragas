@@ -233,6 +233,7 @@ layers:
       - internal/ordered
       - internal/port
       - internal/rendered
+      - internal/sharedrow
     std:
       - bufio
       - bytes
@@ -349,6 +350,7 @@ layers:
       - internal/digest
       - internal/ordered
       - internal/rendered
+      - internal/sharedrow
       - internal/slots
       - internal/wcag
     std:
@@ -584,7 +586,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the eighteen ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the twenty ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside
@@ -701,10 +703,11 @@ layers:
       - internal/markdown
       - internal/model
       - internal/rendered
+      - internal/sharedrow
       - internal/wcag
-    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the splice of a text between two marker lines and the compare of rendered files with the tree)"
+    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the splice of a text between two marker lines and the compare of rendered files with the tree), sharedrow (what a shared row's owner exclusion matches in the lint file: the generator that renders it and the count that leaves it out both call it)"
     template: "a leaf package"
-    product: "internal/ordered and internal/rendered stay in gragas until a second live program needs them; platform builds no YAML and no text package; internal/markdown and internal/wcag are gragas's too, and no platform home is named for them in this table"
+    product: "internal/ordered and internal/rendered stay in gragas until a second live program needs them; platform builds no YAML and no text package; internal/markdown, internal/sharedrow and internal/wcag are gragas's too, and no platform home is named for them in this table"
     may: []
     std:
       - bytes
@@ -721,7 +724,7 @@ layers:
       - strconv
       - strings
       - unicode
-    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered and internal/wcag"
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
 
   - layer: readglob
     kind: pure
@@ -1120,6 +1123,17 @@ external:
     modules:
       - store
     why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+  # The published tables are go-sql ddl.Table values: the contract context
+  # declares them and holds their goldens, and ddl imports the standard library
+  # alone, so the package stays pure. The Store port takes the values as they
+  # are, so the port and its fake import ddl too.
+  - path: github.com/birdtable/go-sql/ddl
+    owner: internal/core/contract
+    pure: true
+    also:
+      - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
+      - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
+      - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1454,6 +1468,7 @@ ports:
     - FileChange
     - Plugin
     - Plugins
+    - Rulebook
     - Run
     - Runs
     - StepRunner
@@ -1520,6 +1535,9 @@ ports:
     - port: Dependencies
       subject: "the dependencies a root's manifests name, as rows of name, version and ecosystem, one adapter for each ecosystem"
       adapter: internal/host/gomod
+    - port: Store
+      subject: "the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path"
+      adapter: internal/host/store
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas
