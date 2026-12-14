@@ -15,13 +15,13 @@ import (
 // the files it ignores in them, each with its package. A file a one-system name suffix or a build line
 // keeps out of the system's build is ignored in a package that is still named; a package whose every
 // file is for another system is not named at all, so the package lists of two systems differ.
-// It asks Go, never the file names as text. A list that names no package read
+// It asks Go with cgo on, as the host's own runs are, so that the store, which has no file without cgo, is named. It asks Go, never the file names as text. A list that names no package read
 // nothing, which is an error and never an empty answer. An empty platform is the host's.
 func goListOf(ctx context.Context, dir, platform string) (packages, ignored []string, err error) {
 	const format = `{{.ImportPath}}{{if or .IgnoredGoFiles .IgnoredOtherFiles}} IGNORED {{.IgnoredGoFiles}}{{.IgnoredOtherFiles}}{{end}}`
 	cmd := exec.CommandContext(ctx, "go", "list", "-f", format, "./...")
 	cmd.Dir = dir
-	cmd.Env = append(configtest.Inherited(), "CGO_ENABLED=0")
+	cmd.Env = append(configtest.Inherited(), "CGO_ENABLED=1")
 	if goos, goarch, ok := strings.Cut(platform, "/"); ok {
 		cmd.Env = append(cmd.Env, "GOOS="+goos, "GOARCH="+goarch)
 	}

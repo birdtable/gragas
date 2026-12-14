@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,9 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
+
+// runName is what a run id may be: it names a folder beside the journal.
+var runName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // fileJournal is the file journal of one root: its runs in the order they
 // began, and whether a change is live.
@@ -381,4 +385,13 @@ func (c *fileChange) RollBack() error {
 		return fmt.Errorf("roll back: %w", err)
 	}
 	return nil
+}
+
+// Kill ends the live change of root as the death of its process does: the
+// run stays open with the files it wrote as written, and the journal takes
+// a Begin or a Recover again. The change itself is never called after.
+func (w *World) Kill(root model.Root) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.fileJournalOf(root).live = false
 }

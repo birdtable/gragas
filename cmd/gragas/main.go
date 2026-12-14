@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/wire"
 	"github.com/birdtable/gragas/internal/exit"
@@ -32,6 +33,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/npm"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/host/sandbox"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -82,18 +84,12 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 	a := assets.New()
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
 	writer := hostfs.Writer{Tree: tree}
-	var age time.Duration // zero is the journal's own thirty days, for a keep that did not parse
-	if secs, err := cfg.Settings.KeepSeconds(); err == nil {
-		age = time.Duration(secs) * time.Second
-	}
-	// The journal writes through the state folder the lock holds open, while
-	// it holds it: the two share the tree.
-	// The approvals, the lock and the journal judge the one state folder
+	// The approvals, the lock and the file journal judge the one state folder
 	// against the same folders a clone carries; the lock and
-	// the journal only one a variable moved.
+	// the file journal only one a variable moved.
 	roots := carriedRoots(tree, cfg.CacheDir)
 	judged := stateRoots(cfg, config.SystemHome, roots)
-	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Tree: tree, Roots: judged}
+	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
 	plugins := pluginsOf(tree, trust, bundles, callsOf(tree, callLimit, callReport))
@@ -102,7 +98,6 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Owned:     tree,
 		Writer:    writer,
 		Lock:      lock,
-		Journal:   hostfs.Journal{Tree: tree, Writer: writer, Clock: clock.Clock{}, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: age, Lock: lock, Roots: judged},
 		Sandbox:   sandboxFor(cfg),
 		Medium:    root.NoMedium{},
 		Remote:    root.NoRemote{},  // a run's own is made by remoteFor
@@ -121,6 +116,9 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 
 		// One adapter for each ecosystem, in the order of their names.
 		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},
+
+		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
+		Store: hoststore.New(contract.TableFiles()),
 	}
 }
 

@@ -86,7 +86,7 @@ type CacheKindRow struct {
 	// Size is their length in bytes.
 	Size     *int64 `json:"size"`
 	SizeNote string `json:"size_note,omitempty"`
-	// Oldest is when the oldest closed run ended, in seconds since the Unix
+	// Oldest is when the oldest closed run began, in seconds since the Unix
 	// epoch, UTC; Age is how old that is, in seconds, by the clock.
 	Oldest     *int64 `json:"oldest"`
 	Age        *int64 `json:"age"`
@@ -139,19 +139,17 @@ type Cleared struct {
 	Observed string `json:"observed,omitempty"`
 }
 
-// JournalRun is one run, as its records say.
+// JournalRun is one run of the file journal, as it holds it.
 type JournalRun struct {
 	Run     string `json:"run"`
 	Command string `json:"command"`
 	// Plan is the digest of the plan the run carried out.
 	Plan string `json:"plan"`
-	// State is "open" for a run with no close, and otherwise the outcome its
-	// close records: done, rolled back, completed, failed or a refusal.
+	// State is how the run ended as RunExtra.State says it: "open" for a run
+	// with no outcome, the word its extra names, or done or rolled back.
 	State string `json:"state"`
-	// Started and Ended are seconds since the Unix epoch, UTC; Ended is null
-	// for an open run.
-	Started *int64 `json:"started"`
-	Ended   *int64 `json:"ended"`
+	// Began is when the run began, in seconds since the Unix epoch, UTC.
+	Began int64 `json:"began"`
 	// Files are the paths the run kept a copy of, in the order it did.
 	Files []string `json:"files"`
 }
@@ -160,10 +158,8 @@ type JournalRun struct {
 type JournalListing struct {
 	Schema int `json:"schema"`
 	// Root is the digest of the root the journal is of, "" when it has no
-	// record.
-	Root string `json:"root"`
-	// Torn is how many lines were skipped as torn.
-	Torn int          `json:"torn"`
+	// run.
+	Root string       `json:"root"`
 	Runs []JournalRun `json:"runs"`
 }
 

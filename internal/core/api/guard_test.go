@@ -2,7 +2,6 @@ package coreapi_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -106,26 +106,28 @@ func judge(t *testing.T, p port.Ports, root model.Root, input []byte) (model.Gua
 	return g, ref
 }
 
-// refusals are the journal's records of guard edit's refusals at root.
-func refusals(t *testing.T, w *porttest.World, root model.Root) []map[string]any {
+// journalRuns are the runs the file journal holds at root.
+func journalRuns(t *testing.T, w *porttest.World, root model.Root) []model.FileRun {
 	t.Helper()
-	recs, _, err := w.Ports().Journal.Records(t.Context(), root)
+	runs, err := w.Ports().FileJournal.Runs(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []map[string]any
-	for _, r := range recs {
-		if r.Command != coreapi.GuardCommand {
-			continue
+	return runs
+}
+
+// refusalsOf are the extras of the guard's refusals the file journal holds at
+// root: each a run whose extra names the word refused.
+func refusalsOf(t *testing.T, w *porttest.World, root model.Root) []model.RunExtra {
+	t.Helper()
+	var out []model.RunExtra
+	for _, r := range journalRuns(t, w, root) {
+		if e := coreapi.ExtraOf(r); e.Word == "refused" {
+			if r.Outcome != model.RunDone || len(r.Kept) != 0 {
+				t.Errorf("the refusal's run %s ended %q keeping %d files; a refusal writes no file and is done at once", r.ID, r.Outcome, len(r.Kept))
+			}
+			out = append(out, e)
 		}
-		if r.Kind != model.KindClose {
-			t.Errorf("the guard wrote a %s record; a refusal is one close", r.Kind)
-		}
-		var d map[string]any
-		if err := json.Unmarshal(r.Detail, &d); err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, d)
 	}
 	return out
 }
@@ -170,8 +172,8 @@ func TestAHandEditOfALifecycleFieldIsRefusedNamingTheFieldAndTheCommand(t *testi
 			if !strings.Contains(g.Changes[i].Command, c.command) || !strings.Contains(ref.Observed(), c.field) || !strings.Contains(ref.Hint(), "no command changes it by hand") {
 				t.Fatalf("change %+v, why %q, hint %q", g.Changes[i], ref.Observed(), ref.Hint())
 			}
-			if got := refusals(t, w, root); len(got) != 1 || got[0]["outcome"] != "refused" || got[0]["path"] != g.Path {
-				t.Fatalf("the journal holds %+v", got)
+			if got := refusalsOf(t, w, root); len(got) != 1 || got[0].File != g.Path {
+				t.Fatalf("the refusal of %s is journalled as %+v, want once, naming the file", g.Path, got)
 			}
 			if after, _ := w.File(root, strings.TrimPrefix(guardRuleAt, guardRoot+"/")); after != guardRules {
 				t.Fatal("the guard wrote the file it judged")
@@ -195,7 +197,7 @@ func TestAnEditOfProseIsAllowedAndJournalsNothing(t *testing.T) {
 			t.Fatalf("%s: refused %v, changes %+v", in, ref, g.Changes)
 		}
 	}
-	if got := refusals(t, w, root); len(got) != 0 {
+	if got := journalRuns(t, w, root); len(got) != 0 {
 		t.Fatalf("an allowed edit was journalled: %+v", got)
 	}
 }
@@ -235,8 +237,8 @@ func TestWhatTheGuardCannotReadOrPlaceIsRefusedNeverAllowed(t *testing.T) {
 			if ref == nil || ref.Word() != model.Refused || ref.Hint() == "" {
 				t.Fatalf("not refused with a hint: %v", ref)
 			}
-			if got := refusals(t, w, root); len(got) != 1 {
-				t.Fatalf("the journal holds %d refusals", len(got))
+			if got := refusalsOf(t, w, root); len(got) != 1 {
+				t.Fatalf("the refusal is journalled %d times, want once", len(got))
 			}
 		})
 	}
@@ -272,8 +274,8 @@ func TestTheGuardRefusesAPathThatIsNotClean(t *testing.T) {
 			if !strings.Contains(ref.Observed(), "not clean") || !strings.Contains(ref.Observed(), at) || !strings.Contains(ref.Hint(), "clean absolute path") {
 				t.Errorf("the refusal neither names the path nor says to write it clean: %s / %s", ref.Observed(), ref.Hint())
 			}
-			if got := refusals(t, w, root); len(got) != 1 {
-				t.Fatalf("the journal holds %d refusals", len(got))
+			if got := refusalsOf(t, w, root); len(got) != 1 {
+				t.Fatalf("the refusal is journalled %d times, want once", len(got))
 			}
 		})
 	}
@@ -319,8 +321,8 @@ func TestTheGuardRefusesAnEditWhoseLastPartIsALink(t *testing.T) {
 	if !strings.Contains(ref.Observed(), "is a link") || !strings.Contains(ref.Observed(), "book/language/go/rules/errors.yaml") || !strings.Contains(ref.Hint(), "the file the link leads to") {
 		t.Errorf("the refusal neither names the file the link leads to nor says to edit it: %s / %s", ref.Observed(), ref.Hint())
 	}
-	if got := refusals(t, w, root); len(got) != 1 {
-		t.Fatalf("the journal holds %d refusals", len(got))
+	if got := refusalsOf(t, w, root); len(got) != 1 {
+		t.Fatalf("the refusal is journalled %d times, want once", len(got))
 	}
 	g, ref := judge(t, w.Ports(), root, edit(t, guardRuleAt, prose, more))
 	if ref != nil || g.Path != "book/language/go/rules/errors.yaml" {
@@ -340,8 +342,12 @@ func TestTheGuardRefusesAnEditToAFileWithASecondName(t *testing.T) {
 	const prose, more = "An error says what failed.", "An error tells what failed."
 	w, root := guardWorld(t)
 	w.Name(root, "book/language/go/rules/errors.yaml", "book/twin.yaml")
-	for _, at := range []string{guardRuleAt, "/repo/book/twin.yaml"} {
-		_, ref := judge(t, w.Ports(), root, edit(t, at, prose, more))
+	for i, at := range []string{guardRuleAt, "/repo/book/twin.yaml"} {
+		// Each edit is a hook of its own, so a run of its own: a run id names one run.
+		_, ref, err := coreapi.GuardEdit(t.Context(), w.Ports(), coreapi.GuardAsk{Root: root, Input: edit(t, at, prose, more), Run: fmt.Sprintf("guard-run-%d", i), Engine: "v0.0.0-test"})
+		if err != nil {
+			t.Fatalf("GuardEdit: %v", err)
+		}
 		if ref == nil || ref.Word() != model.Refused {
 			t.Fatalf("an edit by %s, a name of a file with two, is not refused: %v", at, ref)
 		}
@@ -349,8 +355,8 @@ func TestTheGuardRefusesAnEditToAFileWithASecondName(t *testing.T) {
 			t.Errorf("the refusal of %s neither says the file has more than one name nor how to give it one: %s / %s", at, ref.Observed(), ref.Hint())
 		}
 	}
-	if got := refusals(t, w, root); len(got) != 2 {
-		t.Fatalf("the journal holds %d refusals, want 2", len(got))
+	if got := refusalsOf(t, w, root); len(got) != 2 {
+		t.Fatalf("the two refusals are journalled %d times, want twice", len(got))
 	}
 	if err := w.Ports().Writer.Remove(root, "book/twin.yaml"); err != nil {
 		t.Fatal(err)
@@ -370,11 +376,11 @@ func TestAnInputThatCouldNotBeReadIsRefused(t *testing.T) {
 	}
 }
 
-// unjournalled is a journal that writes nothing.
-type unjournalled struct{ port.Journal }
+// unjournalled is a file journal that begins no run.
+type unjournalled struct{ port.FileJournal }
 
-func (unjournalled) Append(context.Context, model.Root, model.Record) error {
-	return errors.New("the disk is full")
+func (unjournalled) Begin(model.Root, string, []byte) (port.FileChange, error) {
+	return nil, errors.New("the disk is full")
 }
 
 // TestARefusalTheJournalCannotTakeIsStillRefused.
@@ -383,25 +389,28 @@ func TestARefusalTheJournalCannotTakeIsStillRefused(t *testing.T) {
 	t.Parallel()
 	w, root := guardWorld(t)
 	p := w.Ports()
-	p.Journal = unjournalled{p.Journal}
+	p.FileJournal = unjournalled{p.FileJournal}
 	_, ref := judge(t, p, root, edit(t, guardRuleAt, "status: proposed", "status: active"))
 	if ref == nil || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), "could not be journalled: the disk is full") {
 		t.Fatalf("ref %v", ref)
 	}
 }
 
-// TestARunOfItsOwnIsNamedByTheInstantAndTheInput: with no run of the root's,
-// the refusal is a run of one close whose id the journal takes.
-func TestARunOfItsOwnIsNamedByTheInstantAndTheInput(t *testing.T) {
+// TestACrashOfTheGuardIsARunOfItsOwnNamedByTheInstantAndTheInput (ruling 1):
+// with no run of the root's, the crash is a run begun with the word crash in
+// its extra and ended done, whose id is made from the instant and the input.
+func TestACrashOfTheGuardIsARunOfItsOwnNamedByTheInstantAndTheInput(t *testing.T) {
 	t.Parallel()
 	w, root := guardWorld(t)
-	_, ref, err := coreapi.GuardEdit(t.Context(), w.Ports(), coreapi.GuardAsk{Root: root, Input: []byte("{")})
-	if err != nil || ref == nil {
-		t.Fatalf("ref %v, err %v", ref, err)
+	if err := coreapi.JournalGuardCrash(t.Context(), w.Ports(), coreapi.GuardAsk{Root: root, Input: []byte("{"), Engine: "v0.0.0-test"}, coreapi.GuardCommand); err != nil {
+		t.Fatal(err)
 	}
-	recs, _, _ := w.Ports().Journal.Records(t.Context(), root)
-	if len(recs) != 1 || !strings.HasPrefix(recs[0].Run, "guard-") {
-		t.Fatalf("records %+v", recs)
+	runs := journalRuns(t, w, root)
+	if len(runs) != 1 || !strings.HasPrefix(runs[0].ID, "guard-") || runs[0].Outcome != "done" {
+		t.Fatalf("runs %+v, want one guard run, done", runs)
+	}
+	if e := apply.ExtraOf(runs[0]); e.Word != "crash" || e.Command != coreapi.GuardCommand || e.Engine != "v0.0.0-test" {
+		t.Errorf("extra %+v, want the word crash for guard edit", e)
 	}
 }
 
@@ -538,8 +547,8 @@ func TestAFileNamedInAnotherCaseIsRefused(t *testing.T) {
 			if ref == nil || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), tc.why) {
 				t.Fatalf("not refused as %q: %v", tc.why, ref)
 			}
-			if got := refusals(t, w, root); len(got) != 1 {
-				t.Fatalf("the journal holds %d refusals", len(got))
+			if got := refusalsOf(t, w, root); len(got) != 1 {
+				t.Fatalf("the refusal is journalled %d times, want once", len(got))
 			}
 		})
 	}
@@ -678,8 +687,8 @@ func TestANewNameThatFoldsToOneTheLoaderReadsIsRefusedOnEveryHost(t *testing.T) 
 			if ref == nil || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), tc.why) {
 				t.Fatalf("not refused as %q: %v", tc.why, ref)
 			}
-			if got := refusals(t, w, root); len(got) != 1 {
-				t.Fatalf("the journal holds %d refusals", len(got))
+			if got := refusalsOf(t, w, root); len(got) != 1 {
+				t.Fatalf("the refusal is journalled %d times, want once", len(got))
 			}
 		})
 	}
@@ -747,6 +756,7 @@ func TestTwoNamesThatFoldToOneAreNeitherJudged(t *testing.T) {
 	for _, rel := range []string{"book/notes/a.md", "book/notes/A.md"} {
 		w := porttest.NewWorld(t)
 		w.SeedSchemas(allSchemas()...)
+		w.Instant(time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC))
 		root := w.Seed(guardRoot, map[string]string{
 			"book/rulebook.yaml": bookIdentity, "book/structure.yaml": bookStructure,
 			"book/language/go/rules/errors.yaml": guardRules,

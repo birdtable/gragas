@@ -37,7 +37,7 @@ func TestUnderApplyOverHostFsACompetingProcessIsBusy(t *testing.T) {
 	process := func() port.Ports {
 		return port.Ports{
 			Tree: tree, FileNames: tree, Writer: hostfs.Writer{Tree: tree}, Lock: &hostfs.Lock{Dir: state, Clock: clk},
-			Journal: hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: clk, Dir: state},
+			FileJournal: hostfs.FileJournal{Tree: tree, Dir: state},
 		}
 	}
 	root, err := tree.Open(dir)

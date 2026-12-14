@@ -410,7 +410,7 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 		return nil, model.ReasonToolMissing, nil
 	}
 	if errors.Is(err, port.ErrRefused) {
-		if jerr := journalRefused(context.WithoutCancel(ctx), ports, req, j, err); jerr != nil {
+		if jerr := journalRefused(ports, req, j, err); jerr != nil {
 			err = errors.Join(err, jerr)
 		}
 	}
@@ -563,24 +563,35 @@ func checkConfigPath(j Job) error {
 	return fmt.Errorf("%w: the config path %s names no file of the config set", ErrPath, clip(j.ConfigPath))
 }
 
-// journalRefused writes one record for a step the step runner refused before
-// it started: a memory limit the platform cannot judge, or limits the process
-// library will not hold. The record
-// is a close under the run, its outcome refused, naming the tool and its
-// version and the refusal's own text as observed, so a person who finds the
-// run ended can read why. The refusal ends the run, and it is
-// the only record the refusal makes.
-func journalRefused(ctx context.Context, ports port.Ports, req Request, j Job, refusal error) error {
-	detail, err := canon.Encode(canon.Object{"outcome": canon.String("refused"), "cause": canon.String("tool refused"), "tool": canon.String(j.Tool),
-		"version": canon.String(j.Version), "why": canon.String(fmt.Sprint(refusal))}, canon.Canonical)
-	if err != nil {
-		return fmt.Errorf("encode the refusal detail: %w", err)
-	}
+// journalRefused records a step the step runner refused before it started: a
+// memory limit the platform cannot judge, or limits the process library will
+// not hold. The refusal writes no file, so the run is begun in the file
+// journal with its word, refused, in its extra (ruling 1), and ended done at
+// once. The extra names the tool and its version and carries the refusal's
+// own text as observed, so a person who finds the run listed can read why.
+// The refusal ends the run, and it is the only run the refusal makes.
+func journalRefused(ports port.Ports, req Request, j Job, refusal error) error {
 	run := req.Run
 	if run == "" {
 		run = fmt.Sprintf("prove-%d-%s", ports.Clock.Now().UnixNano(), digest.Hex([]byte(j.Tool + " " + j.Version))[:8])
 	}
-	if err := ports.Journal.Append(ctx, req.Root, model.Record{Run: run, Kind: model.KindClose, Command: "prove", Engine: req.Engine, Detail: detail}); err != nil {
+	// the same keys and canonical form as apply.ExtraBytes, which a layer
+	// below this one may not import
+	o := canon.Object{"command": canon.String("prove"), "word": canon.String("refused"),
+		"detail": canon.Object{"outcome": canon.String("refused"), "cause": canon.String("tool refused"), "tool": canon.String(j.Tool),
+			"version": canon.String(j.Version), "why": canon.String(fmt.Sprint(refusal))}}
+	if req.Engine != "" {
+		o["engine"] = canon.String(req.Engine)
+	}
+	extra, err := canon.Encode(o, canon.Canonical)
+	if err != nil {
+		return fmt.Errorf("encode the refusal: %w", err)
+	}
+	ch, err := ports.FileJournal.Begin(req.Root, run, extra)
+	if err != nil {
+		return fmt.Errorf("the refusal could not be journalled: %w", err)
+	}
+	if err := ch.Done(); err != nil {
 		return fmt.Errorf("the refusal could not be journalled: %w", err)
 	}
 	return nil

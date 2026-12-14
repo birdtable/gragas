@@ -109,13 +109,13 @@ func TestTheGuardRefusesAStatusEditAndTheRetirePlanMakesIt(t *testing.T) {
 	}
 }
 
-// TestAGuardOverAJournalOfAnOlderFormStillRefusesAndNamesIt: the refusal is
-// journalled by an append that reads nothing first, and over a journal with
-// a line of an older release's form that append is refused. The
-// guard still refuses the edit, writes nothing, and its ending names the
-// journal and the fix. Risk: a guard whose journal cannot take its refusal
-// lets the edit through, or ends on a refusal that does not say why.
-func TestAGuardOverAJournalOfAnOlderFormStillRefusesAndNamesIt(t *testing.T) {
+// TestAGuardWhoseJournalCannotBeWrittenStillRefusesAndNamesIt: the refusal
+// is journalled in the root's file journal, and where the root's journal
+// folder is a file, no run can begin there. The guard still refuses the edit,
+// writes nothing, and its ending says the refusal could not be journalled and
+// names the journal folder. Risk: a guard whose journal cannot take its
+// refusal lets the edit through, or ends on a refusal that does not say why.
+func TestAGuardWhoseJournalCannotBeWrittenStillRefusesAndNamesIt(t *testing.T) {
 	t.Parallel()
 	dir := historyRepo(t, "")
 	env, state := folders(t)
@@ -124,14 +124,14 @@ func TestAGuardOverAJournalOfAnOlderFormStillRefusesAndNamesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journal := sum(filepath.ToSlash(real)) + ".journal"
-	put(t, state, map[string]string{journal: `{"v":1,"run":"r1","kind":"intent","at":1779000000,"root":"x"}` + "\n"})
+	journal := sum(filepath.ToSlash(real)) + ".files"
+	put(t, state, map[string]string{journal: "not a folder\n"})
 	r := guardRun(t, dir, env, hookEdit(t, dir, guardRules, "status: proposed", "status: active"))
 	if r.code != 5 || !strings.Contains(r.stderr, "refused: ") {
 		t.Fatalf("exit %d, want the refusal, 5\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	said := r.stdout + r.stderr
-	for _, want := range []string{"could not be journalled", journal, "older release", "gragas journal recover", "remove the journal"} {
+	said := flat(r.stdout + r.stderr)
+	for _, want := range []string{"could not be journalled", journal} {
 		if !strings.Contains(said, want) {
 			t.Errorf("the ending does not name %q:\n%s", want, said)
 		}

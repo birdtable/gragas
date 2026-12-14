@@ -9,8 +9,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/readglob"
 )
 
 // unit is a folder of the project that has a scope of its own: the pin's
@@ -122,7 +122,7 @@ func walkedRow(n int) string {
 }
 
 // globsUnread is the first rule of the parts named, active or on trial, whose
-// scope or exemption gives a path readglob does not read, and readglob's
+// scope or exemption gives a path pathglob does not read, and pathglob's
 // refusal, which names the glob; "" and nil when every path reads. Such a glob would match no folder: in a
 // scope that drops the rule in silence, and in an exemption it lifts nothing.
 func globsUnread(b model.Book, parts []string) (string, error) {
@@ -139,7 +139,7 @@ func globsUnread(b model.Book, parts []string) (string, error) {
 			paths = append(paths, e.Paths...)
 		}
 		for _, g := range paths {
-			if _, err := readglob.Parts(g); err != nil {
+			if _, err := pathglob.Parse(g); err != nil {
 				return string(r.ID), err
 			}
 		}
@@ -170,17 +170,14 @@ func trackedPaths(ctx context.Context, root model.Root, open func() (port.Histor
 	return out, true
 }
 
-// folderGlob is project.Glob over readglob's grammar: dir, split at its
-// slashes, matches the glob. A glob outside the grammar matches nothing, but
-// none reaches it: bookReady refuses the book first (globsUnread).
+// folderGlob is project.Glob over pathglob's grammar: dir matches the glob, the
+// project's own folder ("") matching what matches no folder at all (**). A glob
+// outside the grammar matches nothing, but none reaches it: bookReady refuses
+// the book first (globsUnread).
 func folderGlob(glob, dir string) bool {
-	g, err := readglob.Parts(glob)
+	g, err := pathglob.Parse(glob)
 	if err != nil {
 		return false
 	}
-	var parts []string
-	if dir != "" {
-		parts = strings.Split(dir, "/")
-	}
-	return readglob.Match(g, parts)
+	return g.Match(dir)
 }

@@ -19,14 +19,15 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - archive: use `ReadArchive` of `cmd/gragas-release`; outside it the lint refuses archive/tar, archive/zip, compress; `internal/host/git` may reach them too: a fetch unpacks a release from git archive's tar, since one release file may pass the 4 MiB a blob read may print; each entry is held to the tag's listing and placed by go-files' confine; `internal/repo/archivetest` may reach them too: the one helper that builds the gzipped tars the tests of the readers feed them, imported from test files only.
 - fetch: use `NewServeMux` of `internal/repo/nettest`; outside it the lint refuses net/http.
 - walk: use `Tree.List` of `internal/host/fs`; outside it the lint refuses path/filepath.WalkDir; test files are spared until the test files that walk the temp trees they build call host/fs Tree.List: test files walk the temp trees they build.
+- path-glob: use `Matches` of `internal/pathglob`; outside it the lint refuses path.Match, path/filepath.Match.
 - walk-fs: use `Tree.List` of `internal/host/fs`; later, until the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go, the lint will refuse io/fs.WalkDir; test files are spared until the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go: test files walk the temp trees they build.
 - ordered-yaml: use `ParseStrict` of `internal/ordered`.
 - canonical-json: use `Encode` of `internal/canon`.
 - marker-splice: use `Splice` of `internal/rendered`.
 - stale-compare: use `Compare` of `internal/rendered`.
-- journal-copy: use `Journal.Keep` of `internal/host/fs`; later, until a go-files tag keeps and restores a file over two roots.
 - private-dir: use `Private` of `internal/host/trust` (trust.MkdirPrivate of go-files).
 - first-error-writer: use `Speaker` of `internal/dev/say`.
 - table-declaration: use `Tables` of `internal/core/contract` (ddl.Table of go-sql).
-- table-references: use `References` of `internal/core/contract` (ddl.References of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.References, github.com/birdtable/go-sql/ddl.Render.
+- table-references: use `References` of `internal/core/contract` (ddl.References of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.References.
+- table-render: use `New` of `internal/host/store` (ddl.Render of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.Render, github.com/birdtable/go-sql/ddl.RenderViews.
 - table-goldens: use `Tables` of `internal/core/contract` (ddl.CheckGoldens of go-sql); outside it the lint refuses github.com/birdtable/go-sql/ddl.CheckGoldens.

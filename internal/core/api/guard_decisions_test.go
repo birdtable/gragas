@@ -68,8 +68,8 @@ func TestAHandEditOfDecisionsIsRefusedNamingDecisionNewOrSupersede(t *testing.T)
 			if g.Changes[i].Command != c.command || !strings.Contains(ref.Observed(), c.field) || !strings.Contains(ref.Hint(), "no command changes it by hand") {
 				t.Fatalf("change %+v, why %q, hint %q", g.Changes[i], ref.Observed(), ref.Hint())
 			}
-			if got := refusals(t, w, root); len(got) != 1 || got[0]["outcome"] != "refused" || got[0]["path"] != g.Path {
-				t.Fatalf("the journal holds %+v", got)
+			if got := refusalsOf(t, w, root); len(got) != 1 || got[0].File != g.Path {
+				t.Fatalf("the refusal of %s is journalled as %+v, want once, naming the file", g.Path, got)
 			}
 			if after := read(t, w, root, "book/decisions.yaml"); after != decisionList {
 				t.Fatal("the guard wrote the file it judged")
@@ -106,7 +106,7 @@ func TestADecisionThroughItsCommandIsRecordedAndItsProsePasses(t *testing.T) {
 			t.Fatalf("%s: refused %v, changes %+v", in, ref, g.Changes)
 		}
 	}
-	if got := refusals(t, w, root); len(got) != 0 {
-		t.Fatalf("an allowed edit was journalled: %+v", got)
+	if got := journalRuns(t, w, root); len(got) != 1 || got[0].Outcome != "done" {
+		t.Fatalf("the journal holds %+v, want the apply's one run and nothing for the allowed edits judged after it", got)
 	}
 }

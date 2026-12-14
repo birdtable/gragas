@@ -38,12 +38,6 @@ renderings:
   -
     path: AGENTS.md
     digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-accepted:
-  -
-    who: platform-team
-    when: "2026-11-30"
-    plan: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-    command: upgrade
 provenance:
   from: 1.1.0
   to: 1.2.0

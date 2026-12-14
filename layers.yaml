@@ -70,6 +70,7 @@ layers:
       - internal/cli/root
       - internal/config
       - internal/core/api
+      - internal/core/contract
       - internal/core/plugins
       - internal/core/wire
       - internal/exit
@@ -77,7 +78,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/port
-    why: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
+    why: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the store adapter the file of each published table (core/contract's TableFiles), since an adapter never imports the core (arch.layers.7); it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
 
   - layer: entry-subset
     kind: edge
@@ -183,9 +184,9 @@ layers:
       - internal/model/contract
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/pluginbundle
       - internal/port
-      - internal/readglob
       - internal/rendered
       - internal/slots
     std:
@@ -231,6 +232,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/port
       - internal/rendered
       - internal/sharedrow
@@ -298,13 +300,13 @@ layers:
     kind: pure
     packages:
       - internal/apply
-    holds: "the write path over the ports: input set, lock, intent, check, write, goal, close, recovery; it takes the plan function and the render function as arguments and runs them under the lock"
+    holds: "the write path over the ports: input set, lock, recovery, check, then a run of the file journal begun with the intent, the writes, the goal and its end; it takes the plan function and the render function as arguments and runs them under the lock"
     template: "`apply`: the write path, which no context owns"
     may:
-      - internal/apply/jwrite
       - internal/canon
       - internal/digest
       - internal/model
+      - internal/pathglob
       - internal/port
     std:
       - context
@@ -316,22 +318,6 @@ layers:
       - slices
       - strings
     why: "arch.layers.1: the write path imports the port and the leaves, never a context or an adapter"
-
-  - layer: jwrite
-    kind: pure
-    packages:
-      - internal/apply/jwrite
-    holds: "the journalled write of one file in plain types: the old content kept, the copy and the step journalled, the write made and read back; and the roll back of a run from its copies, each record checked and each file held to what the run could have left before the first is put back; it names none of model, canon or port, so it can move to the library that owns files"
-    template: "a leaf package"
-    product: "gragas's until platform rules otherwise: the journalled write of one file, the owner's code in waiting for the library that owns files; no platform home is named in this table"
-    may:
-      - internal/digest
-    std:
-      - errors
-      - fmt
-      - slices
-      - strings
-    why: "arch.layers.1, arch.shared.8: the journalled write is the owner's code in waiting: it imports the digest leaf and nothing of the plan, the canonical form or the ports; shared package of the row: internal/apply/jwrite"
 
   - layer: dev
     kind: pure
@@ -586,7 +572,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the twenty ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside
@@ -597,15 +583,16 @@ layers:
     std:
       - context
       - errors
+      - io
       - io/fs
       - time
-    why: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, and io/fs the read-only view Tree.FS answers"
+    why: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, io the reader Writer.ReplaceFrom streams a file's bytes from, and io/fs the read-only view Tree.FS answers"
 
   - layer: host
     kind: host
     patterns:
       - internal/host/...
-    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder)"
+    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or removes one, the Lock that keeps two writers apart, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder)"
     template: "`host/<tool>`: one package per external tool or platform"
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
@@ -613,6 +600,7 @@ layers:
       - internal/host/gomod
       - internal/host/npm
       - internal/host/plugin
+      - internal/host/store
       - internal/host/trust
     may:
       - internal/canon
@@ -623,9 +611,9 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/pluginbundle
       - internal/port
-      - internal/readglob
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: an adapter imports the port, the leaves, the one bundle judge, the one trust walk and the table of endings (host/term hands it the kit), never another adapter or the core; internal/model/plugin is the plugin contract's types, which port.StepRunner carries and host/tool's step runner answers in, with the caps of a step it holds a read to; shared packages of the row: internal/host/toml and internal/host/treepin"
 
@@ -646,6 +634,21 @@ layers:
       - internal/port
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
+
+  - layer: host-store
+    kind: host
+    packages:
+      - internal/host/store
+    holds: "the store: the one package that touches data and speaks SQL, over DuckDB linked through cgo, the adapter of the Store port: it makes the tables it is handed in a database file in a private folder, loads the bytes it is handed, refuses a load whose rows break a key or a check, and answers one SELECT; it holds no table, view or rule of the product"
+    template: "a host package that reads or runs one thing of the system"
+    product: "gragas's: the store of its rules; no platform home is named in this table"
+    may:
+      - internal/digest
+      - internal/host/store
+      - internal/host/trust
+      - internal/model
+      - internal/port
+    why: "arch.layers.7: the store imports the port it implements, the values the port names, the trust folder its database file lives in, and the digest that names a speed copy; DuckDB is its library alone (the external table below)"
 
   - layer: host-gomod
     kind: host
@@ -726,19 +729,19 @@ layers:
       - unicode
     why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
 
-  - layer: readglob
+  - layer: pathglob
     kind: pure
     packages:
-      - internal/readglob
-    holds: "plugin contract 2's read-glob grammar: the glob a plugin's read step names and the match of a path against it, moved from host/tool so that the host's read step, the plugin test (C23) and the engine's codec match by one matcher and none keeps a copy; contract/plugin/v2 holds the two schemas alone; pure, no I/O"
+      - internal/pathglob
+    holds: "the one home for path matching: gragas's glob grammar (a name that may hold * and ?, or ** alone, with [, ], {, } and the backslash refused) and the match of a path against it, on bmatcuk/doublestar, which this package alone imports; the host's read step, the plugin test (C23), the engine's codec, core/api's mirror and the project context's tag matchers match by it and none keeps a copy; pure, no I/O"
     template: "a leaf package"
-    product: "gragas's: the contract's read-glob grammar, which only gragas's schemas and plugins write; no platform home is named in this table"
+    product: "gragas's: the grammar of the globs only gragas's schemas, plugins and rulebooks write; the match is open source (doublestar), and no platform home is named in this table"
     may: []
     std:
       - errors
       - fmt
       - strings
-    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the contract's grammar says; internal/readglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire) and core/api's mirror of the files a read step matches"
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the grammar says; internal/pathglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire), core/api's mirror of the files a read step matches and core/project's tag matchers"
 
   - layer: contract-model
     kind: pure
@@ -786,8 +789,8 @@ layers:
     may:
       - internal/canon
       - internal/model/plugin
+      - internal/pathglob
       - internal/port
-      - internal/readglob
     std:
       - encoding/base64
       - errors
@@ -810,7 +813,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
-      - internal/readglob
+      - internal/pathglob
     std:
       - context
       - errors
@@ -971,6 +974,7 @@ layers:
     product: "gragas's: its settings, its config, state and cache paths and its table of kept files; no platform home is named in this table"
     may:
       - internal/ordered
+      - internal/pathglob
     std:
       - embed
       - errors
@@ -1108,21 +1112,16 @@ external:
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
-  # The store (G15) is a Go module of its own, store/, linked through cgo, which
-  # the root module is not: no owner, so no file of the root imports the driver
-  # or the store, and the root's CGO_ENABLED=0 builds and the release stay as
-  # they are. Gragas links the store when the release form is decided.
-  # modules: the folder of the module that holds the library; its own lint run
-  # (lint-store, from store/) reads these rows, and the module that holds a
-  # library cannot refuse itself. Any other file is refused, as before.
+  - path: github.com/bmatcuk/doublestar/v4
+    owner: internal/pathglob
+    pure: true
+    why: "the one matcher of a path against a glob (open source, MIT, pinned in go.mod); internal/pathglob puts gragas's grammar check in front of it, so no second matcher exists"
+  # The store is a package of the root module, internal/host/store, linked
+  # through cgo: its package alone imports the driver, and no other file of the
+  # root does.
   - path: github.com/duckdb
-    modules:
-      - store
-    why: "the store module (store/) alone links DuckDB through cgo; the root module builds with CGO_ENABLED=0, so a root file importing the driver would not build"
-  - path: github.com/birdtable/gragas/store
-    modules:
-      - store
-    why: "the store is a module of its own, linked through cgo and joined to the root by no go.work and no replace; the root imports it when the release form is decided"
+    owner: internal/host/store
+    why: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The Store port takes the values as they
@@ -1134,6 +1133,21 @@ external:
       - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
+      - {owner: internal/host/store, why: "the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract", files: [adapter.go, rulebook.go, tests]}
+  # The guarded runner answers each Select: one SELECT on the loaded file,
+  # opened read only and locked down, under the store's limits.
+  - path: github.com/birdtable/go-sql/query
+    owner: internal/host/store
+    why: "internal/host/store alone opens the loaded DuckDB file, so it alone runs a query on it, through go-sql's guarded runner and never a handle of its own"
+  # The store adapter reads each table's file into it through go-sql's load, by
+  # the bytes the caller hands over, and names a bad line by go-files' jsonl
+  # LineError, which load answers.
+  - path: github.com/birdtable/go-sql/load
+    owner: internal/host/store
+    why: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
+  - path: github.com/birdtable/go-files/jsonl
+    owner: internal/host/store
+    why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
     # The command tree reaches the kit only through the Draw function main
@@ -1151,7 +1165,7 @@ external:
     also:
       - {owner: internal/cli/root, why: "the plan, apply, way-back and next lines are quoted by shell.Quote, not by hand-written quoters; the root is the one line maker, and contract reaches it through the session"}
       - {owner: internal/core/api, why: "test files only: its journal test reads the quoted line back", files: [tests]}
-      - {owner: cmd/gragas, why: "its restore test hands JournalRestore the command tree's Liner over the host Journal, and main hands the root the dialect its lines are written for"}
+      - {owner: cmd/gragas, why: "its restore test hands JournalRestore the command tree's Liner over the host FileJournal, and main hands the root the dialect its lines are written for"}
       - {owner: internal/host/term, why: "HereDialect hands main go-console/ui's dialect of the shell gragas was started from, for the shell setting's auto"}
       - {owner: internal/host/tool, why: "a version run that exits non-zero is refused with its line to paste quoted by shell.Quote for the dialect main hands tool.Config, or, with none or an argv Quote refuses, the step in words; the hand-joined line it replaces quoted the path alone", files: [tool.go, locate.go, tests]}
       - {owner: internal/host/trust, why: "fixLine and handOver quote go-files' owner-and-mode fix steps for cmd or a POSIX shell with shell.Quote, in place of the hand-written quoters a refusal's fix line used"}
@@ -1182,6 +1196,7 @@ external:
       - {owner: internal/host/fs, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/git, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/sandbox, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/store, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/tool, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/treepin, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
@@ -1485,13 +1500,10 @@ ports:
       subject: "a root's files, read-only: a rulebook's repository, a project, the engine's own state folder"
       adapter: internal/host/fs
     - port: Writer
-      subject: "one file replaced whole, or one line appended, inside a root"
+      subject: "one file replaced whole, or one file removed, inside a root, where no run of the file journal is wanted"
       adapter: internal/host/fs
     - port: Lock
       subject: "one writing run and one writer per root at a time, and one line of the runs log at a time"
-      adapter: internal/host/fs
-    - port: Journal
-      subject: "the record of a run that writes: intent before effect, the plan, the copies, the close"
       adapter: internal/host/fs
     - port: History
       subject: "a repository's own history, read-only"

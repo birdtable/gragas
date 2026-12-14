@@ -69,8 +69,8 @@ type Goal struct {
 	Files []Input
 }
 
-// A Yes is the record of the yes a plan adds: a history line in a rulebook,
-// a lock entry in a project (architecture 5.1). Who comes from git's
+// A Yes is the record of the yes a plan adds: a line of history.jsonl in a
+// rulebook and of .gragas/history.jsonl in a project (architecture 5.1). Who comes from git's
 // configured identity and At from the Clock, both taken once at plan time and
 // carried into the apply unchanged.
 type Yes struct {
