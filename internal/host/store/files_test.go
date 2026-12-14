@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/go-sql/load"
+	"github.com/duckdb/duckdb-go/v2"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -44,12 +46,10 @@ func TestTheFilesOfTheTablesLoadAsRows(t *testing.T) {
 	}
 }
 
-func TestATableWithNoFileIsEmptyAndAnUnnamedFileIsNotRead(t *testing.T) {
+func TestATableWithNoFileIsEmpty(t *testing.T) {
 	t.Parallel()
 	rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
-		file("notes.jsonl", `not json at all`),
-		file("sub/children.jsonl", `not json either`),
 	})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -57,6 +57,22 @@ func TestATableWithNoFileIsEmptyAndAnUnnamedFileIsNotRead(t *testing.T) {
 	t.Cleanup(func() { _ = rb.Close() })
 	if p, c := countOf(t, rb, "parents"), countOf(t, rb, "children"); p != 1 || c != 0 {
 		t.Fatalf("rows = %d parents, %d children; want 1 and 0", p, c)
+	}
+}
+
+func TestAFileNoTableNamesIsRefusedAndLeavesNoRow(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"notes.jsonl", "sub/children.jsonl", "parents.json"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+				file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
+				file(name, `{"parent_id":"p2"}`+"\n"),
+			})
+			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"`+name+`"`) {
+				t.Fatalf("Load = %v, want a refusal naming %s", err, name)
+			}
+		})
 	}
 }
 
@@ -154,5 +170,54 @@ func TestIdentityRowsThatLeaveTheColumnOutAreNumbered(t *testing.T) {
 	rows, err := rb.Select(t.Context(), "SELECT event_id FROM events ORDER BY event_id")
 	if err != nil || len(rows.Rows) != 2 || rows.Rows[0][0] == rows.Rows[1][0] {
 		t.Fatalf("event_id rows = %v, %v; want two distinct numbers", rows, err)
+	}
+}
+
+func TestACancelledContextIsNotARefusalOfTheRulebook(t *testing.T) {
+	t.Parallel()
+	for name, err := range map[string]error{
+		"cancelled":   &jsonl.LineError{Line: 1, Err: context.Canceled},
+		"timed out":   &jsonl.LineError{Line: 1, Err: context.DeadlineExceeded},
+		"an I/O fail": &jsonl.LineError{Line: 1, Err: &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "disk"}},
+	} {
+		if refusesTheRulebook(err) {
+			t.Errorf("%s: %v is a refusal of the rulebook, want the engine's own failure", name, err)
+		}
+	}
+	for name, err := range map[string]error{
+		"a bad line": &jsonl.LineError{Line: 2, Err: load.ErrColumnType},
+		"a key":      &jsonl.LineError{Line: 2, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "dup"}},
+	} {
+		if !refusesTheRulebook(err) {
+			t.Errorf("%s: %v is not a refusal, want one", name, err)
+		}
+	}
+}
+
+func TestALoadWithACancelledContextAnswersTheContextNotTheRefusal(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := New(fileOf()).Load(ctx, testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", `{"parent_id":"p1"}`+"\n")})
+	if !errors.Is(err, context.Canceled) || errors.Is(err, port.ErrRulebookRefused) {
+		t.Fatalf("Load = %v, want context.Canceled and no refusal", err)
+	}
+}
+
+func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
+	t.Parallel()
+	rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", `{"parent_id":"p1"}`+"\n")})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	t.Cleanup(func() { _ = rb.Close() })
+	db := rb.(*rulebook).db
+	for _, stmt := range []string{`INSERT INTO parents VALUES ('p9')`, `DELETE FROM parents`, `CREATE TABLE extra (a INTEGER)`} {
+		if _, err := db.ExecContext(t.Context(), stmt); err == nil {
+			t.Errorf("%s ran on the reopened handle, want it refused", stmt)
+		}
+	}
+	if n := countOf(t, rb, "parents"); n != 1 {
+		t.Fatalf("parents hold %d rows after the refused writes, want 1", n)
 	}
 }
