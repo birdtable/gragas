@@ -197,10 +197,9 @@ func isPathGated(task string) bool { return strings.HasPrefix(task, "ci-cross-to
 const gatedWho = "the ci-cross-tools-N targets"
 
 // mayCarryPaths says whether a target's entry may carry paths: the path-gated one, whose paths are held to what it reads, and
-// the explorer's targets, which run only when a change touches the explorer or what builds it, and the store's, which runs only
-// when a change touches store/ or what runs it.
+// the explorer's targets, which run only when a change touches the explorer or what builds it.
 func mayCarryPaths(task string) bool {
-	return isPathGated(task) || task == "ci-store" || strings.HasPrefix(task, "ci-explorer-")
+	return isPathGated(task) || strings.HasPrefix(task, "ci-explorer-")
 }
 
 func gatedInputs() []string {
@@ -596,9 +595,9 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 
 // callSkippedProblems is what is wrong with the verdict's call-skipped, skipped, against the ci job's if, ciIf: the if
 // must be the private-repository guard around the events that run the call, with one synchronize term, and call-skipped
-// must be the negation of those events without that term, word for word. So a skip is green only where the call is
-// meant to skip (a builder's pull request without ci:full, a draft drain), and a ready drain pushed to without ci:full,
-// whose call the synchronize term skips, is red.
+// must be the negation of those events without that term, word for word. So the verdict is told the call skipped where
+// it does not run (a builder's pull request without ci:full, a draft drain), and the action turns that red on a pull
+// request; a ready drain pushed to without ci:full, whose call the synchronize term skips, is red by its needs.
 func callSkippedProblems(ciIf, skipped string) []string {
 	unwrap := func(s string) string {
 		s = strings.TrimSpace(s)
@@ -623,12 +622,14 @@ func callSkippedProblems(ciIf, skipped string) []string {
 	return nil
 }
 
-// TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip holds test.yml's verdict's call-skipped to the ci job's
-// if: the negation of the events that run the call, without the term that skips a ready drain's synchronize. The
-// plants: call-skipped true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the
-// private guard gone, and the synchronize term gone. Risk: a ready drain pushed to without ci:full, or any run whose
-// call skipped, getting a green verdict with nothing run, which a reader of the check takes for a test.
-func TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip(t *testing.T) {
+// TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf holds test.yml's verdict's call-skipped to the ci job's
+// if: the negation of the events that run the call, without the term that skips a ready drain's synchronize. Since
+// birdtable/ci c02d902 a skipped call on a pull request is red whatever call-skipped says, so the input no longer
+// decides green or red: the verdict reads it on a pull request to name the cause in its red. The plants: call-skipped
+// true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the private guard gone,
+// and the synchronize term gone. Risk: a call-skipped that drifts from the if, so that the verdict's red names the
+// wrong cause, or says nothing where the call was meant to skip.
+func TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf(t *testing.T) {
 	const path = ".github/workflows/test.yml"
 	var f callerFile
 	workflowInto(t, path, &f)
@@ -777,5 +778,61 @@ func TestTheNightlyExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 	}
 	for _, p := range got {
 		t.Error(p)
+	}
+}
+
+// cgoProblems: in the workflow file, the one job that calls birdtable/ci's callee (go-lib.yml or
+// go-nightly.yml) sets cgo: true, so every job of it that sets up Go builds and tests with
+// CGO_ENABLED=1, the store's DuckDB engine among the code, the Windows leg too.
+func cgoProblems(file, callee, text string) []string {
+	var w struct {
+		Jobs map[string]struct {
+			Uses string  `json:"uses"`
+			With ciTexts `json:"with"`
+		} `json:"jobs"`
+	}
+	if err := decodeWorkflow(text, &w); err != nil {
+		return []string{file + ": " + err.Error()}
+	}
+	var out []string
+	calls := 0
+	for name, j := range w.Jobs {
+		if !strings.HasPrefix(j.Uses, "birdtable/ci/.github/workflows/"+callee+"@") {
+			continue
+		}
+		calls++
+		if j.With["cgo"] != "true" {
+			out = append(out, file+": job "+name+" calls "+callee+" without cgo: true")
+		}
+	}
+	if calls != 1 {
+		out = append(out, file+": "+strconv.Itoa(calls)+" calls of "+callee+", want one")
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestTheGoCallersBuildWithCgo: test.yml's go-lib call and long-runs.yml's go-nightly call each set
+// cgo: true. Risk: a caller that drops it tests a build that is not the one that ships, and the
+// Windows leg goes back to cgo off with nothing red.
+func TestTheGoCallersBuildWithCgo(t *testing.T) {
+	t.Parallel()
+	const line = "      cgo: true\n"
+	for _, c := range []struct{ file, callee string }{{testWorkflowFile, "go-lib.yml"}, {longRunsFile, "go-nightly.yml"}} {
+		text := read(t, c.file)
+		if p := cgoProblems(c.file, c.callee, text); len(p) > 0 {
+			t.Errorf("%s", strings.Join(p, "\n"))
+		}
+		if strings.Count(text, line) != 1 {
+			t.Fatalf("the plant finds %d of %q in %s, want one", strings.Count(text, line), line, c.file)
+		}
+		for name, planted := range map[string]string{
+			"cgo removed": strings.Replace(text, line, "", 1),
+			"cgo false":   strings.Replace(text, line, "      cgo: false\n", 1),
+		} {
+			if got := strings.Join(cgoProblems(c.file, c.callee, planted), "\n"); !strings.Contains(got, "without cgo: true") {
+				t.Errorf("%s, %s: want a problem saying it calls %s without cgo: true, got:\n%s", c.file, name, c.callee, got)
+			}
+		}
 	}
 }

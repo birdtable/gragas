@@ -15,7 +15,8 @@ import (
 // anything else on the machine. Either is refused before its bytes are
 // listed, so a write through the other name cannot change what was
 // checked. The plants are made in the copy the Remote placed. Planted
-// failure: Read in place of ReadSoleWithin in listTree, or a link followed.
+// failure: Read in place of ReadWithin of SoleName in listTree, or a link
+// followed.
 func TestAFileWithASecondNameOrBehindALinkIsRefused(t *testing.T) {
 	t.Parallel()
 	const cache = "/cache/releases"

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/rendered"
+	"github.com/birdtable/gragas/internal/sharedrow"
 )
 
 // The markers of the generated block in the lint file. Everything between
@@ -468,17 +469,13 @@ func (t *Table) clockRows() string {
 		return ""
 	}
 	return exclusionPad + "# Only the Clock adapter's package reads the clock; its tests are held too.\n" +
-		exclusionPad + "- path: " + yamlSingle(PackageFiles(pkg)) + "\n" +
+		exclusionPad + "- path: " + yamlSingle(sharedrow.PackageFiles(pkg)) + "\n" +
 		exclusionPad + "  linters: [forbidigo]\n" +
 		exclusionPad + "  text: " + quote(regexpEscape(ClockMessage)) + "\n"
 }
 
 // exclusionPad is the depth of an item of exclusions.rules.
 const exclusionPad = "      "
-
-// PackageFiles is the exclusion path that matches the Go files of pkg and
-// of no folder below it.
-func PackageFiles(pkg string) string { return "(^|/)" + regexpEscape(pkg) + "/[^/]+\\.go$" }
 
 // The markers of the third generated block in the lint file: the G204
 // exclusion of each package that starts an outside program, the only places

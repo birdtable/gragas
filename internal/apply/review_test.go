@@ -3,8 +3,8 @@ package apply_test
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -158,6 +159,11 @@ type flagWriter struct {
 func (w flagWriter) Replace(r model.Root, p string, data []byte) error {
 	w.flag.wrote = true
 	return w.Writer.Replace(r, p, data)
+}
+
+func (w flagWriter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	w.flag.wrote = true
+	return w.Writer.ReplaceFrom(r, p, src)
 }
 
 func (w flagWriter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
@@ -436,7 +442,7 @@ func FuzzVet(f *testing.F) {
 		}) >= 0 {
 			t.Errorf("%q passed the vet with a code point HFS+ ignores", p)
 		}
-		if ok, err := path.Match(scope, p); err != nil || !ok {
+		if ok, err := pathglob.Matches(scope, p); err != nil || !ok {
 			t.Errorf("%q passed the vet outside the scope %q", p, scope)
 		}
 	})

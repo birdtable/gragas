@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -40,7 +41,8 @@ type Writer struct {
 }
 
 // Replace makes the file at path in root hold data, through go-files'
-// write.FileIn (gate/shared.yaml): the new file is written aside in the same
+// write.FileIn in its reader form, write.FileFromIn, which FileIn is
+// (gate/shared.yaml): the new file is written aside in the same
 // folder, given the old file's owner and mode, flushed, renamed over the old
 // one, and then the folder's record of the rename is flushed (cli.commands.23,
 // store.state-files.2). A reader sees the old file or the new one, never half
@@ -49,13 +51,27 @@ type Writer struct {
 // never written over.
 //
 // The path is walked with no link followed, and the file's folder is then
-// opened by handle and checked to be the folder walked; FileIn works inside
+// opened by handle and checked to be the folder walked; the write works inside
 // that handle, so a folder swapped on the way after the walk is never
 // followed, inside the root or out of it. A root another account
 // owns is refused before anything, as port.ErrNotOwner, and root running over
 // another account's tree is no exception.
 func (w Writer) Replace(root model.Root, path string, data []byte) error {
-	return w.replace(root, path, data, nil)
+	return w.replace(root, path, bytes.NewReader(data), nil)
+}
+
+// ReplaceFrom is Replace with the file's bytes read from src until io.EOF,
+// through go-files' write.FileFromIn (gate/shared.yaml), which streams them
+// into the file written aside, so a file of any size, the store's speed copy
+// among them, is never held in memory whole. Its walk, its folder, its
+// options and its refusals are Replace's, in the same order. An error from
+// src is returned matching it by errors.Is and leaves the old file as it was
+// and no file aside; a nil src is refused before anything is walked or made.
+func (w Writer) ReplaceFrom(root model.Root, path string, src io.Reader) error {
+	if src == nil {
+		return fmt.Errorf("replace %s: no reader gives the file's bytes: %w", path, fs.ErrInvalid)
+	}
+	return w.replace(root, path, src, nil)
 }
 
 // ReplaceHeld is Replace held to what holds names, by go-files' write.IfHolds,
@@ -63,13 +79,13 @@ func (w Writer) Replace(root model.Root, path string, data []byte) error {
 // refusals are port.ErrChanged.
 func (w Writer) ReplaceHeld(root model.Root, path string, data []byte, holds model.Digest) error {
 	if holds == "" {
-		return w.replace(root, path, data, &heldWrite{opts: []write.Option{write.Shared(), write.NoReplace()}})
+		return w.replace(root, path, bytes.NewReader(data), &heldWrite{opts: []write.Option{write.Shared(), write.NoReplace()}})
 	}
 	sum, err := sumOf(holds)
 	if err != nil {
 		return fmt.Errorf("replace %s: %w", path, err)
 	}
-	return w.replace(root, path, data, &heldWrite{there: true, opts: append(options(), write.IfHolds(sum))})
+	return w.replace(root, path, bytes.NewReader(data), &heldWrite{there: true, opts: append(options(), write.IfHolds(sum))})
 }
 
 // heldWrite is what a held Replace asks: whether a file must be there, and FileIn's
@@ -89,8 +105,9 @@ func sumOf(d model.Digest) (sum [digest.Size]byte, err error) {
 	return [digest.Size]byte(b), nil
 }
 
-// replace is Replace, and ReplaceHeld when h is not nil.
-func (w Writer) replace(root model.Root, path string, data []byte, h *heldWrite) (err error) {
+// replace is Replace and ReplaceFrom, with the file's bytes read from src,
+// and ReplaceHeld when h is not nil.
+func (w Writer) replace(root model.Root, path string, src io.Reader, h *heldWrite) (err error) {
 	s, name, err := w.at(root, path)
 	if err != nil {
 		return fmt.Errorf("replace: %w", err)
@@ -120,7 +137,7 @@ func (w Writer) replace(root model.Root, path string, data []byte, h *heldWrite)
 		return err
 	}
 	defer func() { err = errClosed(err, dir.Close()) }()
-	err = write.FileIn(dir, base, data, opts...)
+	err = write.FileFromIn(dir, base, src, opts...)
 	if h != nil && (errors.Is(err, write.ErrChanged) || !h.there && errors.Is(err, fs.ErrExist)) {
 		return fmt.Errorf("replace %s: %w: %w", path, port.ErrChanged, err)
 	}

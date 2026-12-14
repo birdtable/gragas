@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"path"
 	"slices"
@@ -31,6 +32,15 @@ type cacheStore struct {
 
 func (s *cacheStore) Replace(_ model.Root, p string, data []byte) error {
 	s.files[p] = slices.Clone(data)
+	return nil
+}
+
+func (s *cacheStore) ReplaceFrom(_ model.Root, p string, src io.Reader) error {
+	data, err := io.ReadAll(src)
+	if err != nil {
+		return err
+	}
+	s.files[p] = data
 	return nil
 }
 

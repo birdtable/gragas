@@ -16,27 +16,27 @@ import (
 	"github.com/birdtable/go-files/confine"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/readglob"
 )
 
-// globParts is a glob of the contract split at its slashes, in the grammar
-// internal/readglob holds: each part a name that may hold * and ?, or ** alone.
+// globParts is a glob of the contract, judged in the grammar internal/pathglob
+// holds: each part a name that may hold * and ?, or ** alone.
 // Any glob character beyond those, a ** beside other characters, and a part
 // that is no name once its * and ? are read as letters (empty, . or .., as
 // confine.Local holds a path) are refused, matching port.ErrRefused, as the
 // engine's codec refuses them; this is the host's own hold, so a step that
 // came another way is held the same.
-func globParts(g string) ([]string, error) {
-	parts, err := readglob.Parts(g)
+func globParts(g string) (pathglob.Glob, error) {
+	parsed, err := pathglob.Parse(g)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", err, port.ErrRefused)
+		return pathglob.Glob{}, fmt.Errorf("%w: %w", err, port.ErrRefused)
 	}
 	sample := strings.NewReplacer("**", "x", "*", "x", "?", "x").Replace(g)
 	if _, err := stepPath(sample); err != nil {
-		return nil, fmt.Errorf("the glob %q is no path below the scratch folder: %w", g, err)
+		return pathglob.Glob{}, fmt.Errorf("the glob %q is no path below the scratch folder: %w", g, err)
 	}
-	return parts, nil
+	return parsed, nil
 }
 
 // readGlob is the files of the folder root holds that glob matches, by path
@@ -51,7 +51,7 @@ func globParts(g string) ([]string, error) {
 // never read; a link to a folder is not walked. A root that is no folder to
 // its own Stat is refused, matching port.ErrRefused, before the walk.
 func readGlob(root *os.Root, glob string) ([]plugin.File, error) {
-	parts, err := globParts(glob)
+	matcher, err := globParts(glob)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func readGlob(root *os.Root, glob string) ([]plugin.File, error) {
 		if err != nil {
 			return err
 		}
-		if name == "." || d.IsDir() || !readglob.Match(parts, strings.Split(name, "/")) {
+		if name == "." || d.IsDir() || !matcher.Match(name) {
 			return nil
 		}
 		if !d.Type().IsRegular() {

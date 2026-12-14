@@ -1,18 +1,24 @@
 # The external modules the shipped binary may link (supply.intake.2), one per line.
 # The list only falls: a module linked and not listed fails, and a module listed and
-# no longer linked is taken off. Read with cgo off for each platform gate.ShippedPlatforms
+# no longer linked is taken off. Read with cgo on, as the release builds, for each platform gate.ShippedPlatforms
 # names (darwin/arm64, linux/amd64, linux/arm64 and windows/amd64), joined (A67).
 # 2026-12-04: go-landlock and libcap/psx, the Linux sandboxed level through go-proc/sandbox
 # (psx is go-landlock's all-threads helper, so the block is set on every thread).
 # 2026-12-13: go-sql, whose ddl package the contract context declares the published tables with
 # (internal/core/contract/tables.go, which the shipped core imports).
+# 2026-12-14: Masterminds/semver, the one reading of a release's version (model.ParseReleaseVersion).
+# 2026-12-14: the DuckDB driver the store adapter (internal/host/store) links through cgo, with its bindings
+# and one libduckdb build for each shipped platform, and the two modules the driver itself needs
+# (go-viper/mapstructure and google/uuid).
 charm.land/bubbles/v2
 charm.land/bubbletea/v2
 charm.land/fang/v2
 charm.land/huh/v2
 charm.land/lipgloss/v2
 charm.land/log/v2
+github.com/Masterminds/semver/v3
 github.com/atotto/clipboard
+github.com/bmatcuk/doublestar/v4
 github.com/birdtable/go-console
 github.com/birdtable/go-files
 github.com/birdtable/go-gitrun
@@ -31,8 +37,12 @@ github.com/charmbracelet/x/termios
 github.com/charmbracelet/x/windows
 github.com/clipperhouse/displaywidth
 github.com/clipperhouse/uax29/v2
+github.com/duckdb/duckdb-go-bindings
+github.com/duckdb/duckdb-go/v2
 github.com/dustin/go-humanize
 github.com/go-logfmt/logfmt
+github.com/go-viper/mapstructure/v2
+github.com/google/uuid
 github.com/inconshreveable/mousetrap
 github.com/landlock-lsm/go-landlock
 github.com/lucasb-eyer/go-colorful
@@ -52,6 +62,10 @@ github.com/spf13/pflag
 github.com/tetratelabs/wazero
 github.com/xo/terminfo
 github.com/yuin/goldmark
+go.duckdb.org/libduckdb/darwin-arm64
+go.duckdb.org/libduckdb/linux-amd64
+go.duckdb.org/libduckdb/linux-arm64
+go.duckdb.org/libduckdb/windows-amd64
 go.yaml.in/yaml/v3
 golang.org/x/mod
 golang.org/x/sync
