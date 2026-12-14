@@ -513,3 +513,5 @@ changes:
     reason: "port.Names loses String and Known: the port package holds no function or method (arch.ports.10), so each adapter compares a names to SoleName and AnyName itself. Experimental."
   - step: "038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a"
     reason: "the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental."
+  - step: "59e546f796f333b51a226d0ae760cdad10bd35f5dd05e692417803090b63b6df"
+    reason: "model.Backing gains Format3 and model gains BackingOfFormat3 and Format3Words: format 3, published as gragas-rules v1.1.0 writes it, keeps rule, threshold and check, and one table maps them to the model's statement and check, threshold read only, for the format-3 reader and the writers of format-3 YAML. It goes with the format-3 YAML reader when the pin moves to the table release. Experimental."

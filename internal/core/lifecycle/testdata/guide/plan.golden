@@ -43,7 +43,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#handler-guide"
-    backs: statement
+    backs: rule
 --- rule:go.style.3
 id: go.style.3
 statement: "Handlers MUST log once per request."
@@ -55,7 +55,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#logging"
-    backs: statement
+    backs: rule
 --- rule:go.style.4
 id: go.style.4
 statement: "Handlers MUST NOT log secrets."
@@ -67,7 +67,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#logging"
-    backs: statement
+    backs: rule
 --- rule:go.style.5
 id: go.style.5
 statement: "Handlers SHOULD log at the edge."
@@ -79,7 +79,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#logging"
-    backs: statement
+    backs: rule
 --- rule:go.style.6
 id: go.style.6
 statement: "An error MUST be wrapped with context."
@@ -91,7 +91,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#errors"
-    backs: statement
+    backs: rule
 --- rule:go.style.7
 id: go.style.7
 statement: "An error MUST be handled once."
@@ -103,7 +103,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#errors"
-    backs: statement
+    backs: rule
 --- rule:go.style.8
 id: go.style.8
 statement: "A retry MUST be bounded."
@@ -115,7 +115,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#retries"
-    backs: statement
+    backs: rule
 --- rule:go.style.9
 id: go.style.9
 statement: "A retry MAY use jitter."
@@ -127,7 +127,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#retries"
-    backs: statement
+    backs: rule
 --- rule:go.style.10
 id: go.style.10
 statement: "Every call MUST carry a deadline."
@@ -139,7 +139,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#timeouts"
-    backs: statement
+    backs: rule
 --- rule:go.style.11
 id: go.style.11
 statement: "A deadline MUST come from the caller and SHOULD be short."
@@ -151,7 +151,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#timeouts"
-    backs: statement
+    backs: rule
 --- rule:go.style.12
 id: go.style.12
 statement: "Exported names MUST NOT stutter."
@@ -163,7 +163,7 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#naming"
-    backs: statement
+    backs: rule
 --- rule:go.style.13
 id: go.style.13
 statement: "Test names MUST say the case."
@@ -175,4 +175,4 @@ reasoning:
 sources:
   - ref: handler-guide
     where: "#naming"
-    backs: statement
+    backs: rule

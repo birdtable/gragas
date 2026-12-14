@@ -32,7 +32,7 @@ rules:
       - ref: effective-go
         where: errors
         says: Errors are values.
-        backs: statement
+        backs: rule
     bindings:
       - tool: golangci-lint
         target: config

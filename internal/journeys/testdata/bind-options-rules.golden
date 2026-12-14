@@ -10,7 +10,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule
     pairs:
       - number: 1
         target: source
@@ -21,7 +21,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule
     bindings:
       - tool: golangci-lint
         target: source
@@ -40,4 +40,4 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule

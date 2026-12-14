@@ -24,7 +24,7 @@ func repoBook() map[string]string {
 	rules := "format: 3\npart: go\nconcern: errors\nrules:\n"
 	for i, key := range []string{"names", "link", "fold", "debt", "directive"} {
 		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold %s.\n    strength: must\n    status: active\n    origin: authored\n"+
-			"    sources:\n      - {ref: effective-go, backs: statement}\n    bindings:\n"+
+			"    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n"+
 			"      - {tool: gragas, target: config, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, key, key)
 	}
 	b["language/go/rules/errors.yaml"] = rules

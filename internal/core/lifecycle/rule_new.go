@@ -178,7 +178,7 @@ func newBody(id string, r model.NewRule, cite []string, decision string) string 
 	if len(cite) > 0 {
 		w.WriteString("sources:\n")
 		for _, c := range cite {
-			fmt.Fprintf(&w, "  - ref: %s\n    backs: %s\n", c, model.BacksStatement)
+			fmt.Fprintf(&w, "  - ref: %s\n    backs: %s\n", c, model.BacksStatement.Format3())
 		}
 	}
 	return w.String()

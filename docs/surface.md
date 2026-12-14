@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:dac5b7bd0a5503e391ceec34f656c43cf80464d536ecd87778e2535f2343d658`
+Listing digest: `sha256:39b9949b2b4ff1cea57fe0e55eed640e0ab11801fdac8803351b88c8789dfda6`
 
-Listing sum: `bacb83fc0cdc1d7dc835383c448b9bbab1727e6fbd9a66fa14ef43ce0407ebe9`
+Listing sum: `14b0caf3a3cf5132e257a5472bec6967c22fb4659aa04d8c566746d70f6ba2c8`
 
 ## internal/port
 
@@ -207,7 +207,7 @@ Listing sum: `bacb83fc0cdc1d7dc835383c448b9bbab1727e6fbd9a66fa14ef43ce0407ebe9`
 
 ## internal/model
 
-754 exported names.
+757 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -231,6 +231,8 @@ Listing sum: `bacb83fc0cdc1d7dc835383c448b9bbab1727e6fbd9a66fa14ef43ce0407ebe9`
 - `AttentionUnproven` (const) **experimental**: `AttentionKind = "unproven binding"` - AttentionUnproven is a rule held with the unproven mark: a binding of it whose proof is missing, failing or not run (S13, S32).
 - `Authored` (const) **experimental**: `Origin = "authored"` - The three origins.
 - `Backing` (type) **experimental**: `string` - Backing is what a citation of a source backs.
+- `Backing.Format3` (method) **experimental**: `func() string` - Format3 is the word format 3 writes for b; a backing the table lacks is written as it is, for the schema to name.
+- `BackingOfFormat3` (func) **experimental**: `func(word string) Backing` - BackingOfFormat3 is the backing a format-3 backs word reads as.
 - `Backings` (func) **experimental**: `func() []Backing` - Backings is the closed set.
 - `BacksCheck` (const) **experimental**: `Backing = "check"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
 - `BacksStatement` (const) **experimental**: `Backing = "statement"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
@@ -455,6 +457,7 @@ Listing sum: `bacb83fc0cdc1d7dc835383c448b9bbab1727e6fbd9a66fa14ef43ce0407ebe9`
 - `FixUnoffered` (type) **experimental**: `` struct{What string `json:"what"`; Fix string `json:"fix"`} `` - FixUnoffered is a finding fix offers no correction for, with the command that mends it by hand.
 - `FixedLine` (type) **experimental**: `` struct{Key string `json:"key"`; Value string `json:"value,omitempty"`; Items []string `json:"items,omitempty"`} `` - FixedLine is one top-level key the preset file carries, with the same value in every file written: the tool's version marker, or the folder its main file reads rules from.
 - `FolderTag` (type) **experimental**: `struct{Tag string; Object string; Commit string; Tree string; Parent string}` - FolderTag is what Remote.TagFolder made of a release folder: one commit whose tree is the folder's, and the annotated tag on it.
+- `Format3Words` (func) **experimental**: `func() []string` - Format3Words is every backs word format 3 takes, in its schema's order: the table's words, with threshold read only.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
@@ -1945,3 +1948,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1e76c50eee63a6de6b3f58e74099a6ba2dd36ed48894a08de71a57a840fcd4a1` one bounded read: port.Tree's ReadSoleWithin becomes ReadWithin(root, path, max, names), and port gains Names (SoleName, AnyName), a value with no method that each adapter compares to the two itself. Of SoleName it refuses a file of more than one name, as ReadSoleWithin did; of AnyName it reads one by any name, so plugin locate reads a package manager's hard-linked manifest within its bound, never Stat then a whole Read; a names that is neither is refused with no bytes. Tree keeps ten methods.
 - step `2a5e9354a60eecbe29a5f79e0f91ba33fd0058a7477c02948a337f754203f625` port.Names loses String and Known: the port package holds no function or method (arch.ports.10), so each adapter compares a names to SoleName and AnyName itself. Experimental.
 - step `038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a` the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental.
+- step `59e546f796f333b51a226d0ae760cdad10bd35f5dd05e692417803090b63b6df` model.Backing gains Format3 and model gains BackingOfFormat3 and Format3Words: format 3, published as gragas-rules v1.1.0 writes it, keeps rule, threshold and check, and one table maps them to the model's statement and check, threshold read only, for the format-3 reader and the writers of format-3 YAML. It goes with the format-3 YAML reader when the pin moves to the table release. Experimental.

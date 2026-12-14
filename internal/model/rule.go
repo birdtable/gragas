@@ -122,6 +122,57 @@ const (
 // Backings is the closed set.
 func Backings() []Backing { return []Backing{BacksStatement, BacksCheck} }
 
+// format3Backs is format 3's word for each backing, as gragas-rules v1.1.0
+// publishes it: a published format is frozen, so the YAML keeps rule where
+// the model says statement. It is the one table of the pairs; the format-3
+// reader and the writers of format-3 YAML both use it, through
+// BackingOfFormat3 and Format3, here because the contexts may not import
+// each other. It goes with the format-3 YAML reader, when the pinned
+// rulebook moves to the table release.
+var format3Backs = []struct {
+	backing Backing
+	word    string
+}{
+	{BacksStatement, "rule"},
+	{BacksCheck, "check"},
+}
+
+// Format3 is the word format 3 writes for b; a backing the table lacks is
+// written as it is, for the schema to name.
+func (b Backing) Format3() string {
+	for _, p := range format3Backs {
+		if p.backing == b {
+			return p.word
+		}
+	}
+	return string(b)
+}
+
+// format3ReadOnly is the backs word format 3 takes and gragas never writes:
+// threshold, a number in the statement, reads as the statement.
+const format3ReadOnly = "threshold"
+
+// Format3Words is every backs word format 3 takes, in its schema's order:
+// the table's words, with threshold read only.
+func Format3Words() []string {
+	return []string{format3Backs[0].word, format3ReadOnly, format3Backs[1].word}
+}
+
+// BackingOfFormat3 is the backing a format-3 backs word reads as. threshold
+// reads as the statement and is never written; a word the table lacks is
+// kept as written, for the schema to name.
+func BackingOfFormat3(word string) Backing {
+	if word == format3ReadOnly {
+		return BacksStatement
+	}
+	for _, p := range format3Backs {
+		if p.word == word {
+			return p.backing
+		}
+	}
+	return Backing(word)
+}
+
 // Rung is how a binding holds its rule: 0 upstream preset, 1 configured
 // built-in, 2 pattern, 3 own plugin or analyzer, 4 fact held by a policy
 // tool, 5 test or kit, 6 review. Decides: standing is derived from it.

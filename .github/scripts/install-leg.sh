@@ -189,7 +189,7 @@ rules:
     status: active
     origin: authored
     sources:
-      - {ref: effective-go, backs: statement}
+      - {ref: effective-go, backs: rule}
     bindings:
       - {tool: golangci-lint, target: config, key: govet, severity: error, rung: 0, run_point: push}
 EOF

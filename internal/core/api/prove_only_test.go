@@ -20,7 +20,7 @@ const secondBoundRule = `  - id: go.errors.3
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule
     pairs:
       - number: 1
         target: source

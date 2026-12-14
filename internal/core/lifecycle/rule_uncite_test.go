@@ -73,7 +73,7 @@ func TestAnUnciteOfASourceAnotherRuleCitesDoesNotSayNoRuleCitesIt(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := changeFor(t, p, "rule:go.errors.1", "sources{}"); c.Before != "ref: effective-go\nbacks: statement" {
+	if c := changeFor(t, p, "rule:go.errors.1", "sources{}"); c.Before != "ref: effective-go\nbacks: rule" {
 		t.Errorf("change = %+v", c)
 	}
 	if strings.Contains(lines(p), "no rule cites") {

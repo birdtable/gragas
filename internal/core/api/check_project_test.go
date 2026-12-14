@@ -47,7 +47,7 @@ func rule(id, status, tool, key string) string {
 		r += "    replaced_by: go.errors.1\n"
 	}
 	if status != "proposed" {
-		r += "    sources:\n      - {ref: effective-go, backs: statement}\n"
+		r += "    sources:\n      - {ref: effective-go, backs: rule}\n"
 	}
 	return r + "    bindings:\n      - {tool: " + tool + ", target: config, key: " + key + ", severity: error, rung: 0, run_point: push}\n"
 }

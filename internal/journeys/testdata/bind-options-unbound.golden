@@ -10,7 +10,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule
     pairs:
       - number: 1
         target: source
@@ -21,7 +21,7 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule
   - id: go.errors.3
     statement: Return an error.
     strength: must
@@ -29,4 +29,4 @@ rules:
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule
