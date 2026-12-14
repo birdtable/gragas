@@ -328,7 +328,7 @@ linters:
           files: ["**/cmd/gragas/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
+              desc: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the store adapter the file of each published table (core/contract's TableFiles), since an adapter never imports the core (arch.layers.7); it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
           allow:
             - github.com/birdtable/gragas/cmd/gragas$
             - github.com/birdtable/gragas/internal/apply$
@@ -1576,7 +1576,7 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/project$
@@ -4025,6 +4025,7 @@ linters:
             - strings$
             - unicode$
             - github.com/birdtable/gragas
+            - github.com/Masterminds/semver/v3
             - golang.org/x/mod/semver
             - github.com/dustin/go-humanize
           deny:
@@ -4551,11 +4552,11 @@ linters:
           files: ["$all", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-sql/load$
-              desc: "the adapter inserts the lines of the files it is handed through go-sql's load, and keeps no reader of JSON lines of its own"
+              desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
             - pkg: github.com/birdtable/go-sql/load/
-              desc: "the adapter inserts the lines of the files it is handed through go-sql's load, and keeps no reader of JSON lines of its own"
+              desc: "the one place a file's JSON lines become rows of a table; the adapter hands it the bytes of the file and a transaction it owns"
         own-birdtable-go-files-jsonl:
-          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/jsonl$
               desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/project only"
@@ -4673,7 +4674,7 @@ linters:
             - pkg: github.com/birdtable/go-files/filestest/
               desc: "arch.ports.6: github.com/birdtable/go-files/filestest is imported by internal/host/git only"
         own-birdtable-go-files-treesum:
-          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/host/git/remote.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/treesum$
               desc: "arch.ports.6: github.com/birdtable/go-files/treesum is imported by internal/host/treepin only"
@@ -4735,6 +4736,13 @@ linters:
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
             - pkg: github.com/santhosh-tekuri/jsonschema/
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
+        own-Masterminds-semver-v3:
+          files: ["$all", "!**/internal/model/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/Masterminds/semver/v3$
+              desc: "arch.ports.6: github.com/Masterminds/semver/v3 is imported by internal/model only"
+            - pkg: github.com/Masterminds/semver/v3/
+              desc: "arch.ports.6: github.com/Masterminds/semver/v3 is imported by internal/model only"
         own-x-mod-semver:
           files: ["$all", "!**/internal/model/*.go", "!**/cmd/gragas-dev/pseudo.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:

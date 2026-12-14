@@ -204,6 +204,8 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `standins.txt` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
 | `machine-reads.txt` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
 | `answers/` | the gate | a folder of the gate's registry folder, named by its own name (13.2) |
+| `encoding/json` | the Go standard library | a package the npm adapter reads a package.json with (4) |
+| `golang.org/x/mod/modfile` | a Go library | a package the gomod adapter reads a go.mod with (4) |
 | `internal/host/assets/contract/schema/vN/` | this repository | a pattern: one folder per contract major version |
 | `adapters/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `profiles/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
