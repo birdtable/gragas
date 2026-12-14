@@ -80,7 +80,7 @@ func snapshot(t *testing.T, dir string) map[string][]byte {
 // real host/fs and apply's order: a checkout that commits
 // state -> .git and history.jsonl -> .git/config, both inside the root, and
 // a run whose scope is state/* and history.jsonl. The check's Read of each
-// target, the Replace of state/HEAD and the Append to history.jsonl are
+// target, the Replace of state/HEAD and of history.jsonl are
 // each refused as ErrOutside, which apply's check turns into a refusal, and
 // nothing under .git changes. The control is the same run with the two
 // paths real files: it writes them.
@@ -107,7 +107,7 @@ func TestALinkIntoDotGitCarriesNoWrite(t *testing.T) {
 		}
 		errs = append(errs,
 			w.Replace(root, "state/HEAD", []byte("written by apply\n")),
-			w.Append(root, "history.jsonl", []byte(`{"who":"x"}`)))
+			w.Replace(root, "history.jsonl", []byte(`{"who":"x"}`)))
 		for i, err := range errs {
 			if linked && !errors.Is(err, port.ErrOutside) {
 				t.Errorf("step %d through a link into .git = %v, want ErrOutside", i, err)
@@ -188,7 +188,6 @@ func TestAFileAsAMiddleComponentIsRefusedByTheWalk(t *testing.T) {
 	for name, do := range map[string]func() error{
 		"Read":    func() error { _, err := tr.Read(root, "f/x"); return err },
 		"Replace": func() error { return w.Replace(root, "f/x", []byte("x")) },
-		"Append":  func() error { return w.Append(root, "f/x", []byte("x")) },
 	} {
 		pe, ok := errors.AsType[*fs.PathError](do())
 		if !ok || pe.Op != "walk" || pe.Path != "f" {

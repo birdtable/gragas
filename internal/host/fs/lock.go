@@ -44,10 +44,9 @@ import (
 // The state folder is opened as an os.Root once a take, and held open until
 // Release: the lock file go-files took is held to the file at its name in that
 // root, and every write under the lock goes through it, never by the path
-// again. The note is written and removed there, and the journal
-// of the root, when Tree is the Journal's Tree and the Journal names this
-// Lock, writes in it. A folder on the way to Dir swapped after the take, a
-// link or a junction turned to another folder, takes none of those writes.
+// again. The note is written and removed there. A folder on the way to Dir
+// swapped after the take, a link or a junction turned to another folder,
+// takes none of those writes.
 type Lock struct {
 	Dir    string
 	Mounts []string
@@ -56,17 +55,11 @@ type Lock struct {
 	// go-files, given no note, reads no clock of its own.
 	Clock port.Clock
 
-	// Tree, when set, is the Journal's Tree: each state folder a take holds
-	// is put among its roots until Release, so the Journal writes there. The
-	// wiring sets it with Journal.Lock; nil holds the folder for the note
-	// alone.
-	Tree *Tree
-
 	// Roots, when set, answers the folders a clone carries for this run.
 	// Dir must lie outside each of them and outside the root
 	// each take names, judged before anything is made or taken there, and it
 	// is made with them held apart (runApart), so a take matches
-	// port.ErrCarried there. The wiring sets the same func on the Journal and
+	// port.ErrCarried there. The wiring sets the same func on the FileJournal and
 	// the approvals. nil judges nothing (runApart).
 	Roots func() ([]string, error)
 
@@ -91,17 +84,13 @@ type Lock struct {
 }
 
 // holding is a lock this adapter holds and the second its note says, the
-// Since a Wait for it answers with at once; the state folder it was taken in,
-// held open, and the note's name there; the name the folder has among Tree's
-// roots, "" with no Tree; and, for the root lock, what the Journal has seen
-// of the root's journal under this hold, which goes with it at Release.
+// Since a Wait for it answers with at once; and the state folder it was taken
+// in, held open, and the note's name there.
 type holding struct {
 	lock  *lock.Lock
 	since int64
 	state *os.Root
 	note  string
-	root  model.Root
-	seen  *seen
 }
 
 var errOrder = errors.New("the run lock is taken first, the root lock next and the log lock last, never out of that order")
@@ -176,13 +165,6 @@ func (l *Lock) hold(ctx context.Context, root model.Root, which model.Lock, wait
 	if err != nil {
 		return model.Hold{}, err
 	}
-	taken.root = l.Tree.adopt(taken.state)
-	// Only the root lock keeps another gragas out of the root's journal, so
-	// only its hold keeps what was seen of it; under the run or log lock alone
-	// every intent and close reads.
-	if which == model.RootLock {
-		taken.seen = &seen{}
-	}
 	if l.held == nil {
 		l.held = map[model.Hold]holding{}
 	}
@@ -202,9 +184,6 @@ func (l *Lock) Release(h model.Hold) error {
 		return fmt.Errorf("release: the %s lock of %q is not held", h.Which, h.Root)
 	}
 	delete(l.held, key)
-	if taken.root != "" {
-		l.Tree.drop(taken.root)
-	}
 	if err := taken.put(); err != nil {
 		return fmt.Errorf("release the %s lock of %s: %w", h.Which, h.Root, err)
 	}
@@ -215,24 +194,6 @@ func (l *Lock) Release(h model.Hold) error {
 // closes the folder, all three whatever the others answer.
 func (h holding) put() error {
 	return errors.Join(unnote(h.state, h.note), h.lock.Release(), h.state.Close())
-}
-
-// folder is the name among tree's roots of the state folder the lock which on
-// root was taken in, while this adapter holds it there and tree is its Tree,
-// and what the Journal has seen of root's journal under that hold. It takes
-// l.mu, so it waits while a Wait of this adapter waits.
-func (l *Lock) folder(tree port.Tree, root model.Root, which model.Lock) (model.Root, *seen, bool) {
-	if l == nil {
-		return "", nil, false
-	}
-	mine, isTree := tree.(*Tree)
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	h, ok := l.held[model.Hold{Root: root, Which: which}]
-	if !ok || h.root == "" || !isTree || l.Tree != mine {
-		return "", nil, false
-	}
-	return h.root, h.seen, true
 }
 
 // take takes the lock file of root in l's state folder through go-files,
@@ -399,7 +360,7 @@ func seconds(t time.Time) int64 {
 // down, links followed and each name judged by its owner and who else may
 // write it, so nothing is made through a name the walk refuses. A state
 // folder reached through a link in a folder another account may write is
-// refused by its name, and neither it, the lock file nor the journal is made
+// refused by its name, and neither it, the lock file nor the file journal is made
 // in the folder that account chose. The rest is made at 0700 with no link
 // followed, one folder at a time; on Windows each has the owner-only access
 // list, which os.MkdirAll would not give. A folder that is there keeps its

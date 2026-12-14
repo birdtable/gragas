@@ -3,57 +3,65 @@ package coreapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// readRun is the journal run of one plugin read of configs. A read starts
-// programs, so it has a run of its own with its own id, apart from the plan's:
-// the intent is written before the first start and the close after the last,
-// so a start is never read as torn by the host, a dry run that is never
-// applied leaves no open run, and an apply's own run keeps the intent it writes.
-// The import and the audit's plugin read are its two callers.
+// readRun is the run of the file journal of one plugin read of configs. A
+// read starts programs, so it has a run of its own with its own id, apart
+// from the plan's: it is begun before the first start and ended after the
+// last, so a read that never ends is an open run, and an apply's own run
+// keeps its own id. A read writes no file, so rolling it back puts nothing
+// back. The import and the audit's plugin read are its two callers.
 type readRun struct {
-	j    port.Journal
-	root model.Root
-	id   string
-	ask  model.ChangeAsk
-	note func(ctx context.Context, n plugin.Noted) error
+	ch port.FileChange
 }
 
-// beginReadRun opens the run of a read of the configs of tool and returns it
-// with its intent written. A journal that refuses the intent ends the read.
-func beginReadRun(ctx context.Context, j port.Journal, clock port.Clock, ask model.ChangeAsk, tool string) (*readRun, error) {
-	r := &readRun{j: j, root: ask.Root, ask: ask,
-		id: fmt.Sprintf("read-%d-%s", clock.Now().UnixNano(), digest.Hex([]byte(tool))[:8])}
-	detail, err := json.Marshal(map[string]string{"read": tool, "for": ask.Command})
+// beginReadRun begins the run of a read of the configs of tool and returns
+// it. A journal that refuses the run ends the read.
+func beginReadRun(_ context.Context, fj port.FileJournal, clock port.Clock, ask model.ChangeAsk, tool string) (*readRun, error) {
+	id := fmt.Sprintf("read-%d-%s", clock.Now().UnixNano(), digest.Hex([]byte(tool))[:8])
+	detail, err := json.Marshal(map[string]string{"read": tool})
 	if err != nil {
 		return nil, fmt.Errorf("the read of %s could not be journalled: %w", tool, err)
 	}
-	if err := r.j.Append(ctx, ask.Root, model.Record{Run: r.id, Kind: model.KindIntent, Command: ask.Command, Engine: ask.Engine, Detail: detail}); err != nil {
+	extra, err := apply.ExtraBytes(model.RunExtra{Command: ask.Command, Engine: ask.Engine, Detail: detail})
+	if err != nil {
 		return nil, fmt.Errorf("the read of %s could not be journalled: %w", tool, err)
 	}
-	r.note = StartNote(j, ask.Root, r.id, ask.Command, ask.Engine)
-	return r, nil
+	ch, err := fj.Begin(ask.Root, id, extra)
+	if err != nil {
+		return nil, fmt.Errorf("the read of %s could not be journalled: %w", tool, err)
+	}
+	return &readRun{ch: ch}, nil
 }
 
-// end closes the run, with the outcome of the read that ended with err, and
-// answers err, or the close's own error when the read had none.
-func (r *readRun) end(ctx context.Context, err error) error {
-	outcome := "done"
+// end ends the run: done when the read ended with no error, rolled back when
+// it ended with err. It answers err, or the end's own error when the read had
+// none.
+func (r *readRun) end(_ context.Context, err error) error {
 	if err != nil {
-		outcome = "failed"
+		if rerr := r.ch.RollBack(); rerr != nil {
+			return errors.Join(err, fmt.Errorf("the read of the config could not be rolled back: %w", rerr))
+		}
+		return err
 	}
-	detail, merr := json.Marshal(map[string]string{"outcome": outcome})
-	if merr == nil {
-		merr = r.j.Append(ctx, r.root, model.Record{Run: r.id, Kind: model.KindClose, Command: r.ask.Command, Engine: r.ask.Engine, Detail: detail})
+	if derr := r.ch.Done(); derr != nil {
+		return fmt.Errorf("the read of the config could not be journalled: %w", derr)
 	}
-	if merr != nil && err == nil {
-		return fmt.Errorf("the read of the config could not be journalled: %w", merr)
-	}
-	return err
+	return nil
 }
+
+// noNote is the step runner's note of a start. The run of the file journal
+// begun before the first start is what journals the steps, and a start is not
+// journalled one by one, so a note writes nothing and never stops a start.
+func noNote(context.Context, plugin.Noted) error { return nil }
+
+// note is noNote, for the steps a read run binds.
+func (r *readRun) note(ctx context.Context, n plugin.Noted) error { return noNote(ctx, n) }

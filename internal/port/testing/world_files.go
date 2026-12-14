@@ -1,23 +1,18 @@
 package porttest
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"math"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"testing/fstest"
-	"time"
 
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
@@ -230,16 +225,11 @@ func (w *World) failing(p string) error {
 }
 
 func (x writerPort) Replace(root model.Root, p string, data []byte) error {
-	return x.replace("Writer.Replace", root, p, data, nil)
+	return x.replace("Writer.Replace", root, p, data)
 }
 
-// ReplaceHeld is Replace while the file at p holds what holds names.
-func (x writerPort) ReplaceHeld(root model.Root, p string, data []byte, holds model.Digest) error {
-	return x.replace("Writer.ReplaceHeld", root, p, data, &holds)
-}
-
-// replace is Replace, held to holds when it is not nil.
-func (x writerPort) replace(method string, root model.Root, p string, data []byte, holds *model.Digest) error {
+// replace is Replace, under the lock of the world.
+func (x writerPort) replace(method string, root model.Root, p string, data []byte) error {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	t, err := x.w.rootOf(method, root)
@@ -255,63 +245,20 @@ func (x writerPort) replace(method string, root model.Root, p string, data []byt
 	if err := x.w.failing(p); err != nil {
 		return err
 	}
-	if holds != nil && t.digestOf(p) != *holds {
-		return fmt.Errorf("replace %s: %w", p, port.ErrChanged)
-	}
 	t.unname(p)
 	t.files[p] = string(data)
 	x.w.Writes = append(x.w.Writes, Write{Op: "replace", Root: root, Path: p, Data: slices.Clone(data)})
 	return nil
 }
 
-func (x writerPort) Append(root model.Root, p string, line []byte) error {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	t, err := x.w.rootOf("Writer.Append", root)
-	if err != nil {
-		return err
-	}
-	if err := inside(p); err != nil || p == "" {
-		return fmt.Errorf("append %q: %w", p, firstErr(err, fmt.Errorf("a file is named by a path")))
-	}
-	if s := string(line); strings.HasPrefix(s, "\n") || strings.HasSuffix(s, "\n") || strings.Contains(s, "\n\n") {
-		return fmt.Errorf("append %q: the lines hold a newline at an end or an empty line between two", p)
-	}
-	if err := t.linked("append", p); err != nil {
-		return err
-	}
-	if len(t.names[p]) > 1 {
-		return fmt.Errorf("append %s: %w", p, &fs.PathError{Op: "open", Path: p,
-			Err: fmt.Errorf("it has a second name, a hard link: %w", port.ErrOutside)})
-	}
-	if err := x.w.failing(p); err != nil {
-		return err
-	}
-	old := t.files[p]
-	if old != "" && !strings.HasSuffix(old, "\n") {
-		old += "\n" // a torn last line is ended first
-	}
-	t.files[p] = old + string(line) + "\n"
-	x.w.Writes = append(x.w.Writes, Write{Op: "append", Root: root, Path: p, Data: slices.Clone(line)})
-	return nil
-}
-
 // Remove takes the file at p away. The fake holds no links, so a folder, a
 // path some file lies below, is the one thing it refuses.
 func (x writerPort) Remove(root model.Root, p string) error {
-	return x.remove("Writer.Remove", root, p, nil)
+	return x.remove("Writer.Remove", root, p)
 }
 
-// RemoveHeld is Remove while the file at p holds what holds names.
-func (x writerPort) RemoveHeld(root model.Root, p string, holds model.Digest) error {
-	if holds == "" {
-		return fmt.Errorf("remove %q: no digest names what the file holds", p)
-	}
-	return x.remove("Writer.RemoveHeld", root, p, &holds)
-}
-
-// remove is Remove, held to holds when it is not nil.
-func (x writerPort) remove(method string, root model.Root, p string, holds *model.Digest) error {
+// remove is Remove, under the lock of the world.
+func (x writerPort) remove(method string, root model.Root, p string) error {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	t, err := x.w.rootOf(method, root)
@@ -330,9 +277,6 @@ func (x writerPort) remove(method string, root model.Root, p string, holds *mode
 	if err := x.w.failing(p); err != nil {
 		return err
 	}
-	if holds != nil && t.digestOf(p) != *holds {
-		return fmt.Errorf("remove %s: %w", p, port.ErrChanged)
-	}
 	if _, ok := t.files[p]; !ok {
 		return nil
 	}
@@ -341,15 +285,6 @@ func (x writerPort) remove(method string, root model.Root, p string, holds *mode
 	t.unname(p)
 	x.w.Writes = append(x.w.Writes, Write{Op: "remove", Root: root, Path: p})
 	return nil
-}
-
-// digestOf is the digest of the file at p, empty when there is none.
-func (t *tree) digestOf(p string) model.Digest {
-	data, ok := t.files[p]
-	if !ok {
-		return ""
-	}
-	return model.Digest(digest.Prefixed([]byte(data)))
 }
 
 func firstErr(errs ...error) error {
@@ -490,285 +425,11 @@ func (x lockPort) Release(h model.Hold) error {
 	return nil
 }
 
-// journal is one root's journal.
-type journal struct {
-	records []model.Record
-	torn    int
-	kept    map[string][]byte
-}
-
-// TornLines makes the journal of root report n torn lines skipped.
-func (w *World) TornLines(root model.Root, n int) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.journalOf(root).torn = n
-}
-
-func (w *World) journalOf(root model.Root) *journal {
-	j := w.journal[root]
-	if j == nil {
-		j = &journal{kept: map[string][]byte{}}
-		w.journal[root] = j
-	}
-	return j
-}
-
-type journalPort struct{ w *World }
-
-// runName is what a run id may be: it names a folder beside the journal.
-var runName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-
-// Append adds r to the journal of root. A record of a run already there
-// is refused on a cancelled ctx, as the adapter's read of the run is;
-// the first record of a run is not, as runlog's Begin reads
-// nothing.
-func (x journalPort) Append(ctx context.Context, root model.Root, r model.Record) error {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if _, err := x.w.rootOf("Journal.Append", root); err != nil {
-		return err
-	}
-	if slices.ContainsFunc(x.w.journalOf(root).records, func(old model.Record) bool { return old.Run == r.Run }) && ctx.Err() != nil {
-		return fmt.Errorf("journal append: %w", ctx.Err())
-	}
-	if !runName.MatchString(r.Run) || !model.KnownKind(r.Kind) {
-		return fmt.Errorf("a record needs a run of 1 to 64 letters, digits, dashes or underscores and a kind of intent, copy, step, start or close, got %q and %q", r.Run, r.Kind)
-	}
-	if len(r.Detail) > 0 && !json.Valid(r.Detail) {
-		return fmt.Errorf("the detail of a record is one JSON value, got %q", r.Detail)
-	}
-	// The adapter sets At and Root; the fake keeps the ones it was given,
-	// and stamps a record given no At by the seeded clock, as the adapter does.
-	if r.At == 0 && x.w.clock != nil {
-		r.At = x.w.clock.at.Unix()
-	}
-	r.Version = model.RecordVersion
-	r.Detail = slices.Clone(r.Detail)
-	j := x.w.journalOf(root)
-	j.records = append(j.records, r)
-	return nil
-}
-
-func (x journalPort) Keep(root model.Root, run, p string, old []byte) error {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if _, err := x.w.rootOf("Journal.Keep", root); err != nil {
-		return err
-	}
-	if !runName.MatchString(run) {
-		return fmt.Errorf("a copy needs a run of 1 to 64 letters, digits, dashes or underscores, got %q", run)
-	}
-	if _, kept := x.w.journalOf(root).kept[run+"\x00"+p]; kept {
-		return fmt.Errorf("a copy of %s is already kept under run %s, and a second would store the replaced bytes as the original", p, run)
-	}
-	x.w.journalOf(root).kept[run+"\x00"+p] = slices.Clone(old)
-	return nil
-}
-
-func (x journalPort) Kept(root model.Root, run, p string) ([]byte, error) {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if _, err := x.w.rootOf("Journal.Kept", root); err != nil {
-		return nil, err
-	}
-	if c, ok := x.w.journalOf(root).kept[run+"\x00"+p]; ok {
-		return slices.Clone(c), nil
-	}
-	return nil, notExist("kept", p)
-}
-
-// KeptAt answers where the fake keeps the copy: a path in a state folder of
-// its own, /state, named as the host names it, for a message to show.
-func (x journalPort) KeptAt(root model.Root, run, p string) (string, error) {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if _, err := x.w.rootOf("Journal.KeptAt", root); err != nil {
-		return "", err
-	}
-	if !runName.MatchString(run) {
-		return "", fmt.Errorf("a copy is kept under a run of 1 to 64 letters, digits, dashes or underscores, got %q", run)
-	}
-	if _, ok := x.w.journalOf(root).kept[run+"\x00"+p]; !ok {
-		return "", notExist("kept at", p)
-	}
-	if x.w.keepIn != "" {
-		return filepath.Join(x.w.keepIn, digestOf(string(root))+".copies", run, digestOf(p)), nil
-	}
-	return path.Join("/state", digestOf(string(root))+".copies", run, digestOf(p)), nil
-}
-
 // absolute is whether p is an absolute path the world takes: a slash path,
 // as it spells its own roots, or this system's, for a place outside them. A
 // path of this system's is never below a root, so it is outside every one.
 func absolute(p string) bool {
 	return path.IsAbs(p) || filepath.IsAbs(p)
-}
-
-// Records answers the records of root as the adapter does: the runs in the
-// order their intent or close began them, each run's records in the order
-// they were written, and the entries of a run not yet begun torn.
-func (x journalPort) Records(ctx context.Context, root model.Root) ([]model.Record, int, error) {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if _, err := x.w.rootOf("Journal.Records", root); err != nil {
-		return nil, 0, err
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, 0, fmt.Errorf("journal records: %w", err)
-	}
-	j := x.w.journalOf(root)
-	// A run is begun by its first intent or close; a copy, step or start of a
-	// run nothing has begun is torn, as on the adapter's journal, and is read
-	// once the run is begun.
-	var began []string
-	for _, r := range j.records {
-		if (r.Kind == model.KindIntent || r.Kind == model.KindClose) && !slices.Contains(began, r.Run) {
-			began = append(began, r.Run)
-		}
-	}
-	torn := j.torn
-	out := make([]model.Record, 0, len(j.records))
-	for _, r := range j.records {
-		if slices.Contains(began, r.Run) {
-			out = append(out, r)
-		} else {
-			torn++
-		}
-	}
-	slices.SortStableFunc(out, func(a, b model.Record) int {
-		return slices.Index(began, a.Run) - slices.Index(began, b.Run)
-	})
-	return out, torn, nil
-}
-
-// RecordsOf answers the records of data in the world's own form, one
-// model.Record a line as encoding/json writes it (JournalLine), in the order
-// Records answers them. The fake keeps no file of its journal, so the form is
-// the world's alone and no adapter writes it: a test past the port seeds a
-// journal file with it and never with the adapter's form. A line that is no
-// record is torn, and a record of a newer Version is a
-// model.NewerRecordError, as the adapter answers.
-func (x journalPort) RecordsOf(ctx context.Context, data []byte) ([]model.Record, int, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, 0, fmt.Errorf("journal records: %w", err)
-	}
-	var out []model.Record
-	var began []string
-	torn, nth := 0, map[string]int{}
-	for line := range bytes.SplitSeq(data, []byte("\n")) {
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
-		}
-		var r model.Record
-		if json.Unmarshal(line, &r) != nil || r.Version < 1 || !runName.MatchString(r.Run) || !knownKind(r.Kind) {
-			torn++
-			continue
-		}
-		nth[r.Run]++
-		if r.Version > model.RecordVersion {
-			return nil, 0, &model.NewerRecordError{Run: r.Run, Entry: nth[r.Run], Found: r.Version, Reads: model.RecordVersion}
-		}
-		if (r.Kind == model.KindIntent || r.Kind == model.KindClose) && !slices.Contains(began, r.Run) {
-			began = append(began, r.Run)
-		}
-		out = append(out, r)
-	}
-	// The entries of a run no intent or close began are torn, as Records
-	// answers them.
-	out = slices.DeleteFunc(out, func(r model.Record) bool {
-		if slices.Contains(began, r.Run) {
-			return false
-		}
-		torn++
-		return true
-	})
-	slices.SortStableFunc(out, func(a, b model.Record) int {
-		return slices.Index(began, a.Run) - slices.Index(began, b.Run)
-	})
-	return out, torn, nil
-}
-
-// JournalLine is r as one line of the world's journal form, the form
-// RecordsOf reads, for a test that seeds a journal file in a folder.
-func JournalLine(r model.Record) string {
-	b, err := json.Marshal(r)
-	if err != nil {
-		// A model.Record always encodes: its fields are strings, numbers
-		// and bytes. Were it not to, the empty line is torn, and the test
-		// that reads it back fails there.
-		return ""
-	}
-	return string(b)
-}
-
-// JournalBytes is the journal of root in the world's form, the bytes
-// RecordsOf reads as Records reads root: each record a line, then a torn
-// line for each TornLines counted.
-func (w *World) JournalBytes(root model.Root) []byte {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	j := w.journalOf(root)
-	var b bytes.Buffer
-	for _, r := range j.records {
-		b.WriteString(JournalLine(r) + "\n")
-	}
-	for range j.torn {
-		b.WriteString(`{"Run":` + "\n")
-	}
-	return b.Bytes()
-}
-
-// knownKind is whether kind is one of the kinds of a record.
-func knownKind(kind string) bool { return model.KnownKind(kind) }
-
-// keepClosed is how long the fake keeps a closed run before Sweep removes
-// it: the thirty days host/fs keeps one when the settings name no age.
-const keepClosed = 30 * 24 * time.Hour
-
-// Sweep removes every run of root closed longer ago than keepClosed by the
-// seeded clock: its records and its copies. A run with no close is never
-// swept. A sweep that removes a run also drops the entries of a run never
-// begun, as host/fs's rewrite does. The fake keeps no files, so no link can lie on a copy's path;
-// host/fs's own tests hold that refusal.
-func (x journalPort) Sweep(ctx context.Context, root model.Root) (int, error) {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if _, err := x.w.rootOf("Journal.Sweep", root); err != nil {
-		return 0, err
-	}
-	if err := ctx.Err(); err != nil {
-		return 0, fmt.Errorf("journal sweep: %w", err)
-	}
-	now, err := x.w.now("Journal.Sweep")
-	if err != nil {
-		return 0, err
-	}
-	j := x.w.journalOf(root)
-	cutoff := now.Add(-keepClosed).Unix()
-	var old []string
-	for _, r := range j.records {
-		if r.Kind == model.KindClose && r.At <= cutoff && !slices.Contains(old, r.Run) {
-			old = append(old, r.Run)
-		}
-	}
-	if len(old) == 0 {
-		return 0, nil
-	}
-	// The journal is rewritten from the runs begun, as host/fs's is, so the
-	// entries of a run no intent or close began go with it.
-	begun := map[string]bool{}
-	for _, r := range j.records {
-		if r.Kind == model.KindIntent || r.Kind == model.KindClose {
-			begun[r.Run] = true
-		}
-	}
-	j.records = slices.DeleteFunc(j.records, func(r model.Record) bool { return slices.Contains(old, r.Run) || !begun[r.Run] })
-	for k := range j.kept {
-		if run, _, _ := strings.Cut(k, "\x00"); slices.Contains(old, run) {
-			delete(j.kept, k)
-		}
-	}
-	return len(old), nil
 }
 
 // HeldError is the error of a Take that found the lock held by another run:

@@ -124,12 +124,6 @@ budgets:
     package: internal/repo/tools
     unit: seconds
     limit: 297
-  # measured 193.7
-  - id: TestTwoAppendsAtOnceKeepEachRecordWhole
-    kind: test
-    package: internal/host/fs
-    unit: seconds
-    limit: 291
   # measured 185.0
   - id: TestEveryReadEnds
     kind: test

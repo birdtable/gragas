@@ -1,6 +1,5 @@
 internal/answer
 internal/apply
-internal/apply/jwrite
 internal/canon
 internal/cli/cmd/attention
 internal/cli/cmd/baseline

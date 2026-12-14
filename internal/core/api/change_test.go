@@ -15,9 +15,9 @@ import (
 // TestEachApplyOfAChangeFilesItsJournalUnderARunIdOfItsOwn: a yes to a plan
 // that moved before the lock, then a yes to the new plan. The first apply is
 // refused as moved under the spec's run id, the second applies under the
-// spec's id with its try, and the journal holds two runs, neither open.
-// Risk: a second try filed under the first's id, after its close, where a
-// crash of it would never read as open (A37).
+// spec's id with its try, and the journal holds the second run alone, not
+// open, since a refusal writes nothing (ruling 11). Risk: a second try filed
+// under the first's id, where a crash of it would never read as open (A37).
 func TestEachApplyOfAChangeFilesItsJournalUnderARunIdOfItsOwn(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
@@ -53,18 +53,17 @@ func TestEachApplyOfAChangeFilesItsJournalUnderARunIdOfItsOwn(t *testing.T) {
 	if applied.Word != model.Done || applied.Run != "run-1-2" {
 		t.Errorf("the second apply ended %q under %q (cause %v), want done under run-1-2", applied.Word, applied.Run, applied.Cause)
 	}
-	recs, _, err := w.Ports().Journal.Records(t.Context(), root)
+	recs, err := w.Ports().FileJournal.Runs(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var runs []string
 	for _, r := range recs {
-		if !slices.Contains(runs, r.Run) {
-			runs = append(runs, r.Run)
-		}
+		runs = append(runs, r.ID)
 	}
-	if !slices.Equal(runs, []string{"run-1", "run-1-2"}) {
-		t.Errorf("the journal holds runs %q, want run-1 and run-1-2", runs)
+	slices.Reverse(runs) // newest first
+	if !slices.Equal(runs, []string{"run-1-2"}) {
+		t.Errorf("the journal holds runs %q, want run-1-2 alone: a plan that moved writes nothing (ruling 11)", runs)
 	}
 }
 

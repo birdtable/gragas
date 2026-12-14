@@ -340,7 +340,8 @@ func (r *commandRoot) snapshot(t *testing.T) map[string]string {
 	return out
 }
 
-// hasJournal is whether any journal file is under the root's state folder.
+// hasJournal is whether any root's file journal, its .files/journal, is under
+// the root's state folder.
 func (r *commandRoot) hasJournal(t *testing.T) bool {
 	t.Helper()
 	found := false
@@ -348,7 +349,7 @@ func (r *commandRoot) hasJournal(t *testing.T) bool {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".journal") {
+		if err == nil && !d.IsDir() && d.Name() == "journal" && strings.HasSuffix(filepath.Dir(p), ".files") {
 			found = true
 		}
 		return err

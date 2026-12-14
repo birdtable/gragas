@@ -24,7 +24,6 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - canonical-json: use `Encode` of `internal/canon`.
 - marker-splice: use `Splice` of `internal/rendered`.
 - stale-compare: use `Compare` of `internal/rendered`.
-- journal-copy: use `Journal.Keep` of `internal/host/fs`; later, until a go-files tag keeps and restores a file over two roots.
 - private-dir: use `Private` of `internal/host/trust` (trust.MkdirPrivate of go-files).
 - first-error-writer: use `Speaker` of `internal/dev/say`.
 - table-declaration: use `Tables` of `internal/core/contract` (ddl.Table of go-sql).

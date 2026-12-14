@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -48,10 +49,10 @@ type panicRun struct {
 
 func (r *panicRun) Change(string) { panic(boom) }
 
-// sweepPanics is a journal whose sweep panics.
-type sweepPanics struct{ port.Journal }
+// sweepPanics is a file journal whose forget, the sweep's one write, panics.
+type sweepPanics struct{ port.FileJournal }
 
-func (sweepPanics) Sweep(context.Context, model.Root) (int, error) { panic(boom) }
+func (sweepPanics) Forget(model.Root, string) error { panic(boom) }
 
 func (r *panicRun) Finish(code int, word, what string) {
 	r.finished, r.code, r.word = true, code, word
@@ -99,7 +100,7 @@ func TestAPanicUnderJSONIsOneDocument(t *testing.T) {
 	// Under --json cache clear lists no change a line at a time, so the
 	// panic is the sweep's: still under the run lock, with the record open.
 	code, sc, out := cacheRun(t.Context(), t, world(t), func(p *Process) {
-		runs.inner, p.Runs, p.World.Lock, p.World.Journal = p.Runs, runs, l, sweepPanics{p.World.Journal}
+		runs.inner, p.Runs, p.World.Lock, p.World.FileJournal = p.Runs, runs, l, sweepPanics{p.World.FileJournal}
 	}, "--apply", "--json")
 	if code != exit.Failed {
 		t.Fatalf("exit %d, want %d; answered:\n%s", code, exit.Failed, out)
@@ -258,14 +259,29 @@ func seededRoot(sc screens) model.Root {
 	return sc.out.Seed(".", map[string]string{"rulebook/parts.yaml": "part: x\n"})
 }
 
-// crashRecords is the journal of root after a run.
-func crashRecords(t *testing.T, sc screens, root model.Root) []model.Record {
+// crashRecords is the runs of the file journal of root after a run.
+func crashRecords(t *testing.T, sc screens, root model.Root) []model.FileRun {
 	t.Helper()
-	recs, torn, err := sc.out.Ports().Journal.Records(t.Context(), root)
-	if err != nil || torn != 0 {
-		t.Fatalf("the journal reads %d torn, %v", torn, err)
+	runs, err := sc.out.Ports().FileJournal.Runs(root)
+	if err != nil {
+		t.Fatalf("the journal reads: %v", err)
 	}
-	return recs
+	return runs
+}
+
+// checkCrash holds the one run a crashed guard kept to what it must be: ended
+// done at once, with the word crash and the command in its extra, a run named
+// guard-, no file kept and no word of the panic's own text.
+func checkCrash(t *testing.T, args []string, r model.FileRun, command string) {
+	t.Helper()
+	e := coreapi.ExtraOf(r)
+	if r.Outcome != "done" || e.Command != command || e.Word != "crash" || !strings.HasPrefix(r.ID, "guard-") ||
+		!strings.Contains(string(e.Detail), command) || len(r.Kept) != 0 {
+		t.Errorf("%v: the run is %+v, extra %+v", args, r, e)
+	}
+	if strings.Contains(string(e.Detail), boom) || strings.Contains(string(r.Extra), boom) {
+		t.Errorf("%v: the run holds the panic's text: %s", args, r.Extra)
+	}
 }
 
 // TestAPanicInGuardEditJournalsItsRefusalOnceTheRootIsOpen: a guard
@@ -291,18 +307,7 @@ func TestAPanicInGuardEditJournalsItsRefusalOnceTheRootIsOpen(t *testing.T) {
 		if len(recs) != 1 {
 			t.Fatalf("%v: %d journal lines, want the one refusal", args, len(recs))
 		}
-		r := recs[0]
-		var d struct{ Outcome, Cause, Why string }
-		if err := json.Unmarshal(r.Detail, &d); err != nil {
-			t.Fatal(err)
-		}
-		if r.Kind != model.KindClose || r.Command != "gragas guard edit" || !strings.HasPrefix(r.Run, "guard-") ||
-			d.Outcome != "refused" || d.Cause != "crash" || !strings.Contains(d.Why, "gragas guard edit") {
-			t.Errorf("%v: the journal line is %+v, detail %+v", args, r, d)
-		}
-		if strings.Contains(string(r.Detail), boom) {
-			t.Errorf("%v: the journal line holds the panic's text: %s", args, r.Detail)
-		}
+		checkCrash(t, args, recs[0], "gragas guard edit")
 	}
 }
 
@@ -339,17 +344,9 @@ func TestAPanicInGuardStagedJournalsItsRefusalOnceTheRootIsOpen(t *testing.T) {
 		if len(recs) != 1 {
 			t.Fatalf("%v: %d journal lines, want the one refusal", args, len(recs))
 		}
-		r := recs[0]
-		var d struct{ Outcome, Cause, Why string }
-		if err := json.Unmarshal(r.Detail, &d); err != nil {
-			t.Fatal(err)
-		}
-		if r.Kind != model.KindClose || r.Command != "gragas guard staged" || !strings.HasPrefix(r.Run, "guard-") ||
-			d.Outcome != "refused" || d.Cause != "crash" || !strings.Contains(d.Why, "gragas guard staged") || strings.Contains(d.Why, "guard edit") {
-			t.Errorf("%v: the journal line is %+v, detail %+v", args, r, d)
-		}
-		if strings.Contains(string(r.Detail), boom) {
-			t.Errorf("%v: the journal line holds the panic's text: %s", args, r.Detail)
+		checkCrash(t, args, recs[0], "gragas guard staged")
+		if strings.Contains(string(coreapi.ExtraOf(recs[0]).Detail), "guard edit") {
+			t.Errorf("%v: the run is kept under guard edit's name: %s", args, recs[0].Extra)
 		}
 	}
 
@@ -398,7 +395,8 @@ func (failingHistory) Files(context.Context, model.Root, string) ([]model.Entry,
 
 // TestAHistoryGuardStagedCannotReadIsRefusedAndJournalled: a
 // repository guard staged cannot read ends refused, exit 5, saying so with the
-// cause and journalling one close, outcome refused, never done or failed.
+// cause, never done or failed, and journals one run with the word refused,
+// done at once and keeping no file.
 // Risk: a commit hook that lets a change through because it could not see it.
 func TestAHistoryGuardStagedCannotReadIsRefusedAndJournalled(t *testing.T) {
 	t.Parallel()
@@ -415,13 +413,9 @@ func TestAHistoryGuardStagedCannotReadIsRefusedAndJournalled(t *testing.T) {
 	}
 	recs := crashRecords(t, sc, root)
 	if len(recs) != 1 {
-		t.Fatalf("%d journal lines, want the one refusal", len(recs))
+		t.Fatalf("the journal holds the runs %+v, want the one refusal", recs)
 	}
-	var d struct{ Outcome, Why string }
-	if err := json.Unmarshal(recs[0].Detail, &d); err != nil {
-		t.Fatal(err)
-	}
-	if recs[0].Command != "gragas guard staged" || d.Outcome != "refused" || !strings.Contains(d.Why, "could not be read") {
-		t.Errorf("the journal line is %+v, detail %+v", recs[0], d)
+	if e := coreapi.ExtraOf(recs[0]); e.Command != "gragas guard staged" || e.Word != "refused" || recs[0].Outcome != model.RunDone || len(recs[0].Kept) != 0 || !strings.Contains(string(e.Detail), "could not be read") {
+		t.Errorf("the run is %+v with the extra %+v, want guard staged refused, done, keeping no file, saying why", recs[0], e)
 	}
 }

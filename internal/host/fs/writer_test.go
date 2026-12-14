@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	testenv "github.com/birdtable/go-testkit"
@@ -106,11 +105,6 @@ func TestAWriteThroughALinkOutOfTheRootIsRefused(t *testing.T) {
 			t.Errorf("Replace(%q) = %v, want ErrOutside", p, err)
 		}
 	}
-	for _, p := range []string{"out/new", "out/secret", "secret", "gone"} {
-		if err := w.Append(root, p, []byte("x")); !errors.Is(err, port.ErrOutside) {
-			t.Errorf("Append(%q) = %v, want ErrOutside", p, err)
-		}
-	}
 	if err := w.Replace(root, "secret", []byte("x")); err == nil {
 		t.Error("Replace wrote over a link that leads out")
 	}
@@ -120,10 +114,10 @@ func TestAWriteThroughALinkOutOfTheRootIsRefused(t *testing.T) {
 	if got, err := os.ReadFile(filepath.Join(base, "outside", "secret")); err != nil || string(got) != "s" {
 		t.Errorf("the file outside holds %q, %v", got, err)
 	}
-	if err := w.Append(root, "in", []byte("more")); err != nil {
+	if err := w.Replace(root, "in", []byte("more")); err != nil {
 		t.Errorf("the control: %v", err)
 	}
-	holdsFile(t, tr, root, "in", "in\nmore\n")
+	holdsFile(t, tr, root, "in", "more")
 }
 
 // TestARemoveTakesAwayOnlyAFileAndNeverWhatALinkNames: a folder, an empty
@@ -170,64 +164,4 @@ func TestARemoveTakesAwayOnlyAFileAndNeverWhatALinkNames(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(dir, "file")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the control is still there: %v", err)
 	}
-}
-
-// appendFlags counts, per file, the times the append flag is named in the Go
-// files below dir, skipping the folders git and the build keep.
-func appendFlags(t *testing.T, dir string) map[string]int {
-	t.Helper()
-	flag := "O_" + "APPEND"
-	found := map[string]int{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && slices.Contains([]string{".git", ".tools", "dist", "node_modules"}, d.Name()) {
-			return filepath.SkipDir
-		}
-		if d.IsDir() || !strings.HasSuffix(p, ".go") {
-			return nil
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		if n := strings.Count(string(data), flag); n > 0 {
-			rel, err := filepath.Rel(dir, p)
-			if err != nil {
-				return err
-			}
-			found[filepath.ToSlash(rel)] = n
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return found
-}
-
-// TestTheAppendFlagIsNamedInOnePlace (store.state-files.5): of every Go file
-// in the module, only Writer.Append opens a file to append. The count is
-// checked to find a planted second use.
-func TestTheAppendFlagIsNamedInOnePlace(t *testing.T) {
-	t.Parallel()
-	module, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(module, "go.mod")); err != nil {
-		t.Fatalf("the module root is not at %s: %v", module, err)
-	}
-	got := appendFlags(t, module)
-	if len(got) != 1 || got["internal/host/fs/writer.go"] != 1 {
-		t.Errorf("the append flag is named in %v, want once, in internal/host/fs/writer.go", got)
-	}
-	t.Run("a second use is found", func(t *testing.T) {
-		plant := t.TempDir()
-		write(t, plant, map[string]string{"a.go": "os." + "O_" + "APPEND", "b/c.go": "syscall." + "O_" + "APPEND", "d.txt": "O_" + "APPEND", "e.go": "x"})
-		if got := appendFlags(t, plant); len(got) != 2 || got["a.go"] != 1 || got["b/c.go"] != 1 {
-			t.Errorf("in the planted module the flag is named in %v, want a.go and b/c.go", got)
-		}
-	})
 }

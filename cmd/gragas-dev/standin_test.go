@@ -131,7 +131,7 @@ func standinTask() int {
 		code = 0
 	}
 	// The log is read and written back with the line after it: the one open that
-	// appends is Writer.Append's (store.state-files.5). One run of this program
+	// appends is the file journal's FileChange.Append (store.state-files.5). One run of this program
 	// writes at a time: each test has its own log, and the members of a landing
 	// run one after another, so no two processes write one log at once.
 	old, err := os.ReadFile(cfg["log"])
