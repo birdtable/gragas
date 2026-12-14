@@ -9,10 +9,10 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
@@ -90,12 +90,8 @@ func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model
 	return byName, nil
 }
 
-// refusesTheRulebook is whether a failure of load.Lines is the rulebook's fault:
-// a line the table's own definition or JSON lines refuse (one of load's or
-// jsonl's sentinels, or a line that is not JSON), or a row the table's rules
-// refuse (a DuckDB constraint, conversion or range error). Anything else, a
-// cancelled context, a dropped connection or an I/O failure of the engine
-// among it, says nothing of the rulebook and passes through as it is.
+// refusesTheRulebook: a failure of load.Lines is refused when jsonl.Reader refuses its line read again, it is a load or jsonl
+// sentinel, or it is a DuckDB constraint, conversion or range error; anything else is the engine's and passes through as it is.
 func refusesTheRulebook(err error, data []byte) bool {
 	if de, ok := errors.AsType[*duckdb.Error](err); ok {
 		return de.Type == duckdb.ErrorTypeConstraint || de.Type == duckdb.ErrorTypeConversion || de.Type == duckdb.ErrorTypeOutOfRange
@@ -109,11 +105,17 @@ func refusesTheRulebook(err error, data []byte) bool {
 			return true
 		}
 	}
-	// A line that is not JSON at all is the file's fault, and the engine's is
-	// not: the line is read again to tell them apart.
+	// A line the reader refuses (not JSON, a CR, bad UTF-8, a lone surrogate)
+	// is the file's fault, and the engine's is not: the line is read again by
+	// the same reader, so the set is exactly jsonl's rules.
 	if line, ok := errors.AsType[*jsonl.LineError](err); ok {
 		lines := bytes.Split(data, []byte("\n"))
-		return line.Line >= 1 && line.Line <= len(lines) && !json.Valid(lines[line.Line-1])
+		if line.Line < 1 || line.Line > len(lines) {
+			return false
+		}
+		var row map[string]any
+		again := jsonl.NewReader(bytes.NewReader(append(slices.Clone(lines[line.Line-1]), '\n')))
+		return again.Next(&row) != nil
 	}
 	return false
 }
