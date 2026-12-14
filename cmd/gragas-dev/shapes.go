@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -66,6 +67,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the repository the push is read from")
 	base := fl.String("base", "refs/remotes/origin/main", "the ref the pushed commits are counted from")
+	remote := fl.String("remote", "origin", "the remote whose refs the push is counted against (git ls-remote of it)")
 	outFile := fl.String("out", "", "write the texts as JSON to this file")
 	check := fl.Bool("check", false, "read the texts with gate/public-text/check.mjs, run by the pinned node, and end with its exit")
 	tools := fl.String("tools", ".tools/bin", "the folder of the pinned node (with --check)")
@@ -86,7 +88,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
 		return exitFailed
 	}
-	not, err := shapesPublished(ctx, environ, *dir, strings.TrimSpace(baseSha))
+	not, err := shapesPublished(ctx, environ, stderr, *dir, *remote, strings.TrimSpace(baseSha))
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
 		return exitFailed
@@ -357,16 +359,23 @@ func shapesFullSha(s string) bool {
 	return (len(s) == 40 || len(s) == 64) && strings.Trim(s, "0123456789abcdef") == ""
 }
 
-// shapesPublished is the rev-list words (--not and what follows) that leave out what is public already, so a push is
-// read for what it publishes and nothing else: a commit that any ref of the origin remote holds, the base, and the
-// remote sha of each pushed ref this clone holds (HATCH_HOOK_REFS, read by shapesPushedRefs first, so each is well
-// formed), with all their ancestors. Reading a commit again stops nothing, as it is public, and the rest reaches the
-// public for the first time. A commit is read again once no origin ref holds it (a branch deleted after its merge), so
-// the range relies on the remote's refs staying: the landers hold a branch's deletion until the order is done. No
-// refs/pull is fetched. A new ref (an all-zero remote sha) and a remote sha this clone does not hold leave out nothing
-// of their own.
-func shapesPublished(ctx context.Context, environ []string, dir, base string) ([]string, error) {
-	not := []string{"--not", "--remotes=origin", base}
+// shapesPublished is the rev-list words (--not and what follows) that leave out what the remote holds now, so a push
+// is read for what it publishes and nothing else. "Held by the remote" means held by a ref the remote holds at push
+// time: git ls-remote of the remote (heads and tags), and the remote sha of each pushed ref the hook hands on
+// (HATCH_HOOK_REFS, read by shapesPushedRefs first, so each is well formed), each kept when this clone holds the
+// commit, with all its ancestors. The clone's own remote-tracking refs are never trusted: a fetch that does not prune
+// leaves one for a branch the remote deleted, or one fetched from an earlier url of the remote. A commit is read again
+// once no ref of the remote holds it, so the range relies on the remote's refs staying (the landers hold a branch's
+// deletion until the order is done). No refs/pull is read, and nothing is fetched, pruned or written. It fails closed:
+// when ls-remote fails or lists nothing, the push is read from the base alone, as before the remote was asked, and
+// stderr says so. A new ref (an all-zero remote sha) leaves out nothing of its own.
+func shapesPublished(ctx context.Context, environ []string, stderr io.Writer, dir, remote, base string) ([]string, error) {
+	var live []string
+	add := func(sha string) {
+		if shapesFullSha(sha) && strings.Trim(sha, "0") != "" && !slices.Contains(live, sha) {
+			live = append(live, sha)
+		}
+	}
 	var raw string
 	for _, kv := range environ {
 		if v, ok := strings.CutPrefix(kv, shapesRefsVar+"="); ok {
@@ -374,16 +383,59 @@ func shapesPublished(ctx context.Context, environ []string, dir, base string) ([
 		}
 	}
 	for entry := range strings.SplitSeq(raw, ",") {
-		f := strings.Split(entry, ":")
-		if len(f) != 3 || strings.Trim(f[1], "0") == "" || !shapesFullSha(f[1]) {
-			continue
+		if f := strings.Split(entry, ":"); len(f) == 3 {
+			add(f[1])
 		}
-		if sha, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", f[1]+"^{commit}"); err == nil && !slices.Contains(not, sha) {
-			not = append(not, sha)
+	}
+	listed, why := shapesLsRemote(ctx, environ, dir, remote)
+	not := []string{"--not"}
+	if why != "" {
+		talk := &say.Speaker{W: stderr}
+		talk.Text(fmt.Sprintf("shapes: the refs of %s were not read (%s): the push is read from %s, the base, as the remote's own refs are unknown\n", remote, why, base))
+		not = append(not, base)
+	}
+	for _, sha := range listed {
+		add(sha)
+	}
+	if len(live) == 0 {
+		return not, nil
+	}
+	// --missing=print lists a sha this clone lacks as ?<sha>, and each commit it holds as itself, so the kept ones are
+	// the lines without the mark (a tag is peeled to its commit).
+	held, err := secretsGit(ctx, environ, dir, append([]string{"rev-list", "--no-walk", "--missing=print"}, live...)...)
+	if err != nil {
+		return nil, fmt.Errorf("git rev-list of the remote's refs failed: %w", err)
+	}
+	for line := range strings.FieldsSeq(held) {
+		if !strings.HasPrefix(line, "?") && !slices.Contains(not, line) {
+			not = append(not, line)
 		}
 	}
 	return not, nil
 }
+
+// shapesLsRemote is the shas the remote lists for its heads and tags, or why they could not be read: the listing
+// failed, or it was empty. It asks with the caller's own git configuration (a credential helper among it) and never
+// prompts, and writes nothing to the clone.
+func shapesLsRemote(ctx context.Context, environ []string, dir, remote string) ([]string, string) {
+	res, err := progRun{name: "git", dir: dir, args: []string{"ls-remote", "--heads", "--tags", remote}, env: overVars(environ, []string{"GIT_TERMINAL_PROMPT=0"}), timeout: shapesLsRemoteWait}.do(ctx)
+	if err != nil || res.Code != 0 {
+		return nil, "ls-remote failed"
+	}
+	var out []string
+	for line := range strings.SplitSeq(string(res.Stdout), "\n") {
+		if sha, _, ok := strings.Cut(line, "\t"); ok && shapesFullSha(sha) {
+			out = append(out, sha)
+		}
+	}
+	if len(out) == 0 {
+		return nil, "ls-remote listed nothing"
+	}
+	return out, ""
+}
+
+// shapesLsRemoteWait is how long the remote has to list its refs: the push itself goes to the same remote.
+const shapesLsRemoteWait = 30 * time.Second
 
 // shapesRead is the reader of a push: the pinned node, HEAD's sha and the environment the reader gets.
 type shapesRead struct {
