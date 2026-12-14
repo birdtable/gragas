@@ -9,6 +9,7 @@ require (
 	github.com/birdtable/go-proc v0.26.2
 	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-socket v0.8.0
+	github.com/birdtable/go-sql v0.2.0
 	github.com/birdtable/go-testkit v0.14.0
 	github.com/birdtable/go-testkit/contain v0.1.2
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
