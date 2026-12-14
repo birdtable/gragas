@@ -28,7 +28,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | conflicts | R | listing | nothing | done, findings | conflicts |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
-| plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.yaml (add), plugins/<name>/<version>/ files and plugins/lock.yaml, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
+| plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ filesand plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | resolve | B | listing | nothing | done, not ready, refused | resolve |
 | explain | B | listing | nothing | done | explain |
 | preset | B | plan | presets/<tool>/ files, the lint file in a project | done, findings, declined, refused, not ready | plan |

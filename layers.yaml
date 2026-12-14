@@ -801,7 +801,7 @@ layers:
     kind: pure
     packages:
       - internal/core/wire
-    holds: "the engine's codec of plugin contract 2: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
+    holds: "the engine's codec of plugin contract 3: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
     template: "a context as contract's row, with internal/model/plugin for its leaf"
     may:
       - internal/canon
