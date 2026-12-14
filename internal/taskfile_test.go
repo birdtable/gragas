@@ -1093,7 +1093,10 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 		t.Fatal("the Taskfile has no PUSH_PROCS")
 	}
 	push := "version: \"3\"\nvars:\n  PUSH_PROCS: \"" + procs[1] + "\"\ntasks:\n  push:\n    cmds:\n      - cmd: '" + pushProcs + "go'\n"
-	for _, tc := range []struct{ caller, want string }{{"", "4"}, {"2", "2"}} {
+	for _, tc := range []struct{ name, caller, want string }{
+		{"a caller who sets no GOMAXPROCS is given the push default", "", "4"},
+		{"a caller's own GOMAXPROCS wins over the push default", "2", "2"},
+	} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(push), 0o600); err != nil {
 			t.Fatal(err)
@@ -1106,10 +1109,10 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 		out := runTask(dir, append(env, "MAXPROCS_LOG="+log, "PATH="+fake+string(os.PathListSeparator)+inheritedPath()), "push")
 		b, err := os.ReadFile(log)
 		if err != nil {
-			t.Fatalf("caller %q: the push line ran no go command: %v\n%s", tc.caller, err, out)
+			t.Fatalf("%s: the push line ran no go command: %v\n%s", tc.name, err, out)
 		}
 		if got := strings.TrimSpace(string(b)); got != tc.want {
-			t.Errorf("with the caller's GOMAXPROCS %q, the push line gave go %s, want %s", tc.caller, got, tc.want)
+			t.Errorf("%s: with the caller's GOMAXPROCS %q, the push line gave go %s, want %s", tc.name, tc.caller, got, tc.want)
 		}
 	}
 }
