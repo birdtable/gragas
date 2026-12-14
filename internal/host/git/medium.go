@@ -60,7 +60,7 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 			continue
 		}
 		if _, err := versionOf(value{text: "v" + e.Name()}); err != nil || !e.IsDir() {
-			notes = append(notes, fmt.Sprintf("%s is no version folder (a folder named major.minor.patch) and is left out", clip([]byte(e.Name()))))
+			notes = append(notes, fmt.Sprintf("%q is no version folder (a folder named major.minor.patch) and is left out", clip([]byte(e.Name()))))
 			continue
 		}
 		versions = append(versions, e.Name())

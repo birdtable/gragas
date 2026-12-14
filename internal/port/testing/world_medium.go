@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -37,9 +38,9 @@ func (x mediumPort) Versions(_ context.Context, from string) ([]string, []string
 		v := strings.TrimPrefix(t, "v")
 		if model.Newest([]string{v}) == "" || v == t {
 			if x.w.tagInfos[from][t].Folder {
-				notes = append(notes, t+" is no version folder (a folder named major.minor.patch) and is left out")
+				notes = append(notes, strconv.Quote(t)+" is no version folder (a folder named major.minor.patch) and is left out")
 			} else {
-				notes = append(notes, "the tag "+t+" is no version tag (v and major.minor.patch) and is left out")
+				notes = append(notes, "the tag "+strconv.Quote(t)+" is no version tag (v and major.minor.patch) and is left out")
 			}
 			continue
 		}

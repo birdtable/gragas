@@ -126,6 +126,45 @@ func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T)
 	}
 }
 
+// TestAFolderNameIsQuotedInItsNote: a versions folder's entry that names no
+// version is noted with its name quoted, as a tag's is, so a name holding an
+// ESC or a bidi control prints escaped and cannot move the cursor or turn the
+// note's text around on a terminal.
+// Planted failure: the name printed with %s, unquoted.
+func TestAFolderNameIsQuotedInItsNote(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
+	for _, v := range []string{"1.2.3", "drafts" + bidi + "3.2.1", "clear\x1b[2J"} {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, notes, err := w.adapter(t).Versions(t.Context(), dir)
+	if err != nil || !slices.Equal(got, []string{"1.2.3"}) {
+		t.Fatalf("Versions(%s) = %v, %v; want [1.2.3]", dir, got, err)
+	}
+	for _, want := range []string{`"clear\x1b[2J" is no version folder`, `"drafts\u202e3.2.1" is no version folder`} {
+		if !slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
+			t.Errorf("notes = %q; want one beginning %s", notes, want)
+		}
+	}
+	if len(notes) != 2 {
+		t.Errorf("notes = %q; want two, one for each folder that names no version", notes)
+	}
+	for _, n := range notes {
+		if strings.ContainsAny(n, bidi+"\x1b") {
+			t.Errorf("note %q holds a control unescaped", n)
+		}
+	}
+}
+
+// bidi is U+202E, the right-to-left override.
+const bidi = "\u202e"
+
 // TestAGitSourceAndAFolderGiveTheSameVersions: the same versions served as a
 // versions folder and as a git source at a path tagged v and each version
 // are one list, in number order; a tag that names no version is left out
@@ -159,8 +198,8 @@ func TestAGitSourceAndAFolderGiveTheSameVersions(t *testing.T) {
 	if want := []string{"1.2.3", "1.9.0", "1.10.0"}; !slices.Equal(folder, want) || !slices.Equal(tags, folder) {
 		t.Errorf("Versions: the folder's %v, the git source's %v; want both %v", folder, tags, want)
 	}
-	if len(folderNotes) != 1 {
-		t.Errorf("the folder's notes = %q; want one, for drafts", folderNotes)
+	if len(folderNotes) != 1 || !strings.HasPrefix(folderNotes[0], `"drafts" is no version folder`) {
+		t.Errorf("the folder's notes = %q; want one, for drafts, named quoted", folderNotes)
 	}
 	for _, name := range []string{"vdrafts", "v1", "light"} {
 		if !slices.ContainsFunc(tagNotes, func(n string) bool { return strings.Contains(n, "the tag "+strconv.Quote(name)+" ") }) {
