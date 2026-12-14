@@ -16,7 +16,7 @@ import (
 func ready(s model.Strength, st model.Status, edit ...func(*model.Rule)) model.Book {
 	b := book()
 	r := model.Rule{ID: "go.errors.9", Statement: "z", Strength: s, Status: st, Origin: model.Authored,
-		Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksRule}}, Pairs: []model.Pair{{Number: 1}}}
+		Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}, Pairs: []model.Pair{{Number: 1}}}
 	for _, e := range edit {
 		e(&r)
 	}

@@ -359,7 +359,7 @@ func TestAnEditCitesASourceOnceAndLeavesAnExistingCitationAlone(t *testing.T) {
 	if p.Record.Kind != "edit" {
 		t.Errorf("entry = %+v; want an edit entry", p.Record)
 	}
-	b.Rules[0].Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksRule}}
+	b.Rules[0].Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}
 	p, err = lifecycle.PlanRuleEdit(b, r, moment())
 	if err != nil || len(p.Delta.Changes) != 0 {
 		t.Errorf("a source the rule cites already: changes = %+v, err = %v; want nothing to do", p.Delta.Changes, err)

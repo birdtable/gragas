@@ -23,7 +23,7 @@ func attentive(rules ...model.Rule) model.Book {
 
 func whole(id string, st model.Status, edit ...func(*model.Rule)) model.Rule {
 	r := model.Rule{ID: model.RuleID(id), Statement: "z", Strength: model.Must, Status: st, Origin: model.Authored, Owner: "owner",
-		Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksRule}}, Pairs: []model.Pair{{Number: 1}},
+		Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}, Pairs: []model.Pair{{Number: 1}},
 		Reasoning: &model.Reasoning{Decision: "taken"}}
 	for _, e := range edit {
 		e(&r)

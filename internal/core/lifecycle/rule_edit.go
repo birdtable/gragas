@@ -106,11 +106,11 @@ func citeChanges(rule model.Rule, cite []string, entity string) ([]model.Change,
 	var words []string
 	done := map[string]bool{}
 	for _, s := range cite {
-		if done[s] || slices.ContainsFunc(rule.Sources, func(c model.Citation) bool { return c.Ref == s && c.Backs == model.BacksRule }) {
+		if done[s] || slices.ContainsFunc(rule.Sources, func(c model.Citation) bool { return c.Ref == s && c.Backs == model.BacksStatement }) {
 			continue
 		}
 		done[s] = true
-		out = append(out, model.Change{Entity: entity, Field: "sources{}", After: "ref: " + s + "\nbacks: " + string(model.BacksRule)})
+		out = append(out, model.Change{Entity: entity, Field: "sources{}", After: "ref: " + s + "\nbacks: " + model.BacksStatement.Format3()})
 		words = append(words, fmt.Sprintf("sources of %s gains %s", rule.ID, s))
 	}
 	return out, words
@@ -258,7 +258,7 @@ func citationRecord(c model.Citation) string {
 	if c.Says != "" {
 		rec += "\nsays: " + scalar(c.Says)
 	}
-	return rec + "\nbacks: " + scalar(string(c.Backs))
+	return rec + "\nbacks: " + scalar(c.Backs.Format3())
 }
 
 func citedByAnother(b model.Book, id model.RuleID, slug string) bool {

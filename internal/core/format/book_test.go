@@ -320,3 +320,35 @@ func TestABindingWithNoOptionsLoads(t *testing.T) {
 		t.Errorf("the binding is %+v; want one with no options", b)
 	}
 }
+
+// TestAFormat3BacksOfRuleOrThresholdLoadsAsTheStatement plants the backs words
+// format 3 publishes, as gragas-rules v1.1.0 writes them: rule and threshold
+// load as the model's statement and check as its check, with no finding.
+func TestAFormat3BacksOfRuleOrThresholdLoadsAsTheStatement(t *testing.T) {
+	t.Parallel()
+	files := fullBook(t)
+	const cited = "        says: Errors are values.\n        backs: rule\n"
+	if !strings.Contains(files[errorsFile], cited) {
+		t.Fatalf("%s holds no citation backing rule to plant beside", errorsFile)
+	}
+	files[errorsFile] = strings.Replace(files[errorsFile], cited, cited+
+		"      - ref: effective-go\n        where: a number\n        backs: threshold\n"+
+		"      - ref: effective-go\n        where: the linter\n        backs: check\n", 1)
+	w, root := world(t, files)
+	got, err := load(t, w, root)
+	if err != nil || len(got.Findings) != 0 {
+		t.Fatalf("Load = %v, %v; want no finding", got.Findings, err)
+	}
+	var backs []model.Backing
+	for _, r := range got.Book.Rules {
+		if r.ID == "go.errors.1" {
+			for _, c := range r.Sources {
+				backs = append(backs, c.Backs)
+			}
+		}
+	}
+	want := []model.Backing{model.BacksStatement, model.BacksStatement, model.BacksCheck}
+	if fmt.Sprint(backs) != fmt.Sprint(want) {
+		t.Errorf("go.errors.1 backs = %v, want %v", backs, want)
+	}
+}

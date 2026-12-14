@@ -32,7 +32,7 @@ func TestRenumberRefusesASlugOfTheLaterRuleItCannotMove(t *testing.T) {
 			edit: func(b *model.Book) {
 				s := model.Source{Slug: "errors-guide", Kind: model.SourceOwnDecision, Title: "Errors guide", Locator: "decide-go-errors-1"}
 				b.Sources = append(b.Sources, s, s)
-				b.Clashed[0].Sources = append(b.Clashed[0].Sources, model.Citation{Ref: "errors-guide", Backs: model.BacksRule})
+				b.Clashed[0].Sources = append(b.Clashed[0].Sources, model.Citation{Ref: "errors-guide", Backs: model.BacksStatement})
 			},
 		},
 		{
