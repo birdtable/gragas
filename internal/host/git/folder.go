@@ -67,17 +67,15 @@ func folderSource(from string, src value) (bool, error) {
 	return true, nil
 }
 
-// versionOf is the version a tag names, the tag "v" and major.minor.patch.
+// versionOf is the version a tag names, the tag "v" and major.minor.patch as
+// model.ParseReleaseVersion reads it.
 func versionOf(tag value) (string, error) {
 	v, ok := strings.CutPrefix(tag.text, "v")
-	parts := strings.Split(v, ".")
-	if !ok || len(parts) != 3 {
+	if !ok {
 		return "", fmt.Errorf("a release of a versions folder is named v and a version major.minor.patch, and %q is not", clip([]byte(tag.text)))
 	}
-	for _, p := range parts {
-		if p == "" || strings.TrimLeft(p, "0123456789") != "" {
-			return "", fmt.Errorf("a release of a versions folder is named v and a version major.minor.patch, and %q is not", clip([]byte(tag.text)))
-		}
+	if _, err := model.ParseReleaseVersion(v); err != nil {
+		return "", fmt.Errorf("a release of a versions folder is named v and a version major.minor.patch, and %q is not", clip([]byte(tag.text)))
 	}
 	return v, nil
 }

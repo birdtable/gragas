@@ -25,7 +25,7 @@ func valueFile(tree port.Tree, root model.Root, from string) (any, error) {
 	refuse := func(hint, format string, args ...any) error {
 		return &lifecycle.Refusal{Msg: fmt.Sprintf(format, args...), Hint: hint}
 	}
-	b, err := tree.ReadSoleWithin(root, from, MostValueFile)
+	b, err := tree.ReadWithin(root, from, MostValueFile, port.SoleName)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, refuse("give the file's path from the repository's root", "the value file %s is not there", from)

@@ -145,7 +145,7 @@ func TestFirstReleaseTakesTheDeclaredVersion(t *testing.T) {
 
 func TestBumpRefusesAPreviousVersionThatIsNotOne(t *testing.T) {
 	t.Parallel()
-	for _, v := range []string{"", "1.2", "1.2.x", "01.2.3", "1.2.3-rc1", "-1.2.3", "1..3"} {
+	for _, v := range []string{"", "1.2", "1.2.x", "01.2.3", "1.2.3-rc1", "-1.2.3", "1..3", "1.2.3+build.5", "v1.2.3", "18446744073709551616.0.0"} {
 		if _, err := release.Bump(release.Delta{}, v); err == nil {
 			t.Errorf("%q was taken", v)
 		}
@@ -223,5 +223,29 @@ func TestNoCodePathAcceptsATypedVersion(t *testing.T) {
 	t.Parallel()
 	if got, err := release.Bump(release.Delta{}, "1.2.3"); err != nil || strings.Contains(got.Version, "typed") || got.Version != "1.2.4" {
 		t.Fatalf("got %+v %v", got, err)
+	}
+}
+
+// TestBumpTakesEveryVersionTheOldReadingTook: the one reading of a release's
+// version (model.ParseReleaseVersion) takes what bump.go's own reading took,
+// any three numbers up to 64 bits with no zero before a digit, and the next
+// version is worked out from it as before.
+// Planted failure: a version the old reading took refused, or the next
+// version counted from the wrong part.
+func TestBumpTakesEveryVersionTheOldReadingTook(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ previous, patch string }{
+		{"0.0.0", "0.0.1"},
+		{"1.2.3", "1.2.4"},
+		{"10.20.30", "10.20.31"},
+		{"18446744073709551615.0.0", "18446744073709551615.0.1"},
+	} {
+		got, err := release.Bump(release.Delta{}, c.previous)
+		if err != nil || got.Version != c.patch {
+			t.Errorf("Bump(empty, %q) = %q, %v; want %q", c.previous, got.Version, err, c.patch)
+		}
+		if first, err := release.FirstRelease(c.previous); err != nil || first.Version != c.previous {
+			t.Errorf("FirstRelease(%q) = %q, %v; want it taken unchanged", c.previous, first.Version, err)
+		}
 	}
 }

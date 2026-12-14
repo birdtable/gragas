@@ -12,8 +12,6 @@ package release
 import (
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
@@ -110,7 +108,7 @@ func (b Bumped) Changelog() string {
 // identity holds (S68), unchanged. declared is read from identity and is
 // checked to be a version; nothing is computed, since there is no diff.
 func FirstRelease(declared string) (Bumped, error) {
-	if _, err := parseVersion(declared); err != nil {
+	if _, err := model.ParseReleaseVersion(declared); err != nil {
 		return Bumped{}, fmt.Errorf("reading the version identity declares for the first release: %w", err)
 	}
 	return Bumped{Version: declared, First: true}, nil
@@ -128,7 +126,7 @@ func Exceeds(got, expected Level) bool { return got > expected }
 // preset entry went with it. An empty diff is a patch: a release has a new
 // version. previous is the last tag's version.
 func Bump(d Delta, previous string) (Bumped, error) {
-	v, err := parseVersion(previous)
+	v, err := model.ParseReleaseVersion(previous)
 	if err != nil {
 		return Bumped{}, fmt.Errorf("working out the bump from the last tag's version: %w", err)
 	}
@@ -163,7 +161,7 @@ func Bump(d Delta, previous string) (Bumped, error) {
 		}
 		return canon.Compare(string(a.Why), string(b.Why))
 	})
-	return Bumped{Version: v.next(level), Level: level, Behind: behind}, nil
+	return Bumped{Version: next(v, level), Level: level, Behind: behind}, nil
 }
 
 // rank is how firmly a strength binds; ok is false for one outside the set.
@@ -261,45 +259,15 @@ func bindingReason(id model.RuleID, b BindingDiff, must bool) BumpReason {
 	return r
 }
 
-// version is major.minor.patch.
-type version struct{ major, minor, patch uint64 }
-
-// parseVersion reads "major.minor.patch": three numbers with no sign and no
-// leading zero. A version with a prerelease or build part is refused, since
-// the engine publishes none.
-func parseVersion(s string) (version, error) {
-	parts := strings.Split(s, ".")
-	if len(parts) != 3 {
-		return version{}, fmt.Errorf("version %q is not major.minor.patch", s)
-	}
-	var n [3]uint64
-	for i, p := range parts {
-		if p == "" || (len(p) > 1 && p[0] == '0') {
-			return version{}, fmt.Errorf("version %q is not major.minor.patch", s)
-		}
-		for _, c := range p {
-			if c < '0' || c > '9' {
-				return version{}, fmt.Errorf("version %q is not major.minor.patch", s)
-			}
-		}
-		x, err := strconv.ParseUint(p, 10, 64)
-		if err != nil {
-			return version{}, fmt.Errorf("reading the number %q of version %q: %w", p, s, err)
-		}
-		n[i] = x
-	}
-	return version{n[0], n[1], n[2]}, nil
-}
-
 // next is the version after v for a level.
-func (v version) next(l Level) string {
+func next(v model.ReleaseVersion, l Level) string {
 	switch l {
 	case LevelMajor:
-		return fmt.Sprintf("%d.0.0", v.major+1)
+		return model.ReleaseVersion{Major: v.Major + 1}.String()
 	case LevelMinor:
-		return fmt.Sprintf("%d.%d.0", v.major, v.minor+1)
+		return model.ReleaseVersion{Major: v.Major, Minor: v.Minor + 1}.String()
 	case LevelPatch:
-		return fmt.Sprintf("%d.%d.%d", v.major, v.minor, v.patch+1)
+		return model.ReleaseVersion{Major: v.Major, Minor: v.Minor, Patch: v.Patch + 1}.String()
 	}
-	return fmt.Sprintf("%d.%d.%d", v.major, v.minor, v.patch)
+	return v.String()
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/wire"
 	"github.com/birdtable/gragas/internal/exit"
@@ -32,6 +33,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/npm"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/host/sandbox"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -73,7 +75,7 @@ func callLimitOf(stamp string) time.Duration {
 	return d
 }
 
-// world is the adapters of the nineteen ports, as far as they are built. The
+// world is the adapters of the twenty-one ports, as far as they are built. The
 // rest are filled by the tasks that build them. Sandbox makes its scratch
 // folders in the cache folder. Schema is compiled from the
 // format schemas the assets hold, bytes read through the Assets port. The
@@ -121,6 +123,9 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 
 		// One adapter for each ecosystem, in the order of their names.
 		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},
+
+		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
+		Store: hoststore.New(contract.TableFiles()),
 	}
 }
 
