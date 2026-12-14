@@ -166,9 +166,10 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, root model.Root, who stri
 
 // ApplyRuleStore writes a plan: rules.jsonl first, then the entry. A file that
 // is no longer what the plan read is refused and nothing is written over it. A
-// write that fails puts back the file it failed on, which may hold half a line,
-// and each file already written, as the plan read it, so a rule line never stays
-// without its entry; when a file cannot be put back the error names it.
+// write that fails puts back the file it failed on and each file already
+// written, as the plan read it, each by a whole-file Replace, so a rule line
+// never stays without its entry; when a file cannot be put back the error names
+// it.
 func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *model.RuleStorePlan) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("apply the rule plan: %w", err)
