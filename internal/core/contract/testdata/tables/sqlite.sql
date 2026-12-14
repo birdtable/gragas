@@ -54,6 +54,13 @@ CREATE TABLE IF NOT EXISTS dimensions (
   when_missing TEXT NOT NULL DEFAULT 'nothing' CHECK (when_missing IN ('refuse', 'warn', 'nothing')),
   PRIMARY KEY (dimension_id)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS document_scopes (
+  document_id TEXT NOT NULL,
+  scope_id TEXT NOT NULL,
+  PRIMARY KEY (document_id, scope_id),
+  FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (scope_id) REFERENCES scopes (scope_id) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS document_sections (
   document_id TEXT NOT NULL CHECK (document_id <> ''),
   n INTEGER NOT NULL CHECK (n >= 1),
@@ -61,6 +68,13 @@ CREATE TABLE IF NOT EXISTS document_sections (
   body TEXT NOT NULL CHECK (body <> ''),
   PRIMARY KEY (document_id, n),
   FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS document_tags (
+  document_id TEXT NOT NULL,
+  tag_id TEXT NOT NULL,
+  PRIMARY KEY (document_id, tag_id),
+  FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (tag_id) REFERENCES tags (tag_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS documents (
   document_id TEXT NOT NULL CHECK (document_id <> ''),
