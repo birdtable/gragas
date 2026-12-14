@@ -36,7 +36,7 @@ type Standin struct {
 // Try answers s.Trial as the module wasm, with m as its manifest (the
 // stand-in's Facts are not read), or its OpenErr; with no Trial set, a refusal
 // matching port.ErrModule.
-func (s *Standin) Try(ctx context.Context, m plugin.Manifest, wasm []byte) (port.Trial, error) {
+func (s *Standin) Try(ctx context.Context, m plugin.Tool, wasm []byte) (port.Trial, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (s *Standin) Open(ctx context.Context, root string, ref model.PluginRef) (p
 // scripted answers unsupported.
 type StandinPlugin struct {
 	// Facts is the manifest Manifest answers with.
-	Facts plugin.Manifest
+	Facts plugin.Tool
 	// OpenErr, when set, is the error Open answers with and the plugin is
 	// not opened: ErrManifest, ErrNotApproved, ErrDigest, ErrContract,
 	// ErrFeature or ErrModule.
@@ -165,7 +165,7 @@ type opened struct {
 	p *StandinPlugin
 	// manifest is a trial's, the one Try was handed; nil for Open's, which
 	// answers the plugin's Facts.
-	manifest *plugin.Manifest
+	manifest *plugin.Tool
 	mu       sync.Mutex
 	closed   bool
 }
@@ -187,7 +187,7 @@ func unsupported(op plugin.Op) error {
 	return &plugin.CallError{Code: plugin.CodeUnsupported, Message: "the plugin serves no " + string(op)}
 }
 
-func (o *opened) Manifest() plugin.Manifest {
+func (o *opened) Manifest() plugin.Tool {
 	if o.manifest != nil {
 		return *o.manifest
 	}

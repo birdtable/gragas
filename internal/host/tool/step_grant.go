@@ -46,7 +46,7 @@ type grant struct {
 // matches port.ErrGrant, before anything is looked at (item 1). A grant whose
 // versions or version_pattern does not read is refused: the opener judges
 // both, and this is the host's own hold of what it runs.
-func grantOf(m plugin.Manifest, id string) (grant, error) {
+func grantOf(m plugin.Tool, id string) (grant, error) {
 	for _, p := range m.Programs {
 		g, pattern := programOf(p)
 		if g.id != id {

@@ -13,7 +13,7 @@ import (
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // schemaDir is the contract's schemas, read here as files.
-const schemaDir = "../../../../contract/plugin/v2"
+const schemaDir = "../../../../contract/plugin/v3"
 
 func schemas(t *testing.T) map[string][]byte {
 	t.Helper()
@@ -97,8 +97,8 @@ func TestTheOutputIsTheSameEachTime(t *testing.T) {
 			t.Errorf("%s has no marker in its first line", name)
 		}
 	}
-	if len(a) != 3 {
-		t.Errorf("%d files, want wire, manifest and codec", len(a))
+	if len(a) != 4 {
+		t.Errorf("%d files, want wire, manifest, lock and codec", len(a))
 	}
 }
 
@@ -117,10 +117,7 @@ func TestABranchTagInEitherSpellingMakesTheSameCode(t *testing.T) {
 	in := schemas(t)
 	text := string(in["wire.schema.json"])
 	for _, kind := range []string{"run", "read"} {
-		from := `"kind":    {"const": "` + kind + `"}`
-		if kind == "read" {
-			from = `"kind": {"const": "read"}`
-		}
+		from := "\"kind\": {\n     \"const\": \"" + kind + "\"\n    }"
 		if !strings.Contains(text, from) {
 			t.Fatalf("wire.schema.json no longer has %q; the row is stale", from)
 		}

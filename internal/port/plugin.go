@@ -36,7 +36,7 @@ type Plugins interface {
 	// the runtime Open's do, with no file, socket or environment. A module it
 	// refuses matches ErrModule and none of its code has run; a ctx that ends
 	// is its own error.
-	Try(ctx context.Context, m plugin.Manifest, wasm []byte) (Trial, error)
+	Try(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)
 }
 
 // Trial is a module under test (Plugins.Try): a Plugin, whose typed calls are
@@ -62,7 +62,7 @@ type Trial interface {
 type Plugin interface {
 	// Manifest is the plugin's facts, its grants and what it provides, read
 	// at Open: it is never a call.
-	Manifest() plugin.Manifest
+	Manifest() plugin.Tool
 	// Plan is what to run or read next to learn the tool's config, from the
 	// round and what the rounds before it gathered.
 	Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error)

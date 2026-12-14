@@ -16,7 +16,7 @@ type PluginBundle struct {
 	// that is not that sum, so a reader that reports another digest never
 	// opens a bundle.
 	Read Digest
-	// Manifest is the bytes of plugin.yaml, whole and unparsed. Decides:
+	// Manifest is the bytes of manifest.json, whole and unparsed. Decides:
 	// the manifest the opener reads, judges and shows.
 	Manifest []byte
 	// Module is the bytes of plugin.wasm, whole. Decides: the module the

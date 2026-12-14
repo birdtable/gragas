@@ -12,7 +12,7 @@ import (
 // alone.
 type Approval struct {
 	// Digest is the bundle's digest, as the lock names it: over the plugin's
-	// folder, its plugin.yaml, and so its grants, and its module. It is canon's "sha256:" and sixty-four
+	// folder, its manifest.json, and so its grants, and its module. It is canon's "sha256:" and sixty-four
 	// lower-case hexadecimal digits, the one thing an approval is of: a
 	// bundle whose module or grant changed by one byte has another digest,
 	// and is not approved. Trust is handed it and never computes it.

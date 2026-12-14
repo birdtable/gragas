@@ -116,7 +116,7 @@ func folderOf(r model.PluginRef) string { return pluginbundle.FolderOf(r) }
 // the root, each by ReadWithin of SoleName, its bound on the bytes read: a link, a
 // second name, a file that is not regular, a name a disk reads as another and
 // a file over its bound, or a bundle over the total, are refused with the
-// file named. plugin.yaml and plugin.wasm are answered apart, the other
+// file named. manifest.json and plugin.wasm are answered apart, the other
 // files by their path in the order of their path as bytes, and both digests:
 // the lock's, and pluginbundle.Digest of the very files read.
 func (b Bundles) Read(ctx context.Context, dir string, ref model.PluginRef) (model.PluginBundle, error) {

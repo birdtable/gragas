@@ -1,15 +1,18 @@
 package plugintest_test
 
 import (
+	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/plugintest"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // TestMain starts from the shared test setup.
@@ -18,20 +21,23 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 // wasm is the smallest module there is: the magic number and version 1.
 func wasm() []byte { return []byte("\x00asm\x01\x00\x00\x00") }
 
-// engine is the engine this test holds a bundle to: contract 2, no features.
-func engine() plugintest.Engine { return plugintest.Engine{Contract: 2, Features: []string{}} }
+// engine is the engine this test holds a bundle to: contract 3, no features.
+func engine() plugintest.Engine { return plugintest.Engine{Contract: 3, Features: []string{}} }
 
-// manifest is a manifest that passes C1 to C4 for the bundle lint-a 2.0.0, with
-// lines the test replaces to plant one fault.
+// manifest is a manifest.json that passes C1 to C4 for the bundle lint-a 2.0.0.
+// It is written here as YAML lines, for the test to replace one to plant one
+// fault, and read into the JSON the bundle holds.
 func manifest(replace ...string) []byte {
-	m := `contract: 2
+	m := `contract: 3
 needs: []
+kind: tool
 name: lint-a
 version: 2.0.0
 tool: lint-a
 tool_versions: ">=10.13.0 <11.0.0"
 targets: [source]
 provides: [entries]
+delivery: none
 extends: false
 warning: false
 programs:
@@ -46,10 +52,64 @@ wasm: ` + digest.Prefixed(wasm()) + "\n"
 		}
 		m = strings.Replace(m, replace[i], replace[i+1], 1)
 	}
-	return []byte(m)
+	return toJSON(m)
 }
 
-const request = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"entries"}`
+// toJSON is the YAML text a test writes, as the JSON a manifest is.
+func toJSON(text string) []byte {
+	doc, err := ordered.ParseStrict([]byte(text))
+	if err != nil {
+		panic(err)
+	}
+	v, err := toCanon(doc)
+	if err != nil {
+		panic(err)
+	}
+	b, err := canon.Encode(v, canon.Document)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// toCanon turns the plain YAML value into canon's.
+func toCanon(v any) (canon.Value, error) {
+	switch x := v.(type) {
+	case nil:
+		return canon.Null{}, nil
+	case bool:
+		return canon.Bool(x), nil
+	case int64:
+		return canon.Int(x), nil
+	case float64:
+		return canon.Float(x), nil
+	case string:
+		return canon.String(x), nil
+	case []any:
+		a := make(canon.Array, len(x))
+		for i, e := range x {
+			c, err := toCanon(e)
+			if err != nil {
+				return nil, err
+			}
+			a[i] = c
+		}
+		return a, nil
+	case *ordered.Map:
+		o := make(canon.Object, x.Len())
+		for _, k := range x.Keys() {
+			c, err := toCanon(x.Val(k))
+			if err != nil {
+				return nil, err
+			}
+			o[k] = c
+		}
+		return o, nil
+	}
+	return nil, fmt.Errorf("a value with no JSON form (%T)", v)
+}
+
+const request = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
 
 func good() plugintest.Bundle {
 	return plugintest.Bundle{Name: "lint-a", Version: "2.0.0", Manifest: manifest(), Wasm: wasm(), HasWasm: true,
@@ -96,10 +156,10 @@ func TestEachPlantedBundleFailsItsCheckAndNoOther(t *testing.T) {
 		b    plugintest.Bundle
 		said string
 	}{
-		{"an unknown key", 1, with(func(b *plugintest.Bundle) { b.Manifest = append(manifest(), "colour: red\n"...) }), "colour"},
+		{"an unknown key", 1, with(func(b *plugintest.Bundle) { b.Manifest = manifest("warning: false", "warning: false\ncolour: red") }), "colour"},
 		{"a key that is not a string", 1, with(func(b *plugintest.Bundle) { b.Manifest = manifest("extends: false", "extends: 3") }), "/extends"},
-		{"a manifest that is not there", 1, with(func(b *plugintest.Bundle) { b.Manifest = nil }), "plugin.yaml"},
-		{"a contract the engine does not speak", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("contract: 2", "contract: 1") }), "contract 1"},
+		{"a manifest that is not there", 1, with(func(b *plugintest.Bundle) { b.Manifest = nil }), "manifest.json"},
+		{"a contract the engine does not speak", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("contract: 3", "contract: 1") }), "contract 1"},
 		{"a need the engine lacks", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("needs: []", "needs: [describe]") }), "describe"},
 		{"a name that is not the folder", 3, with(func(b *plugintest.Bundle) { b.Name = "lint-b" }), "lint-b"},
 		{"a version that is not the folder", 3, with(func(b *plugintest.Bundle) { b.Version = "2.0.1" }), "2.0.1"},
@@ -107,10 +167,9 @@ func TestEachPlantedBundleFailsItsCheckAndNoOther(t *testing.T) {
 		{"a module that is not there", 3, with(func(b *plugintest.Bundle) { b.Wasm, b.HasWasm = nil, false }), "not in the bundle"},
 		{"a provides with nothing in it", 4, with(func(b *plugintest.Bundle) { b.Manifest = manifest("provides: [entries]", "provides: []") }), "provides is empty"},
 		{"a grant id given twice", 4, with(func(b *plugintest.Bundle) {
-			b.Manifest = append(manifest(), "  - id: lint-a\n    path: bin/other\n    version_argv: [-v]\n    versions: \">=1.0.0\"\n"...)
-			b.Manifest = []byte(strings.Replace(string(b.Manifest), "wasm: "+digest.Prefixed(wasm())+"\n", "", 1) + "wasm: " + digest.Prefixed(wasm()) + "\n")
+			b.Manifest = manifest("wasm: ", "  - id: lint-a\n    path: bin/other\n    version_argv: [-v]\n    versions: \">=1.0.0\"\nwasm: ")
 		}), `"lint-a" is given twice`},
-		{"a request that is not an envelope", 6, with(func(b *plugintest.Bundle) { b.Cases[0].Request = []byte(`{"contract":2}`) }), "1-entries"},
+		{"a request that is not an envelope", 6, with(func(b *plugintest.Bundle) { b.Cases[0].Request = []byte(`{"contract":3}`) }), "1-entries"},
 		{"a request with a body that is not the operation's", 6, with(func(b *plugintest.Bundle) {
 			b.Cases[0].Request = []byte(strings.Replace(request, `"target":"source",`, "", 1))
 		}), "target"},
@@ -143,9 +202,9 @@ func TestEachPlantedBundleFailsItsCheckAndNoOther(t *testing.T) {
 func TestAManifestThatCannotBeReadLeavesTheRestNotRun(t *testing.T) {
 	t.Parallel()
 	for name, m := range map[string]string{
-		"anchors":   "a: &x 1\nb: *x\n",
-		"duplicate": "name: a\nname: b\n",
-		"a list":    "- 1\n",
+		"not JSON":  "name: a\n",
+		"duplicate": `{"name": "a", "name": "b"}`,
+		"a list":    "[1]",
 	} {
 		b := good()
 		b.Manifest = []byte(m)

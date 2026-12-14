@@ -20,7 +20,7 @@ import (
 // same cases. A test that needs another answer overwrites a field.
 func NewStandinPlugin() *StandinPlugin {
 	return &StandinPlugin{
-		Facts: plugin.Manifest{
+		Facts: plugin.Tool{
 			Name: "standin", Version: "1.0.0", Tool: "standin", ToolVersions: ">=1.0.0 <2.0.0",
 			Targets: []plugin.Target{plugin.TargetSource},
 			Provides: []plugin.Op{

@@ -480,7 +480,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			t.Helper()
 			w := porttest.NewWorld(t)
 			w.SeedTool("lint-a", model.Found{Path: "/fake/lint-a", Version: "1.2.3"})
-			m := plugin.Manifest{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{"--version"}}}}}
+			m := plugin.Tool{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{"--version"}}}}}
 			return w.Ports().Steps, plugin.Scope{Manifest: m, Root: "/work/a", Floor: plugin.LevelIsolated, Note: note,
 				Scratch: model.Scratch{Dir: "/scratch/a", Level: model.Isolated, Seconds: 60}}
 		})

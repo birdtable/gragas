@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -156,7 +157,7 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 			}
 		}
 		at := path.Join(folderPlugins, tool, ref.Version)
-		plugins = append(plugins, model.File{Path: path.Join(at, "plugin.yaml"), Data: pb.Manifest},
+		plugins = append(plugins, model.File{Path: path.Join(at, pluginbundle.ManifestFile), Data: pb.Manifest},
 			model.File{Path: path.Join(at, "plugin.wasm"), Data: pb.Module})
 	}
 	return presets, plugins, nil

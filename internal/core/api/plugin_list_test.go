@@ -17,10 +17,10 @@ func listWasm() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 // listManifest is a manifest of the plugin name at version v that the judge
 // passes.
 func listManifest(name, v string) []byte {
-	return []byte("contract: 2\nneeds: []\nname: " + name + "\nversion: " + v + "\ntool: standin\n" +
-		"tool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries]\nextends: false\nwarning: false\n" +
-		"programs:\n  - id: standin\n    path: bin/standin\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\n" +
-		"wasm: " + string(digest.Prefixed(listWasm())) + "\n")
+	return []byte(`{"contract": 3, "needs": [], "kind": "tool", "name": "` + name + `", "version": "` + v + `", "tool": "standin", ` +
+		`"tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, ` +
+		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], ` +
+		`"wasm": "` + string(digest.Prefixed(listWasm())) + `"}` + "\n")
 }
 
 // TestListPluginsShowsEachInstalledPluginAndWhetherItsDigestIsApproved: two

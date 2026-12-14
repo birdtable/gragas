@@ -374,7 +374,7 @@ layers:
     kind: pure
     packages:
       - internal/dev/generate/pluginwire
-    holds: "the second generator of gragas-generate: plugin contract 2's Go types and their ToCanon and FromCanon, read from contract/plugin/v2/*.schema.json; it reads the two schemas and writes internal/model/plugin, and nothing else"
+    holds: "the second generator of gragas-generate: plugin contract 3's Go types and their ToCanon and FromCanon, read from contract/plugin/v3/*.schema.json; it reads the three schemas (wire, manifest and lock) and writes internal/model/plugin, and nothing else"
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     product: "gragas's: internal/dev/generate/pluginwire turns the plugin contract, which only gragas's schemas describe, into the types the engine reads a plugin's messages with; it is the one place the schema's bounds are written down as code, so no copy of them is kept by hand, and no platform home is named in this table"
     may:
@@ -763,7 +763,7 @@ layers:
     kind: pure
     packages:
       - internal/model/plugin
-    holds: "plugin contract 2's types, generated from contract/plugin/v2/*.schema.json by gragas-generate's second generator (internal/dev/generate/pluginwire): types, constants and each type's ToCanon and FromCanon, which refuse what the schema says and a type can hold"
+    holds: "plugin contract 3's types (a tool manifest, a harness manifest, the lock and the wire), generated from contract/plugin/v3/*.schema.json by gragas-generate's second generator (internal/dev/generate/pluginwire): types, constants and each type's ToCanon and FromCanon, which refuse what the schema says and a type can hold"
     template: "a leaf package of generated types and their codec, as contract-model"
     product: "gragas's: the plugin contract's generated types, which only gragas's schemas describe; no platform home is named in this table"
     may:
@@ -784,7 +784,7 @@ layers:
     kind: pure
     packages:
       - internal/core/wire
-    holds: "the engine's codec of plugin contract 2: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
+    holds: "the engine's codec of plugin contract 3: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
     template: "a context as contract's row, with internal/model/plugin for its leaf"
     may:
       - internal/canon
@@ -857,7 +857,7 @@ layers:
     kind: pure
     packages:
       - internal/pluginbundle
-    holds: "the one digest of a plugin bundle and the one judgement of it as port.Bundles read it: the bundle digest, length-framed, computed from every file the reader answers, testdata/ among them, after its bounds and paths are checked (clean, relative, no two one name), against the lock's and the reader's, plugin.yaml and plugin.wasm both there, plugin.yaml held to its size cap and read strictly into its type, its name and version against the ref, and its wasm against the module's digest. host/plugin's Open and host/fs's add both call it, and neither keeps a copy"
+    holds: "the one digest of a plugin bundle and the one judgement of it as port.Bundles read it: the bundle digest, length-framed, computed from every file the reader answers, testdata/ among them, after its bounds and paths are checked (clean, relative, no two one name), against the lock's and the reader's, manifest.json and plugin.wasm both there, manifest.json held to its size cap and read strictly as JSON into its type, a bundle with a plugin.yaml and no manifest.json refused as of contract 2 with a plain line, a harness manifest judged as a harness, its name and version against the ref, and its wasm against the module's digest. host/plugin's Open and host/fs's add both call it, and neither keeps a copy"
     template: "a leaf package beside the adapters, as host/trust is beside them: owned by none of them, so no adapter reaches another through it"
     product: "gragas's: what a plugin bundle is, which no platform repository holds"
     may:

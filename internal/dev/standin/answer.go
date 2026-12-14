@@ -1,6 +1,6 @@
 // Command standin is the source of standin.wasm, the one plugin gragas keeps:
 // a small program for wasip1 that reads one request on
-// stdin and writes one response on stdout, the wire of plugin contract 2. It
+// stdin and writes one response on stdout, the wire of plugin contract 3. It
 // serves no tool. Its answers are deterministic functions of the request, the
 // same ones the in-memory fake of internal/port/testing gives, and the suite of
 // internal/port/contracttest holds the two to the same cases. It cannot use the
@@ -74,6 +74,8 @@ func Answer(op string, body []byte) []byte {
 		return rank(b)
 	case plugin.OpPreset:
 		return preset(b)
+	case plugin.OpMerge:
+		return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 	}
 	return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 }
