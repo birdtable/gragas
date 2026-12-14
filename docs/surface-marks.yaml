@@ -519,3 +519,5 @@ changes:
     reason: "the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental."
   - step: "fc7fdb365d96dce25d240d5a32b79e7d9b1425b73b2ddd46cc2d7250b895d3b6"
     reason: "port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own. Experimental."
+  - step: "4753247201ae286b164c6d91b27fbc58fad97d928ae48bdd8046fa8b1a01fde5"
+    reason: "Ports.Store is required: cmd/gragas fills it and validate asks it with no test for its absence, so a root that builds Ports must hand one. Experimental."

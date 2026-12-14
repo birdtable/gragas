@@ -867,10 +867,10 @@ type Ports struct {
 	Dependencies Dependencies `port:"optional"`
 	// Store is the twenty-first port: the published tables and rule files, handed
 	// to it as values and bytes and loaded into a store the core asks, declared
-	// in store.go. It reads no folder and takes no path. Optional until its
-	// adapter is filled in cmd/gragas; gragas validate asks it through
-	// coreapi.ValidateTables.
-	Store Store `port:"optional"`
+	// in store.go. It reads no folder and takes no path. Required: cmd/gragas
+	// fills it, and gragas validate asks it through coreapi.ValidateTables
+	// without a test for its absence.
+	Store Store `port:"required"`
 }
 
 // Bundles is the installed bundles of one root as they lie on disk: the lock's
