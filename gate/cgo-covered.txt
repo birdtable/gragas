@@ -1,0 +1,8 @@
+# The systems a per-system leg (vet, vuln, licences) does not run on a host that is not its own, and the engine row of the
+# release (engine-targets of go-release) that builds each with cgo on a runner of its own system. A system of CROSS or
+# VET_OTHER or VET_LINUX that is not here ends its leg red (gate/cgo-system.sh), and a row here names a target of
+# engineTargets (internal/cgo_system_test.go). One system and one row to a line, a space between them.
+linux/amd64 linux_amd64
+linux/arm64 linux_arm64
+darwin/arm64 darwin_arm64
+windows/amd64 windows_amd64

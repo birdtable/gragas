@@ -1239,8 +1239,9 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          pkgs="$(GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} sh gate/cgo-free.sh)" || { echo "vuln: the packages without cgo cannot be listed" >&2; exit 1; }
-          GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0 {{.TOOLS}}/govulncheck{{exeExt}} $pkgs || { echo "vuln: {{.PLATFORM}} is red" >&2; exit 1; }
+          how="$(sh gate/cgo-system.sh vuln {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 5m
 
   licences:
@@ -1260,21 +1261,22 @@ tasks:
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
       - cmd: |
+          how="$(sh gate/cgo-system.sh licences {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
           ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }
           # go-licenses is built -trimpath, so it cannot find GOROOT itself and takes every package for the standard library.
           GOROOT="$(go env GOROOT)"
-          export GOROOT GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0
+          export GOROOT CGO_ENABLED=1
           cd "{{.LICENCES_TREE}}" || { echo "licences: the tree {{.LICENCES_TREE}} cannot be entered" >&2; exit 1; }
           # Fail closed: a report that lists no known dependency read nothing.
-          pkgs="$(sh gate/cgo-free.sh)" || { echo "licences: the packages without cgo cannot be listed" >&2; exit 1; }
-          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report $pkgs --ignore "$ignore" 2>/dev/null)" || { echo "licences: {{.PLATFORM}} report is red" >&2; exit 1; }
+          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./... --ignore "$ignore" 2>/dev/null)" || { echo "licences: {{.PLATFORM}} report is red" >&2; exit 1; }
           case "$listed" in
             *go.yaml.in/yaml/v3,*) ;;
             *) echo "licences: {{.PLATFORM}} report lists no known dependency (go.yaml.in/yaml/v3): it read nothing" >&2; exit 1 ;;
           esac
-          {{.TOOLS}}/go-licenses{{exeExt}} check $pkgs --allowed_licenses="$ids" --ignore "$ignore" || { echo "licences: {{.PLATFORM}} is red" >&2; exit 1; }
+          {{.TOOLS}}/go-licenses{{exeExt}} check ./... --allowed_licenses="$ids" --ignore "$ignore" || { echo "licences: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 5m
 
   vet:
@@ -1314,8 +1316,9 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          pkgs="$(GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} sh gate/cgo-free.sh)" || { echo "vet: the packages without cgo cannot be listed" >&2; exit 1; }
-          GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0 go vet $pkgs || { echo "vet: {{.PLATFORM}} is red" >&2; exit 1; }
+          how="$(sh gate/cgo-system.sh vet {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 go vet ./... || { echo "vet: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 10m
 
   # One lint run: TestNoFileIsLeftOut holds that go list ignores no file under any system of the list, so
@@ -1570,7 +1573,10 @@ tasks:
     desc: Build for every system of the list
     cmds:
       - for: {matrix: {PLATFORM: {ref: .CROSS}}}
-        cmd: GOOS={{index (splitList "/" .ITEM.PLATFORM) 0}} GOARCH={{index (splitList "/" .ITEM.PLATFORM) 1}} CGO_ENABLED=0 go build $(GOOS={{index (splitList "/" .ITEM.PLATFORM) 0}} GOARCH={{index (splitList "/" .ITEM.PLATFORM) 1}} sh gate/cgo-free.sh)
+        cmd: |
+          how="$(sh gate/cgo-system.sh cross {{.ITEM.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 go build ./...
         timeout: 10m
 
   release-fetch:
