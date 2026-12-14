@@ -63,7 +63,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		Readers:       coreapi.Readers{Refused: "the conformance suite holds no plugin"},
 		OpenHistory:   func() (port.History, error) { return w.Ports().History, nil },
 		BaseRef:       "origin/main",
-		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.yaml", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml"},
+		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml"},
 		WithdrawnDays: 30,
 		Engine:        "v" + string(fixtureBundleDoc(t).Versions.Engine),
 	}
@@ -97,9 +97,8 @@ func listed(p model.ProjectCheck) string {
 // holds is never in the clean one, and the clean one holds no finding.
 // Planted failure: the weakened project's state file names its release
 // withdrawn, its waiver file holds an expired waiver, its baseline counts
-// past its zero-by and above the count at the merge base, and its copied
-// preset is not the copy as shipped that the lock's digest names; the clean
-// one's do not. A kind the check learns to find in the weakened project joins its list
+// past its zero-by and above the count at the merge base; the clean one's
+// do not. A kind the check learns to find in the weakened project joins its list
 // and this one.
 // Risk: a fixture the suite calls weakened that the check passes, or a clean
 // one it finds fault with.
@@ -111,7 +110,7 @@ func TestTheFixtureProjectsGiveTheirCommittedFindings(t *testing.T) {
 	if len(clean.Findings) != 0 {
 		t.Errorf("the clean fixture project has findings:\n%s", listed(clean))
 	}
-	for _, k := range []model.GateKind{model.GateWithdrawn, model.GateExpiredWaiver, model.GateBaselinePastZeroBy, model.GateBaselineGrown, model.GateEditedCopy} {
+	for _, k := range []model.GateKind{model.GateWithdrawn, model.GateExpiredWaiver, model.GateBaselinePastZeroBy, model.GateBaselineGrown} {
 		if len(ofKind(weakened, k)) == 0 {
 			t.Errorf("the weakened fixture project plants %s and the check does not find it:\n%s", k, listed(weakened))
 		}

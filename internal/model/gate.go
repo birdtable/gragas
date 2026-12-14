@@ -223,14 +223,6 @@ const (
 	// GateBaselineGrown is a baseline whose count is above the one it holds at
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
-	// GateEditedCopy is a copied preset whose file no longer has the digest
-	// the lock holds for it as shipped, or is gone (S42). The project owns the
-	// file, so this is a fidelity fact, never a refusal.
-	GateEditedCopy GateKind = "edited-copy"
-	// GateWiringMissing is a line of the printed wiring that the file the
-	// wiring names for it does not hold (16.8): the fix is the line to paste.
-	// The file is read for the line alone, never parsed or run.
-	GateWiringMissing GateKind = "wiring-missing"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -239,7 +231,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateEditedCopy, GateWiringMissing}
+		GateBaselinePastZeroBy, GateBaselineGrown}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

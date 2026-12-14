@@ -131,7 +131,7 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectPin:
 		return PinFile
 	case ProjectLock:
-		return path.Join(ProjectDir, "lock.yaml")
+		return path.Join(ProjectDir, "lock.json")
 	case ProjectHistory:
 		return path.Join(ProjectDir, "history.jsonl")
 	case ProjectWaivers:

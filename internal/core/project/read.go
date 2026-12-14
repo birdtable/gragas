@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -220,15 +219,6 @@ func (f *fields) oneOf(k string, need bool, allowed []string) string {
 	return s
 }
 
-// digest is the digest at k: "sha256:" and 64 lowercase hex digits.
-func (f *fields) digest(k string, need bool) string {
-	s := f.str(k, need)
-	if s != "" && !isDigest(s) {
-		f.fail(f.at(k), "%s %q is not a digest: write %s and 64 lowercase hex digits", k, s, digest.Prefix)
-	}
-	return s
-}
-
 // path is the path at k: relative to the project root, slash-separated and
 // clean (fs.ValidPath), never ".". A path from a file is confined before use
 // (store.state-files.8): one that leaves the root or is absolute is refused.
@@ -252,16 +242,6 @@ func (f *fields) version(k string, need bool) string {
 	s := f.str(k, need)
 	if s != "" && !model.VersionWhole(s) {
 		f.fail(f.at(k), "%s %q is not a semantic version: write it as major.minor.patch, as 1.0.0", k, s)
-	}
-	return s
-}
-
-// commit is the commit's full object name at k, 40 or 64 lowercase hex
-// digits, as git names a commit.
-func (f *fields) commit(k string, need bool) string {
-	s := f.str(k, need)
-	if s != "" && (len(s) != 40 && len(s) != 64 || strings.Trim(s, "0123456789abcdef") != "") {
-		f.fail(f.at(k), "%s %q is not a commit: write its full object name, 40 or 64 lowercase hex digits", k, s)
 	}
 	return s
 }
@@ -395,12 +375,6 @@ func rowName(what, k string) func(i int, m *ordered.Map) string {
 		}
 		return fmt.Sprintf("%s %d", what, i)
 	}
-}
-
-// isDigest is whether s is digest.Prefix and 64 lowercase hex digits.
-func isDigest(s string) bool {
-	hex, ok := strings.CutPrefix(s, digest.Prefix)
-	return ok && len(hex) == 2*digest.Size && strings.Trim(hex, "0123456789abcdef") == ""
 }
 
 // doc is a mapping being rendered: each put keeps the key order.

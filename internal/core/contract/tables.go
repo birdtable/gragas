@@ -12,8 +12,9 @@ import (
 // from data (D30), and no table or column is named for a dimension (D31).
 //
 // A comment per table and per column is written once, as the Go comment on
-// its value. go-sql v0.2.0 has no Comment field; when it has, each moves into
-// the field and the naming test reads it there.
+// its value. go-sql v0.3.0's ddl has a Comment field on a table and on a
+// column, rendered as COMMENT ON; each moves into the field, and the naming
+// test reads it there, in the change that regenerates the rendered goldens.
 //
 // A foreign key names the rows it points at. DuckDB is given none by ddl.Render,
 // so ddl.References is what a load runs to find a link to nothing.
@@ -25,22 +26,23 @@ func Tables() []ddl.Table {
 		rules(), ruleReasoning(), rulebook(), ruleTags(), ruleScopes(),
 		exemptions(), exemptionSources(), ruleSources(), ruleRelations(),
 		sources(), decisions(), terms(), documents(), documentSections(),
+		locks(), lockFiles(), lockTools(), lockPlugins(),
 	}
 }
 
 // required is a text column that is never null or empty.
-func required(column string) ddl.Column {
-	return ddl.Column{Name: column, Type: ddl.Text, Check: column + " <> ''"}
+func required(column, comment string) ddl.Column {
+	return ddl.Column{Name: column, Type: ddl.Text, Check: column + " <> ''", Comment: comment}
 }
 
 // optional is a text column that is null or not empty.
-func optional(column string) ddl.Column {
-	return ddl.Column{Name: column, Type: ddl.Text, Nullable: true, Check: column + " <> ''"}
+func optional(column, comment string) ddl.Column {
+	return ddl.Column{Name: column, Type: ddl.Text, Nullable: true, Check: column + " <> ''", Comment: comment}
 }
 
 // oneOf is a required text column that holds one of values.
-func oneOf(column string, values ...string) ddl.Column {
-	return ddl.Column{Name: column, Type: ddl.Text, Check: column + " IN ('" + strings.Join(values, "', '") + "')"}
+func oneOf(column, comment string, values ...string) ddl.Column {
+	return ddl.Column{Name: column, Type: ddl.Text, Check: column + " IN ('" + strings.Join(values, "', '") + "')", Comment: comment}
 }
 
 // refer is a foreign key from columns to the same-named columns of ref.
@@ -53,12 +55,13 @@ func refer(ref string, columns ...string) ddl.ForeignKey {
 func dimensions() ddl.Table {
 	zero := "'nothing'"
 	return ddl.Table{
-		Name: "dimensions",
+		Name:    "dimensions",
+		Comment: "dimensions are the ways a tag can say what a package or a file is. A name is a row value, never a table or a column.",
 		Columns: []ddl.Column{
-			required("dimension_id"), // the dimension's own name, read from the rulebook
-			required("description"),  // what the dimension tells about a package
-			{Name: "when_missing", Type: ddl.Text, Default: &zero, // what happens when a package has no tag of it
-				Check: "when_missing IN ('refuse', 'warn', 'nothing')"},
+			required("dimension_id", "the dimension's own name, read from the rulebook"),
+			required("description", "what the dimension tells about a package"),
+			{Name: "when_missing", Type: ddl.Text, Default: &zero,
+				Check: "when_missing IN ('refuse', 'warn', 'nothing')", Comment: "what happens when a package has no tag of it"},
 		},
 		PrimaryKey: []string{"dimension_id"},
 	}
@@ -67,11 +70,12 @@ func dimensions() ddl.Table {
 // tags are the values of a dimension a package or a file can hold.
 func tags() ddl.Table {
 	return ddl.Table{
-		Name: "tags",
+		Name:    "tags",
+		Comment: "tags are the values of a dimension a package or a file can hold.",
 		Columns: []ddl.Column{
-			required("tag_id"),       // the tag's own name
-			required("dimension_id"), // the dimension the tag is a value of
-			required("description"),  // what holding the tag says
+			required("tag_id", "the tag's own name"),
+			required("dimension_id", "the dimension the tag is a value of"),
+			required("description", "what holding the tag says"),
 		},
 		PrimaryKey:  []string{"tag_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("dimensions", "dimension_id")},
@@ -81,11 +85,12 @@ func tags() ddl.Table {
 // tagRelations say what a tag implies: a tag that implies another holds it too.
 func tagRelations() ddl.Table {
 	return ddl.Table{
-		Name: "tag_relations",
+		Name:    "tag_relations",
+		Comment: "tag_relations say what a tag implies: a tag that implies another holds it too.",
 		Columns: []ddl.Column{
-			{Name: "tag_id", Type: ddl.Text},         // the tag that implies
-			{Name: "related_tag_id", Type: ddl.Text}, // the tag it implies
-			oneOf("relation", "implies"),             // the one relation there is
+			{Name: "tag_id", Type: ddl.Text, Comment: "the tag that implies"},
+			{Name: "related_tag_id", Type: ddl.Text, Comment: "the tag it implies"},
+			oneOf("relation", "the one relation there is", "implies"),
 		},
 		PrimaryKey: []string{"tag_id", "related_tag_id", "relation"},
 		ForeignKeys: []ddl.ForeignKey{
@@ -99,10 +104,11 @@ func tagRelations() ddl.Table {
 // word.
 func tagTerms() ddl.Table {
 	return ddl.Table{
-		Name: "tag_terms",
+		Name:    "tag_terms",
+		Comment: "tag_terms are the words a search for a tag also matches: free text, one row a word.",
 		Columns: []ddl.Column{
-			{Name: "tag_id", Type: ddl.Text}, // the tag the word finds
-			required("term"),                 // the word
+			{Name: "tag_id", Type: ddl.Text, Comment: "the tag the word finds"},
+			required("term", "the word"),
 		},
 		PrimaryKey:  []string{"tag_id", "term"},
 		ForeignKeys: []ddl.ForeignKey{refer("tags", "tag_id")},
@@ -114,17 +120,18 @@ func tagMatchers() ddl.Table {
 	// The CHECK that reads more than one column is written on matcher_kind: a
 	// dependency or a declared tag is named, any other is a glob pattern, which
 	// the core matches as a doublestar glob, so no expression is kept.
-	kind := oneOf("matcher_kind", "path", "file_present", "dependency", "declared")
+	kind := oneOf("matcher_kind", "how: a path, a file present, a dependency or a declaration", "path", "file_present", "dependency", "declared")
 	kind.Check += " AND ((matcher_kind IN ('dependency', 'declared') AND name IS NOT NULL AND name <> '')" +
 		" OR (matcher_kind NOT IN ('dependency', 'declared') AND pattern IS NOT NULL AND pattern <> ''))"
 	return ddl.Table{
-		Name: "tag_matchers",
+		Name:    "tag_matchers",
+		Comment: "tag_matchers say how a tag is given to a file or a package.",
 		Columns: []ddl.Column{
-			{Name: "matcher_id", Type: ddl.Integer, Identity: true}, // the database numbers a matcher
-			{Name: "tag_id", Type: ddl.Text},                        // the tag the matcher gives
-			kind,                                                    // how: a path, a file present, a dependency or a declaration
-			{Name: "pattern", Type: ddl.Text, Nullable: true},       // the glob, for a path or a file
-			{Name: "name", Type: ddl.Text, Nullable: true},          // the dependency or the declared name
+			{Name: "matcher_id", Type: ddl.Integer, Identity: true, Comment: "the database numbers a matcher"},
+			{Name: "tag_id", Type: ddl.Text, Comment: "the tag the matcher gives"},
+			kind,
+			{Name: "pattern", Type: ddl.Text, Nullable: true, Comment: "the glob, for a path or a file"},
+			{Name: "name", Type: ddl.Text, Nullable: true, Comment: "the dependency or the declared name"},
 		},
 		PrimaryKey:  []string{"matcher_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("tags", "tag_id")},
@@ -135,10 +142,11 @@ func tagMatchers() ddl.Table {
 // hold, or must not.
 func scopes() ddl.Table {
 	return ddl.Table{
-		Name: "scopes",
+		Name:    "scopes",
+		Comment: "scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.",
 		Columns: []ddl.Column{
-			required("scope_id"),    // the scope's own name, assigned in the rulebook
-			required("description"), // where it applies
+			required("scope_id", "the scope's own name, assigned in the rulebook"),
+			required("description", "where it applies"),
 		},
 		PrimaryKey: []string{"scope_id"},
 	}
@@ -147,11 +155,12 @@ func scopes() ddl.Table {
 // scopeTags are the tags a scope requires or excludes.
 func scopeTags() ddl.Table {
 	return ddl.Table{
-		Name: "scope_tags",
+		Name:    "scope_tags",
+		Comment: "scope_tags are the tags a scope requires or excludes.",
 		Columns: []ddl.Column{
-			{Name: "scope_id", Type: ddl.Text},    // the scope
-			{Name: "tag_id", Type: ddl.Text},      // the tag
-			{Name: "is_excluded", Type: ddl.Bool}, // true: the scope holds only where the tag is absent
+			{Name: "scope_id", Type: ddl.Text, Comment: "the scope"},
+			{Name: "tag_id", Type: ddl.Text, Comment: "the tag"},
+			{Name: "is_excluded", Type: ddl.Bool, Comment: "true: the scope holds only where the tag is absent"},
 		},
 		PrimaryKey:  []string{"scope_id", "tag_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("scopes", "scope_id"), refer("tags", "tag_id")},
@@ -162,14 +171,15 @@ func scopeTags() ddl.Table {
 // and the sources are tables of their own.
 func rules() ddl.Table {
 	return ddl.Table{
-		Name: "rules",
+		Name:    "rules",
+		Comment: "rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.",
 		Columns: []ddl.Column{
-			required("rule_id"),                                       // the rule's own name
-			required("statement"),                                     // what the rule says
-			oneOf("strength", "must", "should", "may"),                // how binding the rule is
-			oneOf("status", "active", "proposed", "trial", "retired"), // where it is in its life
-			oneOf("origin", "authored", "migrated"),                   // written for this rulebook, or carried from an older one
-			optional("replaced_by_rule_id"),                           // the rule that replaces this one, when it is retired
+			required("rule_id", "the rule's own name"),
+			required("statement", "what the rule says"),
+			oneOf("strength", "how binding the rule is", "must", "should", "may"),
+			oneOf("status", "where it is in its life", "active", "proposed", "trial", "retired"),
+			oneOf("origin", "written for this rulebook, or carried from an older one", "authored", "migrated"),
+			optional("replaced_by_rule_id", "the rule that replaces this one, when it is retired"),
 		},
 		PrimaryKey:  []string{"rule_id"},
 		ForeignKeys: []ddl.ForeignKey{{Columns: []string{"replaced_by_rule_id"}, Ref: "rules", RefColumns: []string{"rule_id"}}},
@@ -179,13 +189,14 @@ func rules() ddl.Table {
 // ruleReasoning is why a rule is as it is: one row a rule.
 func ruleReasoning() ddl.Table {
 	return ddl.Table{
-		Name: "rule_reasoning",
+		Name:    "rule_reasoning",
+		Comment: "rule_reasoning is why a rule is as it is: one row a rule.",
 		Columns: []ddl.Column{
-			{Name: "rule_id", Type: ddl.Text}, // the rule
-			required("definition"),            // what the rule means
-			{Name: "pros", Type: ddl.List},    // what is for it, [] when none
-			{Name: "cons", Type: ddl.List},    // what is against it, [] when none
-			optional("decision"),              // the decision that settled it, when one did
+			{Name: "rule_id", Type: ddl.Text, Comment: "the rule"},
+			required("definition", "what the rule means"),
+			{Name: "pros", Type: ddl.List, Comment: "what is for it, [] when none"},
+			{Name: "cons", Type: ddl.List, Comment: "what is against it, [] when none"},
+			optional("decision", "the decision that settled it, when one did"),
 		},
 		PrimaryKey:  []string{"rule_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id")},
@@ -196,10 +207,11 @@ func ruleReasoning() ddl.Table {
 func rulebook() ddl.Table {
 	one := "1"
 	return ddl.Table{
-		Name: "rulebook",
+		Name:    "rulebook",
+		Comment: "rulebook is the one row that says how the rulebook is laid out in files.",
 		Columns: []ddl.Column{
-			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1"}, // 1: there is one row
-			{Name: "rule_file_dimensions", Type: ddl.List},                              // the dimensions whose tag names a rule's folder and file, in order
+			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1", Comment: "1: there is one row"},
+			{Name: "rule_file_dimensions", Type: ddl.List, Comment: "the dimensions whose tag names a rule's folder and file, in order"},
 		},
 		PrimaryKey: []string{"only_row"},
 	}
@@ -207,22 +219,23 @@ func rulebook() ddl.Table {
 
 // ruleTags are the tags a rule is filed under.
 func ruleTags() ddl.Table {
-	return link("rule_tags", "rule_id", "rules", "tag_id", "tags")
+	return link("rule_tags", "the tags a rule is filed under", "rule_id", "rules", "tag_id", "tags")
 }
 
 // ruleScopes are the scopes a rule applies in.
 func ruleScopes() ddl.Table {
-	return link("rule_scopes", "rule_id", "rules", "scope_id", "scopes")
+	return link("rule_scopes", "the scopes a rule applies in", "rule_id", "rules", "scope_id", "scopes")
 }
 
 // link is a table of two keys that say a thing of the first belongs with a
 // thing of the second.
-func link(table, first, firstTable, second, secondTable string) ddl.Table {
+func link(table, comment, first, firstTable, second, secondTable string) ddl.Table {
 	return ddl.Table{
-		Name: table,
+		Name:    table,
+		Comment: comment,
 		Columns: []ddl.Column{
-			{Name: first, Type: ddl.Text},  // the thing that has the other
-			{Name: second, Type: ddl.Text}, // the thing it has
+			{Name: first, Type: ddl.Text, Comment: "the thing that has the other"},
+			{Name: second, Type: ddl.Text, Comment: "the thing it has"},
 		},
 		PrimaryKey:  []string{first, second},
 		ForeignKeys: []ddl.ForeignKey{refer(firstTable, first), refer(secondTable, second)},
@@ -232,11 +245,12 @@ func link(table, first, firstTable, second, secondTable string) ddl.Table {
 // exemptions say a scope is exempt from a rule, and why.
 func exemptions() ddl.Table {
 	return ddl.Table{
-		Name: "exemptions",
+		Name:    "exemptions",
+		Comment: "exemptions say a scope is exempt from a rule, and why.",
 		Columns: []ddl.Column{
-			{Name: "rule_id", Type: ddl.Text},  // the rule
-			{Name: "scope_id", Type: ddl.Text}, // the scope it does not apply in
-			required("reason"),                 // why
+			{Name: "rule_id", Type: ddl.Text, Comment: "the rule"},
+			{Name: "scope_id", Type: ddl.Text, Comment: "the scope it does not apply in"},
+			required("reason", "why"),
 		},
 		PrimaryKey:  []string{"rule_id", "scope_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id"), refer("scopes", "scope_id")},
@@ -250,28 +264,29 @@ func exemptions() ddl.Table {
 // backs its statement or its check; an exemption's backs its reason, so it has
 // no backs.
 func sourceColumns(backs bool) []ddl.Column {
-	n := required("n")
+	n := required("n", "the position in the line's sources list, from 1")
 	n.Type, n.Check = ddl.Integer, "n >= 1"
 	cols := []ddl.Column{
-		n,                     // the position in the line's sources list, from 1
-		required("source_id"), // the source that backs it
+		n,
+		required("source_id", "the source that backs it"),
 	}
 	if backs {
-		cols = append(cols, oneOf("backs", "statement", "check")) // what it backs: the statement, or the check
+		cols = append(cols, oneOf("backs", "what it backs: the statement, or the check", "statement", "check"))
 	}
 	return append(cols,
-		optional("location"), // where in the source, when it says
-		optional("says"),     // what the source says there, when quoted
+		optional("location", "where in the source, when it says"),
+		optional("says", "what the source says there, when quoted"),
 	)
 }
 
-// exemptionSources are what backs an exemption's reason, in the shape of ruleSources without backs.
+// exemptionSources are what backs an exemption's reason, in the shape of rule_sources without backs.
 func exemptionSources() ddl.Table {
 	return ddl.Table{
-		Name: "exemption_sources",
+		Name:    "exemption_sources",
+		Comment: "exemption_sources are what backs an exemption's reason, in the shape of rule_sources without backs.",
 		Columns: append([]ddl.Column{
-			{Name: "rule_id", Type: ddl.Text},  // the exempted rule
-			{Name: "scope_id", Type: ddl.Text}, // the scope
+			{Name: "rule_id", Type: ddl.Text, Comment: "the exempted rule"},
+			{Name: "scope_id", Type: ddl.Text, Comment: "the scope"},
 		}, sourceColumns(false)...),
 		PrimaryKey:  []string{"rule_id", "scope_id", "n"},
 		ForeignKeys: []ddl.ForeignKey{refer("exemptions", "rule_id", "scope_id"), refer("sources", "source_id")},
@@ -284,9 +299,10 @@ func exemptionSources() ddl.Table {
 // ruleSources are what backs a rule: its statement or its check.
 func ruleSources() ddl.Table {
 	return ddl.Table{
-		Name: "rule_sources",
+		Name:    "rule_sources",
+		Comment: "rule_sources are what backs a rule: its statement or its check.",
 		Columns: append([]ddl.Column{
-			{Name: "rule_id", Type: ddl.Text}, // the rule
+			{Name: "rule_id", Type: ddl.Text, Comment: "the rule"},
 		}, sourceColumns(true)...),
 		PrimaryKey:  []string{"rule_id", "n"},
 		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id"), refer("sources", "source_id")},
@@ -299,11 +315,12 @@ func ruleSources() ddl.Table {
 // ruleRelations say how a rule relates to another.
 func ruleRelations() ddl.Table {
 	return ddl.Table{
-		Name: "rule_relations",
+		Name:    "rule_relations",
+		Comment: "rule_relations say how a rule relates to another.",
 		Columns: []ddl.Column{
-			{Name: "rule_id", Type: ddl.Text},         // the rule
-			{Name: "related_rule_id", Type: ddl.Text}, // the rule it relates to
-			required("relation"),                      // how
+			{Name: "rule_id", Type: ddl.Text, Comment: "the rule"},
+			{Name: "related_rule_id", Type: ddl.Text, Comment: "the rule it relates to"},
+			required("relation", "how"),
 		},
 		PrimaryKey: []string{"rule_id", "related_rule_id", "relation"},
 		ForeignKeys: []ddl.ForeignKey{

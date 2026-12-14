@@ -108,8 +108,8 @@ func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model
 var ErrNotAtRev = errNotAtRev
 
 // HeldToLock is the check AtLock makes of a cached release against lock's
-// bundle_digest, for the tests of what it refuses.
-func HeldToLock(tree port.Tree, lock *model.ProjectLock, book model.Root) error {
+// file digests, for the tests of what it refuses.
+func HeldToLock(tree port.Tree, lock *model.LockRecord, book model.Root) error {
 	return heldToLock(tree, lock)(book)
 }
 
