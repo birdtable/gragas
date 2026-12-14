@@ -27,30 +27,6 @@ func decisionOf(m *ordered.Map) model.Decision {
 	return d
 }
 
-func exclusionOf(m *ordered.Map) model.Exclusion {
-	e := model.Exclusion{
-		Overlay: m.Str("overlay"), Rule: model.RuleID(m.Str("rule")), Number: intOf(m.Val("number")),
-		Decision: m.Str("decision"), Who: m.Str("who"), When: m.Str("when"),
-	}
-	if l := m.Sub("lifted"); l != nil {
-		e.Lifted = &model.Lifted{Decision: l.Str("decision"), Who: l.Str("who"), When: l.Str("when")}
-	}
-	return e
-}
-
-// proposalOf reads a proposal; its document is kept opaque, as given, since
-// its schema is the contract's.
-func proposalOf(m *ordered.Map) model.Proposal {
-	p := model.Proposal{
-		Format: model.FormatVersion, Slug: m.Str("slug"), Target: m.Str("target"), State: model.ProposalState(m.Str("state")),
-		Link: m.Str("link"), Opened: m.Str("opened"),
-	}
-	if d, ok := ordered.Plain(m.Sub("document")).(map[string]any); ok {
-		p.Document = d
-	}
-	return p
-}
-
 func lifecycleOf(m *ordered.Map) model.Lifecycle {
 	return model.Lifecycle{
 		Status: model.Status(m.Str("status")), Owner: m.Str("owner"), ReviewBy: m.Str("review_by"),

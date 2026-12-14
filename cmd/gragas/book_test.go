@@ -213,24 +213,3 @@ func TestTheNamesListIsReadFromAFolderOutsideTheRepositoryByTheRealTree(t *testi
 		t.Fatalf("report = %+v, %v", r.Findings, err)
 	}
 }
-
-func TestATranslationWithAWrongHashFormIsAFindingWithItsLineFromTheRealSchema(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	for p, text := range map[string]string{
-		"rulebook.yaml": realIdentity, "structure.yaml": realStructure, "language/go/rules/errors.yaml": realRules,
-		"translations/fr/errors.yaml": "format: 3\ntranslations:\n  - entity: rule:go.errors.1\n    field: statement\n    language: fr\n    text: x\n    hash: SHA256:ABC\n",
-	} {
-		full := filepath.Join(dir, filepath.FromSlash(p))
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		filestest.WriteFile(t, full, []byte(text))
-	}
-	p := world(nil, config.Config{})
-	root := opened(t, p, dir)
-	r, err := coreapi.LoadBook(t.Context(), p, root)
-	if err != nil || len(r.Findings) == 0 || !strings.HasPrefix(r.Findings[0].Entity, "translations/fr/errors.yaml:") {
-		t.Fatalf("report = %+v, %v", r.Findings, err)
-	}
-}

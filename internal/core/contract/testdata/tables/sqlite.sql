@@ -1,3 +1,37 @@
+CREATE TABLE IF NOT EXISTS binding_options (
+  rule_id TEXT NOT NULL,
+  n INTEGER NOT NULL CHECK (n >= 1),
+  name TEXT NOT NULL CHECK (name <> ''),
+  value_type TEXT NOT NULL CHECK (value_type IN ('string', 'number', 'boolean', 'list', 'object')),
+  is_required INTEGER NOT NULL CHECK (is_required IN (0, 1)),
+  config_key TEXT NOT NULL CHECK (config_key <> ''),
+  stricter TEXT NOT NULL CHECK (stricter IN ('higher', 'lower', 'on', 'off', 'none')),
+  PRIMARY KEY (rule_id, n, name),
+  FOREIGN KEY (rule_id, n) REFERENCES bindings (rule_id, n) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS bindings (
+  rule_id TEXT NOT NULL,
+  n INTEGER NOT NULL CHECK (n >= 1),
+  tool_id TEXT NOT NULL,
+  target TEXT NOT NULL CHECK (target <> ''),
+  entry TEXT NOT NULL CHECK (entry <> ''),
+  entry_value TEXT,
+  options TEXT,
+  severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
+  reason TEXT CHECK (reason <> '' AND severity = 'off'),
+  rung INTEGER NOT NULL CHECK (rung >= 0 AND rung <= 6),
+  run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
+  remedy TEXT CHECK (remedy <> ''),
+  pair INTEGER CHECK (pair >= 1),
+  pair_path TEXT CHECK (pair_path <> ''),
+  tightens TEXT CHECK (tightens <> ''),
+  checker TEXT CHECK (checker <> ''),
+  PRIMARY KEY (rule_id, n),
+  FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (tool_id) REFERENCES tools (tool_id) DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (rule_id, pair) REFERENCES example_pairs (rule_id, number) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX IF NOT EXISTS bindings_entry ON bindings (rule_id, tool_id, target, entry);
 CREATE TABLE IF NOT EXISTS decisions (
   decision_id TEXT NOT NULL CHECK (decision_id <> ''),
   title TEXT NOT NULL CHECK (title <> ''),
@@ -35,6 +69,13 @@ CREATE TABLE IF NOT EXISTS documents (
   PRIMARY KEY (document_id),
   FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+CREATE TABLE IF NOT EXISTS example_pairs (
+  rule_id TEXT NOT NULL,
+  number INTEGER NOT NULL CHECK (number >= 1),
+  target TEXT NOT NULL CHECK (target <> ''),
+  PRIMARY KEY (rule_id, number),
+  FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id TEXT NOT NULL,
   scope_id TEXT NOT NULL,
@@ -196,4 +237,9 @@ CREATE TABLE IF NOT EXISTS terms (
   literal TEXT CHECK (literal <> ''),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
   PRIMARY KEY (term_id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS tools (
+  tool_id TEXT NOT NULL CHECK (tool_id <> ''),
+  description TEXT NOT NULL CHECK (description <> ''),
+  PRIMARY KEY (tool_id)
 ) STRICT;

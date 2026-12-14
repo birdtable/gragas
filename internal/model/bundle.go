@@ -29,9 +29,6 @@ type Bundle struct {
 	// the book's rules. Display only: the bundle carries what the link context
 	// derived and decides nothing on it.
 	Held []Held `json:"held"`
-	// Translations are the book's translations, each with whether the text it
-	// translated has changed since. Display only.
-	Translations []BundleTranslation `json:"translations"`
 	// Guides are the path of each part's guide, by part slug, for the parts
 	// that have one. Display only.
 	Guides map[string]string `json:"guides,omitempty"`
@@ -121,15 +118,6 @@ type BundleRelease struct {
 	Date string `json:"date"`
 	// Note is the release note, "" for none. Display only.
 	Note string `json:"note,omitempty"`
-}
-
-// BundleTranslation is one translation with whether it is stale: the text it
-// translated has changed since its hash was recorded.
-type BundleTranslation struct {
-	Translation
-	// Stale says the authoritative text changed after it was translated.
-	// Display only: a rendering marks it.
-	Stale bool `json:"stale"`
 }
 
 // BundleAdapter is the plugin that serves one tool.

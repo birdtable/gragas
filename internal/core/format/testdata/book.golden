@@ -225,68 +225,8 @@
       "date": "2026-10-30"
     }
   ],
-  "Exclusions": [
-    {
-      "overlay": "example",
-      "rule": "base.errors.1",
-      "number": 1,
-      "decision": "wrap-errors",
-      "who": "team-a",
-      "when": "2026-11-02T10:00:00Z",
-      "lifted": {
-        "decision": "wrap-errors",
-        "who": "team-a",
-        "when": "2026-11-03T10:00:00Z"
-      }
-    }
-  ],
-  "Proposals": [
-    {
-      "format": 3,
-      "slug": "tighten-wrap",
-      "target": "base",
-      "state": "open",
-      "link": "https://example.test/pull/1",
-      "opened": "2026-11-04",
-      "document": {
-        "contract": "2.0",
-        "proposal": {
-          "change": {
-            "anatomy": "A wrapped error names its step."
-          },
-          "link": "https://example.test/pull/1",
-          "opened": "2026-11-04",
-          "slug": "tighten-wrap",
-          "state": "open",
-          "target": "base"
-        }
-      }
-    }
-  ],
-  "Translations": [
-    {
-      "entity": "rule:go.errors.1",
-      "field": "statement",
-      "language": "fr",
-      "text": "Enveloppez une erreur avec ce qui était en cours.",
-      "hash": "sha256:2eeaad265b9cd5c91e2783a32f74a5d2dc23b123c29cc116289d71c7d0a1d690"
-    },
-    {
-      "entity": "rule:go.errors.1",
-      "field": "reasoning.definition",
-      "language": "fr",
-      "text": "Une erreur dit ce qui a échoué et ce qui était en cours.",
-      "hash": "sha256:f3e17c194cc69178a98115219e19f39e89a7079df9c805a6d52f938a4d8399db"
-    }
-  ],
+  "Exclusions": null,
   "RuleMaps": null,
-  "BindingRecords": [
-    {
-      "Path": "bindings/tighten-errors.yaml",
-      "Digest": "sha256:f0cbdf2a08a36336c24d9f4bc96a78af67d8a3d8abf499ce2333679c82be5b46",
-      "Data": "c3ViamVjdDogYmFzZS5lcnJvcnMuMQpub3Q6IFthIHNjaGVtYSwgbm90aGluZyByZWFkcyB0aGlzCg=="
-    }
-  ],
   "History": [
     {
       "format": 3,

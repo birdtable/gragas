@@ -27,6 +27,7 @@ func Tables() []ddl.Table {
 		exemptions(), exemptionSources(), ruleSources(), ruleRelations(),
 		sources(), decisions(), terms(), documents(), documentSections(),
 		locks(), lockFiles(), lockTools(), lockPlugins(),
+		tools(), exampleTargets(), bindings(), bindingOptions(),
 	}
 }
 

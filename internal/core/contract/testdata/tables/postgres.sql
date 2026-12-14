@@ -1,3 +1,58 @@
+CREATE TABLE IF NOT EXISTS binding_options (
+  rule_id TEXT NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  name TEXT NOT NULL CHECK (name <> ''),
+  value_type TEXT NOT NULL CHECK (value_type IN ('string', 'number', 'boolean', 'list', 'object')),
+  is_required BIGINT NOT NULL CHECK (is_required IN (0, 1)),
+  config_key TEXT NOT NULL CHECK (config_key <> ''),
+  stricter TEXT NOT NULL CHECK (stricter IN ('higher', 'lower', 'on', 'off', 'none')),
+  PRIMARY KEY (rule_id, n, name)
+);
+COMMENT ON TABLE binding_options IS E'binding_options are the options a binding declares for its tool''s entry, one row for each option: what it is called, the type of its value, whether the entry must set it, the key the tool''s own config calls it, and which way of the option''s values is the stricter.';
+COMMENT ON COLUMN binding_options.rule_id IS E'the rule the binding holds';
+COMMENT ON COLUMN binding_options.n IS E'the binding''s position in the rule''s list, from 1';
+COMMENT ON COLUMN binding_options.name IS E'the option''s name in the rule''s file';
+COMMENT ON COLUMN binding_options.value_type IS E'the type of the option''s value';
+COMMENT ON COLUMN binding_options.is_required IS E'whether the entry must set the option';
+COMMENT ON COLUMN binding_options.config_key IS E'the key the tool''s own config calls it';
+COMMENT ON COLUMN binding_options.stricter IS E'which way of its values is the stricter; none when they have no order';
+CREATE TABLE IF NOT EXISTS bindings (
+  rule_id TEXT NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  tool_id TEXT NOT NULL,
+  target TEXT NOT NULL CHECK (target <> ''),
+  entry TEXT NOT NULL CHECK (entry <> ''),
+  entry_value TEXT,
+  options TEXT,
+  severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
+  reason TEXT CHECK (reason <> '' AND severity = 'off'),
+  rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
+  run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
+  remedy TEXT CHECK (remedy <> ''),
+  pair BIGINT CHECK (pair >= 1),
+  pair_path TEXT CHECK (pair_path <> ''),
+  tightens TEXT CHECK (tightens <> ''),
+  checker TEXT CHECK (checker <> ''),
+  PRIMARY KEY (rule_id, n)
+);
+COMMENT ON TABLE bindings IS E'bindings are the checks that hold a rule, one per tool entry. A binding''s entry and its value are named entry and entry_value, since key and value are reserved words. The rule''s line carries no position for a binding, so n is derived at load from its place in the list, as a source''s is.';
+COMMENT ON COLUMN bindings.rule_id IS E'the rule the binding holds';
+COMMENT ON COLUMN bindings.n IS E'the binding''s position in the rule''s list, from 1';
+COMMENT ON COLUMN bindings.tool_id IS E'the tool that checks';
+COMMENT ON COLUMN bindings.target IS E'the target type the tool is run on';
+COMMENT ON COLUMN bindings.entry IS E'the tool''s entry; at rung 6 the review question';
+COMMENT ON COLUMN bindings.entry_value IS E'the entry''s value, any value, as JSON';
+COMMENT ON COLUMN bindings.options IS E'the entry''s options, a mapping, as JSON';
+COMMENT ON COLUMN bindings.severity IS E'error, warning, info or off';
+COMMENT ON COLUMN bindings.reason IS E'why the entry is off';
+COMMENT ON COLUMN bindings.rung IS E'0 an upstream preset to 6 a review';
+COMMENT ON COLUMN bindings.run_point IS E'when it runs';
+COMMENT ON COLUMN bindings.remedy IS E'the tool''s fixer, named and never run';
+COMMENT ON COLUMN bindings.pair IS E'the number of the pair that proves the binding';
+COMMENT ON COLUMN bindings.pair_path IS E'the path the pair stands at in the fixture it runs in';
+COMMENT ON COLUMN bindings.tightens IS E'the rule of a parent or an import this binding tightens';
+COMMENT ON COLUMN bindings.checker IS E'the checker-code declaration the entry comes from';
+CREATE UNIQUE INDEX IF NOT EXISTS bindings_entry ON bindings (rule_id, tool_id, target, entry);
 CREATE TABLE IF NOT EXISTS decisions (
   decision_id TEXT NOT NULL CHECK (decision_id <> ''),
   title TEXT NOT NULL CHECK (title <> ''),
@@ -56,6 +111,16 @@ COMMENT ON TABLE documents IS E'documents are the guides a rulebook carries, eac
 COMMENT ON COLUMN documents.document_id IS E'the document''s slug';
 COMMENT ON COLUMN documents.source_id IS E'the source the document is';
 COMMENT ON COLUMN documents.title IS E'what it is called';
+CREATE TABLE IF NOT EXISTS example_pairs (
+  rule_id TEXT NOT NULL,
+  number BIGINT NOT NULL CHECK (number >= 1),
+  target TEXT NOT NULL CHECK (target <> ''),
+  PRIMARY KEY (rule_id, number)
+);
+COMMENT ON TABLE example_pairs IS E'example_pairs are the pairs of a rule, each one a good file and a bad one in a target type, which a proof run places at a binding''s pair path.';
+COMMENT ON COLUMN example_pairs.rule_id IS E'the rule the pair is of';
+COMMENT ON COLUMN example_pairs.number IS E'the pair''s folder number, from 1';
+COMMENT ON COLUMN example_pairs.target IS E'the target type the pair is written in';
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id TEXT NOT NULL,
   scope_id TEXT NOT NULL,
@@ -294,6 +359,34 @@ COMMENT ON COLUMN terms.term_id IS E'the term''s slug';
 COMMENT ON COLUMN terms.definition IS E'what the word means';
 COMMENT ON COLUMN terms.literal IS E'the header name, package or other literal it stands for';
 COMMENT ON COLUMN terms.status IS E'a retired term stays in the file and no statement may use it';
+CREATE TABLE IF NOT EXISTS tools (
+  tool_id TEXT NOT NULL CHECK (tool_id <> ''),
+  description TEXT NOT NULL CHECK (description <> ''),
+  PRIMARY KEY (tool_id)
+);
+COMMENT ON TABLE tools IS E'tools are the checking tools a binding names, by their slug.';
+COMMENT ON COLUMN tools.tool_id IS E'the tool''s slug';
+COMMENT ON COLUMN tools.description IS E'what the tool checks';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'binding_options_rule_id_n_fkey' AND conrelid = 'binding_options'::regclass) THEN
+    ALTER TABLE binding_options ADD CONSTRAINT binding_options_rule_id_n_fkey FOREIGN KEY (rule_id, n) REFERENCES bindings (rule_id, n) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bindings_rule_id_fkey' AND conrelid = 'bindings'::regclass) THEN
+    ALTER TABLE bindings ADD CONSTRAINT bindings_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bindings_tool_id_fkey' AND conrelid = 'bindings'::regclass) THEN
+    ALTER TABLE bindings ADD CONSTRAINT bindings_tool_id_fkey FOREIGN KEY (tool_id) REFERENCES tools (tool_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bindings_rule_id_pair_fkey' AND conrelid = 'bindings'::regclass) THEN
+    ALTER TABLE bindings ADD CONSTRAINT bindings_rule_id_pair_fkey FOREIGN KEY (rule_id, pair) REFERENCES example_pairs (rule_id, number) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'decisions_supersedes_fkey' AND conrelid = 'decisions'::regclass) THEN
     ALTER TABLE decisions ADD CONSTRAINT decisions_supersedes_fkey FOREIGN KEY (supersedes) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED;
@@ -312,6 +405,11 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'documents_source_id_fkey' AND conrelid = 'documents'::regclass) THEN
     ALTER TABLE documents ADD CONSTRAINT documents_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'example_pairs_rule_id_fkey' AND conrelid = 'example_pairs'::regclass) THEN
+    ALTER TABLE example_pairs ADD CONSTRAINT example_pairs_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN

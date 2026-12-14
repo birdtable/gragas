@@ -165,7 +165,6 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		doc.Health = *h
 		doc.Release.Health = h
 	}
-	w.unplaced()
 	if len(w.refused) > 0 {
 		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "the contract has no place for " + strings.Join(w.refused, "; ")}
 	}
@@ -176,7 +175,6 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 // fields, and keeps what it could not place, so every refusal is named.
 type bundleWriter struct {
 	b       model.Bundle
-	placed  map[int]bool
 	refused []string
 }
 
@@ -252,66 +250,13 @@ func (w *bundleWriter) health() *mc.Health {
 	return h
 }
 
-// translationsOf are the translations of entity, a kind and a key as the book
-// names it ("rule:go.errors.1"), in the book's order, each marked placed.
-func (w *bundleWriter) translationsOf(entity string) []mc.Translation {
-	var out []mc.Translation
-	for i, t := range w.b.Translations {
-		if t.Entity != entity {
-			continue
-		}
-		if w.placed == nil {
-			w.placed = map[int]bool{}
-		}
-		w.placed[i] = true
-		field, ok := translatedFields()[t.Field]
-		if !ok {
-			w.refuse("the translation of %s %s into %s: contract %s has no field for it", t.Entity, t.Field, t.Language, w.b.Contract)
-			continue
-		}
-		_, key, _ := strings.Cut(t.Entity, ":")
-		out = append(out, mc.Translation{
-			Entity:            mc.Text(key),
-			Field:             mc.Slug(field),
-			Language:          mc.Language(t.Language),
-			Text:              mc.Text(t.Text),
-			AuthoritativeHash: mc.Digest(t.Hash),
-			Stale:             t.Stale,
-		})
-	}
-	return out
-}
-
-// unplaced refuses each translation no entity of the bundle carries: a
-// translation of a decision or a source, which contract 1.4 has no list for,
-// or of an entity the book does not hold.
-func (w *bundleWriter) unplaced() {
-	for i, t := range w.b.Translations {
-		if !w.placed[i] {
-			w.refuse("the translation of %s %s into %s: the bundle carries no translations of it", t.Entity, t.Field, t.Language)
-		}
-	}
-}
-
-// translatedFields are the translatable fields the contract has a field for,
-// by the book's name of the field: the reasoning's definition is the rule's
-// reasoning. A list item's translation, as reasoning.pros[2], has none.
-func translatedFields() map[string]string {
-	return map[string]string{
-		"statement":            "statement",
-		"reasoning.definition": "reasoning",
-		"definition":           "definition",
-	}
-}
-
 func (w *bundleWriter) terms() []mc.Term {
 	var out []mc.Term
 	for _, t := range w.b.Book.Terms {
 		out = append(out, mc.Term{
-			Slug:         mc.Slug(t.Slug),
-			Definition:   mc.Text(t.Definition),
-			Literal:      mc.TextOrEmpty(t.Literal),
-			Translations: w.translationsOf("term:" + t.Slug),
+			Slug:       mc.Slug(t.Slug),
+			Definition: mc.Text(t.Definition),
+			Literal:    mc.TextOrEmpty(t.Literal),
 		})
 	}
 	return out
@@ -361,7 +306,6 @@ func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
 		Origin:       mc.Origin(r.Origin),
 		Sources:      citedOf(r.Sources),
 		Bindings:     mapped(r.Bindings, func(x model.Binding) mc.Text { return entryText(x.Tool, x.Key) }),
-		Translations: w.translationsOf("rule:" + string(r.ID)),
 		Anchor:       mc.TextOrEmpty(w.b.Book.Anchors[r.ID]),
 		TrialShipped: mapped(w.b.TrialShipped[r.ID], func(v string) mc.Semver { return mc.Semver(v) }),
 	}
