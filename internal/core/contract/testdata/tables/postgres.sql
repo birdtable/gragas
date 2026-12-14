@@ -1,3 +1,29 @@
+CREATE TABLE IF NOT EXISTS decisions (
+  decision_id TEXT NOT NULL CHECK (decision_id <> ''),
+  title TEXT NOT NULL CHECK (title <> ''),
+  text TEXT NOT NULL CHECK (text <> ''),
+  rejected TEXT NOT NULL,
+  cited_sources TEXT NOT NULL,
+  cited_rules TEXT NOT NULL,
+  cited_bindings TEXT NOT NULL,
+  who TEXT NOT NULL CHECK (who <> ''),
+  decided_on TEXT NOT NULL CHECK (decided_on <> ''),
+  supersedes TEXT CHECK (supersedes <> ''),
+  superseded_by TEXT CHECK (superseded_by <> ''),
+  PRIMARY KEY (decision_id)
+);
+COMMENT ON TABLE decisions IS E'decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.';
+COMMENT ON COLUMN decisions.decision_id IS E'the decision''s slug, which history, exclusions and rules name';
+COMMENT ON COLUMN decisions.title IS E'what it is called';
+COMMENT ON COLUMN decisions.text IS E'what was decided and why';
+COMMENT ON COLUMN decisions.rejected IS E'the options that were not taken, [] when none';
+COMMENT ON COLUMN decisions.cited_sources IS E'the slugs of the sources it rests on, [] when none';
+COMMENT ON COLUMN decisions.cited_rules IS E'the ids of the rules it rests on, [] when none';
+COMMENT ON COLUMN decisions.cited_bindings IS E'the bindings it rests on, each <rule id> <tool> <key>, [] when none';
+COMMENT ON COLUMN decisions.who IS E'who decided it';
+COMMENT ON COLUMN decisions.decided_on IS E'the day, YYYY-MM-DD';
+COMMENT ON COLUMN decisions.supersedes IS E'the decision this one replaces';
+COMMENT ON COLUMN decisions.superseded_by IS E'the decision that replaced this one';
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id TEXT NOT NULL CHECK (dimension_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
@@ -8,6 +34,28 @@ COMMENT ON TABLE dimensions IS E'dimensions are the ways a tag can say what a pa
 COMMENT ON COLUMN dimensions.dimension_id IS E'the dimension''s own name, read from the rulebook';
 COMMENT ON COLUMN dimensions.description IS E'what the dimension tells about a package';
 COMMENT ON COLUMN dimensions.when_missing IS E'what happens when a package has no tag of it';
+CREATE TABLE IF NOT EXISTS document_sections (
+  document_id TEXT NOT NULL CHECK (document_id <> ''),
+  n BIGINT NOT NULL CHECK (n >= 1),
+  heading TEXT NOT NULL CHECK (heading <> ''),
+  body TEXT NOT NULL CHECK (body <> ''),
+  PRIMARY KEY (document_id, n)
+);
+COMMENT ON TABLE document_sections IS E'document_sections hold a document''s long text, one row for each section in the order it is read.';
+COMMENT ON COLUMN document_sections.document_id IS E'the document';
+COMMENT ON COLUMN document_sections.n IS E'the section''s position, from 1';
+COMMENT ON COLUMN document_sections.heading IS E'its heading';
+COMMENT ON COLUMN document_sections.body IS E'its text';
+CREATE TABLE IF NOT EXISTS documents (
+  document_id TEXT NOT NULL CHECK (document_id <> ''),
+  source_id TEXT NOT NULL CHECK (source_id <> ''),
+  title TEXT NOT NULL CHECK (title <> ''),
+  PRIMARY KEY (document_id)
+);
+COMMENT ON TABLE documents IS E'documents are the guides a rulebook carries, each one a source. The text of a document is in its sections, which are a table of their own.';
+COMMENT ON COLUMN documents.document_id IS E'the document''s slug';
+COMMENT ON COLUMN documents.source_id IS E'the source the document is';
+COMMENT ON COLUMN documents.title IS E'what it is called';
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id TEXT NOT NULL,
   scope_id TEXT NOT NULL,
@@ -176,6 +224,22 @@ CREATE TABLE IF NOT EXISTS scopes (
 COMMENT ON TABLE scopes IS E'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
 COMMENT ON COLUMN scopes.scope_id IS E'the scope''s own name, assigned in the rulebook';
 COMMENT ON COLUMN scopes.description IS E'where it applies';
+CREATE TABLE IF NOT EXISTS sources (
+  source_id TEXT NOT NULL CHECK (source_id <> ''),
+  kind TEXT NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
+  title TEXT NOT NULL CHECK (title <> ''),
+  locator TEXT NOT NULL CHECK (locator <> ''),
+  attribution TEXT CHECK (attribution <> ''),
+  verified TEXT CHECK (verified <> ''),
+  PRIMARY KEY (source_id)
+);
+COMMENT ON TABLE sources IS E'sources are the things the rules cite: a standard, a guide, a study, an incident, a decision record, a vendor''s document or an own decision.';
+COMMENT ON COLUMN sources.source_id IS E'the source''s slug, which a citation names';
+COMMENT ON COLUMN sources.kind IS E'what it is';
+COMMENT ON COLUMN sources.title IS E'what it is called';
+COMMENT ON COLUMN sources.locator IS E'where it is: a URL, an ISBN, a DOI, an RFC or a decision slug';
+COMMENT ON COLUMN sources.attribution IS E'who wrote it, when credited';
+COMMENT ON COLUMN sources.verified IS E'the day someone opened it, YYYY-MM-DD';
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT GENERATED ALWAYS AS IDENTITY NOT NULL,
   tag_id TEXT NOT NULL,
@@ -218,9 +282,46 @@ COMMENT ON TABLE tags IS E'tags are the values of a dimension a package or a fil
 COMMENT ON COLUMN tags.tag_id IS E'the tag''s own name';
 COMMENT ON COLUMN tags.dimension_id IS E'the dimension the tag is a value of';
 COMMENT ON COLUMN tags.description IS E'what holding the tag says';
+CREATE TABLE IF NOT EXISTS terms (
+  term_id TEXT NOT NULL CHECK (term_id <> ''),
+  definition TEXT NOT NULL CHECK (definition <> ''),
+  literal TEXT CHECK (literal <> ''),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
+  PRIMARY KEY (term_id)
+);
+COMMENT ON TABLE terms IS E'terms are the words a rulebook defines once.';
+COMMENT ON COLUMN terms.term_id IS E'the term''s slug';
+COMMENT ON COLUMN terms.definition IS E'what the word means';
+COMMENT ON COLUMN terms.literal IS E'the header name, package or other literal it stands for';
+COMMENT ON COLUMN terms.status IS E'a retired term stays in the file and no statement may use it';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'decisions_supersedes_fkey' AND conrelid = 'decisions'::regclass) THEN
+    ALTER TABLE decisions ADD CONSTRAINT decisions_supersedes_fkey FOREIGN KEY (supersedes) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'decisions_superseded_by_fkey' AND conrelid = 'decisions'::regclass) THEN
+    ALTER TABLE decisions ADD CONSTRAINT decisions_superseded_by_fkey FOREIGN KEY (superseded_by) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_sections_document_id_fkey' AND conrelid = 'document_sections'::regclass) THEN
+    ALTER TABLE document_sections ADD CONSTRAINT document_sections_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents (document_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'documents_source_id_fkey' AND conrelid = 'documents'::regclass) THEN
+    ALTER TABLE documents ADD CONSTRAINT documents_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exemption_sources_rule_id_scope_id_fkey' AND conrelid = 'exemption_sources'::regclass) THEN
     ALTER TABLE exemption_sources ADD CONSTRAINT exemption_sources_rule_id_scope_id_fkey FOREIGN KEY (rule_id, scope_id) REFERENCES exemptions (rule_id, scope_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exemption_sources_source_id_fkey' AND conrelid = 'exemption_sources'::regclass) THEN
+    ALTER TABLE exemption_sources ADD CONSTRAINT exemption_sources_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN
@@ -261,6 +362,11 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rule_sources_rule_id_fkey' AND conrelid = 'rule_sources'::regclass) THEN
     ALTER TABLE rule_sources ADD CONSTRAINT rule_sources_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rule_sources_source_id_fkey' AND conrelid = 'rule_sources'::regclass) THEN
+    ALTER TABLE rule_sources ADD CONSTRAINT rule_sources_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (source_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN

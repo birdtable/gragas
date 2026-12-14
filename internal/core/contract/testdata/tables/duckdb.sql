@@ -1,3 +1,29 @@
+CREATE TABLE IF NOT EXISTS decisions (
+  decision_id VARCHAR NOT NULL CHECK (decision_id <> ''),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  text VARCHAR NOT NULL CHECK (text <> ''),
+  rejected VARCHAR[] NOT NULL,
+  cited_sources VARCHAR[] NOT NULL,
+  cited_rules VARCHAR[] NOT NULL,
+  cited_bindings VARCHAR[] NOT NULL,
+  who VARCHAR NOT NULL CHECK (who <> ''),
+  decided_on VARCHAR NOT NULL CHECK (decided_on <> ''),
+  supersedes VARCHAR CHECK (supersedes <> ''),
+  superseded_by VARCHAR CHECK (superseded_by <> ''),
+  PRIMARY KEY (decision_id)
+);
+COMMENT ON TABLE decisions IS 'decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.';
+COMMENT ON COLUMN decisions.decision_id IS 'the decision''s slug, which history, exclusions and rules name';
+COMMENT ON COLUMN decisions.title IS 'what it is called';
+COMMENT ON COLUMN decisions.text IS 'what was decided and why';
+COMMENT ON COLUMN decisions.rejected IS 'the options that were not taken, [] when none';
+COMMENT ON COLUMN decisions.cited_sources IS 'the slugs of the sources it rests on, [] when none';
+COMMENT ON COLUMN decisions.cited_rules IS 'the ids of the rules it rests on, [] when none';
+COMMENT ON COLUMN decisions.cited_bindings IS 'the bindings it rests on, each <rule id> <tool> <key>, [] when none';
+COMMENT ON COLUMN decisions.who IS 'who decided it';
+COMMENT ON COLUMN decisions.decided_on IS 'the day, YYYY-MM-DD';
+COMMENT ON COLUMN decisions.supersedes IS 'the decision this one replaces';
+COMMENT ON COLUMN decisions.superseded_by IS 'the decision that replaced this one';
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
@@ -8,6 +34,28 @@ COMMENT ON TABLE dimensions IS 'dimensions are the ways a tag can say what a pac
 COMMENT ON COLUMN dimensions.dimension_id IS 'the dimension''s own name, read from the rulebook';
 COMMENT ON COLUMN dimensions.description IS 'what the dimension tells about a package';
 COMMENT ON COLUMN dimensions.when_missing IS 'what happens when a package has no tag of it';
+CREATE TABLE IF NOT EXISTS document_sections (
+  document_id VARCHAR NOT NULL CHECK (document_id <> ''),
+  n BIGINT NOT NULL CHECK (n >= 1),
+  heading VARCHAR NOT NULL CHECK (heading <> ''),
+  body VARCHAR NOT NULL CHECK (body <> ''),
+  PRIMARY KEY (document_id, n)
+);
+COMMENT ON TABLE document_sections IS 'document_sections hold a document''s long text, one row for each section in the order it is read.';
+COMMENT ON COLUMN document_sections.document_id IS 'the document';
+COMMENT ON COLUMN document_sections.n IS 'the section''s position, from 1';
+COMMENT ON COLUMN document_sections.heading IS 'its heading';
+COMMENT ON COLUMN document_sections.body IS 'its text';
+CREATE TABLE IF NOT EXISTS documents (
+  document_id VARCHAR NOT NULL CHECK (document_id <> ''),
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  PRIMARY KEY (document_id)
+);
+COMMENT ON TABLE documents IS 'documents are the guides a rulebook carries, each one a source. The text of a document is in its sections, which are a table of their own.';
+COMMENT ON COLUMN documents.document_id IS 'the document''s slug';
+COMMENT ON COLUMN documents.source_id IS 'the source the document is';
+COMMENT ON COLUMN documents.title IS 'what it is called';
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id VARCHAR NOT NULL,
   scope_id VARCHAR NOT NULL,
@@ -176,6 +224,22 @@ CREATE TABLE IF NOT EXISTS scopes (
 COMMENT ON TABLE scopes IS 'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
 COMMENT ON COLUMN scopes.scope_id IS 'the scope''s own name, assigned in the rulebook';
 COMMENT ON COLUMN scopes.description IS 'where it applies';
+CREATE TABLE IF NOT EXISTS sources (
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  kind VARCHAR NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  locator VARCHAR NOT NULL CHECK (locator <> ''),
+  attribution VARCHAR CHECK (attribution <> ''),
+  verified VARCHAR CHECK (verified <> ''),
+  PRIMARY KEY (source_id)
+);
+COMMENT ON TABLE sources IS 'sources are the things the rules cite: a standard, a guide, a study, an incident, a decision record, a vendor''s document or an own decision.';
+COMMENT ON COLUMN sources.source_id IS 'the source''s slug, which a citation names';
+COMMENT ON COLUMN sources.kind IS 'what it is';
+COMMENT ON COLUMN sources.title IS 'what it is called';
+COMMENT ON COLUMN sources.locator IS 'where it is: a URL, an ISBN, a DOI, an RFC or a decision slug';
+COMMENT ON COLUMN sources.attribution IS 'who wrote it, when credited';
+COMMENT ON COLUMN sources.verified IS 'the day someone opened it, YYYY-MM-DD';
 CREATE SEQUENCE IF NOT EXISTS tag_matchers_matcher_id_seq;
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT DEFAULT nextval('tag_matchers_matcher_id_seq') NOT NULL,
@@ -219,3 +283,15 @@ COMMENT ON TABLE tags IS 'tags are the values of a dimension a package or a file
 COMMENT ON COLUMN tags.tag_id IS 'the tag''s own name';
 COMMENT ON COLUMN tags.dimension_id IS 'the dimension the tag is a value of';
 COMMENT ON COLUMN tags.description IS 'what holding the tag says';
+CREATE TABLE IF NOT EXISTS terms (
+  term_id VARCHAR NOT NULL CHECK (term_id <> ''),
+  definition VARCHAR NOT NULL CHECK (definition <> ''),
+  literal VARCHAR CHECK (literal <> ''),
+  status VARCHAR DEFAULT 'active' NOT NULL CHECK (status IN ('active', 'retired')),
+  PRIMARY KEY (term_id)
+);
+COMMENT ON TABLE terms IS 'terms are the words a rulebook defines once.';
+COMMENT ON COLUMN terms.term_id IS 'the term''s slug';
+COMMENT ON COLUMN terms.definition IS 'what the word means';
+COMMENT ON COLUMN terms.literal IS 'the header name, package or other literal it stands for';
+COMMENT ON COLUMN terms.status IS 'a retired term stays in the file and no statement may use it';
