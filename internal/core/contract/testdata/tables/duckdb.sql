@@ -51,20 +51,6 @@ COMMENT ON COLUMN lock.release IS 'the rulebook''s short name';
 COMMENT ON COLUMN lock.version IS 'the release, a semantic version with no v';
 COMMENT ON COLUMN lock.fingerprint IS 'the content hash of the release''s tree, as the pin holds it';
 COMMENT ON COLUMN lock.commit IS 'the commit the release''s tag names, null for a release read from a folder';
-CREATE TABLE IF NOT EXISTS lock_accepted (
-  entry BIGINT NOT NULL CHECK (entry >= 1),
-  who VARCHAR NOT NULL CHECK (who <> ''),
-  day VARCHAR NOT NULL CHECK (day <> ''),
-  plan VARCHAR NOT NULL CHECK (plan <> ''),
-  command VARCHAR NOT NULL CHECK (command <> ''),
-  PRIMARY KEY (entry)
-);
-COMMENT ON TABLE lock_accepted IS 'lock_accepted is the yes of each plan the project accepted, in the order given. A project''s yes moves to its history file, and this table goes with it.';
-COMMENT ON COLUMN lock_accepted.entry IS 'the place of the yes, from 1';
-COMMENT ON COLUMN lock_accepted.who IS 'who said yes';
-COMMENT ON COLUMN lock_accepted.day IS 'the day, as 2006-01-02';
-COMMENT ON COLUMN lock_accepted.plan IS 'the digest of the plan accepted';
-COMMENT ON COLUMN lock_accepted.command IS 'the command that was run';
 CREATE TABLE IF NOT EXISTS lock_files (
   path VARCHAR NOT NULL CHECK (path <> ''),
   digest VARCHAR NOT NULL CHECK (digest <> ''),
