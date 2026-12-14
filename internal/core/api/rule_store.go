@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/jsonl"
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -164,12 +166,13 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, root model.Root, who stri
 	}, func() string { return cmd })
 }
 
-// ApplyRuleStore writes a plan: rules.jsonl first, then the entry. A file that
-// is no longer what the plan read is refused and nothing is written over it. A
-// write that fails puts back the file it failed on and each file already
-// written, as the plan read it, each by a whole-file Replace, so a rule line
-// never stays without its entry; when a file cannot be put back the error names
-// it.
+// ApplyRuleStore writes a plan: rules.jsonl first, then the entry, both in one
+// run of the file journal (architecture 5, step 8). A file that is no longer
+// what the plan read is refused and nothing is written over it. A write that
+// fails rolls the run back, so each file is as the plan read it and a rule
+// line never stays without its entry; a run killed between the two files is
+// open in the journal, and recover rolls it back. A roll-back that fails is
+// joined to the cause.
 func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *model.RuleStorePlan) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("apply the rule plan: %w", err)
@@ -185,42 +188,50 @@ func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *mo
 		}
 		before[i] = cur
 	}
+	extra, err := apply.ExtraBytes(model.RunExtra{Command: plan.Command, Plan: string(plan.Digest)})
+	if err != nil {
+		return fmt.Errorf("the rule run could not be journalled: %w", err)
+	}
+	run := fmt.Sprintf("rule-%d-%s", p.Clock.Now().UnixNano(), digest.Hex([]byte(plan.Command))[:8])
+	ch, err := p.FileJournal.Begin(root, run, extra)
+	if err != nil {
+		return fmt.Errorf("the rule run could not be journalled: %w", err)
+	}
 	for i, w := range plan.Writes {
-		err := writePlanned(p, root, w, before[i])
-		if err != nil {
+		if err := writePlanned(ch, w, before[i]); err != nil {
 			err = fmt.Errorf("write %s: %w", w.Path, err)
-			for j := i; j >= 0; j-- {
-				if back := putBack(p, root, plan.Writes[j], before[j]); back != nil {
-					err = errors.Join(err, fmt.Errorf("put back %s: %w", plan.Writes[j].Path, back))
-				}
+			if back := ch.RollBack(); back != nil {
+				err = errors.Join(err, fmt.Errorf("the rule run could not be rolled back: %w", back))
 			}
 			return err
 		}
 	}
+	if err := ch.Done(); err != nil {
+		err = fmt.Errorf("the rule run could not be ended: %w", err)
+		if back := ch.RollBack(); back != nil {
+			err = errors.Join(err, fmt.Errorf("the rule run could not be rolled back: %w", back))
+		}
+		return err
+	}
 	return nil
 }
 
-// writePlanned puts one write of the plan in place. The writer has no append: the
-// plan was read from this file's bytes, which the digest check holds, so a line
-// goes after them whole.
-func writePlanned(p port.Ports, root model.Root, w model.RuleWrite, was []byte) error {
+// writePlanned puts one write of the plan in place through the run, the file
+// replaced only while it holds what the plan read. The plan was read from this
+// file's bytes, which the digest check holds, so a line goes after them whole.
+func writePlanned(ch port.FileChange, w model.RuleWrite, was []byte) error {
+	holds := ""
+	if was != nil {
+		holds = digest.Hex(was)
+	}
 	if !w.Append {
-		return p.Writer.Replace(root, w.Path, w.Data)
+		return ch.Replace(w.Path, w.Data, holds)
 	}
 	whole := bytes.Clone(was)
 	if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
 		whole = append(whole, '\n') // a torn last line is ended first
 	}
-	return p.Writer.Replace(root, w.Path, append(whole, w.Data...))
-}
-
-// putBack returns a file a plan wrote to what the plan read: its bytes, or no
-// file when there was none.
-func putBack(p port.Ports, root model.Root, w model.RuleWrite, was []byte) error {
-	if was == nil {
-		return p.Writer.Remove(root, w.Path)
-	}
-	return p.Writer.Replace(root, w.Path, was)
+	return ch.Replace(w.Path, append(whole, w.Data...), holds)
 }
 
 func validStrength(s model.Strength) bool { return slices.Contains(model.Strengths(), s) }

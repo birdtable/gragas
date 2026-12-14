@@ -13,6 +13,10 @@ a7378c2c06875a3c26c08883fb1d663d593226832fc6ff7e40c62544adccfc71 language/go/rul
 860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac structure.yaml
 --- boundaries
 before-intent
-before-intent
-before-intent
-before-intent
+after-intent
+after-intent
+between-files
+between-files
+after-record
+after-record
+after-record

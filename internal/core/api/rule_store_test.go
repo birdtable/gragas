@@ -23,6 +23,7 @@ func ruleStoreWorld(t *testing.T, rules string) (*porttesting.World, port.Ports,
 	t.Helper()
 	w := porttesting.NewWorld(t)
 	w.SeedStore(porttesting.StoreSeed{})
+	w.Instant(ruleStoreAt())
 	files := map[string]string{"history.jsonl": ""}
 	if rules != "" {
 		files["rules.jsonl"] = rules
@@ -161,5 +162,23 @@ func TestAFailedSecondWritePutsTheRuleLineBack(t *testing.T) {
 	}
 	if hist, _ := w.File(root, "history.jsonl"); hist != "" {
 		t.Errorf("history.jsonl is %q, want empty", hist)
+	}
+}
+
+// TestARuleApplyIsOneRunOfTheFileJournal: both files are written in one run
+// that ends done, so a kill between them leaves an open run for recover.
+// Risk: the two files are written outside the journal, and a kill between
+// them leaves a rule with no entry that nothing rolls back.
+func TestARuleApplyIsOneRunOfTheFileJournal(t *testing.T) {
+	t.Parallel()
+	_, p, root := ruleStoreWorld(t, ruleLineA)
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me@example.org", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	ruleApplied(t, p, root, plan, err)
+	runs, err := p.FileJournal.Runs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 1 || runs[0].Outcome != "done" {
+		t.Fatalf("the journal holds %+v, want one run, done", runs)
 	}
 }
