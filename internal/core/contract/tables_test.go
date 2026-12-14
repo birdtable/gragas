@@ -1,13 +1,9 @@
 package contract
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -232,68 +228,35 @@ func TestASourceCitedAtTwoPlacesIsKeptAndACopyWithNoPlaceIsRefused(t *testing.T)
 	}
 }
 
-// uncommented are the columns of every []ddl.Column literal in src that carry no
-// comment on a line of their own value, and the tables (functions returning a
-// ddl.Table) with no doc comment, by name or by position.
-func uncommented(t *testing.T, name, src string) []string {
-	t.Helper()
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, name, src, parser.ParseComments)
-	if err != nil {
-		t.Fatal(err)
-	}
+// uncommented are the tables of ts with no Comment, and their columns with none,
+// as "table" and "table.column".
+func uncommented(ts []ddl.Table) []string {
 	var out []string
-	ast.Inspect(f, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.FuncDecl:
-			if r := n.Type.Results; r != nil && len(r.List) == 1 && n.Doc == nil {
-				if sel, ok := r.List[0].Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Table" {
-					out = append(out, "table "+n.Name.Name)
-				}
-			}
-		case *ast.CompositeLit:
-			arr, ok := n.Type.(*ast.ArrayType)
-			if !ok {
-				return true
-			}
-			if sel, ok := arr.Elt.(*ast.SelectorExpr); !ok || sel.Sel.Name != "Column" {
-				return true
-			}
-			for _, e := range n.Elts {
-				first, last := fset.Position(e.Pos()).Line, fset.Position(e.End()).Line
-				found := false
-				for _, cg := range f.Comments {
-					if l := fset.Position(cg.Pos()).Line; l >= first && l <= last {
-						found = true
-					}
-				}
-				if !found {
-					out = append(out, "column at line "+strconv.Itoa(first))
-				}
+	for _, tb := range ts {
+		if tb.Comment == "" {
+			out = append(out, tb.Name)
+		}
+		for _, c := range tb.Columns {
+			if c.Comment == "" {
+				out = append(out, tb.Name+"."+c.Name)
 			}
 		}
-		return true
-	})
+	}
 	return out
 }
 
-// TestEveryTableAndColumnHasAComment: a comment per table and per column is the
-// Go comment on its value, until go-sql has a Comment field to move it into
-// (D37). The test reads the declaration, and a plant of a column with none and
-// of a table with none is found as well.
+// TestEveryTableAndColumnHasAComment: a comment per table and per column is
+// its Comment field, which go-sql renders as COMMENT ON. A plant of a column
+// with none and of a table with none is found as well.
 // Risk: a column is added with no word on what it holds, and the published
 // schema says nothing of it.
 func TestEveryTableAndColumnHasAComment(t *testing.T) {
 	t.Parallel()
-	src, err := os.ReadFile("tables.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := uncommented(t, "tables.go", string(src)); len(got) != 0 {
+	if got := uncommented(Tables()); len(got) != 0 {
 		t.Errorf("no comment on: %v", got)
 	}
-	plant := "package p\nimport \"github.com/birdtable/go-sql/ddl\"\nfunc bare() ddl.Table {\n\treturn ddl.Table{Columns: []ddl.Column{\n\t\t{Name: \"a\"}, // said\n\t\t{Name: \"b\"},\n\t}}\n}\n"
-	if got := uncommented(t, "plant.go", plant); len(got) != 2 {
+	plant := []ddl.Table{{Name: "bare", Columns: []ddl.Column{{Name: "a", Comment: "said"}, {Name: "b"}}}}
+	if got := uncommented(plant); !slices.Equal(got, []string{"bare", "bare.b"}) {
 		t.Errorf("the plant has a table and a column with no comment, found %v", got)
 	}
 }

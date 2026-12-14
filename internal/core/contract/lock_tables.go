@@ -12,14 +12,15 @@ import "github.com/birdtable/go-sql/ddl"
 func locks() ddl.Table {
 	one := "1"
 	return ddl.Table{
-		Name: "lock",
+		Name:    "lock",
+		Comment: "lock is the one row that says which release the project resolved to.",
 		Columns: []ddl.Column{
-			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1"}, // 1: there is one row
-			{Name: "format", Type: ddl.Integer, Check: "format >= 1"},                   // the number of the lock's form, from 1
-			required("release"),     // the rulebook's short name
-			required("version"),     // the release, a semantic version with no v
-			required("fingerprint"), // the content hash of the release's tree, as the pin holds it
-			optional("commit"),      // the commit the release's tag names, null for a release read from a folder
+			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1", Comment: "1: there is one row"},
+			{Name: "format", Type: ddl.Integer, Check: "format >= 1", Comment: "the number of the lock's form, from 1"},
+			required("release", "the rulebook's short name"),
+			required("version", "the release, a semantic version with no v"),
+			required("fingerprint", "the content hash of the release's tree, as the pin holds it"),
+			optional("commit", "the commit the release's tag names, null for a release read from a folder"),
 		},
 		PrimaryKey: []string{"only_row"},
 	}
@@ -27,21 +28,22 @@ func locks() ddl.Table {
 
 // lockFiles is the digest of each rule file of the release, by path.
 func lockFiles() ddl.Table {
-	return digested("lock_files")
+	return digested("lock_files", "the digest of each rule file of the release, by path")
 }
 
 // lockTools is the digest of each tool file installed for the release, by path.
 func lockTools() ddl.Table {
-	return digested("lock_tools")
+	return digested("lock_tools", "the digest of each tool file installed for the release, by path")
 }
 
 // digested is a table of files held by digest, one row a path.
-func digested(name string) ddl.Table {
+func digested(name, comment string) ddl.Table {
 	return ddl.Table{
-		Name: name,
+		Name:    name,
+		Comment: comment,
 		Columns: []ddl.Column{
-			required("path"),   // the file's slash-separated path
-			required("digest"), // the file's digest
+			required("path", "the file's slash-separated path"),
+			required("digest", "the file's digest"),
 		},
 		PrimaryKey: []string{"path"},
 	}
@@ -50,11 +52,12 @@ func digested(name string) ddl.Table {
 // lockPlugins are the plugin entries the release resolved, by name.
 func lockPlugins() ddl.Table {
 	return ddl.Table{
-		Name: "lock_plugins",
+		Name:    "lock_plugins",
+		Comment: "lock_plugins are the plugin entries the release resolved, by name.",
 		Columns: []ddl.Column{
-			required("name"),    // the plugin's name
-			required("version"), // the plugin's version, a semantic version with no v
-			required("digest"),  // the digest of the plugin's module
+			required("name", "the plugin's name"),
+			required("version", "the plugin's version, a semantic version with no v"),
+			required("digest", "the digest of the plugin's module"),
 		},
 		PrimaryKey: []string{"name"},
 	}
@@ -64,13 +67,14 @@ func lockPlugins() ddl.Table {
 // A project's yes moves to its history file, and this table goes with it.
 func lockAccepted() ddl.Table {
 	return ddl.Table{
-		Name: "lock_accepted",
+		Name:    "lock_accepted",
+		Comment: "lock_accepted is the yes of each plan the project accepted, in the order given. A project's yes moves to its history file, and this table goes with it.",
 		Columns: []ddl.Column{
-			{Name: "entry", Type: ddl.Integer, Check: "entry >= 1"}, // the place of the yes, from 1
-			required("who"),     // who said yes
-			required("day"),     // the day, as 2006-01-02
-			required("plan"),    // the digest of the plan accepted
-			required("command"), // the command that was run
+			{Name: "entry", Type: ddl.Integer, Check: "entry >= 1", Comment: "the place of the yes, from 1"},
+			required("who", "who said yes"),
+			required("day", "the day, as 2006-01-02"),
+			required("plan", "the digest of the plan accepted"),
+			required("command", "the command that was run"),
 		},
 		PrimaryKey: []string{"entry"},
 	}
