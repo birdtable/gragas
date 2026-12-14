@@ -45,7 +45,6 @@ type World struct {
 	refused  map[string]Refused
 	keepIn   string
 	writeErr map[string]error
-	tearErr  map[string]error
 	locks    map[lockKey]int64
 	taken    map[lockKey]int64
 	// freed is closed, and replaced, whenever another process's hold ends, to

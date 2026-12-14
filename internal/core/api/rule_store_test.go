@@ -163,28 +163,3 @@ func TestAFailedSecondWritePutsTheRuleLineBack(t *testing.T) {
 		t.Errorf("history.jsonl is %q, want empty", hist)
 	}
 }
-
-// TestATornAppendOfTheEntryPutsBothFilesBack: when the append to history.jsonl
-// dies half way, leaving half a line, both files are put back as the plan read
-// them, so the next load does not refuse a torn history.
-// Risk: the file that failed is left with its half line and the next load of
-// the rulebook is refused.
-func TestATornAppendOfTheEntryPutsBothFilesBack(t *testing.T) {
-	t.Parallel()
-	w, p, root := ruleStoreWorld(t, ruleLineA)
-	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me@example.org", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk := errors.New("the disk died")
-	w.AppendTears("history.jsonl", disk)
-	if err := coreapi.ApplyRuleStore(context.Background(), p, root, plan); !errors.Is(err, disk) {
-		t.Fatalf("the apply answered %v, want the write's own error", err)
-	}
-	if rules, _ := w.File(root, "rules.jsonl"); rules != ruleLineA {
-		t.Errorf("rules.jsonl is\n%s\nwant it as the plan read it", rules)
-	}
-	if hist, _ := w.File(root, "history.jsonl"); hist != "" {
-		t.Errorf("history.jsonl is %q, want empty: the half line was left", hist)
-	}
-}

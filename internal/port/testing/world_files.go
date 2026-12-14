@@ -38,15 +38,6 @@ func (w *World) WriteFails(path string, err error) {
 	w.writeErr[path] = err
 }
 
-// AppendTears makes every later append to path write the first half of its
-// line, with no newline after it, and then answer err: the torn last line a
-// write that dies half way leaves. A replace of the path still goes through.
-func (w *World) AppendTears(path string, err error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.tearErr[path] = err
-}
-
 type treePort struct{ w *World }
 
 // ownedPort is the Owned port over the same world: the files SeedOutside put
