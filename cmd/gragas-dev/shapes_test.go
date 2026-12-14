@@ -10,14 +10,14 @@ import (
 )
 
 // TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the entries it makes: each commit's whole
-// message, placed by the short hash, each branch name and the title only when it is set. A plan-id commit
-// subject, a merge subject made from a plan-id branch, a branch name and a title each land as one entry with its
+// message, placed by the short hash, and each branch name. A plan-id commit
+// subject, a merge subject made from a plan-id branch and a branch name each land as one entry with its
 // place. It checks no pattern.
 func TestShapesGatherReadsWhatADiffDoesNotCarry(t *testing.T) {
 	t.Parallel()
 	plan := "g" + "12.3"
 	log := "1a2b3c4d5e\x00Land " + plan + " the thing\n\nbody line\n\x01" + "9f8e7d6c5b\x00Merge branch '" + plan + "-the-thing' into main\n\x01" + "0a0a0a0a0a\x00Silence gosec G204\n\x01"
-	got, err := shapesGather(log, []string{plan + "-the-thing", ""}, "")
+	got, err := shapesGather(log, []string{plan + "-the-thing", ""})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,13 +35,10 @@ func TestShapesGatherReadsWhatADiffDoesNotCarry(t *testing.T) {
 			t.Errorf("text %d is %v, want %v", i, got[i], want[i])
 		}
 	}
-	if got, _ := shapesGather("", nil, "A title"); len(got) != 1 || got[0].Place != "pull request title" {
-		t.Errorf("a set title is not read alone: %v", got)
-	}
-	if got, _ := shapesGather("", nil, ""); len(got) != 0 {
+	if got, _ := shapesGather("", nil); len(got) != 0 {
 		t.Errorf("nothing pushed reads something: %v", got)
 	}
-	if _, err := shapesGather("short\x00x\x01", nil, ""); err == nil || !strings.Contains(err.Error(), "not a commit") {
+	if _, err := shapesGather("short\x00x\x01", nil); err == nil || !strings.Contains(err.Error(), "not a commit") {
 		t.Errorf("a malformed log line is not an error: %v", err)
 	}
 }
@@ -62,11 +59,11 @@ func TestShapesJSONIsWhatTheReaderParses(t *testing.T) {
 
 // TestShapesRunWritesTheEntriesAndPrintsNoText runs the command over a real repository with a base and two
 // commits past it, one with a plan-id subject and one a merge subject from a plan-id branch, on a plan-id
-// branch, with PR_TITLE set. It asserts the file holds each as an entry with its place, and that the run prints
-// nothing, so no text reaches a log. With no commit past the base, no branch and no title it is red.
+// branch. It asserts the file holds each as an entry with its place, and that the run prints
+// nothing, so no text reaches a log. With no commit past the base, no branch it is red.
 func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	t.Parallel()
-	plan, dec := "g"+"12.3", "D"+"7"
+	plan := "g" + "12.3"
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "main")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
@@ -76,8 +73,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch '"+plan+"-other' into main")
 	out := filepath.Join(t.TempDir(), "texts.json")
 	var stdout, stderr strings.Builder
-	env := []string{"PR_TITLE=Title of " + dec}
-	if code := runShapes(t.Context(), env, []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
+	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	if stdout.String() != "" || stderr.String() != "" {
@@ -95,7 +91,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	for _, e := range got {
 		places[e.Place] = e.Text
 	}
-	if len(got) != 4 || places["branch name"] != plan+"-the-thing" || places["pull request title"] != "Title of "+dec {
+	if len(got) != 3 || places["branch name"] != plan+"-the-thing" {
 		t.Errorf("entries: %q", got)
 	}
 	n := 0
@@ -156,25 +152,24 @@ func shapesCheckRepo(t *testing.T, branch, msg string) (string, string) {
 
 // TestShapesCheckIsRedOnEachClassInEachPlace plants each class the reader holds (a plan id, a milestone, a bare
 // decision) in each place a push carries one: a commit subject, a merge subject made from a branch of that name,
-// the branch name and the pull request title. Each is red, names its place and class, and prints none of the
+// and the branch name. Each is red, names its place and class, and prints none of the
 // matched text; a gosec rule id such as G204 and a clean push stay green. The ids are joined from parts here, so
 // this file holds none.
 func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 	t.Parallel()
 	ids := map[string]string{"plan": "g" + "12.3", "milestone": "G" + "4", "bare-decision": "D" + "7"}
 	for class, id := range ids {
-		cases := []struct{ name, branch, msg, title, place string }{
-			{"commit subject", "fine-branch", "Land " + id + " now", "", "commit"},
-			{"merge subject", "fine-branch", "Merge branch '" + id + "-x' into main", "", "commit"},
-			{"branch name", id + "-the-thing", "Fine message", "", "branch name"},
-			{"title", "fine-branch", "Fine message", "About " + id, "pull request title"},
+		cases := []struct{ name, branch, msg, place string }{
+			{"commit subject", "fine-branch", "Land " + id + " now", "commit"},
+			{"merge subject", "fine-branch", "Merge branch '" + id + "-x' into main", "commit"},
+			{"branch name", id + "-the-thing", "Fine message", "branch name"},
 		}
 		for _, c := range cases {
 			t.Run(class+"/"+c.name, func(t *testing.T) {
 				t.Parallel()
 				dir, tools := shapesCheckRepo(t, c.branch, c.msg)
 				var stdout, stderr strings.Builder
-				code := runShapes(t.Context(), []string{"PR_TITLE=" + c.title}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+				code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 				if code == 0 {
 					t.Fatalf("a %s in a %s is green", class, c.name)
 				}
@@ -192,7 +187,7 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		t.Parallel()
 		dir, tools := shapesCheckRepo(t, "fine-branch", "Silence gosec G"+"204 on the call")
 		var stdout, stderr strings.Builder
-		if code := runShapes(t.Context(), []string{"PR_TITLE=Fix the thing"}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 			t.Errorf("a clean push is red (%d): %s%s", code, stdout.String(), stderr.String())
 		}
 	})

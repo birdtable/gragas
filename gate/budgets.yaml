@@ -100,7 +100,7 @@ budgets:
   # The limit is a ceiling with room, under the push's own 10 s; the member's command timeout is the guard for a hang.
   - id: member-shapes
     kind: member
-    scope: "task shapes: the push member that reads the commit messages past origin/main, the branch name and PR_TITLE with the public text's check"
+    scope: "task shapes: the push member that reads the commit messages past origin/main, the branch name with the public text's check"
     unit: seconds
     limit: 10
 

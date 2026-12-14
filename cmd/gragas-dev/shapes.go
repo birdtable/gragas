@@ -15,17 +15,16 @@ import (
 )
 
 // shapesText is one text the push check reads: where it comes from, and the text. The place names a commit by
-// its short hash, a branch or the pull request title; it never holds a value read from the text.
+// its short hash, or a branch; it never holds a value read from the text.
 type shapesText struct {
 	Place string `json:"place"`
 	Text  string `json:"text"`
 }
 
 // shapesGather turns what a push carries into the texts to read: each commit's whole message past the base (log is
-// git log --format=%H%x00%B%x01, so a message may hold any line), each pushed branch name and the pull request
-// title when one is set. It reads no diff: the files of a push are read by the leak tier's other members, and
+// git log --format=%H%x00%B%x01, so a message may hold any line), and each pushed branch name. It reads no diff: the files of a push are read by the leak tier's other members, and
 // what this holds is the text a diff does not carry.
-func shapesGather(log string, branches []string, title string) ([]shapesText, error) {
+func shapesGather(log string, branches []string) ([]shapesText, error) {
 	var out []shapesText
 	for rec := range strings.SplitSeq(log, "\x01") {
 		rec = strings.TrimLeft(rec, "\n")
@@ -43,15 +42,12 @@ func shapesGather(log string, branches []string, title string) ([]shapesText, er
 			out = append(out, shapesText{Place: "branch name", Text: b})
 		}
 	}
-	if title != "" {
-		out = append(out, shapesText{Place: "pull request title", Text: title})
-	}
 	return out, nil
 }
 
 // runShapes is `shapes --out file [--base ref] [--branch name]... [-C dir]`: it writes what the diff does not carry
 // as JSON, a list of {place, text}: the commit messages past the base, the pushed branch names (the checked-out one
-// and each --branch) and the pull request title (PR_TITLE). It judges nothing and prints no text.
+// and each --branch) and nothing else: a pull request's title is public-text.yml's to read, ci's one implementation. It judges nothing and prints no text.
 func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("shapes", flag.ContinueOnError)
@@ -85,19 +81,13 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	if head, err := secretsGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
 		branches = append([]string{head}, branches...)
 	}
-	title := ""
-	for _, kv := range environ {
-		if v, ok := strings.CutPrefix(kv, "PR_TITLE="); ok {
-			title = v
-		}
-	}
-	texts, err := shapesGather(log, branches, title)
+	texts, err := shapesGather(log, branches)
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
 		return exitFailed
 	}
 	if len(texts) == 0 {
-		talk.Text("shapes: the push holds no commit, branch or title to read: this check is red, since nothing was read" + "\n")
+		talk.Text("shapes: the push holds no commit or branch to read: this check is red, since nothing was read" + "\n")
 		return exitFailed
 	}
 	if *check == (*outFile != "") {
@@ -186,7 +176,7 @@ func shapesCheck(ctx context.Context, environ []string, dir, tools string, texts
 		talk.Text("shapes: node " + why + "\n")
 	}
 	if code != exitDone {
-		talk.Text("shapes: a commit message, branch name or pull request title holds a shape the public text refuses, or the check did not run\n")
+		talk.Text("shapes: a commit message or branch name holds a shape the public text refuses, or the check did not run\n")
 		if code < exitFailed {
 			code = exitFailed
 		}
