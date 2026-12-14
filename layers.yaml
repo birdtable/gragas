@@ -589,7 +589,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the twenty ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the twenty-one ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside

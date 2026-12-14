@@ -1,6 +1,6 @@
 package project
 
-// Tag matchers (D30): the rows of a rulebook that say what shows a tag in a
+// Tag matchers: the rows of a rulebook that say what shows a tag in a
 // project. A matcher is one of four kinds of evidence, and a fifth (a file's
 // content, a condition on a value such as a version range) attaches as one more
 // kind here and one more column of the scope's tags, with nothing stubbed now.

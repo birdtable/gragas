@@ -48,7 +48,7 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 
 // askKinds asks for the kinds of the project's files, offering none ticked: the
 // kinds a project's files show are the tags the rulebook's tag matchers give,
-// and they are read once the project's contexts hold tags (g16.8a), where a
+// and they are read once the project's contexts hold tags, where a
 // pre-tick of this question attaches.
 func (s *session) askKinds(ctx context.Context, cmd *cobra.Command) []string {
 	got, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")

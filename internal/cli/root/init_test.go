@@ -225,7 +225,7 @@ func TestInitWithoutAGitInTheSettingsIsNotReady(t *testing.T) {
 // TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave: a person at a terminal
 // is asked each answer the flags did not give, each question names its flag,
 // and the kinds question offers nothing ticked (a pre-tick comes with the
-// contexts' tags, g16.8a). Planted failure: askProject asking what a flag
+// contexts' tags). Planted failure: askProject asking what a flag
 // already gave.
 func TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave(t *testing.T) {
 	t.Parallel()
