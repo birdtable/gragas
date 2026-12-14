@@ -623,14 +623,14 @@ func callSkippedProblems(ciIf, skipped string) []string {
 	return nil
 }
 
-// TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip holds test.yml's verdict's call-skipped to the ci job's
+// TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf holds test.yml's verdict's call-skipped to the ci job's
 // if: the negation of the events that run the call, without the term that skips a ready drain's synchronize. Since
 // birdtable/ci c02d902 a skipped call on a pull request is red whatever call-skipped says, so the input no longer
 // decides green or red: the verdict reads it on a pull request to name the cause in its red. The plants: call-skipped
 // true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the private guard gone,
 // and the synchronize term gone. Risk: a call-skipped that drifts from the if, so that the verdict's red names the
 // wrong cause, or says nothing where the call was meant to skip.
-func TestTheVerdictCallsASkipGreenOnlyWhereTheCallIsMeantToSkip(t *testing.T) {
+func TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf(t *testing.T) {
 	const path = ".github/workflows/test.yml"
 	var f callerFile
 	workflowInto(t, path, &f)
