@@ -107,7 +107,7 @@ func (l *buildLog) built() []string {
 // the tool and the command, and the others are still built.
 func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 	t.Parallel()
-	dir, _ := checkedRepo(t, "gitleaks")
+	dir := checkedRepo(t, "gitleaks")
 	pins, err := os.ReadFile(filepath.Join(dir, "tools.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 // built; a bare dupl with no .exe is not the program Windows runs, so dupl.exe is built.
 func TestToolsGoHoldsAWindowsToolByItsExeNameWithoutAnExecuteBit(t *testing.T) {
 	t.Parallel()
-	dir, _ := checkedRepo(t)
+	dir := checkedRepo(t)
 	bin := filepath.Join(dir, ".tools", "bin")
 	task := programName("task", "windows/amd64")
 	if err := os.Rename(filepath.Join(bin, "task"), filepath.Join(bin, task)); err != nil {
