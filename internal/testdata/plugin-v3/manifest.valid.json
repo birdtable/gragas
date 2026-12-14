@@ -1,0 +1,389 @@
+[
+ {
+  "contract": 3,
+  "needs": [],
+  "name": "lint-a",
+  "version": "2.0.0",
+  "tool": "lint-a",
+  "tool_versions": ">=10.13.0 <11.0.0",
+  "targets": [
+   "source"
+  ],
+  "provides": [
+   "plan",
+   "entries",
+   "findings",
+   "rank",
+   "preset"
+  ],
+  "extends": true,
+  "warning": true,
+  "config_loads_code": true,
+  "preset": {
+   "path": "lint-a.config.js",
+   "inputs": [],
+   "mark": true,
+   "readback": {
+    "severity": false,
+    "defaults": [
+     "rule-a",
+     "rule-b",
+     "rule-c"
+    ]
+   }
+  },
+  "wiring": {
+   "import": {
+    "at": "/extends",
+    "form": "list",
+    "target": "{build}"
+   },
+   "install": [
+    "npm",
+    "install",
+    "--save-dev",
+    "{source}@{version}"
+   ]
+  },
+  "resolve_from": "node_modules",
+  "locate": {
+   "manifest": "package.json",
+   "name": "/name",
+   "version": "/version"
+  },
+  "waive": {
+   "comment": "// lint-a-disable-next-line {entry} -- gragas waiver {waiver}"
+  },
+  "counted": {
+   "fold_keys": true,
+   "exclusions": [
+    [
+     "linters",
+     "exclusions",
+     "rules"
+    ],
+    [
+     "issues",
+     "exclude-dirs"
+    ],
+    [
+     "run",
+     "skip_files"
+    ]
+   ],
+   "loosening": [
+    {
+     "at": [
+      "linters",
+      "exclusions",
+      "generated"
+     ],
+     "values": [
+      "lax"
+     ]
+    },
+    {
+     "at": [
+      "run",
+      "issues-exit-code"
+     ],
+     "values": [
+      "0"
+     ]
+    },
+    {
+     "at": [
+      "linters",
+      "exclusions",
+      "paths-except"
+     ],
+     "unless": "[]"
+    },
+    {
+     "at": [
+      "issues",
+      "new-from-rev"
+     ],
+     "unless": ""
+    }
+   ],
+   "directive": "nolint"
+  },
+  "programs": [
+   {
+    "id": "lint-a",
+    "manifest": "node_modules/lint-a/package.json",
+    "script_at": "/bin/lint-a",
+    "interpreter": "node",
+    "version_argv": [
+     "--version"
+    ],
+    "versions": ">=10.13.0 <11.0.0"
+   },
+   {
+    "id": "lint-a-native",
+    "path": ".tools/bin/lint-a",
+    "version_argv": [
+     "version"
+    ],
+    "version_pattern": "v([0-9.]+)",
+    "versions": ">=2.0.0 <3.0.0"
+   },
+   {
+    "id": "lint-a-helper",
+    "versions": ">=1.4.0",
+    "version_argv": [
+     "--version"
+    ]
+   }
+  ],
+  "wasm": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "tool",
+  "delivery": "extend"
+ },
+ {
+  "contract": 3,
+  "needs": [],
+  "name": "vet-a",
+  "version": "2.0.0",
+  "tool": "vet-a",
+  "tool_versions": ">=10.13.0 <11.0.0",
+  "targets": [
+   "source"
+  ],
+  "provides": [
+   "plan",
+   "entries",
+   "findings",
+   "rank",
+   "preset"
+  ],
+  "extends": false,
+  "warning": true,
+  "waive": {
+   "comment": "// lint-a-disable-next-line {entry} -- gragas waiver {waiver}"
+  },
+  "counted": {
+   "fold_keys": true,
+   "exclusions": [
+    [
+     "linters",
+     "exclusions",
+     "rules"
+    ],
+    [
+     "issues",
+     "exclude-dirs"
+    ],
+    [
+     "run",
+     "skip_files"
+    ]
+   ],
+   "loosening": [
+    {
+     "at": [
+      "linters",
+      "exclusions",
+      "generated"
+     ],
+     "values": [
+      "lax"
+     ]
+    },
+    {
+     "at": [
+      "run",
+      "issues-exit-code"
+     ],
+     "values": [
+      "0"
+     ]
+    },
+    {
+     "at": [
+      "linters",
+      "exclusions",
+      "paths-except"
+     ],
+     "unless": "[]"
+    },
+    {
+     "at": [
+      "issues",
+      "new-from-rev"
+     ],
+     "unless": ""
+    }
+   ],
+   "directive": "nolint"
+  },
+  "programs": [
+   {
+    "id": "vet-a",
+    "manifest": "node_modules/lint-a/package.json",
+    "script_at": "/bin/lint-a",
+    "interpreter": "node",
+    "version_argv": [
+     "--version"
+    ],
+    "versions": ">=10.13.0 <11.0.0"
+   }
+  ],
+  "wasm": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "tool",
+  "delivery": "none",
+  "locate": {
+   "modfile": "tools/go.mod",
+   "module": "example.org/vet-a"
+  },
+  "wiring": {
+   "run_line": "go vet -vettool=$(go tool {tool}) ./...",
+   "install_raises": [
+    "go"
+   ],
+   "install": [
+    "go",
+    "get",
+    "-tool",
+    "{source}@{version}"
+   ]
+  }
+ },
+ {
+  "contract": 3,
+  "needs": [],
+  "name": "merge-a",
+  "version": "2.0.0",
+  "tool": "merge-a",
+  "tool_versions": ">=10.13.0 <11.0.0",
+  "targets": [
+   "source"
+  ],
+  "provides": [
+   "plan",
+   "entries",
+   "findings",
+   "rank",
+   "preset",
+   "merge"
+  ],
+  "extends": false,
+  "warning": true,
+  "waive": {
+   "comment": "// lint-a-disable-next-line {entry} -- gragas waiver {waiver}"
+  },
+  "counted": {
+   "fold_keys": true,
+   "exclusions": [
+    [
+     "linters",
+     "exclusions",
+     "rules"
+    ],
+    [
+     "issues",
+     "exclude-dirs"
+    ],
+    [
+     "run",
+     "skip_files"
+    ]
+   ],
+   "loosening": [
+    {
+     "at": [
+      "linters",
+      "exclusions",
+      "generated"
+     ],
+     "values": [
+      "lax"
+     ]
+    },
+    {
+     "at": [
+      "run",
+      "issues-exit-code"
+     ],
+     "values": [
+      "0"
+     ]
+    },
+    {
+     "at": [
+      "linters",
+      "exclusions",
+      "paths-except"
+     ],
+     "unless": "[]"
+    },
+    {
+     "at": [
+      "issues",
+      "new-from-rev"
+     ],
+     "unless": ""
+    }
+   ],
+   "directive": "nolint"
+  },
+  "programs": [
+   {
+    "id": "merge-a",
+    "manifest": "node_modules/lint-a/package.json",
+    "script_at": "/bin/lint-a",
+    "interpreter": "node",
+    "version_argv": [
+     "--version"
+    ],
+    "versions": ">=10.13.0 <11.0.0"
+   }
+  ],
+  "wasm": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "tool",
+  "delivery": "place",
+  "place": [
+   "merge-a.yml"
+  ],
+  "setting": {
+   "file": "merge-a.yml",
+   "argv": [
+    "--config",
+    "{file}"
+   ]
+  },
+  "merge": {
+   "project": "project.yml",
+   "file": "merge-a.yml"
+  }
+ },
+ {
+  "contract": 3,
+  "needs": [],
+  "kind": "harness",
+  "name": "harness-a",
+  "version": "3.0.0",
+  "wasm": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "harness": {
+   "folder": ".harness",
+   "index": "INDEX.md",
+   "file_pattern": {
+    "field": "paths",
+    "form": "list"
+   },
+   "hook": {
+    "file": ".harness/settings.json",
+    "event": "BeforeEdit",
+    "matcher": "Edit|Write",
+    "argv": [
+     "gragas",
+     "query",
+     "{query}",
+     "--file",
+     "{file}"
+    ]
+   }
+  }
+ }
+]

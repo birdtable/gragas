@@ -1,0 +1,13 @@
+[
+  {
+    "contract": 3,
+    "features": [],
+    "op": "merge",
+    "body": {
+      "tool_version": "1.2.3",
+      "preset": [
+        {"path": "merge-a.yml", "data": {"text": "a: 1\n"}}
+      ]
+    }
+  }
+]
