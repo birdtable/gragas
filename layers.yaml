@@ -438,7 +438,7 @@ layers:
       - internal/host/fs
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge
@@ -1295,6 +1295,8 @@ external:
     # The pinned digest of the browsers folder Playwright's own install places:
     # one owner, a host adapter; gragas-dev reads it through that.
     owner: internal/host/treepin
+    also:
+      - {owner: internal/host/git, files: [remote.go], why: "Sum gives a fetched release folder's content hash by treesum.Sum, .git left out and the walk capped, with no copy of gragas's own; treepin keeps the browsers pin for internal/dev/pinned and cmd/gragas-dev"}
   - path: github.com/birdtable/go-files/write
     owner: internal/host/fs
     # The dev commands replace a file whole through the package, not a copy of

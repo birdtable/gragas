@@ -1558,7 +1558,7 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/project$
@@ -4570,7 +4570,7 @@ linters:
             - pkg: github.com/birdtable/go-files/filestest/
               desc: "arch.ports.6: github.com/birdtable/go-files/filestest is imported by internal/host/git only"
         own-birdtable-go-files-treesum:
-          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/host/git/remote.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/treesum$
               desc: "arch.ports.6: github.com/birdtable/go-files/treesum is imported by internal/host/treepin only"

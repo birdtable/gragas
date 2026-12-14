@@ -18,11 +18,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/treesum"
 	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/digest"
-	"github.com/birdtable/gragas/internal/host/treepin"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -284,16 +284,23 @@ const (
 	releaseBytes   = 256 << 20
 )
 
-// Sum answers the treesum digest of the folder at root, through treepin,
-// the one package that links treesum. root is the slash form a model.Root
-// has on every system, turned to this system's own (filepath.FromSlash) and
-// then held to an absolute, clean path.
-func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
+// Sum answers go-files' treesum digest of the folder at root, with .git and
+// what is beneath it left out and the walk capped at releaseEntries and
+// releaseBytes: the content hash a pinned release names. root is the slash
+// form a model.Root has on every system, turned to this system's own
+// (filepath.FromSlash) and then held to an absolute, clean path.
+func (g *Git) Sum(_ context.Context, root model.Root) (sum string, err error) {
 	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
 		return "", err
 	}
-	sum, err := treepin.Tree(dir.text, releaseEntries, releaseBytes)
+	tree, err := os.OpenRoot(dir.text)
+	if err != nil {
+		return "", fmt.Errorf("sum the release folder: %w", err)
+	}
+	defer func() { err = errors.Join(err, tree.Close()) }()
+	skip := func(rel string) bool { return rel == ".git" || strings.HasPrefix(rel, ".git/") }
+	sum, _, err = treesum.Sum(tree, ".", treesum.Caps{Entries: releaseEntries, Bytes: releaseBytes, Skip: skip})
 	if err != nil {
 		return "", fmt.Errorf("sum the release folder: %w", err)
 	}
