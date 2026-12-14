@@ -1,13 +1,16 @@
 package format
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -206,9 +209,7 @@ func TestTheLineIsTheLastLineOfTheFileOnceAppended(t *testing.T) {
 	if err != nil || !tg.Append {
 		t.Fatalf("target = %+v, %v", tg, err)
 	}
-	if err := p.Writer.Append(root, tg.Path, tg.Data); err != nil {
-		t.Fatal(err)
-	}
+	appendLines(t, p, root, tg)
 	data, err := p.Tree.Read(root, HistoryFile)
 	if err != nil {
 		t.Fatal(err)
@@ -324,9 +325,7 @@ func TestSeveralEntriesAreOneTargetNumberedAfterTheFileAndChainedThroughEachOthe
 		}
 		prev = l
 	}
-	if err := p.Writer.Append(root, tg.Path, tg.Data); err != nil {
-		t.Fatal(err)
-	}
+	appendLines(t, p, root, tg)
 	reloaded, err := load(t, w, root)
 	bad := 0
 	for _, f := range reloaded.Findings {
@@ -359,5 +358,47 @@ func TestARecordOfNoEntryIsAnError(t *testing.T) {
 	p := w.Ports()
 	if _, err := HistoryRecord(p.Tree, p.Schema, root, got)(model.Yes{Who: "team-a", At: at(2, 9), Plan: planA}); err == nil {
 		t.Error("a plan that records itself with no entry made a line")
+	}
+}
+
+// TestAProjectsYesIsALineOfItsHistoryWithNoLifecycle: a project's record is
+// one line appended to .gragas/history.jsonl, chained after the lines there,
+// naming the release it took as its entity and holding no lifecycle field,
+// while a rulebook's line that holds none is still refused. Risk: a project
+// yes kept nowhere a history reader looks, or a rulebook line let through
+// without the change it records.
+func TestAProjectsYesIsALineOfItsHistoryWithNoLifecycle(t *testing.T) {
+	t.Parallel()
+	e := Entry{Kind: "init", Entity: "release:fixture-parent@0.9.0"}
+	y := model.Yes{Who: "team-a", At: at(1, 9), Plan: planA, Command: "gragas init --kind project"}
+	w := porttest.NewWorld(t)
+	w.SeedSchemas(schemaNames()...)
+	root := w.Seed("proj", map[string]string{})
+	p := w.Ports()
+	first, err := ProjectRecord(p.Tree, p.Schema, root, e)(y)
+	want := `{"command":"gragas init --kind project","entity":"release:fixture-parent@0.9.0","format":3,"kind":"init","number":1,"plan":"` + string(planA) + `","when":"2026-11-01T09:00:00Z","who":"team-a"}`
+	if err != nil || first.Path != ProjectHistoryFile || !first.Append || first.Before != "" || string(first.Data) != want {
+		t.Fatalf("the first project line = %+v (%v), want %s appended to %s", first, err, want, ProjectHistoryFile)
+	}
+	root = w.Seed("proj2", map[string]string{ProjectHistoryFile: want + "\n"})
+	second, err := ProjectRecord(p.Tree, p.Schema, root, e)(y)
+	if err != nil || second.Before == "" || !strings.Contains(string(second.Data), `"number":2`) || !strings.Contains(string(second.Data), `"previous":"sha256:`) {
+		t.Errorf("the second project line = %+v (%v), want number 2 naming the first", second, err)
+	}
+	if _, err := recordWorld(t, "", Entry{Kind: "init", Entity: "release:fixture-parent@0.9.0"})(y); err == nil || !strings.Contains(err.Error(), "no lifecycle field") {
+		t.Errorf("a rulebook line with no lifecycle gave %v, want it refused", err)
+	}
+}
+
+// appendLines appends a record target's lines and a newline to its file, as
+// the write path's run does, through the Writer's one write.
+func appendLines(t *testing.T, p port.Ports, root model.Root, tg model.Target) {
+	t.Helper()
+	old, err := p.Tree.Read(root, tg.Path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if err := p.Writer.Replace(root, tg.Path, append(append(old, tg.Data...), '\n')); err != nil {
+		t.Fatal(err)
 	}
 }

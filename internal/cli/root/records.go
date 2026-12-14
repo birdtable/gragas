@@ -58,6 +58,11 @@ func (k kitSession) CacheList(ctx context.Context) (model.CacheListing, error) {
 		return model.CacheListing{}, err
 	}
 	ask := coreapi.CacheAsk{Keep: st.Keep, KeepSeconds: secs}
+	// The runs of the file journal are the working folder's: with no folder
+	// there are none to count.
+	if root, ferr := k.folder(); ferr == nil {
+		ask.Root = root
+	}
 	for _, kind := range config.CacheKinds() {
 		dir := k.s.p.Config.StateDir
 		if kind.Place == config.InCache {
@@ -113,7 +118,7 @@ func (k kitSession) CacheClear(ctx context.Context) (model.Cleared, error) {
 	if err != nil {
 		return model.Cleared{}, err
 	}
-	got, err := coreapi.CacheClear(ctx, k.s.p.World, root)
+	got, err := coreapi.CacheClear(ctx, k.s.p.World, root, secs)
 	if err != nil {
 		return got, fmt.Errorf("clear cache: %w", err)
 	}

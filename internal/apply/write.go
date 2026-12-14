@@ -1,275 +1,158 @@
 package apply
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
+	"strings"
 
-	"github.com/birdtable/gragas/internal/apply/jwrite"
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
-// journal appends one record of this run, before the effect it announces,
-// under ctx, which no cancel reaches (the run's jctx).
-func (r *run) journal(ctx context.Context, kind string, detail canon.Value) error {
-	return r.journalAs(ctx, Interrupted{Run: r.s.Run, Command: r.s.Command, Plan: string(r.plan.Digest)}, kind, detail)
+// extra is the run's extra for Begin, in canonical form: what the run is,
+// and the word and file of a run that ends before it writes.
+func (r *run) extra(e model.RunExtra) ([]byte, error) {
+	e.Command, e.Engine = r.s.Command, r.s.Engine
+	if r.plan.Digest != "" {
+		e.Plan = string(r.plan.Digest)
+	}
+	e.Recovered = r.recovered
+	return ExtraBytes(e)
 }
 
-// journalAs appends one record of the run o, with this engine's version: a
-// roll-back writes its steps and its close under the run it undoes, so that
-// run's record is what closes.
-func (r *run) journalAs(ctx context.Context, o Interrupted, kind string, detail canon.Value) error {
-	return r.journalTo(ctx, jwrite.Run{ID: o.Run, Command: o.Command, Plan: o.Plan, Engine: r.s.Engine}, kind, detail)
-}
-
-// journalTo appends one record of run, its detail in canonical form.
-func (r *run) journalTo(ctx context.Context, run jwrite.Run, kind string, detail canon.Value) error {
-	b, err := canon.Encode(detail, canon.Canonical)
+// ExtraBytes is e in canonical form, each empty field left out: the extra a
+// run of the file journal begins with.
+func ExtraBytes(e model.RunExtra) ([]byte, error) {
+	o := canon.Object{"command": canon.String(e.Command)}
+	for k, v := range map[string]string{"plan": e.Plan, "engine": e.Engine, "word": e.Word, "file": e.File, "agreed": e.Agreed, "planned": e.Planned} {
+		if v != "" {
+			o[k] = canon.String(v)
+		}
+	}
+	if len(e.Recovered) > 0 {
+		a := canon.Array{}
+		for _, id := range e.Recovered {
+			a = append(a, canon.String(id))
+		}
+		o["recovered"] = a
+	}
+	if len(e.Detail) > 0 {
+		v, err := canon.Decode(e.Detail)
+		if err != nil {
+			return nil, fmt.Errorf("the run's detail is not one JSON value: %w", err)
+		}
+		o["detail"] = v
+	}
+	b, err := canon.Encode(o, canon.Canonical)
 	if err != nil {
-		return fmt.Errorf("the %s record has no canonical form: %w", kind, err)
+		return nil, fmt.Errorf("the run's extra has no canonical form: %w", err)
 	}
-	rec := model.Record{
-		Run: run.ID, Kind: kind, Command: run.Command, Plan: run.Plan,
-		Engine: run.Engine, Detail: b,
+	return b, nil
+}
+
+// begin begins this run in the file journal with e as its extra: the intent,
+// written before the first effect (architecture 5, step 4).
+func (r *run) begin(e model.RunExtra) error {
+	b, err := r.extra(e)
+	if err != nil {
+		return err
 	}
-	if err := r.p.Journal.Append(ctx, r.root, rec); err != nil {
-		return fmt.Errorf("the journal could not be written: %w", err)
+	ch, err := r.p.FileJournal.Begin(r.root, r.s.Run, b)
+	if err != nil {
+		return err
 	}
+	r.ch = ch
 	return nil
 }
 
-// A written file, for the close record.
-type written struct {
-	path          string
-	before, after model.Digest
+// done ends the live change done and clears it (go.concurrency.5). A Done
+// that fails leaves the change for RollBack alone.
+func (r *run) done() error {
+	if err := r.ch.Done(); err != nil {
+		return fmt.Errorf("the journal could not end the run: %w", err)
+	}
+	r.ch = nil
+	return nil
 }
 
 // write makes each file's effect in order, the record of the yes last
-// (architecture 5, steps 6 to 8), then holds the tree to the goal. Any
-// failure leaves the journal open, for apply to roll back.
+// (architecture 5, steps 6 to 8), then holds the tree to the goal and ends
+// the run done. Any failure leaves the change live, for apply to roll back.
 func (r *run) write() Outcome {
-	var done []written
 	for _, t := range r.files {
 		if err := r.ctx.Err(); err != nil {
 			return r.fail(FailCancelled, err)
 		}
-		w, kind, err := r.one(t)
-		if errors.Is(err, jwrite.ErrNotOwner) && len(done) == 0 {
-			// The root is another account's, so the first replace wrote
-			// nothing, and nothing before it was written: the journal closes
-			// as refused, as a check that refuses does.
-			if cerr := r.close(closeValue("refused", t.Path, nil)); cerr != nil {
-				return r.fail(FailJournal, cerr)
-			}
-			return r.notMine(err)
-		}
-		if err != nil {
+		if kind, err := r.one(t); err != nil {
 			return r.fail(kind, err)
 		}
-		done = append(done, w)
 		r.out.Changes = append(r.out.Changes, t.Path)
 	}
 	if err := r.holds(); err != nil {
 		return r.fail(FailGoal, err)
 	}
-	if err := r.close(closeValue("done", "", done)); err != nil {
+	if err := r.done(); err != nil {
 		return r.fail(FailJournal, err)
 	}
 	r.out.Word = model.Done
 	return r.out
 }
 
-// one writes a file through the journalled write, which names none of the
-// plan, the canonical form or the ports: this binds them to it.
-func (r *run) one(t model.Target) (written, model.Kind, error) {
+// one writes a file through the live change, held to what the check read,
+// then reads it back and holds it to what was meant (architecture 5, step 8).
+func (r *run) one(t model.Target) (model.Kind, error) {
 	old := r.seen[t.Path] // read and compared by the check, under this lock
-	run := jwrite.Run{ID: r.s.Run, Command: r.s.Command, Plan: string(r.plan.Digest), Engine: r.s.Engine}
-	w, stage, err := jwrite.One(seamJournal{r, run}, seamFiles{r}, run,
-		jwrite.File{Path: t.Path, Data: t.Data, Append: t.Append, Delete: t.Delete},
-		jwrite.Seen{Data: old.data, Exists: old.exists, Digest: string(old.digest)})
+	var err error
+	switch {
+	case t.Delete:
+		err = r.ch.Remove(t.Path)
+	case t.Append:
+		err = r.ch.Append(t.Path, appended(old.data, t.Data))
+	default:
+		err = r.ch.Replace(t.Path, t.Data, holdsOf(t.Before))
+	}
 	if err != nil {
-		return written{}, failKind(stage), err
+		return FailWrite, fmt.Errorf("%s could not be written: %w", t.Path, err)
 	}
-	return written{path: w.Path, before: model.Digest(w.Before), after: model.Digest(w.After)}, "", nil
-}
-
-// failKind is the kind of failure a stage of the journalled write ends a run on.
-func failKind(s jwrite.Stage) model.Kind {
-	switch s {
-	case jwrite.StageJournal:
-		return FailJournal
-	case jwrite.StageWrite:
-		return FailWrite
-	case jwrite.StageRead:
-		return FailRead
-	case jwrite.StageVerify:
-		return FailVerify
+	got, err := r.p.Tree.Read(r.root, t.Path)
+	switch {
+	case t.Delete && errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case t.Delete && err == nil:
+		return FailVerify, fmt.Errorf("%s is still there after it was removed", t.Path)
+	case err != nil:
+		return FailRead, fmt.Errorf("%s could not be read back: %w", t.Path, err)
 	}
-	return FailWiring
-}
-
-// seamJournal is the run's journal as the journalled write sees it.
-type seamJournal struct {
-	r   *run
-	run jwrite.Run
-}
-
-func (j seamJournal) Append(rec jwrite.Record) error {
-	return j.r.journalTo(j.r.jctx, jwrite.Run{ID: rec.Run, Command: rec.Command, Plan: rec.Plan, Engine: rec.Engine}, rec.Kind, toCanon(rec.Detail))
-}
-
-func (j seamJournal) Keep(run, path string, old []byte) error {
-	return j.r.p.Journal.Keep(j.r.root, run, path, old)
-}
-
-func (j seamJournal) Kept(run, path string) ([]byte, error) {
-	return j.r.p.Journal.Kept(j.r.root, run, path)
-}
-
-func (j seamJournal) KeptAt(run, path string) (string, error) {
-	return j.r.p.Journal.KeptAt(j.r.root, run, path)
-}
-
-// Decode is a record's detail in the journalled write's plain types: the
-// canonical form decoded, and each value but a string, a bool, a list, an
-// object or null kept as the canonical value it is.
-func (seamJournal) Decode(detail []byte) (any, error) {
-	v, err := canon.Decode(detail)
-	if err != nil {
-		return nil, fmt.Errorf("decode journal detail: %w", err)
+	if !slices.Equal(got, expected(old.data, t)) {
+		return FailVerify, fmt.Errorf("%s does not hold what was written", t.Path)
 	}
-	return fromCanon(v), nil
+	return "", nil
 }
 
-// fromCanon is a canonical value in the journalled write's plain types.
-func fromCanon(v canon.Value) any {
-	switch v := v.(type) {
-	case canon.String:
-		return string(v)
-	case canon.Bool:
-		return bool(v)
-	case canon.Null:
-		return nil
-	case canon.Array:
-		a := make([]any, 0, len(v))
-		for _, e := range v {
-			a = append(a, fromCanon(e))
-		}
-		return a
-	case canon.Object:
-		m := make(map[string]any, len(v))
-		for k, e := range v {
-			m[k] = fromCanon(e)
-		}
-		return m
+// appended is the bytes an append adds to old: a torn last line ended first,
+// then the line and its newline, in one write.
+func appended(old, line []byte) []byte {
+	var b []byte
+	if len(old) > 0 && old[len(old)-1] != '\n' {
+		b = append(b, '\n')
 	}
-	return v // a number: no roll back reads one, and none passes for a string
+	b = append(b, line...)
+	return append(b, '\n')
 }
 
-// seamFiles is the run's root as the journalled write sees it.
-type seamFiles struct{ r *run }
-
-func (f seamFiles) Replace(path string, data []byte) error {
-	return notOwner(f.r.p.Writer.Replace(f.r.root, path, data))
-}
-
-func (f seamFiles) Remove(path string) error {
-	return notOwner(f.r.p.Writer.Remove(f.r.root, path))
-}
-
-func (f seamFiles) ReplaceHeld(path string, data []byte, holds string) error {
-	return changed(notOwner(f.r.p.Writer.ReplaceHeld(f.r.root, path, data, model.Digest(holds))))
-}
-
-func (f seamFiles) RemoveHeld(path, holds string) error {
-	return changed(notOwner(f.r.p.Writer.RemoveHeld(f.r.root, path, model.Digest(holds))))
-}
-
-func (f seamFiles) AppendLine(path string, line []byte) error {
-	return notOwner(f.r.p.Writer.Append(f.r.root, path, line))
-}
-
-func (f seamFiles) Read(path string) ([]byte, error) {
-	b, err := f.r.p.Tree.Read(f.r.root, path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return b, absentError{err}
-	}
-	return b, err
-}
-
-// absentError is an error of a read that keeps its words and also matches
-// jwrite.ErrAbsent.
-type absentError struct{ err error }
-
-func (e absentError) Error() string        { return e.err.Error() }
-func (e absentError) Unwrap() error        { return e.err }
-func (e absentError) Is(target error) bool { return target == jwrite.ErrAbsent }
-
-// toCanon is a detail of the journalled write as a canonical value.
-func toCanon(v any) canon.Value {
-	switch v := v.(type) {
-	case string:
-		return canon.String(v)
-	case bool:
-		return canon.Bool(v)
-	case []any:
-		a := canon.Array{}
-		for _, e := range v {
-			a = append(a, toCanon(e))
-		}
-		return a
-	case map[string]any:
-		return toObject(v)
-	}
-	return canon.Null{} // a detail holds nothing else: the seam's test says so
-}
-
-// toObject is a detail of the journalled write as a canonical object.
-func toObject(m map[string]any) canon.Object {
-	o := canon.Object{}
-	for k, e := range m {
-		o[k] = toCanon(e)
-	}
-	return o
-}
-
-// expected is what the file holds once t is written to old.
+// expected is what the file holds once t is written to old: the new bytes,
+// or old with the append's bytes, or nothing for a file taken away.
 func expected(old []byte, t model.Target) []byte {
-	return jwrite.Expected(old, jwrite.File{Path: t.Path, Data: t.Data, Append: t.Append, Delete: t.Delete})
-}
-
-// closeValue is the detail of a close record: how the run ended, the file it
-// refused on when it did, and each written file's digest before and after
-// (cli.commands.25).
-func closeValue(outcome, file string, files []written) canon.Object {
-	ws := []jwrite.Written{}
-	for _, w := range files {
-		ws = append(ws, jwrite.Written{Path: w.path, Before: string(w.before), After: string(w.after)})
+	switch {
+	case t.Delete:
+		return nil
+	case t.Append:
+		return append(slices.Clone(old), appended(old, t.Data)...)
 	}
-	return toObject(jwrite.CloseDetail(outcome, file, ws))
-}
-
-// close journals this run's close and clears its open mark: the record is
-// closed once the line is written (go.concurrency.5).
-func (r *run) close(detail canon.Object) error {
-	if err := r.journal(r.jctx, model.KindClose, detail); err != nil {
-		return err
-	}
-	r.open = false
-	return nil
-}
-
-// refuseAfterIntent ends the run "refused", having journalled the intent:
-// the journal is closed as refused, with no file written, so no open record
-// is left for a run that changed nothing.
-func (r *run) refuseAfterIntent(observed, file string) Outcome {
-	if err := r.close(closeValue("refused", file, nil)); err != nil {
-		return r.fail(FailJournal, err)
-	}
-	return r.refuse(observed, nil, r.s.Command)
+	return t.Data
 }
 
 // refuse ends the run "refused": the tree is as it was.
@@ -278,7 +161,7 @@ func (r *run) refuse(observed string, valid []string, hint string) Outcome {
 }
 
 // notMine ends the run "refused" on a folder another account owns, the root
-// or the state folder, which the lock and the replace write in by its path:
+// or the state folder, which the lock and the journal write in by its path:
 // err says which folder and whose it is.
 func (r *run) notMine(err error) Outcome {
 	return r.refuse(err.Error(), nil, "type "+r.s.Command+" again as the account that owns that folder")
@@ -324,36 +207,10 @@ func (r *run) fail(kind model.Kind, cause error) Outcome {
 	return r.out
 }
 
-// changedError is an error of a held write that keeps its words and also
-// matches jwrite.ErrChanged.
-type changedError struct{ err error }
-
-func (e changedError) Error() string        { return e.err.Error() }
-func (e changedError) Unwrap() error        { return e.err }
-func (e changedError) Is(target error) bool { return target == jwrite.ErrChanged }
-
-// changed marks an error of the port that means the file changed, for the
-// journalled write, which knows no port.
-func changed(err error) error {
-	if errors.Is(err, port.ErrChanged) {
-		return changedError{err}
-	}
-	return err
-}
-
-// ownerError is an error of a write that keeps its words and also matches
-// jwrite.ErrNotOwner.
-type ownerError struct{ err error }
-
-func (e ownerError) Error() string        { return e.err.Error() }
-func (e ownerError) Unwrap() error        { return e.err }
-func (e ownerError) Is(target error) bool { return target == jwrite.ErrNotOwner }
-
-// notOwner marks an error of the port that means another account owns the
-// folder, for the journalled write, which knows no port.
-func notOwner(err error) error {
-	if errors.Is(err, port.ErrNotOwner) {
-		return ownerError{err}
-	}
-	return err
+// holdsOf is the condition a replace is held to: the plan's before-digest of
+// the file, as the SHA-256 in hex, or none for a file the plan makes. The
+// check held the file to it under this lock, and the journal holds it again
+// at the write, so an edit made in between is never written over.
+func holdsOf(before model.Digest) string {
+	return strings.TrimPrefix(string(before), digest.Prefix)
 }

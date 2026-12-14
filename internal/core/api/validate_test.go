@@ -59,12 +59,12 @@ func TestValidateEndsNotReadyOnAnOpenRunNamingJournalRecover(t *testing.T) {
 	t.Parallel()
 	j := newJournalWorld(t, goodBook())
 	j.w.SeedSchemas(validateSchemas()...)
-	j.copied("run-open", "rulebook.yaml", "x", true, now)
+	j.openRun()
 	_, err := coreapi.Validate(context.Background(), j.ports, j.root, "")
 	if !coreapi.IsOpenRecord(err) || !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "run-open") {
 		t.Fatalf("err = %v; want the open record, not ready, naming the run", err)
 	}
-	j.closed("run-open", "rolled back", "", "", "", now+1)
+	j.recover()
 	if _, err := coreapi.Validate(context.Background(), j.ports, j.root, ""); err != nil {
 		t.Errorf("a closed run still refuses: %v", err)
 	}

@@ -3,9 +3,7 @@ package apply_test
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
-	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -57,9 +55,9 @@ func wantNoEffect(t *testing.T, f *fixture) {
 // TestACheckThatCouldNotRunIsNeverAPass: a read the check cannot make ends the
 // run, and a missing file is only what the tree says is missing. Risk: a read
 // error taken as a match (B12), any error taken as "not there" so a plan that
-// expects no file writes over one it could not read (B13), a path that leaves
-// the root no longer a refusal (B11), and a target's own Before never compared
-// when the file is not an input (B10).
+// expects no file writes over one it could not read (B13), and a target's own
+// Before never compared when the file is not an input (B10). A path that
+// leaves the root (B11) is in refusals_test.go.
 func TestACheckThatCouldNotRunIsNeverAPass(t *testing.T) {
 	t.Parallel()
 	target := func(before model.Digest) model.Target {
@@ -113,29 +111,6 @@ func TestACheckThatCouldNotRunIsNeverAPass(t *testing.T) {
 			t.Errorf("rules/new.yaml holds %q", got)
 		}
 	})
-	for _, name := range []string{"an input", "a target"} {
-		t.Run(name+" that leaves the root (B11)", func(t *testing.T) {
-			t.Parallel()
-			f := newFixture(t)
-			f.p.Tree = errTree{f.p.Tree, "rules/a.yaml", port.ErrOutside}
-			var in []model.Input
-			var targets []model.Target
-			if name == "an input" {
-				in = []model.Input{{Path: "rules/a.yaml", Digest: activeA()}}
-				targets = []model.Target{{Path: "rules/b.yaml", Before: apply.DigestBytes([]byte("status: active\n")), Data: []byte("x")}}
-			} else {
-				targets = []model.Target{target(activeA())}
-			}
-			o := f.run(rawSpec(f, in, targets...))
-			if o.Word != model.Refused || o.Refusal == nil || !strings.Contains(o.Refusal.Observed(), "rules/a.yaml leaves the root: "+port.ErrOutside.Error()) {
-				t.Errorf("ended %q %+v, want refused with the error text", o.Word, o.Refusal)
-			}
-			if got, want := kinds(f.records()), []string{"intent", "close"}; !slices.Equal(got, want) {
-				t.Errorf("records %q, want %q", got, want)
-			}
-			wantNoEffect(t, f)
-		})
-	}
 	t.Run("a target that is not an input and changed since the plan (B10)", func(t *testing.T) {
 		t.Parallel()
 		f := newFixture(t)
@@ -147,34 +122,9 @@ func TestACheckThatCouldNotRunIsNeverAPass(t *testing.T) {
 	})
 }
 
-// writeFlag is shared by a Writer and a Tree that wrap the same ports: the
-// tree fails its reads once the writer has written.
+// writeFlag is shared by a write hook and a Tree that wrap the same ports: the
+// tree fails its reads once the change has written.
 type writeFlag struct{ wrote bool }
-
-type flagWriter struct {
-	port.Writer
-	flag *writeFlag
-}
-
-func (w flagWriter) Replace(r model.Root, p string, data []byte) error {
-	w.flag.wrote = true
-	return w.Writer.Replace(r, p, data)
-}
-
-func (w flagWriter) ReplaceFrom(r model.Root, p string, src io.Reader) error {
-	w.flag.wrote = true
-	return w.Writer.ReplaceFrom(r, p, src)
-}
-
-func (w flagWriter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
-	w.flag.wrote = true
-	return w.Writer.ReplaceHeld(r, p, data, holds)
-}
-
-func (w flagWriter) Append(r model.Root, p string, line []byte) error {
-	w.flag.wrote = true
-	return w.Writer.Append(r, p, line)
-}
 
 type flagTree struct {
 	port.Tree
@@ -188,20 +138,28 @@ func (t flagTree) Read(r model.Root, p string) ([]byte, error) {
 	return t.Tree.Read(r, p)
 }
 
-// TestAReadBackThatFailsEndsFailedReadWithTheRecordOpen (B34): the file was
-// written and cannot be shown to hold it; the run says so and does not close.
-func TestAReadBackThatFailsEndsFailedReadWithTheRecordOpen(t *testing.T) {
+// TestAReadBackThatFailsEndsFailedRead (B34): the file was written and
+// cannot be shown to hold it; the run says so, kind read, and puts the file
+// back, since the run's own write is what the roll-back finds.
+func TestAReadBackThatFailsEndsFailedRead(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	flag := &writeFlag{}
-	f.p.Writer = flagWriter{f.p.Writer, flag}
+	f.hook(hookChange{write: func(_, _ string, do func() error) error {
+		err := do()
+		flag.wrote = true
+		return err
+	}})
 	f.p.Tree = flagTree{f.p.Tree, flag}
 	o := f.run(f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec())
 	if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailRead {
 		t.Errorf("ended %q %+v, want failed, kind read", o.Word, o.Failure)
 	}
-	if got, want := kinds(f.records()), []string{"intent", "copy", "step"}; !slices.Equal(got, want) {
-		t.Errorf("records %q, want %q: no close", got, want)
+	if run := f.runOf(runID); run.Outcome != model.RunRolledBack || !o.RolledBack {
+		t.Errorf("the run ended %q, rolled back %v; want it rolled back", run.Outcome, o.RolledBack)
+	}
+	if got := f.content("rules/a.yaml"); got != "status: active\n" {
+		t.Errorf("rules/a.yaml holds %q, want it put back", got)
 	}
 }
 
@@ -215,8 +173,8 @@ func TestAnInputPathThatIsNotSafeIsRefusedBeforeTheIntent(t *testing.T) {
 		if o.Word != model.Refused {
 			t.Errorf("input %q: ended %q, want refused", p, o.Word)
 		}
-		if len(f.records()) != 0 {
-			t.Errorf("input %q: journalled %d records", p, len(f.records()))
+		if len(f.runs()) != 0 {
+			t.Errorf("input %q: began %d runs", p, len(f.runs()))
 		}
 		wantNoEffect(t, f)
 	}
@@ -278,9 +236,9 @@ func TestThePlansCommandIsTheSpecsNotTheFunctions(t *testing.T) {
 	if o.Plan.Command != s.Command {
 		t.Errorf("plan command %q, want %q", o.Plan.Command, s.Command)
 	}
-	for _, r := range f.records() {
-		if r.Command != s.Command {
-			t.Errorf("%s record names %q, want %q", r.Kind, r.Command, s.Command)
+	for _, r := range f.runs() {
+		if c := apply.ExtraOf(r).Command; c != s.Command {
+			t.Errorf("run %s names %q, want %q", r.ID, c, s.Command)
 		}
 	}
 }
@@ -381,7 +339,7 @@ func TestAPathAMacDiskFoldsToDotGitIsRefused(t *testing.T) {
 			return model.Plan{Delta: model.Delta{Changes: []model.Change{{Entity: "file:x"}}}}, nil
 		}
 		s.Render = func(model.Delta) ([]model.Target, error) { return []model.Target{{Path: p, Data: []byte("x")}}, nil }
-		if o := f.run(s); o.Word != model.Refused || len(f.w.Writes) != 0 || len(f.records()) != 0 {
+		if o := f.run(s); o.Word != model.Refused || len(f.w.Writes) != 0 || len(f.runs()) != 0 {
 			t.Errorf("path %q: ended %q after %v", p, o.Word, f.w.Writes)
 		}
 	}
@@ -426,8 +384,8 @@ func FuzzVet(f *testing.F) {
 		}
 		s.Render = func(model.Delta) ([]model.Target, error) { return []model.Target{{Path: p, Data: []byte("x")}}, nil }
 		fx.run(s)
-		if len(fx.records()) == 0 && len(fx.w.Writes) == 0 {
-			return // refused before the intent: nothing to hold
+		if len(fx.runs()) == 0 && len(fx.w.Writes) == 0 {
+			return // refused before the begin: nothing to hold
 		}
 		if !fs.ValidPath(p) || p == "." || strings.ContainsAny(p, backslashed(t)["backslash"]+":\x00") {
 			t.Errorf("%q passed the vet and host/fs confine refuses it", p)

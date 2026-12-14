@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -51,8 +50,8 @@ func TestThePreviewAndTheAppliedPlanAreOnePlan(t *testing.T) {
 			t.Errorf("the preview called %q; a dry run only reads", call)
 		}
 	}
-	if after := f.snapshot(fixturePaths()...); !reflect.DeepEqual(after, before) || len(f.w.Writes) != 0 || len(f.records()) != 0 {
-		t.Errorf("the preview wrote %d files and %d records", len(f.w.Writes), len(f.records()))
+	if after := f.snapshot(fixturePaths()...); !reflect.DeepEqual(after, before) || len(f.w.Writes) != 0 || len(f.runs()) != 0 {
+		t.Errorf("the preview wrote %d files and began %d runs", len(f.w.Writes), len(f.runs()))
 	}
 
 	f.w.Instant(instant().Add(90 * 60e9))
@@ -73,20 +72,22 @@ func TestThePreviewAndTheAppliedPlanAreOnePlan(t *testing.T) {
 // TestAPlanThatMovedAfterTheYesIsNeverApplied: a yes given to a plan, then an
 // input changed before the run takes the lock. The run makes the plan again
 // under the lock, finds another digest and ends refused with Moved and the
-// new plan, having written nothing: the refusal is journalled under its run
-// id as a close with both digests, and no record is left open. The new plan,
+// new plan, having written nothing: the journal holds the runs it held, begun
+// or ended by nothing of this one, and no run is left open. The new plan,
 // agreed to in its turn under a new run id, is applied. Risk: the plan a
 // person did not see applied on their yes (A44, cli.commands.22).
 func TestAPlanThatMovedAfterTheYesIsNeverApplied(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
+	f.earlier()
 	tp := f.yesPlan()
 	shown, ok := f.preview(tp.spec())
 	if !ok {
 		t.Fatalf("the preview ended %q, cause %v", shown.Word, shown.Cause)
 	}
 	f.change("identity.yaml", "name: renamed\n")
-	before := f.snapshot(fixturePaths()...)
+	treeBefore := f.snapshot(fixturePaths()...)
+	before := f.quiet()
 
 	s := tp.spec()
 	s.Agreed = shown.Plan.Digest
@@ -98,19 +99,12 @@ func TestAPlanThatMovedAfterTheYesIsNeverApplied(t *testing.T) {
 	if moved.Plan.Digest == "" || moved.Plan.Digest == shown.Plan.Digest {
 		t.Errorf("the plan answered has digest %q, want the new plan's, not %s", moved.Plan.Digest, shown.Plan.Digest)
 	}
-	if after := f.snapshot(fixturePaths()...); !reflect.DeepEqual(after, before) || len(f.w.Writes) != 1 {
-		t.Errorf("the moved run wrote %d files", len(f.w.Writes)-1)
+	if after := f.snapshot(fixturePaths()...); !reflect.DeepEqual(after, treeBefore) {
+		t.Errorf("the moved run changed the tree:\n%q\nwant\n%q", after, treeBefore)
 	}
-	if got := kinds(f.records()); !slices.Equal(got, []string{model.KindClose}) {
-		t.Errorf("the journal holds %q, want the refusal's close alone", got)
-	}
-	c := f.closeOf(runID)
-	if c["outcome"] != canon.String("moved") || c["agreed"] != canon.String(string(shown.Plan.Digest)) ||
-		c["planned"] != canon.String(string(moved.Plan.Digest)) {
-		t.Errorf("the close says %v, want moved with both digests", c)
-	}
+	f.wantUntouched(before)
 	if open := f.open(); len(open) != 0 {
-		t.Errorf("open records %q after a refusal", open)
+		t.Errorf("open runs %q after a refusal", open)
 	}
 	if !strings.HasPrefix(f.spy.log[0], "take ") {
 		t.Errorf("the run began with %q, want the lock before the plan", f.spy.log[0])
@@ -128,8 +122,8 @@ func TestAPlanThatMovedAfterTheYesIsNeverApplied(t *testing.T) {
 }
 
 // TestARunIdTheJournalHoldsIsNeverUsedAgain: a run id names one run. A
-// second run under the id of one that closed is refused before it plans,
-// since its records, filed after that close, would never read as open.
+// second run under the id of one the journal holds is refused before it
+// plans, since two runs of one id could not be told apart.
 // Risk: a crash of the second run that the next command cannot see
 // (A37, store.consistency.4).
 func TestARunIdTheJournalHoldsIsNeverUsedAgain(t *testing.T) {
@@ -137,13 +131,10 @@ func TestARunIdTheJournalHoldsIsNeverUsedAgain(t *testing.T) {
 	f := newFixture(t)
 	tp := f.yesPlan()
 	shown, _ := f.preview(tp.spec())
-	f.change("identity.yaml", "name: renamed\n")
 	s := tp.spec()
 	s.Agreed = shown.Plan.Digest
-	if o := f.run(s); !o.Moved {
-		t.Fatalf("the first run ended %q, want moved", o.Word)
-	}
-	records := len(f.records())
+	wantDone(t, f.run(s))
+	before := f.quiet()
 
 	s.Agreed = ""
 	o := f.run(s)
@@ -151,9 +142,7 @@ func TestARunIdTheJournalHoldsIsNeverUsedAgain(t *testing.T) {
 	if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailWiring {
 		t.Fatalf("ended %q %+v, want failed, wiring", o.Word, o.Failure)
 	}
-	if len(f.w.Writes) != 1 || len(f.records()) != records {
-		t.Errorf("the run wrote %d files and %d records", len(f.w.Writes)-1, len(f.records())-records)
-	}
+	f.wantUntouched(before)
 }
 
 // TestUnderApplyTheLockComesBeforeThePlanAndAnotherRunIsBusy: with --apply

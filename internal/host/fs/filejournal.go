@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/birdtable/go-files/confine"
 	files "github.com/birdtable/go-files/journal"
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/trust"
@@ -107,6 +108,10 @@ func asPort(err error) error {
 		return fmt.Errorf("%w: %w", port.ErrRunOpen, err)
 	case errors.Is(err, files.ErrChanged):
 		return fmt.Errorf("%w: %w", port.ErrFileChanged, err)
+	case errors.Is(err, confine.ErrOutside):
+		// A link, a swap or a second name go-files' change refused when it
+		// opened the file, as the walk's own refusal reads.
+		return offRoot{err}
 	}
 	return err
 }
@@ -152,6 +157,18 @@ func (f FileJournal) Runs(root model.Root) (out []model.FileRun, err error) {
 	fail := func(err error) error { return fmt.Errorf("read the file journal of %s: %w", root, asPort(err)) }
 	if _, err := f.Tree.folder(root); err != nil {
 		return nil, fail(err)
+	}
+	// A root with no journal has none, and a read makes no folder: the state
+	// folder is judged as every call judges it, and then a journal folder that
+	// is not there is no run, never one made to be read.
+	if f.Dir == "" {
+		return nil, fail(errors.New("the file journal has no state folder"))
+	}
+	if _, err := runApart(f.Dir, f.Roots, string(root)); err != nil {
+		return nil, fail(err)
+	}
+	if _, err := os.Lstat(filepath.Join(f.Dir, filesName(root))); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
 	}
 	o, err := f.open(root)
 	if err != nil {

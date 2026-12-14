@@ -13,10 +13,11 @@ import (
 )
 
 // TestTwoDataFilesAndARecordAreWrittenDataFirstRecordLast: the calls of one
-// run, in order, from the lock to its release. Each file's old content is
-// kept and journalled before it is replaced, the intent is the first record,
-// every digest is read before the first write, the record of the yes is the
-// last file, and every file is read again for the goal before the close. Risk: a write path that reorders these, which is the
+// run, in order, from the lock to its release. Every digest is read before
+// the run begins, so a refusal writes nothing, the run is begun before the
+// first write, each file is read back after its write, the record of the yes
+// is the last file, and every file is read again for the goal before the
+// run is ended. Risk: a write path that reorders these, which is the
 // crash-safety it exists for.
 func TestTwoDataFilesAndARecordAreWrittenDataFirstRecordLast(t *testing.T) {
 	t.Parallel()
@@ -29,13 +30,13 @@ func TestTwoDataFilesAndARecordAreWrittenDataFirstRecordLast(t *testing.T) {
 	wantDone(t, o)
 	want := []string{
 		"take root",
-		"journal intent",
 		"read identity.yaml", "read rules/a.yaml", "read rules/b.yaml", "read history.jsonl",
-		"keep rules/a.yaml", "journal copy", "journal step", "replace rules/a.yaml", "read rules/a.yaml",
-		"keep rules/b.yaml", "journal copy", "journal step", "replace rules/b.yaml", "read rules/b.yaml",
-		"keep history.jsonl", "journal copy", "journal step", "append history.jsonl", "read history.jsonl",
+		"begin " + runID,
+		"replace rules/a.yaml", "read rules/a.yaml",
+		"replace rules/b.yaml", "read rules/b.yaml",
+		"append history.jsonl", "read history.jsonl",
 		"read rules/a.yaml", "read rules/b.yaml", "read history.jsonl",
-		"journal close",
+		"done",
 		"release root",
 	}
 	if !slices.Equal(f.spy.log, want) {
@@ -49,10 +50,11 @@ func TestTwoDataFilesAndARecordAreWrittenDataFirstRecordLast(t *testing.T) {
 	}
 }
 
-// TestTheJournalKeepsEachOldFileAndClosesWithItsDigests: the copy of what was
-// replaced is the old bytes, the record of the yes carries the digest of the
-// plan the run applied, and the close record is the last. Risk: a copy of the
-// new bytes, or a yes with another plan's digest (cli.commands.25).
+// TestTheJournalKeepsEachOldFileAndClosesWithItsDigests: the run ends done and
+// its extra names the command, the engine and the digest of the plan the run
+// applied; each file it touched is kept with the digest of its old bytes and
+// of the bytes it left. Risk: a kept digest of the new bytes, or a yes with
+// another plan's digest (cli.commands.25).
 func TestTheJournalKeepsEachOldFileAndClosesWithItsDigests(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -62,12 +64,6 @@ func TestTheJournalKeepsEachOldFileAndClosesWithItsDigests(t *testing.T) {
 	o := f.run(tp.spec())
 
 	wantDone(t, o)
-	for p, want := range map[string]string{"rules/a.yaml": "status: active\n", "history.jsonl": `{"n":1}` + "\n"} {
-		got, err := f.inner().Journal.Kept(f.root, runID, p)
-		if err != nil || string(got) != want {
-			t.Errorf("kept %s = %q, %v; want %q", p, got, err, want)
-		}
-	}
 	if o.Plan.Digest == "" || o.Plan.Yes == nil || o.Plan.Yes.Plan != o.Plan.Digest {
 		t.Fatalf("the sealed plan %+v does not carry its digest in its yes", o.Plan)
 	}
@@ -75,51 +71,57 @@ func TestTheJournalKeepsEachOldFileAndClosesWithItsDigests(t *testing.T) {
 	if len(lines) != 2 || !strings.Contains(lines[1], string(o.Plan.Digest)) {
 		t.Errorf("history.jsonl = %q, want the old line then a yes naming %s", lines, o.Plan.Digest)
 	}
-	recs := f.records()
-	if got, want := kinds(recs), []string{"intent", "copy", "step", "copy", "step", "close"}; !slices.Equal(got, want) {
-		t.Fatalf("record kinds %q, want %q", got, want)
+	runs := f.runs()
+	if len(runs) != 1 {
+		t.Fatalf("the journal holds %d runs, want the one", len(runs))
 	}
-	for _, r := range recs {
-		if r.Run != runID || r.Plan != string(o.Plan.Digest) || r.Command != "gragas test --apply" || r.Engine != "v0.0.0-test" {
-			t.Errorf("record %+v does not carry the fixed fields", r)
+	run := runs[0]
+	if run.ID != runID || run.Outcome != model.RunDone {
+		t.Errorf("run %q ended %q, want %q done", run.ID, run.Outcome, runID)
+	}
+	if e := apply.ExtraOf(run); e.Command != "gragas test --apply" || e.Engine != "v0.0.0-test" || e.Plan != string(o.Plan.Digest) || e.Word != "" || len(e.Recovered) != 0 {
+		t.Errorf("the run's extra is %+v, want the command, the engine and the plan digest alone", e)
+	}
+	want := []model.FileKept{
+		{Path: "rules/a.yaml", Existed: true, Before: hex("status: active\n"), After: hex("status: retired\n")},
+		{Path: "history.jsonl", Existed: true, Before: hex(`{"n":1}` + "\n"), After: hex(f.content("history.jsonl"))},
+	}
+	if len(run.Kept) != len(want) {
+		t.Fatalf("the run kept %+v, want the two files", run.Kept)
+	}
+	for i, k := range run.Kept {
+		k.At = ""
+		if k != want[i] {
+			t.Errorf("kept %d is %+v, want %+v", i, k, want[i])
 		}
-	}
-	closing := string(recs[len(recs)-1].Detail)
-	for _, want := range []string{`"outcome":"done"`, `"path":"rules/a.yaml"`, `"path":"history.jsonl"`, string(apply.DigestBytes([]byte("status: retired\n")))} {
-		if !strings.Contains(closing, want) {
-			t.Errorf("close %s lacks %s", closing, want)
-		}
-	}
-	if !strings.Contains(string(recs[0].Detail), "7374617475733a20726574697265640a") { // "status: retired\n" in hex
-		t.Errorf("the intent %s does not hold the whole plan, new bytes included", recs[0].Detail)
 	}
 }
 
 // TestATreeThatMovedBetweenPlanAndLockIsRefusedBeforeTheFirstWrite: the plan
-// read a file, the tree changed, and the run ends refused naming that file
-// with nothing written. A target that moved is refused the same way. Risk:
-// writing a result made from stale inputs (cli.commands.22, A44).
+// read a file, the tree changed, and the run ends refused naming that file.
+// A target that moved is refused the same way. The journal already holds a
+// run, and the refusal leaves its runs as they were, begins nothing and
+// writes nothing: the check comes before Begin. Risk: writing a result made
+// from stale inputs (cli.commands.22, A44), or a refusal that leaves a run
+// in the journal.
 func TestATreeThatMovedBetweenPlanAndLockIsRefusedBeforeTheFirstWrite(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name  string
-		input bool
 		moved string
 	}{
-		{"an input the plan only read", true, "identity.yaml"},
-		{"a target the plan writes", false, "rules/a.yaml"},
+		{"an input the plan only read", "identity.yaml"},
+		{"a target the plan writes", "rules/a.yaml"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
+			before := f.earlier()
 			tp := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}, edit{path: "rules/b.yaml", data: "status: trial\n"})
 			tp.inputs = []string{"identity.yaml"}
 			tp.moved = func() {
 				cur, _ := f.w.File(f.root, tc.moved)
-				f.w.Seed(string(f.root), map[string]string{
-					"identity.yaml": "name: demo\n", "rules/a.yaml": "status: active\n", "rules/b.yaml": "status: active\n",
-					tc.moved: cur + "# edited by hand\n",
-				})
+				f.drift(tc.moved, cur+"# edited by hand\n")
 			}
 
 			o := f.run(tp.spec())
@@ -127,20 +129,25 @@ func TestATreeThatMovedBetweenPlanAndLockIsRefusedBeforeTheFirstWrite(t *testing
 			if o.Word != model.Refused || o.Refusal == nil || !strings.Contains(o.Refusal.Observed(), tc.moved) {
 				t.Fatalf("ended %q %+v, want refused naming %s", o.Word, o.Refusal, tc.moved)
 			}
-			if w := f.w.Writes; len(w) != 0 {
-				t.Errorf("wrote %v before the refusal", w)
-			}
-			if got, want := kinds(f.records()), []string{"intent", "close"}; !slices.Equal(got, want) {
-				t.Errorf("records %q, want %q: the intent and a close that says refused", got, want)
-			}
-			if c := string(f.records()[1].Detail); !strings.Contains(c, `"outcome":"refused"`) || !strings.Contains(c, tc.moved) {
-				t.Errorf("close %s", c)
-			}
+			f.wantUntouched(before)
 			if tail := f.spy.log[len(f.spy.log)-1]; tail != "release root" {
 				t.Errorf("last call %q: the lock was not put back", tail)
 			}
 		})
 	}
+}
+
+// drift is the tree moving under a run with no write of the port's: the file
+// at p now holds data, and the rest is as it was.
+func (f *fixture) drift(p, data string) {
+	files := map[string]string{}
+	for _, q := range fixturePaths() {
+		if c, ok := f.w.File(f.root, q); ok {
+			files[q] = c
+		}
+	}
+	files[p] = data
+	f.w.Seed(string(f.root), files)
 }
 
 // TestAHeldLockEndsBusyWithTheHoldersTime: another process holds the root
@@ -149,6 +156,7 @@ func TestATreeThatMovedBetweenPlanAndLockIsRefusedBeforeTheFirstWrite(t *testing
 func TestAHeldLockEndsBusyWithTheHoldersTime(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
+	before := f.earlier()
 	f.w.HoldLock(f.root, model.RootLock, 1794132000)
 	tp := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"})
 
@@ -160,9 +168,7 @@ func TestAHeldLockEndsBusyWithTheHoldersTime(t *testing.T) {
 	if o.Refusal.Hint() == "" {
 		t.Error("a busy refusal carries the line to type")
 	}
-	if len(f.w.Writes) != 0 || len(f.records()) != 0 {
-		t.Errorf("a busy run wrote %v and journalled %d records", f.w.Writes, len(f.records()))
-	}
+	f.wantUntouched(before)
 	if !slices.Equal(f.spy.log, []string{"take root"}) {
 		t.Errorf("calls %q, want the lock alone", f.spy.log)
 	}
@@ -192,7 +198,7 @@ func TestASecondRunWithTheSameInputsIsDoneNothingToDo(t *testing.T) {
 			if first.Nothing || len(first.Changes) != 1 {
 				t.Fatalf("the first run %+v, want one change", first)
 			}
-			writes, records, calls := len(f.w.Writes), len(f.records()), len(f.spy.log)
+			writes, runs, calls := len(f.w.Writes), len(f.runs()), len(f.spy.log)
 
 			again := tp.spec()
 			again.Run = "run-2"
@@ -202,8 +208,8 @@ func TestASecondRunWithTheSameInputsIsDoneNothingToDo(t *testing.T) {
 			if !second.Nothing || len(second.Changes) != 0 {
 				t.Errorf("the second run %+v, want done, nothing to do", second)
 			}
-			if len(f.w.Writes) != writes || len(f.records()) != records {
-				t.Errorf("the second run wrote %d times and journalled %d records", len(f.w.Writes)-writes, len(f.records())-records)
+			if len(f.w.Writes) != writes || len(f.runs()) != runs {
+				t.Errorf("the second run wrote %d times and began %d runs", len(f.w.Writes)-writes, len(f.runs())-runs)
 			}
 			if got, want := f.spy.log[calls:], []string{"take root", "release root"}; !slices.Equal(got, want) {
 				t.Errorf("the second run called %q, want only the lock", got)
@@ -275,8 +281,8 @@ func TestAPathOutsideTheScopeOrNotCleanIsRefusedBeforeTheIntent(t *testing.T) {
 			if o.Word != model.Refused {
 				t.Fatalf("ended %q, want refused", o.Word)
 			}
-			if len(f.w.Writes) != 0 || len(f.records()) != 0 {
-				t.Errorf("wrote %v and journalled %d records", f.w.Writes, len(f.records()))
+			if len(f.w.Writes) != 0 || len(f.runs()) != 0 {
+				t.Errorf("wrote %v and began %d runs", f.w.Writes, len(f.runs()))
 			}
 		})
 	}
@@ -288,9 +294,10 @@ func TestAPathOutsideTheScopeOrNotCleanIsRefusedBeforeTheIntent(t *testing.T) {
 	}
 }
 
-// TestAPlanThatWritesAFileTwiceOrAddsALineWithANewlineIsRefused: Keep takes a
-// path once per run, and an appended line is one line. Risk: a second copy
-// that stores replaced bytes as the original, or two lines under one record.
+// TestAPlanThatWritesAFileTwiceOrAddsALineWithANewlineIsRefused: a file is
+// written once per run, and an appended line is one line. Risk: a second
+// write that the journal keeps as the original, or two lines under one
+// record.
 func TestAPlanThatWritesAFileTwiceOrAddsALineWithANewlineIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, targets := range map[string][]model.Target{
@@ -373,68 +380,71 @@ type badRelease struct{ port.Lock }
 
 func (badRelease) Release(model.Hold) error { return errBoom }
 
-// TestAJournalThatCannotBeWrittenStopsTheEffect: a failing Append of any kind,
-// and a failing Keep, end the run failed before the first write, or before the
-// write that record announces. Risk: an effect with no record of it
-// (store.consistency.4).
+// TestAJournalThatCannotBeWrittenStopsTheEffect: a journal that fails to
+// Begin, or to end the run done, ends the run failed, kind journal, before
+// the first write or with every write put back. A roll-back that fails too
+// leaves the run open, and the cause says so. Risk: an effect with no run
+// to roll it back (store.consistency.4).
 func TestAJournalThatCannotBeWrittenStopsTheEffect(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name       string
-		failKind   string
-		failKeep   bool
-		wantWrites int
+		name    string
+		arrange func(f *fixture)
+		// writes is how many writes the world saw, a roll-back's too.
+		writes int
+		// outcome is how the journal holds the run, "-" when it holds none.
+		outcome    string
+		rolledBack bool
 	}{
-		{"the intent", "intent", false, 0},
-		{"the copy record", "copy", false, 0},
-		{"the step record", "step", false, 0},
-		{"the keep", "", true, 0},
-		// The write, then its roll-back, whose close fails too: the tree is
-		// put back and the record stays open for the next command.
-		{"the close", "close", false, 2},
+		{"the begin", func(f *fixture) {
+			f.p.FileJournal = hookJournal{FileJournal: f.p.FileJournal, begin: errBoom}
+		}, 0, "-", false},
+		// The write, then its roll-back: the tree is put back and the run ends
+		// rolled back.
+		{"the end", func(f *fixture) {
+			f.hook(hookChange{done: func(func() error) error { return errBoom }})
+		}, 2, model.RunRolledBack, true},
+		// The end fails and so does the roll-back: the run stays open for the
+		// next command.
+		{"the end and the roll-back", func(f *fixture) {
+			f.hook(hookChange{
+				done:     func(func() error) error { return errBoom },
+				rollBack: func(func() error) error { return errBoom },
+			})
+		}, 1, "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
-			f.p.Journal = flakyJournal{Journal: f.p.Journal, kind: tc.failKind, keep: tc.failKeep}
+			tc.arrange(f)
 
 			o := f.run(f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec())
 
 			if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailJournal || o.Failure.Run() != runID {
 				t.Fatalf("ended %q %+v, want failed, kind journal, with the run id", o.Word, o.Failure)
 			}
-			if len(f.w.Writes) != tc.wantWrites {
-				t.Errorf("wrote %d files, want %d", len(f.w.Writes), tc.wantWrites)
+			if len(f.w.Writes) != tc.writes {
+				t.Errorf("wrote %d files, want %d", len(f.w.Writes), tc.writes)
+			}
+			if o.RolledBack != tc.rolledBack {
+				t.Errorf("rolled back %v, want %v", o.RolledBack, tc.rolledBack)
+			}
+			runs := f.runs()
+			switch {
+			case tc.outcome == "-" && len(runs) != 0:
+				t.Errorf("the journal holds %+v, want no run", runs)
+			case tc.outcome != "-" && (len(runs) != 1 || runs[0].Outcome != tc.outcome):
+				t.Errorf("the journal holds %+v, want one run with the outcome %q", runs, tc.outcome)
 			}
 		})
 	}
 }
 
-type flakyJournal struct {
-	port.Journal
-	kind string
-	keep bool
-}
-
-func (j flakyJournal) Append(ctx context.Context, r model.Root, rec model.Record) error {
-	if rec.Kind == j.kind {
-		return errBoom
-	}
-	return j.Journal.Append(ctx, r, rec)
-}
-
-func (j flakyJournal) Keep(r model.Root, run, p string, old []byte) error {
-	if j.keep {
-		return errBoom
-	}
-	return j.Journal.Keep(r, run, p, old)
-}
-
 // TestAFailedWriteEndsFailedWithTheRunIdAndRollsBack: the second of three
 // writes fails. The run is failed with its id and rolled back: the first file
-// is put back from its copy under a step of its own, the second, never
-// written, is left as it is, the third was never touched, and the record
-// closes rolled back (cli.commands.7).
+// is put back, the second, never written, is left as it is, the third was
+// never touched, and the run ends rolled back, keeping only the file it
+// wrote (cli.commands.7).
 func TestAFailedWriteEndsFailedWithTheRunIdAndRollsBack(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -447,8 +457,12 @@ func TestAFailedWriteEndsFailedWithTheRunIdAndRollsBack(t *testing.T) {
 	if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailWrite || o.Failure.Run() != runID || !errors.Is(o.Cause, errBoom) {
 		t.Fatalf("ended %q %+v cause %v, want failed, kind write, the run id", o.Word, o.Failure, o.Cause)
 	}
-	if got, want := kinds(f.records()), []string{"intent", "copy", "step", "copy", "step", "step", "close"}; !slices.Equal(got, want) {
-		t.Errorf("records %q, want %q: a restore of a, then the close", got, want)
+	run := f.runOf(runID)
+	if run.Outcome != model.RunRolledBack {
+		t.Errorf("the run ended %q, want rolled back", run.Outcome)
+	}
+	if len(run.Kept) != 1 || run.Kept[0].Path != "rules/a.yaml" || !run.Kept[0].Existed || run.Kept[0].Before != hex("status: active\n") {
+		t.Errorf("the run kept %+v, want rules/a.yaml as it was", run.Kept)
 	}
 	if !o.RolledBack {
 		t.Error("the run does not say it was rolled back")
@@ -456,34 +470,59 @@ func TestAFailedWriteEndsFailedWithTheRunIdAndRollsBack(t *testing.T) {
 	if f.content("rules/a.yaml") != "status: active\n" || f.content("rules/b.yaml") != "status: active\n" || f.content("history.jsonl") != "{\"n\":1}\n" {
 		t.Errorf("tree: a=%q b=%q history=%q", f.content("rules/a.yaml"), f.content("rules/b.yaml"), f.content("history.jsonl"))
 	}
-	if b, err := f.inner().Journal.Kept(f.root, runID, "rules/b.yaml"); err != nil || string(b) != "status: active\n" {
-		t.Errorf("the copy of b = %q, %v", b, err)
+	if open := f.open(); len(open) != 0 {
+		t.Errorf("open runs %v remain", open)
 	}
 }
 
 // TestAFileThatDoesNotHoldWhatWasWrittenEndsFailed: the read back after a
-// write is compared with the bytes written (cli.commands.22), and a file
-// that reads as bytes the run never wrote is not rolled back over: the run
-// ends failed, kind verify, with its record open, naming the file. Risk: a
-// write that returned nil and left something else, and a roll-back over
-// bytes that are not the run's.
+// write is compared with the bytes written (cli.commands.22). A tree that
+// reads wrong over a file the run did write is failed, kind verify, and
+// rolled back. A file that holds bytes the run never wrote is not rolled
+// back over: the run ends failed, kind verify, with its run open, naming
+// the file. Risk: a write that returned nil and left something else, and a
+// roll-back over bytes that are not the run's.
 func TestAFileThatDoesNotHoldWhatWasWrittenEndsFailed(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t)
-	f.p.Tree = lyingTree{Tree: f.p.Tree, path: "rules/a.yaml"}
-	o := f.run(f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec())
-	if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailVerify {
-		t.Errorf("ended %q %+v, want failed, kind verify", o.Word, o.Failure)
-	}
-	if got, want := kinds(f.records()), []string{"intent", "copy", "step"}; !slices.Equal(got, want) {
-		t.Errorf("records %q, want %q: no restore and no close", got, want)
-	}
-	if o.RolledBack || o.Cause == nil || !strings.Contains(o.Cause.Error(), "rules/a.yaml changed since run "+runID) {
-		t.Errorf("rolled back %v, cause %v; want the record open, naming a", o.RolledBack, o.Cause)
-	}
-	if open := f.open(); !slices.Equal(open, []string{runID}) {
-		t.Errorf("open records %v, want %s", open, runID)
-	}
+	t.Run("a read that lies", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		f.p.Tree = lyingTree{Tree: f.p.Tree, path: "rules/a.yaml"}
+		o := f.run(f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec())
+		if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailVerify {
+			t.Errorf("ended %q %+v, want failed, kind verify", o.Word, o.Failure)
+		}
+		if run := f.runOf(runID); run.Outcome != model.RunRolledBack || !o.RolledBack {
+			t.Errorf("the run ended %q, rolled back %v; want it rolled back", run.Outcome, o.RolledBack)
+		}
+		if got := f.content("rules/a.yaml"); got != "status: active\n" {
+			t.Errorf("rules/a.yaml holds %q, want it put back", got)
+		}
+	})
+	t.Run("a write that left other bytes", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		f.hook(hookChange{write: func(_, p string, do func() error) error {
+			err := do()
+			if err == nil && p == "rules/a.yaml" {
+				f.change(p, "other: bytes\n") // another writer, right after
+			}
+			return err
+		}})
+		o := f.run(f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec())
+		if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailVerify {
+			t.Errorf("ended %q %+v, want failed, kind verify", o.Word, o.Failure)
+		}
+		if o.RolledBack || o.Cause == nil || !strings.Contains(o.Cause.Error(), "rules/a.yaml") || !errors.Is(o.Cause, port.ErrFileChanged) {
+			t.Errorf("rolled back %v, cause %v; want the run open, naming a", o.RolledBack, o.Cause)
+		}
+		if open := f.open(); !slices.Equal(open, []string{runID}) {
+			t.Errorf("open runs %v, want %s", open, runID)
+		}
+		if got := f.content("rules/a.yaml"); got != "other: bytes\n" {
+			t.Errorf("rules/a.yaml holds %q, want the other writer's bytes kept", got)
+		}
+	})
 }
 
 // lyingTree reads path as something else once it has been written.
@@ -562,8 +601,8 @@ func TestAPlanOrRenderThatFailsEndsFailedBeforeAnyRecord(t *testing.T) {
 			if o.Word != model.Failed || o.Failure == nil || o.Failure.Kind() != apply.FailPlan || !errors.Is(o.Cause, errBoom) {
 				t.Errorf("ended %q %+v cause %v, want failed, kind plan", o.Word, o.Failure, o.Cause)
 			}
-			if len(f.records()) != 0 || len(f.w.Writes) != 0 {
-				t.Errorf("journalled %d records and wrote %v", len(f.records()), f.w.Writes)
+			if len(f.runs()) != 0 || len(f.w.Writes) != 0 {
+				t.Errorf("began %d runs and wrote %v", len(f.runs()), f.w.Writes)
 			}
 		})
 	}
@@ -620,14 +659,14 @@ func TestARecordThatMovesBetweenItsTwoCallsIsFailedWiring(t *testing.T) {
 	}
 }
 
-// TestADeleteKeepsTheOldFileTakesItAwayThroughTheWriterAndHoldsItsGoal: a plan
-// that drops a file keeps its bytes in the journal, journals a step of op
-// "delete", removes it through the Writer, and ends done with the file not
+// TestADeleteKeepsTheOldFileTakesItAwayThroughTheChangeAndHoldsItsGoal: a plan
+// that drops a file has the run keep its old digest, with none after,
+// removes it through the change's Remove, and ends done with the file not
 // there; the same words again have nothing to do. A file that changed
 // between the plan and the lock is refused with nothing removed.
 // Risk: a delete that keeps no copy, one that leaves the file, or one that
 // removes a file the plan never read.
-func TestADeleteKeepsTheOldFileTakesItAwayThroughTheWriterAndHoldsItsGoal(t *testing.T) {
+func TestADeleteKeepsTheOldFileTakesItAwayThroughTheChangeAndHoldsItsGoal(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	tp := f.plan(edit{path: "rules/b.yaml", drop: true})
@@ -641,11 +680,10 @@ func TestADeleteKeepsTheOldFileTakesItAwayThroughTheWriterAndHoldsItsGoal(t *tes
 	if !slices.Contains(f.spy.log, "remove rules/b.yaml") || slices.Contains(f.spy.log, "replace rules/b.yaml") {
 		t.Errorf("calls %q: the file was not taken away through Remove", f.spy.log)
 	}
-	if kept, err := f.inner().Journal.Kept(f.root, runID, "rules/b.yaml"); err != nil || string(kept) != "status: active\n" {
-		t.Errorf("kept %q, %v; want the old bytes", kept, err)
-	}
-	if recs := f.records(); !strings.Contains(string(recs[2].Detail), `"op":"delete"`) {
-		t.Errorf("step record %s does not say delete", recs[2].Detail)
+	run := f.runOf(runID)
+	if len(run.Kept) != 1 || run.Kept[0].Path != "rules/b.yaml" || !run.Kept[0].Existed ||
+		run.Kept[0].Before != hex("status: active\n") || run.Kept[0].After != "" {
+		t.Errorf("the run kept %+v, want rules/b.yaml as it was and nothing after", run.Kept)
 	}
 	next := f.plan(edit{path: "rules/b.yaml", drop: true}).spec()
 	next.Run = "run-2"
@@ -656,9 +694,9 @@ func TestADeleteKeepsTheOldFileTakesItAwayThroughTheWriterAndHoldsItsGoal(t *tes
 	moved := newFixture(t)
 	mp := moved.plan(edit{path: "rules/b.yaml", drop: true})
 	mp.moved = func() {
-		moved.w.Seed(string(moved.root), map[string]string{"rules/a.yaml": "status: active\n", "rules/b.yaml": "status: active\n# edited by hand\n"})
+		moved.drift("rules/b.yaml", "status: active\n# edited by hand\n")
 	}
-	if r := moved.run(mp.spec()); r.Word != model.Refused || moved.content("rules/b.yaml") == "<absent>" {
+	if r := moved.run(mp.spec()); r.Word != model.Refused || moved.content("rules/b.yaml") == "<absent>" || len(moved.runs()) != 0 {
 		t.Errorf("a file edited after the plan: %q, file %q, want refused and kept", r.Word, moved.content("rules/b.yaml"))
 	}
 }

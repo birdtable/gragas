@@ -1,3 +1,5 @@
 go test fuzz v1
-[]byte("{\"path\":7}")
-[]byte("{\"outcome\":[1]}")
+[]byte("{\"command\":[1]}")
+string("")
+string("zz")
+string("zz")

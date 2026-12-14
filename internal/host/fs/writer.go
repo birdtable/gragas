@@ -2,7 +2,6 @@ package fs
 
 import (
 	"bytes"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,15 +16,14 @@ import (
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/write"
 
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// Writer is the adapter of port.Writer: it replaces a file whole and appends
-// one line to one, inside the roots its Tree opened and nowhere else
-// (cli.commands.4). Tree is the Tree whose roots it writes in, which the
-// wiring always gives it (arch.ports.5).
+// Writer is the adapter of port.Writer: it replaces a file whole and removes
+// one, inside the roots its Tree opened and nowhere else (cli.commands.4).
+// Tree is the Tree whose roots it writes in, which the wiring always gives it
+// (arch.ports.5). The FileJournal's changes use its checks for each path.
 type Writer struct {
 	Tree *Tree
 	// as, when a test of this package sets it, is the account Replace takes
@@ -33,11 +31,6 @@ type Writer struct {
 	// a test sees another account's root refused without a second account.
 	// It is never set outside a test binary.
 	as func() string
-	// creating, when a test of this package sets it, is called by Append
-	// with the file's path in root after its walk and before its open that
-	// makes the file, so a test makes the file in that gap for certain
-	// rather than racing for it. It is never set outside a test binary.
-	creating func(path string)
 }
 
 // Replace makes the file at path in root hold data, through go-files'
@@ -57,7 +50,7 @@ type Writer struct {
 // owns is refused before anything, as port.ErrNotOwner, and root running over
 // another account's tree is no exception.
 func (w Writer) Replace(root model.Root, path string, data []byte) error {
-	return w.replace(root, path, bytes.NewReader(data), nil)
+	return w.replace(root, path, bytes.NewReader(data))
 }
 
 // ReplaceFrom is Replace with the file's bytes read from src until io.EOF,
@@ -71,43 +64,11 @@ func (w Writer) ReplaceFrom(root model.Root, path string, src io.Reader) error {
 	if src == nil {
 		return fmt.Errorf("replace %s: no reader gives the file's bytes: %w", path, fs.ErrInvalid)
 	}
-	return w.replace(root, path, src, nil)
+	return w.replace(root, path, src)
 }
 
-// ReplaceHeld is Replace held to what holds names, by go-files' write.IfHolds,
-// and with write.NoReplace when holds is empty and no file may be there. Both
-// refusals are port.ErrChanged.
-func (w Writer) ReplaceHeld(root model.Root, path string, data []byte, holds model.Digest) error {
-	if holds == "" {
-		return w.replace(root, path, bytes.NewReader(data), &heldWrite{opts: []write.Option{write.Shared(), write.NoReplace()}})
-	}
-	sum, err := sumOf(holds)
-	if err != nil {
-		return fmt.Errorf("replace %s: %w", path, err)
-	}
-	return w.replace(root, path, bytes.NewReader(data), &heldWrite{there: true, opts: append(options(), write.IfHolds(sum))})
-}
-
-// heldWrite is what a held Replace asks: whether a file must be there, and FileIn's
-// options that hold the write to it.
-type heldWrite struct {
-	there bool
-	opts  []write.Option
-}
-
-// sumOf is the SHA-256 a digest names.
-func sumOf(d model.Digest) (sum [digest.Size]byte, err error) {
-	h, ok := strings.CutPrefix(string(d), digest.Prefix)
-	b, err := hex.DecodeString(h)
-	if !ok || err != nil || len(b) != len(sum) {
-		return sum, fmt.Errorf("%q is not a digest", d)
-	}
-	return [digest.Size]byte(b), nil
-}
-
-// replace is Replace and ReplaceFrom, with the file's bytes read from src,
-// and ReplaceHeld when h is not nil.
-func (w Writer) replace(root model.Root, path string, src io.Reader, h *heldWrite) (err error) {
+// replace is Replace and ReplaceFrom, with the file's bytes read from src.
+func (w Writer) replace(root model.Root, path string, src io.Reader) (err error) {
 	s, name, err := w.at(root, path)
 	if err != nil {
 		return fmt.Errorf("replace: %w", err)
@@ -122,13 +83,6 @@ func (w Writer) replace(root model.Root, path string, src io.Reader, h *heldWrit
 	if old != nil && !old.Mode().IsRegular() {
 		return fmt.Errorf("replace %s: it is a %s, and only a file is replaced", path, kindOf(old.Mode()))
 	}
-	opts := options()
-	if h != nil {
-		if (old != nil) != h.there {
-			return fmt.Errorf("replace %s: %w", path, port.ErrChanged)
-		}
-		opts = h.opts
-	}
 	if err := s.parent(name); err != nil {
 		return s.refused("replace", path, name, err)
 	}
@@ -137,10 +91,7 @@ func (w Writer) replace(root model.Root, path string, src io.Reader, h *heldWrit
 		return err
 	}
 	defer func() { err = errClosed(err, dir.Close()) }()
-	err = write.FileFromIn(dir, base, src, opts...)
-	if h != nil && (errors.Is(err, write.ErrChanged) || !h.there && errors.Is(err, fs.ErrExist)) {
-		return fmt.Errorf("replace %s: %w: %w", path, port.ErrChanged, err)
-	}
+	err = write.FileFromIn(dir, base, src, options()...)
 	if r := replaceRefused(path, err); r != nil {
 		return r
 	}
@@ -190,71 +141,6 @@ func options() []write.Option {
 	return []write.Option{write.KeepMode(), write.Shared(), write.KeepOwner()}
 }
 
-// Append adds lines and one newline to the file at path in root, in one
-// write, ending a torn last line first (store.state-files.5). lines is one
-// line, or several joined by a newline with none empty and none ending it, so
-// a plan's several lines are one write and a cut leaves them all or the
-// journal's roll-back takes them all. The file is made when it is missing,
-// shared, as Replace makes one. A newline at either end, an empty line among several, or a
-// path that is not a file, writes nothing. The file is opened by go-files'
-// confine.Open, which follows no link at any component and refuses a file
-// with a second name, a hard link. This is the one place in gragas that opens
-// a file to append; a repository test counts the flag. A root another account
-// owns is refused before anything, as port.ErrNotOwner, as Replace refuses it.
-func (w Writer) Append(root model.Root, path string, line []byte) (err error) {
-	if err := checkLines(line); err != nil {
-		return fmt.Errorf("append %s: %w", path, err)
-	}
-	s, name, err := w.at(root, path)
-	if err != nil {
-		return fmt.Errorf("append: %w", err)
-	}
-	if err := mine("the root", s.root, w.as); err != nil {
-		return fmt.Errorf("append %s: %w", path, err)
-	}
-	walked, err := s.walk("append", path, name)
-	if err != nil {
-		return err
-	}
-	if walked == nil {
-		if err := s.parent(name); err != nil {
-			return s.refused("append", path, name, err)
-		}
-	}
-	// made is whether this open made the file, never a guess from before
-	// it: a file another process made in between is walked again, opened as
-	// it is, and keeps its mode.
-	open := os.O_RDWR | os.O_APPEND
-	if w.creating != nil {
-		w.creating(path)
-	}
-	f, err := confine.Open(s.root, name, open|os.O_CREATE|os.O_EXCL, 0o644)
-	made := err == nil
-	if errors.Is(err, fs.ErrExist) {
-		if walked, err = s.walk("append", path, name); err != nil {
-			return err
-		}
-		w.Tree.opened(path)
-		f, err = confine.Open(s.root, name, open, 0)
-	}
-	if err != nil {
-		return s.refused("append", path, name, err)
-	}
-	defer func() { err = errClosed(err, f.Close()) }()
-	if err := same("append", path, f, walked, made); err != nil {
-		return err
-	}
-	if err := s.appendTo(f, line, made); err != nil {
-		return s.fail("append", path, name, err)
-	}
-	if made {
-		if err := write.SyncFolder(s.root, filepath.Dir(name)); err != nil {
-			return fmt.Errorf("append %s: the line is written, but the folder of the new file could not be flushed: %w", path, err)
-		}
-	}
-	return nil
-}
-
 // Remove takes away the regular file at path in root, so a roll-back undoes
 // a file its run made, and flushes the folder that held it so the removal
 // survives a power cut. A file that is not there is no error. A link, a
@@ -293,95 +179,6 @@ func (w Writer) Remove(root model.Root, path string) (err error) {
 	}
 	if err := write.SyncFolder(dir, "."); err != nil {
 		return fmt.Errorf("remove %s: the file is gone, but its folder could not be flushed, so a power cut now could bring it back: %w", path, err)
-	}
-	return nil
-}
-
-// RemoveHeld is Remove held to what holds names, by go-files' write.RemoveIn,
-// which removes the file only while it holds it and flushes the folder.
-func (w Writer) RemoveHeld(root model.Root, path string, holds model.Digest) (err error) {
-	sum, err := sumOf(holds)
-	if err != nil {
-		return fmt.Errorf("remove %s: %w", path, err)
-	}
-	s, name, err := w.at(root, path)
-	if err != nil {
-		return fmt.Errorf("remove: %w", err)
-	}
-	if err := mine("the root", s.root, w.as); err != nil {
-		return fmt.Errorf("remove %s: %w", path, err)
-	}
-	old, err := s.walk("remove", path, name)
-	switch {
-	case err != nil:
-		return err
-	case old == nil:
-		return fmt.Errorf("remove %s: %w", path, port.ErrChanged)
-	case !old.Mode().IsRegular():
-		return fmt.Errorf("remove %s: it is a %s, and only a file is removed", path, kindOf(old.Mode()))
-	}
-	dir, base, err := s.folderOf("remove", path, name)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errClosed(err, dir.Close()) }()
-	err = write.RemoveIn(dir, base, sum)
-	switch {
-	case errors.Is(err, write.ErrChanged):
-		return fmt.Errorf("remove %s: %w: %w", path, port.ErrChanged, err)
-	case errors.Is(err, write.ErrNotDurable):
-		return fmt.Errorf("remove %s: the file is gone, but its folder could not be flushed, so a power cut now could bring it back: %w", path, err)
-	case err != nil:
-		return s.fail("remove", path, name, err)
-	}
-	return nil
-}
-
-// appendTo writes line to f, opened to append, as one write: a newline first
-// when the last byte is not one, the line, its newline. It refuses a file
-// that is not regular before it writes.
-func (s *store) appendTo(f *os.File, line []byte, made bool) error {
-	info, err := f.Stat()
-	if err != nil {
-		return fmt.Errorf("file stat: %w", err)
-	}
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("it is a %s, not a file", kindOf(info.Mode()))
-	}
-	// A file this append made is shared, 0644 whatever the umask, as Replace's
-	// write.Shared makes one. go-files' write.Append would own the mode, but
-	// it also holds the log and moves it aside at a limit, which this append
-	// does not do yet.
-	if made {
-		if err := f.Chmod(0o644); err != nil {
-			return fmt.Errorf("file chmod: %w", err)
-		}
-	}
-	out := make([]byte, 0, len(line)+2)
-	if size := info.Size(); size > 0 {
-		last := make([]byte, 1)
-		if _, err := f.ReadAt(last, size-1); err != nil {
-			return fmt.Errorf("file read at: %w", err)
-		}
-		if last[0] != '\n' {
-			out = append(out, '\n') // a torn last line is ended first
-		}
-	}
-	out = append(append(out, line...), '\n')
-	if n, err := f.Write(out); err != nil || n != len(out) {
-		return errors.Join(fmt.Errorf("wrote %d of %d bytes", n, len(out)), err)
-	}
-	if err := f.Sync(); err != nil {
-		return fmt.Errorf("sync file: %w", err)
-	}
-	return nil
-}
-
-// checkLines holds what Append is given to one line or several joined by a
-// newline: no newline at either end, and no two together.
-func checkLines(lines []byte) error {
-	if len(lines) > 0 && (lines[0] == '\n' || lines[len(lines)-1] == '\n' || bytes.Contains(lines, []byte("\n\n"))) {
-		return errors.New("the lines hold a newline at an end or an empty line between two; several lines are joined by one newline")
 	}
 	return nil
 }
