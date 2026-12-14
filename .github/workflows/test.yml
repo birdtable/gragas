@@ -17,7 +17,7 @@
 #   release.yml's go-release alone judges a tag, from the green whole-tree run of the tag's tree.
 #
 # Opening or reopening a pull request starts nothing. A push to a ready drain without ci:full starts a run whose
-# call is skipped, and its verdict is red, since a skipped call would pass as green: set the drain to draft and
+# call is skipped, and its verdict is red, as is any skipped call on a pull request: set the drain to draft and
 # ready again, or label it. In a private repository no job runs.
 name: test
 
@@ -116,10 +116,12 @@ jobs:
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-store", "timeout": 8, "paths": ["store/**", "Taskfile.yml", "gate/budgets.yaml", ".github/**"]}]
 
-  # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. Its green where
-  # the call was meant to skip is no test, so a lander reads the drain's ci job, never this green alone.
-  # call-skipped is true where the call is meant to skip (a builder's pull request without ci:full, a draft drain), and there a skipped call is
-  # green; a ready drain pushed to without ci:full is not one, so its skipped call is red. No verdict on a push.
+  # The run's one verdict, the check the ruleset requires, with own-ci: red unless the call passed. A skipped call on a
+  # pull request is red whatever it says (the verdict's run.sh, since birdtable/ci c02d902), so this verdict is never green
+  # for a call that ran nothing. call-skipped is true where the call is meant to skip (a builder's pull request without
+  # ci:full, a draft drain) and false where it runs or the merge queue runs it; the verdict reads it on a pull request alone,
+  # to name the cause in its red ("label it ci:full, or land it through a drain or the merge queue"). A merge_group run never
+  # skips, and there is no verdict on a push.
   verdict:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
