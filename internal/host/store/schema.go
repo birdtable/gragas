@@ -9,7 +9,7 @@ import (
 )
 
 // vocabularySchema is the tables a rule is scoped by. A name from data is a row
-// value, never a table or a column (D30), and every key is <entity>_id (D37).
+// value, never a table or a column, and every key is <entity>_id.
 // A table is added by a new statement here, never by reshaping one that is there.
 const vocabularySchema = `
 CREATE TABLE IF NOT EXISTS dimensions (
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS settings (
   size_guard VARCHAR NOT NULL CHECK (size_guard <> ''));`
 
 // scopeSchema is the links from rules to the tags that scope them. The
-// repository is a scope like any other (D33): every rule applies through
+// repository is a scope like any other: every rule applies through
 // rule_scopes.
 const scopeSchema = `
 CREATE SEQUENCE IF NOT EXISTS scope_ids;
@@ -193,7 +193,7 @@ func (s *Store) TagFiles(ctx context.Context) error {
 }
 
 // Check lists what the table constraints cannot say, one line each; none is a
-// pass: a scope that requires no tag (D33), a tag whose matchers are of two
+// pass: a scope that requires no tag, a tag whose matchers are of two
 // levels, an implies row that crosses levels, a required dimension no project
 // can declare a tag of, and a package missing a tag of a required dimension
 // (the answer then names what to declare, never a partial one).
