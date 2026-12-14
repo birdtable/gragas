@@ -191,7 +191,7 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 	for _, p := range callLimitWorkflowProblems(workflows) {
 		t.Error(p)
 	}
-	for _, control := range []string{"{{.TASK_EXE}} warm-members'", "{{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'"} {
+	for _, control := range []string{"{{.TASK_EXE}} warm-members'", "{{.TASK_EXE}} pre-push-run --concurrency {{.PUSH_MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'"} {
 		if !strings.Contains(taskfile, control) {
 			t.Errorf("the re-entry %q, a control that passes no limit, is gone or changed: the reach is untested", control)
 		}
