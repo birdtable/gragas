@@ -447,7 +447,7 @@ func TestShapesReadsTheMessageOfAPushedAnnotatedTag(t *testing.T) {
 	}
 }
 
-// TestShapesReaderEnvDropsANameInAnyCase holds that Windows's case-less variable names reach the filter alike.
+// TestShapesReaderEnvDropsANameInAnyCase holds that a variable's name is dropped in whatever case it is set.
 func TestShapesReaderEnvDropsANameInAnyCase(t *testing.T) {
 	t.Parallel()
 	got := shapesReaderEnv([]string{"github_actions=true", "Github_Token=x", "pr_branch=b", "Base_Sha=1", "head_sha=2", "PATH=/bin"})

@@ -93,27 +93,12 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	}
 	// A pushed ref whose commit is not HEAD still runs this task when its tree is HEAD's, so its own messages are read
 	// too: base..<local sha> for each such entry (git pushes only commits it holds, so a sha this clone lacks is no push and is skipped).
-	for _, local := range shapesPushedLocals(environ) {
-		if _, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err != nil {
-			continue
-		}
-		more, err := secretsGit(ctx, environ, *dir, "log", "--format=%H%x00%B%x01", *base+".."+local)
-		if err != nil {
-			talk.Text(fmt.Sprintf("shapes: git log of a pushed commit failed, so no message was read: %v\n", err))
-			return exitFailed
-		}
-		log += "\x01" + more
-		// A pushed annotated tag publishes its own message too: the part of the tag object after its headers.
-		if kind, err := secretsGit(ctx, environ, *dir, "cat-file", "-t", local); err == nil && kind == "tag" {
-			obj, err := secretsGit(ctx, environ, *dir, "cat-file", "tag", local)
-			if err != nil {
-				talk.Text(fmt.Sprintf("shapes: reading a pushed tag failed, so no message was read: %v\n", err))
-				return exitFailed
-			}
-			_, msg, _ := strings.Cut(obj, "\n\n")
-			log += "\x01tag " + local + "\x00" + msg
-		}
+	more, err := shapesPushedLog(ctx, environ, *dir, *base)
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
+		return exitFailed
 	}
+	log += more
 	if head, err := secretsGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
 		branches = append([]string{head}, branches...)
 	}
@@ -252,7 +237,7 @@ func shapesReaderEnv(environ []string) []string {
 	var out []string
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
-		// Compared in upper case on every system: Windows holds a variable's name without case, and node reads it so.
+		// Compared in upper case everywhere: a name may be held without case, and node reads it so.
 		name = strings.ToUpper(name)
 		if strings.HasPrefix(name, "GITHUB_") || strings.HasPrefix(name, "PR_") || name == "BASE_SHA" || name == "HEAD_SHA" {
 			continue
@@ -314,6 +299,31 @@ func shapesPushedRefs(environ []string) ([]shapesText, error) {
 		out = append(out, shapesText{Place: "pushed ref name", Text: string(name)})
 	}
 	return out, nil
+}
+
+// shapesPushedLog is the git-log form (shapesGather's) of what each pushed local sha adds past the base: the messages of its
+// commits, and for an annotated tag its own message, the part of the tag object after its headers, which a push publishes too.
+func shapesPushedLog(ctx context.Context, environ []string, dir, base string) (string, error) {
+	var log strings.Builder
+	for _, local := range shapesPushedLocals(environ) {
+		if _, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err != nil {
+			continue
+		}
+		more, err := secretsGit(ctx, environ, dir, "log", "--format=%H%x00%B%x01", base+".."+local)
+		if err != nil {
+			return "", fmt.Errorf("git log of a pushed commit failed: %w", err)
+		}
+		log.WriteString("\x01" + more)
+		if kind, err := secretsGit(ctx, environ, dir, "cat-file", "-t", local); err == nil && kind == "tag" {
+			obj, err := secretsGit(ctx, environ, dir, "cat-file", "tag", local)
+			if err != nil {
+				return "", fmt.Errorf("reading a pushed tag failed: %w", err)
+			}
+			_, msg, _ := strings.Cut(obj, "\n\n")
+			log.WriteString("\x01tag " + local + "\x00" + msg)
+		}
+	}
+	return log.String(), nil
 }
 
 // shapesPushedLocals is the local shas of the hook's entries, each once. The entries are read by shapesPushedRefs
