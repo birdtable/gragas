@@ -75,7 +75,7 @@ func evidence(ctx context.Context, b Bundle, o canon.Object) []model.PluginCheck
 		run(18, plugin.OpEntries, func() []string { return recordings(b, read(b, plugin.OpEntries)) }),
 		run(19, plugin.OpFindings, func() []string { return findings(read(b, plugin.OpFindings)) }),
 		run(20, plugin.OpPlan, func() []string { return plans(read(b, plugin.OpPlan)) }),
-		run(21, plugin.OpPreset, func() []string { return presets(read(b, plugin.OpPreset)) }),
+		run(21, plugin.OpPreset, func() []string { return presets(read(b, plugin.OpPreset), presetMarked(o)) }),
 		run(22, plugin.OpRank, func() []string { return ranks(read(b, plugin.OpRank)) }),
 		roundTrip(ctx, b, o),
 	}
@@ -201,9 +201,23 @@ func refusesContent(req *plugin.PlanRequest, at string) bool {
 	return false
 }
 
-// presets is C21: a golden, the mark on the first line of each file it writes,
-// and a refusal naming an option.
-func presets(cases []kase) []string {
+// presetMarked is whether the manifest's preset says its files carry the mark:
+// false only where preset.mark is the boolean false, so a manifest that says
+// nothing is held to the mark as it always was.
+func presetMarked(o canon.Object) bool {
+	p, ok := o["preset"].(canon.Object)
+	if !ok {
+		return true
+	}
+	m, ok := p["mark"].(canon.Bool)
+	return !ok || bool(m)
+}
+
+// presets is C21: a golden, the mark on the first line of each file it writes
+// where the manifest's preset has mark true, and a refusal naming an option.
+// A preset with mark false (a file that cannot hold a comment) is held to its
+// golden and its refusal, and no mark is read.
+func presets(cases []kase, marked bool) []string {
 	var golden, refused bool
 	var what []string
 	for _, c := range cases {
@@ -222,7 +236,7 @@ func presets(cases []kase) []string {
 		golden = true
 		for _, f := range r.Files {
 			first, _, _ := strings.Cut(f.Text, "\n")
-			if req.Mark == nil || !strings.Contains(first, *req.Mark) {
+			if marked && (req.Mark == nil || !strings.Contains(first, *req.Mark)) {
 				what = append(what, fmt.Sprintf("case %s: the first line of %s does not hold the mark", c.name, f.Path))
 			}
 		}
