@@ -52,7 +52,7 @@ func upgradeLines(u plugins.UpgradePlan) ([]string, error) {
 // grantLines are the grants added, removed or changed between two manifests,
 // compared as plugin approve compares an approval with a bundle
 // (changesBetween), each with the command that asks its program's version.
-func grantLines(old, now modelplugin.Manifest) ([]string, error) {
+func grantLines(old, now modelplugin.Tool) ([]string, error) {
 	before, err := pluginbundle.GrantsHeld(old)
 	if err != nil {
 		return nil, fmt.Errorf("list the grants held before: %w", err)
@@ -117,7 +117,7 @@ func grantMoved(was, is model.PluginGrant) string {
 // between two manifests, as plugin approve shows them (linksShown): the folder
 // a run links in and the tool's install words, and the config the project's
 // config is wired to extend.
-func linkLines(old, now modelplugin.Manifest) []string {
+func linkLines(old, now modelplugin.Tool) []string {
 	var lines []string
 	wasFrom, wasInstall := linksShown(old)
 	isFrom, isInstall := linksShown(now)
@@ -135,7 +135,7 @@ func linkLines(old, now modelplugin.Manifest) []string {
 
 // importShown is where a manifest's wiring says the project's config names the
 // config it extends, and in what form, as shown text; "" for none.
-func importShown(m modelplugin.Manifest) string {
+func importShown(m modelplugin.Tool) string {
 	if m.Wiring == nil || m.Wiring.Import == nil {
 		return ""
 	}
@@ -143,7 +143,7 @@ func importShown(m modelplugin.Manifest) string {
 }
 
 // grantsByID is each grant of m as the screen shows it, by its shown id.
-func grantsByID(m modelplugin.Manifest) map[string]model.PluginGrant {
+func grantsByID(m modelplugin.Tool) map[string]model.PluginGrant {
 	out := make(map[string]model.PluginGrant, len(m.Programs))
 	for _, p := range m.Programs {
 		g := grantOf(p)

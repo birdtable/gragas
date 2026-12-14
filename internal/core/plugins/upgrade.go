@@ -57,7 +57,7 @@ type UpgradePlan struct {
 	OldDigest model.Digest
 	// OldManifest and NewManifest are the two manifests, each judged, whose
 	// grants the plan compares.
-	OldManifest, NewManifest plugin.Manifest
+	OldManifest, NewManifest plugin.Tool
 	// Stays are the other versions of the plugin the lock holds, which keep
 	// their entries and their folders.
 	Stays []model.PluginRef

@@ -256,20 +256,20 @@ func TestAPlantedReachOfTryIsFound(t *testing.T) {
 	t.Parallel()
 	module := table(t).Module
 	w := newTryWalk(t, module, []string{thePort, "internal/host/plugin"})
-	head := "package planted\n\nimport (\n\t\"context\"\n\n\tport \"" + module + "/" + thePort + "\"\n\thostplugin \"" + module + "/internal/host/plugin\"\n\t\"" + module + "/internal/model/plugin\"\n)\n\nvar _ = hostplugin.New\nvar _ plugin.Manifest\nvar _ context.Context\nvar _ port.Ports\n\n"
+	head := "package planted\n\nimport (\n\t\"context\"\n\n\tport \"" + module + "/" + thePort + "\"\n\thostplugin \"" + module + "/internal/host/plugin\"\n\t\"" + module + "/internal/model/plugin\"\n)\n\nvar _ = hostplugin.New\nvar _ plugin.Tool\nvar _ context.Context\nvar _ port.Ports\n\n"
 	// theCaller is tryModule as coreapi has it, for the plants that use it.
-	const theCaller = "func tryModule(ctx context.Context, p port.Ports) (port.Trial, error) { return p.Plugins.Try(ctx, plugin.Manifest{}, nil) }\n\n"
+	const theCaller = "func tryModule(ctx context.Context, p port.Ports) (port.Trial, error) { return p.Plugins.Try(ctx, plugin.Tool{}, nil) }\n\n"
 	for _, c := range []struct {
 		name, path, body string
 		want             int
 	}{
-		{"a call through the port", "internal/planted", "func f(ctx context.Context, p port.Ports) { _, _ = p.Plugins.Try(ctx, plugin.Manifest{}, nil) }", 1},
+		{"a call through the port", "internal/planted", "func f(ctx context.Context, p port.Ports) { _, _ = p.Plugins.Try(ctx, plugin.Tool{}, nil) }", 1},
 		{"a method value", "internal/planted", "func f(p port.Plugins) any { return p.Try }", 1},
 		{"a method expression", "internal/planted", "var g = port.Plugins.Try", 1},
-		{"a call on the host", "internal/planted", "func f(ctx context.Context, h *hostplugin.Host) { _, _ = h.Try(ctx, plugin.Manifest{}, nil) }", 1},
-		{"a call through a narrowing interface", "internal/planted", "type tryer interface {\n\tTry(context.Context, plugin.Manifest, []byte) (port.Trial, error)\n}\n\nfunc f(ctx context.Context, p port.Ports) { var t tryer = p.Plugins; _, _ = t.Try(ctx, plugin.Manifest{}, nil) }", 1},
-		{"a func field that holds Try", "internal/planted", "type s struct {\n\ttry func(context.Context, plugin.Manifest, []byte) (port.Trial, error)\n}\n\nfunc f(ctx context.Context, p port.Ports) { v := s{try: p.Plugins.Try}; _, _ = v.try(ctx, plugin.Manifest{}, nil) }", 2},
-		{"coreapi outside tryModule", tryPkg, "func other(ctx context.Context, p port.Ports) { _, _ = p.Plugins.Try(ctx, plugin.Manifest{}, nil) }", 1},
+		{"a call on the host", "internal/planted", "func f(ctx context.Context, h *hostplugin.Host) { _, _ = h.Try(ctx, plugin.Tool{}, nil) }", 1},
+		{"a call through a narrowing interface", "internal/planted", "type tryer interface {\n\tTry(context.Context, plugin.Tool, []byte) (port.Trial, error)\n}\n\nfunc f(ctx context.Context, p port.Ports) { var t tryer = p.Plugins; _, _ = t.Try(ctx, plugin.Tool{}, nil) }", 1},
+		{"a func field that holds Try", "internal/planted", "type s struct {\n\ttry func(context.Context, plugin.Tool, []byte) (port.Trial, error)\n}\n\nfunc f(ctx context.Context, p port.Ports) { v := s{try: p.Plugins.Try}; _, _ = v.try(ctx, plugin.Tool{}, nil) }", 2},
+		{"coreapi outside tryModule", tryPkg, "func other(ctx context.Context, p port.Ports) { _, _ = p.Plugins.Try(ctx, plugin.Tool{}, nil) }", 1},
 		{"another coreapi function calls tryModule", tryPkg, theCaller + "func other(ctx context.Context, p port.Ports) { _, _ = tryModule(ctx, p) }", 1},
 		{"tryModule held as a value", tryPkg, theCaller + "var g = tryModule", 1},
 	} {

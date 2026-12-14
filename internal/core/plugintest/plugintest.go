@@ -26,7 +26,6 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // Engine is what the engine speaks: the contract number and the features it
@@ -71,7 +70,7 @@ type Recording struct {
 type Bundle struct {
 	// Name and Version are the folders the bundle sits in.
 	Name, Version string
-	// Manifest is plugin.yaml, nil when the bundle has none.
+	// Manifest is manifest.json, nil when the bundle has none.
 	Manifest []byte
 	// Wasm is plugin.wasm and HasWasm says it is there.
 	Wasm    []byte
@@ -137,11 +136,11 @@ func Run(ctx context.Context, e Engine, b Bundle) []model.PluginCheck {
 // ManifestOf is the manifest of a bundle as its generated type, and whether
 // C1 reads it as one: what the core hands the host with the module it tries,
 // the grants a plan's step is held to.
-func ManifestOf(manifest []byte) (plugin.Manifest, bool) {
+func ManifestOf(manifest []byte) (plugin.Tool, bool) {
 	o, c1 := readManifest(Bundle{Manifest: manifest})
-	var m plugin.Manifest
+	var m plugin.Tool
 	if c1.Status != model.CheckPassed || m.FromCanon(o) != nil {
-		return plugin.Manifest{}, false
+		return plugin.Tool{}, false
 	}
 	return m, true
 }
@@ -167,7 +166,7 @@ func notAsked(n int, why string) model.PluginCheck {
 
 const unread = "the manifest was not read (see C1)"
 
-// readManifest is C1: the manifest read as one strict YAML document, then as
+// readManifest is C1: the manifest read as one strict JSON document, then as
 // the manifest's generated type, which refuses an unknown key and every other
 // thing its schema says. It answers the manifest as an object for C2 to C4 when
 // there is one.
@@ -177,19 +176,15 @@ const unread = "the manifest was not read (see C1)"
 // type reads, so a manifest that breaks one of them fails that check and not C1.
 func readManifest(b Bundle) (canon.Object, model.PluginCheck) {
 	if b.Manifest == nil {
-		return nil, result(1, []string{"plugin.yaml is not in the bundle"})
+		return nil, result(1, []string{"manifest.json is not in the bundle"})
 	}
-	doc, err := ordered.ParseStrict(b.Manifest)
+	v, err := canon.Decode(b.Manifest)
 	if err != nil {
-		return nil, result(1, []string{"plugin.yaml is not one plain YAML document: " + err.Error()})
-	}
-	v, err := toCanon(doc)
-	if err != nil {
-		return nil, result(1, []string{"plugin.yaml " + err.Error()})
+		return nil, result(1, []string{"manifest.json is not one JSON document: " + err.Error()})
 	}
 	o, ok := v.(canon.Object)
 	if !ok {
-		return nil, result(1, []string{"plugin.yaml is not a mapping"})
+		return nil, result(1, []string{"manifest.json is not an object"})
 	}
 	read := canon.Object{}
 	maps.Copy(read, o)
@@ -197,56 +192,18 @@ func readManifest(b Bundle) (canon.Object, model.PluginCheck) {
 	// reads and writes; check 2 judges the number itself, so check 1 reads
 	// the rest of the manifest at the number the type writes.
 	if _, ok := o["contract"].(canon.Int); ok {
-		if w, ok := (plugin.Manifest{}).ToCanon().(canon.Object); ok {
+		if w, ok := (plugin.Tool{}).ToCanon().(canon.Object); ok {
 			read["contract"] = w["contract"]
 		}
 	}
 	if a, ok := o["provides"].(canon.Array); ok && len(a) == 0 {
 		read["provides"] = canon.Array{canon.String(plugin.OpPlan)}
 	}
-	var m plugin.Manifest
+	var m plugin.Tool
 	if err := m.FromCanon(read); err != nil {
 		return o, result(1, []string{err.Error()})
 	}
 	return o, result(1, nil)
-}
-
-// toCanon turns the plain YAML value into canon's: a value of no JSON form, a
-// timestamp or a NaN, is refused.
-func toCanon(v any) (canon.Value, error) {
-	switch x := v.(type) {
-	case nil:
-		return canon.Null{}, nil
-	case bool:
-		return canon.Bool(x), nil
-	case int64:
-		return canon.Int(x), nil
-	case float64:
-		return canon.Float(x), nil
-	case string:
-		return canon.String(x), nil
-	case []any:
-		a := make(canon.Array, len(x))
-		for i, e := range x {
-			c, err := toCanon(e)
-			if err != nil {
-				return nil, err
-			}
-			a[i] = c
-		}
-		return a, nil
-	case *ordered.Map:
-		o := make(canon.Object, x.Len())
-		for _, k := range x.Keys() {
-			c, err := toCanon(x.Val(k))
-			if err != nil {
-				return nil, err
-			}
-			o[k] = c
-		}
-		return o, nil
-	}
-	return nil, fmt.Errorf("holds a value with no JSON form (%T)", v)
 }
 
 // checkEngine is C2: the manifest's contract is the engine's and every need is

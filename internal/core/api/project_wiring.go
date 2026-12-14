@@ -75,7 +75,7 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 }
 
 // toolLines are the import and the install line of one tool's adapter.
-func toolLines(tool string, m modelplugin.Manifest, line LineMaker) ([]model.WiringLine, error) {
+func toolLines(tool string, m modelplugin.Tool, line LineMaker) ([]model.WiringLine, error) {
 	var out []model.WiringLine
 	if m.Wiring == nil {
 		return out, nil

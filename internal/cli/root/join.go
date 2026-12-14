@@ -421,6 +421,24 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 	})
 }
 
+// PluginLockApprovals says what approving every locked plugin covers.
+func (k kitSession) PluginLockApprovals(ctx context.Context) ([]model.PluginApproval, error) {
+	return listed(ctx, k, coreapi.PluginLockApprovals)
+}
+
+// PluginLockApprove records the approval of every locked plugin, or of none. It
+// waits for the state folder's lock as PluginApprove does.
+func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error) {
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
+		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
+			w.OnWaiting(func() {
+				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
+			})
+		}
+		return coreapi.PluginLockApprove(ctx, p, r)
+	})
+}
+
 // withRemote is the world of this run with the Remote port made from the git
 // the settings name, which reads a pinned release from the releases cache.
 // With no git named, or in a build with none, the Remote is NoRemote, and a

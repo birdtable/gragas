@@ -20,17 +20,17 @@ import (
 const inRange = ">=1.0.0 <2.0.0"
 
 // foundGrant is a manifest granting lint-a as a Found program: no path, no script.
-func foundGrant() plugin.Manifest {
-	return plugin.Manifest{Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: inRange, VersionArgv: []string{"--version"}}}}}
+func foundGrant() plugin.Tool {
+	return plugin.Tool{Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: inRange, VersionArgv: []string{"--version"}}}}}
 }
 
 // atGrant is a manifest granting lint-a at bin/lint-a below the project.
-func atGrant() plugin.Manifest {
-	return plugin.Manifest{Programs: []plugin.Program{{At: &plugin.ProgramAt{ID: "lint-a", Versions: inRange, VersionArgv: []string{"--version"}, Path: binDir + "/lint-a"}}}}
+func atGrant() plugin.Tool {
+	return plugin.Tool{Programs: []plugin.Program{{At: &plugin.ProgramAt{ID: "lint-a", Versions: inRange, VersionArgv: []string{"--version"}, Path: binDir + "/lint-a"}}}}
 }
 
 // withPattern is m with its one program reading its version by pattern.
-func withPattern(m plugin.Manifest, pattern string) plugin.Manifest {
+func withPattern(m plugin.Tool, pattern string) plugin.Tool {
 	switch p := &m.Programs[0]; {
 	case p.Found != nil:
 		p.Found.VersionPattern = &pattern
@@ -42,8 +42,8 @@ func withPattern(m plugin.Manifest, pattern string) plugin.Manifest {
 
 // scriptGrant is a manifest granting lint-a as a script: the string at
 // pointer in the manifest at manifest, run by node.
-func scriptGrant(manifest, pointer string) plugin.Manifest {
-	return plugin.Manifest{Programs: []plugin.Program{{Script: &plugin.ProgramScript{
+func scriptGrant(manifest, pointer string) plugin.Tool {
+	return plugin.Tool{Programs: []plugin.Program{{Script: &plugin.ProgramScript{
 		ID: "lint-a", Versions: inRange, VersionArgv: []string{"--version"},
 		Manifest: manifest, ScriptAt: pointer, Interpreter: "node",
 	}}}}
@@ -83,7 +83,7 @@ func TestAGrantIsFoundInItsOrder(t *testing.T) {
 	settings := map[string]map[string]string{root: {"lint-a@1.2.3": set}}
 	machine := map[string]string{"lint-a@1.2.3": pin}
 	for name, c := range map[string]struct {
-		m       plugin.Manifest
+		m       plugin.Tool
 		paths   map[string]map[string]string
 		machine map[string]string
 		pinned  bool
@@ -193,7 +193,7 @@ func TestAVersionPatternReadsTheVersion(t *testing.T) {
 	prints := program(t, private(t)+"/lint-a", printing("lint-a build 9.9.9 version=1.3.0\n", 0))
 	paths := map[string]map[string]string{root: {"lint-a@1.3.0": prints}}
 	for name, c := range map[string]struct {
-		m          plugin.Manifest
+		m          plugin.Tool
 		want, says string
 		is         error
 	}{

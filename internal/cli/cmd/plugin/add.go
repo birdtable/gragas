@@ -13,7 +13,7 @@ func addCmd(s kit.Session) *cobra.Command {
 		Use:   "add <folder>",
 		Short: "Add a plugin's bundle to the rulebook and lock it, approving nothing",
 		Long: `Adds the bundle in <folder>, which is <name>/<version> of a plugin, to the
-rulebook: its files go below plugins/<name>/<version>, and plugins/lock.yaml
+rulebook: its files go below plugins/<name>/<version>, and plugins/lock.json
 names it, with the digest of the files and where they came from. The lock is
 written last, so a run that stops early leaves no lock naming a half bundle.
 

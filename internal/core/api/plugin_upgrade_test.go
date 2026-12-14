@@ -17,16 +17,16 @@ import (
 // The grants of the standin bundles: 1.0.0 and 0.9.0 ask for standin's
 // version with --version; 1.1.0 asks with version, and adds standin-lint.
 const (
-	grantsOld = "  - id: standin\n    path: bin/standin\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\n"
-	grantsNew = "  - id: standin\n    path: bin/standin\n    version_argv: [version]\n    versions: \">=1.0.0 <2.0.0\"\n" +
-		"  - id: standin-lint\n    path: bin/standin-lint\n    version_argv: [version]\n    versions: \">=1.0.0 <2.0.0\"\n"
+	grantsOld = "{\"id\": \"standin\", \"path\": \"bin/standin\", \"version_argv\": [\"--version\"], \"versions\": \">=1.0.0 <2.0.0\"}"
+	grantsNew = "{\"id\": \"standin\", \"path\": \"bin/standin\", \"version_argv\": [\"version\"], \"versions\": \">=1.0.0 <2.0.0\"}, " +
+		"{\"id\": \"standin-lint\", \"path\": \"bin/standin-lint\", \"version_argv\": [\"version\"], \"versions\": \">=1.0.0 <2.0.0\"}"
 )
 
 // upBundle is the standin bundle of version as a folder holds it.
 func upBundle(version, grants string) map[string]string {
 	mod := "\x00asm\x01\x00\x00\x00standin"
-	man := "contract: 2\nneeds: []\nname: standin\nversion: " + version + "\ntool: standin\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries]\nextends: false\nwarning: false\nprograms:\n" + grants + "wasm: " + string(digest.Prefixed([]byte(mod))) + "\n"
-	return map[string]string{"plugin.wasm": mod, "plugin.yaml": man}
+	man := "{\"contract\": 3, \"needs\": [], \"kind\": \"tool\", \"name\": \"standin\", \"version\": \"" + version + "\", \"tool\": \"standin\", \"tool_versions\": \">=1.0.0 <2.0.0\", \"targets\": [\"source\"], \"provides\": [\"entries\"], \"delivery\": \"none\", \"extends\": false, \"warning\": false, " + "\"programs\": [" + grants + "], \"wasm\": \"" + string(digest.Prefixed([]byte(mod))) + "\"}\n"
+	return map[string]string{"plugin.wasm": mod, "manifest.json": man}
 }
 
 // upSource seeds the folder at as a source holding each version's bundle,
@@ -110,9 +110,9 @@ func TestPluginUpgradeShowsTheGrantsWritesTheNewAndRemovesTheOld(t *testing.T) {
 		"to standin@1.1.0: sha256:",
 		"grant standin changed: its version is asked with version (was --version)",
 		"grant standin-lint added: its version is asked with version",
-		"file:plugins/standin/1.1.0/plugin.yaml: added",
+		"file:plugins/standin/1.1.0/manifest.json: added",
 		"plugin:standin@1.0.0: lock entry removed",
-		"file:plugins/standin/1.0.0/plugin.yaml: removed",
+		"file:plugins/standin/1.0.0/manifest.json: removed",
 		"this approves nothing: standin@1.1.0 is installed and not approved by this upgrade",
 	} {
 		if !strings.Contains(plan, want) {
@@ -122,12 +122,12 @@ func TestPluginUpgradeShowsTheGrantsWritesTheNewAndRemovesTheOld(t *testing.T) {
 	if out := c.Apply(ctx, ""); out.Word != model.Done || out.Nothing {
 		t.Fatalf("apply ended %q, nothing %v (%v)", out.Word, out.Nothing, out.Cause)
 	}
-	for _, p := range []string{"plugins/standin/1.0.0/plugin.yaml", "plugins/standin/1.0.0/plugin.wasm"} {
+	for _, p := range []string{"plugins/standin/1.0.0/manifest.json", "plugins/standin/1.0.0/plugin.wasm"} {
 		if read(t, w, root, p) != "" {
 			t.Errorf("%s is still there", p)
 		}
 	}
-	if read(t, w, root, "plugins/standin/1.1.0/plugin.yaml") == "" {
+	if read(t, w, root, "plugins/standin/1.1.0/manifest.json") == "" {
 		t.Error("the new manifest was not written")
 	}
 	entries, err := pluginbundle.DecodePluginLock([]byte(read(t, w, root, pluginbundle.PluginLockPath)))
@@ -171,7 +171,7 @@ func TestPluginUpgradeTakesTheNewestVersionFolderByVersionNotByBytes(t *testing.
 	upSource(w, "/work/src", held)
 	// a seed replaces the root: the source again, with notes beside the
 	// versions
-	files := map[string]string{"standin/notes/plugin.yaml": "not a version\n"}
+	files := map[string]string{"standin/notes/manifest.json": "not a version\n"}
 	for _, v := range versions {
 		for p, data := range upBundle(v, grantsOld) {
 			files["standin/"+v+"/"+p] = data
@@ -214,7 +214,7 @@ func TestPluginUpgradeLeavesTheOtherVersionsTheLockNames(t *testing.T) {
 	if out := c.Apply(ctx, ""); out.Word != model.Done {
 		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
 	}
-	if read(t, w, root, "plugins/standin/0.9.0/plugin.yaml") == "" || read(t, w, root, "plugins/standin/1.0.0/plugin.yaml") != "" {
+	if read(t, w, root, "plugins/standin/0.9.0/manifest.json") == "" || read(t, w, root, "plugins/standin/1.0.0/manifest.json") != "" {
 		t.Error("0.9.0 is gone or 1.0.0 is still there")
 	}
 	lock := read(t, w, root, pluginbundle.PluginLockPath)
@@ -291,9 +291,9 @@ func TestPluginUpgradeRefusalsSayTheLineToType(t *testing.T) {
 	installUp(t, w, first, "/work/src", "1.0.0")
 	changed := upBundle("1.0.0", grantsNew)
 	tampered := w.Seed("/work/tampered", map[string]string{
-		pluginbundle.PluginLockPath:         read(t, w, first, pluginbundle.PluginLockPath),
-		"plugins/standin/1.0.0/plugin.wasm": changed["plugin.wasm"],
-		"plugins/standin/1.0.0/plugin.yaml": changed["plugin.yaml"],
+		pluginbundle.PluginLockPath:           read(t, w, first, pluginbundle.PluginLockPath),
+		"plugins/standin/1.0.0/plugin.wasm":   changed["plugin.wasm"],
+		"plugins/standin/1.0.0/manifest.json": changed["manifest.json"],
 	})
 	if r := refusal(tampered, "/work/src", "standin"); r.Word() != model.Refused || r.Hint() != "gragas plugin list" || !strings.Contains(r.Observed(), "not what the lock pins") || strings.Contains(r.Observed(), "grant standin") {
 		t.Errorf("not pinned: %q, %q, next %q", r.Word(), r.Observed(), r.Hint())
@@ -310,7 +310,7 @@ func TestPluginUpgradeRefusalsSayTheLineToType(t *testing.T) {
 // before its programs.
 func upBundleWith(version, grants, more string) map[string]string {
 	b := upBundle(version, grants)
-	b["plugin.yaml"] = strings.Replace(b["plugin.yaml"], "programs:\n", more+"programs:\n", 1)
+	b["manifest.json"] = strings.Replace(b["manifest.json"], `"programs":`, more+`"programs":`, 1)
 	return b
 }
 
@@ -372,8 +372,8 @@ func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC))
-	moved := "  - id: standin\n    path: bin/other\n    version_argv: [--version]\n    versions: \">=1.1.0 <2.0.0\"\n"
-	newer := upBundleWith("1.1.0", moved, "resolve_from: lib\nwiring:\n  import:\n    at: /extends\n    form: list\n    target: standin\n  install: [go, install, standin]\n")
+	moved := `{"id": "standin", "path": "bin/other", "version_argv": ["--version"], "versions": ">=1.1.0 <2.0.0"}`
+	newer := upBundleWith("1.1.0", moved, `"resolve_from": "lib", "wiring": {"import": {"at": "/extends", "form": "list", "target": "standin"}, "install": ["go", "install", "standin"]}, `)
 	files := map[string]string{}
 	for p, data := range upBundle("1.0.0", grantsOld) {
 		files["standin/1.0.0/"+p] = data

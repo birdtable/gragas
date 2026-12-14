@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,22 +19,23 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
 
 // contract is the one contract number the manifest's type reads.
-const contract = 2
+const contract = 3
 
 // The two files of a bundle, by their path below its folder.
 const (
 	// ManifestFile is the bundle's manifest.
-	ManifestFile = "plugin.yaml"
+	ManifestFile = "manifest.json"
+	// v2ManifestFile is the manifest of contract 2, which is refused by name.
+	v2ManifestFile = "plugin.yaml"
 	// ModuleFile is the bundle's module.
 	ModuleFile = "plugin.wasm"
 )
 
-// MaxManifest is the most bytes a plugin.yaml may hold: Judge refuses one
+// MaxManifest is the most bytes a manifest.json may hold: Judge refuses one
 // over it before the bundle is summed or a byte of it parsed, for both of its
 // callers, as a reader's maker bounds the module.
 const MaxManifest = 64 << 10
@@ -46,7 +46,7 @@ const MaxManifest = 64 << 10
 // total is held to it.
 const MaxBundle = 64 << 20
 
-// MaxFiles is the most files a bundle may hold, plugin.yaml and plugin.wasm
+// MaxFiles is the most files a bundle may hold, manifest.json and plugin.wasm
 // among them: Judge refuses a bundle of more before it compares a name or
 // sums a byte, so the compare of every two names stays bounded.
 const MaxFiles = 1024
@@ -58,7 +58,7 @@ const MaxFiles = 1024
 // newline, and the whole summed. A path and a length are each framed by a
 // length or a colon, and every sum is sixty-four digits, so two sets of
 // files whose bytes run together alike sum apart. It covers every file it is
-// handed: the grants, in plugin.yaml, the module, and every other file of the
+// handed: the grants, in manifest.json, the module, and every other file of the
 // folder, testdata/ among them. It judges no path: Judge does, before it sums.
 func Digest(files []model.File) model.Digest {
 	sorted := slices.Clone(files)
@@ -76,11 +76,11 @@ func Digest(files []model.File) model.Digest {
 	return model.Digest(digest.Prefixed([]byte(sb.String())))
 }
 
-// Judge holds b, the bundle the lock names under ref, to what an installed
+// JudgeManifest holds b, the bundle the lock names under ref, to what an installed
 // bundle is, and answers its manifest. It trusts no digest it is handed: it
 // sums the bytes itself, so a reader
 // that reports a digest of other bytes is refused here, once, for every
-// reader. The sum covers plugin.yaml, plugin.wasm and every other file of
+// reader. The sum covers manifest.json, plugin.wasm and every other file of
 // b, so a file added to the folder after its lock sums to another digest and
 // is refused. A link, a folder and every file that is not regular are the
 // reader's to refuse, since b holds bytes alone (port.Bundles). It asks in
@@ -89,24 +89,27 @@ func Digest(files []model.File) model.Digest {
 //  1. the lock's digest is formed (model.Digest.Formed), else
 //     port.ErrDigest;
 //  2. every bound before the sum: the bundle holds no more than MaxFiles
-//     files and MaxBundle bytes, and plugin.yaml no more than MaxManifest
+//     files and MaxBundle bytes, and manifest.json no more than MaxManifest
 //     bytes, else
 //     port.ErrDigest and port.ErrManifest;
 //  3. every path of the bundle is relative and slash-separated, with no
 //     empty, "." or ".." step and no backslash (fs.ValidPath), and no two
 //     clash: one path twice, a file and a folder of one name, or two
-//     names that are one (model.SameName), as a second plugin.yaml in
+//     names that are one (model.SameName), as a second manifest.json in
 //     another case is, else port.ErrDigest;
+//     (a bundle with a plugin.yaml and no manifest.json is of contract 2 and
+//     is refused as that, port.ErrContract, before it is summed: a reader
+//     sums the files it read, which hold no manifest.json, so its sum would
+//     differ and hide the plain line);
 //  4. the digest of its files, summed here, is the reader's and the lock's,
 //     else port.ErrDigest: a reader whose digest is not of its bytes and a
 //     bundle changed since it was locked are refused before any byte of it
 //     is parsed;
-//  5. plugin.yaml is there, else port.ErrManifest, and plugin.wasm is, else
+//  5. manifest.json is there, else port.ErrManifest, and plugin.wasm is, else
 //     port.ErrModule; a file of no bytes is not there, since neither file
 //     of a bundle can be empty;
-//  6. plugin.yaml is one strict YAML mapping (ordered.ParseStrict: no anchor,
-//     alias, merge key, tag or key written twice) of values that have a JSON
-//     form (no timestamp, no NaN, no infinity), else port.ErrManifest;
+//  6. manifest.json is one strict JSON object (canon.Decode: no key written twice, no
+//     number past what a binary64 holds), else port.ErrManifest;
 //  7. its contract, where it is a whole number, is the engine's, else
 //     port.ErrContract;
 //  8. it reads as the manifest's type, which refuses a key it does not know
@@ -117,7 +120,7 @@ func Digest(files []model.File) model.Digest {
 // Every refusal matches its sentinel with errors.Is and says what differs.
 // The text it quotes from the lock or the bundle is written by plugin.Shown,
 // so no refusal paints the screen it reaches.
-func Judge(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, error) {
+func JudgeManifest(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, error) {
 	who := plugin.Shown(ref.Name) + " " + plugin.Shown(ref.Version)
 	if !b.Locked.Formed() {
 		return plugin.Manifest{}, fmt.Errorf("%w: the lock of %s holds %s, which is not a digest", port.ErrDigest, who, shownOr(string(b.Locked), "nothing"))
@@ -125,6 +128,9 @@ func Judge(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, error) {
 	files, err := filesOf(who, b)
 	if err != nil {
 		return plugin.Manifest{}, err
+	}
+	if len(b.Manifest) == 0 && slices.ContainsFunc(b.Other, func(f model.File) bool { return f.Path == v2ManifestFile }) {
+		return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s is of contract 2, with a %s, and this gragas reads contract %d, with a %s: build the plugin again from its source for contract %d", port.ErrContract, who, v2ManifestFile, contract, ManifestFile, contract)
 	}
 	sum := Digest(files)
 	if b.Read != sum {
@@ -150,13 +156,27 @@ func Judge(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, error) {
 	if err := m.FromCanon(o); err != nil {
 		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s: %w", port.ErrManifest, ManifestFile, who, err)
 	}
-	if m.Name != ref.Name || m.Version != ref.Version {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s names %s %s, and the lock installs it as %s", port.ErrManifest, ManifestFile, plugin.Shown(m.Name), plugin.Shown(m.Version), who)
+	if m.Name() != ref.Name || m.Version() != ref.Version {
+		return plugin.Manifest{}, fmt.Errorf("%w: %s names %s %s, and the lock installs it as %s", port.ErrManifest, ManifestFile, plugin.Shown(m.Name()), plugin.Shown(m.Version()), who)
 	}
-	if got := digest.Prefixed(b.Module); m.Wasm != got {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s names the module's digest as %s, and the module's is %s", port.ErrDigest, ManifestFile, who, plugin.Shown(m.Wasm), got)
+	if got := digest.Prefixed(b.Module); m.Wasm() != got {
+		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s names the module's digest as %s, and the module's is %s", port.ErrDigest, ManifestFile, who, plugin.Shown(m.Wasm()), got)
 	}
 	return m, nil
+}
+
+// Judge is JudgeManifest for a host that installs tools: it answers the tool
+// manifest of b, and refuses the bundle of a harness plugin, which this gragas
+// does not install, with port.ErrManifest.
+func Judge(ref model.PluginRef, b model.PluginBundle) (plugin.Tool, error) {
+	m, err := JudgeManifest(ref, b)
+	if err != nil {
+		return plugin.Tool{}, err
+	}
+	if m.Tool == nil {
+		return plugin.Tool{}, fmt.Errorf("%w: %s of %s %s is of a harness plugin, which this gragas does not install", port.ErrManifest, ManifestFile, plugin.Shown(ref.Name), plugin.Shown(ref.Version))
+	}
+	return *m.Tool, nil
 }
 
 // filesOf is every file of b, its two and the others, once each bound and
@@ -219,60 +239,17 @@ func shownOr(s, none string) string {
 	return plugin.Shown(s)
 }
 
-// readObject is data read as one strict YAML mapping, in canon's values.
+// readObject is data read as one strict JSON object, in canon's values: a key
+// written twice, a number past what a binary64 holds, bytes that are not UTF-8
+// and anything after the object are refused (canon.Decode).
 func readObject(data []byte) (canon.Object, error) {
-	doc, err := ordered.ParseStrict(data)
+	v, err := canon.Decode(data)
 	if err != nil {
-		return nil, fmt.Errorf("is not one plain YAML document: %s", plugin.Shown(err.Error()))
-	}
-	v, err := toCanon(doc)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("is not one JSON document: %s", plugin.Shown(err.Error()))
 	}
 	o, ok := v.(canon.Object)
 	if !ok {
-		return nil, errors.New("is not a mapping")
+		return nil, errors.New("is not an object")
 	}
 	return o, nil
-}
-
-// toCanon turns the plain YAML value into canon's: a value of no JSON form, a
-// timestamp, a NaN and an infinity among them, is refused.
-func toCanon(v any) (canon.Value, error) {
-	switch x := v.(type) {
-	case nil:
-		return canon.Null{}, nil
-	case bool:
-		return canon.Bool(x), nil
-	case int64:
-		return canon.Int(x), nil
-	case float64:
-		if math.IsNaN(x) || math.IsInf(x, 0) {
-			return nil, fmt.Errorf("holds a number with no JSON form (%v)", x)
-		}
-		return canon.Float(x), nil
-	case string:
-		return canon.String(x), nil
-	case []any:
-		a := make(canon.Array, len(x))
-		for i, e := range x {
-			c, err := toCanon(e)
-			if err != nil {
-				return nil, err
-			}
-			a[i] = c
-		}
-		return a, nil
-	case *ordered.Map:
-		o := make(canon.Object, x.Len())
-		for _, k := range x.Keys() {
-			c, err := toCanon(x.Val(k))
-			if err != nil {
-				return nil, err
-			}
-			o[k] = c
-		}
-		return o, nil
-	}
-	return nil, fmt.Errorf("holds a value with no JSON form (%T)", v)
 }

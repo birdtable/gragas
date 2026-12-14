@@ -49,7 +49,7 @@ var placeName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?
 //   - a waive.comment that is empty, past 256 bytes, holds a character a
 //     screen does not show as written, holds a placeholder but {entry} and
 //     {waiver}, or cites no {waiver}.
-func judgeWiring(m plugin.Manifest) error {
+func judgeWiring(m plugin.Tool) error {
 	if err := judgePlace(m.Place); err != nil {
 		return err
 	}
@@ -102,7 +102,7 @@ func judgePlace(place []string) error {
 }
 
 // judgeSetting holds the setting to place and to extends.
-func judgeSetting(m plugin.Manifest) error {
+func judgeSetting(m plugin.Tool) error {
 	s := m.Setting
 	if s == nil {
 		if m.Place != nil && !m.Extends {
@@ -147,7 +147,7 @@ func judgeSetting(m plugin.Manifest) error {
 }
 
 // judgeLocate holds locate to one form, and an npm locate to resolve_from.
-func judgeLocate(m plugin.Manifest) error {
+func judgeLocate(m plugin.Tool) error {
 	l := m.Locate
 	if l == nil {
 		return nil

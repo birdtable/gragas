@@ -883,7 +883,7 @@
     {
       "path": "gragas plugin approve",
       "state": "built",
-      "positionals": "\u003cname\u003e[@\u003cversion\u003e]",
+      "positionals": "\u003cname\u003e[@\u003cversion\u003e] | --from-lock",
       "context": "both",
       "flags": [
         {
@@ -897,6 +897,12 @@
           "type": "string",
           "default": "",
           "usage": "The digest of the bundle shown, which --apply records"
+        },
+        {
+          "name": "from-lock",
+          "type": "bool",
+          "default": "false",
+          "usage": "Approve every plugin the lock names"
         }
       ],
       "exits": [

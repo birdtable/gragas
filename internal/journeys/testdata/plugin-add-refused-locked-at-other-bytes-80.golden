@@ -4,8 +4,8 @@ $ gragas plugin add <bundles>/lint-a/1.0.0 --apply
 gragas  v1.2.3 (abc1234) go<version>
 
   failed     the plan could not be made: lint-a@1.0.0 is locked at
-  sha256:63f05bb329ae6174f9339ef8b0ba3c42d9d5cdd6127eae85c22106be3a50fe6f, and
+  sha256:5dcfdd58f8f26af0a9f4eb31212764ab9d4c177f8c9590a4c793bc69d22cc13c, and
   these files are
-  sha256:972473f92e964f70bf18d0fad0ee8098074a72726c804f68e9be26c17af8e91b:
+  sha256:613db6292f3b12a34bc9b5c3773a23b53db6c6b81fe5bb4941b130fc92cbfcbf:
   remove it first: file already exists
 --- stderr

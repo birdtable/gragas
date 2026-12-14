@@ -163,7 +163,7 @@ func Collect(root *os.Root, paths []string) ([]plugin.File, error) { return coll
 
 // LocateGrant is the find of the program m grants by id at root, pinned or
 // not: the grant read as a step's run reads it, then found.
-func LocateGrant(t *Tool, ctx context.Context, root model.Root, m plugin.Manifest, id string, pinned bool) (model.Found, error) {
+func LocateGrant(t *Tool, ctx context.Context, root model.Root, m plugin.Tool, id string, pinned bool) (model.Found, error) {
 	g, err := grantOf(m, id)
 	if err != nil {
 		return model.Found{}, err

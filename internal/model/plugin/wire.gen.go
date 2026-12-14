@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v2/wire.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v3/wire.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 
@@ -2240,7 +2240,7 @@ func (x *Error) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Op is one of the strings plan, entries, findings, rank, preset lists.
+// Op is one of the strings plan, entries, findings, rank, preset, merge lists.
 type Op string
 
 const (
@@ -2254,12 +2254,14 @@ const (
 	OpRank Op = "rank"
 	// OpPreset is "preset".
 	OpPreset Op = "preset"
+	// OpMerge is "merge".
+	OpMerge Op = "merge"
 )
 
 // Valid says whether Op is one of the values.
 func (e Op) Valid() bool {
 	switch e {
-	case OpPlan, OpEntries, OpFindings, OpRank, OpPreset:
+	case OpPlan, OpEntries, OpFindings, OpRank, OpPreset, OpMerge:
 		return true
 	}
 	return false
@@ -2276,7 +2278,7 @@ type Request struct {
 // left out.
 func (x Request) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = canon.Int(2)
+	o["contract"] = canon.Int(3)
 	o["features"] = listOf(x.Features, func(x0 string) canon.Value { return canon.String(x0) })
 	o["op"] = canon.String(x.Op)
 	o["body"] = x.Body
@@ -2300,8 +2302,8 @@ func (x *Request) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member contract")
 		}
-		if m != canon.Int(2) {
-			return fault(pointer(p, "contract"), "is not 2")
+		if m != canon.Int(3) {
+			return fault(pointer(p, "contract"), "is not 3")
 		}
 	}
 	{
@@ -2332,7 +2334,7 @@ func (x *Request) read(v canon.Value, p string) error {
 			return err
 		}
 		if !Op(s1).Valid() {
-			return fault(pointer(p, "op"), "is not one of plan, entries, findings, rank, preset")
+			return fault(pointer(p, "op"), "is not one of plan, entries, findings, rank, preset, merge")
 		}
 		x.Op = Op(s1)
 	}
@@ -2405,6 +2407,226 @@ func (x *Response) read(v canon.Value, p string) error {
 				return err
 			}
 			x.Error = &s
+		}
+	}
+	return nil
+}
+
+// MergeRequest is a message or part of one of plugin contract 2.
+type MergeRequest struct {
+	ToolVersion string `json:"tool_version"`
+	// Preset is the preset as shipped, the files of place.
+	Preset []File `json:"preset"`
+	// Project is the project's own file; absent or empty, the merge uses an empty one.
+	Project []File `json:"project"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x MergeRequest) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["tool_version"] = canon.String(x.ToolVersion)
+	o["preset"] = listOf(x.Preset, func(x0 File) canon.Value { return x0.ToCanon() })
+	if x.Project != nil {
+		o["project"] = listOf(x.Project, func(x0 File) canon.Value { return x0.ToCanon() })
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *MergeRequest) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *MergeRequest) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	{
+		m, ok := o["tool_version"]
+		if !ok {
+			return fault(p, "has no member tool_version")
+		}
+		s1, err := text(m, pointer(p, "tool_version"), 0, 256, pattern0)
+		if err != nil {
+			return err
+		}
+		x.ToolVersion = s1
+	}
+	{
+		m, ok := o["preset"]
+		if !ok {
+			return fault(p, "has no member preset")
+		}
+		a1, err := array(m, pointer(p, "preset"), 1, 16)
+		if err != nil {
+			return err
+		}
+		x.Preset = make([]File, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Preset[i1].read(e1, index(pointer(p, "preset"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["project"]
+		if ok {
+			a1, err := array(m, pointer(p, "project"), 0, 16)
+			if err != nil {
+				return err
+			}
+			x.Project = make([]File, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.Project[i1].read(e1, index(pointer(p, "project"), i1)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// MergedFile is a message or part of one of plugin contract 2.
+type MergedFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x MergedFile) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["path"] = canon.String(x.Path)
+	o["text"] = canon.String(x.Text)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *MergedFile) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *MergedFile) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "path", "text"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["path"]
+		if !ok {
+			return fault(p, "has no member path")
+		}
+		s1, err := text(m, pointer(p, "path"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Path = s1
+	}
+	{
+		m, ok := o["text"]
+		if !ok {
+			return fault(p, "has no member text")
+		}
+		s1, err := text(m, pointer(p, "text"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		x.Text = s1
+	}
+	return nil
+}
+
+// MergeResponse is a message or part of one of plugin contract 2.
+type MergeResponse struct {
+	// Merged is false: the plugin has nothing to merge, and says so.
+	Merged bool         `json:"merged"`
+	Files  []MergedFile `json:"files"`
+	// Notes is what the person reads of the merge; a value of the project's file that weakens a rule is named here.
+	Notes []string `json:"notes"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x MergeResponse) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["merged"] = canon.Bool(x.Merged)
+	if x.Files != nil {
+		o["files"] = listOf(x.Files, func(x0 MergedFile) canon.Value { return x0.ToCanon() })
+	}
+	if x.Notes != nil {
+		o["notes"] = listOf(x.Notes, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *MergeResponse) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *MergeResponse) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "merged", "files", "notes"); err != nil {
+		return err
+	}
+	if err := needs(o, p, "merged", canon.Bool(true), "files"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["merged"]
+		if !ok {
+			return fault(p, "has no member merged")
+		}
+		t1, err := truth(m, pointer(p, "merged"))
+		if err != nil {
+			return err
+		}
+		x.Merged = t1
+	}
+	{
+		m, ok := o["files"]
+		if ok {
+			a1, err := array(m, pointer(p, "files"), 1, 16)
+			if err != nil {
+				return err
+			}
+			x.Files = make([]MergedFile, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.Files[i1].read(e1, index(pointer(p, "files"), i1)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	{
+		m, ok := o["notes"]
+		if ok {
+			a1, err := array(m, pointer(p, "notes"), 0, 100)
+			if err != nil {
+				return err
+			}
+			x.Notes = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "notes"), i1), 0, 1024, nil)
+				if err != nil {
+					return err
+				}
+				x.Notes[i1] = s2
+			}
 		}
 	}
 	return nil

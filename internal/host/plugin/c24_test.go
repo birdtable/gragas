@@ -27,7 +27,7 @@ func spinning() mod {
 func beside(t *testing.T, m mod, limit time.Duration, at *atStart) (echoing, hostile port.Plugin) {
 	t.Helper()
 	r := newRigWithin(t, manifestOf(t, echo().bytes()), echo().bytes(), []string{}, limit)
-	r.bundles.Put(root, hostileRef(), manifestOf(t, m.bytes(), "name: standin", "name: hostile"), m.bytes())
+	r.bundles.Put(root, hostileRef(), manifestOf(t, m.bytes(), `"name": "standin"`, `"name": "hostile"`), m.bytes())
 	echoing, err := r.open(t)
 	if err != nil {
 		t.Fatal(err)

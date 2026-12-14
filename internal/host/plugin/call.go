@@ -24,7 +24,7 @@ type opened struct {
 	cm       wazero.CompiledModule
 	least    int
 	opened   context.Context
-	manifest plugin.Manifest
+	manifest plugin.Tool
 	closed   atomic.Bool
 }
 
@@ -33,7 +33,7 @@ var _ port.Plugin = (*opened)(nil)
 // errPluginClosed is what a call answers once its plugin is closed.
 var errPluginClosed = errors.New("the plugin is closed")
 
-func (o *opened) Manifest() plugin.Manifest { return o.manifest }
+func (o *opened) Manifest() plugin.Tool { return o.manifest }
 
 func (o *opened) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
 	return answer(ctx, o, plugin.OpPlan, in.ToCanon(), func(out []byte) (plugin.PlanResponse, error) {
@@ -89,7 +89,7 @@ func (o *opened) Close() error {
 }
 
 // grants is the ids of m's programs, the grants a plan's step may name.
-func grants(m plugin.Manifest) []string {
+func grants(m plugin.Tool) []string {
 	ids := make([]string, 0, len(m.Programs))
 	for _, p := range m.Programs {
 		switch {

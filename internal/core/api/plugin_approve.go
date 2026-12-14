@@ -81,7 +81,7 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, root model.Ro
 // linksShown is what an approval shows of how a run reaches past the bundle:
 // the folder it links in, "" for none, and the tool's install words, empty
 // for none. Plugin upgrade compares the two of the old and the new manifest.
-func linksShown(m modelplugin.Manifest) (resolveFrom string, install []string) {
+func linksShown(m modelplugin.Tool) (resolveFrom string, install []string) {
 	install = []string{}
 	if m.ResolveFrom != nil {
 		resolveFrom = modelplugin.Shown(*m.ResolveFrom)
