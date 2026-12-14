@@ -128,8 +128,8 @@ func TestThePerSystemLegsAskTheCgoGateAndRunWithCgoOn(t *testing.T) {
 		}
 		plants := map[string]string{
 			"the gate question dropped": strings.Replace(body, "sh gate/cgo-system.sh", "true", 1),
-			"cgo off":                   strings.Replace(body, "CGO_ENABLED=1", "CGO_ENABLED=0", -1),
-			"a package list":            strings.Replace(body, "./...", "./cmd/...", -1),
+			"cgo off":                   strings.ReplaceAll(body, "CGO_ENABLED=1", "CGO_ENABLED=0"),
+			"a package list":            strings.ReplaceAll(body, "./...", "./cmd/..."),
 		}
 		for what, plant := range plants {
 			if plant == body || len(legProblems(plant, leg.name, leg.system)) == 0 {
