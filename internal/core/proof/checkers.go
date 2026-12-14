@@ -73,7 +73,7 @@ func checkerDigest(tree port.Tree, root model.Root, name string) (model.Digest, 
 		if e.Size > MostCheckerFile {
 			return "", fmt.Errorf("the checker code file %s is over %d bytes", clip(e.Path), MostCheckerFile)
 		}
-		data, err := tree.ReadSoleWithin(root, e.Path, MostCheckerFile)
+		data, err := tree.ReadWithin(root, e.Path, MostCheckerFile, port.SoleName)
 		if err != nil {
 			return "", fmt.Errorf("the checker code file %s could not be read: %w", clip(e.Path), err)
 		}

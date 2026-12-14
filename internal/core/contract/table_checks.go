@@ -1,19 +1,10 @@
 package contract
 
-// A TableCheck is a rule of the tables that a CHECK cannot hold, because it
-// reads a row of another table. It has the shape of ddl.Reference: a name, a
-// comment and a SELECT that returns the offending rows, none when the rule
-// holds, so adopting go-sql's own check later is a change of type. The store
-// adapter runs each at load and refuses on any row.
-type TableCheck struct {
-	Name    string // what the rule is, as a short phrase
-	Comment string // why the rule holds
-	Query   string // the rows that break it, each the id of the one that does
-}
+import "github.com/birdtable/gragas/internal/port"
 
 // TableChecks are every rule of the tables that reads more than one table.
-func TableChecks() []TableCheck {
-	return []TableCheck{
+func TableChecks() []port.TableCheck {
+	return []port.TableCheck{
 		{
 			Name:    "a scope requires at least one tag",
 			Comment: "A scope that only excludes tags holds for every file and package, so no rule scoped by it could be told from a rule with no scope (D33).",

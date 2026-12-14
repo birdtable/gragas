@@ -70,7 +70,7 @@ func (c closing) mirror(glob string) error {
 		if total > plugin.MaxFiles {
 			return fmt.Errorf("the files the read matches hold more than the %d bytes a read gives: %w", plugin.MaxFiles, port.ErrRefused)
 		}
-		data, err := c.tree.ReadSoleWithin(c.root, e.Path, plugin.MaxFile)
+		data, err := c.tree.ReadWithin(c.root, e.Path, plugin.MaxFile, port.SoleName)
 		if err != nil {
 			return fmt.Errorf("the file %s could not be read to mirror: %w", e.Path, err)
 		}

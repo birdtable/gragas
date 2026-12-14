@@ -2,10 +2,11 @@
 // it (arch.ports.1, arch.ports.10): every effect a run asks for, a file read
 // or replaced, a line journalled, a tag read, a tool run, the time, a
 // question asked, is a method of an interface here, and one package under
-// internal/host fills it. There are nineteen ports: the sixteen declared in
+// internal/host fills it. There are twenty-one ports: the sixteen declared in
 // this file, which include Owned, FileNames, Trust, Steps and Bundles (Tool
-// went, its finds and runs being Steps'), Plugins, declared in plugin.go, and
-// FileJournal, declared in filejournal.go. Each is one
+// went, its finds and runs being Steps'), Plugins, declared in plugin.go,
+// FileJournal, declared in filejournal.go, Dependencies, declared in
+// dependencies.go, and Store, declared in store.go. Each is one
 // subject, named by a singular noun, narrow, in the core's verbs. A method
 // says nothing about how an adapter does it, and no field or name here is one
 // platform's (arch.ports.5).
@@ -19,7 +20,7 @@
 // matches fs.ErrNotExist, a path that leaves its root matches ErrOutside, a
 // host path Within or Written is handed that is not clean matches
 // ErrNotClean, one whose last part is a link matches ErrLinked, a file
-// ReadSoleWithin finds with more than one name matches ErrManyNames, a
+// ReadWithin of SoleName finds with more than one name matches ErrManyNames, a
 // lock that is held matches ErrHeld, a folder written by its path that
 // another account owns matches ErrNotOwner, and a port its platform cannot
 // serve matches ErrUnavailable. Anything else is the adapter's own failure and
@@ -59,8 +60,8 @@ var ErrNotClean = errors.New("the path is not clean")
 // and renames it over replaces the link itself.
 var ErrLinked = errors.New("the path's last part is a link")
 
-// ErrManyNames is what Tree.ReadSoleWithin's error matches when the file at the
-// path has more than one name, by hard links. Such a file is changed under
+// ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when
+// the file at the path has more than one name, by hard links. Such a file is changed under
 // every name it has, so a judge that read it by one name would let an edit
 // through the others go unjudged.
 var ErrManyNames = errors.New("the file has more than one name")
@@ -174,19 +175,24 @@ type Tree interface {
 	// leaves the root ErrOutside, and a folder is an error. An empty file is
 	// a nil or empty slice, never an error.
 	Read(root model.Root, path string) ([]byte, error)
-	// ReadSoleWithin answers the whole content of the file at path as Read
-	// does, when that path is the file's one name and the file holds at most
-	// max bytes. It counts the file's names through the handle it then reads
-	// by, and reads no more than max+1 bytes from it, so the bytes answered are
-	// those of the file counted and a file that grew past its bound is never
-	// read whole. A file with more than one name, by hard links, matches
-	// ErrManyNames; one with more than max bytes matches
-	// pluginbundle.ErrOverBound; each answers no bytes. A count the system will
-	// not give is an error, never a sole name. A name made after the count is
-	// not seen. A max outside [0, MaxInt64) is no
-	// bound and is refused, with no bytes, before the file is opened: never read
-	// as unbounded, and max+1 never overflows.
-	ReadSoleWithin(root model.Root, path string, max int64) ([]byte, error)
+	// ReadWithin answers the whole content of the file at path as Read does,
+	// when the file holds at most max bytes, by the names names allows. It
+	// reads no more than max+1 bytes from the handle it opened, so the bytes
+	// answered are those of the file it opened, and a file that grew past its
+	// bound after its size was taken is never read whole. A file with more than
+	// max bytes matches pluginbundle.ErrOverBound and answers no bytes.
+	//
+	// With SoleName, the file is read only when path is its one name: the
+	// names are counted through the handle it then reads by, and a file with
+	// more than one name, by hard links, matches ErrManyNames and answers no
+	// bytes. A count the system will not give is an error, never a sole name,
+	// and a name made after the count is not seen. With AnyName, the file is
+	// read by any of its names, as a package manager's store links them.
+	//
+	// A max outside [0, MaxInt64) is no bound, and a names that is neither is
+	// no rule: each is refused, with no bytes, before the file is opened, never
+	// read as unbounded, and max+1 never overflows.
+	ReadWithin(root model.Root, path string, max int64, names Names) ([]byte, error)
 	// Stat answers the entry at path, slash-separated and relative to root,
 	// as Read reads it: a size in bytes, never nil. A missing path matches
 	// fs.ErrNotExist, and an empty path is the root itself.
@@ -235,6 +241,18 @@ type Tree interface {
 	// an error, never an empty view.
 	FS(root model.Root) (fs.FS, error)
 }
+
+// Names says by which names Tree.ReadWithin reads a file. The zero value is
+// SoleName, the stricter. A value that is neither is refused by every adapter,
+// which compares it to the two itself: the port holds no method.
+type Names uint8
+
+const (
+	// SoleName reads a file only by its one name, and refuses one with more.
+	SoleName Names = iota
+	// AnyName reads a file by any of its names.
+	AnyName
+)
 
 // Owned reads the one kind of file that lies outside every root: a file the
 // settings name by an absolute path, read whole, only when this account or
@@ -670,8 +688,12 @@ type Medium interface {
 	// Versions answers the versions the source at from holds, each
 	// major.minor.patch with no v, sorted by number; none is an empty list.
 	// A folder that holds a subfolder named no version leaves it out and says
-	// so in notes, one line each. A git source answers an error that names the
-	// form to give instead, a version stated: its tags are not listed.
+	// so in notes, one line each. A git source's versions are its tags named v
+	// and major.minor.patch, and a tag named otherwise is left out and noted
+	// as a folder is, at a URL or a path alike. A from that is no absolute
+	// path and no https:// or ssh:// URL is an error, and so is a source that
+	// is neither a versions folder nor a git repository, or that cannot be
+	// read or reached; no versions and no notes come with an error.
 	Versions(ctx context.Context, from string) (versions []string, notes []string, err error)
 	// Release brings the version of the source at from into the releases
 	// cache and answers what it placed: its absolute folder and what the
@@ -839,10 +861,15 @@ type Ports struct {
 	// that end whole, declared in filejournal.go. No command writes through it
 	// yet.
 	FileJournal FileJournal `port:"required"`
-	// Dependencies is the nineteenth port: the dependencies a root's
+	// Dependencies is the twentieth port: the dependencies a root's
 	// manifests name, declared in dependencies.go. A platform that has no
 	// adapter for it fills it with one that answers ErrUnavailable.
 	Dependencies Dependencies `port:"optional"`
+	// Store is the twenty-first port: the published tables and rule files, handed
+	// to it as values and bytes and loaded into a store the core asks, declared
+	// in store.go. It reads no folder and takes no path. Optional until its
+	// adapter is filled in cmd/gragas; no command asks it yet.
+	Store Store `port:"optional"`
 }
 
 // Bundles is the installed bundles of one root as they lie on disk: the lock's
