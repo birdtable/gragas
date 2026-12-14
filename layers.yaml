@@ -1139,6 +1139,16 @@ external:
       - {owner: internal/port, why: "Store.Load takes the tables as ddl values, in process, as the contract context declares them, so the port names the type and no encoding of it exists"}
       - {owner: internal/port/testing, why: "the Store fake is handed the tables and keeps them", files: [world_store.go, tests]}
       - {owner: internal/port/contracttest, why: "the Store suite hands the tables to the store under test", files: [store.go]}
+  # The JSON-lines codec is go-files': a line is read and written whole, in the
+  # canonical member order, and the package does no I/O, so a pure package may
+  # import it. The rule editor's plan reads rules.jsonl and history.jsonl and
+  # writes the lines of its change through it, in place of a codec of its own.
+  - path: github.com/birdtable/go-files/jsonl
+    owner: internal/core/api
+    pure: true
+    also:
+      - {owner: internal/core/format, why: "the three pure contexts that read or write a JSON-lines file hold the codec alike; the gate named exactly these three"}
+      - {owner: internal/core/project, why: "the three pure contexts that read or write a JSON-lines file hold the codec alike; the gate named exactly these three"}
       - {owner: internal/host/store, why: "the adapter takes the handed tables in its signature and renders them; the keys arrive as checks from the contract", files: [adapter.go, rulebook.go, tests]}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term
@@ -1462,13 +1472,6 @@ external:
     owner: internal/core/project
     pure: true
     why: "the lock's reader refuses a member the record does not name (RejectUnknownMembers), the one option the standard library's v2 decoder gives for it; the project's lock record alone reads JSON through it"
-  - path: github.com/birdtable/go-files/jsonl
-    owner: internal/core/project
-    pure: true
-    also:
-      - {owner: internal/core/api, why: "the operations that write the project's files (the rules.jsonl of the format work) write a JSON line through jsonl and never a hand-written encoder"}
-      - {owner: internal/core/format, why: "the format context reads and writes JSON lines through jsonl"}
-    why: "the lock is one canonical JSON line (RFC 8785) written and read by go-files' jsonl, so the bytes the store holds and the bytes the project writes are the same"
   - path: github.com/russross/blackfriday
     why: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"
   - path: github.com/gomarkdown/markdown
