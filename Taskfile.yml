@@ -53,6 +53,13 @@ vars:
   # 4 CPU runner and the short ones ran out of their time. A member's call of another task waits for a slot within its
   # own timeout, so such a call's limit allows for the wait.
   MEMBERS_AT_ONCE: "3"
+  # The push tier's share of the machine. Every push runs it on the pusher's machine, outside any slot, and pushes that
+  # overlapped on one machine once took every core between them. Its budget line gives Go the processor count PUSH_PROCS
+  # when the caller gives none, and a caller's own count reaches every go command unchanged (go's own -p follows it, so
+  # no -p is written). pre-push-run runs PUSH_MEMBERS_AT_ONCE members at a time, and lint-diff-system's golangci-lint
+  # takes the same concurrency. full, the release and CI keep their own; standin, os-code and gate-lists are theirs too.
+  PUSH_PROCS: "4"
+  PUSH_MEMBERS_AT_ONCE: "2"
   # What CI's landing runs, in at most six ubuntu jobs of landing-group: every member of full but test, journeys-smoke
   # and journeys-goldens. The test job of the same run proves those: its ubuntu-latest leg runs every package, the
   # journeys' goldens among them, afresh. full, task landing and the release keep their own lists. self-check is
@@ -345,7 +352,7 @@ tasks:
       - defer: '{{.LAP}} report'
         timeout: 1m
         silent: true
-      - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
+      - cmd: 'GOMAXPROCS="${GOMAXPROCS:-{{.PUSH_PROCS}}}" {{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run --concurrency {{.PUSH_MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
         timeout: 16m
 
   pre-push-run:
@@ -1413,7 +1420,7 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
+          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --concurrency {{.PUSH_MEMBERS_AT_ONCE}} --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
         timeout: 10m
 
   test:

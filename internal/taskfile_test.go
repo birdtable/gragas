@@ -988,16 +988,26 @@ func main() {
 
 // TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn: slot.mjs shares the machine's
 // CPUs between heavy runs by setting GOMAXPROCS, and go's -p defaults to it, so the value must reach every go
-// command of every member unchanged. The Taskfile names it nowhere (no env: of its own, no member's GOMAXPROCS=,
-// no -p), and with GOMAXPROCS=2 set by the caller the go command of a member that go-task runs is given 2, where
-// the env: block and the go guard stand between the two. The go is a fake that writes what it was given.
+// command of every member unchanged. The Taskfile names it in one place only, the push tier's budget line, which
+// gives the caller's value when there is one and PUSH_PROCS (4) when there is none: no env: of its own, no member's
+// GOMAXPROCS=, no -p. With GOMAXPROCS=2 set by the caller the go command of a member that go-task runs is given 2,
+// where the env: block and the go guard stand between the two, and the push line's form gives 4 with no caller value
+// and a caller's 2 as 2. The go is a fake that writes what it was given.
 // Planted: a member's own GOMAXPROCS=8 is red on both counts.
-// Risk: a heavy run that takes every CPU of the machine whatever share the slot gave it.
+// Risk: a heavy run that takes every CPU of the machine whatever share the slot gave it, or a push that takes
+// every CPU when nobody gave it a share.
 func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.T) {
 	t.Parallel()
 	taskfile := read(t, "Taskfile.yml")
 	ownValue := regexp.MustCompile(`GOMAXPROCS|\bgo (?:build|test|vet|run|install|list)\b[^\n]* -p[ =]`)
-	if m := ownValue.FindString(taskfile); m != "" {
+	// The one form allowed, on the push tier's budget line only: the caller's value, else PUSH_PROCS.
+	const pushProcs = `GOMAXPROCS="${GOMAXPROCS:-{{.PUSH_PROCS}}}" `
+	const pushLine, bareLine = "      - cmd: '" + pushProcs + "{{.BUDGET}} --tier pre-push ", "      - cmd: '{{.BUDGET}} --tier pre-push "
+	if n := strings.Count(taskfile, pushLine); n != 1 {
+		t.Errorf("the push tier's budget line holds the caller's GOMAXPROCS, else PUSH_PROCS, %d times, want once", n)
+	}
+	own := func(text string) string { return ownValue.FindString(strings.Replace(text, pushLine, bareLine, 1)) }
+	if m := own(taskfile); m != "" {
 		t.Errorf("the Taskfile sets a GOMAXPROCS or a -p of its own (%q): the caller's share must reach every go command unchanged", m)
 	}
 	exe := goEXE(t)
@@ -1065,11 +1075,40 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	if planted == taskfile {
 		t.Fatal("the plant found no tools-check line to change")
 	}
-	if ownValue.FindString(planted) == "" {
+	if own(planted) == "" {
 		t.Error("a member's own GOMAXPROCS=8 is not found in the Taskfile")
 	}
 	if got, _ := given(planted, "-mod=readonly"); !slices.Contains(got, "8") {
 		t.Errorf("a member's own GOMAXPROCS=8 did not reach its go command (%v): the fake reads nothing", got)
+	}
+	// The push line's form, run by go-task's shell before a go command, as the budget line runs it before hatch.
+	procs := regexp.MustCompile(`(?m)^  PUSH_PROCS: "([0-9]+)"$`).FindStringSubmatch(taskfile)
+	if procs == nil {
+		t.Fatal("the Taskfile has no PUSH_PROCS")
+	}
+	push := "version: \"3\"\nvars:\n  PUSH_PROCS: \"" + procs[1] + "\"\ntasks:\n  push:\n    cmds:\n      - cmd: '" + pushProcs + "go'\n"
+	for _, tc := range []struct{ caller, want string }{{"", "4"}, {"2", "2"}} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(push), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		log := filepath.Join(t.TempDir(), "maxprocs.log")
+		env := slices.DeleteFunc(configtest.Inherited(), func(e string) bool { return strings.HasPrefix(e, "GOMAXPROCS=") })
+		if tc.caller != "" {
+			env = append(env, "GOMAXPROCS="+tc.caller)
+		}
+		cmd := exec.CommandContext(t.Context(), pinned)
+		cmd.Args = append(cmd.Args, "push")
+		cmd.Dir = dir
+		cmd.Env = append(env, "MAXPROCS_LOG="+log, "PATH="+fake+string(os.PathListSeparator)+inheritedPath())
+		out, _ := cmd.CombinedOutput()
+		b, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatalf("caller %q: the push line ran no go command: %v\n%s", tc.caller, err, out)
+		}
+		if got := strings.TrimSpace(string(b)); got != tc.want {
+			t.Errorf("with the caller's GOMAXPROCS %q, the push line gave go %s, want %s", tc.caller, got, tc.want)
+		}
 	}
 }
 
@@ -2048,7 +2087,7 @@ func TestSkipUnchangedReachesEveryMemberThatReadsIt(t *testing.T) {
 		{"lint-diff's var dropped in pre-push-members", "      - task: lint-diff\n        vars: {SKIP_UNCHANGED: \"{{.SKIP_UNCHANGED}}\"}\n", "      - task: lint-diff\n"},
 		{"pre-push-members' var dropped in pre-push-run", "      - task: pre-push-members\n        vars: {SKIP_UNCHANGED: \"{{.SKIP_UNCHANGED}}\"}\n", "      - task: pre-push-members\n"},
 		{"build's var dropped in push-checks", "      - task: build\n        vars: {SKIP_UNCHANGED: \"{{.SKIP_UNCHANGED}}\"}\n", "      - task: build\n"},
-		{"pre-push-run's var dropped on its command line", " pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'", " pre-push-run'"},
+		{"pre-push-run's var dropped on its command line", " pre-push-run --concurrency {{.PUSH_MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'", " pre-push-run --concurrency {{.PUSH_MEMBERS_AT_ONCE}}'"},
 	} {
 		if !strings.Contains(text, p.from) {
 			t.Fatalf("%s: no %q", p.what, p.from)
