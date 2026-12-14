@@ -392,6 +392,9 @@ tasks:
         vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test (its walls are in gate/budgets.yaml at tier-pre-push).
       - task: gate-lists
+      # shapes reads what a diff does not carry: the commit messages past origin/main, the branch name and the names of the refs the push publishes (HATCH_HOOK_REFS, from the hook), with
+      # the pinned node and gate/public-text's copy of ci's reader. It is a push member and full's too (push-checks).
+      - task: shapes
 
   # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
   # members that read the tree, not the stage.
@@ -413,6 +416,7 @@ tasks:
       - task: workflows
       - task: standin
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: shapes
 
   # Every member the push leaves out: CI runs it on a pull request's merged tree (task
   # landing), the release runs its members.
@@ -1190,6 +1194,17 @@ tasks:
       - cmd: '{{.TOOLS}}/hatch{{exeExt}} names --list "$GRAGAS_NAMES_HASHES" --tree --branch --base origin/main --addresses "(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com" --dir "{{.ROOT_DIR}}"'
         timeout: 5m
 
+  # gate/public-text holds byte copies of birdtable/ci's public-text/patterns.json and check.mjs at the commit
+  # public-text.yml calls, and the pin that names that commit and each copy's digest. This refreshes all three from
+  # the workflow's commit, so a ci bump is one command and no copy is edited by hand (a test holds them to the workflow).
+  public-text-patterns:
+    desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit public-text.yml calls
+    deps: [gate-build]
+    cmds:
+      - cmd: '{{.GATE}} public-text-patterns --apply'
+        silent: true
+        timeout: 2m
+
   leak:
     desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets"
     cmds:
@@ -1432,6 +1447,23 @@ tasks:
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.LISTS_RUN}}' ./internal ./internal/journeys
         timeout: 30m
+
+  # The commit messages past origin/main, the checked-out branch's name and each pushed remote ref's name (HATCH_HOOK_REFS), read by
+  # gate/public-text/check.mjs in texts mode under the pinned node, with gate/public-text/patterns.json: the plan,
+  # milestone and bare-decision shapes and the rest of the public text's classes. It reports place, line and class
+  # and prints none of the text. No node, and nothing to read, are each red; a detached HEAD at the base or behind it
+  # (the nightly's checkout, with no branch and no pushed ref) publishes nothing and is green.
+  shapes:
+    desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node)
+    cmds:
+      - cmd: '{{.LAP}} begin {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - defer: '{{.LAP}} end {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - cmd: '{{.GATE}} shapes --check --tools "{{.TOOLS}}"'
+        timeout: 2m
 
   journeys-goldens:
     desc: The journey tests that compare a command's output with a golden, the list in internal/journeys/goldens.txt, from Go's test cache
