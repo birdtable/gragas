@@ -507,3 +507,5 @@ changes:
     reason: "port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental."
   - step: "42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f"
     reason: "Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental."
+  - step: "038024c9a269231da2dbf2a5cd48618264ebda48c4d222b933d28daf476a2c4a"
+    reason: "the listing takes port.Definition, a name and a query, and Ports takes the Store field (optional) after Dependencies. Experimental."

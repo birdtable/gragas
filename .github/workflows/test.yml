@@ -57,10 +57,13 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@29024427851e812b3904ba542431fe55409d1f27 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
     with:
       select: domain
       domains-file: gate/domains.txt
+      # cgo: each job that sets up Go sets CGO_ENABLED=1, so the store's DuckDB engine is compiled, vetted and tested
+      # as it ships. build-targets' cross builds stay CGO_ENABLED=0.
+      cgo: true
       # No race job on a drain, and so no race-file: `off` is given because the race run is the nightly's
       # (long-runs.yml, over gate/race.txt). The drain's proof is the unit jobs and the checks.
       race: 'off'
@@ -121,7 +124,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@29024427851e812b3904ba542431fe55409d1f27 # main
+      - uses: birdtable/ci/actions/verdict@1baf934594f948a853a61e51ddebfd69f83dbdc8 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
