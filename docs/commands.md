@@ -12,6 +12,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
 | validate | R | listing | nothing | done, findings | validate |
+| rule (new, edit, retire) | R | plan | rules.jsonl, history.jsonl | done, declined, refused | plan |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve), plugins/<name>/<version>/ files and plugins/lock.yaml (add), plugins/<name>/<version>/ files and plugins/lock.yaml, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |

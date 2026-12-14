@@ -1,0 +1,89 @@
+package model
+
+// StoredRule is one row of rules.jsonl, the row a rule is in the published
+// tables: its id, its statement and strength, where it is in its life, and
+// where it came from. The words of its reasoning, its tags, scopes, sources
+// and bindings are rows of tables of their own and have commands of their own.
+type StoredRule struct {
+	// RuleID is the rule's own name, <part>.<concern>.<n>.
+	RuleID RuleID `json:"rule_id"`
+	// Statement is what the rule says.
+	Statement string `json:"statement"`
+	// Strength is how firmly it binds.
+	Strength Strength `json:"strength"`
+	// Status is where the rule is in its life.
+	Status Status `json:"status"`
+	// Origin is how the rule came to be.
+	Origin Origin `json:"origin"`
+	// ReplacedBy is the rule that replaces this one; nil, and written null,
+	// when none does.
+	ReplacedBy *RuleID `json:"replaced_by_rule_id"`
+}
+
+// NewStoredRule is the request of rule new over the store: a draft rule, the
+// next of its concern, proposed and authored.
+type NewStoredRule struct {
+	// Part and Concern are the slugs the rule's id is made of.
+	Part, Concern string
+	// Statement is the rule in one sentence and Strength how firmly it binds.
+	Statement string
+	Strength  Strength
+}
+
+// EditStoredRule is the request of rule edit over the store: the words of a
+// rule and how firmly it binds. A nil field is left alone. The status has
+// commands of its own.
+type EditStoredRule struct {
+	ID        RuleID
+	Statement *string
+	Strength  *Strength
+}
+
+// RetireStoredRule is the request of rule retire over the store: the rule
+// stays, its id with it, and its status becomes retired. ReplacedBy names the
+// rule that takes its place, when one does.
+type RetireStoredRule struct {
+	ID         RuleID
+	ReplacedBy RuleID
+}
+
+// RuleWrite is one file a rule plan makes: the whole of the file, or, when
+// Append, the line that is added to it.
+type RuleWrite struct {
+	// Path is the file, relative to the rulebook's root.
+	Path string
+	// Data is the file's new bytes, or the one line to add when Append.
+	Data []byte
+	// Append adds Data as a line; otherwise Data replaces the file.
+	Append bool
+	// Before is the digest of the file the plan read, "" when it was not
+	// there: a plan is applied only to a file that still holds it.
+	Before Digest
+}
+
+// RuleStorePlan is what a rule command shows and then does: the rule as it is
+// to be, the file it changes, and the one history entry that records it.
+type RuleStorePlan struct {
+	// Command is the command that was planned, as a person types it, without
+	// --apply.
+	Command string
+	// Summary says in one line what the plan does.
+	Summary string
+	// Rule is the rule as it stands after the plan.
+	Rule StoredRule
+	// Entry is the history entry the plan appends, numbered and chained.
+	Entry HistoryEntry
+	// Writes are the files, rules.jsonl first and history.jsonl last.
+	Writes []RuleWrite
+	// Digest is the digest of the plan: the command and the bytes it writes.
+	Digest Digest
+}
+
+// RuleRefused is a rule request the plan will not make, with the line that
+// tells a person what to type instead.
+type RuleRefused struct {
+	// Msg says what is wrong and Hint what to do about it.
+	Msg, Hint string
+}
+
+func (r *RuleRefused) Error() string { return r.Msg }

@@ -1154,6 +1154,7 @@ external:
     owner: internal/core/project
     pure: true
     also:
+      - {owner: internal/core/api, why: "the rule editor's plan reads rules.jsonl and history.jsonl and writes the lines of its change through it, in place of a codec of its own"}
       - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
   - path: github.com/birdtable/go-console/ui
     owner: internal/host/term

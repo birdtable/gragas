@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:71ae3ea81f82ac9c5e3a0e4e2a77733b7ade2f661ad60a07e551bd85d3bb3571`
+Listing digest: `sha256:0a5d7c7db0beab09f3f66a82548d4722c52367c3dd145728a40750aae2bbbd46`
 
-Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
+Listing sum: `a664b6b4b6379a2ec4f6d06ece978d4b3a35ff269c0660c2332751a41e4bffba`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
 
 ## internal/model
 
-739 exported names.
+747 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -374,6 +374,7 @@ Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
 - `Ecosystems` (func) **experimental**: `func() []Ecosystem` - Ecosystems is the closed set.
 - `EditRule` (type) **experimental**: `struct{ID string; Owner, ReviewBy, ZeroBy *string; AddParts, AddPaths, AddKinds []string; Relates, Conflicts, Depends, Covers []RuleID; Cite []string; Uncite []string; ExemptKind, ExemptReason string; Files PlanFiles}` - EditRule is the request of rule edit: the lifecycle fields that a hand edit of the file could also change, and nothing that has a command of its own.
 - `EditSource` (type) **experimental**: `struct{Slug string; Title *string; Locator *string; Attribution *string; Files PlanFiles}` - EditSource is the request of source edit: the title, the locator or the attribution of a source.
+- `EditStoredRule` (type) **experimental**: `struct{ID RuleID; Statement *string; Strength *Strength}` - EditStoredRule is the request of rule edit over the store: the words of a rule and how firmly it binds.
 - `EditTerm` (type) **experimental**: `struct{Slug string; Literal *string; Files PlanFiles}` - EditTerm is the request of term edit: the lifecycle fields of a term, which is its literal.
 - `EnginePart` (const) **experimental**: `= "gragas"` - EnginePart is the first word of every id the engine's own checks carry, and a word the format reserves: both loaders refuse a part, or a part's alias, spelled so, and a rule's id or alias whose first word it is, for every status, each as a finding at its line.
 - `EngineRelease` (func) **experimental**: `func(version string) string` - EngineRelease is the release a build's version names, as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build.
@@ -596,6 +597,7 @@ Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
 - `NewRule` (type) **experimental**: `struct{Part, Concern string; Statement string; Strength Strength; Scope *RuleScope; Definition string; Owner, ReviewBy string; Cite []string; Own bool; Decision *NewDecision; Files PlanFiles}` - NewRule is the request of rule new: a draft rule with its anatomy and no more.
 - `NewScreen` (func) **experimental**: `func(blocks ...Block) (Screen, error)` - NewScreen builds a screen of blocks.
 - `NewSource` (type) **experimental**: `struct{Slug string; Kind SourceKind; Title string; Locator string; Attribution string; Files PlanFiles}` - NewSource is the request of source new: a thing a rule can cite.
+- `NewStoredRule` (type) **experimental**: `struct{Part, Concern string; Statement string; Strength Strength}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
 - `NewTerm` (type) **experimental**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **experimental**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
 - `NotChecked` (type) **experimental**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
@@ -744,6 +746,7 @@ Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
 - `RestoreRule` (type) **experimental**: `struct{ID string; ReviewBy string; Why Why; Files PlanFiles}` - RestoreRule is the request of rule restore: a retired rule returns as active, with a new date it is next confirmed on.
 - `Result` (type) **experimental**: `` struct{Word Word `json:"word"`; Changes []string `json:"changes,omitempty"`; Next string `json:"next,omitempty"`; Kind Kind `json:"kind,omitempty"`; Run string `json:"run,omitempty"`; Findings []Finding `json:"findings,omitempty"`; Notices []Notice `json:"notices,omitempty"`} `` - A Result is what a new command ends with when it prints no document of its own (cli.output.6): the word, what it changed, the next line, the kind of error and the run id.
 - `RetireRule` (type) **experimental**: `struct{ID string; Successor RuleID; Why Why; Files PlanFiles}` - RetireRule is the request of rule retire: the rule stays in its file with the status retired, and a successor may be named.
+- `RetireStoredRule` (type) **experimental**: `struct{ID RuleID; ReplacedBy RuleID}` - RetireStoredRule is the request of rule retire over the store: the rule stays, its id with it, and its status becomes retired.
 - `RetireTerm` (type) **experimental**: `struct{Slug string; Why Why; Files PlanFiles}` - RetireTerm is the request of term retire: the term stays in its file with the status retired.
 - `Retired` (const) **experimental**: `Status = "retired"` - The four statuses.
 - `Root` (type) **experimental**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, or the engine's own state folder.
@@ -753,8 +756,12 @@ Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
 - `RuleID` (type) **experimental**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
 - `RuleMapDecl` (type) **experimental**: `` struct{Format int `json:"format"`; Toward string `json:"toward"`; Rows []RuleMapRow `json:"rows"`} `` - RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward one other rulebook, read in the direction from this one to that one (S28).
 - `RuleMapRow` (type) **experimental**: `` struct{Left RuleID `json:"left"`; Arrived RuleID `json:"arrived,omitempty"`; Mark MapMark `json:"mark"`; Reason string `json:"reason"`} `` - RuleMapRow is one row a rulebook declares in rulemap/<name>.yaml: a rule of its own, the rule of the mapped rulebook that replaces it, the mark and why.
+- `RuleRefused` (type) **experimental**: `struct{Msg, Hint string}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
+- `RuleRefused.Error` (method) **experimental**: `func() string`
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
+- `RuleStorePlan` (type) **experimental**: `struct{Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
 - `RuleTag` (type) **experimental**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
+- `RuleWrite` (type) **experimental**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
 - `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
 - `RulebookIdentity` (type) **experimental**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
@@ -835,6 +842,7 @@ Listing sum: `165479ba35d8454e113e3b98cb0b36aee1f5fc2e35c75ea70326bd4df21fcc28`
 - `StoreFile` (type) **experimental**: `struct{Name string; Data []byte}` - StoreFile is one file of a rulebook as the store takes it: its name, which says which file a refusal is about and, as its base name before ".jsonl", the table its lines are rows of, and its bytes.
 - `StoreRows` (type) **experimental**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
 - `StoreRows.Check` (method) **experimental**: `func() error` - Check answers nil when every row has a cell for each column and every cell is nil, a string, an int64, a float64 or a bool; otherwise an error naming the first row and cell that is not, and its type.
+- `StoredRule` (type) **experimental**: `` struct{RuleID RuleID `json:"rule_id"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Origin Origin `json:"origin"`; ReplacedBy *RuleID `json:"replaced_by_rule_id"`} `` - StoredRule is one row of rules.jsonl, the row a rule is in the published tables: its id, its statement and strength, where it is in its life, and where it came from.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
 - `Strengths` (func) **experimental**: `func() []Strength` - Strengths is the closed set.
 - `Structure` (type) **experimental**: `` struct{Format int `json:"format"`; Layers []Layer `json:"layers"`; Kinds []ProgramKind `json:"kinds"`} `` - Structure is structure.yaml: the layers, parts and concerns that give a rule its place, and the kinds that scope it.
@@ -1919,6 +1927,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b90f9749489cebc6adeae86eb713c83c91f38526c4fda3aca3fc3116e10df24e` the lock names its fields: model gains LockRecord with LockFile, LockPlugin and LockAccepted, and loses ProjectLock and its parts (LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockAgentHook, LockYes, LockProvenance), GateEditedCopy and GateWiringMissing and the switch plan's copied list; experimental
 - step `467979cc07a845b480f0b4b1f4f40bb85d5134698e96a0a19e59866f87d4b9bf` the lock holds Format, the number of its form from 1, the key the pin shares: model.LockRecord gains Format and project gains LockFormat. Experimental.
 - step `bae50cc26db92f472d387325851bcf0bf0fd7c0ba7ab9511efad5166653df115` Store.Load takes the named SELECTs kept over the tables as port.Definition (a name and a query) beside the checks and before the files; port gains Definition. Experimental.
+- step `90103cfa805f54e0b3b894d6038c569c584002f8663f021b300094562c2c3392` the rule editor over the store: model gains StoredRule, NewStoredRule, EditStoredRule, RetireStoredRule, RuleWrite, RuleStorePlan and RuleRefused, and core/api gains PlanRuleNew, PlanRuleEdit, PlanRuleRetire and ApplyRuleStore. Experimental.
 - step `e2e352a42f5fb6b2ae1535425f9b66f46d580294bbf0f0e5429d3c65fb35e350` port gains Dependencies, the dependencies a root's manifests name, and Ports gains the field (optional); model gains Dependency, a row of name, version and ecosystem; root gains NoDependencies. Experimental.
 - step `42b2af9e820a0b0c14127aed711177f552697c02371d5defb9ab5d872170706f` Dependencies.Read takes the path of the manifest, relative to the root, and a model.Dependency row carries Replaced; the modfile of a Go tool's locate is read through the port. Experimental.
 - step `936f14f5c362166e1d47e332104936030e77f7fba6a982e43d0417b0872232a9` the file journal's write path meets the Dependencies port: the two changes above together, Ports without Journal and with Dependencies and FileJournal; nothing else moves. Experimental.
@@ -1938,3 +1947,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `bd407b7da74a62fae5c954b3b24b9569a957373d54cb81c3976a418c0efd22bf` init's guard hook lines go with the guard command: coreapi loses GuardStagedLine, GuardEditLine, GuardMergeLine and GateRule, Init loses its Guard and Gate fields, ProjectWiringAsk loses Agents, and model loses TierAgent; the agent hook line returns with the new hook lines of the hook ticket; experimental
 - step `31bbbc52b37298ed56785e32da6ce2055ada3c5caaa7b6f401d22a4e0cc68226` the project's lock takes its final form: model.LockRecord holds no yes and model.LockAccepted goes, as each yes is a line of the project's history. Experimental.
 - step `debe52e60b20c80b1c7e7549ffcda3022edc08fec872bc2ecea6610027a70eba` Ports.Store is required: cmd/gragas fills it and validate asks it with no test for its absence, so a root that builds Ports must hand one. Experimental. This is the step of that change on the tree that holds the bindings and lock tables; the step above is the same change on its own base.
+- step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
+- step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.

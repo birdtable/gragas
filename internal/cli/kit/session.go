@@ -65,6 +65,8 @@ type Operations interface {
 	Projects
 	// Releases are the operations of fetch.
 	Releases
+	// Sources are the plans of the rules of the store.
+	Sources
 	// Presets are the write of the tools' presets and the proof run that
 	// tests the rulebook's pairs on them.
 	Presets
@@ -165,6 +167,19 @@ type Ledgers interface {
 	// is refused with the growth named, and a request that changes nothing
 	// ends done, with nothing to do.
 	Baseline(ctx context.Context, cmd Cmd, req model.CountBaseline) int
+}
+
+// Sources are the plans of the rules of the store, each through the one form
+// every plan command ends in.
+type Sources interface {
+	// RuleNew plans a draft rule of the store: one line of rules.jsonl and one
+	// entry of history.jsonl. A field the request leaves empty is asked at a
+	// terminal and, off one, ends the run on usage naming its flag.
+	RuleNew(ctx context.Context, cmd Cmd, req model.NewStoredRule) int
+	// RuleEdit plans the change of a rule's statement or strength.
+	RuleEdit(ctx context.Context, cmd Cmd, req model.EditStoredRule) int
+	// RuleRetire plans the retirement of a rule, its id kept.
+	RuleRetire(ctx context.Context, cmd Cmd, req model.RetireStoredRule) int
 }
 
 // Presets are the write of the tools' presets and the proof run of the
