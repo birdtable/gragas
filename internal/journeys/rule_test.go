@@ -36,24 +36,30 @@ func TestTheRuleCommandGoldens(t *testing.T) {
 	}
 }
 
-// ruleRun runs gragas rule in a rulebook folder, in the crash child, whose
-// clock is fixed (gragas-crash run, as the command journeys run it), so the
-// time a change is recorded at and the digests that follow from it are the
-// same in every run. The child says each boundary it passed on stderr as a
-// "point" line, which is not the command's output and is left out.
+// ruleRun runs gragas rule in a rulebook folder, on the crash child's fixed clock.
 func ruleRun(t *testing.T, dir string, args ...string) result {
+	t.Helper()
+	return fixedClockRun(t, dir, "80", append([]string{"rule"}, args...)...)
+}
+
+// fixedClockRun runs the command line in dir in the crash child (gragas-crash
+// run, as the command journeys run it), whose clock is fixed, so the time a
+// change is recorded at and the digests that follow from it are the same in
+// every run. The child says each boundary it passed on stderr as a "point"
+// line, which is not the command's output and is left out.
+func fixedClockRun(t *testing.T, dir, cols string, args ...string) result {
 	t.Helper()
 	env, _ := folders(t)
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+journeyGit(t)+"\n")
 	env["GRAGAS_CONFIG"] = settings
-	env["COLUMNS"] = "80"
+	env["COLUMNS"] = cols
 	env["GRAGAS_NAMES_FILE"] = ""
 	placedEnv := placed(env)
 	kv := make([]string, 0, len(placedEnv))
 	for _, k := range slices.Sorted(maps.Keys(placedEnv)) {
 		kv = append(kv, k+"="+placedEnv[k])
 	}
-	res := testenv.Build("cmd/gragas-crash").Dir(dir).Env(kv...).Run(append([]string{"run", "--", "rule"}, args...)...)
+	res := testenv.Build("cmd/gragas-crash").Dir(dir).Env(kv...).Run(append([]string{"run", "--"}, args...)...)
 	if res.Code == -1 {
 		t.Fatalf("could not run gragas-crash:\n%s", res.Stderr)
 	}
@@ -145,7 +151,9 @@ func changedFiles(a, b map[string]string) []string {
 func TestTheRuleEditAndRetireGoldens(t *testing.T) {
 	t.Parallel()
 	dir := newFolder(t)
-	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+	// init too runs on the fixed clock: history.jsonl's first line holds its
+	// time, and every later line names the one before it by digest.
+	if r := fixedClockRun(t, dir, "80", append([]string{"init"}, append(initFlags(), "--apply")...)...); r.code != 0 {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	for range 2 {
