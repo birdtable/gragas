@@ -56,7 +56,7 @@ case "${1:-}" in
       linux_*) ext="-Wl,--build-id=none"; ldd --version | head -1 ;;
       # No -no_uuid: macOS refuses to start a binary without an LC_UUID (dyld: missing LC_UUID load
       # command). The linker's own UUID is a hash of the output, so the same inputs give the same one.
-      darwin_*) ext="" ;;
+      darwin_*) ext="-Wl,-no_uuid" ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;
     esac
     out=".tools/engine/$here/gragas$(go env GOEXE)"
