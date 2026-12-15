@@ -36,6 +36,10 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 		talk.Text(selfCheckUsage)
 		return exitUsage
 	}
+	if lockWaitsForContract3(*root) {
+		talk.Text("gragas-dev self-check: plugins/lock.yaml holds the plugins at contract 2, and this gragas reads plugins/lock.json; the self-check waits for the contract 3 bundles and runs nothing\n")
+		return exitDone
+	}
 	said, err := selfCheck(ctx, environ, ".", *root)
 	if err != nil {
 		talk.Text("gragas-dev self-check: " + err.Error() + "\n")
