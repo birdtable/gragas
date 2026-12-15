@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheRuleCommandGoldens: gragas rule with no word shows the words that
@@ -35,7 +36,11 @@ func TestTheRuleCommandGoldens(t *testing.T) {
 	}
 }
 
-// ruleRun runs gragas rule in a rulebook folder.
+// ruleRun runs gragas rule in a rulebook folder, in the crash child, whose
+// clock is fixed (gragas-crash run, as the command journeys run it), so the
+// time a change is recorded at and the digests that follow from it are the
+// same in every run. The child says each boundary it passed on stderr as a
+// "point" line, which is not the command's output and is left out.
 func ruleRun(t *testing.T, dir string, args ...string) result {
 	t.Helper()
 	env, _ := folders(t)
@@ -43,7 +48,22 @@ func ruleRun(t *testing.T, dir string, args ...string) result {
 	env["GRAGAS_CONFIG"] = settings
 	env["COLUMNS"] = "80"
 	env["GRAGAS_NAMES_FILE"] = ""
-	return run(t, dir, env, append([]string{"rule"}, args...)...)
+	placedEnv := placed(env)
+	kv := make([]string, 0, len(placedEnv))
+	for _, k := range slices.Sorted(maps.Keys(placedEnv)) {
+		kv = append(kv, k+"="+placedEnv[k])
+	}
+	res := testenv.Build("cmd/gragas-crash").Dir(dir).Env(kv...).Run(append([]string{"run", "--", "rule"}, args...)...)
+	if res.Code == -1 {
+		t.Fatalf("could not run gragas-crash:\n%s", res.Stderr)
+	}
+	var kept []string
+	for _, line := range strings.SplitAfter(res.Stderr, "\n") {
+		if !pointLine.MatchString(strings.TrimSuffix(line, "\n")) {
+			kept = append(kept, line)
+		}
+	}
+	return toolchainMasked(t, result{stdout: res.Stdout, stderr: strings.Join(kept, ""), code: res.Code})
 }
 
 // TestRuleNewThenValidateIsCleanAndOnlyApplyWrites: in a rulebook init made,
