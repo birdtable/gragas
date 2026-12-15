@@ -196,6 +196,17 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 				}
 				return nil
 			}
+			if filepath.Base(path) == "lock.json" {
+				l, err := project.ReadLockRecord(rel, data)
+				if err != nil {
+					t.Errorf("%s: %v", p, err)
+					return nil
+				}
+				if out, err := project.WriteLockRecord(l); err != nil || !bytes.Equal(out, data) {
+					t.Errorf("%s: %s does not read back as it renders: %v", p, rel, err)
+				}
+				return nil
+			}
 			k, ok := byName[filepath.Base(path)]
 			if !ok {
 				t.Errorf("%s: %s is no reader's file", p, rel)
@@ -216,8 +227,8 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := 1 + len(kinds()) + 1; read != want {
-			t.Errorf("%s: read %d files under .gragas, want %d: the pin, one of each kind, and a second manifest", p, read, want)
+		if want := 2 + len(kinds()) + 1; read != want {
+			t.Errorf("%s: read %d files under .gragas, want %d: the pin, the lock, one of each kind, and a second manifest", p, read, want)
 		}
 	}
 }
