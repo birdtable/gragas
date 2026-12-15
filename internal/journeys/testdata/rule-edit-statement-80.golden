@@ -1,9 +1,9 @@
 $ gragas rule edit go.errors.1 --statement Wrap every error.
 --- exit 6
 --- stdout
-gragas  v1.2.3 (abc1234) go<version>
+gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap every error.","status":"proposed","strength":"must"}\n{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.2","statement":"Wrap errors.","status":"proposed","strength":"must"}
-history.jsonl: {"after":{"status":"proposed"},"before":{"status":"proposed"},"command":"rule edit go.errors.1 --statement \"Wrap every error.\"","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:1fb8067a141bc674fd58b2da9aef3586b34193185e78c7844c30eb4b3779b83c","previous":"sha256:1de7b444a3990d178744517753fd6f1f8bd4024ca922665ee384fe3a103eee80","when":"2026-12-15T22:33:56Z","who":"A Person <a@example.test>"}
+history.jsonl: {"after":{"status":"proposed"},"before":{"status":"proposed"},"command":"rule edit go.errors.1 --statement \"Wrap every error.\"","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:1fb8067a141bc674fd58b2da9aef3586b34193185e78c7844c30eb4b3779b83c","previous":"sha256:e0b8a7710d6e2a55c6416c8070b017f1055a23fb59c40d9d834202b120075051","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   edit go.errors.1: nothing was written
     gragas rule edit go.errors.1 --statement "Wrap every error." --apply
