@@ -110,9 +110,6 @@ func TestNoJourneyHandsTheBinaryAGitButThroughJourneyGit(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("the journeys' test files were not found: %v", err)
 	}
-	// The settings are YAML, whose key has no quote after it: a plugin
-	// manifest's "programs": member is JSON and hands the binary no git.
-	sets := regexp.MustCompile(`\bprograms\s*:`)
 	for _, f := range files {
 		if f == "trustedgit_test.go" {
 			continue
@@ -125,8 +122,47 @@ func TestNoJourneyHandsTheBinaryAGitButThroughJourneyGit(t *testing.T) {
 		if strings.Contains(src, `exec.LookPath("git")`) {
 			t.Errorf("%s looks git up itself: take journeyGit(t) instead", f)
 		}
-		if sets.MatchString(src) && !strings.Contains(src, "journeyGit(") {
+		if setsPrograms(src) && !strings.Contains(src, "journeyGit(") {
 			t.Errorf("%s writes a programs setting without journeyGit(t)", f)
+		}
+	}
+}
+
+// programsKey finds a programs key, quoted or not, and what follows its colon.
+var programsKey = regexp.MustCompile(`\bprograms"?\s*:\s*(\[)?`)
+
+// setsPrograms: src holds a programs setting. A plugin manifest's "programs"
+// member is a list ("programs": [...]) and hands the binary no git; the
+// setting is a map of names to paths, in YAML or in its flow or JSON form
+// with a quoted key, and is what the guard looks for.
+func setsPrograms(src string) bool {
+	for _, m := range programsKey.FindAllStringSubmatch(src, -1) {
+		if m[1] == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// TestTheProgramsGuardCatchesASettingInEveryFormButNotAManifest: the guard
+// keeps a quoted settings key and passes only a manifest's list member.
+// Risk: the guard goes blind to a journey that writes its settings as JSON.
+func TestTheProgramsGuardCatchesASettingInEveryFormButNotAManifest(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, src string
+		want      bool
+	}{
+		{"yaml block", "programs:\n  git: /bin/git\n", true},
+		{"yaml flow", `programs: {git: /bin/git}`, true},
+		{"quoted key", `{"programs": {"git": "/bin/git"}}`, true},
+		{"quoted key, no space", `"programs":{"git":"/bin/git"}`, true},
+		{"manifest list", `{"name": "x", "programs": [{"id": "x", "path": "bin/x"}]}`, false},
+		{"manifest list, no space", `"programs":[{"id":"x"}]`, false},
+		{"no programs", `{"name": "x"}`, false},
+	} {
+		if got := setsPrograms(c.src); got != c.want {
+			t.Errorf("%s: setsPrograms = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
