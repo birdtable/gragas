@@ -115,3 +115,37 @@ func changedFiles(a, b map[string]string) []string {
 	slices.Sort(out)
 	return out
 }
+
+// TestTheRuleEditAndRetireGoldens: rule edit and rule retire in a rulebook
+// init made with two draft rules, each plan shown and each applied, with every
+// flag the two words take. Each golden is new and is read by a person in the
+// diff before it lands (tests.generated.5).
+// Risk: the plan of a change to a rule, or its report once written, changes
+// shape unseen, or a flag of the two words is never run.
+func TestTheRuleEditAndRetireGoldens(t *testing.T) {
+	t.Parallel()
+	dir := newFolder(t)
+	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	for range 2 {
+		args := []string{"new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must", "--apply"}
+		if r := ruleRun(t, dir, args...); r.code != 0 {
+			t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"rule-edit-statement-80", []string{"edit", "go.errors.1", "--statement", "Wrap every error."}},
+		{"rule-edit-strength-80", []string{"edit", "go.errors.1", "--strength", "should"}},
+		{"rule-edit-apply-80", []string{"edit", "go.errors.1", "--strength", "should", "--apply"}},
+		{"rule-retire-80", []string{"retire", "go.errors.2"}},
+		{"rule-retire-replaced-by-80", []string{"retire", "go.errors.2", "--replaced-by", "go.errors.1"}},
+		{"rule-retire-apply-80", []string{"retire", "go.errors.2", "--replaced-by", "go.errors.1", "--apply"}},
+	} {
+		r := ruleRun(t, dir, tc.args...)
+		uitest.Golden(t, tc.name, scrub(transcript(append([]string{"rule"}, tc.args...), r), dir))
+	}
+}
