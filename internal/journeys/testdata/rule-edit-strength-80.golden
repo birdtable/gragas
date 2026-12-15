@@ -3,7 +3,7 @@ $ gragas rule edit go.errors.1 --strength should
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}\n{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.2","statement":"Wrap errors.","status":"proposed","strength":"must"}
-history.jsonl: {"after":{"status":"proposed"},"before":{"status":"proposed"},"command":"rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:444f1aab2fa88e3f2467cef4bd4725d7557544d1dd77da974f3bd8743759c828","previous":"sha256:e0b8a7710d6e2a55c6416c8070b017f1055a23fb59c40d9d834202b120075051","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl: {"after":{"status":"proposed"},"before":{"status":"proposed"},"command":"rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:444f1aab2fa88e3f2467cef4bd4725d7557544d1dd77da974f3bd8743759c828","previous":"sha256:e3dafa180803b08c0df81dda4f16cc72e73557e2e581fcf0184d302bdbfa7a69","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   edit go.errors.1: nothing was written
     gragas rule edit go.errors.1 --strength should --apply
