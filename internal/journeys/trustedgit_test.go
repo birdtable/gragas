@@ -153,11 +153,11 @@ func TestTheProgramsGuardCatchesASettingInEveryFormButNotAManifest(t *testing.T)
 		name, src string
 		want      bool
 	}{
-		{"yaml block", "programs:\n  git: /bin/git\n", true},
-		{"yaml flow", `programs: {git: /bin/git}`, true},
-		{"quoted key", `{"programs": {"git": "/bin/git"}}`, true},
-		{"quoted key, no space", `"programs":{"git":"/bin/git"}`, true},
-		{"manifest list", `{"name": "x", "programs": [{"id": "x", "path": "bin/x"}]}`, false},
+		{"yaml block", "programs:\n  git: the-git\n", true},
+		{"yaml flow", `programs: {git: the-git}`, true},
+		{"quoted key", `{"programs": {"git": "the-git"}}`, true},
+		{"quoted key, no space", `"programs":{"git":"the-git"}`, true},
+		{"manifest list", `{"name": "x", "programs": [{"id": "x", "path": "the-x"}]}`, false},
 		{"manifest list, no space", `"programs":[{"id":"x"}]`, false},
 		{"no programs", `{"name": "x"}`, false},
 	} {
