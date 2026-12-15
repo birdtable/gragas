@@ -60,6 +60,7 @@ TestThePtyMenuInEachContext
 TestThePtyProve
 TestThePtyRefusal
 TestTheRuleCommandGoldens
+TestTheRuleEditAndRetireGoldens
 TestTheStatusCaseGoldens
 TestTheStatusGoldens
 TestTheToolsGoldens

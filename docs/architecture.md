@@ -253,6 +253,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `.gragas/history.jsonl` | a project | a file of the project the engine works on |
 | `.gragas/waivers.yaml` | a project | a file of the project the engine works on |
 | `.gragas/baselines.yaml` | a project | a file of the project the engine works on |
+| `.gragas/pin.yaml` | a project | retired: the pin is pin.json, and gragas refuses a YAML pin by its name where no pin.json lies |
 | `pin.json` | a project | a file of the project the engine works on |
 | `waivers.yaml` | a project | a file of the project the engine works on |
 | `baselines.yaml` | a project | a file of the project the engine works on |
