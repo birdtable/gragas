@@ -1,0 +1,10 @@
+$ gragas rule retire go.errors.2
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+rules.jsonl: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}\n{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.2","statement":"Wrap errors.","status":"retired","strength":"must"}
+history.jsonl: {"after":{"status":"retired"},"before":{"status":"proposed"},"command":"rule retire go.errors.2","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:72b91243d5de0aa1e31f39aaa33856b28e59bfa34019474e335dde0471878f93","previous":"sha256:acd0807d10d5e43f8ceb1b9e18cba864f4a1ce03c0fde47af3711e0bc420077a","when":"2026-12-15T22:33:57Z","who":"A Person <a@example.test>"}
+
+  declined   retire go.errors.2: nothing was written
+    gragas rule retire go.errors.2 --apply
+--- stderr

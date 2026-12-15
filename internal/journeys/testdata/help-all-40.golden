@@ -13,6 +13,10 @@ $ gragas --help --all
   list the findings and notices
     gragas validate --json
   as one JSON document
+    gragas rule new
+  add a draft rule
+    gragas rule retire <id>
+  retire a rule and keep its id
     gragas coverage
   list it
     gragas coverage --json
@@ -191,6 +195,9 @@ $ gragas --help --all
                          release folder
                          and print its
                          fingerprint
+    rule [command]       Add or change a
+                         rule, with its
+                         history
     status               Say what
                          applies to this
                          project and

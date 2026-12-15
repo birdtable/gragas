@@ -1,0 +1,9 @@
+$ gragas rule retire go.errors.2 --replaced-by go.errors.1 --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+rules.jsonl: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}\n{"origin":"authored","replaced_by_rule_id":"go.errors.1","rule_id":"go.errors.2","statement":"Wrap errors.","status":"retired","strength":"must"}
+history.jsonl: {"after":{"replaced_by":"go.errors.1","status":"retired"},"before":{"status":"proposed"},"command":"rule retire go.errors.2 --replaced-by go.errors.1","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:7b613b3744e16ff43eb8977e6cfabbc3e7ba004c3153b989512e28b316aec488","previous":"sha256:acd0807d10d5e43f8ceb1b9e18cba864f4a1ce03c0fde47af3711e0bc420077a","when":"2026-12-15T22:33:57Z","who":"A Person <a@example.test>"}
+
+  done       retire go.errors.2
+--- stderr
