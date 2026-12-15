@@ -110,7 +110,9 @@ func TestNoJourneyHandsTheBinaryAGitButThroughJourneyGit(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("the journeys' test files were not found: %v", err)
 	}
-	sets := regexp.MustCompile(`\bprograms"?\s*:`)
+	// The settings are YAML, whose key has no quote after it: a plugin
+	// manifest's "programs": member is JSON and hands the binary no git.
+	sets := regexp.MustCompile(`\bprograms\s*:`)
 	for _, f := range files {
 		if f == "trustedgit_test.go" {
 			continue

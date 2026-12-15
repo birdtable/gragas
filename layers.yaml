@@ -496,8 +496,8 @@ layers:
       - internal/apply
       - internal/cli/root
       - internal/config
-      - internal/core/contract
       - internal/core/api
+      - internal/core/contract
       - internal/core/plugins
       - internal/core/wire
       - internal/exit
@@ -1318,7 +1318,7 @@ external:
     # configtest, so every package whose tests plant one imports it.
     also:
       - {owner: internal/port/contracttest, why: "the contract case of port.FileNames takes its refused names from go-files' one list of hostile names, filestest.HostileNames, and holds the adapter and the fake to it alike; the case is a stand-in's file, not a test file", files: [portable.go]}
-      - {owner: internal/config/testing, why: "the stand-in and the fake write their programs and files through filestest.WriteProgram and WriteFile, and its tests plant a private folder through filestest.Private", files: [standin.go, tests]}
+      - {owner: internal/config/testing, why: "the stand-in and the fake write their programs and files through filestest.WriteProgram and WriteFile", files: [standin.go]}
       - {owner: cmd/gragas-dev, why: "its tests plant a private folder, a program and a file through filestest.Private, WriteProgram and WriteFile", files: [tests]}
       - {owner: internal, why: "its tests plant a private folder, a program and a file through filestest.Private, WriteProgram and WriteFile", files: [tests]}
       - {owner: internal/host/fs, why: "its tests plant a private folder, a program and a file through filestest.Private, WriteProgram and WriteFile", files: [tests]}

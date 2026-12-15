@@ -13,7 +13,7 @@ internal/cli/cmd/plugin
 internal/cli/cmd/preset
 internal/cli/cmd/prove
 internal/cli/cmd/release
-internal/cli/cmd/status
+internal/cli/cmd/rule
 internal/cli/cmd/tools
 internal/cli/cmd/upgrade
 internal/cli/cmd/validate

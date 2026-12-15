@@ -167,7 +167,13 @@ func contract3Root(t *testing.T, environ []string) (string, []string) {
 	if err := os.Remove(filepath.Join(root, "plugins", "lock.yaml")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	rels, err := filepath.Abs(filepath.Join("..", "..", pinned.Releases))
+	clone, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The folder the run placed the pinned release in: the one the
+	// environment names when it names one, else the clone's own.
+	rels, err := pinned.Folder(clone, environ)
 	if err != nil {
 		t.Fatal(err)
 	}
