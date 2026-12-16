@@ -2,74 +2,12 @@ package coreapi_test
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
-
-// TestARankedRebindIsPlannedPreviewedAndAppliedWithTheRankersOfEachReading:
-// a rebind of go.errors.1's
-// lint-a value, true to false, that the plugin of lint-a ranks tighter or the
-// same needs no decision at the first reading, at the dry run and at the
-// apply, and the apply writes the value; each reading opens the plugin to
-// rank, asks it once and closes it before the next. The weaker word wants a decision at
-// the first reading. The plant is rankers made once for the request and
-// closed after the first reading, which ranks the dry run's value unknown,
-// so the dry run fails on a loosening.
-func TestARankedRebindIsPlannedPreviewedAndAppliedWithTheRankersOfEachReading(t *testing.T) {
-	t.Parallel()
-	rules := strings.Replace(presetRules, "key: wrap-errors\n        value: true\n        severity: error\n",
-		"key: wrap-errors\n        value: true\n        severity: error\n        rung: 1\n        run_point: commit\n", 1)
-	for _, word := range []plugin.Word{plugin.WordTighter, plugin.WordSame} {
-		w, root := presetWorldWith(t, rules)
-		p, asked := ranking(w, root, word)
-		ctx := context.Background()
-		value := any(false)
-		req := model.RebindRule{ID: "go.errors.1", Tool: "lint-a", Target: "source", Key: "wrap-errors", Value: &value}
-		c, ref, err := coreapi.Rebind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas rebind go.errors.1")}, req)
-		if err != nil || ref != nil {
-			t.Fatalf("%s: rebind: %v, %v", word, ref, err)
-		}
-		// each reading opens the plugin twice, once for its preset
-		// (presetPlugins) and once to rank, and closes both before it ends
-		readings := func(at string, n int) {
-			t.Helper()
-			if opened, closed := p.Opened(); opened != 2*n || closed != 2*n || len(asked()) != n {
-				t.Errorf("%s: after %s opened %d, closed %d, asked %d; want %d opened and closed and %d asked", word, at, opened, closed, len(asked()), 2*n, n)
-			}
-		}
-		readings("the first reading", 1)
-		shown, ok := c.Preview(ctx)
-		if !ok {
-			t.Fatalf("%s: the dry run: %+v", word, shown)
-		}
-		readings("the dry run", 2)
-		out := c.Apply(ctx, "")
-		if out.Word != model.Done || out.Nothing {
-			t.Fatalf("%s: apply ended %q (%v)", word, out.Word, out.Cause)
-		}
-		if opened, closed := p.Opened(); opened != 2*len(asked()) || opened != closed || len(asked()) < 3 {
-			t.Errorf("%s: after the apply opened %d, closed %d, asked %d; want the apply's readings each to open, ask and close", word, opened, closed, len(asked()))
-		}
-		if rules := read(t, w, root, "book/language/go/rules/errors.yaml"); !strings.Contains(rules, "key: wrap-errors\n        value: false") {
-			t.Errorf("%s: the value is not written:\n%s", word, rules)
-		}
-	}
-
-	w, root := presetWorldWith(t, rules)
-	ranking(w, root, plugin.WordWeaker)
-	value := any(false)
-	req := model.RebindRule{ID: "go.errors.1", Tool: "lint-a", Target: "source", Key: "wrap-errors", Value: &value}
-	_, ref, err := coreapi.Rebind(context.Background(), w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas rebind go.errors.1")}, req)
-	if err != nil || ref == nil || !strings.Contains(ref.Observed(), "decision") {
-		t.Errorf("a weaker value: %v, %v; want refused for a decision", ref, err)
-	}
-}
 
 // TestTheRankingPluginOfAToolIsTheOneThatServesTheTestedVersion: of two plugins of lint-a, tested at
 // 2.5.0, the one whose range serves 2.5.0 ranks, at 2.5.0, wherever List puts
@@ -108,50 +46,5 @@ func TestTheRankingPluginOfAToolIsTheOneThatServesTheTestedVersion(t *testing.T)
 				t.Errorf("a-lint serves %s: %s opened %d, closed %d; want once each", served, name, opened, closed)
 			}
 		}
-	}
-}
-
-// TestAMissingPluginDropsTheUnrankedValuesOfItsOwnToolAlone: with golangci-lint served by a plugin that
-// gives no word on errorlint's value and lint-z served by none, the record
-// that weakens errorlint's value is still a finding, while the one of lint-z
-// is not compared and the notice names lint-z. The plant is dropping every
-// unranked value once any tool is unserved, which loses the errorlint one.
-func TestAMissingPluginDropsTheUnrankedValuesOfItsOwnToolAlone(t *testing.T) {
-	t.Parallel()
-	overlay := strings.Replace(bookIdentity, "kind: base", "kind: overlay", 1) + "extends:\n  rulebook: std-base\n  version: 2.1.0\n"
-	lends := func(id, tool, key string) model.Rule {
-		return model.Rule{ID: model.RuleID(id), Status: model.Active, Bindings: []model.Binding{{
-			Tool: tool, Target: "source", Key: key, Value: "strict", Severity: "error", Rung: 1, RunPoint: "commit"}}}
-	}
-	parent := format.Composed{Parent: &format.Foreign{Rulebook: "std-base", Version: "2.1.0", Parts: []string{"std"},
-		Rules: []model.Rule{lends("std.errors.4", "golangci-lint", "errorlint"), lends("std.errors.6", "lint-z", "zcheck")}}}
-	record := func(id, tool, key string) string {
-		return "subject: " + id + "\ntool: " + tool + "\ntarget: source\nkey: " + key + "\nvalue: warn\nseverity: error\nrung: 1\nrun_point: commit\n"
-	}
-	w, root := checkersWorld(t, overlay, map[string]string{
-		"bindings/std-errors-4.yaml": record("std.errors.4", "golangci-lint", "errorlint"),
-		"bindings/std-errors-6.yaml": record("std.errors.6", "lint-z", "zcheck"),
-	})
-	p := servedBy(w, root, "go-lint", "1.0.0", "golangci-lint")
-	p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
-		return plugin.RankResponse{Words: []plugin.Word{plugin.WordUnknown}}, nil
-	}
-	r, err := coreapi.LoadBookComposed(t.Context(), w.Ports(), root, parent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []string
-	for _, f := range r.Findings {
-		if strings.Contains(f.Msg, "at its value") {
-			files = append(files, f.File)
-		}
-	}
-	if !slices.Equal(files, []string{"book/bindings/std-errors-4.yaml"}) {
-		t.Errorf("value findings in %v; want the served tool's alone: %+v", files, r.Findings)
-	}
-	if !slices.ContainsFunc(r.Notices, func(n model.Notice) bool {
-		return strings.Contains(n.Msg, "the binding records were not all compared") && strings.Contains(n.Msg, "no plugin is installed for lint-z")
-	}) {
-		t.Errorf("no notice names lint-z: %+v", r.Notices)
 	}
 }

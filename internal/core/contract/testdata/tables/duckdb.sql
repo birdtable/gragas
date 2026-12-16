@@ -1,9 +1,142 @@
+CREATE TABLE IF NOT EXISTS binding_options (
+  rule_id VARCHAR NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  value_type VARCHAR NOT NULL CHECK (value_type IN ('string', 'number', 'boolean', 'list', 'object')),
+  is_required BOOLEAN NOT NULL,
+  config_key VARCHAR NOT NULL CHECK (config_key <> ''),
+  stricter VARCHAR NOT NULL CHECK (stricter IN ('higher', 'lower', 'on', 'off', 'none')),
+  PRIMARY KEY (rule_id, n, name)
+);
+COMMENT ON TABLE binding_options IS 'binding_options are the options a binding declares for its tool''s entry, one row for each option: what it is called, the type of its value, whether the entry must set it, the key the tool''s own config calls it, and which way of the option''s values is the stricter.';
+COMMENT ON COLUMN binding_options.rule_id IS 'the rule the binding holds';
+COMMENT ON COLUMN binding_options.n IS 'the binding''s position in the rule''s list, from 1';
+COMMENT ON COLUMN binding_options.name IS 'the option''s name in the rule''s file';
+COMMENT ON COLUMN binding_options.value_type IS 'the type of the option''s value';
+COMMENT ON COLUMN binding_options.is_required IS 'whether the entry must set the option';
+COMMENT ON COLUMN binding_options.config_key IS 'the key the tool''s own config calls it';
+COMMENT ON COLUMN binding_options.stricter IS 'which way of its values is the stricter; none when they have no order';
+CREATE TABLE IF NOT EXISTS bindings (
+  rule_id VARCHAR NOT NULL,
+  n BIGINT NOT NULL CHECK (n >= 1),
+  tool_id VARCHAR NOT NULL,
+  target VARCHAR NOT NULL CHECK (target <> ''),
+  entry VARCHAR NOT NULL CHECK (entry <> ''),
+  entry_value JSON,
+  options JSON,
+  severity VARCHAR NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
+  reason VARCHAR CHECK (reason <> '' AND severity = 'off'),
+  rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
+  run_point VARCHAR NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
+  remedy VARCHAR CHECK (remedy <> ''),
+  pair BIGINT CHECK (pair >= 1),
+  pair_path VARCHAR CHECK (pair_path <> ''),
+  tightens VARCHAR CHECK (tightens <> ''),
+  checker VARCHAR CHECK (checker <> ''),
+  PRIMARY KEY (rule_id, n)
+);
+COMMENT ON TABLE bindings IS 'bindings are the checks that hold a rule, one per tool entry. A binding''s entry and its value are named entry and entry_value, since key and value are reserved words. The rule''s line carries no position for a binding, so n is derived at load from its place in the list, as a source''s is.';
+COMMENT ON COLUMN bindings.rule_id IS 'the rule the binding holds';
+COMMENT ON COLUMN bindings.n IS 'the binding''s position in the rule''s list, from 1';
+COMMENT ON COLUMN bindings.tool_id IS 'the tool that checks';
+COMMENT ON COLUMN bindings.target IS 'the target type the tool is run on';
+COMMENT ON COLUMN bindings.entry IS 'the tool''s entry; at rung 6 the review question';
+COMMENT ON COLUMN bindings.entry_value IS 'the entry''s value, any value, as JSON';
+COMMENT ON COLUMN bindings.options IS 'the entry''s options, a mapping, as JSON';
+COMMENT ON COLUMN bindings.severity IS 'error, warning, info or off';
+COMMENT ON COLUMN bindings.reason IS 'why the entry is off';
+COMMENT ON COLUMN bindings.rung IS '0 an upstream preset to 6 a review';
+COMMENT ON COLUMN bindings.run_point IS 'when it runs';
+COMMENT ON COLUMN bindings.remedy IS 'the tool''s fixer, named and never run';
+COMMENT ON COLUMN bindings.pair IS 'the number of the pair that proves the binding';
+COMMENT ON COLUMN bindings.pair_path IS 'the path the pair stands at in the fixture it runs in';
+COMMENT ON COLUMN bindings.tightens IS 'the rule of a parent or an import this binding tightens';
+COMMENT ON COLUMN bindings.checker IS 'the checker-code declaration the entry comes from';
+CREATE UNIQUE INDEX IF NOT EXISTS bindings_entry ON bindings (rule_id, tool_id, target, entry);
+CREATE TABLE IF NOT EXISTS decisions (
+  decision_id VARCHAR NOT NULL CHECK (decision_id <> ''),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  text VARCHAR NOT NULL CHECK (text <> ''),
+  rejected VARCHAR[] NOT NULL,
+  cited_sources VARCHAR[] NOT NULL,
+  cited_rules VARCHAR[] NOT NULL,
+  cited_bindings VARCHAR[] NOT NULL,
+  who VARCHAR NOT NULL CHECK (who <> ''),
+  decided_on VARCHAR NOT NULL CHECK (decided_on <> ''),
+  supersedes VARCHAR CHECK (supersedes <> ''),
+  superseded_by VARCHAR CHECK (superseded_by <> ''),
+  PRIMARY KEY (decision_id)
+);
+COMMENT ON TABLE decisions IS 'decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.';
+COMMENT ON COLUMN decisions.decision_id IS 'the decision''s slug, which history, exclusions and rules name';
+COMMENT ON COLUMN decisions.title IS 'what it is called';
+COMMENT ON COLUMN decisions.text IS 'what was decided and why';
+COMMENT ON COLUMN decisions.rejected IS 'the options that were not taken, [] when none';
+COMMENT ON COLUMN decisions.cited_sources IS 'the slugs of the sources it rests on, [] when none';
+COMMENT ON COLUMN decisions.cited_rules IS 'the ids of the rules it rests on, [] when none';
+COMMENT ON COLUMN decisions.cited_bindings IS 'the bindings it rests on, each <rule id> <tool> <key>, [] when none';
+COMMENT ON COLUMN decisions.who IS 'who decided it';
+COMMENT ON COLUMN decisions.decided_on IS 'the day, YYYY-MM-DD';
+COMMENT ON COLUMN decisions.supersedes IS 'the decision this one replaces';
+COMMENT ON COLUMN decisions.superseded_by IS 'the decision that replaced this one';
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
   when_missing VARCHAR DEFAULT 'nothing' NOT NULL CHECK (when_missing IN ('refuse', 'warn', 'nothing')),
   PRIMARY KEY (dimension_id)
 );
+COMMENT ON TABLE dimensions IS 'dimensions are the ways a tag can say what a package or a file is. A name is a row value, never a table or a column.';
+COMMENT ON COLUMN dimensions.dimension_id IS 'the dimension''s own name, read from the rulebook';
+COMMENT ON COLUMN dimensions.description IS 'what the dimension tells about a package';
+COMMENT ON COLUMN dimensions.when_missing IS 'what happens when a package has no tag of it';
+CREATE TABLE IF NOT EXISTS document_scopes (
+  document_id VARCHAR NOT NULL,
+  scope_id VARCHAR NOT NULL,
+  PRIMARY KEY (document_id, scope_id)
+);
+COMMENT ON TABLE document_scopes IS 'the scopes a guide applies in';
+COMMENT ON COLUMN document_scopes.document_id IS 'the thing that has the other';
+COMMENT ON COLUMN document_scopes.scope_id IS 'the thing it has';
+CREATE TABLE IF NOT EXISTS document_sections (
+  document_id VARCHAR NOT NULL CHECK (document_id <> ''),
+  n BIGINT NOT NULL CHECK (n >= 1),
+  heading VARCHAR NOT NULL CHECK (heading <> ''),
+  body VARCHAR NOT NULL CHECK (body <> ''),
+  PRIMARY KEY (document_id, n)
+);
+COMMENT ON TABLE document_sections IS 'document_sections hold a document''s long text, one row for each section in the order it is read.';
+COMMENT ON COLUMN document_sections.document_id IS 'the document';
+COMMENT ON COLUMN document_sections.n IS 'the section''s position, from 1';
+COMMENT ON COLUMN document_sections.heading IS 'its heading';
+COMMENT ON COLUMN document_sections.body IS 'its text';
+CREATE TABLE IF NOT EXISTS document_tags (
+  document_id VARCHAR NOT NULL,
+  tag_id VARCHAR NOT NULL,
+  PRIMARY KEY (document_id, tag_id)
+);
+COMMENT ON TABLE document_tags IS 'the tags a guide is filed under';
+COMMENT ON COLUMN document_tags.document_id IS 'the thing that has the other';
+COMMENT ON COLUMN document_tags.tag_id IS 'the thing it has';
+CREATE TABLE IF NOT EXISTS documents (
+  document_id VARCHAR NOT NULL CHECK (document_id <> ''),
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  PRIMARY KEY (document_id)
+);
+COMMENT ON TABLE documents IS 'documents are the guides a rulebook carries, each one a source. The text of a document is in its sections, which are a table of their own.';
+COMMENT ON COLUMN documents.document_id IS 'the document''s slug';
+COMMENT ON COLUMN documents.source_id IS 'the source the document is';
+COMMENT ON COLUMN documents.title IS 'what it is called';
+CREATE TABLE IF NOT EXISTS example_pairs (
+  rule_id VARCHAR NOT NULL,
+  number BIGINT NOT NULL CHECK (number >= 1),
+  target VARCHAR NOT NULL CHECK (target <> ''),
+  PRIMARY KEY (rule_id, number)
+);
+COMMENT ON TABLE example_pairs IS 'example_pairs are the pairs of a rule, each one a good file and a bad one in a target type, which a proof run places at a binding''s pair path.';
+COMMENT ON COLUMN example_pairs.rule_id IS 'the rule the pair is of';
+COMMENT ON COLUMN example_pairs.number IS 'the pair''s folder number, from 1';
+COMMENT ON COLUMN example_pairs.target IS 'the target type the pair is written in';
 CREATE TABLE IF NOT EXISTS exemption_sources (
   rule_id VARCHAR NOT NULL,
   scope_id VARCHAR NOT NULL,
@@ -13,6 +146,13 @@ CREATE TABLE IF NOT EXISTS exemption_sources (
   says VARCHAR CHECK (says <> ''),
   PRIMARY KEY (rule_id, scope_id, n)
 );
+COMMENT ON TABLE exemption_sources IS 'exemption_sources are what backs an exemption''s reason, in the shape of rule_sources without backs.';
+COMMENT ON COLUMN exemption_sources.rule_id IS 'the exempted rule';
+COMMENT ON COLUMN exemption_sources.scope_id IS 'the scope';
+COMMENT ON COLUMN exemption_sources.n IS 'the position in the line''s sources list, from 1';
+COMMENT ON COLUMN exemption_sources.source_id IS 'the source that backs it';
+COMMENT ON COLUMN exemption_sources.location IS 'where in the source, when it says';
+COMMENT ON COLUMN exemption_sources.says IS 'what the source says there, when quoted';
 CREATE UNIQUE INDEX IF NOT EXISTS exemption_sources_reference ON exemption_sources (rule_id, scope_id, source_id, location);
 CREATE TABLE IF NOT EXISTS exemptions (
   rule_id VARCHAR NOT NULL,
@@ -20,6 +160,52 @@ CREATE TABLE IF NOT EXISTS exemptions (
   reason VARCHAR NOT NULL CHECK (reason <> ''),
   PRIMARY KEY (rule_id, scope_id)
 );
+COMMENT ON TABLE exemptions IS 'exemptions say a scope is exempt from a rule, and why.';
+COMMENT ON COLUMN exemptions.rule_id IS 'the rule';
+COMMENT ON COLUMN exemptions.scope_id IS 'the scope it does not apply in';
+COMMENT ON COLUMN exemptions.reason IS 'why';
+CREATE TABLE IF NOT EXISTS lock (
+  only_row BIGINT DEFAULT 1 NOT NULL CHECK (only_row = 1),
+  format BIGINT NOT NULL CHECK (format >= 1),
+  release VARCHAR NOT NULL CHECK (release <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  fingerprint VARCHAR NOT NULL CHECK (fingerprint <> ''),
+  commit VARCHAR CHECK (commit <> ''),
+  PRIMARY KEY (only_row)
+);
+COMMENT ON TABLE lock IS 'lock is the one row that says which release the project resolved to.';
+COMMENT ON COLUMN lock.only_row IS '1: there is one row';
+COMMENT ON COLUMN lock.format IS 'the number of the lock''s form, from 1';
+COMMENT ON COLUMN lock.release IS 'the rulebook''s short name';
+COMMENT ON COLUMN lock.version IS 'the release, a semantic version with no v';
+COMMENT ON COLUMN lock.fingerprint IS 'the content hash of the release''s tree, as the pin holds it';
+COMMENT ON COLUMN lock.commit IS 'the commit the release''s tag names, null for a release read from a folder';
+CREATE TABLE IF NOT EXISTS lock_files (
+  path VARCHAR NOT NULL CHECK (path <> ''),
+  digest VARCHAR NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+);
+COMMENT ON TABLE lock_files IS 'the digest of each rule file of the release, by path';
+COMMENT ON COLUMN lock_files.path IS 'the file''s slash-separated path';
+COMMENT ON COLUMN lock_files.digest IS 'the file''s digest';
+CREATE TABLE IF NOT EXISTS lock_plugins (
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  digest VARCHAR NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE lock_plugins IS 'lock_plugins are the plugin entries the release resolved, by name.';
+COMMENT ON COLUMN lock_plugins.name IS 'the plugin''s name';
+COMMENT ON COLUMN lock_plugins.version IS 'the plugin''s version, a semantic version with no v';
+COMMENT ON COLUMN lock_plugins.digest IS 'the digest of the plugin''s module';
+CREATE TABLE IF NOT EXISTS lock_tools (
+  path VARCHAR NOT NULL CHECK (path <> ''),
+  digest VARCHAR NOT NULL CHECK (digest <> ''),
+  PRIMARY KEY (path)
+);
+COMMENT ON TABLE lock_tools IS 'the digest of each tool file installed for the release, by path';
+COMMENT ON COLUMN lock_tools.path IS 'the file''s slash-separated path';
+COMMENT ON COLUMN lock_tools.digest IS 'the file''s digest';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id VARCHAR NOT NULL,
   definition VARCHAR NOT NULL CHECK (definition <> ''),
@@ -28,17 +214,30 @@ CREATE TABLE IF NOT EXISTS rule_reasoning (
   decision VARCHAR CHECK (decision <> ''),
   PRIMARY KEY (rule_id)
 );
+COMMENT ON TABLE rule_reasoning IS 'rule_reasoning is why a rule is as it is: one row a rule.';
+COMMENT ON COLUMN rule_reasoning.rule_id IS 'the rule';
+COMMENT ON COLUMN rule_reasoning.definition IS 'what the rule means';
+COMMENT ON COLUMN rule_reasoning.pros IS 'what is for it, [] when none';
+COMMENT ON COLUMN rule_reasoning.cons IS 'what is against it, [] when none';
+COMMENT ON COLUMN rule_reasoning.decision IS 'the decision that settled it, when one did';
 CREATE TABLE IF NOT EXISTS rule_relations (
   rule_id VARCHAR NOT NULL,
   related_rule_id VARCHAR NOT NULL,
   relation VARCHAR NOT NULL CHECK (relation <> ''),
   PRIMARY KEY (rule_id, related_rule_id, relation)
 );
+COMMENT ON TABLE rule_relations IS 'rule_relations say how a rule relates to another.';
+COMMENT ON COLUMN rule_relations.rule_id IS 'the rule';
+COMMENT ON COLUMN rule_relations.related_rule_id IS 'the rule it relates to';
+COMMENT ON COLUMN rule_relations.relation IS 'how';
 CREATE TABLE IF NOT EXISTS rule_scopes (
   rule_id VARCHAR NOT NULL,
   scope_id VARCHAR NOT NULL,
   PRIMARY KEY (rule_id, scope_id)
 );
+COMMENT ON TABLE rule_scopes IS 'the scopes a rule applies in';
+COMMENT ON COLUMN rule_scopes.rule_id IS 'the thing that has the other';
+COMMENT ON COLUMN rule_scopes.scope_id IS 'the thing it has';
 CREATE TABLE IF NOT EXISTS rule_sources (
   rule_id VARCHAR NOT NULL,
   n BIGINT NOT NULL CHECK (n >= 1),
@@ -48,17 +247,30 @@ CREATE TABLE IF NOT EXISTS rule_sources (
   says VARCHAR CHECK (says <> ''),
   PRIMARY KEY (rule_id, n)
 );
+COMMENT ON TABLE rule_sources IS 'rule_sources are what backs a rule: its statement or its check.';
+COMMENT ON COLUMN rule_sources.rule_id IS 'the rule';
+COMMENT ON COLUMN rule_sources.n IS 'the position in the line''s sources list, from 1';
+COMMENT ON COLUMN rule_sources.source_id IS 'the source that backs it';
+COMMENT ON COLUMN rule_sources.backs IS 'what it backs: the statement, or the check';
+COMMENT ON COLUMN rule_sources.location IS 'where in the source, when it says';
+COMMENT ON COLUMN rule_sources.says IS 'what the source says there, when quoted';
 CREATE UNIQUE INDEX IF NOT EXISTS rule_sources_reference ON rule_sources (rule_id, source_id, backs, location);
 CREATE TABLE IF NOT EXISTS rule_tags (
   rule_id VARCHAR NOT NULL,
   tag_id VARCHAR NOT NULL,
   PRIMARY KEY (rule_id, tag_id)
 );
+COMMENT ON TABLE rule_tags IS 'the tags a rule is filed under';
+COMMENT ON COLUMN rule_tags.rule_id IS 'the thing that has the other';
+COMMENT ON COLUMN rule_tags.tag_id IS 'the thing it has';
 CREATE TABLE IF NOT EXISTS rulebook (
   only_row BIGINT DEFAULT 1 NOT NULL CHECK (only_row = 1),
   rule_file_dimensions VARCHAR[] NOT NULL,
   PRIMARY KEY (only_row)
 );
+COMMENT ON TABLE rulebook IS 'rulebook is the one row that says how the rulebook is laid out in files.';
+COMMENT ON COLUMN rulebook.only_row IS '1: there is one row';
+COMMENT ON COLUMN rulebook.rule_file_dimensions IS 'the dimensions whose tag names a rule''s folder and file, in order';
 CREATE TABLE IF NOT EXISTS rules (
   rule_id VARCHAR NOT NULL CHECK (rule_id <> ''),
   statement VARCHAR NOT NULL CHECK (statement <> ''),
@@ -68,17 +280,47 @@ CREATE TABLE IF NOT EXISTS rules (
   replaced_by_rule_id VARCHAR CHECK (replaced_by_rule_id <> ''),
   PRIMARY KEY (rule_id)
 );
+COMMENT ON TABLE rules IS 'rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.';
+COMMENT ON COLUMN rules.rule_id IS 'the rule''s own name';
+COMMENT ON COLUMN rules.statement IS 'what the rule says';
+COMMENT ON COLUMN rules.strength IS 'how binding the rule is';
+COMMENT ON COLUMN rules.status IS 'where it is in its life';
+COMMENT ON COLUMN rules.origin IS 'written for this rulebook, or carried from an older one';
+COMMENT ON COLUMN rules.replaced_by_rule_id IS 'the rule that replaces this one, when it is retired';
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id VARCHAR NOT NULL,
   tag_id VARCHAR NOT NULL,
   is_excluded BOOLEAN NOT NULL,
   PRIMARY KEY (scope_id, tag_id)
 );
+COMMENT ON TABLE scope_tags IS 'scope_tags are the tags a scope requires or excludes.';
+COMMENT ON COLUMN scope_tags.scope_id IS 'the scope';
+COMMENT ON COLUMN scope_tags.tag_id IS 'the tag';
+COMMENT ON COLUMN scope_tags.is_excluded IS 'true: the scope holds only where the tag is absent';
 CREATE TABLE IF NOT EXISTS scopes (
   scope_id VARCHAR NOT NULL CHECK (scope_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
   PRIMARY KEY (scope_id)
 );
+COMMENT ON TABLE scopes IS 'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
+COMMENT ON COLUMN scopes.scope_id IS 'the scope''s own name, assigned in the rulebook';
+COMMENT ON COLUMN scopes.description IS 'where it applies';
+CREATE TABLE IF NOT EXISTS sources (
+  source_id VARCHAR NOT NULL CHECK (source_id <> ''),
+  kind VARCHAR NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
+  title VARCHAR NOT NULL CHECK (title <> ''),
+  locator VARCHAR NOT NULL CHECK (locator <> ''),
+  attribution VARCHAR CHECK (attribution <> ''),
+  verified VARCHAR CHECK (verified <> ''),
+  PRIMARY KEY (source_id)
+);
+COMMENT ON TABLE sources IS 'sources are the things the rules cite: a standard, a guide, a study, an incident, a decision record, a vendor''s document or an own decision.';
+COMMENT ON COLUMN sources.source_id IS 'the source''s slug, which a citation names';
+COMMENT ON COLUMN sources.kind IS 'what it is';
+COMMENT ON COLUMN sources.title IS 'what it is called';
+COMMENT ON COLUMN sources.locator IS 'where it is: a URL, an ISBN, a DOI, an RFC or a decision slug';
+COMMENT ON COLUMN sources.attribution IS 'who wrote it, when credited';
+COMMENT ON COLUMN sources.verified IS 'the day someone opened it, YYYY-MM-DD';
 CREATE SEQUENCE IF NOT EXISTS tag_matchers_matcher_id_seq;
 CREATE TABLE IF NOT EXISTS tag_matchers (
   matcher_id BIGINT DEFAULT nextval('tag_matchers_matcher_id_seq') NOT NULL,
@@ -88,20 +330,57 @@ CREATE TABLE IF NOT EXISTS tag_matchers (
   name VARCHAR,
   PRIMARY KEY (matcher_id)
 );
+COMMENT ON TABLE tag_matchers IS 'tag_matchers say how a tag is given to a file or a package.';
+COMMENT ON COLUMN tag_matchers.matcher_id IS 'the database numbers a matcher';
+COMMENT ON COLUMN tag_matchers.tag_id IS 'the tag the matcher gives';
+COMMENT ON COLUMN tag_matchers.matcher_kind IS 'how: a path, a file present, a dependency or a declaration';
+COMMENT ON COLUMN tag_matchers.pattern IS 'the glob, for a path or a file';
+COMMENT ON COLUMN tag_matchers.name IS 'the dependency or the declared name';
 CREATE TABLE IF NOT EXISTS tag_relations (
   tag_id VARCHAR NOT NULL,
   related_tag_id VARCHAR NOT NULL,
   relation VARCHAR NOT NULL CHECK (relation IN ('implies')),
   PRIMARY KEY (tag_id, related_tag_id, relation)
 );
+COMMENT ON TABLE tag_relations IS 'tag_relations say what a tag implies: a tag that implies another holds it too.';
+COMMENT ON COLUMN tag_relations.tag_id IS 'the tag that implies';
+COMMENT ON COLUMN tag_relations.related_tag_id IS 'the tag it implies';
+COMMENT ON COLUMN tag_relations.relation IS 'the one relation there is';
 CREATE TABLE IF NOT EXISTS tag_terms (
   tag_id VARCHAR NOT NULL,
   term VARCHAR NOT NULL CHECK (term <> ''),
   PRIMARY KEY (tag_id, term)
 );
+COMMENT ON TABLE tag_terms IS 'tag_terms are the words a search for a tag also matches: free text, one row a word.';
+COMMENT ON COLUMN tag_terms.tag_id IS 'the tag the word finds';
+COMMENT ON COLUMN tag_terms.term IS 'the word';
 CREATE TABLE IF NOT EXISTS tags (
   tag_id VARCHAR NOT NULL CHECK (tag_id <> ''),
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
   PRIMARY KEY (tag_id)
 );
+COMMENT ON TABLE tags IS 'tags are the values of a dimension a package or a file can hold.';
+COMMENT ON COLUMN tags.tag_id IS 'the tag''s own name';
+COMMENT ON COLUMN tags.dimension_id IS 'the dimension the tag is a value of';
+COMMENT ON COLUMN tags.description IS 'what holding the tag says';
+CREATE TABLE IF NOT EXISTS terms (
+  term_id VARCHAR NOT NULL CHECK (term_id <> ''),
+  definition VARCHAR NOT NULL CHECK (definition <> ''),
+  literal VARCHAR CHECK (literal <> ''),
+  status VARCHAR DEFAULT 'active' NOT NULL CHECK (status IN ('active', 'retired')),
+  PRIMARY KEY (term_id)
+);
+COMMENT ON TABLE terms IS 'terms are the words a rulebook defines once.';
+COMMENT ON COLUMN terms.term_id IS 'the term''s slug';
+COMMENT ON COLUMN terms.definition IS 'what the word means';
+COMMENT ON COLUMN terms.literal IS 'the header name, package or other literal it stands for';
+COMMENT ON COLUMN terms.status IS 'a retired term stays in the file and no statement may use it';
+CREATE TABLE IF NOT EXISTS tools (
+  tool_id VARCHAR NOT NULL CHECK (tool_id <> ''),
+  description VARCHAR NOT NULL CHECK (description <> ''),
+  PRIMARY KEY (tool_id)
+);
+COMMENT ON TABLE tools IS 'tools are the checking tools a binding names, by their slug.';
+COMMENT ON COLUMN tools.tool_id IS 'the tool''s slug';
+COMMENT ON COLUMN tools.description IS 'what the tool checks';

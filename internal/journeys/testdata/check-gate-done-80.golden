@@ -15,9 +15,7 @@ Not available yet
   checker code without tests: check does not take it yet
   a pin behind its parent's or import's release: it needs the fetched release
   review-by overdue: it comes with attention's kinds
-  trial findings against a release: no release tag was read, so no trial is
-  judged: fetch the tags with git fetch --tags, then run check again
 
   done       0 findings, 0 proof findings, 0 gate findings against base, 1
-  commit, 0 release tags, 0 preset files compared
+  release tag, 0 preset files compared
 --- stderr

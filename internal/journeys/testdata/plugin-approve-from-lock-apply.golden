@@ -1,0 +1,10 @@
+$ gragas plugin approve --from-lock --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  lint-a@1.0.0 approved as
+  <digest>
+
+  done       1 locked plugins are approved on this machine, each as the digest its bundle has
+--- stderr

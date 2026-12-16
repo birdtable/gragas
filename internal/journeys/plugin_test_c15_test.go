@@ -15,13 +15,13 @@ import (
 func standinWithout(t *testing.T, op string) (dir, bundle string) {
 	t.Helper()
 	module := configtest.StandinWasmWithout(t, op)
-	manifest := strings.Replace(standinManifest, "provides: [plan, entries, findings, rank, preset]", "provides: "+without(op), 1)
+	manifest := strings.Replace(standinManifest, `"provides": ["plan", "entries", "findings", "rank", "preset"]`, `"provides": `+without(op), 1)
 	if manifest == standinManifest {
 		t.Fatal("the manifest has no provides line to change")
 	}
 	dir = t.TempDir()
 	files := map[string]string{
-		"plugins/standin/1.0.0/plugin.yaml":                       manifest + wasmLine(module),
+		"plugins/standin/1.0.0/manifest.json":                     manifest + wasmLine(module),
 		"plugins/standin/1.0.0/plugin.wasm":                       string(module),
 		"plugins/standin/1.0.0/testdata/recordings/1.0.0/out.txt": "raw output",
 	}
@@ -42,7 +42,7 @@ func without(op string) string {
 			out = append(out, o)
 		}
 	}
-	return "[" + strings.Join(out, ", ") + "]"
+	return `["` + strings.Join(out, `", "`) + `"]`
 }
 
 // TestC15ProbesALiveModuleForAnOperationTheManifestLeavesOut: the stand-in's module under a manifest that provides no rank is

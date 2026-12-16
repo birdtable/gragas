@@ -13,8 +13,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/run"
-	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -64,14 +62,6 @@ type planRun struct {
 // plan runs pr's change through the form of internal/cli/run and returns the
 // exit code.
 func (s *session) plan(ctx context.Context, pr planRun) int {
-	if s.capture != nil {
-		c, ok := pr.change.(*coreapi.Change)
-		if !ok {
-			return s.die("a plan made again is not the core's change")
-		}
-		s.capture.change = c
-		return exit.Done
-	}
 	applying, err := pr.cmd.Flags().GetBool(strings.TrimPrefix(applyFlag, "--"))
 	return run.Run(ctx, planHost{s}, run.Plan{
 		Path: pr.cmd.CommandPath(), Takes: pr.cmd.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) != nil,

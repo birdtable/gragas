@@ -43,10 +43,6 @@ const (
 	// The merge keeps both lines, and which value the rulebook holds is only
 	// what git kept of the file (A38).
 	GateDiverged GateKind = "lifecycle field moved two ways"
-	// GateUnrecorded is a lifecycle field that differs from what the entries
-	// since the merge base leave it as: a change made with no entry, or an
-	// entry whose command cannot be made again.
-	GateUnrecorded GateKind = "lifecycle field changed without its entry"
 	// GatePin is a parent or import pin that changed since the merge base
 	// with no upgrade entry (S64).
 	GatePin GateKind = "pin changed without its upgrade entry"
@@ -108,7 +104,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about
@@ -140,8 +136,6 @@ type RulebookCheck struct {
 	// BaseRef is the base ref as the settings name it, and Base the full
 	// object name of the merge base of it and HEAD.
 	BaseRef, Base string
-	// Commits is how many commits since the merge base were judged.
-	Commits int
 	// Releases is how many release tags the clone held, of the form a release
 	// tags its commit in; 0 is a clone fetched without them, or a rulebook
 	// never released.
@@ -223,14 +217,6 @@ const (
 	// GateBaselineGrown is a baseline whose count is above the one it holds at
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
-	// GateEditedCopy is a copied preset whose file no longer has the digest
-	// the lock holds for it as shipped, or is gone (S42). The project owns the
-	// file, so this is a fidelity fact, never a refusal.
-	GateEditedCopy GateKind = "edited-copy"
-	// GateWiringMissing is a line of the printed wiring that the file the
-	// wiring names for it does not hold (16.8): the fix is the line to paste.
-	// The file is read for the line alone, never parsed or run.
-	GateWiringMissing GateKind = "wiring-missing"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -239,7 +225,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateEditedCopy, GateWiringMissing}
+		GateBaselinePastZeroBy, GateBaselineGrown}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func lintBook(t *testing.T, env map[string]string) map[string]string {
 	// the plugins folder of a repository where the binary installed and
 	// approved the stand-in is the folder a publisher's release holds: its
 	// lock and the bundle the lock names
-	seed := projectRepoOf(t, map[string]string{}, "rulebook: seed\nsource: seed\nparts: [go]\nformat: 1\n", "gate")
+	seed := projectRepoOf(t, map[string]string{}, `{"format":1,"parts":["go"],"rulebook":"seed","source":"seed"}`+"\n", "gate")
 	servePresetsExtending(t, seed, func(args ...string) result { return run(t, seed, env, args...) }, true)
 	folder := filepath.Join(seed, "plugins")
 	err := filepath.WalkDir(folder, func(p string, d fs.DirEntry, err error) error {
@@ -52,8 +53,8 @@ func lintBook(t *testing.T, env map[string]string) map[string]string {
 	if err != nil {
 		t.Fatalf("read the plugins the binary installed: %v", err)
 	}
-	if _, ok := files["plugins/lock.yaml"]; !ok {
-		t.Fatalf("the binary's install left no plugins/lock.yaml: %v", slices.Sorted(maps.Keys(files)))
+	if _, ok := files["plugins/lock.json"]; !ok {
+		t.Fatalf("the binary's install left no plugins/lock.json: %v", slices.Sorted(maps.Keys(files)))
 	}
 	return files
 }
@@ -72,7 +73,7 @@ func TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink(t *te
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	source := releaseRepoOf(t, env, lintBook(t, env))
-	dir := projectRepoOf(t, map[string]string{}, "rulebook: example\nsource: "+source+"\nparts: [go]\nformat: 2\nversion: 1.0.0\n", "gate")
+	dir := projectRepoOf(t, map[string]string{}, pinLine("", `"format":1,"parts":["go"],"rulebook":"example","source":`+strconv.Quote(source)+`,"version":"1.0.0"`), "gate")
 
 	first := run(t, dir, env, "fetch", "--apply")
 	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))

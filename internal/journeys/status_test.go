@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestStatusSaysWhatAppliesAndEndsDone: the built binary, run in a project
@@ -68,7 +68,8 @@ func releaseProject(t *testing.T, env map[string]string) (dir, source string) {
 		t.Fatal(err)
 	}
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	releasePin(t, dir, source, "")
 	first := run(t, dir, env, "fetch", "--apply")
 	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
@@ -115,7 +116,8 @@ func withdrawAtSource(t *testing.T, env map[string]string, source string) {
 	t.Helper()
 	work := t.TempDir()
 	gitIn(t, work, env, "clone", "-q", source, ".")
-	configtest.QuietRepo(t, work)
+	gittest.SetConfig(t, work, "gc.auto", "0")
+	gittest.SetConfig(t, work, "maintenance.auto", "false")
 	write(t, work, "withdrawn.yaml", "format: 1\nwithdrawn:\n  - release: 1.0.0\n    reason: "+withdrawReason+"\n    date: 2026-11-20\n")
 	commitAll(t, work, env)
 	gitIn(t, work, env, "push", "-q", "origin", "HEAD")

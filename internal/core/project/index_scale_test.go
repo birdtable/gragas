@@ -74,12 +74,12 @@ func TestAWarmIndexAtScaleReadsEachKeyFileOnce(t *testing.T) {
 	t.Parallel()
 	c, book := scaleWorld(t)
 	builds := 0
-	cold, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.yaml", c.book(t), c.coldBuild(book, &builds))
+	cold, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.json", c.book(t), c.coldBuild(book, &builds))
 	if err != nil || warm || builds != 1 || len(cold.Rows) != scaleRules || len(cold.Manifests) != scaleManifests {
 		t.Fatalf("cold: %d rows, %d manifests, warm %v, builds %d, %v", len(cold.Rows), len(cold.Manifests), warm, builds, err)
 	}
 	c.tree.read = nil
-	got, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.yaml", c.book(t), c.coldBuild(book, &builds))
+	got, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.json", c.book(t), c.coldBuild(book, &builds))
 	if err != nil || !warm || builds != 1 {
 		t.Fatalf("warm: warm %v, builds %d, %v", warm, builds, err)
 	}
@@ -105,13 +105,13 @@ func TestAWarmIndexAtScaleReadsEachKeyFileOnce(t *testing.T) {
 func BenchmarkWarmExplainIndexAtScale(b *testing.B) {
 	c, book := scaleWorld(b)
 	builds := 0
-	if _, _, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.yaml", c.book(b), c.coldBuild(book, &builds)); err != nil {
+	if _, _, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.json", c.book(b), c.coldBuild(book, &builds)); err != nil {
 		b.Fatal(err)
 	}
 	b.ReportAllocs()
 	for b.Loop() {
 		c.tree.read = c.tree.read[:0]
-		if _, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.yaml", c.book(b), c.coldBuild(book, &builds)); err != nil || !warm {
+		if _, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.json", c.book(b), c.coldBuild(book, &builds)); err != nil || !warm {
 			b.Fatalf("warm %v, %v", warm, err)
 		}
 	}

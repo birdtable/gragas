@@ -276,7 +276,8 @@ func TestNoPortReadsAnother(t *testing.T) {
 
 // TestEveryPortSaysIfAPlatformMustFillIt: each field of Ports is tagged
 // required or optional, and only the sandbox, which a machine may lack, and the
-// store, whose adapter is not filled yet, are optional (arch.ports.17).
+// dependencies, which a platform may answer ErrUnavailable for, are optional
+// (arch.ports.17).
 func TestEveryPortSaysIfAPlatformMustFillIt(t *testing.T) {
 	t.Parallel()
 	var optional []string
@@ -288,7 +289,7 @@ func TestEveryPortSaysIfAPlatformMustFillIt(t *testing.T) {
 			optional = append(optional, f.Name)
 		}
 	}
-	if !slices.Equal(optional, []string{"Sandbox", "Dependencies", "Store"}) {
-		t.Errorf("the optional ports are %v, want [Sandbox Dependencies Store]", optional)
+	if !slices.Equal(optional, []string{"Sandbox", "Dependencies"}) {
+		t.Errorf("the optional ports are %v, want [Sandbox Dependencies]", optional)
 	}
 }

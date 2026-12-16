@@ -37,7 +37,7 @@ func TestTheFixtureLoadsEveryEntityOfTheYAMLFormAndDumpsAsAGolden(t *testing.T) 
 	b := got.Book
 	counts := map[string][2]int{
 		"rules": {len(b.Rules), 3}, "terms": {len(b.Terms), 1}, "sources": {len(b.Sources), 1}, "decisions": {len(b.Decisions), 1},
-		"exclusions": {len(b.Exclusions), 1}, "history": {len(b.History), 2}, "proposals": {len(b.Proposals), 1}, "translations": {len(b.Translations), 2},
+		"history": {len(b.History), 2},
 	}
 	for name, c := range counts {
 		if c[0] != c[1] {
@@ -129,7 +129,7 @@ func TestAHistoryLineThatCannotBeReadIsAFindingAtItsLine(t *testing.T) {
 
 func TestANewerFormatInAnyFileEndsNotReady(t *testing.T) {
 	t.Parallel()
-	for _, file := range []string{"terms.yaml", "history.jsonl", "language/go/rules/errors.yaml", "proposals/tighten-wrap.yaml"} {
+	for _, file := range []string{"terms.yaml", "history.jsonl", "language/go/rules/errors.yaml"} {
 		files := fullBook(t)
 		files[file] = strings.Replace(files[file], "format: 3", "format: 4", 1)
 		files[file] = strings.Replace(files[file], `"format":3`, `"format":4`, 1)
@@ -140,69 +140,6 @@ func TestANewerFormatInAnyFileEndsNotReady(t *testing.T) {
 			t.Errorf("%s: err = %v; want *NotReady naming it and format 4", file, err)
 		}
 	}
-}
-
-func TestAProposalNamedForAnotherSlugIsAFinding(t *testing.T) {
-	t.Parallel()
-	files := fullBook(t)
-	files["proposals/other.yaml"] = files["proposals/tighten-wrap.yaml"]
-	w := porttest.NewWorld(t)
-	w.SeedSchemas(schemaNames()...)
-	got, _ := load(t, w, w.Seed("repo", files))
-	if len(got.Findings) != 1 || got.Findings[0].File != "proposals/other.yaml" || got.Findings[0].Line != 2 {
-		t.Fatalf("findings = %v", got.Findings)
-	}
-}
-
-// TestAProposalWhoseDocumentSaysOtherwiseIsAFinding: the file's
-// slug, target, state, link and opened are what the engine reads, and the
-// document is what a target's owner reads, so each field the document holds
-// differently is a finding at its line in the document, and a document with
-// no proposal is one at the document. The fixture's own file is the control.
-// Planted failure: agrees not called, or one field left out of it.
-func TestAProposalWhoseDocumentSaysOtherwiseIsAFinding(t *testing.T) {
-	t.Parallel()
-	const file = "proposals/tighten-wrap.yaml"
-	cases := []struct {
-		name, from, to string
-		line           int
-		says           string
-	}{
-		{"the slug", "    slug: tighten-wrap\n", "    slug: tighten-more\n", 10, `document.proposal.slug is "tighten-more" and the file's slug is "tighten-wrap"`},
-		{"the target", "    target: base\n", "    target: other\n", 11, `document.proposal.target is "other"`},
-		{"the state", "    state: open\n", "    state: accepted\n", 14, `document.proposal.state is "accepted" and the file's state is "open"`},
-		{"the link", "    link: https://example.test/pull/1\n", "    link: https://example.test/pull/2\n", 15, `document.proposal.link is "https://example.test/pull/2"`},
-		{"the opened day", "    opened: \"2026-11-04\"\n", "    opened: \"2026-11-05\"\n", 16, `document.proposal.opened is "2026-11-05"`},
-		{"no link in the document", "    link: https://example.test/pull/1\n", "", 9, `document.proposal.link is "" and the file's link is "https://example.test/pull/1"`},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			files := fullBook(t)
-			if !strings.Contains(files[file], c.from) {
-				t.Fatalf("the fixture holds no %q", c.from)
-			}
-			files[file] = strings.Replace(files[file], c.from, c.to, 1)
-			w := porttest.NewWorld(t)
-			w.SeedSchemas(schemaNames()...)
-			got, _ := load(t, w, w.Seed("repo", files))
-			if len(got.Findings) != 1 || got.Findings[0].File != file || got.Findings[0].Line != c.line || !strings.Contains(got.Findings[0].Msg, c.says) {
-				t.Errorf("findings = %v, want one at %s:%d saying %q", got.Findings, file, c.line, c.says)
-			}
-		})
-	}
-	t.Run("a document with no proposal", func(t *testing.T) {
-		t.Parallel()
-		files := fullBook(t)
-		i := strings.Index(files[file], "  proposal:\n")
-		files[file] = files[file][:i]
-		w := porttest.NewWorld(t)
-		w.SeedSchemas(schemaNames()...)
-		got, _ := load(t, w, w.Seed("repo", files))
-		if len(got.Findings) != 1 || got.Findings[0].Line != 7 || !strings.Contains(got.Findings[0].Msg, "document holds no proposal") {
-			t.Errorf("findings = %v, want one at line 7", got.Findings)
-		}
-	})
 }
 
 // counter counts the reads of each path.
@@ -286,27 +223,6 @@ func FuzzParseRules(f *testing.F) {
 	})
 }
 
-func TestABindingsRecordIsKeptAsPathDigestAndBytesAndNeverRead(t *testing.T) {
-	t.Parallel()
-	w, root := world(t, fullBook(t))
-	got, err := load(t, w, root)
-	if err != nil || len(got.Findings) != 0 {
-		t.Fatalf("Load = %v, %v: a record that is not valid YAML must not be a finding", got.Findings, err)
-	}
-	if len(got.Book.BindingRecords) != 1 {
-		t.Fatalf("records = %d", len(got.Book.BindingRecords))
-	}
-	rec := got.Book.BindingRecords[0]
-	// sha256 of those exact bytes, taken with shasum -a 256
-	const want = "sha256:f0cbdf2a08a36336c24d9f4bc96a78af67d8a3d8abf499ce2333679c82be5b46"
-	if rec.Path != "bindings/tighten-errors.yaml" || rec.Digest != want || !strings.HasPrefix(string(rec.Data), "subject: base.errors.1\n") {
-		t.Errorf("record = %q %q", rec.Path, rec.Digest)
-	}
-}
-
-// TestABindingWithNoOptionsLoads: options are optional in the schema, and a
-// binding without them loads with none. Planted failure: the nil check taken
-// out of bindingOf, which then panics.
 func TestABindingWithNoOptionsLoads(t *testing.T) {
 	t.Parallel()
 	files := fullBook(t)
@@ -318,5 +234,64 @@ func TestABindingWithNoOptionsLoads(t *testing.T) {
 	}
 	if b := got.Book.Rules[0].Bindings; len(b) != 1 || b[0].Options != nil {
 		t.Errorf("the binding is %+v; want one with no options", b)
+	}
+}
+
+// TestAFormat3BacksOfRuleOrThresholdLoadsAsTheStatement plants the backs words
+// format 3 publishes, as gragas-rules v1.1.0 writes them: rule and threshold
+// load as the model's statement and check as its check, with no finding.
+func TestAFormat3BacksOfRuleOrThresholdLoadsAsTheStatement(t *testing.T) {
+	t.Parallel()
+	files := fullBook(t)
+	const cited = "        says: Errors are values.\n        backs: rule\n"
+	if !strings.Contains(files[errorsFile], cited) {
+		t.Fatalf("%s holds no citation backing rule to plant beside", errorsFile)
+	}
+	files[errorsFile] = strings.Replace(files[errorsFile], cited, cited+
+		"      - ref: effective-go\n        where: a number\n        backs: threshold\n"+
+		"      - ref: effective-go\n        where: the linter\n        backs: check\n", 1)
+	w, root := world(t, files)
+	got, err := load(t, w, root)
+	if err != nil || len(got.Findings) != 0 {
+		t.Fatalf("Load = %v, %v; want no finding", got.Findings, err)
+	}
+	var backs []model.Backing
+	for _, r := range got.Book.Rules {
+		if r.ID == "go.errors.1" {
+			for _, c := range r.Sources {
+				backs = append(backs, c.Backs)
+			}
+		}
+	}
+	want := []model.Backing{model.BacksStatement, model.BacksStatement, model.BacksCheck}
+	if fmt.Sprint(backs) != fmt.Sprint(want) {
+		t.Errorf("go.errors.1 backs = %v, want %v", backs, want)
+	}
+}
+
+// TestALeftoverOfADeletedFeatureIsAFinding holds that a rulebook still holding
+// exclusions.yaml, proposals/ or bindings/ is refused with a finding that names
+// each, rather than read as if they were absent.
+func TestALeftoverOfADeletedFeatureIsAFinding(t *testing.T) {
+	t.Parallel()
+	files := fullBook(t)
+	files[ExclusionsFile] = "format: 3\nexclusions: []\n"
+	files[ProposalsDir+"/tighten.yaml"] = "format: 3\n"
+	files[BindingsDir+"/errors.yaml"] = "format: 3\n"
+	w := porttest.NewWorld(t)
+	w.SeedSchemas(schemaNames()...)
+	got, err := load(t, w, w.Seed("repo", files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var text []string
+	for _, f := range got.Findings {
+		text = append(text, f.String())
+	}
+	all := strings.Join(text, "\n")
+	for _, name := range []string{ExclusionsFile, ProposalsDir, BindingsDir} {
+		if !strings.Contains(all, name+": no longer read") {
+			t.Errorf("no finding names %s:\n%s", name, all)
+		}
 	}
 }

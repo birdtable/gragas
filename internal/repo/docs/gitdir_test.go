@@ -25,11 +25,9 @@ func commonGitDir(t *testing.T, dir string) string {
 	if err != nil || fi.IsDir() {
 		return ""
 	}
-	cmd := configtest.GitCommand(t.Context(), gitenv.ReadArgs(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")...)
-	cmd.Env = gitenv.Env(configtest.Inherited(), gitenv.NoGlobalConfig()...)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("find the common git dir of %s: %v", dir, err)
+	out, _, code, err := configtest.GitRun(t, "", gitenv.Env(configtest.Inherited(), gitenv.NoGlobalConfig()...), gitenv.ReadArgs(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")...)
+	if err != nil || code != 0 {
+		t.Fatalf("find the common git dir of %s: exit %d, %v", dir, code, err)
 	}
 	return filepath.FromSlash(strings.TrimSpace(string(out)))
 }
@@ -43,15 +41,9 @@ func commonGitDir(t *testing.T, dir string) string {
 func TestAPathBelowGitResolvesInAWorktree(t *testing.T) {
 	t.Parallel()
 	clone := gittest.Repo(t, map[string]string{"a.md": "a\n"}, nil)
-	configtest.QuietRepo(t, clone)
 	// A folder beside the clone, in the test's own temp folder, named by a literal.
 	worktree := filepath.Join(clone, "..", "wt")
-	cmd := configtest.GitCommand(t.Context(), "worktree", "add", "-q", "--detach", "../wt")
-	cmd.Dir = clone
-	cmd.Env = gittest.Git(t.TempDir())
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git worktree add: %v\n%s", err, out)
-	}
+	configtest.MustGit(t, clone, gittest.Git(t.TempDir()), "worktree", "add", "-q", "--detach", "../wt")
 	if fi, err := os.Lstat(filepath.Join(worktree, ".git")); err != nil || fi.IsDir() {
 		t.Fatalf("the worktree's .git is not a file: %v, %v", fi, err)
 	}

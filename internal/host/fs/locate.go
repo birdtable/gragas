@@ -84,7 +84,7 @@ func innerFile(from, to, marker string) error {
 }
 
 // fileOnTheWay is the error for a marker whose inner name, below dir, runs
-// through a file: dir/.gragas is a file where the marker .gragas/pin.yaml
+// through a file: dir/.gragas is a file where the marker .gragas/pin.json
 // asks for a folder. Systems answer a path below a file differently (Linux
 // says it is not a folder, Windows that it does not exist), so the walk asks
 // for each folder of the marker's path itself and says the same on every

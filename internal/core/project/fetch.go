@@ -137,7 +137,7 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Re
 		f.out.State = model.FetchFirst
 		return f.out, f.discard(ctx, book)
 	case sum != f.pin.ContentHash:
-		refused := &HashRefused{Finding{Path: f.r.file, Line: f.r.line("content_hash"), Msg: fmt.Sprintf(
+		refused := &HashRefused{Finding{Path: f.r.file, Line: f.r.at, Msg: fmt.Sprintf(
 			"release %s of %s from %s has content hash %s, and the pin's content_hash is %s: the tag names another tree than the pin, and the copy is removed: write the content_hash the rulebook's publisher gives for this release",
 			f.pin.Version, f.pin.Rulebook, f.pin.Source, sum, f.pin.ContentHash)}}
 		return f.out, errors.Join(refused, f.discard(ctx, book))
@@ -180,5 +180,5 @@ func (f fetching) discard(ctx context.Context, book model.Root) error {
 // through, a Remote that answered err, port.ErrUnavailable: not ready,
 // naming the setting and GRAGAS_GIT.
 func noGit(r pinReader, pin model.Pin, err error) error {
-	return &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", r.file, r.line("version"), pin.Version, pin.Rulebook), Err: err}
+	return &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", r.file, r.at, pin.Version, pin.Rulebook), Err: err}
 }

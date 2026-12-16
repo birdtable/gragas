@@ -76,7 +76,7 @@ func TestThePlanDigestCoversEveryPartButItsOwnFieldsAndTheRecordBytes(t *testing
 		"append":          func(p *model.Plan) { p.Files[0].Append = true },
 		"a section":       func(p *model.Plan) { p.Sections[0].Lines[0] += "." },
 		"an input":        func(p *model.Plan) { p.Inputs[0].Digest = apply.DigestBytes([]byte("id2")) },
-		"an extra input":  func(p *model.Plan) { p.Inputs = append(p.Inputs, model.Input{Path: "pin.yaml"}) },
+		"an extra input":  func(p *model.Plan) { p.Inputs = append(p.Inputs, model.Input{Path: "pin.json"}) },
 		"the goal":        func(p *model.Plan) { p.Goal.Files[0].Digest = "" },
 		"who":             func(p *model.Plan) { p.Yes.Who = "B" },
 		"no yes":          func(p *model.Plan) { p.Yes = nil },

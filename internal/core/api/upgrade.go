@@ -176,7 +176,7 @@ func loadedRefusal(err error) error {
 // a stop when there is no lock, or it names another rulebook or a newer
 // release; upToDate when the pin names a folder, or the lock holds the pin's
 // release already.
-func movable(l project.Loaded, lock *model.ProjectLock, file string) error {
+func movable(l project.Loaded, lock *model.LockRecord, file string) error {
 	to := l.Pin.Version
 	switch {
 	case to == "":
@@ -184,9 +184,9 @@ func movable(l project.Loaded, lock *model.ProjectLock, file string) error {
 	case lock == nil:
 		return &upgradeStop{word: model.NotReady, hint: project.InitLine,
 			msg: "no " + file + " beside " + l.PinPath + ": the project holds no release to upgrade from"}
-	case lock.Release.Rulebook != "" && lock.Release.Rulebook != l.Pin.Rulebook:
+	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
 		return &upgradeStop{word: model.Refused, hint: statusLine,
-			msg: fmt.Sprintf("%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release.Rulebook, l.PinPath, l.Pin.Rulebook)}
+			msg: fmt.Sprintf("%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)}
 	}
 	from := lock.ReleaseVersion()
 	switch c := model.CompareVersions(to, from); {

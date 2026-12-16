@@ -6,10 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // upgradeDay is a day as the plan prints the date this machine's withdrawn
@@ -45,7 +46,8 @@ func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string)
 	t.Helper()
 	work := t.TempDir()
 	gitIn(t, work, env, "init", "-q")
-	configtest.QuietRepo(t, work)
+	gittest.SetConfig(t, work, "gc.auto", "0")
+	gittest.SetConfig(t, work, "maintenance.auto", "false")
 	for _, v := range []string{"0.9.0", "1.0.0"} {
 		write(t, work, "bundle.json", bundles[v])
 		// the bytes committed are the bytes hashed, whatever core.autocrlf the
@@ -56,19 +58,16 @@ func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string)
 	}
 	bare := filepath.Join(t.TempDir(), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
-	configtest.QuietRepo(t, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	return filepath.ToSlash(bare)
 }
 
-// upgradePin is a format 2 pin of release v of fixture-parent from source,
-// with the content hash sum, or none when sum is "".
+// upgradePin is a pin of release v of fixture-parent from source, with the
+// content hash sum, or none when sum is "".
 func upgradePin(t *testing.T, dir, source, v, sum string) {
 	t.Helper()
-	pin := "rulebook: fixture-parent\nsource: " + source + "\nparts: [go]\nformat: 2\nversion: " + v + "\n"
-	if sum != "" {
-		pin += "content_hash: " + sum + "\n"
-	}
-	write(t, dir, filepath.Join(".gragas", "pin.yaml"), pin)
+	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(sum, `"format":1,"parts":["go"],"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v)))
 }
 
 // fetchRelease pins release v, as a person does: a first fetch says the
@@ -86,12 +85,14 @@ func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
 }
 
 // upgradeLock is a lock of release v of rulebook, held to the digest of
-// bundle.
+// bundle, with the fingerprint of the tree that holds only it.
 func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(bundle))
-	write(t, dir, filepath.Join(".gragas", "lock.yaml"), "format: 2\nrelease:\n  rulebook: "+rulebook+"\n  version: "+v+
-		"\n  contract: \"1.5\"\nbundle_digest: sha256:"+hex.EncodeToString(sum[:])+"\n")
+	// The canonical line of the record, its members in the order RFC 8785 gives.
+	line := `{"commit":"","files":[{"digest":"sha256:` + hex.EncodeToString(sum[:]) + `","path":"bundle.json"}],` +
+		`"fingerprint":"` + fingerprintOf(t, map[string]string{"bundle.json": bundle}) + `","format":1,"plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `"}` + "\n"
+	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 
 // TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing: the built binary in a
@@ -120,7 +121,8 @@ func TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	fetchRelease(t, dir, source, "0.9.0", env)
 
 	ends(t, "upgrade with no lock", run(t, dir, env, "upgrade"), 4, "not ready", "gragas init")

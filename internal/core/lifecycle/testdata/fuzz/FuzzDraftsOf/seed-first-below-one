@@ -1,3 +1,0 @@
-go test fuzz v1
-[]byte("# T\n## T\nx MAY y\n")
-int(0)

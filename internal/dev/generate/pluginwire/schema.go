@@ -32,13 +32,15 @@ import (
 // The folder of the two schemas, from the repository root, and the folder the
 // Go written from them goes to.
 const (
-	SchemaDir = "contract/plugin/v2/"
+	SchemaDir = "contract/plugin/v3/"
 	GoDir     = "internal/model/plugin/"
 )
 
 // Files are the schemas read, in the order their types are made: the wire's
 // first, so a manifest enum that lists what a wire enum lists is that type.
-func Files() []string { return []string{"wire.schema.json", "manifest.schema.json"} }
+func Files() []string {
+	return []string{"wire.schema.json", "manifest.schema.json", "lock.schema.json"}
+}
 
 // kind is what a schema node is in Go.
 type kind int
@@ -107,7 +109,7 @@ type field struct {
 // when is a rule of if/then: when member prop is the string is, the members
 // require are required.
 type when struct {
-	prop, is string
+	prop, is string // is is the Go of the constant, canon.String("run") or canon.Bool(true)
 	require  []string
 }
 
@@ -129,42 +131,51 @@ func handled() []string {
 // type is named by a person.
 func names() map[string]string {
 	return map[string]string{
-		"entries.response/entries/[]":   "Entry",
-		"findings.response/findings/[]": "Finding",
-		"rank.request/pairs/[]":         "Pair",
-		"rank.request/pairs/[]/aspect":  "Aspect",
-		"rank.response/words/[]":        "Word",
-		"preset.request/entries/[]":     "PresetEntry",
-		"preset.response/files/[]":      "PresetFile",
-		"plan.response/steps/[]":        "Step",
-		"plan.request/for":              "For",
-		"request/op":                    "Op",
-		"error/code":                    "Code",
-		"result/kind":                   "Kind",
+		"entries.response/entries/[]":       "Entry",
+		"findings.response/findings/[]":     "Finding",
+		"rank.request/pairs/[]":             "Pair",
+		"rank.request/pairs/[]/aspect":      "Aspect",
+		"rank.response/words/[]":            "Word",
+		"preset.request/entries/[]":         "PresetEntry",
+		"preset.response/files/[]":          "PresetFile",
+		"plan.response/steps/[]":            "Step",
+		"merge.response/files/[]":           "MergedFile",
+		"harness/harness":                   "HarnessSpec",
+		"harness/harness/file_pattern":      "FilePattern",
+		"harness/harness/file_pattern/form": "FilePatternForm",
+		"harness/harness/hook":              "Hook",
+		"plan.request/for":                  "For",
+		"request/op":                        "Op",
+		"error/code":                        "Code",
+		"result/kind":                       "Kind",
 
-		"manifest":                             "Manifest",
-		"manifest/preset":                      "ManifestPreset",
-		"manifest/preset/readback":             "PresetReadback",
-		"manifest/baseline":                    "ToolBaseline",
-		"manifest/baseline/format":             "BaselineFormat",
-		"manifest/counted":                     "Counted",
-		"manifest/counted/loosening/[]":        "Loosening",
-		"manifest/counted/loosening/[]/oneOf0": "LooseningValues",
-		"manifest/counted/loosening/[]/oneOf1": "LooseningUnless",
-		"manifest/wiring":                      "Wiring",
-		"manifest/wiring/import":               "WiringImport",
-		"manifest/programs/[]":                 "Program",
-		"manifest/programs/[]/oneOf0":          "ProgramFound",
-		"manifest/programs/[]/oneOf1":          "ProgramAt",
-		"manifest/programs/[]/oneOf2":          "ProgramScript",
-		"manifest/wiring/import/form":          "WiringForm",
-		"manifest/setting":                     "Setting",
-		"manifest/setting/oneOf0":              "SettingAt",
-		"manifest/setting/oneOf1":              "SettingArgv",
-		"manifest/locate":                      "Locate",
-		"manifest/locate/oneOf0":               "LocateNpm",
-		"manifest/locate/oneOf1":               "LocateGoTool",
-		"manifest/waive":                       "Waive",
+		"lock":                             "Lock",
+		"lock/plugins/[]":                  "LockEntry",
+		"tool/preset":                      "ManifestPreset",
+		"tool/preset/readback":             "PresetReadback",
+		"tool/baseline":                    "ToolBaseline",
+		"tool/baseline/format":             "BaselineFormat",
+		"tool/counted":                     "Counted",
+		"tool/counted/loosening/[]":        "Loosening",
+		"tool/counted/loosening/[]/oneOf0": "LooseningValues",
+		"tool/counted/loosening/[]/oneOf1": "LooseningUnless",
+		"tool/wiring":                      "Wiring",
+		"tool/wiring/import":               "WiringImport",
+		"tool/programs/[]":                 "Program",
+		"tool/programs/[]/oneOf0":          "ProgramFound",
+		"tool/programs/[]/oneOf1":          "ProgramAt",
+		"tool/programs/[]/oneOf2":          "ProgramScript",
+		"tool/wiring/import/form":          "WiringForm",
+		"tool/setting":                     "Setting",
+		"tool/setting/oneOf0":              "SettingAt",
+		"tool/setting/oneOf1":              "SettingArgv",
+		"tool/locate":                      "Locate",
+		"tool/locate/oneOf0":               "LocateNpm",
+		"tool/locate/oneOf1":               "LocateGoTool",
+		"tool/delivery":                    "Delivery",
+		"tool/merge":                       "Merge",
+		"tool/wiring/install_raises/[]":    "InstallRaise",
+		"tool/waive":                       "Waive",
 	}
 }
 
@@ -215,13 +226,14 @@ func (r *reader) read(root *ordered.Map) error {
 	defs := root.Sub("$defs")
 	r.defs = defs
 	if root.Sub("properties") != nil {
-		// The manifest: one object, with defs its members refer to.
-		t, err := r.node(root, "manifest")
+		// A schema that is one object (the lock), with defs its members refer to.
+		root0 := strings.TrimSuffix(r.file, ".schema.json")
+		t, err := r.node(root, root0)
 		if err != nil {
 			return err
 		}
 		if t.kind != kStruct {
-			return fmt.Errorf("the manifest is not an object")
+			return fmt.Errorf("%s is not an object", root0)
 		}
 		return nil
 	}
@@ -575,7 +587,7 @@ func oneOfGroup(alts []*ordered.Map, place string, t *typ) error {
 	return nil
 }
 
-// ifThen reads the if and then of an object: when a member is a string, others
+// ifThen reads the if and then of an object: when a member is a string or a boolean, others
 // are required.
 func ifThen(n *ordered.Map, place string, t *typ) error {
 	cond, then := n.Sub("if"), n.Sub("then")
@@ -591,9 +603,15 @@ func ifThen(n *ordered.Map, place string, t *typ) error {
 	}
 	prop := props.Keys()[0]
 	is, ok := props.Sub(prop).Get("const")
-	s, isStr := is.(string)
-	if !ok || !isStr || props.Sub(prop).Len() != 1 {
-		return fmt.Errorf("%s: an if on %s that is not a string constant", place, prop)
+	var lit string
+	switch c := is.(type) {
+	case string:
+		lit = "canon.String(" + strconv.Quote(c) + ")"
+	case bool:
+		lit = "canon.Bool(" + strconv.FormatBool(c) + ")"
+	}
+	if !ok || lit == "" || props.Sub(prop).Len() != 1 {
+		return fmt.Errorf("%s: an if on %s that is not a string or boolean constant", place, prop)
 	}
 	if then.Len() != 1 || then.List("required") == nil {
 		return fmt.Errorf("%s: a then that is not a list of required members", place)
@@ -604,7 +622,7 @@ func ifThen(n *ordered.Map, place string, t *typ) error {
 			return fmt.Errorf("%s: then requires %q, which it has no property for", place, k)
 		}
 	}
-	t.whens = append(t.whens, when{prop, s, req})
+	t.whens = append(t.whens, when{prop, lit, req})
 	return nil
 }
 

@@ -153,7 +153,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 // presetRequest is what a plugin's Preset is asked: the tool version at the
 // lower bound of the manifest's tool_versions, the mark where the manifest
 // asks for one, the inputs it names, and one entry for each binding.
-func presetRequest(p port.Ports, root model.Root, tool string, m plugin.Manifest, es []link.Entry) (plugin.PresetRequest, error) {
+func presetRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, es []link.Entry) (plugin.PresetRequest, error) {
 	vr, err := model.ParseRange(m.ToolVersions)
 	if err != nil {
 		return plugin.PresetRequest{}, fmt.Errorf("%s: the manifest's tool_versions is not a range: %w", tool, err)
@@ -185,7 +185,7 @@ func presetRequest(p port.Ports, root model.Root, tool string, m plugin.Manifest
 
 // presetInputs is each input the manifest names, read from the tool's folder in
 // the rulebook's presets; one that is not there is ErrSettingsInputMissing.
-func presetInputs(p port.Ports, root model.Root, tool string, m plugin.Manifest) ([]plugin.File, error) {
+func presetInputs(p port.Ports, root model.Root, tool string, m plugin.Tool) ([]plugin.File, error) {
 	out := []plugin.File{}
 	for _, in := range m.Preset.Inputs {
 		rel := path.Join(presetsDir, tool, in)

@@ -38,8 +38,8 @@ func derivation(prev *model.Bundle) release.Derivation {
 // is written as the row says.
 func TestTheBumpChangelogAndMapAreDerivedFromTheInputStruct(t *testing.T) {
 	t.Parallel()
-	prev := bundle("1.0.0", nil, rule("r1", model.Active))
-	now := bundle("1.1.0", nil, rule("r1", model.Active), rule("r2", model.Active))
+	prev := bundle("1.0.0", rule("r1", model.Active))
+	now := bundle("1.1.0", rule("r1", model.Active), rule("r2", model.Active))
 	now.Release.Date = "2026-12-06"
 	now.Book.RuleMaps = []model.RuleMapDecl{{Toward: "other", Rows: []model.RuleMapRow{{Left: "r1", Arrived: "r1", Mark: model.MapSame, Reason: "the same"}}}}
 	d := deriveFrom(t, &prev, now)
@@ -63,8 +63,8 @@ func TestTheBumpChangelogAndMapAreDerivedFromTheInputStruct(t *testing.T) {
 // adds a rule is refused, naming the version its changes make.
 func TestAReleaseWhoseVersionIsNotTheBumpIsRefused(t *testing.T) {
 	t.Parallel()
-	prev := bundle("1.0.0", nil, rule("r1", model.Active))
-	now := bundle("1.0.1", nil, rule("r1", model.Active), rule("r2", model.Active))
+	prev := bundle("1.0.0", rule("r1", model.Active))
+	now := bundle("1.0.1", rule("r1", model.Active), rule("r2", model.Active))
 	d := deriveFrom(t, &prev, now)
 	if len(d.Refusals) != 1 || !strings.Contains(d.Refusals[0].Why, "1.1.0") {
 		t.Errorf("refusals %v; want one naming 1.1.0", d.Refusals)
@@ -75,7 +75,7 @@ func TestAReleaseWhoseVersionIsNotTheBumpIsRefused(t *testing.T) {
 // is an added entry and the bump is major, as the contract's first release is.
 func TestAFirstReleaseAddsEveryRuleAndIsMajor(t *testing.T) {
 	t.Parallel()
-	d := deriveFrom(t, nil, bundle("1.0.0", nil, rule("r1", model.Active), rule("r2", model.Active)))
+	d := deriveFrom(t, nil, bundle("1.0.0", rule("r1", model.Active), rule("r2", model.Active)))
 	got := d.Changelog
 	if d.Bumped.Level != release.LevelMajor || got.Bump != "major" || len(got.Entries) != 2 || len(d.Refusals) > 0 {
 		t.Fatalf("derived %+v; want a major release of two entries and no refusal", d)
@@ -91,7 +91,7 @@ func TestAFirstReleaseAddsEveryRuleAndIsMajor(t *testing.T) {
 // first release's case. Control above: the same bundle flagged first is not.
 func TestAReleaseWithNoPreviousBundleThatIsNotFirstIsRefused(t *testing.T) {
 	t.Parallel()
-	d, err := release.Derive(bundle("1.1.0", nil, rule("r1", model.Active)), release.Derivation{Actions: table()})
+	d, err := release.Derive(bundle("1.1.0", rule("r1", model.Active)), release.Derivation{Actions: table()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestAReleaseWithNoPreviousBundleThatIsNotFirstIsRefused(t *testing.T) {
 // the last tag's, so a release named 1.0 has no bump to be counted.
 func TestAFirstReleaseWithABadVersionIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := release.Derive(bundle("1.0", nil, rule("r1", model.Active)), derivation(nil))
+	_, err := release.Derive(bundle("1.0", rule("r1", model.Active)), derivation(nil))
 	if err == nil {
 		t.Fatal("a first release named 1.0 was derived")
 	}
@@ -114,7 +114,7 @@ func TestAFirstReleaseWithABadVersionIsRefused(t *testing.T) {
 // rulebook is not among Toward is named, not skipped.
 func TestAMapTheBookDeclaresWithNoRulebookHandedInIsRefused(t *testing.T) {
 	t.Parallel()
-	now := bundle("1.0.0", nil, rule("r1", model.Active))
+	now := bundle("1.0.0", rule("r1", model.Active))
 	now.Book.RuleMaps = []model.RuleMapDecl{{Toward: "elsewhere"}}
 	d := deriveFrom(t, nil, now)
 	if len(d.Refusals) != 1 || !strings.Contains(d.Refusals[0].Subject, "elsewhere") {

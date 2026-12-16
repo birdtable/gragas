@@ -16,7 +16,7 @@ func releaseFiles() map[string]string { return map[string]string{"parts.yaml": "
 
 // firstPin pins the release v1.0.0 by its version alone, with no content
 // hash: a first pin, which fetch reads and Load refuses.
-const firstPin = "rulebook: rulebook\nsource: " + releaseFrom + "\nparts: [base]\nformat: 2\nversion: 1.0.0\n"
+const firstPin = `{"format":1,"parts":["base"],"rulebook":"rulebook","source":"` + releaseFrom + `","version":"1.0.0"}` + "\n"
 
 // releaseSum is the sum of the release's tree as the world's Remote sums it,
 // read from a world of its own so the world under test fetches nothing.
@@ -136,7 +136,7 @@ func TestFetchRefusesAReleaseWhoseHashIsNotThePins(t *testing.T) {
 	if hr.Word() != model.Refused {
 		t.Errorf("Word() = %q, want %q", hr.Word(), model.Refused)
 	}
-	for _, s := range []string{pinName + ":6:", "content hash " + sum, "content_hash is " + other} {
+	for _, s := range []string{pinName + ":1:", "content hash " + sum, "content_hash is " + other} {
 		if !strings.Contains(err.Error(), s) {
 			t.Errorf("Fetch = %q, want it to name %q", err, s)
 		}
@@ -215,13 +215,13 @@ func TestFetchWithNoGitIsNotReady(t *testing.T) {
 	w.RemoteMissing()
 	p := w.Ports()
 	_, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
-	notReady(t, err, pinName+":5:", "programs.git", "GRAGAS_GIT")
+	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
 	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
-	notReady(t, err, pinName+":5:", "programs.git", "GRAGAS_GIT")
+	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
 	w.Seed(repoDir, git(map[string]string{pinName: firstPin}))
 	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
-	notReady(t, err, pinName+":5:", "programs.git", "GRAGAS_GIT")
+	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
 }

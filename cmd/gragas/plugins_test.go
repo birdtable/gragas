@@ -48,7 +48,7 @@ func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 		t.Fatal("world's Plugins is no *plugin.Host")
 	}
 	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
-	tr, err := host.Try(t.Context(), plugin.Manifest{}, []byte(spinningModule))
+	tr, err := host.Try(t.Context(), plugin.Tool{}, []byte(spinningModule))
 	if err != nil {
 		t.Fatalf("Try of an endless loop = %v; want it compiled", err)
 	}
@@ -64,22 +64,9 @@ func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 // standinManifest is a manifest of standin 1.0.0 for module that the engine's
 // judgement passes.
 func standinManifest(module []byte) []byte {
-	return []byte(`contract: 2
-needs: []
-name: standin
-version: 1.0.0
-tool: standin
-tool_versions: ">=1.0.0 <2.0.0"
-targets: [source]
-provides: [plan, entries]
-extends: false
-warning: false
-programs:
-  - id: standin
-    path: bin/standin
-    version_argv: [--version]
-    versions: ">=1.0.0 <2.0.0"
-wasm: ` + porttest.Wasm(module) + "\n")
+	return []byte(`{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries"], "delivery": "none", "extends": false, "warning": false,
+"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}],
+"wasm": "` + porttest.Wasm(module) + `"}` + "\n")
 }
 
 // refusing is a Trust that approves nothing and counts its asks. The host

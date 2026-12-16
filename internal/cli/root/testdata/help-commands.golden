@@ -2,40 +2,12 @@
   gragas validate --json                     as one JSON document
   gragas rule new                            add a draft rule
   gragas rule retire <id>                    retire a rule and keep its id
-  gragas term new                            define a term
-  gragas term retire <slug>                  retire a term nothing uses
-  gragas source new                          record a source
-  gragas source edit <slug>                  change a source
-  gragas decision new                        record a decision
-  gragas decision supersede <slug>           supersede a decision by a new one
-  gragas undo                                show the plan
-  gragas undo --entry 12 --apply             carry it out
-  gragas guard edit                          judge an edit on standard input
-  gragas guard staged                        judge the staged change
-  gragas import <folder>                     show the plan
-  gragas import <folder> --apply             carry it out
-  gragas fix                                 show the menu over the findings
-  gragas fix --pick <rule>:confirm --apply   carry out the fixes picked
-  gragas attention                           list it
-  gragas attention --json                    as one JSON document
-  gragas history                             list the entries
-  gragas history <id>                        list the entries for one rule
-  gragas bind <id> --key <entry>             show the plan
-  gragas bind <id> --apply                   carry it out
-  gragas rebind <id> --to-key <new>          show the plan
-  gragas rebind <id> --apply                 carry it out
-  gragas unbind <id> --key <entry>           show the plan
-  gragas unbind <id> --apply                 carry it out
-  gragas conflicts                           list them
-  gragas conflicts --json                    as one JSON document
   gragas coverage                            list it
   gragas coverage --json                     as one JSON document
   gragas tools                               list them
   gragas tools --json                        as one JSON document
   gragas plugin test <folder>                run the checks over one bundle
   gragas plugin contract --json              say the contract number and features, as one JSON document
-  gragas resolve                             list it
-  gragas resolve --json                      as one JSON document
   gragas explain <id>                        say what holds a rule
   gragas explain <tool> <key>                say which rules hold it
   gragas preset                              show the preset files that are new or differ

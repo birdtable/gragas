@@ -102,33 +102,12 @@ func TestThePtyRefusal(t *testing.T) {
 	runJourney(t, "refusal")
 }
 
-// TestThePtyDecisionPrompt: term retire with no decision asks for its title
-// and its text at a terminal, in rule retire's two questions, each naming the
-// flag that answers it in a script; a question left empty ends declined,
-// naming it. Risk: term retire refusing a person who could have
-// answered, or asking in a shape of its own.
-func TestThePtyDecisionPrompt(t *testing.T) {
-	t.Parallel()
-	runJourney(t, "prompt")
-}
-
 // TestThePtyProve: prove --apply at a terminal runs the standin's case, tells
 // its progress and ends done, the grid written. Risk: progress that runs past
 // the screen or is left on it over the ending.
 func TestThePtyProve(t *testing.T) {
 	t.Parallel()
 	runJourney(t, "prove")
-}
-
-// TestThePtyOwnerFlow: the owner at a terminal, in a
-// rulebook under git: rule new and rule promote each applied, a status
-// changed by hand refused by guard staged naming the command that records it,
-// and check over the promote committed whole ending done against the base.
-// Risk: the flow a person runs most draws a screen that misleads them, or a
-// refusal that names no way through.
-func TestThePtyOwnerFlow(t *testing.T) {
-	t.Parallel()
-	runJourney(t, "owner")
 }
 
 // TestThePtyLink: explain at a terminal, in the link journey's rulebook

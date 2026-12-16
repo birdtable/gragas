@@ -463,7 +463,7 @@ type Lock interface {
 // merge, and none, an empty list, for histories with no common commit; a
 // rev that does not exist is an error matching ErrNoRev. It is a capability
 // a caller tests for by type assertion, kept off the interface, which holds
-// ten methods (go.style.1). guard staged and the gate ask it of a merge
+// ten methods (go.style.1). the gate asks it of a merge
 // whose sides have no one merge base, and judge no such merge without it.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.
@@ -784,9 +784,10 @@ type Ports struct {
 	Dependencies Dependencies `port:"optional"`
 	// Store is the twenty-first port: the published tables and rule files, handed
 	// to it as values and bytes and loaded into a store the core asks, declared
-	// in store.go. It reads no folder and takes no path. Optional until its
-	// adapter is filled in cmd/gragas; no command asks it yet.
-	Store Store `port:"optional"`
+	// in store.go. It reads no folder and takes no path. Required: cmd/gragas
+	// fills it, and gragas validate asks it through coreapi.ValidateTables
+	// without a test for its absence.
+	Store Store `port:"required"`
 }
 
 // Bundles is the installed bundles of one root as they lie on disk: the lock's
@@ -809,7 +810,7 @@ type Bundles interface {
 	// an error that names it.
 	List(ctx context.Context, root string) ([]model.PluginRef, error)
 	// Read is the bundle the lock of root names under ref: the lock's digest,
-	// the bytes of plugin.yaml and plugin.wasm and of every other regular file
+	// the bytes of manifest.json and plugin.wasm and of every other regular file
 	// of its folder, each whole, the others by path, and the digest of the
 	// bundle, pluginbundle.Digest of those very files, from the one read that
 	// answers them, never from a second read of the folder. A ref the lock does not

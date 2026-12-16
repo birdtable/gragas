@@ -149,25 +149,6 @@ func TestLoadBookNamedWithoutAListIsANoticeAndABadPatternIsNotReady(t *testing.T
 	}
 }
 
-func TestAStaleTranslationIsANoticeInTheReportAndNeverAFinding(t *testing.T) {
-	t.Parallel()
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/translations.schema.json")
-	stale := "format: 3\ntranslations:\n  - entity: rule:go.errors.1\n    field: statement\n    language: fr\n    text: x\n    hash: sha256:" + strings.Repeat("0", 64) + "\n"
-	root := w.Seed("repo", map[string]string{"rulebook.yaml": bookIdentity, "structure.yaml": bookStructure, "language/go/rules/errors.yaml": bookRules, "translations/fr/errors.yaml": stale})
-	r, err := coreapi.LoadBook(t.Context(), w.Ports(), root)
-	if err != nil || len(r.Findings) != 0 {
-		t.Fatalf("report = %+v, %v", r.Findings, err)
-	}
-	found := false
-	for _, n := range r.Notices {
-		found = found || (n.Entity == "translations/fr/errors.yaml:3" && strings.Contains(n.Msg, "is stale"))
-	}
-	if !found {
-		t.Errorf("notices = %+v", r.Notices)
-	}
-}
-
 // TestLoadBookOfAnOverlayNotesItsParentNotFetched: nothing fetches a parent
 // yet, so an overlay's report holds the notice naming the pin and the checks
 // skipped, and no finding: the closing word is the one its files make. A

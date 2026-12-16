@@ -21,7 +21,6 @@ import (
 	"github.com/birdtable/go-run/version"
 	"github.com/spf13/cobra"
 
-	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
@@ -153,13 +152,6 @@ type session struct {
 	faultNext string
 	// finished is whether the run record is closed and the lock released.
 	finished bool
-	// capture is set on a replay of guard staged: the plan step hands it the
-	// change and ends, planning nothing.
-	capture *captured
-	// crashJournal journals the refusal of a command that fails closed, should
-	// it crash; a command sets it once it has a root to journal in, and it is
-	// nil before.
-	crashJournal func() error
 }
 
 // exitCode carries a command's exit status out through cobra, which deals in
@@ -268,8 +260,7 @@ func (s *session) finish(ctx context.Context, code int) {
 // crashed ends a run a panic cut short, on the closing word "failed": it
 // names the command and the run, says the trace on standard error alone, and
 // gives the one JSON document under --json. It is called from the root's one
-// recover, and it returns a code that is never 0: that of "failed", or of
-// "refused" for a command that fails closed (kit.FailsClosed).
+// recover, and it returns a code that is never 0: that of "failed".
 func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.Command, args []string) int {
 	name, end := crashedIn(tree, args)
 	// The trace names no value; the panic's own line comes first, as Go's does.
@@ -277,12 +268,6 @@ func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.
 	what := fmt.Sprintf("`%s` hit a bug and stopped: %s", name, strings.TrimSpace(strings.SplitN(fmt.Sprint(v), "\n", 2)[0]))
 	if id := s.rec.id(); id != "" {
 		what += ", run " + id
-	}
-	if end.word == model.Refused {
-		what += ", so what it was asked is refused" + s.journalCrash()
-		// The two lines the hook hands the agent, as the guard's own refusal
-		// says them on standard error.
-		s.sayAside([]string{"refused: " + what, "instead: " + end.next})
 	}
 	// The sentence names the command in backticks: that is the answer's next
 	// when the ending gives none.
@@ -295,24 +280,8 @@ func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.
 	return code
 }
 
-// journalCrash journals the refusal of a crashed command that fails closed,
-// through the journal its command handed the session once it had a root,
-// and is what the ending adds: nothing when the line is written, and
-// otherwise why no line is kept, a journal that could not be written or a
-// crash that came before the root was open.
-func (s *session) journalCrash() string {
-	if s.crashJournal == nil {
-		return ". No refusal is journalled: the crash came before the rulebook's root was opened"
-	}
-	if err := s.crashJournal(); err != nil {
-		return ". The refusal could not be journalled: " + err.Error()
-	}
-	return ""
-}
-
 // crashedIn is the command a crashed run was in, "gragas" when the tree has
-// none to name, and how it ends: failed, or refused with its line to type for
-// a command whose crash is a no, so the guard's hook reads it as a no.
+// none to name, and how it ends: failed.
 func crashedIn(tree *cobra.Command, args []string) (string, ending) {
 	if tree == nil {
 		return "gragas", ending{word: model.Failed}
@@ -320,9 +289,6 @@ func crashedIn(tree *cobra.Command, args []string) (string, ending) {
 	c, _, err := tree.Find(args)
 	if err != nil || c == nil {
 		return "gragas", ending{word: model.Failed}
-	}
-	if next, ok := c.Annotations[kit.FailsClosed]; ok {
-		return c.CommandPath(), ending{word: model.Refused, next: next}
 	}
 	return c.CommandPath(), ending{word: model.Failed}
 }

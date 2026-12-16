@@ -90,7 +90,7 @@ func testedVersionOf(tested *model.Tested, tool string) string {
 // servesTested says whether the plugin of m serves the version of its tool the
 // tested set names; false where the set names none or the range cannot be
 // read, which a rank reports when it asks.
-func servesTested(tested *model.Tested, m plugin.Manifest) bool {
+func servesTested(tested *model.Tested, m plugin.Tool) bool {
 	v := testedVersionOf(tested, m.Tool)
 	if v == "" {
 		return false

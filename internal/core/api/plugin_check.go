@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/wire"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -37,7 +38,7 @@ func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTe
 		return out, fmt.Errorf("the bundle %s could not be opened: %w", dir, err)
 	}
 	b := plugintest.Bundle{Version: path.Base(dir), Name: path.Base(path.Dir(dir))}
-	if b.Manifest, err = readOptional(p, root, "plugin.yaml"); err != nil {
+	if b.Manifest, err = readOptional(p, root, pluginbundle.ManifestFile); err != nil {
 		return out, err
 	}
 	if b.Wasm, err = readOptional(p, root, "plugin.wasm"); err != nil {

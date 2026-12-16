@@ -49,7 +49,7 @@ func configFloor(name string, loadsCode bool) (plugin.Level, model.Level) {
 }
 
 // loadsCode is the manifest's config_loads_code, false when it is left out.
-func loadsCode(m plugin.Manifest) bool {
+func loadsCode(m plugin.Tool) bool {
 	return m.ConfigLoadsCode != nil && *m.ConfigLoadsCode
 }
 

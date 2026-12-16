@@ -89,7 +89,7 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 	bundles := &porttest.Bundles{}
 	put := func(r model.PluginRef, m mod, replace ...string) []byte {
 		module := m.bytes()
-		named := append([]string{"name: standin", "name: " + r.Name, "version: 1.0.0", "version: " + r.Version}, replace...)
+		named := append([]string{`"name": "standin"`, `"name": "` + r.Name + `"`, `"version": "1.0.0"`, `"version": "` + r.Version + `"`}, replace...)
 		bundles.Put(at, r, manifestOf(t, module, named...), module)
 		return module
 	}
@@ -105,10 +105,10 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 		port.ErrFeature:     ref("r-feature", "1.0.0"),
 		port.ErrModule:      ref("r-module", "1.0.0"),
 	}
-	put(refused[port.ErrManifest], say("ok"), "warning: false", "warning: false\nlater: true")
+	put(refused[port.ErrManifest], say("ok"), `"warning": false`, `"warning": false, "later": true`)
 	put(refused[port.ErrNotApproved], say("ok"))
-	put(refused[port.ErrContract], say("ok"), "contract: 2", "contract: 1")
-	put(refused[port.ErrFeature], say("ok"), "needs: []", "needs: [streams]")
+	put(refused[port.ErrContract], say("ok"), `"contract": 3`, `"contract": 1`)
+	put(refused[port.ErrFeature], say("ok"), `"needs": []`, `"needs": ["streams"]`)
 	noStart := say("ok")
 	noStart.exports = noStart.exports[1:]
 	put(refused[port.ErrModule], noStart)
@@ -151,7 +151,7 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 	h, err := New(Config{
 		Bundles:  bundles,
 		Trust:    approvedBut{no: unapproved.Locked},
-		Judge:    func(plugin.Manifest) error { return nil },
+		Judge:    func(plugin.Tool) error { return nil },
 		Codec:    codec,
 		Features: []string{},
 		Reserved: reservedOfTheRows(),

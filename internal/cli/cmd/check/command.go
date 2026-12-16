@@ -31,8 +31,7 @@ const rulebookLong = `In a folder that holds one rulebook.yaml it checks the
 rulebook: validate's findings, then its history
 against the merge base of HEAD and the base ref (the
 base-ref setting, or GRAGAS_BASE_REF): no line of the
-merge base rewritten, no broken link or gap, each commit
-since held to its own entries as guard staged holds one,
+merge base rewritten, no broken link or gap,
 no pin or governance changed without its entry, and no
 rule on trial past the merge base's window. Where the merge
 base holds one rulebook, a branch that removes it or adds a
@@ -45,7 +44,7 @@ checker code proven below the governance's checker_proof.
 // projectLong is what the help says of a project.
 const projectLong = `
 
-Below a .gragas/pin.yaml, in the repository the pin lies
+Below a .gragas/pin.json, in the repository the pin lies
 in, it checks the project: its tool configs held to the
 bindings of the rulebook the pin names, its tier contract
 and its exemptions. It ends done with the findings listed;
@@ -65,7 +64,7 @@ It writes nothing.
   gragas check --fail-on <kind>`
 
 // noBook is what a refused run says beside the reason.
-const noBook = ". check reads a rulebook, or a project below a .gragas/pin.yaml"
+const noBook = ". check reads a rulebook, or a project below a .gragas/pin.json"
 
 // Row is the one declaration of check (cli.commands.20, .26).
 func Row() kit.Command {
@@ -181,8 +180,8 @@ func notReady(s kit.Session, err error) int {
 
 // said is the sentence beside the closing word.
 func said(r model.RulebookCheck) string {
-	return fmt.Sprintf("%s, %s, %s against %s, %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
-		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Commits, "commit"), model.Plural(r.Releases, "release tag"),
+	return fmt.Sprintf("%s, %s, %s against %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
+		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Releases, "release tag"),
 		model.Plural(r.Presets, "preset file")+" compared")
 }
 

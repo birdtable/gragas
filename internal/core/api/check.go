@@ -7,7 +7,7 @@ import (
 	"io/fs"
 
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -22,16 +22,14 @@ const (
 )
 
 // CheckAsk is one check in a rulebook: the repository's root, the base ref
-// the settings name, "" for none, the names file validate reads, the
-// replayer of the history lines' commands, as guard staged's, and the opener
-// of the repository's history. OpenHistory is called only once the folder is
+// the settings name, "" for none, the names file validate reads and the
+// opener of the repository's history. OpenHistory is called only once the folder is
 // known to hold one rulebook: a folder with none is the old check's, which
 // needs no git.
 type CheckAsk struct {
 	Root        model.Root
 	BaseRef     string
 	NamesFile   string
-	Replay      Replayer
 	OpenHistory func() (port.History, error)
 	// Contracts is the Schema port over the contract's schemas, which the
 	// proof grid is read by. A nil Contracts refuses a rulebook that holds a
@@ -46,10 +44,7 @@ type CheckAsk struct {
 // CheckRulebook is gragas check in a rulebook (S14, S40, A38): validate's
 // findings of the working folder, then the gate over HEAD's history against
 // the merge base of HEAD and the base ref, read through History and never
-// from the disk (cli.process.2). Each commit since the merge base is judged
-// as guard staged judges a commit a merge brings in, so a change committed
-// with the hooks bypassed is found as the hook would have found it
-// (agents.guards.1). The listing and its word come from this one function
+// from the disk (cli.process.2). The listing and its word come from this one function
 // (cli.commands.17). No base ref, no git, a shallow clone, or a base ref with
 // no one merge base with HEAD is a refusal, not ready, naming what to set or
 // fetch. The error is a folder with no rulebook, or one not ready to read,
@@ -64,7 +59,7 @@ type CheckAsk struct {
 func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.RulebookCheck, *model.Refusal, error) {
 	// The one rulebook first, before the names file or the journal is read.
 	if _, err := format.Find(p.Tree, ask.Root); err != nil {
-		if !noOneBook(err) || ask.BaseRef == "" || ask.Replay == nil || ask.OpenHistory == nil {
+		if !noOneBook(err) || ask.BaseRef == "" || ask.OpenHistory == nil {
 			return model.RulebookCheck{}, nil, fmt.Errorf("find the rulebook: %w", err)
 		}
 		return checkGone(ctx, p, ask, err)
@@ -73,7 +68,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
-	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: lifecycle.NotAvailable()}
+	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: release.NotAvailable()}
 	if err := proofFindings(p, ask, rep, &out); err != nil {
 		return out, nil, err
 	}
@@ -86,8 +81,8 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		}
 		return out, &r, err
 	}
-	if ask.Replay == nil || ask.OpenHistory == nil {
-		return out, nil, errors.New("check needs a replayer and a history")
+	if ask.OpenHistory == nil {
+		return out, nil, errors.New("check needs a history")
 	}
 	h, err := ask.OpenHistory()
 	if r, ok := AsRefusal(err); ok {
@@ -104,30 +99,30 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	if err := gateLink(ctx, p, ask.Root, rep, &in, &out); err != nil {
 		return out, nil, err
 	}
-	out.Gate = lifecycle.Gate(in)
+	out.Gate = release.Gate(in)
 	return out, nil, ctx.Err()
 }
 
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
 // at the merge base, each commit since judged, and the releases.
-func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.RulebookCheck) (lifecycle.GateIn, *model.Refusal, error) {
+func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
 	base, err := p.History.Base(ctx, ask.Root, ask.BaseRef, "HEAD")
 	if r, ok := gitRefusal(err, ask.BaseRef); ok {
-		return lifecycle.GateIn{}, r, nil
+		return release.GateIn{}, r, nil
 	}
 	if err != nil {
-		return lifecycle.GateIn{}, nil, err
+		return release.GateIn{}, nil, err
 	}
 	out.Base = base
 	head, err := newRevTree(ctx, p.Tree, p.History, ask.Root, "HEAD", false)
 	if err != nil {
-		return lifecycle.GateIn{}, nil, err
+		return release.GateIn{}, nil, err
 	}
 	at, err := newRevTree(ctx, p.Tree, p.History, ask.Root, base, false)
 	if err != nil {
-		return lifecycle.GateIn{}, nil, err
+		return release.GateIn{}, nil, err
 	}
-	var in lifecycle.GateIn
+	var in release.GateIn
 	was, err := format.Load(ctx, at, p.Schema, ask.Root)
 	switch {
 	case noOneBook(err):
@@ -162,64 +157,27 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 	if in.History, err = readOr(head, ask.Root, hist); err != nil {
 		return in, nil, err
 	}
-	if in.Unrecorded, out.Commits, err = judgeCommits(ctx, p, ask, base, hist); err != nil {
-		return in, nil, err
-	}
 	in.Releases, out.Releases, err = releases(ctx, p, ask.Root, hist)
 	if err == nil && out.Releases == 0 {
-		out.Unavailable = append(out.Unavailable, lifecycle.NoReleaseRead())
+		out.Unavailable = append(out.Unavailable, release.NoReleaseRead())
 	}
 	return in, nil, err
 }
 
-// judgeCommits judges each commit since base as guard staged judges a commit
-// a merge brings in: against its own parent, so a branch that merged
-// another holds each side's plans over the tree they were made on. Every
-// commit is judged, never only up to the first refused: a commit after a
-// hand edit is held to its own lines over a parent that holds the edit.
-func judgeCommits(ctx context.Context, p port.Ports, ask CheckAsk, base, hist string) ([]model.GateFinding, int, error) {
-	commits, err := p.History.Commits(ctx, ask.Root, base, "HEAD")
-	if err != nil {
-		return nil, 0, err
-	}
-	s := &staged{ctx: ctx, p: p, ask: StagedAsk{Root: ask.Root, Replay: ask.Replay}}
-	var out []model.GateFinding
-	for _, c := range commits {
-		// A merge whose sides have more than one merge base, as after a
-		// criss-cross merge, is held to each (staged.threeWay); one whose
-		// sides have none is refused, and so is a finding here.
-		g, why, hint, err := s.broughtIn(c)
-		switch {
-		case err != nil:
-			return nil, 0, err
-		case why == "":
-		case len(g.Changes) > 0:
-			out = append(out, lifecycle.Unrecorded(short(c.ID), g.Changes)...)
-		default:
-			file := g.Path
-			if file == "" {
-				file = hist
-			}
-			out = append(out, lifecycle.UnrecordedCommit(short(c.ID), file, why, hint))
-		}
-	}
-	return out, len(commits), ctx.Err()
-}
-
 // releases are the repository's release tags, each with the digests of the
 // entries history.jsonl holds at it, and how many release tags it read. A tag
-// that is not of the release form (lifecycle.IsReleaseTag) is no release and
+// that is not of the release form (release.IsReleaseTag) is no release and
 // is not read; a release tag with no history.jsonl at that path shipped no
 // entry, and is read but left out of the list.
-func releases(ctx context.Context, p port.Ports, root model.Root, hist string) ([]lifecycle.Release, int, error) {
+func releases(ctx context.Context, p port.Ports, root model.Root, hist string) ([]release.Release, int, error) {
 	tags, err := p.History.Tags(ctx, root)
 	if err != nil {
 		return nil, 0, err
 	}
-	var out []lifecycle.Release
+	var out []release.Release
 	read := 0
 	for _, t := range tags {
-		if !lifecycle.IsReleaseTag(t.Name) {
+		if !release.IsReleaseTag(t.Name) {
 			continue
 		}
 		read++
@@ -230,8 +188,8 @@ func releases(ctx context.Context, p port.Ports, root model.Root, hist string) (
 		if err != nil {
 			return nil, 0, err
 		}
-		r := lifecycle.Release{Name: t.Name}
-		for _, e := range lifecycle.ReadFile(b).Entries {
+		r := release.Release{Name: t.Name}
+		for _, e := range release.ReadFile(b).Entries {
 			r.Entries = append(r.Entries, e.Digest)
 		}
 		out = append(out, r)

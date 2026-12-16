@@ -261,12 +261,12 @@ func unseededTable() []unseededCase {
 		// A module nobody scripted is no module a plugin's is: the try is
 		// port.ErrModule, and nothing ran.
 		{method: "Plugins.Try", answers: port.ErrModule, call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Plugins.Try(ctx, plugin.Manifest{}, []byte("\x00asm\x01\x00\x00\x00"))
+			_, err := p.Plugins.Try(ctx, plugin.Tool{}, []byte("\x00asm\x01\x00\x00\x00"))
 			return err
 		}},
 		// A tool nobody seeded is not on this machine: the step is not ready.
 		{method: "Steps.Bind", answers: port.ErrStepNotReady, call: func(ctx context.Context, p port.Ports) error {
-			m := plugin.Manifest{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0"}}}}
+			m := plugin.Tool{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0"}}}}
 			_, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: m, Root: root, Floor: plugin.LevelIsolated,
 				Note:    func(context.Context, plugin.Noted) error { return nil },
 				Scratch: model.Scratch{Dir: "/x/scratch", Level: model.Isolated, Seconds: 60}})

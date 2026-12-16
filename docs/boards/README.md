@@ -17,7 +17,6 @@ Each screen is a `text` block followed by two lines in the same shape: `Ends:` n
 | [Destructive step](destructive-step.md) | the yes and the typed name for steps that are hard to take back |
 | [Closing words](closing-words.md) | the eight endings, one screen each |
 | [Init](init.md) | the first question in a folder that is neither a project nor a rulebook |
-| [Guard](guard.md) | the refusal of a change that skips the history |
 | [Findings](findings.md) | a listing that ends on findings |
 | [Busy](busy.md) | a run that finds another run holding the lock |
 | [Journal](journal.md) | the listing of past runs |

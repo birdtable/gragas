@@ -42,11 +42,11 @@ func (p pinned) want() release.Want {
 
 // lockCommit is the commit lock holds the tag of the release l pins at, ""
 // when the lock holds another release or none, or holds no commit.
-func lockCommit(l project.Loaded, lock *model.ProjectLock) string {
-	if lock == nil || l.Pin.Version == "" || lock.ReleaseVersion() != l.Pin.Version || lock.Release.Rulebook != l.Pin.Rulebook {
+func lockCommit(l project.Loaded, lock *model.LockRecord) string {
+	if lock == nil || l.Pin.Version == "" || lock.ReleaseVersion() != l.Pin.Version || lock.Release != l.Pin.Rulebook {
 		return ""
 	}
-	return lock.Release.Commit
+	return lock.Commit
 }
 
 // formRefused is the *ParentError of a pin whose content hash is empty or

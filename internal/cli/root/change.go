@@ -1,0 +1,145 @@
+package root
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// ruleChange makes the change of a rule command and runs it through the form.
+func (s *session) ruleChange(ctx context.Context, c *cobra.Command, args []string, mk func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error)) int {
+	return s.changeWith(ctx, c, args, mk, s.canAsk())
+}
+
+// changeWith is ruleChange, and asks at a terminal only when asking is true: a
+// command whose plan is not the plan it applies (plugin record, whose apply
+// runs a tool) never asks, and is applied by --apply alone.
+func (s *session) changeWith(ctx context.Context, c *cobra.Command, args []string, mk func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error), asking bool) int {
+	return s.changeRun(ctx, c, args, mk, planRun{ask: asking})
+}
+
+// changeRun is changeWith with the form's run pr: whether it asks, and for a
+// step that cannot be taken back, the name it asks for. The command, the
+// change and the apply line are filled in here; a step with a name is applied
+// by a line that gives it, --confirm and the name.
+func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string, mk func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error), pr planRun) int {
+	root, ok := s.folder()
+	if !ok {
+		return exit.Failed
+	}
+	argv, end := ruleArgv(c, args)
+	record, line, err := s.planLinesAt(argv, end)
+	if err == nil && pr.name != "" {
+		_, line, err = s.planLinesAt(slices.Concat(argv[:end], []string{"--confirm", pr.name}, argv[end:]), end+2)
+	}
+	if err != nil {
+		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
+	}
+	ask := model.ChangeAsk{Root: root, Command: record, Applies: line, Line: s.line, Who: c.CommandPath(),
+		Run: s.rec.id(), Engine: s.build.String(), NamesFile: s.p.Config.NamesFile}
+	if ask.Run == "" {
+		// a plan that is not applied has no run record; the label stands for it
+		ask.Run = "dry-run"
+	}
+	h, err := s.p.History(ask.Run)
+	switch {
+	case errors.Is(err, ErrNoGit):
+		return s.noGit()
+	case err != nil:
+		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()})
+	}
+	w := s.p.World
+	w.History = h
+	ch, ref, err := mk(w, ask)
+	next, byPlugin := coreapi.PluginNext(err)
+	switch {
+	case byPlugin:
+		// a value no installed plugin ranks, or a plugin not approved
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
+	case ref != nil:
+		return s.end(ending{word: ref.Word(), what: ref.Observed(), next: ref.Hint()})
+	case errors.Is(err, coreapi.ErrNotReady):
+		// validate names what is not ready: a file the engine cannot read; a
+		// parent not read at its pin names its own next line, the same
+		// command with --apply, which fetches it
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
+	case errors.Is(err, coreapi.ErrNothingToUpgrade):
+		return s.end(ending{word: model.Done, what: err.Error()})
+	case err != nil:
+		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error()})
+	}
+	pr.cmd, pr.change = c, ch
+	if !pr.shown {
+		// a shown plan names its own line: it has no --apply to give
+		pr.next = line
+	}
+	return s.plan(ctx, pr)
+}
+
+// noGit ends a run that needs the history of the repository when the settings
+// name no git: programs.git, or GRAGAS_GIT over it, is where the path to it
+// comes from.
+func (s *session) noGit() int {
+	return s.end(ending{word: model.NotReady, what: "this needs git to name who made the change, and the settings name none: set programs.git to git's absolute path, or GRAGAS_GIT (docs/settings.md)", next: "gragas help"})
+}
+
+// applyGiven is whether the command was given --apply.
+func applyGiven(c *cobra.Command) bool {
+	on, err := c.Flags().GetBool("apply")
+	return err == nil && on
+}
+
+// ruleArgv is the words of applies, before --apply and any quoting, and the
+// index where its flags end: that of the -- it writes, else len(argv). A bool flag the person set to false is replayed
+// as --x=false, for a bare --x means true. The arguments come
+// after the flags and a -- where any starts with a dash, so none is replayed
+// as a flag; with none that does, they stay before the flags as typed.
+func ruleArgv(c *cobra.Command, args []string) ([]string, int) {
+	argv := strings.Fields(c.CommandPath())
+	dashed := slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") })
+	if !dashed {
+		argv = append(argv, args...)
+	}
+	c.Flags().Visit(func(f *pflag.Flag) {
+		if f.Name == "apply" || f.Name == "confirm" {
+			// the yes and the name are answers, not the command: the record
+			// is the same however they were given
+			return
+		}
+		if f.Value.Type() == "bool" {
+			if f.Value.String() == "false" {
+				argv = append(argv, "--"+f.Name+"=false")
+			} else {
+				argv = append(argv, "--"+f.Name)
+			}
+			return
+		}
+		for _, v := range flagValues(f) {
+			argv = append(argv, "--"+f.Name, v)
+		}
+	})
+	end := len(argv)
+	if dashed {
+		argv = append(argv, "--")
+		argv = append(argv, args...)
+	}
+	return argv, end
+}
+
+// flagValues are the values a flag was given, one for a plain flag and each
+// for a repeatable one.
+func flagValues(f *pflag.Flag) []string {
+	if sv, ok := f.Value.(pflag.SliceValue); ok {
+		return sv.GetSlice()
+	}
+	return []string{f.Value.String()}
+}

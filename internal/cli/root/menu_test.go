@@ -136,8 +136,8 @@ func TestThePlaceIsReadFromTheWorkingFolder(t *testing.T) {
 		{"nothing", map[string]string{"README.md": "x"}, PlaceNeither},
 		{"identity file", map[string]string{"rulebook.yaml": "x"}, PlaceRulebook},
 		{"schema v2 rulebook", map[string]string{"rulebook/parts.yaml": "x"}, PlaceRulebook},
-		{"pin", map[string]string{".gragas/pin.yaml": "x"}, PlaceProject},
-		{"both", map[string]string{"rulebook.yaml": "x", ".gragas/pin.yaml": "x"}, PlaceBoth},
+		{"pin", map[string]string{".gragas/pin.json": "x"}, PlaceProject},
+		{"both", map[string]string{"rulebook.yaml": "x", ".gragas/pin.json": "x"}, PlaceBoth},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -199,7 +199,7 @@ func TestTheBareCommandAtATerminalOffersTheMenuAndRunsThePick(t *testing.T) {
 	p.Config = config.Config{StateDir: t.TempDir()}
 	p, sc := attach(t, p)
 	sc.out.SeedTerminal(porttest.Term{Asking: true, Picks: []string{"version"}})
-	sc.out.Seed(".", map[string]string{".gragas/pin.yaml": "x"})
+	sc.out.Seed(".", map[string]string{".gragas/pin.json": "x"})
 	p.World = sc.out.Ports()
 	if code := Execute(context.Background(), p); code != exit.Done {
 		t.Fatalf("exit %d, want %d", code, exit.Done)

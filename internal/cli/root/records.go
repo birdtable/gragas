@@ -36,20 +36,6 @@ func (k kitSession) keepSeconds() (int64, error) {
 	return secs, nil
 }
 
-// History lists the entries of the history of the working folder.
-func (k kitSession) History(ctx context.Context, ask model.HistoryAsk) (model.HistoryListing, error) {
-	root, err := k.folder()
-	if err != nil {
-		return model.HistoryListing{}, err
-	}
-	ask.Root = root
-	got, err := coreapi.History(ctx, k.s.p.World, ask)
-	if err != nil {
-		return got, fmt.Errorf("list history: %w", err)
-	}
-	return got, nil
-}
-
 // CacheList lists what the kinds of the cache hold.
 func (k kitSession) CacheList(ctx context.Context) (model.CacheListing, error) {
 	st := k.s.p.Config.Settings

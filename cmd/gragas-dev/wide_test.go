@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // wideModule is a module of five packages: core, which a, b and c import (more than half), and a leaf.
@@ -22,7 +22,8 @@ func wideModule(t *testing.T) string {
 	put(t, dir, "store/go.mod", "module example.com/m/store\n\ngo 1.24\n")
 	put(t, dir, "store/store.go", "package store\n\nconst S = 1\n")
 	git(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "base")
 	return dir

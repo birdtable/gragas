@@ -77,7 +77,7 @@
         "what": "linters from the golangci-lint preset"
       },
       {
-        "path": ".gragas/lock.yaml",
+        "path": ".gragas/lock.json",
         "what": "the pin of fixture-base 1.2.0"
       },
       {

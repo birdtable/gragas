@@ -47,7 +47,7 @@ func TestInitOffATerminalWithoutKindIsUsage(t *testing.T) {
 }
 
 // TestInitOfARulebookOffATerminalPrintsThePlanAndDeclines: the dry run writes
-// nothing, prints the guard lines and ends declined, exit 6.
+// nothing, prints the ignore line and ends declined, exit 6.
 func TestInitOfARulebookOffATerminalPrintsThePlanAndDeclines(t *testing.T) {
 	t.Parallel()
 	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "rulebook", "--name", "demo", "--owner", "team-a")
@@ -58,7 +58,7 @@ func TestInitOfARulebookOffATerminalPrintsThePlanAndDeclines(t *testing.T) {
 		t.Fatal("the dry run wrote a file")
 	}
 	said := strings.Join(j.sc.out.Said, "\n") + sayOf(j)
-	for _, want := range []string{"gragas guard staged || exit 2", "gragas guard edit", "pre-merge-commit  gragas guard staged --merge-hook || exit 2", ".gragas/state.yaml", "--apply"} {
+	for _, want := range []string{".gragas/state.yaml", "--apply"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("the transcript lacks %q:\n%s", want, said)
 		}
@@ -86,7 +86,7 @@ func TestInitApplyWritesTheRulebook(t *testing.T) {
 // TestInitInARulebookOrAProjectIsNotReady: the folder is already set up.
 func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 	t.Parallel()
-	for file, name := range map[string]string{"rulebook.yaml": "rulebook", ".gragas/pin.yaml": "pinned"} {
+	for file, name := range map[string]string{"rulebook.yaml": "rulebook", ".gragas/pin.json": "pinned"} {
 		j := initProcess(t, map[string]string{file: "x"}, "--kind", "rulebook", "--name", "demo", "--owner", "team-a")
 		if code := j.run(); code != exit.NotReady || j.sc.closing() != model.NotReady {
 			t.Errorf("%s: exit %d, word %q; want not ready", file, code, j.sc.closing())
@@ -122,7 +122,7 @@ func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 		if said := strings.Join(j.sc.out.Said, "\n") + sayOf(j); !strings.Contains(said, omit) {
 			t.Errorf("without %s the usage does not name it:\n%s", omit, said)
 		}
-		if j.has(".gragas/pin.yaml") {
+		if j.has(".gragas/pin.json") {
 			t.Errorf("without %s a pin was written", omit)
 		}
 	}
@@ -192,7 +192,7 @@ func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testi
 	if fetches.Load() != 1 {
 		t.Errorf("a run without --apply tried %d fetches, want the one for the plan", fetches.Load())
 	}
-	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"} {
+	for _, p := range []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.yaml"} {
 		if j.has(p) {
 			t.Errorf("the dry run wrote %s", p)
 		}

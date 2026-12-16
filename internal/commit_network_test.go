@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -74,7 +76,8 @@ func commitCalls(t *testing.T, taskfile, task string) []string {
 	}
 	// The Taskfile is staged, an input of every staged-only member, so each runs.
 	gitOut(t, dir, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	gitOut(t, dir, "add", "Taskfile.yml")
 	// GATE is the binary gate-build builds and LAP is the pinned hatch's, and this folder has neither: their
 	// calls answer nothing, as the recorder does for go, so neither stops a member before it runs go.

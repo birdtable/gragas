@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // The history union journeys (A38) run the built binary over a real git
@@ -27,10 +27,7 @@ func unionRepo(t *testing.T, attrs string) (dir string, env map[string]string) {
 	dir, env = stagedRepo(t)
 	write(t, dir, "language/go/rules/errors.yaml", strings.Replace(promoteRules, "statement: Return an error.\n    strength: must", "statement: Return an error.\n    strength: may", 1))
 	for _, slug := range []string{"keep-a", "keep-b"} {
-		if r := run(t, dir, env, "decision", "new", "--decision-slug", slug, "--title", "Keep "+slug, "--text", "Let it run a release.",
-			"--rejected", "wait: slower", "--apply"); r.code != 0 {
-			t.Fatalf("decision new %s: exit %d\n%s%s", slug, r.code, r.stdout, r.stderr)
-		}
+		handDecisionNew(t, dir, slug)
 	}
 	if attrs != "" {
 		write(t, dir, ".gitattributes", attrs)
@@ -42,15 +39,15 @@ func unionRepo(t *testing.T, attrs string) (dir string, env map[string]string) {
 	return dir, env
 }
 
-// unionPromotes promotes go.errors.2 citing keep-a on a branch side, and
-// go.errors.3 citing keep-b on main, each committed; the repository is left
-// on main.
+// unionPromotes writes the promote of go.errors.2 citing keep-a on a branch
+// side, and go.errors.3 citing keep-b on main, by hand, each committed; the
+// repository is left on main. The lines are ones the gate cannot make again,
+// for no command writes a promote now: they serve a journey of git's merge,
+// which judges nothing.
 func unionPromotes(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
 	promote := func(id, slug string) {
-		if r := run(t, dir, env, "rule", "promote", id, "--decision", slug, "--apply"); r.code != 0 {
-			t.Fatalf("rule promote %s --decision %s: exit %d\n%s%s", id, slug, r.code, r.stdout, r.stderr)
-		}
+		promoteCiting(t, dir, env, id, slug)
 		commitAll(t, dir, env)
 	}
 	gitIn(t, dir, env, "checkout", "-q", "-b", "side")
@@ -70,7 +67,8 @@ func TestInitGivesTheHistoryGitsUnionMerge(t *testing.T) {
 	dir, env := newFolder(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	if r := run(t, dir, env, "init", "--kind", "rulebook", "--name", "demo", "--owner", "team-a", "--apply"); r.code != 0 {
 		t.Fatalf("init: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
@@ -81,40 +79,6 @@ func TestInitGivesTheHistoryGitsUnionMerge(t *testing.T) {
 		if got := strings.TrimSpace(gitIn(t, dir, env, "check-attr", "merge", "--", path)); got != path+": merge: "+want {
 			t.Errorf("git check-attr merge %s = %q, want merge %s", path, got, want)
 		}
-	}
-}
-
-// TestTwoBranchesThatEachPromoteMergeByTheUnionWithNoHandStep (A38): with
-// init's line, main's promote of go.errors.3 and side's of go.errors.2 merge
-// with no conflict, history.jsonl holding both sides' lines; guard staged
-// passes the merge, and validate and check against the base end done, with
-// no notice of the union.
-// Risk: the attribute is written but git still conflicts, or the union drops
-// or reorders an entry so the gate refuses the merged chain.
-// Cheaper: none holds it; only a real merge holds what git's union leaves of
-// what the commands wrote.
-func TestTwoBranchesThatEachPromoteMergeByTheUnionWithNoHandStep(t *testing.T) {
-	t.Parallel()
-	dir, env := unionRepo(t, unionLine)
-	unionPromotes(t, dir, env)
-	if err := gitTry(t, dir, env, "merge", "-q", "--no-ff", "--no-commit", "side"); err != nil {
-		t.Fatalf("the merge stopped, want no conflict: %v\n%s", err, gitIn(t, dir, env, "status", "--short"))
-	}
-	hist := read(t, dir, "history.jsonl")
-	for _, id := range []string{"go.errors.2", "go.errors.3"} {
-		if strings.Count(hist, `"entity":"rule:`+id+`"`) != 1 {
-			t.Errorf("the merged history holds %s's promote %d times, want once:\n%s", id, strings.Count(hist, `"entity":"rule:`+id+`"`), hist)
-		}
-	}
-	allowed(t, "guard staged on the merge", staged(t, dir, env))
-	commitAll(t, dir, env)
-	allowed(t, "validate on the merge", run(t, dir, env, "validate"))
-	r := gateCheck(t, dir, env)
-	if out := flat(r.stdout); r.code != 0 || !strings.Contains(out, "0 gate findings against base") || strings.Contains(out, "merge=union") {
-		t.Fatalf("check on the merge: exit %d, want done (0) with no finding and no union notice\n%s%s", r.code, r.stdout, r.stderr)
-	}
-	if rules := read(t, dir, "language/go/rules/errors.yaml"); strings.Count(rules, "status: active") != 2 {
-		t.Errorf("the merged rules do not hold both promotes:\n%s", rules)
 	}
 }
 

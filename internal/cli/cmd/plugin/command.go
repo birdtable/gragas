@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas plugin contract --json", Does: "say the contract number and features, as one JSON document"},
 		},
 		Exits:    []model.Word{model.Done, model.Findings, model.NotReady, model.Refused, model.Declined},
-		Writes:   []string{"this machine's record of approvals (approve)", "plugins/<name>/<version>/ files and plugins/lock.yaml (add)", "plugins/<name>/<version>/ files and plugins/lock.yaml, and the replaced version's files removed (upgrade)", "plugins/<name>/<version>/testdata/ recordings and cases (record)"},
+		Writes:   []string{"this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names)", "plugins/<name>/<version>/ files and plugins/lock.json (add)", "plugins/<name>/<version>/ filesand plugins/lock.json, and the replaced version's files removed (upgrade)", "plugins/<name>/<version>/testdata/ recordings and cases (record)"},
 		JSONKind: "plugin",
 	}
 }
