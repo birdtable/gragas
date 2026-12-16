@@ -85,16 +85,16 @@ func TestACancelledRunSaysItWasStoppedAndWritesNothing(t *testing.T) {
 func TestADryRunWritesNothingAndEndsOnTheApplyLine(t *testing.T) {
 	t.Parallel()
 	f := world(t)
-	j, _ := demoteRun(t, func(p *Process) { p.Runs = f.RunLog() })
+	j, _ := initRun(t, func(p *Process) { p.Runs = f.RunLog() })
 	code := j.run()
 	said := j.sc.output()
 	if code != exit.Declined || len(f.Runs) != 0 {
 		t.Fatalf("exit %d, runs %d; said:\n%s", code, len(f.Runs), said)
 	}
-	if rules, _ := j.sc.out.File(j.root, "language/go/rules/errors.yaml"); !strings.Contains(rules, "status: active") {
-		t.Errorf("the dry run wrote the rule file:\n%s", rules)
+	if j.has("rulebook.yaml") {
+		t.Errorf("the dry run wrote the rulebook")
 	}
-	if !strings.HasSuffix(strings.TrimSpace(said), demoteApply) {
+	if !strings.HasSuffix(strings.TrimSpace(said), initApply) {
 		t.Errorf("the dry run does not end on the apply line:\n%s", said)
 	}
 }
@@ -129,7 +129,7 @@ func TestJSONAnswersWithTheResult(t *testing.T) {
 	t.Parallel()
 	// What a person reads is captured here, where the binary drops it under
 	// --json: the acceptance suite holds that stdout is the document alone.
-	j, out := demoteRun(t, nil, "--json")
+	j, out := initRun(t, nil, "--json")
 	if code := j.run(); code != exit.Declined {
 		t.Fatalf("exit %d, said:\n%s", code, j.told())
 	}
@@ -137,7 +137,7 @@ func TestJSONAnswersWithTheResult(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.String()), &r); err != nil {
 		t.Fatalf("not one JSON document: %v\n%s", err, out)
 	}
-	if r.Schema != coreapi.ResultSchema || r.Command != "rule demote" || r.Ended != "declined" || r.Apply == nil || *r.Apply || len(r.Changes) == 0 {
+	if r.Schema != coreapi.ResultSchema || r.Command != "init" || r.Ended != "declined" || r.Apply == nil || *r.Apply || len(r.Changes) == 0 {
 		t.Errorf("answer = %+v", r)
 	}
 }
@@ -163,8 +163,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"baseline", "bind", "clear", "fixture", "new", "supersede", "fetch", "fix", "restart", "import", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "rebind", "release", "tag", "confirm", "demote", "edit", "exclude", "include", "new", "pair", "promote", "renumber", "replace", "restore", "retire", "edit", "new", "remove", "edit", "new", "retire", "unbind", "undo", "waive", "withdraw"}) {
-		t.Errorf("writing commands = %v, want [baseline bind clear fixture new supersede fetch fix restart import init recover add approve record upgrade preset prove rebind release tag confirm demote edit exclude include new pair promote renumber replace restore retire edit new remove edit new retire unbind undo waive withdraw]", writing)
+	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "edit", "new", "retire", "waive", "withdraw"}) {
+		t.Errorf("writing commands = %v, want [baseline clear fixture fetch init recover add approve record upgrade preset prove release tag edit new retire waive withdraw]", writing)
 	}
 }
 
@@ -274,7 +274,7 @@ func TestNothingOfTheKitIsImported(t *testing.T) {
 // applies it, as one screen on standard output (cli.output.7).
 func TestADryRunShowsThePlanAndEndsDeclinedOnTheApplyLine(t *testing.T) {
 	t.Parallel()
-	j, _ := demoteRun(t, nil)
+	j, _ := initRun(t, nil)
 	code, sc := j.run(), j.sc
 	if code != exit.Declined || len(sc.out.Shown) != 1 {
 		t.Fatalf("exit %d, %d screens; said:\n%s", code, len(sc.out.Shown), j.told())
@@ -284,7 +284,7 @@ func TestADryRunShowsThePlanAndEndsDeclinedOnTheApplyLine(t *testing.T) {
 		t.Errorf("the block before the closing word is %T, want the dry-run footer", bl[len(bl)-2])
 	}
 	c, ok := bl[len(bl)-1].(model.Closing)
-	if !ok || c.Word() != model.Declined || c.Next() != demoteApply {
+	if !ok || c.Word() != model.Declined || c.Next() != initApply {
 		t.Errorf("closing = %+v, want declined with the apply line", bl[len(bl)-1])
 	}
 }
@@ -295,7 +295,7 @@ func TestADryRunShowsThePlanAndEndsDeclinedOnTheApplyLine(t *testing.T) {
 // diagnostics.
 func TestUnderJSONAPersonSeesNothingOnStdoutAndTheWarningStaysOnStderr(t *testing.T) {
 	t.Parallel()
-	j, _ := demoteRun(t, func(p *Process) { p.NoQuoting = errors.New("here: fish.exe has no dialect") }, "--json")
+	j, _ := initRun(t, func(p *Process) { p.NoQuoting = errors.New("here: fish.exe has no dialect") }, "--json")
 	code, sc := j.run(), j.sc
 	if code != exit.Declined || len(sc.out.Shown) != 0 || len(sc.out.Said) != 0 || len(sc.diag.Said) != 1 {
 		t.Errorf("exit %d, shown %d, said %q, diagnostics %q", code, len(sc.out.Shown), sc.out.Said, sc.diag.Said)
@@ -318,10 +318,10 @@ func TestAMistypedCommandIsAnErrorOnStderrWithTheLineToType(t *testing.T) {
 // and check end on, each as the screen names it.
 func TestEveryEndingIsOneOfTheEightWords(t *testing.T) {
 	t.Parallel()
-	demote := func(args ...string) func(t *testing.T) (int, screens) {
+	initOf := func(args ...string) func(t *testing.T) (int, screens) {
 		return func(t *testing.T) (int, screens) {
 			t.Helper()
-			j, _ := demoteRun(t, nil, args...)
+			j, _ := initRun(t, nil, args...)
 			return j.run(), j.sc
 		}
 	}
@@ -338,8 +338,8 @@ func TestEveryEndingIsOneOfTheEightWords(t *testing.T) {
 		code int
 		word model.Word
 	}{
-		{"a dry run", demote(), exit.Declined, model.Declined},
-		{"apply", demote("--apply"), exit.Done, model.Done},
+		{"a dry run", initOf(), exit.Declined, model.Declined},
+		{"apply", initOf("--apply"), exit.Done, model.Done},
 		{"a cache dry run", func(t *testing.T) (int, screens) {
 			t.Helper()
 			code, sc, _ := cacheRun(t.Context(), t, world(t), nil)
@@ -357,15 +357,15 @@ func TestEveryEndingIsOneOfTheEightWords(t *testing.T) {
 	}
 }
 
-// demoteApply is the line demoteRun's dry run ends on.
-const demoteApply = "gragas rule demote go.errors.2 --reason 'not ours' --apply"
+// initApply is the line initRun's dry run ends on.
+const initApply = "gragas init --kind rulebook --name my-rules --owner me --apply"
 
-// demoteRun is a rule demote of demoteFiles' go.errors.2 with args after it:
-// a writing command whose dry run is a plan that ends declined. set, when
-// not nil, changes the run before it starts. The builder is its stdout.
-func demoteRun(t *testing.T, set func(*Process), args ...string) (*journalProcess, *strings.Builder) {
+// initRun is an init of a rulebook in an empty folder with args after it: a
+// writing command whose dry run is a plan that ends declined. set, when not
+// nil, changes the run before it starts. The builder is its stdout.
+func initRun(t *testing.T, set func(*Process), args ...string) (*journalProcess, *strings.Builder) {
 	t.Helper()
-	j := demoteJournal(t, demoteFiles(), append([]string{"rule", "demote", "go.errors.2", "--reason", "not ours"}, args...)...)
+	j := initProcess(t, map[string]string{"keep.txt": "x"}, append([]string{"--kind", "rulebook", "--name", "my-rules", "--owner", "me"}, args...)...)
 	if set != nil {
 		world := j.p.World.Lock
 		set(&j.p)

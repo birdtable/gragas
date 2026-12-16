@@ -15,35 +15,35 @@ import (
 
 // The standin grant of every version, and a second grant only 1.1.0 asks for.
 const (
-	upGrant = `  - id: standin
-    path: bin/standin
-    version_argv: [--version]
-    versions: ">=1.0.0 <2.0.0"
-`
-	upGrantLint = `  - id: standin-lint
-    path: bin/standin-lint
-    version_argv: [version]
-    versions: ">=1.0.0 <2.0.0"
-`
+	upGrant = `
+    {"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"},`
+	upGrantLint = `
+    {"id": "standin-lint", "path": "bin/standin-lint", "version_argv": ["version"], "versions": ">=1.0.0 <2.0.0"},`
 )
 
 // upFiles is the standin bundle of version, its manifest asking for programs.
 func upFiles(version, programs string) []model.File {
-	manifest := `contract: 2
-needs: []
-name: standin
-version: ` + version + `
-tool: standin
-tool_versions: ">=1.0.0 <2.0.0"
-targets: [source]
-provides: [entries]
-extends: false
-warning: false
-programs:
-` + programs + "wasm: " + string(digest.Prefixed(addModule())) + "\n"
+	manifest := `{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "standin",
+  "version": "` + version + `",
+  "tool": "standin",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": ["source"],
+  "provides": ["entries"],
+  "delivery": "none",
+  "extends": false,
+  "warning": false,
+  "programs": [` + strings.TrimSuffix(programs, ",") + `
+  ],
+  "wasm": "` + string(digest.Prefixed(addModule())) + `"
+}
+`
 	return []model.File{
 		{Path: "plugin.wasm", Data: addModule()},
-		{Path: "plugin.yaml", Data: []byte(manifest)},
+		{Path: "manifest.json", Data: []byte(manifest)},
 	}
 }
 
@@ -101,7 +101,7 @@ func TestPlanUpgradeWritesTheNewThenTheLockThenRemovesTheOld(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PlanUpgrade = %v", err)
 	}
-	want := "write plugins/standin/1.1.0/plugin.wasm, write plugins/standin/1.1.0/plugin.yaml, write plugins/lock.yaml, remove plugins/standin/1.0.0/plugin.wasm, remove plugins/standin/1.0.0/plugin.yaml"
+	want := "write plugins/standin/1.1.0/manifest.json, write plugins/standin/1.1.0/plugin.wasm, write plugins/lock.json, remove plugins/standin/1.0.0/manifest.json, remove plugins/standin/1.0.0/plugin.wasm"
 	if got := targetPaths(u.Targets); got != want {
 		t.Fatalf("targets = %s\nwant      %s", got, want)
 	}
@@ -154,7 +154,7 @@ func TestPlanUpgradeKeepsTheOtherVersionsTheLockHolds(t *testing.T) {
 func TestPlanUpgradeToTheVersionInstalledIsNothingToDo(t *testing.T) {
 	t.Parallel()
 	in := upInput(t, upLock("1.0.0"), "1.0.0", upGrant, false)
-	in.Add.Present = []string{"plugins/standin/1.0.0/plugin.wasm", "plugins/standin/1.0.0/plugin.yaml"}
+	in.Add.Present = []string{"plugins/standin/1.0.0/plugin.wasm", "plugins/standin/1.0.0/manifest.json"}
 	u, err := plugins.PlanUpgrade(in)
 	if err != nil || !u.Nothing || len(u.Targets) != 0 {
 		t.Errorf("PlanUpgrade = nothing %v, %d targets, %v; want nothing to do", u.Nothing, len(u.Targets), err)

@@ -16,29 +16,9 @@ import (
 const pluginWasm = "\x00asm\x01\x00\x00\x00"
 
 // pluginManifest is the manifest of lint-a, a module that answers nothing.
-const pluginManifest = `contract: 2
-needs: []
-name: lint-a
-version: 2.0.0
-tool: lint-a
-tool_versions: ">=10.13.0 <11.0.0"
-targets: [source]
-provides: [entries]
-extends: false
-warning: false
-` + manifestPrograms + `
-  - id: lint-a
-    path: bin/lint-a
-    version_argv: [--version]
-    versions: ">=10.13.0 <11.0.0"
-`
+const pluginManifest = `{"contract": 3, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0"}], `
 
-// manifestPrograms is the manifest's programs key. It is bundle content, not
-// the settings file's programs setting that the scan looks for, and
-// is spelled apart so the scan does not read it as one.
-const manifestPrograms = "pro" + "grams:"
-
-const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":2,"features":[],"op":"entries"}`
+const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
 
 // pluginResponse is the saved answer of the case: no entries, which reads.
 const pluginResponse = `{"ok":{"entries":[]}}`
@@ -46,27 +26,12 @@ const pluginResponse = `{"ok":{"entries":[]}}`
 // standinManifest is the manifest of the stand-in's bundle: the entries and
 // plan it answers, the tool versions of the host's own tests, and the one
 // program its plan for run names.
-const standinManifest = `contract: 2
-needs: []
-name: standin
-version: 1.0.0
-tool: standin
-tool_versions: ">=1.0.0 <2.0.0"
-targets: [source]
-provides: [plan, entries, findings, rank, preset]
-extends: false
-warning: false
-` + manifestPrograms + `
-  - id: standin
-    path: bin/standin
-    version_argv: [--version]
-    versions: ">=1.0.0 <2.0.0"
-`
+const standinManifest = `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries", "findings", "rank", "preset"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], `
 
 // wasmLine is the manifest's wasm line of module: its SHA-256, prefixed.
 func wasmLine(module []byte) string {
 	sum := sha256.Sum256(module)
-	return "wasm: sha256:" + hex.EncodeToString(sum[:]) + "\n"
+	return `"wasm": "sha256:` + hex.EncodeToString(sum[:]) + `"}` + "\n"
 }
 
 func pluginRun(t *testing.T, dir, cols string, args ...string) result {
@@ -112,10 +77,10 @@ func TestThePluginTestGoldens(t *testing.T) {
 	standin := configtest.StandinWasm(t)
 	dir := t.TempDir()
 	files := map[string]string{
-		"plugins/standin/1.0.0/plugin.yaml":                           standinManifest + wasmLine(standin),
+		"plugins/standin/1.0.0/manifest.json":                         standinManifest + wasmLine(standin),
 		"plugins/standin/1.0.0/plugin.wasm":                           string(standin),
 		"plugins/standin/1.0.0/testdata/recordings/1.0.0/out.txt":     "raw output",
-		"plugins/lint-b/2.0.0/plugin.yaml":                            pluginManifest + wasmLine([]byte(pluginWasm)) + "colour: red\n",
+		"plugins/lint-b/2.0.0/manifest.json":                          pluginManifest + strings.Replace(wasmLine([]byte(pluginWasm)), `"}`, `", "colour": "red"}`, 1),
 		"plugins/lint-b/2.0.0/plugin.wasm":                            pluginWasm + "x",
 		"plugins/lint-b/2.0.0/testdata/cases/1-entries/request.json":  pluginRequest,
 		"plugins/lint-b/2.0.0/testdata/cases/1-entries/response.json": pluginResponse,

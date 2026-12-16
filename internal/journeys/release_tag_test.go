@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -47,10 +48,8 @@ func failingHooks(t *testing.T, repo, mark string, env map[string]string) {
 	for _, h := range hooks {
 		fake.Program(t, folder, h, fake.AppendFile(mark, h+"\n"), fake.Exit(1))
 	}
-	c := configtest.GitCommand(t.Context(), "tag", "-a", "-m", "a tag the hooks refuse", "hooked")
-	c.Dir, c.Env = repo, gitEnv(env)
-	if out, err := c.CombinedOutput(); err == nil {
-		t.Fatalf("a plain git tag through the failing hooks was made: %s", out)
+	if out, errOut, code, err := configtest.GitRun(t, repo, gitEnv(env), "tag", "-a", "-m", "a tag the hooks refuse", "hooked"); err == nil && code == 0 {
+		t.Fatalf("a plain git tag through the failing hooks was made: %s", append(out, errOut...))
 	}
 	if _, err := os.Stat(mark); err != nil {
 		t.Fatalf("a plain git tag left no hook's mark, so the hooks are not live: %v", err)
@@ -116,11 +115,13 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	book := filepath.Join(dir, "book")
 	put(t, book, releasable(t))
 	gitIn(t, book, env, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, book)
+	gittest.SetConfig(t, book, "gc.auto", "0")
+	gittest.SetConfig(t, book, "maintenance.auto", "false")
 	commitAll(t, book, env)
 	source := filepath.Join(t.TempDir(), "book.git")
 	gitIn(t, book, env, "clone", "-q", "--bare", book, source)
-	configtest.QuietRepo(t, source)
+	gittest.SetConfig(t, source, "gc.auto", "0")
+	gittest.SetConfig(t, source, "maintenance.auto", "false")
 	gitIn(t, book, env, "remote", "add", "origin", source)
 	mark := filepath.Join(dir, "hook-fired")
 	failingHooks(t, book, mark, env)
@@ -219,8 +220,8 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	r = run(t, project, env, "init", "--kind", "project", "--rulebook", name, "--from", filepath.ToSlash(source),
 		"--version", version, "--parts", "base", "--apply")
 	ends(t, "init from the tag", r, 0, "done")
-	pin := read(t, project, filepath.Join(".gragas", "pin.yaml"))
-	if !strings.Contains(pin, "version: "+version) || !strings.Contains(pin, fingerprint) {
+	pin := read(t, project, filepath.Join(".gragas", "pin.json"))
+	if !strings.Contains(pin, `"version":"`+version+`"`) || !strings.Contains(pin, fingerprint) {
 		t.Errorf("the pin is\n%s\nwant release %s at %s", pin, version, fingerprint)
 	}
 }

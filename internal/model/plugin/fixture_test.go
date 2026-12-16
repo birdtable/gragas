@@ -17,7 +17,7 @@ import (
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // fixtureDir is the contract's valid and invalid documents, read as files.
-const fixtureDir = "../../testdata/plugin-v2"
+const fixtureDir = "../../testdata/plugin-v3"
 
 // codec is a generated type seen from outside: it reads a Value and writes
 // one back.
@@ -46,6 +46,9 @@ func kinds() map[string]func() codec {
 		"preset.request":  func() codec { return &PresetRequest{} },
 		"preset.response": func() codec { return &PresetResponse{} },
 		"manifest":        func() codec { return &Manifest{} },
+		"lock":            func() codec { return &Lock{} },
+		"merge.request":   func() codec { return &MergeRequest{} },
+		"merge.response":  func() codec { return &MergeResponse{} },
 	}
 }
 

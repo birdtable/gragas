@@ -6,7 +6,7 @@ Warnings
   warning: the rulebook example is archived: it takes no further changes
 
 Project
-  pin: .gragas/pin.yaml
+  pin: .gragas/pin.json
   rulebook: example
   release: none: the pin names a folder of the repository, not a release
   parts: go

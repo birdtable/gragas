@@ -644,8 +644,8 @@ func TestTheDocSaysWhatTheTableSays(t *testing.T) {
 func TestProjectPathMakesEachFile(t *testing.T) {
 	t.Parallel()
 	want := map[config.ProjectFile]string{
-		config.ProjectPin:       ".gragas/pin.yaml",
-		config.ProjectLock:      ".gragas/lock.yaml",
+		config.ProjectPin:       ".gragas/pin.json",
+		config.ProjectLock:      ".gragas/lock.json",
 		config.ProjectHistory:   ".gragas/history.jsonl",
 		config.ProjectWaivers:   ".gragas/waivers.yaml",
 		config.ProjectBaselines: ".gragas/baselines.yaml",
@@ -724,8 +724,8 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		{config.InRepository, "gragas.lock", false},
 		{config.InState, "rulebook/rules.json", false},
 		{config.InState, "notes.txt", false},
-		{config.InProject, ".gragas/pin.yaml", true},
-		{config.InProject, ".gragas/lock.yaml", true},
+		{config.InProject, ".gragas/pin.json", true},
+		{config.InProject, ".gragas/lock.json", true},
 		{config.InProject, ".gragas/history.jsonl", true},
 		{config.InProject, ".gragas/waivers.yaml", true},
 		{config.InProject, ".gragas/baselines.yaml", true},
@@ -737,9 +737,9 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		{config.InProject, "svc/api/.gragas/manifest.yaml", true},
 		{config.InProject, ".gragas/presets/golangci", false},
 		{config.InProject, ".gragas/notes.yaml", false},
-		{config.InProject, "svc/.gragas/lock.yaml", false},
+		{config.InProject, "svc/.gragas/lock.json", false},
 		{config.InProject, "svc/manifest.yaml", false},
-		{config.InState, ".gragas/pin.yaml", false},
+		{config.InState, ".gragas/pin.json", false},
 	} {
 		if _, held := config.Holds(table, tc.place, tc.name); held != tc.held {
 			t.Errorf("%s in %s: held %v, want %v", tc.name, tc.place, held, tc.held)

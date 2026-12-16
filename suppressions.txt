@@ -25,22 +25,13 @@ nolint internal/port/runs.go iface # Runs is used outside the package that decla
 nolint internal/port/runs.go iface # TOML is used outside the package that declares it (cli/root, the cmd mains, port/testing); iface looks for a use inside it only
 exec-args cmd/gragas-dev/boards.go # node runs each board script the loop names, build.mjs then seed.mjs, from the copied inputs
 exec-args cmd/gragas-dev/fuzz.go # go test with the fuzz flags fuzzArgs builds from the target table, the fuzz time and the worker count
-exec-args cmd/gragas-dev/helpers_test.go # test: runs the built gragas-dev with the case's words
 exec-args cmd/gragas-dev/support.go # withArgs, the helper gragas-dev hands its fixed programs' words through; each caller's program is a constant
 exec-args cmd/gragas-new/check.go # git ls-files under gitenv.ReadArgs, which adds -C and the read-only config to the fixed words
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
-exec-args cmd/gragas-release/build_test.go # test: runs the built release tool with the case's words
 exec-args internal/commit_network_test.go # test: builds the stand-in go into the test's temp folder
-exec-args internal/config/testing/standin.go # test helper: withArgs, the words of the stand-in's go build (flags, overlay, temp output) and of GitCommand's git (GitArgs, then the caller's); each caller's program is a constant
-exec-args internal/hooks_task_test.go # test: runs the pinned task with the case's target
-exec-args internal/host/git/git_test.go # test: git with the case's words in a temp repository
-exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
-exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
-exec-args internal/host/git/remote_ssh_test.go # test: the stand-in ssh runs git upload-pack of the temp repository
-exec-args internal/journeys/guard_merge_test.go # test: git with the journey's words in a temp repository
-exec-args internal/journeys/guard_staged_test.go # test: git with the journey's words in a temp repository
+exec-args internal/config/testing/standin.go # test helper: withArgs, the words of the stand-in's go build (flags, overlay, temp output); its program is the constant go
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
@@ -57,7 +48,6 @@ exec-args internal/repo/tools/tools_rebuild_test.go # test: go tool buildid of e
 exec-args internal/secrets_test.go # test: task with the tier's name, the temp secrets folder and its settings
 exec-args internal/secrets_test.go # test: task with the tier's name, the temp secrets folder and its settings
 exec-args internal/secrets_test.go # test: task with the tier's name, the temp secrets folder and its settings
-exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
 exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
 exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
 exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
@@ -85,8 +75,6 @@ nolint internal/core/plugins/record.go wrapcheck # the plugin runner's CallError
 nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 nolint internal/core/wire/rules.go wrapcheck # the strict base64 error text feeds the plugin wire rule messages
-nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
-nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/core/api/plugin_add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 nolint internal/core/plugins/add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 nolint internal/core/api/plugin_approve.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them

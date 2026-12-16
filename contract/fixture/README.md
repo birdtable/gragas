@@ -139,7 +139,7 @@ under.
 ## The two reports
 
 Both pin `fixture-base` 1.2.0 and the same release. `lock_digest` is the
-sha256 of each project's `.gragas/lock.yaml` as it stands in the fixture, and
+sha256 of each project's `.gragas/lock.json` as it stands in the fixture, and
 the section's `manifest` is the digest of the bundle's rendering manifest.
 Age is whole days from a waiver's or baseline's creation to the report's run
 time (2026-11-10 for the clean project, 2026-11-13 for the weakened one): `w-legacy-a`
@@ -155,6 +155,6 @@ on the provenance of `go.errors.1`.
 
 - Of the schemas' fields only `deprecation.since` and `removed_in` are in no
   document: v1.0 deprecates nothing. The test names them.
-- The `bundle` digest in each project's `.gragas/lock.yaml` still names the
+- The `bundle` digest in each project's `.gragas/lock.json` still names the
   earlier bundle. The lock rows are fixture input, outside this change; the
   report's `lock_digest` is the sum of the lock as it is.

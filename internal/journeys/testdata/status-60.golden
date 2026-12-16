@@ -3,7 +3,7 @@ $ gragas status
 gragas  v1.2.3 (abc1234) go<version>
 
 Project
-  pin: .gragas/pin.yaml
+  pin: .gragas/pin.json
   rulebook: example
   release: none: the pin names a folder of the repository,
   not a release

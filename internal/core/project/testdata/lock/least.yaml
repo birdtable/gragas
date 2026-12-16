@@ -1,6 +1,0 @@
-format: 2
-release:
-  rulebook: rulebook
-  version: 1.0.0
-  contract: "1.0"
-bundle_digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

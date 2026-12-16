@@ -28,7 +28,7 @@ func TestCheckNoticesAHistoryGitDoesNotMergeByUnion(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			files := checkFiles(guardRules, "")
+			files := checkFiles(checkRules, "")
 			if c.attrs != "" {
 				files = maps.Clone(files)
 				files["book/.gitattributes"] = c.attrs
@@ -36,7 +36,7 @@ func TestCheckNoticesAHistoryGitDoesNotMergeByUnion(t *testing.T) {
 			w := porttest.NewWorld(t)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
-			root := w.Seed(guardRoot, files)
+			root := w.Seed(checkRepoRoot, files)
 			w.SeedRepo(root, checkRepo(files, nil))
 			out, ref := check(t, w, root, "origin/main")
 			if ref != nil || out.Word() != model.Done {

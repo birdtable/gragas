@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the entries it makes: each commit's whole
@@ -69,7 +69,8 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	plan := "g" + "12.3"
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	shapesRemote(t, dir)
@@ -110,7 +111,8 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	}
 	empty := t.TempDir()
 	git(t, empty, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, empty)
+	gittest.SetConfig(t, empty, "gc.auto", "0")
+	gittest.SetConfig(t, empty, "maintenance.auto", "false")
 	git(t, empty, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, empty, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, empty, "switch", "-q", "--detach", "refs/remotes/origin/main")
@@ -149,7 +151,8 @@ func shapesCheckRepo(t *testing.T, branch, msg string) (string, string) {
 		}
 	}
 	git(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, dir, "switch", "-q", "--create", branch)
@@ -424,7 +427,8 @@ func shapesRemote(t *testing.T, dir string) string {
 	t.Helper()
 	bare := t.TempDir()
 	git(t, bare, "init", "-q", "--bare")
-	configtest.QuietRepo(t, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	git(t, dir, "remote", "add", "origin", bare)
 	git(t, dir, "push", "-q", "origin", "main")
 	return bare

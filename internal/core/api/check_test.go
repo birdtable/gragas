@@ -10,7 +10,7 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -42,7 +42,7 @@ func checkWorld(t *testing.T, r porttest.Repo) (*porttest.World, model.Root) {
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
-	root := w.Seed(guardRoot, checkFiles(guardRules, ""))
+	root := w.Seed(checkRepoRoot, checkFiles(checkRules, ""))
 	w.SeedRepo(root, r)
 	return w, root
 }
@@ -64,21 +64,12 @@ func checkRepo(base, head map[string]string) porttest.Repo {
 	return r
 }
 
-// noReplay is a replayer the test does not expect to be asked.
-func noReplay(t *testing.T) coreapi.Replayer {
-	t.Helper()
-	return func(_ context.Context, _ port.Ports, line string) (*coreapi.Change, *model.Refusal, error) {
-		t.Errorf("replayed %q, and no line was to be replayed", line)
-		return nil, nil, errors.New("not replayed")
-	}
-}
-
 // check runs CheckRulebook in w at root with base as the base ref, over the
 // world's history.
 func check(t *testing.T, w *porttest.World, root model.Root, base string) (model.RulebookCheck, *model.Refusal) {
 	t.Helper()
 	p := w.Ports()
-	ask := coreapi.CheckAsk{Root: root, BaseRef: base, Replay: noReplay(t),
+	ask := coreapi.CheckAsk{Root: root, BaseRef: base,
 		OpenHistory: func() (port.History, error) { return p.History, nil }}
 	out, ref, err := coreapi.CheckRulebook(context.Background(), p, ask)
 	if err != nil {
@@ -89,13 +80,13 @@ func check(t *testing.T, w *porttest.World, root model.Root, base string) (model
 
 func TestACleanBranchEndsDoneAndSaysWhatItCannotGiveYet(t *testing.T) {
 	t.Parallel()
-	w, root := checkWorld(t, checkRepo(checkFiles(guardRules, ""), nil))
+	w, root := checkWorld(t, checkRepo(checkFiles(checkRules, ""), nil))
 	out, ref := check(t, w, root, "origin/main")
 	if ref != nil || out.Word() != model.Done || len(out.Gate) != 0 {
 		t.Fatalf("a clean branch: %+v, validate %+v, refused %v", out.Gate, out.Validation.Findings, ref)
 	}
-	if out.Base != checkBase || out.Commits != 0 || out.Validation.Rules != 1 {
-		t.Errorf("base %q, %d commits, %d rules; want the merge base, 0 and 1", out.Base, out.Commits, out.Validation.Rules)
+	if out.Base != checkBase || out.Validation.Rules != 1 {
+		t.Errorf("base %q, %d rules; want the merge base and 1", out.Base, out.Validation.Rules)
 	}
 	if len(out.Unavailable) == 0 {
 		t.Error("nothing is said to be not available yet")
@@ -111,35 +102,12 @@ func TestACleanBranchEndsDoneAndSaysWhatItCannotGiveYet(t *testing.T) {
 	}
 }
 
-// TestAStatusCommittedByHandIsAGateFindingNamingTheCommit (agents.guards.1):
-// the hook bypassed, the commit is held to its own entries as guard staged
-// would have held it.
-func TestAStatusCommittedByHandIsAGateFindingNamingTheCommit(t *testing.T) {
-	t.Parallel()
-	byHand := strings.Replace(guardRules, "status: proposed", "status: active", 1)
-	w, root := checkWorld(t, checkRepo(checkFiles(guardRules, ""), checkFiles(byHand, "")))
-	out, ref := check(t, w, root, "origin/main")
-	if ref != nil {
-		t.Fatalf("refused: %v", ref.Observed())
-	}
-	if out.Word() != model.Findings || out.Commits != 1 {
-		t.Fatalf("word %s, %d commits; want findings and 1", out.Word(), out.Commits)
-	}
-	i := slices.IndexFunc(out.Gate, func(g model.GateFinding) bool { return g.Kind == model.GateUnrecorded })
-	if i < 0 {
-		t.Fatalf("no unrecorded finding: %+v", out.Gate)
-	}
-	if g := out.Gate[i]; !strings.Contains(g.Msg, "commit "+checkHead[:12]) || !strings.Contains(g.Msg, "active") || g.Fix == "" {
-		t.Errorf("the finding %+v; want the commit, the value and a fix", g)
-	}
-}
-
-// TestAProseEditCommittedIsNoGateFinding is the control: a commit that
-// changes no lifecycle field passes the gate.
+// TestAProseEditCommittedIsNoGateFinding: a commit that changes no lifecycle
+// field passes the gate.
 func TestAProseEditCommittedIsNoGateFinding(t *testing.T) {
 	t.Parallel()
-	reworded := strings.Replace(guardRules, "An error says what failed.", "An error says what failed, and where.", 1)
-	w, root := checkWorld(t, checkRepo(checkFiles(guardRules, ""), checkFiles(reworded, "")))
+	reworded := strings.Replace(checkRules, "An error says what failed.", "An error says what failed, and where.", 1)
+	w, root := checkWorld(t, checkRepo(checkFiles(checkRules, ""), checkFiles(reworded, "")))
 	out, ref := check(t, w, root, "origin/main")
 	if ref != nil || out.Word() != model.Done || len(out.Gate) != 0 {
 		t.Errorf("a prose edit: %+v, validate %+v, refused %v", out.Gate, out.Validation.Findings, ref)
@@ -148,7 +116,7 @@ func TestAProseEditCommittedIsNoGateFinding(t *testing.T) {
 
 func TestALineOfTheMergeBaseRewrittenIsAGateFinding(t *testing.T) {
 	t.Parallel()
-	w, root := checkWorld(t, checkRepo(checkFiles(guardRules, "{\"n\":1}\n"), checkFiles(guardRules, "{\"n\":2}\n")))
+	w, root := checkWorld(t, checkRepo(checkFiles(checkRules, "{\"n\":1}\n"), checkFiles(checkRules, "{\"n\":2}\n")))
 	out, ref := check(t, w, root, "origin/main")
 	if ref != nil {
 		t.Fatalf("refused: %v", ref.Observed())
@@ -207,9 +175,9 @@ func TestWhatCannotBeJudgedIsNotReadyNeverDone(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root := checkWorld(t, checkRepo(checkFiles(guardRules, ""), nil))
+			w, root := checkWorld(t, checkRepo(checkFiles(checkRules, ""), nil))
 			p := w.Ports()
-			ask := coreapi.CheckAsk{Root: root, BaseRef: c.base, Replay: noReplay(t),
+			ask := coreapi.CheckAsk{Root: root, BaseRef: c.base,
 				OpenHistory: func() (port.History, error) { return p.History, nil }}
 			if c.history != nil {
 				ask.OpenHistory = func() (port.History, error) { return c.history(p.History) }
@@ -242,7 +210,7 @@ func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 	plain := map[string]string{"go.mod": "module example\n"}
 	w := porttest.NewWorld(t)
 	root := w.Seed("/project", plain)
-	ask := coreapi.CheckAsk{Root: root, Replay: noReplay(t),
+	ask := coreapi.CheckAsk{Root: root,
 		OpenHistory: func() (port.History, error) { t.Error("history opened"); return nil, errors.New("no") }}
 	if _, ref, err := coreapi.CheckRulebook(context.Background(), w.Ports(), ask); !errors.Is(err, coreapi.ErrNoBook) || ref != nil {
 		t.Errorf("no base ref: err %v, refusal %v; want ErrNoBook", err, ref)
@@ -252,7 +220,7 @@ func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 	root = w.Seed("/project", plain)
 	w.SeedRepo(root, checkRepo(plain, nil))
 	p := w.Ports()
-	ask = coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+	ask = coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
 		OpenHistory: func() (port.History, error) { return p.History, nil }}
 	if _, ref, err := coreapi.CheckRulebook(context.Background(), p, ask); !errors.Is(err, coreapi.ErrNoBook) || ref != nil {
 		t.Errorf("a base with no rulebook: err %v, refusal %v; want ErrNoBook", err, ref)
@@ -266,8 +234,8 @@ func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 // Risk: a branch turns the gate off by what it holds.
 func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 	t.Parallel()
-	book := checkFiles(guardRules, "")
-	two := checkFiles(guardRules, "")
+	book := checkFiles(checkRules, "")
+	two := checkFiles(checkRules, "")
 	two["stray/rulebook.yaml"] = bookIdentity
 	none := map[string]string{"go.mod": "module example\n"}
 	for name, c := range map[string]struct {
@@ -284,7 +252,7 @@ func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 			w := porttest.NewWorld(t)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
-			root := w.Seed(guardRoot, c.folder)
+			root := w.Seed(checkRepoRoot, c.folder)
 			w.SeedRepo(root, checkRepo(book, c.head))
 			out, ref := check(t, w, root, "origin/main")
 			if ref != nil {
@@ -307,11 +275,11 @@ func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 // Risk: a branch turns the gate off by holding a shallower book.
 func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 	t.Parallel()
-	book := checkFiles(guardRules, "")
-	up := checkFiles(guardRules, "")
+	book := checkFiles(checkRules, "")
+	up := checkFiles(checkRules, "")
 	up["rulebook.yaml"] = bookIdentity
 	none := map[string]string{"go.mod": "module example\n"}
-	two := checkFiles(guardRules, "")
+	two := checkFiles(checkRules, "")
 	two["other/rulebook.yaml"] = bookIdentity // ties with book/ at one depth
 	for name, c := range map[string]struct {
 		base, head map[string]string
@@ -327,7 +295,7 @@ func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 			w := porttest.NewWorld(t)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
-			root := w.Seed(guardRoot, c.head)
+			root := w.Seed(checkRepoRoot, c.head)
 			w.SeedRepo(root, checkRepo(c.base, c.head))
 			out, ref := check(t, w, root, "origin/main")
 			if ref != nil {
@@ -353,7 +321,7 @@ func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 // counted, with nothing said. Planted failure: every tag counted as a release.
 func TestCheckCountsOnlyReleaseTagsAndSaysWhenItReadNone(t *testing.T) {
 	t.Parallel()
-	files := checkFiles(guardRules, "")
+	files := checkFiles(checkRules, "")
 	tagged := func(names ...string) porttest.Repo {
 		r := checkRepo(files, nil)
 		r.Tags = map[string]porttest.Rev{}
@@ -377,7 +345,7 @@ func TestCheckCountsOnlyReleaseTagsAndSaysWhenItReadNone(t *testing.T) {
 		if ref != nil || out.Releases != c.releases {
 			t.Errorf("%s: read %d release tags (refused %v), want %d", name, out.Releases, ref, c.releases)
 		}
-		said := slices.ContainsFunc(out.Unavailable, func(u model.Unavailable) bool { return u.Name == lifecycle.NoReleaseRead().Name })
+		said := slices.ContainsFunc(out.Unavailable, func(u model.Unavailable) bool { return u.Name == release.NoReleaseRead().Name })
 		if said != c.said {
 			t.Errorf("%s: the lack of a release is said = %v, want %v: %+v", name, said, c.said, out.Unavailable)
 		}
@@ -386,3 +354,22 @@ func TestCheckCountsOnlyReleaseTagsAndSaysWhenItReadNone(t *testing.T) {
 		}
 	}
 }
+
+// checkRules is the book the check tests hold: one rule with a scope and
+// reasoning prose.
+const checkRules = `format: 3
+part: go
+concern: errors
+rules:
+  - id: go.errors.1
+    statement: Wrap an error.
+    strength: must
+    status: proposed
+    origin: authored
+    scope:
+      paths: ["cmd/**"]
+    reasoning:
+      definition: An error says what failed.
+`
+
+const checkRepoRoot = "/repo"

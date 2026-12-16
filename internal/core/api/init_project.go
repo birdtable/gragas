@@ -39,8 +39,8 @@ type ProjectInit struct {
 }
 
 const (
-	projectPinPath   = ".gragas/pin.yaml"
-	projectLockPath  = ".gragas/lock.yaml"
+	projectPinPath   = ".gragas/pin.json"
+	projectLockPath  = ".gragas/lock.json"
 	projectStatePath = ".gragas/state.yaml"
 )
 
@@ -107,7 +107,11 @@ func (f ProjectInit) Check(p port.Ports) error {
 		// so the rest of the pin is still checked.
 		checked.ContentHash = release.TreeHash + strings.Repeat("0", 64)
 	}
-	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(checked.pin())); err != nil {
+	pin, err := project.RenderPin(checked.pin())
+	if err != nil {
+		return fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	if _, err := project.ParsePin(p.FileNames, projectPinPath, pin); err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
 	return nil
@@ -116,7 +120,7 @@ func (f ProjectInit) Check(p port.Ports) error {
 // InitProject is the project form of init (S39): it fetches the release the
 // form names, held to the hash given, and plans the three files a project is
 // made of: the pin, the state file and the lock, which names the resolved
-// release and the digest of its bundle. Its yes is one line appended to the
+// release and the digest of each of its files. Its yes is one line appended to the
 // project's history, the run's last step. It writes nothing else, and a
 // project that already has any of the three is not this command's to change. A
 // release the cache does not hold is fetched only when rs.Fetch says so,
@@ -222,39 +226,36 @@ func projectSummary(f ProjectInit, file string) string {
 
 // projectPlan is the files, the lock last, and the plan for the release got.
 func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]model.Target, model.Plan, error) {
-	bundle := ""
-	for _, e := range got.List.Files {
-		if e.Path == BundlePath {
-			bundle = digest.Prefix + e.Digest
-		}
-	}
-	if bundle == "" {
-		return nil, model.Plan{}, fmt.Errorf("the release %s lists no %s, so there is no bundle to record", f.Version, BundlePath)
-	}
-	var files []model.Digested
+	var files []model.LockFile
 	var plugins []string
 	for _, e := range got.List.Files {
-		files = append(files, model.Digested{Name: e.Path, Digest: digest.Prefix + e.Digest})
+		files = append(files, model.LockFile{Path: e.Path, Digest: digest.Prefix + e.Digest})
 		if strings.HasPrefix(e.Path, "plugins/") && strings.HasSuffix(e.Path, ".wasm") {
 			plugins = append(plugins, e.Path+" "+digest.Prefix+e.Digest)
 		}
 	}
-	lock := model.ProjectLock{
-		Format:       project.LockFormat,
-		Release:      model.LockRelease{Rulebook: f.Rulebook, Version: f.Version, Format: got.List.Format, Contract: got.List.Contract, Commit: got.Commit},
-		BundleDigest: bundle,
-		Files:        files,
+	lock := model.LockRecord{
+		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
+		Files: files, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{},
+	}
+	pin, err := project.RenderPin(f.pin())
+	if err != nil {
+		return nil, model.Plan{}, fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
 	targets := []model.Target{
-		{Path: projectPinPath, Data: project.RenderPin(f.pin())},
+		{Path: projectPinPath, Data: pin},
 		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
 	}
 	pl := model.Plan{Inputs: inputs}
 	for _, t := range targets {
 		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)})
 	}
-	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of its bundle " + bundle})
-	targets = append(targets, model.Target{Path: lockPath(), Data: project.RenderLock(lock)})
+	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of each of its files"})
+	data, err := project.WriteLockRecord(lock)
+	if err != nil {
+		return nil, model.Plan{}, fmt.Errorf("init: the lock: %w", err)
+	}
+	targets = append(targets, model.Target{Path: lockPath(), Data: data})
 	pl.Sections = []model.Section{{Title: "what changes", Lines: []string{
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),

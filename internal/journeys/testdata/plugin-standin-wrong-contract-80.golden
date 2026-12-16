@@ -4,6 +4,6 @@ $ gragas plugin add author/standin/1.0.0 --apply
 gragas  v1.2.3 (abc1234) go<version>
 
   failed     the plan could not be made: the plugin is of another contract:
-  plugin.yaml of standin 1.0.0 is of contract 1, and this gragas reads contract
-  2
+  manifest.json of standin 1.0.0 is of contract 1, and this gragas reads
+  contract 3
 --- stderr

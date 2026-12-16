@@ -748,13 +748,13 @@ tasks:
       # that run a browser call browsers without the flag and refuse it by name.
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok"
         timeout: 20m
-      # The rulebook release .gragas/pin.yaml names, fetched into .tools/releases and kept only on the pin's
+      # The rulebook release .gragas/pin.json names, fetched into .tools/releases and kept only on the pin's
       # content_hash; a copy already there with it is left as it is. The tests and the gate read it from there.
       - task: pin-place
         timeout: 20m
 
   pin-place:
-    desc: Fetch the rulebook release .gragas/pin.yaml names into .tools/releases, kept only on the pin's content_hash
+    desc: Fetch the rulebook release .gragas/pin.json names into .tools/releases, kept only on the pin's content_hash
     cmds:
       - cmd: "{{.GATE}} pin-place"
         timeout: 20m
@@ -762,7 +762,7 @@ tasks:
   # The release the pin names is in .tools/releases with its content_hash: read only, no network, so the push runs
   # it before any member that reads the book; red names task tools.
   pin-check:
-    desc: The rulebook release .gragas/pin.yaml names is in .tools/releases with its content_hash; red when it is not, never a fetch
+    desc: The rulebook release .gragas/pin.json names is in .tools/releases with its content_hash; red when it is not, never a fetch
     cmds:
       - cmd: "{{.GATE}} pin-check"
         timeout: 1m
@@ -946,7 +946,7 @@ tasks:
         timeout: 3m
 
   # The contract's generated code. The rulebook's generated files (rules.json and its siblings) are the
-  # release's: gragas reads the release .gragas/pin.yaml names, and checks none of a book's own.
+  # release's: gragas reads the release .gragas/pin.json names, and checks none of a book's own.
   generated-contract:
     internal: true
     cmds:
@@ -968,7 +968,7 @@ tasks:
   # The presets through the plugins tools.yaml pins: gragas-dev holds plugins/lock.yaml to the pins,
   # approves each by its pinned digest in a state folder it makes for this run, never the account's, and runs
   # gragas preset --check through them. A plugin missing, a digest off its pin and a changed bundle are red. A plant
-  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, presets/, .gragas/pin.yaml and the
+  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, presets/, .gragas/pin.json and the
   # release it names in .tools/releases: the tree holds no book, and preset --check runs over the pinned one. changie,
   # goreleaser and gragas are hand_written_presets, so preset --check names them and compares golangci-lint's file
   # alone. It is a member of generated-files since golangci-lint@1.0.1
@@ -981,7 +981,7 @@ tasks:
       - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}}"
         timeout: 6m
 
-  # gragas's own project held to the rulebook release .gragas/pin.yaml names, by the gragas this tree builds:
+  # gragas's own project held to the rulebook release .gragas/pin.json names, by the gragas this tree builds:
   # gragas-dev approves the plugins tools.yaml pins and fetches the release with gragas fetch --apply, in a state and a
   # cache folder made for this run, never the account's, then runs gragas check --fail-on here, naming every kind of
   # finding, red unless it ends done with no finding. The
@@ -1175,7 +1175,7 @@ tasks:
   # nothing: never red for a list that is not there by design, and never an unannounced pass. Where the settings file's
   # names-file key names a list, -not-asked is refused and the member is red: the machine that owes the check cannot
   # skip it. The variable is not read, so it neither refuses the flag nor names the list. It reads the
-  # rulebook folder of the release .gragas/pin.yaml names, which pin-check --print answers from the clone's releases
+  # rulebook folder of the release .gragas/pin.json names, which pin-check --print answers from the clone's releases
   # folder, asked in the command and never as a var, which a dry run would run: the book gragas ships with is that
   # release, and a release not placed is red here, never skipped.
   names:

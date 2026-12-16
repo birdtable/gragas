@@ -26,22 +26,25 @@ func standinRef() model.PluginRef { return model.PluginRef{Name: "standin", Vers
 // passes, with the lines a row replaces to plant one fault.
 func manifestOf(t *testing.T, module []byte, replace ...string) []byte {
 	t.Helper()
-	m := `contract: 2
-needs: []
-name: standin
-version: 1.0.0
-tool: standin
-tool_versions: ">=1.0.0 <2.0.0"
-targets: [source]
-provides: [plan, entries]
-extends: false
-warning: false
-programs:
-  - id: standin
-    path: bin/standin
-    version_argv: [--version]
-    versions: ">=1.0.0 <2.0.0"
-wasm: ` + porttest.Wasm(module) + "\n"
+	m := `{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "standin",
+  "version": "1.0.0",
+  "tool": "standin",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": ["source"],
+  "provides": ["plan", "entries"],
+  "delivery": "none",
+  "extends": false,
+  "warning": false,
+  "programs": [
+    {"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}
+  ],
+  "wasm": "` + porttest.Wasm(module) + `"
+}
+`
 	for i := 0; i+1 < len(replace); i += 2 {
 		if !strings.Contains(m, replace[i]) {
 			t.Fatalf("the plant %q is not in the manifest", replace[i])
@@ -151,7 +154,7 @@ func newRigWithin(t *testing.T, manifest, module []byte, features []string, limi
 	h, err := New(Config{
 		Bundles: r.bundles,
 		Trust:   r.trust,
-		Judge: func(plugin.Manifest) error {
+		Judge: func(plugin.Tool) error {
 			r.judged++
 			return r.judge
 		},
@@ -198,9 +201,9 @@ func TestOpenRefusesBeforeAnyCodeRuns(t *testing.T) {
 		{name: "planted: the clean bundle", module: good},
 		{name: "the module changed after its lock", module: good, plant: func(r *rig) error { return r.bundles.Change(root, standinRef(), good[:len(good)-1]) }, want: port.ErrDigest},
 		{name: "the module is not the manifest's wasm", module: good, named: []byte("another module"), want: port.ErrDigest},
-		{name: "another contract", module: good, replace: []string{"contract: 2", "contract: 1"}, want: port.ErrContract},
-		{name: "an unknown key", module: good, replace: []string{"warning: false", "warning: false\nlater: true"}, want: port.ErrManifest},
-		{name: "a feature the engine lacks", module: good, replace: []string{"needs: []", "needs: [streams]"}, want: port.ErrFeature},
+		{name: "another contract", module: good, replace: []string{`"contract": 3`, `"contract": 1`}, want: port.ErrContract},
+		{name: "an unknown key", module: good, replace: []string{`"warning": false`, `"warning": false, "later": true`}, want: port.ErrManifest},
+		{name: "a feature the engine lacks", module: good, replace: []string{`"needs": []`, `"needs": ["streams"]`}, want: port.ErrFeature},
 		{name: "the engine's judgement refuses it", module: good, plant: func(r *rig) error { r.judge = errors.New("planted"); return nil }, want: port.ErrManifest},
 		{name: "not approved", module: good, plant: func(r *rig) error { r.trust.no = true; return nil }, want: port.ErrNotApproved, trusted: true},
 		{name: "the approvals cannot be read", module: good, plant: func(r *rig) error { r.trust.err = errors.New("planted"); return nil }, want: port.ErrNotApproved, trusted: true},
@@ -248,9 +251,10 @@ func TestOpenRefusesBeforeAnyCodeRuns(t *testing.T) {
 func TestOpenHoldsCacheVarsToTheFeatureAndTheStepsOwnNames(t *testing.T) {
 	t.Parallel()
 	good := echo().bytes()
-	grant := `    versions: ">=1.0.0 <2.0.0"` + "\n"
+	grant := `"versions": ">=1.0.0 <2.0.0"}`
 	cached := func(names string) []string {
-		return []string{"needs: []", "needs: [cache-vars]", grant, grant + "    cache_vars: [" + names + "]\n"}
+		quoted := `"` + strings.ReplaceAll(names, ", ", `", "`) + `"`
+		return []string{`"needs": []`, `"needs": ["cache-vars"]`, grant, strings.TrimSuffix(grant, "}") + `, "cache_vars": [` + quoted + `]}`}
 	}
 	for _, row := range []struct {
 		name     string
@@ -287,7 +291,7 @@ func TestOpenHoldsCacheVarsToTheFeatureAndTheStepsOwnNames(t *testing.T) {
 // fails closed. Planted failure: the check of Reserved taken out of New.
 func TestNewRefusesAHostWithNoReservedNames(t *testing.T) {
 	t.Parallel()
-	h, err := New(Config{Bundles: &porttest.Bundles{}, Trust: &approvals{}, Judge: func(plugin.Manifest) error { return nil }, Codec: &codec{}, Features: []string{}})
+	h, err := New(Config{Bundles: &porttest.Bundles{}, Trust: &approvals{}, Judge: func(plugin.Tool) error { return nil }, Codec: &codec{}, Features: []string{}})
 	if err == nil || h != nil || !strings.Contains(err.Error(), "the names a step's environment sets itself") {
 		t.Fatalf("New = %v, %v; want the refusal of a host with no reserved names", h, err)
 	}
@@ -297,7 +301,7 @@ func TestNewRefusesAHostWithNoReservedNames(t *testing.T) {
 // at once, so New refuses it. Planted failure: the check taken out of New.
 func TestNewRefusesANegativeTimeLimit(t *testing.T) {
 	t.Parallel()
-	h, err := New(Config{Bundles: &porttest.Bundles{}, Trust: &approvals{}, Judge: func(plugin.Manifest) error { return nil }, Codec: &codec{}, Features: []string{}, Reserved: reservedOfTheRows(), TimeLimit: -time.Second})
+	h, err := New(Config{Bundles: &porttest.Bundles{}, Trust: &approvals{}, Judge: func(plugin.Tool) error { return nil }, Codec: &codec{}, Features: []string{}, Reserved: reservedOfTheRows(), TimeLimit: -time.Second})
 	if err == nil || h != nil || !strings.Contains(err.Error(), "time limit") {
 		t.Fatalf("New = %v, %v; want the refusal of a negative time limit", h, err)
 	}
@@ -335,7 +339,7 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 		},
 		"a raw call": func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error {
 			t.Helper()
-			tr, err := r.host.Try(compiling, plugin.Manifest{}, loop)
+			tr, err := r.host.Try(compiling, plugin.Tool{}, loop)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -457,11 +461,11 @@ func TestTheHostsSixErrorsFailClosed(t *testing.T) {
 	})
 	t.Run("the contract, and a feature", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, manifestOf(t, echo().bytes(), "contract: 2", "contract: 1"), echo().bytes())
+		r := newRig(t, manifestOf(t, echo().bytes(), `"contract": 3`, `"contract": 1`), echo().bytes())
 		if _, err := r.open(t); !errors.Is(err, port.ErrContract) {
 			t.Errorf("another contract = %v", err)
 		}
-		r = newRig(t, manifestOf(t, echo().bytes(), "needs: []", "needs: [streams]"), echo().bytes())
+		r = newRig(t, manifestOf(t, echo().bytes(), `"needs": []`, `"needs": ["streams"]`), echo().bytes())
 		if _, err := r.open(t); !errors.Is(err, port.ErrFeature) {
 			t.Errorf("a missing feature = %v", err)
 		}

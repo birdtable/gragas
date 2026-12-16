@@ -37,7 +37,7 @@ func ruleOf(m *ordered.Map) model.Rule {
 		r.Relations = &model.Relations{Relates: ruleIDs(x.List("relates")), Conflicts: ruleIDs(x.List("conflicts")), Depends: ruleIDs(x.List("depends")), Covers: ruleIDs(x.List("covers"))}
 	}
 	for _, c := range ordered.Maps(m.List("sources")) {
-		r.Sources = append(r.Sources, model.Citation{Ref: c.Str("ref"), Where: c.Str("where"), Says: c.Str("says"), Backs: model.Backing(c.Str("backs"))})
+		r.Sources = append(r.Sources, model.Citation{Ref: c.Str("ref"), Where: c.Str("where"), Says: c.Str("says"), Backs: model.BackingOfFormat3(c.Str("backs"))})
 	}
 	for _, b := range ordered.Maps(m.List("bindings")) {
 		r.Bindings = append(r.Bindings, bindingOf(b))

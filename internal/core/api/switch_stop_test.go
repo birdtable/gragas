@@ -12,7 +12,7 @@ import (
 )
 
 func switchPin(source, version string) project.Loaded {
-	return project.Loaded{Pin: model.Pin{Rulebook: "acme", Version: version, Source: source}, PinPath: ".gragas/pin.yaml"}
+	return project.Loaded{Pin: model.Pin{Rulebook: "acme", Version: version, Source: source}, PinPath: ".gragas/pin.json"}
 }
 
 // TestASwitchStopsWhereThereIsNoReleaseToLeaveOrNoneToReach: a pin naming
@@ -59,7 +59,7 @@ func TestASwitchStopsWhereThereIsNoReleaseToLeaveOrNoneToReach(t *testing.T) {
 func TestASwitchRefusesAReleaseNotHeldNamingTheFieldToHold(t *testing.T) {
 	t.Parallel()
 	target := pinned{role: "target", rulebook: "globex", version: "2.0.0", field: "the switch's content hash"}
-	own := pinned{role: "release", rulebook: "acme", version: "1.2.0", field: ".gragas/pin.yaml: content_hash"}
+	own := pinned{role: "release", rulebook: "acme", version: "1.2.0", field: ".gragas/pin.json: content_hash"}
 	notHeld := &release.Refused{Cause: release.HashMismatch, Msg: "the copy is not the one held"}
 	for _, tc := range []struct {
 		name string
@@ -71,7 +71,7 @@ func TestASwitchRefusesAReleaseNotHeldNamingTheFieldToHold(t *testing.T) {
 		{name: "the target not held", err: target.unread(notHeld, ""), pin: target, word: model.Refused,
 			hint: "hold the switch's content hash to the content hash the maintainer of globex gives for release 2.0.0"},
 		{name: "its own release not held", err: own.unread(notHeld, ""), pin: own, word: model.Refused,
-			hint: "hold .gragas/pin.yaml: content_hash to the content hash the maintainer of acme gives for release 1.2.0"},
+			hint: "hold .gragas/pin.json: content_hash to the content hash the maintainer of acme gives for release 1.2.0"},
 		{name: "a bundle changed", err: target.unread(&release.Refused{Cause: release.FileChanged, Msg: "changed"}, ""), pin: target, word: model.Refused,
 			hint: "hold the switch's content hash"},
 		{name: "not in the cache", err: target.notFetched("not held", "", port.ErrNotFetched), pin: target},

@@ -24,9 +24,6 @@ func RuleMapCompare(rank func(tool string) link.Rank) release.Compare {
 	return ruleMapCompare(rank)
 }
 
-// Shown is the guard's show function, for the table test of it.
-func Shown(v any) string { return shown(v) }
-
 // LoadBookComposed is the book load over the parent and the imports handed
 // in, for a test of the contract checks apart from the fetch.
 func LoadBookComposed(ctx context.Context, p port.Ports, root model.Root, c format.Composed) (BookReport, error) {
@@ -68,23 +65,6 @@ func ReadRevTree(ctx context.Context, tree port.Tree, h port.History, root model
 	return out, nil
 }
 
-// EmptiedTreeListing lists the tree of rev first, as the merge guard's
-// format.Find does, then lists the tree emptied from it: what the emptied tree
-// lists and what it says of the folder named by stat.
-func EmptiedTreeListing(ctx context.Context, tree port.Tree, h port.History, root model.Root, rev, stat string) ([]model.Entry, error, error) {
-	t, err := newRevTree(ctx, tree, h, root, rev, false)
-	if err != nil {
-		return nil, err, nil
-	}
-	if _, err := t.List(root, "", model.Every); err != nil {
-		return nil, err, nil
-	}
-	e := t.empty()
-	got, err := e.List(root, "", model.Every)
-	_, serr := e.Stat(root, stat)
-	return got, err, serr
-}
-
 // RowsAt is the rows an explain of a path asks, from the working folder here
 // below root, over rows, for the tests of the path's reading.
 func RowsAt(p port.Ports, root model.Root, here string, parts []string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
@@ -108,8 +88,8 @@ func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model
 var ErrNotAtRev = errNotAtRev
 
 // HeldToLock is the check AtLock makes of a cached release against lock's
-// bundle_digest, for the tests of what it refuses.
-func HeldToLock(tree port.Tree, lock *model.ProjectLock, book model.Root) error {
+// file digests, for the tests of what it refuses.
+func HeldToLock(tree port.Tree, lock *model.LockRecord, book model.Root) error {
 	return heldToLock(tree, lock)(book)
 }
 

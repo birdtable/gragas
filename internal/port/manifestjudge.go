@@ -10,4 +10,4 @@ import "github.com/birdtable/gragas/internal/model/plugin"
 // anything of a bundle is read further, and the approval screen reaches the
 // same one through the core, so no manifest is opened or shown unjudged and
 // the two get one answer.
-type ManifestJudge func(m plugin.Manifest) error
+type ManifestJudge func(m plugin.Tool) error

@@ -15,7 +15,7 @@ import (
 // under /repo, its author's folder at /repo/author/p/1.0.0 holding the module
 // the installed bundle holds, and the tool seeded at 1.4.2. onPlan is what the
 // plugin plans, and each of facts edits its manifest before it is installed.
-func recordWorld(t *testing.T, onPlan func(plugin.PlanRequest) (plugin.PlanResponse, error), facts ...func(*plugin.Manifest)) (*porttest.World, model.Root) {
+func recordWorld(t *testing.T, onPlan func(plugin.PlanRequest) (plugin.PlanResponse, error), facts ...func(*plugin.Tool)) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Unix(now, 0))

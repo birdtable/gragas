@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -114,7 +114,7 @@ func TestAPluginRefusedEndsCheckOnTheError(t *testing.T) {
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	seedBookRepo(w, root, presetRulesActive())
 	ports := w.Ports()
-	ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+	ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
 		OpenHistory: func() (port.History, error) { return ports.History, nil }}
 	_, ref, err := coreapi.CheckRulebook(context.Background(), ports, ask)
 	if ref != nil || err == nil || !strings.Contains(err.Error(), "could not be opened") {
@@ -152,7 +152,7 @@ func TestABookWithFindingsListsThemAndSaysTheLinkWasNotRead(t *testing.T) {
 	if ref != nil || out.Word() != model.Findings || len(out.Validation.Findings) == 0 || len(linkKinds(out.Gate)) != 0 {
 		t.Fatalf("validate %+v, gate %+v, refused %v", out.Validation.Findings, out.Gate, ref)
 	}
-	if !slices.Contains(out.Unavailable, lifecycle.LinkNotRead()) {
+	if !slices.Contains(out.Unavailable, release.LinkNotRead()) {
 		t.Errorf("the listing does not say the link was not read: %+v", out.Unavailable)
 	}
 }
@@ -196,7 +196,7 @@ func TestAPluginWhoseRankFailsEndsCheckOnTheError(t *testing.T) {
 			return plugin.RankResponse{Words: []plugin.Word{plugin.WordSame}}, nil
 		}
 		ports := w.Ports()
-		ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+		ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
 			OpenHistory: func() (port.History, error) { return ports.History, nil }}
 		out, ref, err := coreapi.CheckRulebook(context.Background(), ports, ask)
 		if broken {

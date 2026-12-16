@@ -204,13 +204,8 @@ const shellNull = "/de" + "v/null"
 
 func wideGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := configtest.GitCommand(t.Context(), "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false")
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Env = gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
+	configtest.MustGit(t, dir, gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull),
+		append([]string{"-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false"}, args...)...)
 }
 
 // TestTheTiersCarryTheirPreflightsTheSkipAndTheGateTestsRule holds, as text, what
@@ -1231,7 +1226,7 @@ func retiredMembers() []string {
 
 // oldPushMembers are the members of pre-push as it stood before the cut
 // (main at 7738a562b): what the push and full hold together, but lint-diff, and but rulebook, the
-// in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.yaml).
+// in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.json).
 func oldPushMembers() []string {
 	return []string{"wide-packages", "commit-checks", "build", "secrets", "gate-registry", "vuln", "licences", "vet", "lint", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "test"}
 }

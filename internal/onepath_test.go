@@ -48,7 +48,7 @@ func pinnedSinks() map[string][]string {
 // bundle: rule exclude and include, bind, rebind and unbind, resolve,
 // validate and check.
 func bundleReaders() []string {
-	return []string{"RuleExclude", "RuleInclude", "Bind", "Rebind", "Unbind", "ResolveChain", "ValidateReleased", "CheckRulebook"}
+	return []string{"ResolveChain", "ValidateReleased", "CheckRulebook"}
 }
 
 // pinnedWalk is what the walk needs: the export data of the packages read.

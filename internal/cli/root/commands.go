@@ -52,15 +52,11 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 	pf.Bool("accessible", false, "Plain questions (ACCESSIBLE)")
 	pf.String(strings.TrimPrefix(config.ConfigFlag, "--"), "", "The settings file ("+config.ConfigVar+")")
 	root.PersistentPreRunE = s.preRun
-	root.AddCommand(s.initCmd(ctx), s.ruleCmd(ctx), s.termCmd(ctx))
+	root.AddCommand(s.initCmd(ctx))
 	for _, b := range built() {
 		c := b.New(kitSession{s})
 		if b.Row.SARIF {
 			c.Flags().Bool("sarif", false, "Answer in one SARIF document")
-		}
-		if c.Name() == "history" {
-			// the command that writes the history stays beside the one that lists it
-			c.AddCommand(s.historyRestart(ctx))
 		}
 		root.AddCommand(c)
 	}

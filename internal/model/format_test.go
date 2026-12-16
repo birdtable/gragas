@@ -31,19 +31,17 @@ const examples = "../testdata/format-v3"
 // fileKinds are the file kinds of section 7.1 and the adapter of section 4.1, and the schema of each.
 func fileKinds() map[string]string {
 	return map[string]string{
-		"checker":      "v3/checker.schema.json",
-		"identity":     "v3/identity.schema.json",
-		"structure":    "v3/structure.schema.json",
-		"terms":        "v3/terms.schema.json",
-		"rules":        "v3/rules.schema.json",
-		"block":        "v3/block.schema.json",
-		"sources":      "v3/sources.schema.json",
-		"decisions":    "v3/decisions.schema.json",
-		"exclusions":   "v3/exclusions.schema.json",
-		"rulemap":      "v3/rulemap.schema.json",
-		"proposals":    "v3/proposals.schema.json",
-		"translations": "v3/translations.schema.json",
-		"history":      "v3/history.schema.json",
+		"checker":    "v3/checker.schema.json",
+		"identity":   "v3/identity.schema.json",
+		"structure":  "v3/structure.schema.json",
+		"terms":      "v3/terms.schema.json",
+		"rules":      "v3/rules.schema.json",
+		"block":      "v3/block.schema.json",
+		"sources":    "v3/sources.schema.json",
+		"decisions":  "v3/decisions.schema.json",
+		"exclusions": "v3/exclusions.schema.json",
+		"rulemap":    "v3/rulemap.schema.json",
+		"history":    "v3/history.schema.json",
 	}
 }
 
@@ -244,8 +242,6 @@ func typeMap() []typed {
 		{"v3/exclusions.schema.json", "/properties/exclusions/items", reflect.TypeFor[model.Exclusion]()},
 		{"v3/rulemap.schema.json", "", reflect.TypeFor[model.RuleMapDecl]()},
 		{"v3/rulemap.schema.json", "/properties/rows/items", reflect.TypeFor[model.RuleMapRow]()},
-		{"v3/proposals.schema.json", "", reflect.TypeFor[model.Proposal]()},
-		{"v3/translations.schema.json", "/properties/translations/items", reflect.TypeFor[model.Translation]()},
 		{"v3/history.schema.json", "", reflect.TypeFor[model.HistoryEntry]()},
 	}
 }
@@ -254,13 +250,12 @@ func typeMap() []typed {
 // format version and the list the entities stand in.
 func envelopes() map[string][]string {
 	return map[string][]string{
-		"v3/terms.schema.json":        {"format", "terms"},
-		"v3/sources.schema.json":      {"format", "sources"},
-		"v3/decisions.schema.json":    {"format", "decisions"},
-		"v3/exclusions.schema.json":   {"format", "exclusions"},
-		"v3/rulemap.schema.json":      {"format", "toward", "rows"},
-		"v3/translations.schema.json": {"format", "translations"},
-		"v3/rules.schema.json":        {"format", "part", "concern", "rules"},
+		"v3/terms.schema.json":      {"format", "terms"},
+		"v3/sources.schema.json":    {"format", "sources"},
+		"v3/decisions.schema.json":  {"format", "decisions"},
+		"v3/exclusions.schema.json": {"format", "exclusions"},
+		"v3/rulemap.schema.json":    {"format", "toward", "rows"},
+		"v3/rules.schema.json":      {"format", "part", "concern", "rules"},
 	}
 }
 
@@ -438,7 +433,7 @@ func enumCases() []enumCase {
 		{name: "status", file: "v3/rule.schema.json", ptr: "/properties/status", golden: "rules", key: "status", members: strs(model.Statuses())},
 		{name: "strength", file: "v3/rule.schema.json", ptr: "/properties/strength", golden: "rules", key: "strength", members: strs(model.Strengths())},
 		{name: "origin", file: "v3/rule.schema.json", ptr: "/properties/origin", golden: "rules", key: "origin", members: strs(model.Origins())},
-		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rules", key: "backs", members: strs(model.Backings())},
+		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rules", key: "backs", members: model.Format3Words()},
 		{name: "pair target", file: "v3/rule.schema.json", ptr: "/properties/pairs/items/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
 		{name: "binding target", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
 		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rules", key: "severity", members: strs(model.BindingSeverities())},
@@ -447,7 +442,6 @@ func enumCases() []enumCase {
 		{name: "contribution", file: "v3/identity.schema.json", ptr: "/properties/governance/properties/contribution", golden: "identity", key: "contribution", members: strs(model.Contributions())},
 		{name: "checker proof", file: "v3/identity.schema.json", ptr: "/properties/governance/properties/checker_proof", golden: "identity", key: "checker_proof", members: strs(model.ProofLevels())},
 		{name: "source kind", file: "v3/sources.schema.json", ptr: "/properties/sources/items/properties/kind", golden: "sources", key: "kind", members: strs(model.SourceKinds())},
-		{name: "proposal state", file: "v3/proposals.schema.json", ptr: "/properties/state", golden: "proposals", key: "state", members: strs(model.ProposalStates())},
 		{name: "map mark", file: "v3/rulemap.schema.json", ptr: "/properties/rows/items/properties/mark", golden: "rulemap", key: "mark", members: strs(model.MapMarks())},
 	}
 }

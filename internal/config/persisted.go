@@ -75,7 +75,7 @@ const StateFile = ".gragas/state.yaml"
 // PinFile is the project's pin, relative to the project root: the file in
 // which a repository names its rulebook. internal/core/project
 // reads it, from the name its caller hands it.
-const PinFile = ".gragas/pin.yaml"
+const PinFile = ".gragas/pin.json"
 
 // ProjectDir is the folder a project keeps its files in, below its root and,
 // for a manifest, below a package of a monorepo.
@@ -131,7 +131,7 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectPin:
 		return PinFile
 	case ProjectLock:
-		return path.Join(ProjectDir, "lock.yaml")
+		return path.Join(ProjectDir, "lock.json")
 	case ProjectHistory:
 		return path.Join(ProjectDir, "history.jsonl")
 	case ProjectWaivers:

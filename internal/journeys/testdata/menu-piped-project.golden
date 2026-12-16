@@ -6,16 +6,12 @@ $ gragas
   program checks the rulebook and writes the files made
   from it.
 
-    gragas fix                                show the menu over the findings
-    gragas fix --pick <rule>:confirm --apply  carry out the fixes picked
     gragas coverage                           list it
     gragas coverage --json                    as one JSON document
     gragas tools                              list them
     gragas tools --json                       as one JSON document
     gragas plugin test <folder>               run the checks over one bundle
     gragas plugin contract --json             say the contract number and features, as one JSON document
-    gragas resolve                            list it
-    gragas resolve --json                     as one JSON document
     gragas explain <id>                       say what holds a rule
     gragas explain <tool> <key>               say which rules hold it
     gragas preset                             show the preset files that are new or differ
@@ -69,13 +65,11 @@ $ gragas
     coverage                              List the rules tools hold and those none hold
     explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what holds it
     fetch [--flags]                       Fetch the rulebook release a project's pin or a rulebook's parent names
-    fix [--flags]                         Offer a fix for each finding and apply the ones you pick
     help [command]                        Help about any command
     init [--flags]                        Set up a project or a rulebook
     journal [command]                     List, recover or restore runs that wrote here
     plugin [command]                      Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks
     preset [--flags]                      Write every tool's preset from the rulebook's bindings
-    resolve                               List the rulebook a chain resolves to, and where each entry came from
     status                                Say what applies to this project and which versions are in play
     tools                                 List the tools the rules bind to
     upgrade                               Show the plan of moving a project's lock to the release its pin names

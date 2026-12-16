@@ -13,7 +13,7 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-const adoptPin = ".gragas/pin.yaml"
+const adoptPin = ".gragas/pin.json"
 
 // adoptAudit is a repository whose merge base holds base and whose work tree
 // holds head; the pin is at adoptPin.

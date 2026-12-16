@@ -39,5 +39,5 @@ func pinProject(t *testing.T, dir string) {
 	if err := os.MkdirAll(filepath.Join(dir, ".gragas"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.yaml"), []byte("rulebook: house\n"))
+	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte("rulebook: house\n"))
 }

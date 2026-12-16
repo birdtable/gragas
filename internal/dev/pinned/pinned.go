@@ -22,7 +22,7 @@ import (
 )
 
 // PinFile is the repository's pin, relative to its root.
-const PinFile = ".gragas/pin.yaml"
+const PinFile = ".gragas/pin.json"
 
 // Releases is the clone's releases folder, relative to its root: the
 // releases cache gragas-dev pin-place fetches into, in the layout the git

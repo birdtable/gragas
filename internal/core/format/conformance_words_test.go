@@ -33,7 +33,7 @@ func standingChecks() map[string]func(model.Rule) bool {
 
 var (
 	standingRow    = regexp.MustCompile(`(?m)^\| ([a-z]+)( \(mark\))? \| ([^|]+) \| ([^|]+) \|$`)
-	observationRow = regexp.MustCompile(`(?m)^\| (as-set|tighter|weaker|absent|unmapped|excluded) \| ([^|]+) \|$`)
+	observationRow = regexp.MustCompile(`(?m)^\| (as-set|tighter|weaker|absent|unmapped) \| ([^|]+) \|$`)
 	backticked     = regexp.MustCompile("`([^`]+)`")
 	ruleIDToken    = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[0-9]+$`)
 	toolToken      = regexp.MustCompile(`^[a-z]+$`)
@@ -64,8 +64,7 @@ func standingProblems(readme string, rules map[string]model.Rule) []string {
 
 // observationProblems is every row of the observations table whose file is
 // missing or does not carry the tools the row names. The word "absent" holds
-// the other way: the file does not carry them. The excluded row names rule ids
-// and a decision, which the file carries.
+// the other way: the file does not carry them.
 func observationProblems(readme string, files func(string) (string, bool)) []string {
 	var out []string
 	for _, m := range observationRow.FindAllStringSubmatch(readme, -1) {
@@ -78,7 +77,7 @@ func observationProblems(readme string, files func(string) (string, bool)) []str
 				if path == "" {
 					path = tok[1]
 				}
-			case toolToken.MatchString(tok[1]) || word == "excluded" && (ruleIDToken.MatchString(tok[1]) || tok[1] == "house-call"):
+			case toolToken.MatchString(tok[1]):
 				names = append(names, tok[1])
 			}
 		}
@@ -115,8 +114,8 @@ func TestEveryFileTheReadmeTablesNameCarriesTheWordTheRowNames(t *testing.T) {
 	if n := len(standingRow.FindAllString(readme, -1)); n < 9 {
 		t.Fatalf("the standings table has %d rows, want 9: the pattern no longer reads it", n)
 	}
-	if n := len(observationRow.FindAllString(readme, -1)); n != 6 {
-		t.Fatalf("the observations table has %d rows, want 6: the pattern no longer reads it", n)
+	if n := len(observationRow.FindAllString(readme, -1)); n != 5 {
+		t.Fatalf("the observations table has %d rows, want 5: the pattern no longer reads it", n)
 	}
 	if p := standingProblems(readme, rules); len(p) > 0 {
 		t.Errorf("the standings table:\n%s", strings.Join(p, "\n"))
@@ -160,7 +159,7 @@ func TestAMovedInputTurnsTheWordTablesRed(t *testing.T) {
 		t.Error("a file that gained nilerr passed the absent row")
 	}
 	gone := func(string) (string, bool) { return "", false }
-	if p := observationProblems(readme, gone); len(p) != 6 {
-		t.Errorf("with no file, %d problems, want 6: %v", len(p), p)
+	if p := observationProblems(readme, gone); len(p) != 5 {
+		t.Errorf("with no file, %d problems, want 5: %v", len(p), p)
 	}
 }

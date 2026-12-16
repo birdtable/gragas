@@ -15,7 +15,7 @@ import (
 // in the order written, as canon's canonical bytes. It is what an approval
 // keeps beside the bundle's digest (model.Approval.Grants), so a later approval
 // can say the grants changed. It is of the manifest alone.
-func GrantsDigest(m plugin.Manifest) (model.Digest, error) {
+func GrantsDigest(m plugin.Tool) (model.Digest, error) {
 	programs := make(canon.Array, 0, len(m.Programs))
 	for _, p := range m.Programs {
 		programs = append(programs, p.ToCanon())
@@ -34,7 +34,7 @@ func GrantsDigest(m plugin.Manifest) (model.Digest, error) {
 // kept an id and changed. A manifest with no program is an empty
 // list, not nil. Two programs with one id are an error: the list would not
 // say which was meant.
-func GrantsHeld(m plugin.Manifest) ([]model.GrantHeld, error) {
+func GrantsHeld(m plugin.Tool) ([]model.GrantHeld, error) {
 	out := make([]model.GrantHeld, 0, len(m.Programs))
 	for _, p := range m.Programs {
 		var id string

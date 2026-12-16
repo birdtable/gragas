@@ -13,7 +13,7 @@ A plan has the same sections in every command, in this order: what changes, cons
 ```text
 upgrade
 
-reading .gragas/pin.yaml in the project
+reading .gragas/pin.json in the project
 pinned 1.1.0, newest 1.2.0
 
 What changes
@@ -25,8 +25,8 @@ Consumer actions
   Run gragas check once the pin has moved.
 
 Written
-  .gragas/pin.yaml    the pin moves to 1.2.0
-  .gragas/lock.yaml   one entry added with this plan's digest
+  .gragas/pin.json    the pin moves to 1.2.0
+  .gragas/lock.json   one entry added with this plan's digest
 
 Re-keyed or orphaned
   waiver old-code   re-keyed to go.errors.2
@@ -49,7 +49,7 @@ Answered by: `--apply` answers the question with yes. A person at a terminal typ
 ```text
 upgrade
 
-reading .gragas/pin.yaml in the project
+reading .gragas/pin.json in the project
 pinned 1.1.0, newest 1.2.0
 
 What changes
@@ -58,7 +58,7 @@ What changes
   cli.look.5    proven    proven
 
 Written
-  .gragas/pin.yaml    the pin moves to 1.2.0
+  .gragas/pin.json    the pin moves to 1.2.0
 
 This was a dry run and nothing was changed. Add --apply to make these changes.
 

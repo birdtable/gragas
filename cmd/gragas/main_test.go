@@ -16,10 +16,8 @@ import (
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/assets"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
-	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -81,17 +79,6 @@ func TestMainFindsTheTableOfEndingsWhole(t *testing.T) {
 	}
 }
 
-// TestTheLineCapHoldsTheHooksInput: the terminal main wires reads a line as
-// long as the guard's hook input, the largest real input it is handed, so the
-// cap on a line never refuses what guard edit would take.
-// Risk: the hook input's cap is raised and the terminal refuses it first.
-func TestTheLineCapHoldsTheHooksInput(t *testing.T) {
-	t.Parallel()
-	if term.MaxLineBytes < coreapi.MaxHookInput {
-		t.Errorf("term.MaxLineBytes = %d, below coreapi.MaxHookInput = %d", term.MaxLineBytes, coreapi.MaxHookInput)
-	}
-}
-
 // TestMainOpensThePlaceholderPageThroughAssets: the Assets port main fills
 // answers the explorer's page, and a development build's page is the
 // placeholder with its marker, not a page that pretends to work.
@@ -120,8 +107,8 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 	at, machine := path.Join(root, "lint-a"), path.Join(root, "machine", "lint-a")
 	cfg := config.Config{Settings: config.Settings{ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": at}}},
 		Machine: config.Machine{Tools: map[string]string{"lint-a@1.0.0": machine}}}
-	grant := plugin.Manifest{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{"--version"}}}}}
-	scope := func(m plugin.Manifest) plugin.Scope {
+	grant := plugin.Tool{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{"--version"}}}}}
+	scope := func(m plugin.Tool) plugin.Scope {
 		return plugin.Scope{Manifest: m, Root: model.Root(root), OwnPlace: true, Floor: plugin.LevelIsolated,
 			Note:    func(context.Context, plugin.Noted) error { return nil },
 			Scratch: model.Scratch{Dir: filepath.ToSlash(t.TempDir()), Level: model.Isolated, Seconds: 60}}
@@ -130,7 +117,7 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 	if tried := "tried settings " + at + ", tools-file " + machine; !errors.Is(err, port.ErrStepNotReady) || !strings.Contains(err.Error(), tried) {
 		t.Errorf("Bind of a tool the settings and the tools file place at nothing: %v, want not ready, naming %q", err, tried)
 	}
-	none := plugin.Manifest{Tool: "lint-a"}
+	none := plugin.Tool{Tool: "lint-a"}
 	if _, err := tools(cfg, 0).Bind(t.Context(), scope(none)); !errors.Is(err, port.ErrGrant) {
 		t.Errorf("Bind of a manifest that grants no program for its tool: %v, want port.ErrGrant", err)
 	}

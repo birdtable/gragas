@@ -21,7 +21,6 @@ import (
 // and terms.
 func BookOf(doc mc.BundleDocument) model.Book {
 	return model.Book{
-		Translations: translationsRead(doc),
 		Identity: model.RulebookIdentity{
 			Name: string(doc.Identity.Name), Version: string(doc.Identity.Version), Kind: model.IdentityKind(doc.Identity.Kind),
 			DocsURL: urlText(doc.Identity.DocsURL), ExplorerURL: urlText(doc.Identity.ExplorerURL),
@@ -100,35 +99,6 @@ func exemptionOf(e mc.RuleExemptions) model.Exemption {
 // oneName is the one-name list of v, nil for the empty name.
 func oneName(v string) []string {
 	return slices.DeleteFunc([]string{v}, func(s string) bool { return s == "" })
-}
-
-// translationsRead are the translations the bundle carries on its rules and
-// terms, as the book names them: the entity as kind and key, and the field as
-// the book writes it, the inverse of translatedFields.
-func translationsRead(doc mc.BundleDocument) []model.Translation {
-	byContract := map[string]string{}
-	for book, c := range translatedFields() {
-		byContract[c] = book
-	}
-	var out []model.Translation
-	add := func(kind string, ts []mc.Translation) {
-		for _, t := range ts {
-			out = append(out, model.Translation{Entity: kind + ":" + string(t.Entity), Field: bookField(byContract, string(t.Field)), Language: string(t.Language),
-				Text: string(t.Text), Hash: model.Digest(t.AuthoritativeHash)})
-		}
-	}
-	add("rule", slices.Concat(mapped(doc.Rules, func(r mc.Rule) []mc.Translation { return r.Translations })...))
-	add("term", slices.Concat(mapped(doc.Terms, func(t mc.Term) []mc.Translation { return t.Translations })...))
-	return out
-}
-
-// bookField is the field as the book writes it, the contract's own name for it
-// when the book has none.
-func bookField(byContract map[string]string, field string) string {
-	if book, ok := byContract[field]; ok && book != "" {
-		return book
-	}
-	return field
 }
 
 func scopeRead(s *mc.RuleScope) *model.RuleScope {

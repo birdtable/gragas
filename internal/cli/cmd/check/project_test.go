@@ -118,7 +118,7 @@ func TestCheckProjectWithARowAndNoToolBehindItIsDone(t *testing.T) {
 func TestTheProjectEndingTable(t *testing.T) {
 	t.Parallel()
 	found := model.ProjectCheck{Findings: []model.GateFinding{weaker()}}
-	notReady := errors.Join(coreapi.ErrNotReady, errors.New(".gragas/pin.yaml:1: the pin is refused"))
+	notReady := errors.Join(coreapi.ErrNotReady, errors.New(".gragas/pin.json:1: the pin is refused"))
 	for _, c := range []struct {
 		name string
 		p    model.ProjectCheck

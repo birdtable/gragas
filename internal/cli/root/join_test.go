@@ -36,8 +36,8 @@ type noTOML struct{}
 func (noTOML) Read([]byte) (map[string]any, error) { return nil, nil }
 
 const (
-	pinFile = ".gragas/pin.yaml"
-	pinBody = "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n"
+	pinFile = ".gragas/pin.json"
+	pinBody = `{"format":1,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"
 	gitFile = "gitdir: x\n"
 )
 

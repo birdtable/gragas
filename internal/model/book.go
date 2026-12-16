@@ -29,8 +29,9 @@ type RuleID string
 
 // Book is one rulebook as the format context loads it: the identity and the
 // structure, and every entity of the other files. It is assembled, not read
-// from one file, so no schema describes it as a whole. Standing is not here:
-// it is derived from the status, the bindings and their proof.
+// from one file, so no schema describes it as a whole. A rule's standing is
+// not derived here: loaded from the tables, each rule carries the standing
+// the store's rule_standing view gives it.
 type Book struct {
 	// Identity is rulebook.yaml.
 	Identity RulebookIdentity
@@ -54,15 +55,9 @@ type Book struct {
 	Decisions []Decision
 	// Exclusions are the entries of exclusions.yaml.
 	Exclusions []Exclusion
-	// Proposals are the files of proposals/.
-	Proposals []Proposal
-	// Translations are the entries of every file under translations/.
-	Translations []Translation
 	// RuleMaps are the files of rulemap/, in path order: each the rows this
 	// rulebook declares toward one other.
 	RuleMaps []RuleMapDecl
-	// BindingRecords are the files of bindings/, kept opaque, in path order.
-	BindingRecords []Opaque
 	// History is history.jsonl, in the order of its lines.
 	History []HistoryEntry
 }

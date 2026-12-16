@@ -61,12 +61,12 @@ func TestTheMarkdownAndYAMLLibrariesAreEachImportedByOnePackage(t *testing.T) {
 
 func TestAnotherPackageImportingTheMarkdownLibraryFails(t *testing.T) {
 	t.Parallel()
-	_, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"},
+	_, w := planted(t, pkg{path: "internal/core/release", name: "release", files: []string{"book.go"},
 		imports: []string{"github.com/yuin/goldmark", "github.com/yuin/goldmark/ast"}})
 	w.pkgs["internal/markdown"] = &pkg{path: "internal/markdown", name: "markdown", files: []string{"m.go"},
 		imports: []string{"github.com/yuin/goldmark"}}
 	fires(t, importedByOne(w, "github.com/yuin/goldmark", "internal/markdown"),
-		"imported by internal/core/lifecycle, internal/markdown, and only internal/markdown may")
+		"imported by internal/core/release, internal/markdown, and only internal/markdown may")
 }
 
 func TestATestImportingTheYAMLLibraryFails(t *testing.T) {

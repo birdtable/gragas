@@ -38,12 +38,9 @@ func TestPresetJSONSaysWrittenOnlyForARunThatEndedDone(t *testing.T) {
 	t.Parallel()
 	dir, env := boundRepo(t), ruleEnv(t)
 	servedBy(t, dir, env)
-	if r := run(t, dir, env, bindArgs("--apply")...); r.code != 0 {
-		t.Fatalf("bind: exit %d\n%s%s", r.code, r.stdout, r.stderr)
-	}
 	file := presetOf(dir)
-	if err := os.Remove(file); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(file); err == nil {
+		t.Fatal("the fixture holds the preset file already")
 	}
 	states := func(r result) string {
 		for p, s := range presetStates(t, r.stdout) {
@@ -108,8 +105,8 @@ func TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool(t *testing.T) {
 	t.Parallel()
 	dir, env := boundRepo(t), ruleEnv(t)
 	servedBy(t, dir, env)
-	if r := run(t, dir, env, bindArgs("--apply")...); r.code != 0 {
-		t.Fatalf("bind: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	if r := run(t, dir, env, "preset", "--apply"); r.code != 0 {
+		t.Fatalf("preset --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	if r := run(t, dir, env, "preset", "--check"); r.code != 0 || !strings.Contains(r.stdout, "none differs") {
 		t.Fatalf("untouched: exit %d, want 0 and none differs\n%s%s", r.code, r.stdout, r.stderr)
@@ -132,11 +129,9 @@ func TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool(t *testing.T) {
 		!strings.Contains(r.stdout, "0 preset files compared, none differs") {
 		t.Errorf("the mark removed: exit %d, want 0, the copy named as the project's and not counted as compared\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	hand := []string{"bind", "go.errors.2", "--tool", "lint-h", "--target", "config", "--key", "entry",
-		"--value", "kept", "--severity", "warning", "--rung", "1", "--run-point", "commit", "--apply"}
-	if r := run(t, dir, env, hand...); r.code != 4 {
-		t.Fatalf("bind lint-h: exit %d, want 4, no plugin serves it\n%s%s", r.code, r.stdout, r.stderr)
-	}
+	// a binding of a tool no plugin serves, written by hand beside the first
+	edit(t, dir, "language/go/rules/errors.yaml", "        run_point: commit\n",
+		"        run_point: commit\n      - tool: lint-h\n        target: config\n        key: entry\n        value: kept\n        severity: warning\n        rung: 1\n        run_point: commit\n")
 	if r := run(t, dir, env, "preset", "--check"); r.code != 4 || !strings.Contains(r.stdout, "lint-h") {
 		t.Errorf("unlisted: exit %d, want 4 naming lint-h\n%s%s", r.code, r.stdout, r.stderr)
 	}

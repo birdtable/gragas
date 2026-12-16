@@ -1,11 +1,9 @@
 package format
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -283,22 +281,11 @@ func (ck *contract) parts(i int, im model.Import, f Foreign) {
 	}
 }
 
-// subjects are every tightening's subject: each binding's tightens, then each
-// bindings/ record's. A record whose first line names no subject is a finding
-// and has none.
+// subjects are every tightening's subject: each binding's tightens.
 func (ck *contract) subjects() []ref {
 	var out []ref
 	if at := ck.l.at; at != nil {
 		out = append(out, at.tightens...)
-	}
-	for _, rec := range ck.l.Book.BindingRecords {
-		file := join(ck.l.Dir, rec.Path)
-		s, ok := SubjectOf(rec.Data)
-		if !ok {
-			ck.findings = append(ck.findings, Finding{File: file, Line: 1, Msg: "a binding record names its subject on its first line, as subject: <rule id>"})
-			continue
-		}
-		out = append(out, ref{id: s, file: file, line: 1, what: "subject"})
 	}
 	return out
 }
@@ -338,24 +325,6 @@ func (ck *contract) add(at ref, msg string) {
 
 func (ck *contract) notice(format string, args ...any) {
 	ck.notices = append(ck.notices, Finding{File: ck.idFile, Msg: fmt.Sprintf(format, args...)})
-}
-
-// subjectLine is a record's first line: the key and a rule id as the format
-// schema holds one (common.schema.json, id), and nothing else.
-var subjectLine = regexp.MustCompile(`^subject: ([a-z]+\.[a-z0-9]+(?:-[a-z0-9]+)*\.[1-9][0-9]*)$`)
-
-// SubjectOf reads the subject of a bindings/ record from its first line and
-// nothing else, so the record stays opaque (link owns what it means). A first
-// line that is not exactly "subject: <rule id>", ended by a newline or the
-// end of the file, names none.
-func SubjectOf(data []byte) (model.RuleID, bool) {
-	line, _, _ := bytes.Cut(data, []byte{'\n'})
-	line = bytes.TrimSuffix(line, []byte{'\r'}) // a record written with CRLF ends its line as one with LF does
-	m := subjectLine.FindSubmatch(line)
-	if m == nil {
-		return "", false
-	}
-	return model.RuleID(m[1]), true
 }
 
 // partOf is the part of a rule id, its first word.

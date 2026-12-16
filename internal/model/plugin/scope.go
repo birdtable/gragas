@@ -13,7 +13,7 @@ import (
 // holds no table of tools: what it runs is the manifest's.
 type Scope struct {
 	// Manifest is the opened plugin's.
-	Manifest Manifest
+	Manifest Tool
 	// Root is the project, absolute and slash-separated, the grants' programs
 	// are found for, in the order settings, the grant's own place, the tools
 	// file.
