@@ -10,7 +10,7 @@ import (
 
 // TestTheRealPluginsOfThisTreeAreOfContract2AndPluginAddRefusesEach: the
 // folders under plugins/ are of contract 2, with a plugin.yaml, until the
-// bundles of contract 3 are published (g25.3); plugin add of each ends in exit
+// bundles of contract 3 are published; plugin add of each ends in exit
 // 1, saying it is of contract 2 and what to do, and adds nothing. The
 // journeys that install them, lock them and list them returns with those
 // bundles, and this test goes with them. Risk: a bundle of the old contract
