@@ -4,7 +4,7 @@ import "github.com/birdtable/go-sql/ddl"
 
 // The tables that say where a guide is found and where it applies. A guide is
 // found by the tags it is filed under, the same tags a rule is, and it applies
-// where its scope holds, a row of the same scopes table a rule uses (D33): no
+// where its scope holds, a row of the same scopes table a rule uses: no
 // second tag table and no second scope table. A row names a document, a tag
 // and a scope that exist, or the load refuses it, since each is a foreign key
 // that ddl.References turns into a query. The documents table is declared with
