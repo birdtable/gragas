@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -20,8 +21,22 @@ import (
 func storeLoad(p port.Ports) format.StoreLoad {
 	definitions := link.StandingDefinitions()
 	return func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
-		return p.Store.Load(ctx, contract.Tables(), contract.TableChecks(), definitions, files)
+		checks, err := loadChecks()
+		if err != nil {
+			return nil, err
+		}
+		return p.Store.Load(ctx, contract.Tables(), checks, definitions, files)
 	}
+}
+
+// loadChecks are the checks every load of a rulebook runs: every rule of the
+// tables, and those the reader of the YAML form made that rows can hold.
+func loadChecks() ([]port.TableCheck, error) {
+	held, err := contract.LoaderChecks()
+	if err != nil {
+		return nil, fmt.Errorf("the checks of a load: %w", err)
+	}
+	return slices.Concat(contract.TableChecks(), held), nil
 }
 
 // jsonValue is the decoder of the tables' JSON cells (format.JSONDecoder).

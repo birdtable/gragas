@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:aa399841a6f0485b647c8e19211c1654030a61368c7ffdefe7b0cc1abd385003`
+Listing digest: `sha256:a027cb846eecf633de1e754e22ec75728c3bb1ce07444130da901d847c8fe32f`
 
-Listing sum: `01dfa4000b261f3bb9c9fa183439542b02ee84c06eb498cd152043212e34af17`
+Listing sum: `817e3e56e263f66a1f827069374e443c18ecdce94f3a063979c374c61abd854d`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `01dfa4000b261f3bb9c9fa183439542b02ee84c06eb498cd152043212e34af17`
 
 ## internal/model
 
-738 exported names.
+741 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -235,6 +235,9 @@ Listing sum: `01dfa4000b261f3bb9c9fa183439542b02ee84c06eb498cd152043212e34af17`
 - `BindingSeverities` (func) **experimental**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
 - `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `BrokenCheck` (type) **experimental**: `struct{Check string; Rows [][]string; More int}` - BrokenCheck is what one check of the tables found in a load: its first rows, each the values its query answered, and how many more there were.
+- `BrokenChecks` (type) **experimental**: `struct{Checks []BrokenCheck}` - BrokenChecks is what the store's refusal of a load carries when checks find rows: every such check, in the order they were handed over.
+- `BrokenChecks.Error` (method) **experimental**: `func() string` - Error is each check by name with its rows, on one line.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
 - `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
 - `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
@@ -1944,3 +1947,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
 - step `1fac0a4a59fef3ba307d2b4aa3b1b1df7415c34ec96d99609494d318604370a8` model gains Vocabulary, Dimension and VocabularyTag, and Book carries the vocabulary its tables hold, which the bundle's structure is built from. Experimental.
+- step `7f9e9a56d73dd72e65b876510314f01115fe5828e0856d6c64a331a4ec88d636` model gains BrokenCheck and BrokenChecks: the refusal of Store.Load carries every check that found a row, with the rows. Experimental.

@@ -31,7 +31,11 @@ func TestTheStoreIsLoadedWithTheContractsTablesAndTheLinksViews(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("the store took %d loads, want 1", len(got))
 	}
-	if len(got[0].Tables) != len(contract.Tables()) || len(got[0].Checks) != len(contract.TableChecks()) || len(got[0].Definitions) != len(link.StandingDefinitions()) {
+	held, err := contract.LoaderChecks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got[0].Tables) != len(contract.Tables()) || len(got[0].Checks) != len(contract.TableChecks())+len(held) || len(got[0].Definitions) != len(link.StandingDefinitions()) {
 		t.Errorf("the store took %d tables, %d checks and %d definitions, want the contract's and the link's", len(got[0].Tables), len(got[0].Checks), len(got[0].Definitions))
 	}
 	if len(got[0].Files) != 1 || got[0].Files[0].Name != "rules.jsonl" {

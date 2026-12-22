@@ -27,7 +27,11 @@ const TablesEntity = "rulebook tables"
 // closes it. The error is the store's, wrapped, and matches whatever the
 // store's refusal matches.
 func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile) error {
-	rb, err := s.Load(ctx, contract.Tables(), contract.TableChecks(), link.StandingDefinitions(), files)
+	checks, err := loadChecks()
+	if err != nil {
+		return fmt.Errorf("validate: %w", err)
+	}
+	rb, err := s.Load(ctx, contract.Tables(), checks, link.StandingDefinitions(), files)
 	if err != nil {
 		return fmt.Errorf("validate: the rulebook does not load: %w", err)
 	}
