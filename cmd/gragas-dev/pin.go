@@ -73,12 +73,18 @@ func runPinPlace(ctx context.Context, environ []string, args []string, stdout, s
 	out := &say.Speaker{W: stdout}
 	switch got.State {
 	case model.FetchFirst:
-		out.Text(fmt.Sprintf("pin-place: release %s of %s has content hash %s; write \"content_hash\":%q first in %s, nothing is kept\n", got.Version, got.Rulebook, got.Sum, got.Sum, pinned.PinFile))
+		out.Text(fmt.Sprintf("pin-place: release %s of %s has content hash %s, which is not held to the release's tag here: gragas fetch --apply holds it to the tag; write \"content_hash\":%q first in %s, nothing is kept\n", got.Version, got.Rulebook, got.Sum, got.Sum, pinned.PinFile))
 	default:
 		out.Text(fmt.Sprintf("pin-place: release %s of %s is %s in %s\n", got.Version, got.Rulebook, got.State, rels))
 	}
 	return exitDone
 }
+
+// tagUnread says of every tag that it states no fingerprint: the reader of a
+// tag's message is core/release's, which this program does not link. The hash
+// pin-place prints for a first pin is the one of the files alone; gragas fetch
+// holds it to the tag.
+func tagUnread(model.TagInfo, string, string) (string, error) { return "", nil }
 
 // pinPlace fetches the pin's release at root into, and answers, its releases folder (pinned.Folder),
 // which the git adapter walks before it makes any of it (host/trust.Private), wherever it is.
@@ -107,7 +113,7 @@ func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, 
 		return model.Fetch{}, "", fmt.Errorf("open the git remote%s: %w", pinned.Named(abs, rels), err)
 	}
 	tree := &hostfs.Tree{}
-	got, err := project.Fetch(ctx, tree, tree, remote.Readers(), abs, pinned.PinFile)
+	got, err := project.Fetch(ctx, tree, tree, project.FetchFrom{Readers: remote.Readers(), Stated: tagUnread}, abs, pinned.PinFile)
 	if err != nil {
 		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
 	}

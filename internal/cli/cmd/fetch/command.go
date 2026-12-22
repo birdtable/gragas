@@ -53,7 +53,10 @@ as it is. A copy changed since it was fetched is removed
 and fetched again. A release with another hash is removed
 and refused. A pin with a version and no content_hash yet
 is fetched to say the line to add, and nothing is kept:
-fetch never writes the pin. Then it reads the rulebook's
+fetch never writes the pin. That release is refused when
+its tag states another rulebook, version or fingerprint,
+and where no tag states its fingerprint, fetch says that
+nothing was compared. Then it reads the rulebook's
 withdrawn list at the tip of its source, warns when it
 withdraws the pinned release, and keeps the releases it
 withdraws in this machine's state file. A list that takes
@@ -128,11 +131,20 @@ func fetched(s kit.Session, f model.Fetch) int {
 			Lead: append([]model.Block{model.List{Items: items}}, withdrawn(f)...)})
 	case model.FetchFirst:
 		return s.End(kit.Ending{Word: model.Done,
-			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept: add the member above to %s, first after its {, since a pin's members go in byte order, and run %s", release(f), f.Sum, f.Pin, applyLine),
+			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept. %s add the member above to %s, first after its {, since a pin's members go in byte order, and run %s", release(f), f.Sum, compared(f), f.Pin, applyLine),
 			Lead: append(withdrawn(f), model.Note{Text: fmt.Sprintf(`"content_hash":%q,`, f.Sum)})})
 	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchNone:
 	}
 	return s.End(kit.Ending{Word: model.Done, What: nothing(f), Lead: withdrawn(f)})
+}
+
+// compared is what a first pin's hash was held to, up to the step that writes
+// it. Any answer but the tag's own fingerprint is one that compared nothing.
+func compared(f model.Fetch) string {
+	if f.HeldTo == model.FetchHeldToTag {
+		return "The release's tag states the same fingerprint:"
+	}
+	return "No tag states its fingerprint, so nothing was compared: compare the hash with the one the rulebook's publisher gives, then"
 }
 
 // withdrawn are the lines a run with --apply says of the withdrawn list: a

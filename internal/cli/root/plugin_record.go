@@ -29,7 +29,7 @@ func (k kitSession) PluginRecord(ctx context.Context, cmd kit.Cmd, dir string) i
 	}
 	apply := applyGiven(c)
 	return s.changeWith(ctx, c, []string{dir}, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
-		return coreapi.PluginRecord(ctx, w, coreapi.PluginRecordAsk{Ask: ask, Dir: dir, Op: f.op, Config: f.config, Fixtures: f.fixtures, Case: f.caseName, Apply: apply})
+		return coreapi.PluginRecord(ctx, w, coreapi.PluginRecordAsk{Ask: ask, Dir: dir, Op: f.op, Config: f.config, Fixtures: f.fixtures, Case: f.caseName, Apply: apply, Line: s.line})
 	}, false)
 }
 

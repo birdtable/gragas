@@ -396,3 +396,23 @@ func TestCheckProjectAtEndsEachRefusalOfTheLoadNotReady(t *testing.T) {
 		})
 	}
 }
+
+// TestCheckProjectSaysAToolWithNoConfigFileHasNothingToCompare: the rules of
+// a tool the shipped readers know to take no config file stay counted as not
+// checked, and the row says why rather than that a reader is missing.
+// Planted failure: they are read as held, or as waiting for a reader.
+func TestCheckProjectSaysAToolWithNoConfigFileHasNothingToCompare(t *testing.T) {
+	t.Parallel()
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "go", "x"), rule("go.errors.2", "active", "go", "y")), map[string]string{"a": "b"}, "go")
+	a := asked()
+	a.Readers = coreapi.LoadReaders(embedded(t).Ports().Assets)
+	got, _ := checkIn(t, w, l, a)
+	n, ok := rowOf(got, "go")
+	want := "go rules were not checked: it takes no config file, so there is nothing to compare them with; the flags it is run with are not read"
+	if !ok || n.Bindings != 2 || n.Msg != want {
+		t.Fatalf("not checked = %+v, want for go 2 bindings and %q", got.NotChecked, want)
+	}
+	if got.Word() != model.NotReady {
+		t.Errorf("word = %s, want not ready", got.Word())
+	}
+}

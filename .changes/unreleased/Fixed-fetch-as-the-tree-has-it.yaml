@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  `gragas fetch` takes a release whose attributes name a line end or an encoding, on Windows too: each file is
+  placed as the release's tag has it.
+time: 2026-12-22T16:30:00.000000000+01:00

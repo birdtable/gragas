@@ -1,7 +1,11 @@
 package release
 
 import (
+	"errors"
+	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // TagMessage is what a release's annotated tag says of the release it names:
@@ -40,6 +44,44 @@ func WriteTagMessage(m TagMessage) (string, error) {
 	return "release " + m.Rulebook + " " + m.Version + "\n\n" + fingerprintLine + m.Fingerprint + "\n", nil
 }
 
+// tagLines are the lines of a tag's message.
+func tagLines(msg string) []string {
+	return strings.Split(strings.ReplaceAll(msg, "\r\n", "\n"), "\n")
+}
+
+// TagStates is the fingerprint that the tag of release version of rulebook
+// states, which a pin with no content hash yet is held to. It is "" for a tag
+// that states none: a versions folder, which has no tag, a lightweight tag,
+// and a message with no line that begins "fingerprint:". A message with such a
+// line is refused when it is not a release's, or states no fingerprint
+// ParseTagMessage reads, and so is a release's message that names another
+// rulebook or another version.
+func TagStates(info model.TagInfo, rulebook, version string) (string, error) {
+	if info.Folder || !info.Annotated {
+		return "", nil
+	}
+	lines := tagLines(info.Message)
+	at := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "fingerprint:") })
+	msg, err := ParseTagMessage(info.Message)
+	if refused, ok := errors.AsType[*Refused](err); ok && refused.NotBuilt {
+		if at < 0 {
+			return "", nil
+		}
+		return "", refuse(TagMessageBad, "the tag has a fingerprint line, and its first line is %q, not \"release <rulebook name> <version>\"", clip(lines[0]))
+	}
+	switch {
+	case err != nil:
+		return "", err
+	case msg.Rulebook != rulebook:
+		return "", refuse(TagMessageBad, "the tag says it is a release of %s, and the pin names %s", clip(msg.Rulebook), clip(rulebook))
+	case msg.Version != version:
+		return "", refuse(TagMessageBad, "the tag says it is release %s, and the pin names %s", clip(msg.Version), clip(version))
+	case msg.Fingerprint == "" && at >= 0:
+		return "", refuse(TagMessageBad, "the tag's line %q is not %q and the fingerprint", clip(lines[at]), fingerprintLine)
+	}
+	return msg.Fingerprint, nil
+}
+
 // ParseTagMessage reads the message of a release's tag: a first line
 // "release <rulebook name> <version>" and a line "fingerprint: <value>", the
 // value exactly as the release writer prints it. Any other line is ignored.
@@ -49,7 +91,7 @@ func WriteTagMessage(m TagMessage) (string, error) {
 // not refused here: it is answered with an empty Fingerprint, and Fetch refuses
 // it unless the maintainer's content hash is given.
 func ParseTagMessage(msg string) (TagMessage, error) {
-	lines := strings.Split(strings.ReplaceAll(msg, "\r\n", "\n"), "\n")
+	lines := tagLines(msg)
 	first := strings.Fields(lines[0])
 	if len(first) != 3 || first[0] != "release" || !semverRE.MatchString(first[2]) {
 		return TagMessage{}, notStated(TagMessageBad, "the tag's first line is %q, not \"release <rulebook name> <version>\" with the version major.minor.patch", clip(lines[0]))

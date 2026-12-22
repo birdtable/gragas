@@ -1,12 +1,14 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 func upgradePin(version string) project.Loaded {
@@ -97,6 +99,72 @@ func TestAnUpgradeEndsOnItsStop(t *testing.T) {
 			}
 			if err != nil || !stopped || r == nil || r.Word() != tc.word || r.Hint() != tc.hint {
 				t.Fatalf("got %+v, %v, %v; want %s with %q", r, stopped, err, tc.word, tc.hint)
+			}
+		})
+	}
+}
+
+// unlistedMedium is a Medium whose sources' versions cannot be listed, for err.
+type unlistedMedium struct {
+	port.Medium
+	err error
+}
+
+func (m unlistedMedium) Versions(context.Context, string) ([]string, []string, error) {
+	return nil, nil, m.err
+}
+
+// refusedListing is a listing an adapter refused, with the one line that mends it.
+type refusedListing struct{ model.Refusal }
+
+func (e refusedListing) Error() string { return e.Observed() }
+
+// TestAnUpgradeFromAnSSHSourceThatIsNotListedSaysTheWayRound: an upgrade
+// lists its source whichever way the target is chosen, so for an ssh:// source
+// that could not be listed it says the listing's own error, the line that mends
+// it where the adapter gave one, and what is true of a key only the agent
+// holds, and names a clone as the way round that, not a version. A source of
+// another kind is to be made readable, as before. Planted failures: the one
+// hint for every source; the adapter's line dropped.
+func TestAnUpgradeFromAnSSHSourceThatIsNotListedSaysTheWayRound(t *testing.T) {
+	t.Parallel()
+	const seen, mend = "programs.ssh is not set", "set programs.ssh in the settings file"
+	r, err := model.NewRefusal(model.NotReady, seen, nil, mend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := errors.New("the host asked for a login")
+	for name, c := range map[string]struct {
+		source, given string
+		err           error
+		says, first   string
+		ssh           bool
+	}{
+		"ssh":                  {source: "ssh://git@example.test/acme.git", err: login, says: login.Error(), ssh: true},
+		"ssh, a version given": {source: "ssh://git@example.test/acme.git", given: "1.3.0", err: login, says: login.Error(), ssh: true},
+		"ssh, no ssh set":      {source: "ssh://git@example.test/acme.git", err: refusedListing{r}, says: seen, first: mend, ssh: true},
+		"https":                {source: "https://example.test/acme", err: login, says: login.Error()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l := upgradePin("1.2.0")
+			l.Pin.Source = c.source
+			_, err := upgradeRead{p: port.Ports{Medium: unlistedMedium{err: c.err}}, l: l, given: c.given}.source(t.Context())
+			stop, ok := errors.AsType[*upgradeStop](err)
+			if !ok || stop.word != model.NotReady || !strings.Contains(stop.msg, "could not be listed: "+c.says) {
+				t.Fatalf("got %v, want not ready with the listing's error", err)
+			}
+			if got := strings.Contains(stop.msg, "a key that only your ssh agent holds"); got != c.ssh {
+				t.Errorf("says %q, want it to say what the listing does not ask: %v", stop.msg, c.ssh)
+			}
+			if got := strings.Contains(stop.hint, "clone") && strings.Contains(stop.hint, l.PinPath); got != c.ssh {
+				t.Errorf("the way round is %q, want a clone named in the pin: %v", stop.hint, c.ssh)
+			}
+			if !strings.HasPrefix(stop.hint, c.first) {
+				t.Errorf("the way out is %q, want what mends the listing first: %q", stop.hint, c.first)
+			}
+			if !strings.Contains(stop.hint, againLine) {
+				t.Errorf("the way round is %q, want the upgrade run again", stop.hint)
 			}
 		})
 	}

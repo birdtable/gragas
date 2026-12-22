@@ -135,9 +135,9 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 }
 
 // fetchInto runs fetch into the cache's repo with vals, its source last or
-// before its tag: a fetch with no credential has the run's own empty
-// folder as its HOME, so it reads no account's config, and an ssh fetch may
-// ask the account's agent. A host key ssh does not know is refused with the
+// before its tag: a fetch from a host with no credential helper has the run's
+// own empty folder as its HOME, so it reads no account's config, and an ssh
+// fetch may ask the account's agent. A host key ssh does not know is refused with the
 // known_hosts line that fixes it. A failure names what was fetched: the
 // tip, for a verb tipOf made, and otherwise the tag, vals' last.
 func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, src value, vals []value) error {
@@ -730,8 +730,8 @@ func writeAll(out *os.File, data []byte) (err error) {
 
 // fetchInput is what fetch runs with in w: w's hooks folder; w's empty
 // home where the verb is NoHome, so curl reads no .netrc; and the account's
-// agent where the verb's transport is ssh and the settings name one, and
-// nowhere else. ssh is whether the transport is ssh.
+// agent where the verb's transport is ssh and the run has one, and nowhere
+// else. ssh is whether the transport is ssh.
 func (g *Git) fetchInput(w work, fetch verb) (in input, ssh bool) {
 	in = input{hooks: w.hooks}
 	if fetch.v.NoHome {
