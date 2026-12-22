@@ -82,8 +82,9 @@ func releaseRefused(observed string) error {
 // commit is read from the cache and nothing is fetched again. placeTar
 // holds each entry of the tar to files before it is written.
 func (g *Git) archiveFiles(ctx context.Context, w work, repo string, commit value, root *os.Root, files []entry) error {
-	r, err := g.runner(ctx)
-	if err != nil {
+	// runner answers for a setting gitrun starts no git at; Archive itself
+	// runs without the account's home
+	if _, err := g.runner(ctx); err != nil {
 		return err
 	}
 	place, err := g.place(ctx, w, repo)
@@ -91,7 +92,7 @@ func (g *Git) archiveFiles(ctx context.Context, w work, repo string, commit valu
 		return err
 	}
 	var tarball bytes.Buffer
-	if err := r.Archive(ctx, place, commit.text, &tarball, maxArchive); err != nil {
+	if err := g.archiving.Archive(ctx, place, commit.text, &tarball, maxArchive); err != nil {
 		return g.answer("git archive of the release failed", err)
 	}
 	return g.placeTar(root, &tarball, files)
