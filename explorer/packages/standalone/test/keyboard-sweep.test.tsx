@@ -177,6 +177,43 @@ afterAll(async () => {
   await page.viewport(414, 896);
 });
 
+// The skip's own watch, on a page of nothing of ours: Tab, or Tab with Alt
+// held, reaches its one link. Expected to fail where the walks are skipped, so
+// a pin that mends either press turns it red; then the skip, this mark and the
+// row in tools.yaml go together. The button is its control: an expected failure
+// hides any other error too, and the same presses reach a button everywhere.
+describe("a plain page", () => {
+  async function reaches(tag: "a" | "button"): Promise<boolean> {
+    const sheets = [...document.styleSheets].filter((s) => !s.disabled);
+    for (const s of sheets) s.disabled = true;
+    const start = document.createElement("div");
+    start.tabIndex = -1;
+    const target = document.createElement(tag);
+    target.textContent = "target";
+    if (target instanceof HTMLAnchorElement) target.href = "#target";
+    document.body.replaceChildren(start, target);
+    onTestFinished(() => {
+      start.remove();
+      target.remove();
+      for (const s of sheets) s.disabled = false;
+    });
+    for (const press of ["{Tab}", "{Alt>}{Tab}{/Alt}"]) {
+      start.focus();
+      await userEvent.keyboard(press);
+      if (document.activeElement === target) return true;
+    }
+    return false;
+  }
+
+  test("Tab reaches its link", { fails: noTabToLinks }, async () => {
+    expect(await reaches("a")).toBe(true);
+  });
+
+  test("Tab reaches its button", async () => {
+    expect(await reaches("button")).toBe(true);
+  });
+});
+
 describe("by keyboard", () => {
   for (const view of views) {
     for (const { theme, width } of drawings) {
