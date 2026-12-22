@@ -1,0 +1,9 @@
+kind: Changed
+body: >-
+  **`gragas check` holds a project's installed files to its lock.** A file of the release that was changed or
+  is gone is an `installed-file-differs` finding. A project with a lock and no installed build of the release
+  has a `no-build-installed` finding, so a pass never hides that no file was held. The kinds `edited-copy` and
+  `wiring-missing` are gone. Consumer action: where a script gives `--fail-on edited-copy`, give
+  `--fail-on installed-file-differs`, and take `--fail-on wiring-missing` out: a kind that does not exist is
+  refused.
+time: 2026-12-22T07:08:00.00000Z

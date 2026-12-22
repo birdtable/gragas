@@ -126,6 +126,40 @@ describe("the default story", () => {
     for (const d of dashes) expect(d.getAttribute("title")).toBeTruthy();
   });
 
+  test("a number the release has no value for shows its reason, not 0", () => {
+    const bundle = bundleOf();
+    shown = render(
+      draw({
+        region: {
+          state: "ready",
+          file: "bundle.json",
+          value: {
+            ...bundle,
+            health: {
+              ...bundle.health,
+              numbers: bundle.health.numbers.map((n) =>
+                n.name === "review-currency"
+                  ? {
+                      ...n,
+                      value: null,
+                      reason: "no live rule has a review-by" as const,
+                    }
+                  : n,
+              ),
+            },
+          },
+        },
+        onRetry: () => undefined,
+      }),
+    );
+    const value = shown.container.querySelectorAll(".gr-tile-value")[4];
+    const dash = value?.querySelector('[data-part="dash"]');
+    expect(dash?.getAttribute("title")).toBe(
+      "no live rule has a review-by date",
+    );
+    expect(value?.textContent).not.toContain("0");
+  });
+
   test("names no project", () => {
     shown = render(draw(args("Default")));
     expect(shown.container.textContent).not.toMatch(/larkspur|project/i);

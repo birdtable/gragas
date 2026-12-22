@@ -7,9 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	gotrust "github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The Bind plants of host/trust. Each needs a disk mounted
@@ -55,7 +58,61 @@ func TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed(t *testing.T) {
 		if err := Held(f, Folder, []string{entry}); err != nil {
 			t.Errorf("Held of %s with %s named = %v; want it held", dir, entry, err)
 		}
+		tempFoldersTakeTheMounts(t, entry, dir)
 	})
+}
+
+// tempFoldersTakeTheMounts: with the temporary folder dir, on the disk mounted
+// at entry, FreshFolder, RunHome and SweepHomes are refused with no mount named,
+// as the disk's, and pass with entry named. An account folder another account
+// can write is refused with entry named too: Who.Mounts passes a disk, and no
+// mode. Planted: accountRoot not handing the mounts to appdirs (each second call
+// refused).
+func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
+	t.Helper()
+	for _, name := range configtest.TempNames(t) {
+		t.Setenv(name, dir)
+	}
+	mounts := []string{entry}
+	calls := map[string]func(mounts []string) error{
+		"FreshFolder": func(mounts []string) error {
+			_, remove, err := FreshFolder(nil, mounts, "gragas-test-")
+			if err != nil {
+				return err
+			}
+			return remove()
+		},
+		"RunHome": func(mounts []string) error {
+			_, remove, err := RunHome(nil, mounts)
+			if err != nil {
+				return err
+			}
+			return remove()
+		},
+		"SweepHomes": func(mounts []string) error { return SweepHomes(nil, mounts, time.Hour) },
+	}
+	for what, call := range calls {
+		err := call(nil)
+		if u, ok := errors.AsType[*Unsafe](err); !ok || !u.Unjudged {
+			t.Errorf("%s with the temp folder on a nosuid disk, no mounts named = %v; want the disk's refusal", what, err)
+		}
+		if err := call(mounts); err != nil {
+			t.Errorf("%s with %s named = %v; want it to pass", what, entry, err)
+		}
+	}
+	made, remove, err := FreshFolder(nil, mounts, "gragas-test-")
+	if err != nil {
+		t.Errorf("FreshFolder with %s named = %v", entry, err)
+		return
+	}
+	account := filepath.Dir(made)
+	if err := errors.Join(remove(), os.Chmod(account, 0o777)); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = FreshFolder(nil, mounts, "gragas-test-")
+	if u, ok := errors.AsType[*Unsafe](err); !ok || u.Unjudged || !strings.HasPrefix(u.Observed, account+" can be written") {
+		t.Errorf("FreshFolder in %s, which others can write, with %s named = %v; want it refused as written by others", account, entry, err)
+	}
 }
 
 // TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable: a settings file on

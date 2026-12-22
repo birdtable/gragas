@@ -28,31 +28,31 @@
   "health": {
     "numbers": [
       {
-        "name": "a",
+        "name": "rules-held",
         "value": 0
       },
       {
-        "name": "a",
+        "name": "entries-explained",
         "value": 0
       },
       {
-        "name": "a",
+        "name": "proof-pass-rate",
         "value": 0
       },
       {
-        "name": "a",
+        "name": "completeness",
         "value": 0
       },
       {
-        "name": "a",
+        "name": "review-currency",
         "value": 0
       },
       {
-        "name": "a",
+        "name": "attention-size",
         "value": 0
       },
       {
-        "name": "a",
+        "name": "days-to-active-median",
         "value": 0
       }
     ]

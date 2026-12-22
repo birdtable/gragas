@@ -839,30 +839,26 @@ func TestSyscallSigtermIsRefusedEverywhere(t *testing.T) {
 	}
 }
 
-// TestSyscallAndXSysAreRefusedInEveryFileButTheThreeNamed: a file that imports
-// syscall or golang.org/x/sys is refused, a test file and a file of
-// the host layer included, by the preset and by gragas's own config; gragas's
-// config spares exactly the three files its overrides name, each until the OS
-// audit row that replaces it lands, and not a fourth: the pnpm test's went
-// too, so a syscall import there is refused again. The run is for windows,
+// TestSyscallAndXSysAreRefusedInEveryFile: a file that imports syscall or
+// golang.org/x/sys is refused, a test file and a file of the host layer
+// included, by the preset and by gragas's own config, which spares none. The
+// run is for windows,
 // where a file of the host layer that names x/sys/windows is built.
-func TestSyscallAndXSysAreRefusedInEveryFileButTheThreeNamed(t *testing.T) {
+func TestSyscallAndXSysAreRefusedInEveryFile(t *testing.T) {
 	t.Parallel()
 	bin := pinnedLint(t)
-	spared := map[string]string{
+	refused := map[string]string{
+		"internal/release_age_pnpm_test.go":              "syscall",
 		"internal/host/git/remote_deadline_unix_test.go": "syscall",
 		"internal/host/trust/owned_unix_test.go":         "syscall",
 		"internal/journeys/blocked_test.go":              "syscall",
-	}
-	refused := map[string]string{
-		"internal/release_age_pnpm_test.go": "syscall",
-		"other/x.go":                        "syscall",
-		"other/x_test.go":                   "syscall",
-		"internal/host/fs/x.go":             "syscall",
-		"internal/host/fs/y.go":             "golang.org/x/sys",
-		"internal/host/link/more.go":        "golang.org/x/sys/windows",
-		"internal/journeys/more_test.go":    "syscall",
-		"internal/more_test.go":             "syscall",
+		"other/x.go":                                     "syscall",
+		"other/x_test.go":                                "syscall",
+		"internal/host/fs/x.go":                          "syscall",
+		"internal/host/fs/y.go":                          "golang.org/x/sys",
+		"internal/host/link/more.go":                     "golang.org/x/sys/windows",
+		"internal/journeys/more_test.go":                 "syscall",
+		"internal/more_test.go":                          "syscall",
 	}
 	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": ".golangci.yml"} {
 		conf, err := os.ReadFile(filepath.Join(root, cfg))
@@ -876,10 +872,7 @@ func TestSyscallAndXSysAreRefusedInEveryFileButTheThreeNamed(t *testing.T) {
 			"stub/s.go":         "// Package stub is a stand-in.\npackage stub\n",
 			"stub/windows/w.go": "// Package windows is a stand-in.\npackage windows\n",
 		}
-		all := map[string]string{}
-		maps.Copy(all, spared)
-		maps.Copy(all, refused)
-		for p, imp := range all {
+		for p, imp := range refused {
 			files[p] = "// Package " + path.Base(path.Dir(p)) + " is a plant of an import.\npackage " + path.Base(path.Dir(p)) + "\n\nimport _ \"" + imp + "\"\n"
 		}
 		cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=depguard",
@@ -893,11 +886,9 @@ func TestSyscallAndXSysAreRefusedInEveryFileButTheThreeNamed(t *testing.T) {
 				reported[file] = true
 			}
 		}
-		for p := range all {
-			_, isSpared := spared[p]
-			want := name == "the preset" || !isSpared
-			if reported[p] != want {
-				t.Errorf("%s: %s is reported = %v, want %v", name, p, reported[p], want)
+		for p := range refused {
+			if !reported[p] {
+				t.Errorf("%s: %s is not reported", name, p)
 			}
 		}
 		if t.Failed() {

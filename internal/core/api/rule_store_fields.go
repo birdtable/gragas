@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -115,29 +114,32 @@ func (b *ruleStoreBook) ownerOf(id model.RuleID) (string, error) {
 
 // retag is rule_tags.jsonl with the rule's owner tags replaced by the tag of
 // name, or taken away when name is "". The tag itself is a row a person writes.
-func (b *ruleStoreBook) retag(id model.RuleID, name string) (model.RuleWrite, error) {
+func (b *ruleStoreBook) retag(id model.RuleID, name string) (model.RuleWrite, []movedLine, error) {
 	owners, err := b.ownerTags()
 	if err != nil {
-		return model.RuleWrite{}, err
+		return model.RuleWrite{}, nil, err
 	}
 	if name != "" && !owners[ownerTag+name] {
-		return model.RuleWrite{}, &model.RuleRefused{Msg: fmt.Sprintf("there is no owner tag %s%s", ownerTag, name), Hint: "add it to tags.jsonl with dimension_id owner, then run this again"}
+		return model.RuleWrite{}, nil, &model.RuleRefused{Msg: fmt.Sprintf("there is no owner tag %s%s", ownerTag, name), Hint: "add it to tags.jsonl with dimension_id owner, then run this again"}
 	}
 	var fresh []byte
 	if name != "" {
 		if fresh, err = jsonl.Marshal(ruleTagRow{id, ownerTag + name}); err != nil {
-			return model.RuleWrite{}, fmt.Errorf("write the owner's line: %w", err)
+			return model.RuleWrite{}, nil, fmt.Errorf("write the owner's line: %w", err)
 		}
 	}
 	was := b.files[ruleStoreRuleTags]
 	var out []byte
+	var moved []movedLine
+	added := fresh
 	for i, line := range bytes.SplitAfter(was, []byte("\n")) {
 		if len(bytes.TrimSpace(line)) > 0 {
 			var row ruleTagRow
 			if err := jsonl.NewReader(bytes.NewReader(line)).Next(&row); err != nil {
-				return model.RuleWrite{}, fmt.Errorf("%s line %d: %w", ruleStoreRuleTags, i+1, err)
+				return model.RuleWrite{}, nil, fmt.Errorf("%s line %d: %w", ruleStoreRuleTags, i+1, err)
 			}
 			if row.RuleID == id && owners[row.TagID] {
+				moved = append(moved, movedLine{file: ruleStoreRuleTags, was: line})
 				out, fresh = append(out, fresh...), nil // the new tag takes the old one's place
 				continue
 			}
@@ -147,34 +149,32 @@ func (b *ruleStoreBook) retag(id model.RuleID, name string) (model.RuleWrite, er
 	if len(fresh) > 0 && len(out) > 0 && !bytes.HasSuffix(out, []byte("\n")) {
 		out = append(out, '\n')
 	}
-	return model.RuleWrite{Path: below(b.dir, ruleStoreRuleTags), Data: append(out, fresh...), Before: digestOrNone(was)}, nil
+	if added != nil {
+		moved = append(moved, movedLine{file: ruleStoreRuleTags, is: added})
+	}
+	return model.RuleWrite{Path: below(b.dir, ruleStoreRuleTags), Data: append(out, fresh...), Before: digestOrNone(was)}, moved, nil
 }
 
 // editRow puts the words and dates an edit asks for on the rule's row, and
-// adds each flag to the command's words. The owner is not a field of the row.
-func editRow(r *model.StoredRule, req *model.EditStoredRule, cmd *string) error {
+// refuses one no row can hold. The owner is not a field of the row.
+func editRow(r *model.StoredRule, req *model.EditStoredRule) error {
 	if req.Statement != nil {
 		if strings.TrimSpace(*req.Statement) == "" || strings.ContainsAny(*req.Statement, "\r\n") {
 			return &model.RuleRefused{Msg: "the statement is one sentence on one line", Hint: "give it as --statement"}
 		}
 		r.Statement = *req.Statement
-		*cmd += " --statement " + strconv.Quote(*req.Statement)
 	}
 	if req.Strength != nil {
 		if !validStrength(*req.Strength) {
 			return &model.RuleRefused{Msg: fmt.Sprintf("the strength %q is not must, should or may", *req.Strength), Hint: "give --strength must, should or may"}
 		}
 		r.Strength = *req.Strength
-		*cmd += " --strength " + string(*req.Strength)
 	}
-	if req.Owner != nil {
-		*cmd += " --rule-owner " + commandWord(*req.Owner)
-	}
-	return editDates(r, req, cmd)
+	return editDates(r, req)
 }
 
 // editDates puts the two dates an edit asks for on the rule's row.
-func editDates(r *model.StoredRule, req *model.EditStoredRule, cmd *string) error {
+func editDates(r *model.StoredRule, req *model.EditStoredRule) error {
 	for _, d := range []struct {
 		flag     string
 		give, to **string
@@ -183,7 +183,6 @@ func editDates(r *model.StoredRule, req *model.EditStoredRule, cmd *string) erro
 			continue
 		}
 		v := **d.give
-		*cmd += " " + d.flag + " " + commandWord(v)
 		if v == "" {
 			*d.to = nil
 			continue
@@ -194,4 +193,34 @@ func editDates(r *model.StoredRule, req *model.EditStoredRule, cmd *string) erro
 		*d.to = &v
 	}
 	return nil
+}
+
+// shown is a plan's rows as a person is shown them, each name of the list
+// hidden: each table line that moves, before and after, and the entry.
+func (b *ruleStoreBook) shown(moved []movedLine, entry []byte) ([]string, error) {
+	type row struct {
+		file, says string
+		line       []byte
+	}
+	var rows []row
+	for _, m := range moved {
+		switch {
+		case m.was == nil:
+			rows = append(rows, row{m.file, " adds: ", m.is})
+		case m.is == nil:
+			rows = append(rows, row{m.file, " takes away: ", m.was})
+		default:
+			rows = append(rows, row{m.file, " before: ", m.was}, row{m.file, " after:  ", m.is})
+		}
+	}
+	rows = append(rows, row{ruleStoreHistory, " adds: ", entry})
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		line, err := maskRow(b.names, r.line)
+		if err != nil {
+			return nil, maskErr(b.names, fmt.Errorf("show the row of %s: %w", r.file, err))
+		}
+		out = append(out, r.file+r.says+line)
+	}
+	return out, nil
 }
