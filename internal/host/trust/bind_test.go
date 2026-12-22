@@ -11,6 +11,8 @@ import (
 
 	gotrust "github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The Bind plants of host/trust. Each needs a disk mounted
@@ -68,7 +70,9 @@ func TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed(t *testing.T) {
 // refused).
 func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 	t.Helper()
-	t.Setenv("TMPDIR", dir)
+	for _, name := range configtest.TempNames(t) {
+		t.Setenv(name, dir)
+	}
 	mounts := []string{entry}
 	calls := map[string]func(mounts []string) error{
 		"FreshFolder": func(mounts []string) error {
