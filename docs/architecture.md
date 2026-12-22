@@ -294,6 +294,8 @@ The `port.Ports` set holds the ports above, Medium (where a rulebook's releases 
 
 gragas knows no tool. It embeds no description of one, and its non-test Go names none; a gate test refuses a tool's name there. What it knows is the plugin interface, and anything that fulfils the interface works with gragas (the plugin-interface decision). A plugin is code, in the author's language, for one tool; the one in this tree is `standin`, a fake the tests use. The plugins that serve golangci-lint, ESLint, the TypeScript compiler and ast-grep live in birdtable/gragas-plugins, beside the SDK. gragas always runs the tool itself: a plugin says what to run and reads what came out, and starts nothing.
 
+**What works for a tool today.** Installing a plugin does not make `gragas check` use it. check compares a tool's config with the rules only for the tools it holds a reader for (`internal/host/assets/audit/readers.yaml`), and for any other tool a rule binds it prints `<tool>: no reader is held for this tool, so its rules were not checked`. Of the plugins in birdtable/gragas-plugins that is so for ast-grep, conftest, dependency-cruiser and go-vet (tool `go`). `gragas plugin record` records a run of any of the four. `gragas preset` writes the preset of ast-grep and of dependency-cruiser, and `gragas prove` runs their rules' pairs. conftest and go-vet have no preset: `gragas preset` refuses a rulebook whose rules bind one of them, and `gragas prove` never starts them.
+
 **The interface is five operations** over a versioned contract (`contract/plugin/v3/`):
 
 - `plan` says what to run: the steps gragas is to run, what to read, and whether the plan is final. It is the one operation that is called more than once, in rounds (below).
