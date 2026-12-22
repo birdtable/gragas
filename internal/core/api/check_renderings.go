@@ -29,6 +29,8 @@ type renderingAsk struct {
 	names *format.Names
 	// line makes the lines to paste; nil says them in words.
 	line LineMaker
+	// nested are the projects below folder, whose exports their own check judges.
+	nested project.Nested
 }
 
 func rulebookRenderings(ctx context.Context, p port.Ports, ask CheckAsk, names *format.Names) ([]model.GateFinding, []model.Notice, error) {
@@ -40,7 +42,8 @@ func rulebookRenderings(ctx context.Context, p port.Ports, ask CheckAsk, names *
 // addRenderings adds to out what the project's exports hold: the findings, and
 // a row for each whose pages could not be made again.
 func addRenderings(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, names *format.Names, out *model.ProjectCheck) error {
-	a := renderingAsk{root: l.Root, folder: l.Folder, open: ask.OpenHistory, names: names, line: ask.Line}
+	a := renderingAsk{root: l.Root, folder: l.Folder, open: ask.OpenHistory, names: names, line: ask.Line,
+		nested: project.Nested{Projects: out.Nested}}
 	if ask.pinFile != "" {
 		a.docs = docsAsk{Here: model.Root(ask.start), Pinned: true, PinFile: ask.pinFile, NamesFile: ask.NamesFile,
 			releases: ask.Releases, contracts: ask.Releases.Contracts}
@@ -75,7 +78,7 @@ func renderingFindings(ctx context.Context, p port.Ports, a renderingAsk) ([]mod
 	made := map[string]madePages{}
 	slices.Sort(paths)
 	for _, file := range slices.Compact(paths) {
-		if path.Base(file) != RenderingManifestFile || a.folder != "" && !strings.HasPrefix(file, a.folder+"/") {
+		if path.Base(file) != RenderingManifestFile || a.folder != "" && !strings.HasPrefix(file, a.folder+"/") || a.nested.Holds(file) {
 			continue
 		}
 		got, why := a.manifest(ctx, p, file, made)
