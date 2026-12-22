@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:1862296f0e81734291f200765e1c772e1324cc2ff79c5befe9190a762dd6380f`
+Listing digest: `sha256:323b9008fe9e17a3075e912fbc45c9c46384865d8200cbb959c2c281c31860a0`
 
-Listing sum: `5dc1ef8633aba8c57a6508e6b5256d674cc33d9f89b95abefd11dd1d8ef2fc65`
+Listing sum: `34b93d65fc60d81fe9e8440ae383d0397461f6d6604d3548a8f4e0d18f5021be`
 
 ## internal/port
 
@@ -723,7 +723,7 @@ Listing sum: `5dc1ef8633aba8c57a6508e6b5256d674cc33d9f89b95abefd11dd1d8ef2fc65`
 - `ProofLevels` (func) **experimental**: `func() []ProofLevel` - ProofLevels is the closed set.
 - `ProofSandboxed` (const) **experimental**: `ProofLevel = "sandboxed"` - The two levels third-party checker code can be asked to reach.
 - `Proposed` (const) **experimental**: `Status = "proposed"` - The four statuses.
-- `ProveLink` (type) **experimental**: `struct{Tool, Folder string; Unnamed bool}` - ProveLink is a tool whose cases link a folder of the project.
+- `ProveLink` (type) **experimental**: `struct{Tool, Folder string; Unnamed bool; Stands bool}` - ProveLink is a tool whose cases link a folder of the project.
 - `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **experimental**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
 - `Reads` (type) **experimental**: `struct{What string}` - Reads is a line saying what the run read, such as the folder.
@@ -2033,3 +2033,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
 - step `e8e84ca78fffb5d100d33994748a2cf8b82c8753c572a51f3bb9723e19bd01b0` model gains TableRewrite, the table files validate rewrites in their canonical form under --apply. Experimental.
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
+- step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
