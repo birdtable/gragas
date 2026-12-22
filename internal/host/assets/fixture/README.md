@@ -217,6 +217,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | HistoryEntry.decision | `base/history.jsonl` |
 | HistoryEntry.command | `base/history.jsonl` |
 | HistoryEntry.reverts | `base/history.jsonl` |
+| HistoryEntry.changed | `other/history.jsonl` |
 | HistoryEntry.statements | `other/history.jsonl` |
 | HistoryEntry.restarts | `other/history.jsonl` |
 | HistoryEntry.tree | `other/history.jsonl` |

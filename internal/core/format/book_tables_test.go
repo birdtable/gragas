@@ -22,7 +22,7 @@ import (
 // standing and tag rows the test gives, since the YAML has neither.
 func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.RuleTag) map[string]model.StoreRows {
 	rows := map[string]model.StoreRows{
-		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by"}},
+		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by"}},
 		reasoningQuery: {Columns: []string{"rule_id", "definition", "decision"}},
 		prosQuery:      {Columns: []string{"rule_id", "n", "pro"}},
 		consQuery:      {Columns: []string{"rule_id", "n", "con"}},
@@ -43,7 +43,7 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
 	for _, r := range book.Rules {
 		id := string(r.ID)
-		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy))
+		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy), nullable(r.ZeroBy))
 		if w := r.Reasoning; w != nil {
 			add(reasoningQuery, id, nullable(w.Definition), nullable(w.Decision))
 			for i, p := range w.Pros {
@@ -206,11 +206,11 @@ func wholeNumbers(v any) any {
 //   - Scope and Exemptions: the target names scopes by id (rule_scopes,
 //     exemptions.scope_id), which the link context's views read; no rule holds
 //     paths, parts or kinds.
-//   - Aliases, Owner, ZeroBy: the target has no table or column for them.
+//   - Aliases, Owner: the target has no table or column for them.
 //   - Relations: kept by kind, each kind in id order, and none when empty.
 //   - Tags and Standing: the store's rows; the YAML has neither.
 func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
-	r.Aliases, r.Owner, r.ZeroBy = nil, "", ""
+	r.Aliases, r.Owner = nil, ""
 	if rel := r.Relations; rel != nil {
 		c := model.Relations{Relates: slices.Sorted(slices.Values(rel.Relates)), Conflicts: slices.Sorted(slices.Values(rel.Conflicts)),
 			Depends: slices.Sorted(slices.Values(rel.Depends)), Covers: slices.Sorted(slices.Values(rel.Covers))}
@@ -386,7 +386,7 @@ func TestBadTablesAreRefused(t *testing.T) {
 			push(m, bindingsQuery, cells...)
 		}), "which is not JSON"},
 		{"a rule twice", edit(func(m map[string]model.StoreRows) {
-			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil)
+			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil, nil)
 		}), `the rule "a.b.1" twice`},
 		{"reasoning twice", edit(func(m map[string]model.StoreRows) {
 			push(m, reasoningQuery, "a.b.1", nil, nil)

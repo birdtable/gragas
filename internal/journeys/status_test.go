@@ -95,7 +95,7 @@ func withdrawnAgeAtItsMost(t *testing.T, env map[string]string) {
 // stateFileOf is a project's state file, written as it is given.
 func stateFileOf(t *testing.T, dir, body string) string {
 	t.Helper()
-	p := filepath.Join(dir, ".gragas", "state.yaml")
+	p := filepath.Join(dir, ".gragas", "state.json")
 	filestest.WriteFile(t, p, []byte(body))
 	return p
 }
@@ -103,11 +103,11 @@ func stateFileOf(t *testing.T, dir, body string) string {
 // stateRead is a state file (format 2) holding the list read at source on day,
 // naming releases withdrawn.
 func stateRead(source, day string, releases ...string) string {
-	s := "format: 2\nwithdrawn:\n  - source: " + strconv.Quote(source) + "\n    read: \"" + day + "\"\n"
+	list := `"read":` + strconv.Quote(day)
 	if len(releases) > 0 {
-		s += "    releases: [" + strings.Join(releases, ", ") + "]\n"
+		list += `,"releases":["` + strings.Join(releases, `","`) + `"]`
 	}
-	return s
+	return `{"format":2,"withdrawn":[{` + list + `,"source":` + strconv.Quote(source) + "}]}\n"
 }
 
 // withdrawAtSource adds a withdrawn list that names release 1.0.0 to the tip
@@ -193,7 +193,7 @@ func TestStatusReadsTheListAgainWhenTheLastFetchIsOldAndWritesOnlyTheStateFile(t
 		t.Errorf("status left %d files, there were %d", len(after), len(before))
 	}
 	written := after[state]
-	if strings.Contains(written, "2020-01-01") || !strings.Contains(written, "- 1.0.0") {
+	if strings.Contains(written, "2020-01-01") || !strings.Contains(written, `"releases":["1.0.0"]`) {
 		t.Fatalf("the state file = %q; want today as the last fetch and 1.0.0 withdrawn", written)
 	}
 	ends(t, "a second status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn", "1 warning")
@@ -244,7 +244,7 @@ func TestStatusDoesNotTakeTheWordOfAStateFileGitTracks(t *testing.T) {
 	withdrawAtSource(t, env, source)
 	body := stateRead(source, "2026-12-01")
 	state := stateFileOf(t, dir, body)
-	gitIn(t, dir, env, "add", ".gragas/state.yaml")
+	gitIn(t, dir, env, "add", ".gragas/state.json")
 	ends(t, "status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn", "1 warning")
 	if got := filesBelow(t, dir)[state]; got != body {
 		t.Errorf("status wrote a state file git tracks: %q, want %q", got, body)
