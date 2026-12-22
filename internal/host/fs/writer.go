@@ -201,7 +201,7 @@ func (w Writer) Remove(root model.Root, path string) (err error) {
 		return err
 	}
 	defer func() { err = errClosed(err, dir.Close()) }()
-	if err := dir.Remove(base); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := confine.Remove(dir, base); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return s.fail("remove", path, name, err)
 	}
 	if err := write.SyncFolder(dir, "."); err != nil {

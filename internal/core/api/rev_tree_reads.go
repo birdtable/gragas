@@ -38,19 +38,23 @@ func (t *revTree) at(op, p string, link bool) (string, error) {
 }
 
 // ReadWithin is Read of the rev, with the disk's bound: a max outside
-// [0, MaxInt64), or a names that is neither, is refused before anything is
+// [0, MaxInt64), or a names that is no rule, is refused before anything is
 // read, and a file of more than max bytes matches pluginbundle.ErrOverBound and
 // answers no bytes. A blob of a rev has the one name its tree gives it, so no
-// file here has many names, and SoleName and AnyName read alike. A file only
+// file here has many names, and SoleName and AnyName read alike. LinkedName is
+// refused: no link of a rev is followed. A file only
 // the working tree holds is not there, however the disk holds it.
 func (t *revTree) ReadWithin(root model.Root, p string, max int64, names port.Names) ([]byte, error) {
 	if root != t.root {
 		return t.Tree.ReadWithin(root, p, max, names)
 	}
-	if names != port.SoleName && names != port.AnyName {
-		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", p, names)
+	switch names {
+	case port.SoleName, port.AnyName:
+		return t.within(root, p, max)
+	case port.LinkedName:
+		return nil, &fs.PathError{Op: "read", Path: p, Err: errNotAtRev}
 	}
-	return t.within(root, p, max)
+	return nil, fmt.Errorf("read %s: names %d is not SoleName, AnyName or LinkedName", p, names)
 }
 
 // within is Read of the rev root, with the disk's bound.

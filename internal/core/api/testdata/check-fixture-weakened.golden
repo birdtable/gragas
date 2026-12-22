@@ -5,6 +5,7 @@ finding withdrawn	release 1.2.0	.gragas/state.yaml:0	warning: release 1.2.0 is w
 not checked	golangci-lint	golangci-lint: the tool configs were not checked: the conformance suite holds no plugin
 not checked		the tier contract was not checked: no tier table is held
 not checked		the count in .golangci-baseline.json, the golangci-lint baseline file that baseline b-wrap points at, was not checked: no plugin is installed for golangci-lint, so its baseline file cannot be counted; install one with `gragas plugin add <folder>`
+not checked		the installed build was not held to the lock: this run holds no plugin, so where one lies is not known
 not checked		names: no list named, so the names check did not run
 not checked		gragas names rules were not checked: no rule of the rulebook binds the names key, so the names check did not run
 not checked		gragas counts rules were not checked: no rule of the rulebook binds a count key, so the counts did not run

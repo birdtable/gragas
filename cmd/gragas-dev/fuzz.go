@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os/exec"
 	"path"
 	"regexp"
 	"runtime"
@@ -247,32 +246,41 @@ func fuzzArgsFor(t fuzzTarget, fuzztime string, workers int) []string {
 		"-fuzztime", fuzztime, "-parallel", fmt.Sprint(workers), t.pkg}
 }
 
-// goWarm is the real fuzzWarm: the same go test line as the run, for one execution, so the packages
-// it builds with fuzz instrumentation are in the build cache when the timed run starts.
-func goWarm(ctx context.Context, dir string, t fuzzTarget, workers int) (string, error) {
-	return goTest(ctx, dir, fuzzArgsFor(t, "1x", workers))
+// fuzzMargin is how long past the time the plan gives it a go test may run before its tree is killed:
+// the plan's own limit, on the context, ends it first.
+const fuzzMargin = time.Minute
+
+// goWarm is the real fuzzWarm, in environ, its build ahead limited to build: the same go test line as
+// the run, for one execution, so the packages it builds with fuzz instrumentation are in the build
+// cache when the timed run starts.
+func goWarm(environ []string, build time.Duration) fuzzWarm {
+	return func(ctx context.Context, dir string, t fuzzTarget, workers int) (string, error) {
+		return goTest(ctx, environ, dir, build+fuzzMargin, fuzzArgsFor(t, "1x", workers))
+	}
 }
 
-// goFuzz is the real fuzzRun: go test for the one target, with the tests
-// switched off, so only the fuzz run is timed.
-func goFuzz(ctx context.Context, dir string, t fuzzTarget, fuzztime time.Duration, workers int) (string, error) {
-	return goTest(ctx, dir, fuzzArgs(t, fuzztime, workers))
+// goFuzz is the real fuzzRun, in environ: go test for the one target, with the
+// tests switched off, so only the fuzz run is timed.
+func goFuzz(environ []string, grace time.Duration) fuzzRun {
+	return func(ctx context.Context, dir string, t fuzzTarget, fuzztime time.Duration, workers int) (string, error) {
+		return goTest(ctx, environ, dir, fuzztime+grace+fuzzMargin, fuzzArgs(t, fuzztime, workers))
+	}
 }
 
-// goTest is go test with args, in dir, its output kept: the one place the fuzz command runs it.
-func goTest(ctx context.Context, dir string, args []string) (string, error) {
-	cmd := exec.CommandContext(ctx, fuzzGo, "test")
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
+// goTest is go test with args, in dir and environ, its output kept: the one place the fuzz command
+// runs it. A run that outlives timeout or prints past runOutput is ended, and is an error.
+func goTest(ctx context.Context, environ []string, dir string, timeout time.Duration, args []string) (string, error) {
 	var buf bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &buf, &buf
-	cmd.WaitDelay = 5 * time.Second
-	err := cmd.Run()
+	res, err := progRun{name: fuzzGo, args: append([]string{"test"}, args...), dir: dir, env: environ,
+		timeout: timeout, stdout: &buf, stderr: &buf}.do(ctx)
+	if err == nil && res.Code != 0 {
+		err = errors.New(exitWords(res.Code))
+	}
 	return buf.String(), err
 }
 
 // runFuzz is the fuzz command with its flags.
-func runFuzz(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func runFuzz(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("fuzz", flag.ContinueOnError)
 	fl.SetOutput(stderr)
@@ -287,7 +295,7 @@ func runFuzz(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		talk.Text(usage)
 		return exitUsage
 	}
-	ok, err := fuzzCommand(ctx, fuzzPlan{*dir, *fuzztime, *grace, *jobs, cpus, goWarm, *build, *keepGoing}, goFuzz, stdout)
+	ok, err := fuzzCommand(ctx, fuzzPlan{*dir, *fuzztime, *grace, *jobs, cpus, goWarm(environ, *build), *build, *keepGoing}, goFuzz(environ, *grace), stdout)
 	switch {
 	case err != nil:
 		talk.Text("gragas-dev fuzz: " + err.Error() + "\n")
