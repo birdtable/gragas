@@ -1,8 +1,10 @@
 package link
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,9 +34,10 @@ GROUP BY rule_id, word`
 // searchWords answers one row for each item that holds a word of the text
 // bound to it, with the words it holds, and the count and length of all items.
 // One row an item, not a word, keeps a search of many common words under the
-// store's limit of rows.
+// store's limit of rows. The words come in any order: heldWords sorts them,
+// which costs less than an ORDER BY in 20,000 groups.
 const searchWords = `SELECT item_id, CAST(sum(occurrences) AS BIGINT) AS length,
-  string_agg(word || ' ' || occurrences, ' ' ORDER BY word) FILTER (WHERE list_contains(` + foldOpen + `?` + foldClose + `, word)) AS held,
+  string_agg(word || ' ' || occurrences, ' ') FILTER (WHERE list_contains(` + foldOpen + `?` + foldClose + `, word)) AS held,
   count(*) OVER () AS items, CAST(sum(sum(occurrences)) OVER () AS BIGINT) AS total
 FROM words GROUP BY item_id QUALIFY held IS NOT NULL`
 
@@ -73,7 +76,8 @@ func SearchWords(ctx context.Context, rb port.Rulebook, text string) ([]Match, e
 }
 
 // heldWords reads the words searchWords writes in one cell, each before its
-// count. A word is letters and digits, so a space ends it.
+// count, and puts them in the one order RankWords sums by. A word is letters
+// and digits, so a space ends it.
 func heldWords(cell string) ([]WordCount, error) {
 	fields := strings.Fields(cell)
 	if len(fields)%2 != 0 {
@@ -87,5 +91,6 @@ func heldWords(cell string) ([]WordCount, error) {
 		}
 		out = append(out, WordCount{Word: fields[i], Occurrences: n})
 	}
+	slices.SortFunc(out, func(a, b WordCount) int { return cmp.Compare(a.Word, b.Word) })
 	return out, nil
 }
