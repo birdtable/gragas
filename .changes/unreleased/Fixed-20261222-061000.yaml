@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**`prove` runs the pairs of a large book, and shows why a tool did not run.** All pairs of a tool were placed in one scratch folder, so a tool that takes one folder a run could not get through them, for golangci-lint with more folders than a plan has steps. A batch now lies in at most 16 folders. Where the tool did not run over the examples, the message shows up to 400 characters of what was said, in place of 40.'
-time: 2026-12-22T06:10:00Z

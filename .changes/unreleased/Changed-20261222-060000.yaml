@@ -1,3 +1,0 @@
-kind: Changed
-body: '**A project''s waivers, baselines, manifests and state file are JSON.** `.gragas/waivers.yaml`, `baselines.yaml`, `manifest.yaml` and `state.yaml` are no longer read. To upgrade, turn each into one line of JSON with its keys sorted and no spaces, as `jq -cS` writes it, save it under the same name ending `.json`, and delete the old file. `state.json` needs none of this: the next fetch writes it. While an old waivers or baselines file is there, `check` reports an `unread-record` finding and `waive` or `baseline` refuses. A baseline count that grows in the change that moves the file is not reported.'
-time: 2026-12-22T06:00:00Z
