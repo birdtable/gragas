@@ -17,9 +17,10 @@ import (
 // level in or out (CVE-2024-32004). Each is walked as a program is:
 // every name from / down, every link judged before it is followed, and the
 // last a folder that root or this account owns and no other account can
-// write.
-func (g *Git) holdSource(_ context.Context, from string) (string, error) {
-	return g.sourceHeld(from)
+// write. src is the path parseSource answered, in this system's form, and
+// never the text a pin or a flag gave.
+func (g *Git) holdSource(_ context.Context, src value) (string, error) {
+	return g.sourceHeld(src.text)
 }
 
 // sourceHeld is holdSource, past what a fetch hands it.

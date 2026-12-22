@@ -269,7 +269,7 @@ func (c *Cache) open(ctx context.Context, folder, name string, l query.Limits) (
 	if want == "" || !plain(folder, name) {
 		return want, nil, errNoCopy
 	}
-	dir, remove, err := trust.FreshFolder(nil, "store-")
+	dir, remove, err := trust.FreshFolder(nil, nil, "store-")
 	if err != nil {
 		return want, nil, fmt.Errorf("store: load: the private folder: %w", err)
 	}

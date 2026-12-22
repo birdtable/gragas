@@ -32,6 +32,18 @@ func shapesGit(ctx context.Context, environ []string, dir string, words ...strin
 	return strings.TrimSpace(string(out)), err
 }
 
+// shapesGitRevs is shapesGit for a command that reads revisions, with revs given on standard input (--stdin), one a
+// line: the remote's refs are any number, and a command line is not (Windows takes 32,767 characters). A rev that is
+// left out is written ^<sha>. Git reads them as it reads arguments, and a run that fails is an error as any other.
+func shapesGitRevs(ctx context.Context, environ []string, dir string, revs []string, words ...string) (string, error) {
+	var in strings.Builder
+	for _, r := range revs {
+		in.WriteString(r + "\n")
+	}
+	out, err := outputOf(ctx, progRun{name: "git", dir: dir, args: append(words, "--stdin"), env: overVars(environ, shapesGitEnv()), stdin: strings.NewReader(in.String()), timeout: outputTimeout})
+	return strings.TrimSpace(string(out)), err
+}
+
 // shapesText is one text the push check reads: where it comes from, and the text. The place names a commit by
 // its short hash, or a branch; it never holds a value read from the text.
 type shapesText struct {
@@ -107,7 +119,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
 		return exitFailed
 	}
-	log, err := shapesGit(ctx, environ, *dir, append([]string{"log", "--format=%H%x00%B%x01", "HEAD"}, not...)...)
+	log, err := shapesGitRevs(ctx, environ, *dir, not, "log", "--format=%H%x00%B%x01", "HEAD")
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: git log of the push failed, so no message was read: %v\n", err))
 		return exitFailed
@@ -192,7 +204,7 @@ func shapesJSON(texts []shapesText) []byte {
 	return []byte(b.String())
 }
 
-// shapesPush is where a push is read: the repository, the folder of the pinned node and the rev-list words that leave
+// shapesPush is where a push is read: the repository, the folder of the pinned node and the rev-list lines that leave
 // out what is public already (shapesPublished).
 type shapesPush struct {
 	dir, tools string
@@ -333,7 +345,7 @@ func shapesPushedLog(ctx context.Context, environ []string, dir string, not []st
 		if _, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err != nil {
 			continue
 		}
-		more, err := shapesGit(ctx, environ, dir, append([]string{"log", "--format=%H%x00%B%x01", local}, not...)...)
+		more, err := shapesGitRevs(ctx, environ, dir, not, "log", "--format=%H%x00%B%x01", local)
 		if err != nil {
 			return "", fmt.Errorf("git log of a pushed commit failed: %w", err)
 		}
@@ -373,7 +385,7 @@ func shapesFullSha(s string) bool {
 	return (len(s) == 40 || len(s) == 64) && strings.Trim(s, "0123456789abcdef") == ""
 }
 
-// shapesPublished is the rev-list words (--not and what follows) that leave out what the remote holds now, so a push
+// shapesPublished is the rev-list lines (^<sha>, for shapesGitRevs) that leave out what the remote holds now, so a push
 // is read for what it publishes and nothing else. "Held by the remote" means held by a ref the remote holds at push
 // time: git ls-remote of the remote (heads and tags), and the remote sha of each pushed ref the hook hands on
 // (HATCH_HOOK_REFS, read by shapesPushedRefs first, so each is well formed), each kept when this clone holds the
@@ -402,11 +414,11 @@ func shapesPublished(ctx context.Context, environ []string, stderr io.Writer, di
 		}
 	}
 	listed, why := shapesLsRemote(ctx, environ, dir, remote)
-	not := []string{"--not"}
+	var not []string
 	if why != "" {
 		talk := &say.Speaker{W: stderr}
 		talk.Text(fmt.Sprintf("shapes: the refs of %s were not read (%s): the push is read from %s, the base, as the remote's own refs are unknown\n", remote, why, base))
-		not = append(not, base)
+		not = append(not, "^"+base)
 	}
 	for _, sha := range listed {
 		add(sha)
@@ -416,13 +428,13 @@ func shapesPublished(ctx context.Context, environ []string, stderr io.Writer, di
 	}
 	// --missing=print lists a sha this clone lacks as ?<sha>, and each commit it holds as itself, so the kept ones are
 	// the lines without the mark (a tag is peeled to its commit).
-	held, err := shapesGit(ctx, environ, dir, append([]string{"rev-list", "--no-walk", "--missing=print"}, live...)...)
+	held, err := shapesGitRevs(ctx, environ, dir, live, "rev-list", "--no-walk", "--missing=print")
 	if err != nil {
 		return nil, fmt.Errorf("git rev-list of the remote's refs failed: %w", err)
 	}
 	for line := range strings.FieldsSeq(held) {
-		if !strings.HasPrefix(line, "?") && !slices.Contains(not, line) {
-			not = append(not, line)
+		if !strings.HasPrefix(line, "?") && !slices.Contains(not, "^"+line) {
+			not = append(not, "^"+line)
 		}
 	}
 	return not, nil
@@ -471,7 +483,7 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 		talk.Text(fmt.Sprintf("shapes: the unpublished commits could not be read: %v\n", err))
 		return exitFailed
 	}
-	list, err := shapesGit(ctx, environ, dir, append([]string{"rev-list", "--reverse", "--topo-order", read.head}, push.not...)...)
+	list, err := shapesGitRevs(ctx, environ, dir, push.not, "rev-list", "--reverse", "--topo-order", read.head)
 	if err != nil {
 		return fail(err)
 	}

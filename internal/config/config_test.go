@@ -81,7 +81,7 @@ func TestTheFoldersFollowXDG(t *testing.T) {
 		{"neither: a run with no home is not ready", map[string]string{}, false},
 		{"a relative HOME is never joined", map[string]string{appdirs.HomeVar: "h"}, false},
 		{"a HOME that climbs is never joined", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h") + "/../x"}, false},
-		{"a HOME with a control character is never joined", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h\x1b[0m")}, false},
+		{"a HOME with a control character is never joined", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"+"\x1b[0m")}, false},
 		{"a relative HOME is never joined, moving variables or not", moving(t, map[string]string{appdirs.HomeVar: "h"}, under), false},
 	}
 	for _, tc := range tests {
@@ -400,7 +400,7 @@ func TestAValueIsHeldToItsShape(t *testing.T) {
 		{"an unknown sandbox names the ones there are", "version: 1\nsandbox: docker\n", `sandbox must be none or netblock, and it is 'docker'`},
 		{"a relative program", "version: 1\nprograms: {git: git}\n", `programs.git must be an absolute path, and it is "git"`},
 		{"a program that climbs", fmt.Sprintf("version: 1\nprograms: {git: %q}\n", climb), fmt.Sprintf("programs.git must be a clean path: write %q", filepath.Clean(climb))},
-		{"a path with a newline", fmt.Sprintf("version: 1\nnames-file: %q\n", filepath.Join(dir, "n\nx")), "names-file holds a control character"},
+		{"a path with a newline", fmt.Sprintf("version: 1\nnames-file: %q\n", filepath.Join(dir, "n"+"\nx")), "names-file holds a control character"},
 		{"a relative project root", "version: 1\ntool-paths: {src: {a@1: /a}}\n", `tool-paths.src must be an absolute path`},
 		{"a tool with no version", fmt.Sprintf("version: 1\ntool-paths: {%q: {golangci: %q}}\n", root, filepath.Join(dir, "a")), fmt.Sprintf("tool-paths.%s.golangci is not tool@version", root)},
 		{"a tool that starts with a dash", fmt.Sprintf("version: 1\ntool-paths: {%q: {-x@1: %q}}\n", root, filepath.Join(dir, "a")), fmt.Sprintf("tool-paths.%s.-x@1 is not tool@version", root)},
@@ -424,7 +424,7 @@ func TestAValueIsHeldToItsShape(t *testing.T) {
 		// git hands these two to its shell in single quotes
 		{"an ssh path with a single quote", fmt.Sprintf("version: 1\nprograms: {ssh: %q}\n", filepath.Join(dir, "opt", "it's", "ssh")), `programs.ssh holds a single quote`},
 		{"a credential path with a single quote", fmt.Sprintf("version: 1\nprograms: {credential: %q}\n", filepath.Join(dir, "opt", "it's", "helper")), `programs.credential holds a single quote`},
-		{"an ssh path with a newline", fmt.Sprintf("version: 1\nprograms: {ssh: %q}\n", filepath.Join(dir, "opt", "a\nb", "ssh")), `programs.ssh holds a control character`},
+		{"an ssh path with a newline", fmt.Sprintf("version: 1\nprograms: {ssh: %q}\n", filepath.Join(dir, "opt", "a"+"\nb", "ssh")), `programs.ssh holds a control character`},
 		{"a relative credential helper", "version: 1\nprograms: {credential: git-credential-store}\n", `programs.credential must be an absolute path`},
 	}
 	for _, tc := range tests {
@@ -496,7 +496,7 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 			config.Refused, "GRAGAS_NAMES_FILE must be an absolute path (the path is not shown"},
 		{"a GRAGAS_NAMES_FILE that climbs is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.NamesFileVar: filepath.Join(dir, "n") + "/../names.txt"}, nil, nil,
 			config.Refused, "GRAGAS_NAMES_FILE must be a clean path, with no . or .. part"},
-		{"a GRAGAS_NAMES_FILE with a newline is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.NamesFileVar: filepath.Join(dir, "n\nx")}, nil, nil,
+		{"a GRAGAS_NAMES_FILE with a newline is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.NamesFileVar: filepath.Join(dir, "n"+"\nx")}, nil, nil,
 			config.Refused, "GRAGAS_NAMES_FILE holds a control character"},
 		{"a GRAGAS_BASE_REF that git would read as an option is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.BaseRefVar: "--output=/x"}, nil, nil,
 			config.Refused, "GRAGAS_BASE_REF must be a revision, and it starts with '-'"},
@@ -1001,8 +1001,8 @@ func TestAHomeThatIsNotAnAbsoluteCleanPathIsNotReady(t *testing.T) {
 		{"a relative HOME", "h", appdirs.HomeVar + ` must be an absolute path, and it is "h"`},
 		{"a dot HOME", ".", appdirs.HomeVar + ` must be an absolute path, and it is "."`},
 		{"a HOME that climbs", filepath.Join(dir, "h") + "/../x", fmt.Sprintf("%s must be a clean path: write %q", appdirs.HomeVar, filepath.Join(dir, "x"))},
-		{"a HOME with a newline", filepath.Join(dir, "h\nx"), appdirs.HomeVar + " holds a control character"},
-		{"a HOME with an escape", filepath.Join(dir, "h\x1b[0m"), appdirs.HomeVar + " holds a control character"},
+		{"a HOME with a newline", filepath.Join(dir, "h"+"\nx"), appdirs.HomeVar + " holds a control character"},
+		{"a HOME with an escape", filepath.Join(dir, "h"+"\x1b[0m"), appdirs.HomeVar + " holds a control character"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
