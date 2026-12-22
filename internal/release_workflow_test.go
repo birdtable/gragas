@@ -289,6 +289,8 @@ func installLegProblems(leg string) []string {
 		"  version=${TAG#v}\n", `archive="gragas_${version}_${os}_${arch}.tar.gz"`, "version=${VERSION:-0.0.0-snapshot}",
 		`if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`,
 		`if [ "$got" != "$want" ]; then`, `printf '%s\n' "$digest" > "$DIGEST_FILE"`,
+		// The tool installed is the one the bundle's manifest of contract 3 names.
+		`done < <(jq -r '.wiring.install[]?' "$bundle/manifest.json" | tr -d '\r')`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -440,10 +442,11 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		leg, says string
 	}{
-		"the snapshot on a tag": {plant(leg, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
-		"any runner taken":      {plant(leg, `if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`, `if false; then`), "lacks if [ -n \"$ARCHIVE\" ]"},
-		"the sum unchecked":     {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
-		"the digest unwritten":  {plant(leg, `printf '%s\n' "$digest" > "$DIGEST_FILE"`, `true`), "lacks printf"},
+		"the snapshot on a tag":            {plant(leg, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
+		"any runner taken":                 {plant(leg, `if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`, `if false; then`), "lacks if [ -n \"$ARCHIVE\" ]"},
+		"the sum unchecked":                {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
+		"the digest unwritten":             {plant(leg, `printf '%s\n' "$digest" > "$DIGEST_FILE"`, `true`), "lacks printf"},
+		"the install line of another file": {plant(leg, `"$bundle/manifest.json"`, `"$bundle/plugin.yaml"`), "lacks done < <(jq"},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {
@@ -509,6 +512,44 @@ func TestTheEngineBuildNeedsNoTag(t *testing.T) {
 		out, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(out), tc.says) {
 			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
+		}
+	}
+}
+
+// darwinUUIDLines are the lines of the build script that give the darwin link a UUID of its own: the
+// value, over the version, the full commit and the target, the flag that carries it, and the linker
+// flags that hold the flag.
+func darwinUUIDLines() []string {
+	return []string{
+		`id=$(printf '%s' "v$VERSION $(git rev-parse HEAD) $here" | shasum -a 256)`,
+		`uuid="-B 0x${id:0:32}"`,
+		`-ldflags "-buildid= $uuid `,
+	}
+}
+
+// darwinUUIDProblems: the script holds each of darwinUUIDLines. With no -B and an empty -buildid, the UUID
+// is Apple's linker's, which differs between two builds of one commit, so go-release's check refuses the
+// tag.
+func darwinUUIDProblems(script string) []string {
+	var out []string
+	for _, line := range darwinUUIDLines() {
+		if !strings.Contains(script, line) {
+			out = append(out, "release-build.sh gives the darwin link no UUID of its own: it lacks "+line)
+		}
+	}
+	return out
+}
+
+// TestTheDarwinLinkHasAUUIDOfItsOwn holds release-build.sh to darwinUUIDProblems. Plants: each line gone.
+func TestTheDarwinLinkHasAUUIDOfItsOwn(t *testing.T) {
+	t.Parallel()
+	script := read(t, releaseBuildScript)
+	if p := darwinUUIDProblems(script); len(p) > 0 {
+		t.Error(strings.Join(p, "\n"))
+	}
+	for _, line := range darwinUUIDLines() {
+		if len(darwinUUIDProblems(strings.Replace(script, line, "", 1))) == 0 {
+			t.Errorf("the script without %q: judged sound", line)
 		}
 	}
 }

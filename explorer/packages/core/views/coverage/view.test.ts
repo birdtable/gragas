@@ -41,7 +41,7 @@ describe("the fixture", () => {
   });
 
   it("agrees with the health numbers the release claims", () => {
-    const claimed = (name: string): number | undefined =>
+    const claimed = (name: string): number | null | undefined =>
       bundle.health.numbers.find((n) => n.name === name)?.value;
     expect(Number((view.held.n / view.held.of).toFixed(4))).toBe(
       claimed("rules-held"),

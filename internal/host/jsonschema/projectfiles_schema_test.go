@@ -97,7 +97,7 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 	}
 	for _, p := range []string{"clean", "weakened"} {
 		for file, kind := range files {
-			doc := yamlJSON(t, filepath.Join("../assets/fixture/projects", p, file))
+			doc := yamlJSON(t, filepath.Join("..", "assets", "fixture", "projects", p, file))
 			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc)); err != nil || len(probs) != 0 {
 				t.Errorf("the %s schema refuses %s/%s: %v, %v", kind, p, file, probs, err)
 			}

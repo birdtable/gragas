@@ -15,6 +15,15 @@ describe("the parts' stylesheets", () => {
     expect(sheets.length).toBeGreaterThanOrEqual(19);
   });
 
+  it("all reach a shadow root, but the palette's and the harness page's", () => {
+    const styles = read(`${core}views/styles.ts`);
+    const left = [...keyed.keys()].filter(
+      (key) => !styles.includes(`/${key}?inline`),
+    );
+    // No view draws the palette, and page.css styles a harness's body.
+    expect(left).toEqual(["command-palette/command-palette.css", "page.css"]);
+  });
+
   it("never size by 100vh", () => {
     expect(sheets.filter((f) => /\b100vh\b/.test(strip(read(f))))).toEqual([]);
   });

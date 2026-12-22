@@ -8,13 +8,15 @@ import { fileURLToPath } from "node:url";
 import {
   BundleDocument,
   FieldListSchema,
+  HealthNumbersReason,
   parse,
   recordReads,
   unlisted,
 } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { documents, type Bundle } from "../../test/support.ts";
-import { healthNames, healthView } from "./selectors.ts";
+import { createSay } from "../../messages/index.ts";
+import { healthNames, healthView, reasonKeys } from "./selectors.ts";
 
 function fixture(): Bundle {
   const parsed = parse(BundleDocument, documents().get("bundle"));
@@ -97,6 +99,50 @@ describe("a base rulebook", () => {
       },
     });
     expect(base.sets.map((s) => s.role)).toEqual(["own"]);
+  });
+});
+
+describe("a number the release has no value for", () => {
+  const held = (
+    name: string,
+    value: number | null,
+    reason: HealthNumbersReason | null,
+  ): ReturnType<typeof healthView> =>
+    healthView({
+      ...bundle,
+      health: {
+        ...bundle.health,
+        numbers: bundle.health.numbers.map((n) =>
+          n.name === name ? { ...n, value, reason } : n,
+        ),
+      },
+    });
+  const tile = (seen: ReturnType<typeof healthView>, name: string): unknown => {
+    const own = seen.sets[0]?.tiles;
+    return own?.kind === "value"
+      ? own.value.find((t) => t.name === name)?.value
+      : undefined;
+  };
+
+  it("is a dash with the release's reason, never a 0", () => {
+    for (const why of HealthNumbersReason.options) {
+      expect(
+        tile(held("review-currency", null, why), "review-currency"),
+      ).toEqual({ kind: "dash", reason: reasonKeys[why] });
+    }
+  });
+
+  it("is not a number whose value is 0", () => {
+    expect(tile(held("rules-held", 0, null), "rules-held")).toEqual({
+      kind: "value",
+      value: 0,
+    });
+  });
+
+  it("has words of its own for each reason", () => {
+    const say = createSay("en");
+    const words = Object.values(reasonKeys).map((key) => say(key));
+    expect(new Set(words).size).toBe(HealthNumbersReason.options.length);
   });
 });
 
