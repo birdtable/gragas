@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -99,6 +100,13 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		"b/.gragas/manifest.yaml": "format: 1\nparts: [web]\nkinds: [library]\n",
 	})
 	p := world(nil, config.Config{})
+	// Main's store keeps the last rulebook it loaded, whatever handle is closed,
+	// until it is closed itself, as runTree does at a command's end.
+	t.Cleanup(func() {
+		if err := p.Store.(io.Closer).Close(); err != nil {
+			t.Errorf("close the store: %v", err)
+		}
+	})
 	load := func() (port.Rulebook, []model.MissingTag) {
 		t.Helper()
 		before := projectPaths(t, dir)
