@@ -74,27 +74,44 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	return out, nil
 }
 
-// toolLines are the import and the install line of one tool's adapter.
+// toolLines are the import lines and the install line of one tool's adapter:
+// an import line for each preset file that names where it is imported.
 func toolLines(tool string, m modelplugin.Tool, line LineMaker) ([]model.WiringLine, error) {
-	var out []model.WiringLine
-	if m.Wiring == nil {
+	out := importLines(tool, m)
+	if m.Wiring == nil || len(m.Wiring.Install) == 0 {
 		return out, nil
 	}
-	if im := m.Wiring.Import; im != nil && m.Preset != nil {
+	text, err := lineOrWords(line, m.Wiring.Install)
+	if err != nil {
+		return nil, fmt.Errorf("the install line of %s: %w", tool, err)
+	}
+	return append(out, model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text, Where: installPlace(tool, m.Programs)}), nil
+}
+
+// importLines are the lines that import m's preset files into the project's
+// config: the first file's as wiring.import says it, each further file's as its
+// own import does.
+func importLines(tool string, m modelplugin.Tool) []model.WiringLine {
+	if m.Preset == nil {
+		return nil
+	}
+	var out []model.WiringLine
+	add := func(file, at string, form modelplugin.WiringForm) {
 		out = append(out, model.WiringLine{
 			Kind: model.WiringImport, Tool: tool,
-			Text:  modelplugin.Shown(m.Preset.Path),
-			Where: "the config of " + tool + " at " + modelplugin.Shown(im.At) + ", as a " + string(im.Form),
+			Text:  modelplugin.Shown(file),
+			Where: "the config of " + tool + " at " + modelplugin.Shown(at) + ", as a " + string(form),
 		})
 	}
-	if len(m.Wiring.Install) > 0 {
-		text, err := lineOrWords(line, m.Wiring.Install)
-		if err != nil {
-			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
-		}
-		out = append(out, model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text, Where: installPlace(tool, m.Programs)})
+	if m.Wiring != nil && m.Wiring.Import != nil {
+		add(m.Preset.Path, m.Wiring.Import.At, m.Wiring.Import.Form)
 	}
-	return out, nil
+	for _, x := range m.Preset.More {
+		if x.Import != nil {
+			add(x.Path, x.Import.At, x.Import.Form)
+		}
+	}
+	return out
 }
 
 // installPlace is where a tool's install line goes. A grant that names a place

@@ -125,8 +125,8 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 // binds, written by the plugin's Preset over the bindings that ship: the
 // entries link.Shippable gives, the mark the manifest asks for, and the
 // inputs it names, read from the tool's folder in the rulebook's presets. The
-// answer is exactly the one file the manifest names (plugins.JudgePreset), and
-// is written at presets/<tool>/<path>, copied once where the manifest does not
+// answer is exactly the files the manifest declares (plugins.JudgePreset), each
+// written at presets/<tool>/<path>, copied once where the manifest does not
 // extend.
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
 	shipped, notes := shippableBy(book, chain, served)
@@ -153,17 +153,27 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		// preset is (generate.go, copyOnce: !ad.Extends); the mark, where the
 		// plugin was asked for one, holds a copy to these bytes while it is
 		// there
-		f := got.Files[0]
+		out = append(out, presetFilesOf(tool, m, got)...)
+	}
+	if len(refused.Refused) > 0 {
+		return out, notes, &refused
+	}
+	return out, notes, nil
+}
+
+// presetFilesOf is the files of an answer plugins.JudgePreset passed, in the
+// order the manifest declares them.
+func presetFilesOf(tool string, m plugin.Tool, got plugin.PresetResponse) []link.PresetFile {
+	var out []link.PresetFile
+	for _, p := range plugins.PresetPaths(m) {
+		f := got.Files[slices.IndexFunc(got.Files, func(f plugin.PresetFile) bool { return f.Path == p })]
 		pf := link.PresetFile{File: model.File{Path: f.Path, Data: []byte(f.Text)}, Tool: tool, CopyOnce: !m.Extends}
 		if m.Preset.Mark {
 			pf.Mark = link.Mark()
 		}
 		out = append(out, pf)
 	}
-	if len(refused.Refused) > 0 {
-		return out, notes, &refused
-	}
-	return out, notes, nil
+	return out
 }
 
 // presetRequest is what a plugin's Preset is asked: the tool version at the

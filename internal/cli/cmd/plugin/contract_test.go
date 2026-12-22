@@ -56,7 +56,7 @@ func TestPluginContractSaysOneLine(t *testing.T) {
 	t.Parallel()
 	s := &said{}
 	runContract(t, s)
-	if len(s.lines) != 1 || s.lines[0] != "plugin contract 3, features: cache-vars, off-entries, tool-baseline" {
+	if len(s.lines) != 1 || s.lines[0] != "plugin contract 3, features: cache-vars, off-entries, preset-files, tool-baseline" {
 		t.Errorf("said %q, want the one line of contract 3 with its features, cache-vars and off-entries", s.lines)
 	}
 	if s.ending == nil || s.ending.Word != model.Done {
@@ -71,7 +71,7 @@ func TestPluginContractUnderJSONIsOneDocument(t *testing.T) {
 	s := &said{json: true}
 	runContract(t, s)
 	d, ok := s.doc.(coreapi.PluginContract)
-	if !ok || d.Contract != 3 || !slices.Equal(d.Features, []string{"cache-vars", "off-entries", "tool-baseline"}) {
+	if !ok || d.Contract != 3 || !slices.Equal(d.Features, []string{"cache-vars", "off-entries", "preset-files", "tool-baseline"}) {
 		t.Errorf("document = %#v, want contract 3 and the features [cache-vars off-entries]", s.doc)
 	}
 	if len(s.lines) != 0 || s.ending != nil {

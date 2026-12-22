@@ -17,6 +17,11 @@ const FeatureOffEntries = "off-entries"
 // not read.
 const FeatureToolBaseline = "tool-baseline"
 
+// FeaturePresetFiles is the feature a manifest needs to hold preset.more,
+// further preset files: an engine without it refuses the plugin at open, so no
+// engine writes a part of a preset and calls it whole.
+const FeaturePresetFiles = "preset-files"
+
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
 func (x Program) CacheVars() []string {
