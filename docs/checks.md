@@ -144,7 +144,7 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `env` | `GOFLAGS` | `-mod=readonly` | go never writes `go.mod` or `go.sum` in a member |
 | `env` | `GOTOOLCHAIN` | `go1.27.5` | the pinned Go, the toolchain `go.mod` asks for (its toolchain line, or else its go line), which `internal/taskfile_test.go` holds the two to |
 | `env` | `GOWORK` | `off` | no `go.work` above or beside the module is read |
-| `env` | `GOPROXY` | `{{if eq .NO_NETWORK "1"}}off{{else}}https://proxy.golang.org,direct{{end}}` | the network is off when a tier passes `NO_NETWORK=1` |
+| `env` | `GOPROXY` | `{{if eq .NO_NETWORK "1"}}off{{else}}https://proxy.golang.org{{end}}` | the network is off when a tier passes `NO_NETWORK=1` |
 | `vars` | `GATE` | `{{.TOOLS}}/gragas-dev{{exeExt}}` | the gate's own commands: the program `task gate-build` builds from this tree at each tier's first step, never `go run`; the browsers pin check's text reads it |
 | `vars` | `TOOLS` | `{{.ROOT_DIR}}/.tools/bin` | the pinned tools `task tools` builds |
 | `tasks.release-build.env` | `GOPROXY` | `off` | the release build fetches no module |
