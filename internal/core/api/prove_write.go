@@ -60,7 +60,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 	}
 	w.old = old
 	w.planned = proof.Plan(held, grid.Cells, w.ask.Force)
-	w.planned.Jobs = w.links(w.planned.Jobs, out)
+	w.planned.Jobs = w.links(w.planned.Jobs, grid.Cells, out)
 	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.rep.Book, jobs, grid.Cells)...)
 	w.planned.Kept = append(w.planned.Kept, cellsAt(grid.Cells, outside)...)
 	for _, j := range w.planned.Jobs {

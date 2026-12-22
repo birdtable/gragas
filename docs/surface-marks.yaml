@@ -601,3 +601,5 @@ changes:
     reason: "model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental."
   - step: "0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf"
     reason: "model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental."
+  - step: d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559
+    reason: "ProveLink says whether an earlier result stands, experimental"
