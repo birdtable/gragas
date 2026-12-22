@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // shrinking are the lists of gate/ read against the list at the merge base.
@@ -89,6 +91,8 @@ func TestAGrownGateListIsRed(t *testing.T) {
 			t.Errorf("%s with no merge base: %q", file, got)
 		}
 		mustGit(t, dir, "init", "--quiet", "--initial-branch=main")
+		gittest.SetConfig(t, dir, "gc.auto", "0")
+		gittest.SetConfig(t, dir, "maintenance.auto", "false")
 		mustGit(t, dir, "add", ".")
 		mustGit(t, dir, "commit", "--quiet", "-m", "base")
 		mustGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
