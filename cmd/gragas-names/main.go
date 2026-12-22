@@ -126,7 +126,7 @@ func check(ctx context.Context, dir string, env Env, out, diag *say.Speaker) int
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		// The error lists the paths it found, which the load has not masked:
 		// the line says what is wrong in its own words.
-		diag.Text(nothingScanned + "the folder " + dir + " holds no one rulebook.yaml of format 3 to read\n")
+		diag.Text(nothingScanned + "the folder " + dir + " holds no one rulebook to read, a rulebook.yaml of format 3 or a rulebook.jsonl\n")
 		return exit.NotReady
 	case errors.Is(err, coreapi.ErrNotReady):
 		// It says no path of the list (readBookNames): a refused or a bad
