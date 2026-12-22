@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -226,5 +227,26 @@ func TestASourceCitedAtTwoPlacesIsKeptAndACopyWithNoPlaceIsRefused(t *testing.T)
 	planted := []ddl.Table{{Name: "rule_sources", Indexes: []ddl.Index{{Name: "x", Columns: []string{"rule_id", "source_id", "backs"}, Unique: true}}}}
 	if unique(planted, "rule_sources", "rule_id", "source_id", "backs", "location") {
 		t.Error("the plant with no location in its UNIQUE was taken for the one that holds it")
+	}
+}
+
+// TestEachSettingHasItsColumnOfTheRulebook: model.SettingNames and the columns
+// of rulebook that may be left out for gragas's own value are one list.
+// Risk: a setting a rulebook cannot set, or a column nothing reads.
+func TestEachSettingHasItsColumnOfTheRulebook(t *testing.T) {
+	t.Parallel()
+	var columns []string
+	for _, tb := range Tables() {
+		for _, c := range tb.Columns {
+			if tb.Name == "rulebook" && c.Nullable && strings.HasSuffix(c.Comment, "left out: gragas's own") {
+				columns = append(columns, c.Name)
+			}
+		}
+	}
+	names := model.SettingNames()
+	slices.Sort(columns)
+	slices.Sort(names)
+	if !slices.Equal(columns, names) {
+		t.Errorf("the rulebook's setting columns are %q, the settings %q", columns, names)
 	}
 }

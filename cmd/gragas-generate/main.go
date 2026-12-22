@@ -308,7 +308,9 @@ func readSharedSQL(root *os.Root) (generate.SharedSQL, error) {
 		return generate.SharedSQL{}, fmt.Errorf("root read file: %w", err)
 	}
 	s := generate.SharedSQL{SavedQueries: queries}
-	tables := append(contract.Tables(), contract.ProjectTables()...)
+	// Those of a load with facts: the views and the shipped find read tables
+	// that are no file of a rulebook.
+	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables())
 	slices.SortFunc(tables, func(a, b contract.Table) int { return strings.Compare(a.Name, b.Name) })
 	for _, t := range tables {
 		out := generate.SharedTable{Name: t.Name}

@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas init` judges the source before it asks it for its versions, and before it reads a release from it.
+time: 2026-12-22T13:55:00.000000000+01:00

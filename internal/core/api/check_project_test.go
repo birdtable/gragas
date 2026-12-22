@@ -240,7 +240,7 @@ func TestCheckProjectSaysWhenNothingBinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	n, ok := rowOf(got, "")
-	if !ok || !strings.Contains(n.Msg, "binds no tool") && !strings.Contains(n.Msg, "binds a tool") {
+	if !ok || !strings.Contains(n.Msg, "none of the rules of the part ts binds a tool") {
 		t.Fatalf("not checked = %+v", got.NotChecked)
 	}
 	if got.Word() != model.Done {

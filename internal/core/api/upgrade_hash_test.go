@@ -32,7 +32,7 @@ func TestAnUpgradeHoldsAReleaseToTheHashGiven(t *testing.T) {
 		"the pin's":                         {u: upProject{lists: lists, pin: "1.2.0", lock: "1.0.0", hash: right}},
 		"not the pin's":                     {u: upProject{lists: lists, pin: "1.2.0", lock: "1.0.0", hash: wrong}, says: []string{wrong, pinFile, "leave --content-hash out"}},
 		"not the lock's":                    {u: upProject{lists: lists[:1], pin: "1.0.0", lock: "1.0.0", hash: wrong}, says: []string{wrong, upLock, "leave --content-hash out"}},
-		"a tag that states none":            {u: upProject{lists: lists, git: true, pin: "1.0.0", lock: "1.0.0", plant: silent}, says: []string{"give it with --content-hash"}},
+		"a tag that states none":            {u: upProject{lists: lists, git: true, pin: "1.0.0", lock: "1.0.0", plant: silent}, says: []string{"for a release made with gragas release", "give it with --content-hash"}},
 		"a tag that states none, one given": {u: upProject{lists: lists, git: true, pin: "1.0.0", lock: "1.0.0", plant: silent, hash: right}},
 	} {
 		t.Run(name, func(t *testing.T) {

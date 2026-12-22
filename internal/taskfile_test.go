@@ -1951,8 +1951,8 @@ func TestReleaseRunsEachMemberOnce(t *testing.T) {
 
 // releaseVarsProblems is what is wrong with the release's budget line, given the text of the
 // release task: release-body runs as a child process, and a variable of the command line
-// (SNAPSHOT for the guard, NAMES_NOT_ASKED for the names check) reaches it only when the line
-// passes it on.
+// (SNAPSHOT for the guard, NAMES_NOT_ASKED for the names check, the two test limits) reaches it
+// only when the line passes it on.
 func releaseVarsProblems(release string) []string {
 	var line string
 	for l := range strings.SplitSeq(release, "\n") {
@@ -1964,7 +1964,7 @@ func releaseVarsProblems(release string) []string {
 		return []string{"release has no budget line that runs release-body --force"}
 	}
 	var out []string
-	for _, v := range []string{"SNAPSHOT", "NAMES_NOT_ASKED"} {
+	for _, v := range []string{"SNAPSHOT", "NAMES_NOT_ASKED", "TEST_TIMEOUT", "HATCH_TIMEOUT"} {
 		if !strings.Contains(line, " "+v+"={{.") {
 			out = append(out, "the budget line does not pass "+v+" to release-body: it is lost in the child process")
 		}
@@ -1973,7 +1973,7 @@ func releaseVarsProblems(release string) []string {
 }
 
 // TestTheReleaseBudgetLinePassesItsVarsToTheChild holds the release's budget line to carrying
-// SNAPSHOT and NAMES_NOT_ASKED into release-body, and a line without either is red.
+// SNAPSHOT, NAMES_NOT_ASKED and the two test limits into release-body, and a line without one is red.
 func TestTheReleaseBudgetLinePassesItsVarsToTheChild(t *testing.T) {
 	t.Parallel()
 	release := taskSection(t, "release")
@@ -1983,6 +1983,8 @@ func TestTheReleaseBudgetLinePassesItsVarsToTheChild(t *testing.T) {
 	for _, p := range []struct{ what, from, to string }{
 		{"SNAPSHOT dropped", " SNAPSHOT={{.SNAPSHOT}}", ""},
 		{"NAMES_NOT_ASKED dropped", " NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default \"\"}}", ""},
+		{"TEST_TIMEOUT dropped", " TEST_TIMEOUT={{.TEST_TIMEOUT}}", ""},
+		{"HATCH_TIMEOUT dropped", " HATCH_TIMEOUT={{.HATCH_TIMEOUT}}", ""},
 	} {
 		if !strings.Contains(release, p.from) {
 			t.Fatalf("%s: release has no %q", p.what, p.from)

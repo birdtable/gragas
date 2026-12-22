@@ -166,3 +166,14 @@ func TestTheLeadOfARuleNoToolEnforcesSaysItWhole(t *testing.T) {
 		t.Errorf("screen = %q, want why there is no example", got)
 	}
 }
+
+// TestAHeldByCellNamesAFewKeysAndCountsTheRest: a rule held by many keys of a
+// tool takes a short cell, so the other rows are not padded out to it.
+// Risk: a table of megabytes of spaces.
+func TestAHeldByCellNamesAFewKeysAndCountsTheRest(t *testing.T) {
+	t.Parallel()
+	got := heldBy([]model.HeldBy{{Tool: "lint", Keys: []string{"a", "b", "c", "d", "e", "f", "g"}}, {Tool: "vet", Keys: []string{"a", "b", "c", "d", "e"}}})
+	if want := "tool lint a, b, c, d, e and 2 more; tool vet a, b, c, d, e"; got != want {
+		t.Errorf("held by %q, want %q", got, want)
+	}
+}

@@ -39,6 +39,7 @@ type upProject struct {
 	given     string
 	hash      string // the content hash given on the command
 	run       string // the run's id, "dry-run" when ""
+	book      bool   // the folder holds a rulebook of its own
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
 	// places is the text of the file each version places in the project, by
@@ -205,7 +206,7 @@ func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *
 func upgradeWith(t *testing.T, p port.Ports, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
 	t.Helper()
 	return coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
-		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
+		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, InRulebook: u.book, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
 }
 
 // changesOf is the lines of the plan's first section, what changes.
@@ -338,6 +339,14 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"the lock's given, the pin moved": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", given: "1.0.0"},
 			word: model.Refused, says: []string{upLock, "1.0.0", pinFile + " names release 1.2.0"}, hint: "leave the version out"},
 		"no lock": {u: upProject{lists: all, pin: "1.0.0"}, word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
+		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
+			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
+			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "holds no bundle", "made with gragas release"}, hint: project.InitLine},
+		"no lock, the pin at another tree": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
+			word: model.Refused, says: []string{"hash-mismatch", other}, hint: "content hash the maintainer"},
+		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9", other)}},
+			word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
 		"a hash that differs from the pin's": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.2.0", other)}},
 			word: model.Refused, says: []string{"hash-mismatch", other, pinFile}, hint: "content hash the maintainer"},
 		"a hash that differs from the lock's": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.0.0",

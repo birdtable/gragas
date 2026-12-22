@@ -25,6 +25,9 @@ import (
 // pin at PinFile, read through Project.
 type UpgradeAsk struct {
 	Start, PinFile string
+	// InRulebook says Start holds a rulebook of its own, so check reads that and
+	// no pin there: the upgrade then sends nobody to init (notByInit).
+	InRulebook bool
 	// Version is the release given on the command, "" for none, and
 	// ContentHash the hash its tree must have, "" for none.
 	Version, ContentHash string
@@ -46,9 +49,15 @@ func (e *upToDate) Unwrap() error { return ErrNothingToUpgrade }
 type upgradeStop struct {
 	word      model.Word
 	msg, hint string
+	// cause is what errors.Is finds in the stop, nil for none.
+	cause error
 }
 
+// errNoLock is the cause of the stop of a project that has no lock.
+var errNoLock = errors.New("the project has no lock")
+
 func (e *upgradeStop) Error() string { return e.msg }
+func (e *upgradeStop) Unwrap() error { return e.cause }
 
 // statusLine is the line an upgrade refused on a project's own files names:
 // status says what the pin and the lock hold.
@@ -149,13 +158,20 @@ func upgradeEnding(err error) (*model.Refusal, bool, error) {
 	return &r, true, nerr
 }
 
-// readUpgrade reads what an upgrade plans from: the project's pin and records,
+// readUpgrade is what readMove reads. Where it stops on what init would cure, in
+// a folder that holds a rulebook, the stop says so instead (notByInit).
+func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
+	u, err := readMove(ctx, p, who, ua)
+	return u, ua.notByInit(err)
+}
+
+// readMove reads what an upgrade plans from: the project's pin and records,
 // the release its lock holds, what the source lists and withdraws, the
 // installed builds, and the target those choose, held to every record of it;
 // and it makes the files the yes writes, by who. The pin's and the records'
 // digests are taken before the source is read, so a file changed during the
 // fetch is one the plan does not hold.
-func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
+func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
 	if err := ctx.Err(); err != nil {
 		return upgrading{}, err
 	}
@@ -173,6 +189,9 @@ func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (
 	}
 	lockFile := path.Join(l.Folder, pask.Files.Lock)
 	if err := upgradable(l, rec.Lock, lockFile, ua.Version); err != nil {
+		if errors.Is(err, errNoLock) {
+			err = unlocked(ctx, p, pask.Releases, l, err)
+		}
 		return upgrading{}, err
 	}
 	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {

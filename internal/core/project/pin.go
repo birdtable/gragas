@@ -59,9 +59,17 @@ func (e *PinError) Error() string { return e.String() }
 // one the pin or the lock names: its tree's sum is not the pin's
 // content_hash, or the lock's digest refuses it. The copy changed after it
 // was fetched, or the file names another tree. A command that reads the
-// release says it as a pin refused; upgrade, which moves the lock, ends
-// refused on it (spec 15.4).
-type CopyRefused struct{ PinError }
+// release says it as a pin refused; upgrade and switch, which move the lock,
+// and waive, baseline and preset, which write beside it, end refused on it
+// (spec 15.4).
+type CopyRefused struct {
+	PinError
+	// Pin is the pin as its file holds it.
+	Pin model.Pin
+	// Locked is whether the copy is the lock's release, which the pin was
+	// bumped past, and not the pin's.
+	Locked bool
+}
 
 // Unwrap is the PinError, so a reader that knows only a pin refused finds it.
 func (e *CopyRefused) Unwrap() error { return &e.PinError }
@@ -407,6 +415,8 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 		return "", "", r.refuse(r.at, "source is empty: write where the release is fetched from, a git host, a mirror or a path")
 	case sourceFault(source) == "":
 		return "", "", r.refuse(r.at, "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", source)
+	case r.slashesWanted(source):
+		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write it with forward slashes, as %q", source, strings.ReplaceAll(source, `\`, "/"))
 	case !r.releaseSource(source):
 		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
 	}
@@ -422,7 +432,9 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 // spells it, nothing on one and a volume on another, and is that port's to
 // judge, never this package's: no system's form is written here. So a doubled
 // slash at the start, where some system names a share or a device, is no
-// clean rest and is refused. No form holds :: (a transport helper's name) or a
+// clean rest and is refused. Where something stands before the first slash,
+// what follows the first slash is clean with each backslash read as a slash
+// too, as the adapter reads it. No form holds :: (a transport helper's name) or a
 // control character.
 // Anything else, http://, file://, a <name>:: helper, host:path or a relative
 // path, is refused here at the pin's line. The adapter stays the full judge of
@@ -437,8 +449,27 @@ func (r pinReader) releaseSource(source string) bool {
 			return host != ""
 		}
 	}
-	_, rest, rooted := strings.Cut(source, "/")
-	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":") && r.names.Absolute(source)
+	root, rest, rooted := strings.Cut(source, "/")
+	if !rooted || rest == "." || !fs.ValidPath(rest) || strings.Contains(rest, ":") {
+		return false
+	}
+	if root != "" {
+		_, slashed, _ := strings.Cut(strings.ReplaceAll(source, `\`, "/"), "/")
+		if !fs.ValidPath(slashed) {
+			return false
+		}
+	}
+	return r.names.Absolute(source)
+}
+
+// slashesWanted is whether source is refused for its backslashes alone, on a
+// system whose paths start at a drive: written with forward slashes it is a
+// path a release is fetched from, and it starts with what is no slash. Which
+// system that is, the FileNames port answers (releaseSource).
+func (r pinReader) slashesWanted(source string) bool {
+	slashed := strings.ReplaceAll(source, `\`, "/")
+	return slashed != source && !strings.HasPrefix(slashed, "/") &&
+		!r.releaseSource(source) && r.names.Absolute(slashed) && r.releaseSource(slashed)
 }
 
 // secretFault is which part of a URL in source holds what only a secret

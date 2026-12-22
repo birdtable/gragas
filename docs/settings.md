@@ -185,9 +185,10 @@ An `eslint.config.js` is code, so gragas reads it only behind the network block.
 block the network for a sandboxed run, it can't read an ESLint configuration at all. The block works
 on Linux on amd64 and arm64, with Landlock on and a kernel that has its signal fix: kernel.org's
 6.12.24, 6.13.12 and 6.14.3 or later in those series, and every release from 6.15. On macOS there is
-a block, and a node tool behind it is not tried. On any other system, Windows included, there is none.
-gragas then says that this system gives no block, or that this machine could not set it, and the tool
-is not run ([The sandboxed level](checks.md#the-sandboxed-level)).
+a block too, and ESLint has run behind it with a project's config; other node tools have not been
+tried there. On any other system, Windows included, there is none. gragas then says that this system
+gives no block, or that this machine could not set it, and the tool is not run
+([The sandboxed level](checks.md#the-sandboxed-level)).
 
 Two things stop a node tool behind the block, and the refusal names each:
 
@@ -229,6 +230,31 @@ Every path of gragas's own files is made by one function, `config.Path`, and eve
 keeps is a row of `config.Persisted`: the file, the command that writes it, whether it can be
 rebuilt, and how a write lands (architecture 5.5). A test runs every command that writes over the
 in-memory ports and fails on a written path the table does not hold.
+
+## A rulebook's and a project's settings
+
+Two settings decide what an answer about rules holds, and a rulebook and a project may set them.
+Each source is over the ones before it: gragas's own value, the rulebook's `rulebook` row, the
+project's `.gragas/settings.json`, then the flag of the call. The one in force is kept with the
+source it came from.
+
+- `size_guard_tokens`, gragas's own 4000: the size guard of an answer, in tokens.
+- `copy_threshold_rows`, gragas's own 5000: the number of rows of a rulebook at which the store
+  starts to keep a copy of it. It is a first number, not measured yet.
+
+A rulebook sets one in a column of that name in its `rulebook` row, and leaves out the ones it does not set. A project's file is one
+JSON object on one line, such as `{"size_guard_tokens":2000}`. Each value is a whole number of 1 or more.
+A release's `bundle.json` does not carry the rulebook's values, so a project that reads a release by
+its `bundle.json` alone gets gragas's own.
+A rulebook row naming a setting there is not is refused when the rulebook loads. In a project's file
+such a name is a finding with the file, the name and the known names, printed by each command that
+reads the file, and the rest of the file counts. A value of another kind or below 1 is refused, and
+so is a file that is not one object on one line: gragas's own value does not stand in for it.
+
+`gragas query` reads both settings and prints the file's findings. It holds its answer to the size
+guard, counted as the rows' values at four characters to a token, and `--size-guard <tokens>` sets
+the guard for one call. A cut answer says how many rows are left out and the command that gives the
+next ones with `--offset`.
 
 ## Known limits
 

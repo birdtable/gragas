@@ -1,7 +1,7 @@
 package tool
 
 import (
-	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
 
@@ -59,7 +59,7 @@ func (e *Refused) Is(target error) bool {
 func refused(observed string, fix ...string) error {
 	r, err := model.NewRefusal(model.Refused, observed+", so it is not run", nil, fix...)
 	if err != nil {
-		return errors.Join(port.ErrRefused, err)
+		return fmt.Errorf("%w: %w", port.ErrRefused, err)
 	}
 	return &Refused{Refusal: r}
 }

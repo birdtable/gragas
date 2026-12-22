@@ -60,6 +60,7 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	if err != nil {
 		return model.Validation{}, err
 	}
+	world = k.s.reading(world)
 	got, err := coreapi.ValidateReleased(ctx, world, root, k.s.p.Config.NamesFile, k.s.releases(false, "gragas validate"))
 	if err != nil {
 		return got, fmt.Errorf("validate: %w", err)
@@ -365,7 +366,16 @@ func listed[T any](ctx context.Context, k kitSession, list func(context.Context,
 		var none T
 		return none, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	return list(ctx, k.s.p.World, root)
+	return list(ctx, k.s.reading(k.s.p.World), root)
+}
+
+// reading is p for a command that only reads the rulebook: its Store is the
+// run's ReadStore, outside CI, where a command may be a gate.
+func (s *session) reading(p port.Ports) port.Ports {
+	if s.p.ReadStore != nil && !s.p.Config.CI {
+		p.Store = s.p.ReadStore
+	}
+	return p
 }
 
 // Tools lists the tools the rulebook of the working folder binds rules to.

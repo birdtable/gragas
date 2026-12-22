@@ -7,17 +7,145 @@ package root
 // the form every plan command ends in.
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 const initProject = "gragas init --kind project"
 
-func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFlags) int {
+// alreadyPinned ends an init in a folder whose pin is not init's to change. A
+// pin left in YAML ends it as it ends check: with the way to set the project
+// up again.
+func (s *session) alreadyPinned() int {
+	if here, err := s.p.World.Tree.Open(""); err == nil {
+		if old := coreapi.OldPin(s.p.World, string(here)); old != nil {
+			return s.end(ending{word: model.NotReady, what: coreapi.Reason(old), next: cmp.Or(coreapi.OldPinNext(old, "gragas check", s.line), "gragas status")})
+		}
+	}
+	return s.end(ending{word: model.NotReady, what: "already pinned: this folder follows a rulebook", next: "gragas status"})
+}
+
+// overPin sets what no flag gave of f, in a folder that has a pin: one init
+// replaces answers the rulebook, its source, the parts and the kinds, and one of
+// a built release with no lock answers everything, with fill what the plan's
+// lines say of it (atPin). Any other pin ends the run, with the code answered.
+func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
+	old, built, err := coreapi.UnlockedPin(ctx, world, root, s.releases(true, ""), f.rulebook)
+	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
+		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint()}), false
+	}
+	switch {
+	case errors.Is(err, coreapi.ErrNotReady):
+		return nil, s.end(ending{word: model.NotReady, what: err.Error(), next: coreapi.NextOf(err, "gragas status")}), false
+	case err != nil:
+		return nil, s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)}), false
+	case old == nil:
+		return nil, s.alreadyPinned(), false
+	case built:
+		return f.atPin(cmd, *old), 0, true
+	}
+	f.rulebook, f.source = cmp.Or(f.rulebook, old.Rulebook), cmp.Or(f.source, old.Source)
+	if len(f.parts) == 0 {
+		f.parts = old.Parts()
+	}
+	if len(f.kinds) == 0 {
+		f.kinds = old.Kinds()
+	}
+	return nil, 0, true
+}
+
+// atPin sets each answer of f no flag gave to what pin says, so nothing is
+// asked. A flag that says something else stays, and the plan refuses it by its
+// name, an empty one too. What it answers is the release by flag, as commandArgv
+// fills it in: the line to apply names the version and the hash planned, so over
+// a pin moved in between it is refused.
+func (f *initFlags) atPin(cmd *cobra.Command, pin model.Pin) map[string][]string {
+	given, fill := cmd.Flags().Changed, map[string][]string{}
+	if !given("rulebook") {
+		f.rulebook = pin.Rulebook
+	}
+	if !given("from") {
+		f.source = pin.Source
+	}
+	if !given("version") {
+		f.version, fill["version"] = pin.Version, []string{pin.Version}
+	}
+	if !given("content-hash") {
+		f.contentHash, fill["content-hash"] = pin.ContentHash, []string{pin.ContentHash}
+	}
+	if !given("parts") {
+		f.parts = pin.Parts()
+	}
+	if !given("kinds") {
+		f.kinds = pin.Kinds()
+	}
+	return fill
+}
+
+// newestVersion sets f's version, which no flag named, to the newest one its
+// source lists that its withdrawn list does not name, and reports whether it
+// did. A source that holds none, or whose versions cannot be read, is asked
+// for the version. The source is judged before it is asked for its versions:
+// one that is refused ends the run, with the code answered.
+func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags) (chosen bool, code int, ok bool) {
+	if cmd.Flags().Changed("version") || f.source == "" {
+		return false, 0, true
+	}
+	if err := (coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, ContentHash: f.contentHash}).CheckSource(world); err != nil {
+		return false, s.usage(err.Error(), helpLine(cmd)), false
+	}
+	v, notes, err := coreapi.NewestRelease(ctx, world, f.source)
+	if err != nil || v == "" {
+		return false, 0, true
+	}
+	for _, n := range notes {
+		s.warn("%s", n)
+	}
+	f.version = v
+	return true, 0, true
+}
+
+// answers sets what no flag and no pin gave of f: the newest version its source
+// lists, then what a person answers. It answers them by flag, as commandArgv
+// fills them in.
+func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags) (fill map[string][]string, code int, ok bool) {
+	// The questions and the plan read the release the answers name, and a dry
+	// run may fetch it into the releases cache, held to the hash given, as
+	// --apply does: nothing is written under the project, and the copy is
+	// placed in the cache, then verified before any use, a mismatch being
+	// discarded.
+	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds}
+		form.Releases = s.releases(true, "")
+		if err := form.CheckRelease(world); err != nil {
+			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
+		}
+		return coreapi.ReadProjectChoices(ctx, world, form, kinds)
+	}
+	chosen, code, ok := s.newestVersion(ctx, cmd, world, f)
+	if !ok {
+		return nil, code, false
+	}
+	// what was answered is in the lines, and so is the newest version where no
+	// flag gave one, so the line to apply is for the plan shown, though a newer
+	// release is made in between
+	fill = s.askProject(ctx, cmd, f, read)
+	if chosen {
+		fill["version"] = []string{f.version}
+	}
+	return fill, 0, true
+}
+
+// initProject runs the project form; pinned says the folder has a pin.
+func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFlags, pinned bool) int {
 	root, ok := s.folder()
 	if !ok {
 		return 1
@@ -30,37 +158,24 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	// The questions and the plan read the release the answers name, and a dry
-	// run may fetch it into the releases cache, held to the hash given, as
-	// --apply does: nothing is written under the project, and the copy is
-	// placed in the cache, then verified before any use, a mismatch being
-	// discarded.
-	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds}
-		form.Releases = s.releases(true, "")
-		if err := form.CheckRelease(); err != nil {
-			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
-		}
-		return coreapi.ReadProjectChoices(ctx, world, form, kinds)
-	}
-	// No version named: the newest version the source lists that its
-	// withdrawn list does not name. A source that holds none, or whose
-	// versions cannot be read, is asked for the version as before.
-	chosen := false
-	if !cmd.Flags().Changed("version") && f.source != "" {
-		if v, notes, err := coreapi.NewestRelease(ctx, world, f.source); err == nil && v != "" {
-			for _, n := range notes {
-				s.warn("%s", n)
-			}
-			f.version, chosen = v, true
+	var fill map[string][]string
+	if pinned {
+		var code int
+		if fill, code, ok = s.overPin(ctx, cmd, world, root, &f); !ok {
+			return code
 		}
 	}
-	versionAsked := s.askProject(ctx, cmd, &f, read) || chosen
+	if fill == nil {
+		var code int
+		if fill, code, ok = s.answers(ctx, cmd, world, &f); !ok {
+			return code
+		}
+	}
 	s.applied = applyGiven(cmd)
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read
 	version := ""
-	if cmd.Flags().Changed("version") || versionAsked {
+	if _, filled := fill["version"]; filled || cmd.Flags().Changed("version") {
 		version = f.version
 	}
 	form := coreapi.ProjectInit{
@@ -72,13 +187,22 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err := form.Check(world); err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, nil))
+	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, fill))
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
 	form.Releases = s.releases(true, line)
 	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
+	}
+	// a content hash nobody gave is in the lines too, so a tag moved after the
+	// plan is refused by the line to apply, not followed
+	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
+		fill["content-hash"] = []string{form.ContentHash}
+		if record, line, err = s.planLines(commandArgv(cmd, initProject, []string{"kind"}, fill)); err != nil {
+			return s.usage(err.Error(), helpLine(cmd))
+		}
+		form.Releases = s.releases(true, line)
 	}
 	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
 	if err != nil {

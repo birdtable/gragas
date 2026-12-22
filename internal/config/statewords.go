@@ -28,19 +28,31 @@ func StateWords() (state, home string) {
 // account's own, and neither is any doubt: no state folder, an error from
 // home, or a home appdirs would not join. That folder is judged.
 func (c Config) DefaultState(home func() (string, error)) bool {
-	if c.StateDir == "" {
-		return false
-	}
+	own, ok := accountFolders(home)
+	return ok && c.StateDir != "" && own.StateDir == c.StateDir
+}
+
+// DefaultCache reports whether CacheDir is the account's own, as
+// DefaultState does for the state folder: the folder go-files' appdirs joins
+// for the home the system records, with no variable set that moves it.
+func (c Config) DefaultCache(home func() (string, error)) bool {
+	own, ok := accountFolders(home)
+	return ok && c.CacheDir != "" && own.CacheDir == c.CacheDir
+}
+
+// accountFolders is the folders go-files' appdirs joins for the home the
+// system records, with no other variable set, and false when home fails.
+func accountFolders(home func() (string, error)) (Config, bool) {
+	var own Config
 	h, err := home()
 	if err != nil {
-		return false
+		return own, false
 	}
-	var own Config
 	own.folders(func(k string) string {
 		if k == HomeVar {
 			return h
 		}
 		return ""
 	})
-	return own.StateDir != "" && own.StateDir == c.StateDir
+	return own, true
 }

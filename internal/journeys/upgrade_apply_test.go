@@ -3,6 +3,7 @@ package journeys
 import (
 	"maps"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -75,5 +76,54 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 	ends(t, "a second upgrade", run(t, dir, env, "upgrade", "--apply"), 0, "done", "nothing to upgrade")
 	if now := filesBelow(t, dir); !maps.Equal(now, applied) {
 		t.Error("a second upgrade changed the project's files")
+	}
+}
+
+// TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit: a project
+// whose pin was written by hand names a tag that holds the rulebook's source
+// and no bundle, with the content hash of that tree, and has no lock. upgrade
+// says in one line that the pinned release holds no bundle and that gragas
+// init sets the project up. That line, typed as it is, shows the pin it
+// replaces and writes nothing; with --apply it leaves the pin and the lock at
+// the built release. A pin with another hash is refused and stays, and a
+// project that is set up is already pinned. Risk: the projects there are
+// today are told to run a command that then refuses their pin.
+func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newBuiltSource(t, env)
+	gitIn(t, source.book, env, "tag", "-a", "-m", "the source at 1.1.0", "v1.1.0")
+	gitIn(t, source.bare, env, "fetch", "-q", source.book, "refs/tags/v1.1.0:refs/tags/v1.1.0")
+	tree := fingerprintOf(t, releasable(t))
+	pinnedAt := func(sum string) string {
+		dir := newFolder(t)
+		put(t, dir, map[string]string{".gragas/pin.json": pinLine(sum, `"format":1,"rulebook":"fixture-base","source":`+strconv.Quote(source.bare)+
+			`,"tags":["part:base"],"version":"1.1.0"`)})
+		commitAll(t, dir, env)
+		return dir
+	}
+
+	dir := pinnedAt(tree)
+	before := filesBelow(t, dir)
+	ends(t, "init with no built release", run(t, dir, env, "init", "--apply"), 4, "not ready", "holds no bundle", "--version")
+	built := source.release(t, "")
+	ends(t, "init on another rulebook", run(t, dir, env, "init", "--rulebook", "elsewhere", "--apply"), 5, "refused", "is a switch")
+	ends(t, "init of a rulebook in a project", run(t, dir, env, "init", "--kind", "rulebook"), 4, "already pinned")
+	ends(t, "upgrade from a source tag", run(t, dir, env, "upgrade"), 4, "not ready", "1.1.0", "holds no bundle", "gragas init")
+	ends(t, "init over a pin of a source tag", run(t, dir, env, "init"), 6, "the pin it replaces: "+built.name+" 1.1.0", built.version, "nothing was changed")
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Fatal("a plan changed the project's files")
+	}
+	ends(t, "init --apply over a pin of a source tag", run(t, dir, env, "init", "--apply"), 0, "done")
+	onRelease(t, dir, built)
+	ends(t, "init in the project set up", run(t, dir, env, "init"), 4, "already pinned")
+
+	other := pinnedAt("t2:" + strings.Repeat("0", 64))
+	before = filesBelow(t, other)
+	ends(t, "upgrade from another tree", run(t, other, env, "upgrade"), 5, "refused", "hash-mismatch")
+	ends(t, "init over a pin of another tree", run(t, other, env, "init", "--apply"), 5, "refused", "hash-mismatch")
+	if now := filesBelow(t, other); !maps.Equal(now, before) {
+		t.Error("a refused init changed the project's files")
 	}
 }

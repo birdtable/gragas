@@ -51,7 +51,7 @@ The six decisions of the standard (d1 to d6), as they bind gragas:
   - `gragas plugin approve ast-grep@2.0.0 --digest sha256:62e6d68bb9a263466dfd41ad11c9c36a291873ced86231dd0cec472c6334e29f --apply`
   - `gragas plugin approve conftest@2.0.0 --digest sha256:6585a3ddde3a703d392b9f60c65b67e30a1c584d1b7a34ff8413c6c5f4c59a17 --apply`
   - `gragas plugin approve eslint@2.0.1 --digest sha256:ff40ca7f7e922c491120fd69cbbb6a899bbd422b091449095b2ceeffb76bae9e --apply`
-  - `gragas plugin approve golangci-lint@2.0.0 --digest sha256:013d62cc0e51e390028f565e9c82258d3393ffe8431fb738b6aea784e522e9db --apply`
+  - `gragas plugin approve golangci-lint@3.0.0 --digest sha256:15e77191ca3b5a6b1d462190eb4168ab418062bb177947ef6583ecebd4310b7f --apply`
   - `gragas plugin approve tsc@2.0.0 --digest sha256:c960ff05496d1819bbd60b2db81249a828d2af8c87133daae33a13e3f4b0e912 --apply`
 
   A plugin whose lock line changes, a new version or a new digest, is not approved until it is approved again.

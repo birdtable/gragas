@@ -30,6 +30,9 @@ type placedCheck struct {
 	ask  ProjectAsk
 	from toPlace
 	out  model.ProjectCheck
+	// read is the release the check read and verified, nil where the book was
+	// read from source files
+	read *pinnedRelease
 }
 
 // placedChecks adds to out what is wrong with the files the lock's release
@@ -39,8 +42,9 @@ type placedCheck struct {
 // release is opened for it. What could not be read is a row that names no tool:
 // the lock's digests are held in any case (installedChecks). The error is a
 // plugin's run this machine could not hold, which halts the check as elsewhere.
-func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, error) {
-	c := placedCheck{tree: p.Tree, l: l, ask: ask, out: out}
+func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) (model.ProjectCheck, error) {
+	c.tree = p.Tree
+	l, ask := c.l, c.ask
 	kept, err := keptBelow(repo, l.Folder)
 	if err != nil {
 		c.unchecked("the files below " + path.Join(l.Folder, ".gragas", presetsDir) + " were not checked: " + err.Error())
@@ -61,9 +65,17 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 		})
 		return c.out, nil
 	}
-	got, err := heldAtLock(ctx, p, l, ask)
+	// a release with no bundle has no copy read yet, and is asked for here to
+	// say why nothing of it is placed
+	read := c.read
+	err = nil
+	if read == nil {
+		var got pinnedRelease
+		got, err = heldAtLock(ctx, p, l, ask)
+		read = &got
+	}
 	if err == nil {
-		c.from, err = placesOf(p.Tree, got)
+		c.from, err = placesOf(p.Tree, *read)
 	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())

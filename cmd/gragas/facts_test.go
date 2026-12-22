@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -126,14 +124,7 @@ func TestANewFileThatIsNamedIsInTheFacts(t *testing.T) {
 		"b/vendor/go.mod":         "module example.com/v\n\ngo 1.27\n\nrequire example.com/web v1.0.0\n",
 		"b/vendor/v.go":           "package v\n",
 	})
-	p := world(nil, config.Config{})
-	// Main's store keeps the last rulebook it loaded, whatever handle is closed,
-	// until it is closed itself, as runTree does at a command's end.
-	t.Cleanup(func() {
-		if err := p.Store.(io.Closer).Close(); err != nil {
-			t.Errorf("close the store: %v", err)
-		}
-	})
+	p := shutWorld(t)
 	p.History = headHolds{paths: &[]string{"b/.gragas/manifest.json", "b/old.go"}}
 	load := func(named ...string) (port.Rulebook, error) {
 		rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, factsBook(), named)
@@ -180,14 +171,7 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		"a/main.go":               "package main\n",
 		"b/.gragas/manifest.json": `{"format":1,"kinds":["library"],"parts":["web"]}` + "\n",
 	})
-	p := world(nil, config.Config{})
-	// Main's store keeps the last rulebook it loaded, whatever handle is closed,
-	// until it is closed itself, as runTree does at a command's end.
-	t.Cleanup(func() {
-		if err := p.Store.(io.Closer).Close(); err != nil {
-			t.Errorf("close the store: %v", err)
-		}
-	})
+	p := shutWorld(t)
 	head := []string{".gragas/pin.json", "a/.gragas/manifest.json", "a/go.mod", "a/main.go", "b/.gragas/manifest.json"}
 	p.History = headHolds{paths: &head}
 	load := func() (port.Rulebook, []model.MissingTag) {

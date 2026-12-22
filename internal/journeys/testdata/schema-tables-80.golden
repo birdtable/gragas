@@ -1,0 +1,153 @@
+$ gragas schema
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Table              From      What it holds
+binding_options    rulebook  binding_options are the options a binding declares
+                             for its tool's entry, one row for each option: what
+                             it is called, the type of its value, whether the
+                             entry must set it, the key the tool's own config
+                             calls it, and which way of the option's values is
+                             the stricter.
+binding_proofs     rulebook  binding_proofs are the bindings the proof grid
+                             records a pass for.
+bindings           rulebook  bindings are the checks that hold a rule, one per
+                             tool entry. A binding's entry and its value are
+                             named entry and entry_value, since key and value
+                             are reserved words. The rule's line carries no
+                             position for a binding, so n is derived at load
+                             from its place in the list, as a source's is.
+blocked_bindings   rulebook  blocked_bindings are the bindings in an open entry
+                             conflict.
+decisions          rulebook  decisions are what was decided, with the reasons.
+                             What a decision cites, the sources, the rules and
+                             the bindings, are lists of names.
+dimensions         rulebook  dimensions are the ways a tag can say what a
+                             package or a file is. A name is a row value, never
+                             a table or a column.
+document_scopes    rulebook  the scopes a guide applies in
+document_sections  rulebook  document_sections hold a document's long text, one
+                             row for each section in the order it is read.
+document_tags      rulebook  the tags a guide is filed under
+documents          rulebook  documents are the guides a rulebook carries, each
+                             one a source. The text of a document is in its
+                             sections, which are a table of their own.
+example_pairs      rulebook  example_pairs are the pairs of a rule, each one a
+                             good file and a bad one in a target type, which a
+                             proof run places at a binding's pair path.
+exemption_sources  rulebook  exemption_sources are what backs an exemption's
+                             reason, in the shape of rule_sources without backs.
+exemptions         rulebook  exemptions say a scope is exempt from a rule, and
+                             why.
+file_tags          project   file_tags are the tags of a file, one row a tag:
+                             the first path matcher that held the file, and the
+                             path it read.
+files              project   files are the files of the project, each in one
+                             package.
+lock               rulebook  lock is the one row that says which release the
+                             project resolved to.
+lock_files         rulebook  the digest of each rule file of the release, by
+                             path
+lock_plugins       rulebook  lock_plugins are the plugin entries the release
+                             resolved, by name.
+lock_tools         rulebook  the digest of each tool file installed for the
+                             release, by path
+package_tags       project   package_tags are the tags of a package, one row a
+                             tag: the first matcher of a file present, a
+                             dependency or a declaration that held it, and what
+                             it read; a declared part or kind needs no matcher.
+packages           project   packages are the folders of the project that hold a
+                             manifest.
+reports            rulebook  reports are the projects' report.json files, one
+                             row a project.
+rule_history       rulebook  rule_history is the history, one row a line of
+                             history.jsonl.
+rule_reasoning     rulebook  rule_reasoning is why a rule is as it is: one row a
+                             rule.
+rule_relations     rulebook  rule_relations say how a rule relates to another.
+rule_scopes        rulebook  the scopes a rule applies in
+rule_sources       rulebook  rule_sources are what backs a rule: its statement
+                             or its check.
+rule_tags          rulebook  the tags a rule is filed under
+rulebook           rulebook  rulebook is the one row that says who the rulebook
+                             is and how it is laid out in files.
+rulebook_extends   rulebook  rulebook_extends is the rulebook the rulebook
+                             extends, at most one row.
+rulebook_imports   rulebook  rulebook_imports are the rulebooks the rulebook
+                             imports, each with the tags it takes, written
+                             dimension:name.
+rulebook_owners    rulebook  rulebook_owners are who owns the rulebook.
+rules              rulebook  rules are the rules themselves, the short fields.
+                             The reasoning, the links and the sources are tables
+                             of their own.
+saved_queries      rulebook  saved_queries are the queries the rulebook adds to
+                             gragas's own, each run by its name.
+scope_tags         rulebook  scope_tags are the tags a scope requires or
+                             excludes.
+scopes             rulebook  scopes are the places a rule applies: a set of tags
+                             a package or a file must hold, or must not.
+sources            rulebook  sources are the things the rules cite: a standard,
+                             a guide, a study, an incident, a decision record, a
+                             vendor's document or an own decision.
+tag_matchers       rulebook  tag_matchers say how a tag is given to a file or a
+                             package.
+tag_relations      rulebook  tag_relations say what a tag implies: a tag that
+                             implies another holds it too.
+tag_terms          rulebook  tag_terms are the words a search for a tag also
+                             matches: free text, one row a word.
+tags               rulebook  tags are the values of a dimension a package or a
+                             file can hold.
+terms              rulebook  terms are the words a rulebook defines once.
+tested_adapters    rulebook  tested_adapters are the adapters, and their
+                             versions, the rulebook was tested on.
+tested_plugins     rulebook  tested_plugins are the plugins, and their versions,
+                             the rulebook was tested on. The lock_plugins table
+                             is a project's lock, so no key points at it.
+tested_tools       rulebook  tested_tools are the tools, and their versions, the
+                             rulebook was tested on.
+tools              rulebook  tools are the checking tools a binding names, by
+                             their slug.
+View                    From      What it holds
+exemption_scopes        project   each package with each scope whose exemptions
+                                  hold there, judged by its folder
+file_context            project   each file's tags, its own and its package's,
+                                  as scopes read them
+file_rules              project   each file with each rule that applies to it
+                                  and the scope that held, among the rules in
+                                  force
+file_scopes             project   each file with each scope judged for a file
+                                  that holds for it
+package_context         project   each package's tags as scopes and exemptions
+                                  read them, and whether each is declared
+package_rules           project   each package with each rule that a scope
+                                  judged for a package gives it, among the rules
+                                  in force
+package_scopes          project   each package with each scope judged for a
+                                  package that holds for it
+proposed_file_rules     project   each file with each rule that applies to it
+                                  and the scope that held, among the proposed
+                                  rules, which no check holds
+proposed_package_rules  project   each package with each rule that a scope
+                                  judged for a package gives it, among the
+                                  proposed rules, which no check holds
+proposed_rule_packages  project   each package with each rule of its parts,
+                                  among the proposed rules, which no check holds
+rule_packages           project   each package with each rule of its parts,
+                                  among the rules in force
+rule_standing           rulebook  each rule with its status, its strength, its
+                                  standing and its marks
+rules_in_force          rulebook  the rules a check holds, those active or on
+                                  trial, each with its strength
+scope_needs             project   each scope, how many fields it requires a tag
+                                  of, and whether it is judged for a file
+tag_closure             project   each tag with every tag it implies, directly
+                                  or through another
+tag_levels              project   each tag, whether it is judged for a file or
+                                  for a package, and the field a scope counts it
+                                  in
+words                   rulebook  words are the words of an item's text, one row
+                                  a word of an item, for ranked word search.
+
+  done       46 tables
+--- stderr

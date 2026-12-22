@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // upgradeTarget is the release chosen, and how, in the plan's words.
@@ -30,7 +31,7 @@ type upgradeTarget struct {
 
 // upgradable is nil when the project l, with lock in file, can be upgraded as
 // far as its own files say: upToDate when the pin names a folder, and a stop
-// when there is no lock, the lock names another rulebook or no release's
+// when there is no lock (errNoLock), the lock names another rulebook or no release's
 // version, the version given is none, or, with none given, the pin was put
 // back behind the lock.
 func upgradable(l project.Loaded, lock *model.LockRecord, file, given string) error {
@@ -38,7 +39,8 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string) er
 	case l.Pin.Version == "":
 		return &upToDate{msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: there is no release to upgrade"}
 	case lock == nil:
-		return notReadyUpgrade(project.InitLine, "no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)
+		return &upgradeStop{word: model.NotReady, hint: project.InitLine, cause: errNoLock,
+			msg: fmt.Sprintf("no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)}
 	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
 		return refusedUpgrade(statusLine, "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)
 	case !versionText(lock.ReleaseVersion()):
@@ -49,6 +51,24 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string) er
 		return olderTarget(l, l.Pin.Version, "the release "+l.PinPath+" names", lock.ReleaseVersion(), file)
 	}
 	return nil
+}
+
+// unlocked is the stop of a project with no lock: that its pin names the
+// rulebook's source, which init replaces, when the release holds no bundle;
+// that the release is refused, when it is not the one pinned; and otherwise
+// noLock, which holds whatever the release is.
+func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, noLock error) error {
+	source, err := holdsSource(ctx, p, rs, l.Pin, l.PinPath)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case source:
+		return notReadyUpgrade(project.InitLine, "release %s of %s, which %s names, holds no bundle: %s, and %s then sets the project up on it",
+			l.Pin.Version, l.Pin.Rulebook, l.PinPath, release.MadeFirst, project.InitLine)
+	case RefusedRelease(err):
+		return refusedOver(err, holdHint(sourceOf(l.Pin, l.PinPath)), "%v", err)
+	}
+	return noLock
 }
 
 // olderTarget is the stop of a target older than the release the lock in file
@@ -209,7 +229,7 @@ func (r upgradeRead) changelog(to pinnedRelease) (*model.Changelog, error) {
 	}
 	data, err := listedFile(r.p.Tree, to.held, FolderChangelog, "what it asks of a project is not known")
 	if err != nil {
-		return nil, refusedUpgrade("gragas upgrade", "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
+		return nil, refusedOver(err, "gragas upgrade", "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
 	}
 	log, err := contract.ReadChangelog(data, contract.Schemas{Check: r.ask.Releases.Contracts, Files: r.p.Assets})
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {

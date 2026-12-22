@@ -3,6 +3,7 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";
+import { tab } from "../../test/tab.ts";
 import { Dialog } from "./dialog.tsx";
 
 let shown: Rendered | undefined;
@@ -42,7 +43,7 @@ test("focus moves inside when it opens", async () => {
 test("focus is trapped: Tab never leaves the dialog", async () => {
   await opened();
   for (let i = 0; i < 6; i += 1) {
-    await userEvent.keyboard("{Tab}");
+    await tab();
     // The library moves focus back from its edge guard a frame later.
     await shown?.settled();
     expect(popup()?.contains(document.activeElement)).toBe(true);

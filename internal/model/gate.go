@@ -84,12 +84,15 @@ const (
 	// GatePreset is a committed preset file that is not what the book
 	// generates: regenerating it would leave a diff (supply.provenance.4).
 	GatePreset GateKind = "generated preset differs"
+	// GateRefused is an entry the plugin of its tool refused to write into a
+	// preset: the plugin's first refusal of the run.
+	GateRefused GateKind = "plugin refused an entry"
 )
 
 // LinkKinds are the kinds of the link's findings, in the order a listing
 // groups them.
 func LinkKinds() []GateKind {
-	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset}
+	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset, GateRefused}
 }
 
 // LinkCheck is the id a SARIF result of a link finding of kind carries,

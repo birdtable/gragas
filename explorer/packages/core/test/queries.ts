@@ -11,18 +11,10 @@ import {
 } from "./loader.ts";
 import { numbered, savedQueries, tables, views } from "./shared-sql.gen.ts";
 
-/** A prepared statement of a DuckDB connection. */
-export interface QueryStatement {
-  query(...params: string[]): unknown;
-  close(): unknown;
-}
+/** The value of one parameter of a saved query. */
+export type QueryValue = string | boolean | readonly string[];
 
-/** The part of a DuckDB connection a saved query is run on. */
-export interface QueryConnection extends LoaderConnection {
-  prepare(sql: string): QueryStatement | Promise<QueryStatement>;
-}
-
-/** A saved query: its name and its SELECT, with a ? for each parameter. */
+/** A saved query: its name and its SELECT, with a $name for each parameter. */
 export interface SavedQuery {
   readonly name: string;
   readonly sql: string;
@@ -35,6 +27,26 @@ const ResultSchema = z.custom<{ toArray(): { toJSON(): unknown }[] }>(
 );
 const RowSchema = z.record(z.string(), z.unknown());
 
+// The value as SQL writes it. The browser build binds a prepared statement's
+// parameters by position alone and no list at all, so the values are written
+// into the statement that runs it.
+function literal(value: QueryValue): string {
+  if (typeof value === "boolean") return String(value);
+  if (typeof value === "string") return `'${value.replaceAll("'", "''")}'`;
+  return `[${value.map(literal).join(", ")}]`;
+}
+
+// A row as plain data: a BIGINT comes as a bigint, which the expected rows hold
+// as a number.
+function plain(row: unknown): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(RowSchema.parse(row)).map(([name, value]) => [
+      name,
+      typeof value === "bigint" ? Number(value) : value,
+    ]),
+  );
+}
+
 function failed(what: string, cause: unknown): Error {
   const said = cause instanceof Error ? cause.message : String(cause);
   return new Error(`${what}: ${said}`, { cause });
@@ -46,7 +58,7 @@ function failed(what: string, cause: unknown): Error {
  */
 export async function makeStore(
   database: LoaderDatabase,
-  connection: QueryConnection,
+  connection: LoaderConnection,
   files: readonly RuleFile[],
 ): Promise<void> {
   const byName = new Map(files.map((file) => [file.path, file]));
@@ -82,13 +94,14 @@ export async function makeStore(
 }
 
 /**
- * Runs the saved query of this name with its parameters and returns its rows. A
- * query that fails says its name and the engine's own error.
+ * Runs the saved query of this name with its parameters, each under its name,
+ * and returns its rows. A query that fails says its name and the engine's own
+ * error.
  */
 export async function runSavedQuery(
-  connection: QueryConnection,
+  connection: LoaderConnection,
   name: string,
-  params: readonly string[],
+  params: Readonly<Record<string, QueryValue>>,
   queries: readonly SavedQuery[] = savedQueries,
 ): Promise<readonly Record<string, unknown>[]> {
   const query = queries.find((candidate) => candidate.name === name);
@@ -96,12 +109,19 @@ export async function runSavedQuery(
     throw new Error(`saved query ${name}: no saved query has this name`);
   }
   try {
-    const statement = await connection.prepare(query.sql);
+    const given = Object.entries(params)
+      .map(([key, value]) => `"${key}" := ${literal(value)}`)
+      .join(", ");
+    await connection.query(`PREPARE saved AS ${query.sql}`);
     try {
-      const result = ResultSchema.parse(await statement.query(...params));
-      return result.toArray().map((row) => RowSchema.parse(row.toJSON()));
+      const result = ResultSchema.parse(
+        await connection.query(
+          given === "" ? "EXECUTE saved" : `EXECUTE saved(${given})`,
+        ),
+      );
+      return result.toArray().map((row) => plain(row.toJSON()));
     } finally {
-      await statement.close();
+      await connection.query("DEALLOCATE saved");
     }
   } catch (cause) {
     throw failed(`saved query ${name}`, cause);

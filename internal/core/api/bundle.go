@@ -112,11 +112,21 @@ func planRefusal(err error, pin pinned, again string) error {
 	if !RefusedRelease(err) {
 		return err
 	}
-	hint := "hold " + pin.field + " to the content hash the " + pin.role + "'s maintainer gives for " + pin.name()
+	hint := wayOut(err, pin.rulebook, "hold "+pin.field+" to the content hash the "+pin.role+"'s maintainer gives for "+pin.name())
 	if again != "" {
 		hint += ", then run " + again
 	}
 	return &release.Refusal{Msg: err.Error(), Hint: hint}
+}
+
+// wayOut is the way out of err, a release of rulebook refused: to ask for one
+// made with gragas release where this one does not show that it is, and hint
+// for any other cause.
+func wayOut(err error, rulebook, hint string) string {
+	if r, ok := errors.AsType[*release.Refused](err); ok && r.NotBuilt {
+		return "ask the maintainer of " + rulebook + " for a release made with gragas release"
+	}
+	return hint
 }
 
 // NextOf is the line a *ParentError in err names to type, or or when it
@@ -207,7 +217,9 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if rs.Contracts == nil {
 		return pinnedRelease{}, fmt.Errorf("this build reads no contract document, so the bundle of the %s %s cannot be read", pin.role, pin.name())
 	}
-	doc, err := contract.ReadBundle(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets})
+	// data has the digest of the bytes got.List.Bundle was parsed from
+	doc, err := contract.ReadBundle(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets, Parsed: got.List.Bundle})
+	got.List.Bundle = nil // the model holds it from here
 	if _, ok := errors.AsType[*contract.NotReady](err); ok {
 		return pinnedRelease{}, &ParentError{Msg: "the bundle of the " + pin.role + " " + pin.name() + ": " + err.Error(), Err: err}
 	}
