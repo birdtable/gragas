@@ -1,6 +1,7 @@
 package publish
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 
@@ -37,8 +38,13 @@ func docsEscape(s string) string {
 }
 
 // docsLineStart escapes what would open a block at the start of a line: a list
-// mark, a rule, a directive or a numbered item.
+// mark, a rule, a directive or a numbered item, and the module statements a
+// host that reads MDX runs when it builds.
 func docsLineStart(s string) string {
+	// a backslash escapes no letter, so the first is a character reference
+	if strings.HasPrefix(s, "import") || strings.HasPrefix(s, "export") {
+		return fmt.Sprintf("&#x%x;", s[0]) + s[1:]
+	}
 	if s != "" && strings.ContainsRune("-+=:", rune(s[0])) {
 		return "\\" + s
 	}

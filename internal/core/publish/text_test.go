@@ -20,6 +20,8 @@ func TestARulebooksTextChangesNoStructureOfAPage(t *testing.T) {
 		":::note":               `\:::note`,
 		"[a](b) `c` *d* &amp;":  "\\[a\\](b) \\`c\\` \\*d\\* \\&amp;",
 		"wrap an error.":        "wrap an error.",
+		"import x from \"y\"":   `&#x69;mport x from "y"`,
+		"  export const a = 1":  "&#x65;xport const a = 1",
 	} {
 		if got := docsInline(in); got != want {
 			t.Errorf("docsInline(%q) = %q, want %q", in, got, want)
