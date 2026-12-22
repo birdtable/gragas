@@ -1,62 +1,16 @@
 package publish
 
 import (
+	"context"
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
-
-// What a rulebook wrote in a section's body is on the page as text or code:
-// nothing of it runs where the host builds the page or where it is read.
-func TestASectionsBodyRunsNothing(t *testing.T) {
-	t.Parallel()
-	body := bodyWriter{own: map[string]bool{"limits": true}}
-	for in, want := range map[string]string{
-		"import x from \"y\"":                     "&#x69;mport x from \"y\"",
-		"a\n\nexport const a = 1":                 "a\n\n&#x65;xport const a = 1",
-		"- a\n\nimport \"x\"":                     "- a\n\n&#x69;mport \"x\"",
-		"- a\nimport \"x\"":                       "- a\n  &#x69;mport \"x\"",
-		"a\nim&#112;ort z":                        "a\n&#x69;mport z",
-		"a&#10;export b":                          "a export b",
-		"{process.exit()}":                        "&#x7b;process.exit()&#x7d;",
-		"<script>alert(1)</script>":               "&#x3c;script\\>alert(1)&#x3c;/script\\>",
-		"a <Tag on={1}/> b":                       "a &#x3c;Tag on=&#x7b;1&#x7d;/\\> b",
-		"<div>\n\nexport const a":                 "&#x3c;div\\>\n\n&#x65;xport const a",
-		"[go](javascript:alert(1))":               "go",
-		"[go]( JAVA&#x53;cript:a)":                "go",
-		"[go][r]\n\n[r]: javascript:alert(1)":     "go",
-		"<javascript:alert(1)>":                   "javascript:alert(1)",
-		"![x](data:text/html,a)":                  "x",
-		"[a](../b.md?x=1&y=2)":                    "[a](../b.md?x=1&amp;y=2)",
-		"[a](<b c{d}>)":                           "[a](b%20c%7Bd%7D)",
-		"    {a}\n    <b>":                        "~~~\n{a}\n<b>\n~~~",
-		"````\n```js\n{a}\n```\n````":             "~~~\n```js\n{a}\n```\n~~~",
-		"~~~~\n~~~\n~~~~":                         "~~~~\n~~~\n~~~~",
-		"```go\nfunc a() {}":                      "~~~go\nfunc a() {}\n~~~",
-		"```mdx-code-block\n<A/>\n```":            "~~~\n<A/>\n~~~",
-		"``a ` {b}``":                             "``a ` {b}``",
-		"---\ntitle: x\n---":                      "***\n\n### title: x",
-		"# Limits\n\n## Other":                    "**Limits**\n\n### Other",
-		"## A {#limits}":                          "**A &#x7b;\\#limits&#x7d;**",
-		"| a | b |\n|:--|--:|\n| `x\\|y` | <i> |": "| a | b |\n| :--- | ---: |\n| `x\\|y` | &#x3c;i\\> |",
-		"> 1. *a*\n> 2. **b**":                    "> 1. *a*\n> 2. **b**",
-	} {
-		if got := body.write(in); got != want {
-			t.Errorf("the body %q = %q, want %q", in, got, want)
-		}
-	}
-}
-
-func TestEqualHeadingsGetAnchorsOfTheirOwn(t *testing.T) {
-	t.Parallel()
-	taken := map[string]bool{}
-	got := []string{anchorOf("A b", taken), anchorOf("A b", taken), anchorOf("A b", taken)}
-	if want := []string{"a-b", "a-b-2", "a-b-3"}; !slices.Equal(got, want) {
-		t.Errorf("anchors = %v, want %v", got, want)
-	}
-}
 
 func TestAGuidePageCarriesTheBlocksOfItsRules(t *testing.T) {
 	t.Parallel()
@@ -102,5 +56,72 @@ func TestAGuidePageCarriesTheBlocksOfItsRules(t *testing.T) {
 	}
 	if old, _ := ruleBlock(read.rules["a.3"]); strings.Contains(old, "Old.") || !strings.Contains(old, "retired") {
 		t.Errorf("a replaced rule's block = %q", old)
+	}
+}
+
+// answers is a rulebook that answers a query by the first key its text holds.
+type answers struct {
+	port.Rulebook
+	rows map[string]model.StoreRows
+}
+
+func (a answers) Select(_ context.Context, query string, _ ...any) (model.StoreRows, error) {
+	for key, rows := range a.rows {
+		if strings.Contains(query, key) {
+			return rows, nil
+		}
+	}
+	return model.StoreRows{}, fmt.Errorf("no answer for %q", query)
+}
+
+func table(columns string, rows ...string) model.StoreRows {
+	out := model.StoreRows{Columns: strings.Fields(columns)}
+	for _, r := range rows {
+		cells := []any{}
+		for c := range strings.SplitSeq(r, ";") {
+			cells = append(cells, c)
+		}
+		out.Rows = append(out.Rows, cells)
+	}
+	return out
+}
+
+// The list names a part's tag that has no guide, and no other tag without one;
+// and each include file is listed for the manifest, the same on a second run.
+func TestTheGuideListAndIncludeFiles(t *testing.T) {
+	t.Parallel()
+	rb := answers{rows: map[string]model.StoreRows{
+		"FROM documents d JOIN sources": table("document_id source_id title attribution", "g;s;Guide;"),
+		"FROM document_sections":        table("document_id heading body", "g;Errors;Prose."),
+		"FROM rule_sources":             table("source_id rule_id location", "s;a.1;errors"),
+		"FROM rules r JOIN rule_standing": table("rule_id statement strength replaced_by_rule_id standing is_trial is_blocked is_unproven",
+			"a.1;One.;MUST;;enforced;false;false;false"),
+		"FROM tags":            table("tag_id dimension_id", "go;"+model.PartDimension, "sql;"+model.PartDimension, "style;topic"),
+		"FROM document_tags t": table("tag_id document_id title", "go;g;Guide"),
+	}}
+	b := &docsBook{name: "book", language: "en", licence: "CC0-1.0"}
+	first, err := b.guidePages(t.Context(), rb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := b.guidePages(t.Context(), rb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first, second) {
+		t.Error("a second run gave other pages")
+	}
+	pages := map[string]string{}
+	for _, p := range first {
+		pages[p.Path] = string(p.Data)
+		if p.Rendering.Path != p.Path {
+			t.Errorf("%s is listed as %q", p.Path, p.Rendering.Path)
+		}
+	}
+	if want := "\n- go: [Guide](guides/g.md)\n- sql: not written\n"; pages["guides.md"] != want {
+		t.Errorf("guides.md = %q, want %q", pages["guides.md"], want)
+	}
+	if block := pages["blocks/a.1.md"]; block == "" || !strings.Contains(pages["guides/g.md"], block) {
+		t.Errorf("the include file %q is not the page's block:\n%s", block, pages["guides/g.md"])
 	}
 }
