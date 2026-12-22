@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -129,8 +130,10 @@ type crashingTree struct{ port.Tree }
 
 func (crashingTree) Open(string) (model.Root, error) { panic(boom) }
 
-// TestNoCommandRecoversBesideTheRoot: the tree has one recover, in this
-// package's Execute; a command never recovers on its own.
+// TestNoCommandRecoversBesideTheRoot: the tree has one recover that handles a
+// panic, in this package's Execute; a command never recovers on its own. The
+// one other is coreapi's sideBySide, which handles nothing: it carries a job's
+// panic from its goroutine to the caller.
 func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 	t.Parallel()
 	top := filepath.Join("..", "..", "..")
@@ -144,23 +147,31 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 			if perr != nil {
 				return fmt.Errorf("parse %s: %w", p, perr)
 			}
-			ast.Inspect(src, func(n ast.Node) bool {
-				if c, ok := n.(*ast.CallExpr); ok {
-					if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "recover" {
-						rel, _ := filepath.Rel(top, p)
-						sites = append(sites, filepath.ToSlash(rel))
-					}
+			rel, _ := filepath.Rel(top, p)
+			for _, d := range src.Decls {
+				in := ""
+				if fn, ok := d.(*ast.FuncDecl); ok {
+					in = fn.Name.Name
 				}
-				return true
-			})
+				ast.Inspect(d, func(n ast.Node) bool {
+					if c, ok := n.(*ast.CallExpr); ok {
+						if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "recover" {
+							sites = append(sites, filepath.ToSlash(rel)+" "+in)
+						}
+					}
+					return true
+				})
+			}
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(sites) != 1 || sites[0] != "internal/cli/root/root.go" {
-		t.Errorf("recover() is called in %v, want only internal/cli/root/root.go", sites)
+	want := []string{"internal/cli/root/root.go Execute", "internal/core/api/side_by_side.go sideBySide"}
+	slices.Sort(sites)
+	if !slices.Equal(sites, want) {
+		t.Errorf("recover() is called in %v, want only %v", sites, want)
 	}
 }
 

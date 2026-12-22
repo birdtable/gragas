@@ -5646,6 +5646,12 @@ linters:
       - path: ^internal/ordered/encode\.go$
         linters: [forbidigo]
         text: "go\\.errors\\.3:"
+      # go.errors.3: sideBySide raises a job's panic again on its caller's
+      # goroutine, for the program's one recover to answer: a programmer error
+      # that was already one.
+      - path: ^internal/core/api/side_by_side\.go$
+        linters: [forbidigo]
+        text: "go\\.errors\\.3:"
       # cli.config.3, cli.errors.3: the test isolation reads and sets the
       # environment and reports on stderr before any test runs.
       - path: ^internal/(journeys|config/testing)/
