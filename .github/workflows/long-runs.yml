@@ -44,7 +44,7 @@ jobs:
   # gate/domains.txt (the journeys and the root internal cut into parts) and the race packages of
   # gate/race.txt (the race run is the night's alone: test.yml's call has none), on Linux, Windows and both macOS pools. Every night is the
   # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red
-  # unless a row of allowed-skips names it: the four tests that run trusttest.BindRun, on Windows and macOS,
+  # unless a row of allowed-skips names it: the six tests that run trusttest.BindRun, on Windows and macOS,
   # since go-files' Bind mounts on Linux alone and no gragas code can make them run there. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
   nightly:
@@ -92,10 +92,14 @@ jobs:
         {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
         {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
         {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
+        {"package": "github.com/birdtable/gragas/internal/host/store", "test": "TestALoadsPrivateFolderMayLieOnADiskTheMountsName", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
+        {"package": "github.com/birdtable/gragas/cmd/gragas", "test": "TestTheWorldsStoreTakesTheConfiguredMounts", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
         {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
         {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
         {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
-        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"}]
+        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
+        {"package": "github.com/birdtable/gragas/internal/host/store", "test": "TestALoadsPrivateFolderMayLieOnADiskTheMountsName", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
+        {"package": "github.com/birdtable/gragas/cmd/gragas", "test": "TestTheWorldsStoreTakesTheConfiguredMounts", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"}]
       no-test-packages: >-
         ["github.com/birdtable/gragas/internal/cli/cmd/cache",
         "github.com/birdtable/gragas/internal/cli/cmd/fetch",

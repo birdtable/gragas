@@ -519,7 +519,7 @@ func untrusted(dir string, err error) error {
 		return err
 	}
 	if slices.Equal(u.Fix, []string{hosttrust.MountFix}) {
-		err = errors.Join(err, trust.ErrMount)
+		err = fmt.Errorf("%w: %w", err, trust.ErrMount)
 	}
 	return refusedBy(u.Said(fmt.Sprintf("%s, the cache folder scratch folders are made in, is not trusted: %s", dir, u.Observed)), err)
 }
@@ -701,9 +701,13 @@ func parent(root *os.Root, p string) error {
 // refused is a refusal that matches port.ErrRefused.
 func refused(why string) error { return fmt.Errorf("refused: %s: %w", why, port.ErrRefused) }
 
-// refusedBy is a refusal for the reason err, which it keeps.
+// refusedBy is a refusal for the reason err, which it keeps, on one line. With
+// no err it is refused.
 func refusedBy(why string, err error) error {
-	return fmt.Errorf("refused: %s: %w", why, errors.Join(port.ErrRefused, err))
+	if err == nil {
+		return refused(why)
+	}
+	return fmt.Errorf("refused: %s: %w: %w", why, port.ErrRefused, err)
 }
 
 // or is v, or bound for a v of 0.

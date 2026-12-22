@@ -50,6 +50,12 @@ type Composed struct {
 	// ImportRefused says which imports left out were refused, by "rulebook
 	// version".
 	ImportRefused map[string]bool
+	// ParentWay is what mends a parent refused that no content hash mends,
+	// in the reader's words, "" for one that the field's hash mends. Display
+	// only.
+	ParentWay string
+	// ImportWay is ParentWay of each import refused, by "rulebook version".
+	ImportWay map[string]string
 }
 
 // ErrNotThePin is a book handed in that the identity does not pin: another
@@ -171,7 +177,7 @@ func (ck *contract) pins(c Composed) error {
 	case e != nil && c.Parent == nil:
 		ck.unread = true
 		if c.ParentRefused {
-			ck.refused(Finding{File: ck.extendsFile}, "parent", e.Rulebook+" "+e.Version, c.ParentWhy, "extends.content_hash", "the overlay contract against it was not checked")
+			ck.refused(Finding{File: ck.extendsFile, Fix: c.ParentWay}, "parent", e.Rulebook+" "+e.Version, c.ParentWhy, "extends.content_hash", "the overlay contract against it was not checked")
 			break
 		}
 		ck.notice("parent not fetched: %s %s%s, so the overlay contract against it was not checked: no rule is checked against the parent's ids and parts, and no tightening of the parent's rules is checked", e.Rulebook, e.Version, because(c.ParentWhy))
@@ -196,7 +202,7 @@ func (ck *contract) pins(c Composed) error {
 		if ck.imports[i] == nil {
 			ck.unread = true
 			if name := im.Rulebook + " " + im.Version; c.ImportRefused[name] {
-				ck.refused(Finding{File: ck.importsFile, Line: ck.importLine(i)}, "import", name, c.ImportWhy[name], fmt.Sprintf("imports[%d].content_hash", i), "the import contract against it was not checked")
+				ck.refused(Finding{File: ck.importsFile, Line: ck.importLine(i), Fix: c.ImportWay[name]}, "import", name, c.ImportWhy[name], fmt.Sprintf("imports[%d].content_hash", i), "the import contract against it was not checked")
 				continue
 			}
 			ck.notice("import not fetched: %s %s%s, so the import contract against it was not checked: its parts %s are not checked to exist, and no tightening of its rules is checked", im.Rulebook, im.Version, because(c.ImportWhy[im.Rulebook+" "+im.Version]), strings.Join(im.Parts, ", "))
@@ -208,7 +214,8 @@ func (ck *contract) pins(c Composed) error {
 
 // refused is the finding of a pinned release refused: the role and name of
 // the pin, why in the reader's words ("refused (cause): what was seen"), the identity field that holds its
-// content hash, what was not checked, and the line of the pin, 0 for none.
+// content hash, what was not checked, and at the line of the pin, 0 for none,
+// and what mends it, "" for that field held to the maintainer's hash.
 // A fetch does not mend a refused release, so it is a finding, not the
 // notice of one not fetched. A pin in a table of its own holds its hash in the
 // column content_hash, whatever field names it in the identity file.
@@ -218,7 +225,7 @@ func (ck *contract) refused(at Finding, role, name, why, field, unchecked string
 	}
 	ck.findings = append(ck.findings, Finding{File: at.File, Line: at.Line,
 		Msg: fmt.Sprintf("the %s %s was %s, so %s", role, name, cmp.Or(why, "refused"), unchecked),
-		Fix: "hold " + field + " to the content hash the " + role + "'s maintainer gives for " + name + ", then fetch it again with a change run with --apply"})
+		Fix: cmp.Or(at.Fix, "hold "+field+" to the content hash the "+role+"'s maintainer gives for "+name) + ", then fetch it again with a change run with --apply"})
 }
 
 // importLine is the line of the parts of the identity's import i, 0 when

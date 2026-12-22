@@ -1,7 +1,7 @@
 // What the engine cannot decide under an open overlay: whether the page behind
 // it, hidden from a screen reader, still takes focus. Pressing Tab decides it.
-import { userEvent } from "vitest/browser";
 import type { Settled } from "./axe.ts";
+import { tab } from "./tab.ts";
 
 /** More stops than any part's story holds. */
 const presses = 20;
@@ -17,7 +17,7 @@ export async function trapped(): Promise<Settled> {
     )
     ?.focus();
   for (let i = 0; i < presses; i += 1) {
-    await userEvent.tab();
+    await tab();
     // A guard may move focus on in the next frame: a press before that walks
     // past the trap, which no reader is fast enough to do.
     await new Promise((done) => requestAnimationFrame(done));

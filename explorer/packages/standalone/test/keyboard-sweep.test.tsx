@@ -18,6 +18,7 @@ import {
   test,
 } from "vitest";
 import { themes } from "../../core/test/render.tsx";
+import { tab } from "../../core/test/tab.ts";
 import { close, open, views } from "./open-view.tsx";
 
 const widths = [1440, 390] as const;
@@ -123,7 +124,7 @@ async function walk(): Promise<string[]> {
   try {
     before.focus();
     for (const want of [...expected, after]) {
-      await userEvent.tab();
+      await tab();
       const at = document.activeElement;
       if (at !== want) {
         out.push(`Tab went to ${name(at)}, not ${name(want)}`);

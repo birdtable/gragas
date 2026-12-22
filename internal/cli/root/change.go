@@ -1,6 +1,7 @@
 package root
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -70,8 +71,9 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	case errors.Is(err, coreapi.ErrNotReady):
 		// validate names what is not ready: a file the engine cannot read; a
 		// parent not read at its pin names its own next line, the same
-		// command with --apply, which fetches it
-		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
+		// command with --apply, which fetches it; a project's pin left in YAML
+		// names the init line that sets the project up again
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: cmp.Or(coreapi.OldPinNext(err, c.CommandPath(), s.line), coreapi.NextOf(err, "gragas validate"))})
 	case errors.Is(err, coreapi.ErrNothingToUpgrade):
 		return s.end(ending{word: model.Done, what: err.Error()})
 	case err != nil:

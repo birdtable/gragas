@@ -64,10 +64,12 @@ func TestOnceLoadsTheSameBytesOnce(t *testing.T) {
 	if inner.loads != 2 {
 		t.Fatalf("%d loads of two rulebooks, want 2", inner.loads)
 	}
-	if count(second) != 1 || count(third) != 2 {
-		t.Errorf("the held rulebooks answer %d and %d rows, want 1 and 2", count(second), count(third))
+	// A third rulebook lets the first go while second is held on it.
+	fourth := load("{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n")
+	if count(second) != 1 || count(third) != 2 || count(fourth) != 3 {
+		t.Errorf("the held rulebooks answer %d, %d and %d rows, want 1, 2 and 3", count(second), count(third), count(fourth))
 	}
-	for _, rb := range []port.Rulebook{second, second, third} {
+	for _, rb := range []port.Rulebook{second, second, third, fourth} {
 		if err := rb.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -173,24 +175,94 @@ func TestOnceCloseLetsGoOfTheRulebookKept(t *testing.T) {
 	}
 }
 
-// TestOnceClosesTheNewRulebookWhenTheOldOneFailsToClose: the load that evicts
-// a rulebook which does not close answers that error and leaves none open.
-// Risk: the new rulebook is dropped, open, with its folder.
-func TestOnceClosesTheNewRulebookWhenTheOldOneFailsToClose(t *testing.T) {
+// TestOnceKeepsTheLastTwoLoads: a change, its base and the change again are
+// two loads; a third lets go of the one asked for longest ago, and Close closes
+// the two left, joining what each answers.
+// Risk: check builds the change's rulebook again after it read the base.
+func TestOnceKeepsTheLastTwoLoads(t *testing.T) {
+	t.Parallel()
+	inner := &shutStore{}
+	s := store.Once(inner)
+	ask := func(name string) {
+		t.Helper()
+		rb, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rb.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, step := range []struct {
+		name         string
+		open, closed int
+	}{
+		{"head", 1, 0},
+		{"base", 2, 0},
+		{"head", 2, 0},
+		{"other", 3, 1},
+		{"head", 3, 1},
+		{"base", 4, 2},
+	} {
+		ask(step.name)
+		if inner.open != step.open || inner.closed != step.closed {
+			t.Fatalf("after %s: %d loaded and %d closed, want %d and %d", step.name, inner.open, inner.closed, step.open, step.closed)
+		}
+	}
+	inner.shut = errors.New("not removed")
+	if err := s.Close(); !errors.Is(err, inner.shut) || inner.closed != 4 {
+		t.Errorf("Close = %v with %d closed, want the error and 4", err, inner.closed)
+	}
+}
+
+// TestOnceClosesARulebookLetGoWithItsLastHandle: a third load takes the place
+// of a rulebook a caller holds, which is closed when that caller is done.
+// Risk: a rulebook is closed under its reader, or stays on disk.
+func TestOnceClosesARulebookLetGoWithItsLastHandle(t *testing.T) {
+	t.Parallel()
+	inner := &shutStore{}
+	s := store.Once(inner)
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	var held []port.Rulebook
+	for _, name := range []string{"head", "base", "other"} {
+		rb, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, rb)
+	}
+	if inner.closed != 0 {
+		t.Fatalf("%d closed with every rulebook held, want none", inner.closed)
+	}
+	if err := held[0].Close(); err != nil || inner.closed != 1 {
+		t.Errorf("the last handle's close: %v, %d closed, want 1", err, inner.closed)
+	}
+}
+
+// TestOnceLoadsNothingWhenTheOldestFailsToClose: the load that would let go of
+// a rulebook which does not close answers that error, and builds none.
+// Risk: a third rulebook is built beside two, or one is left open.
+func TestOnceLoadsNothingWhenTheOldestFailsToClose(t *testing.T) {
 	t.Parallel()
 	inner := &shutStore{shut: errors.New("not removed")}
 	s := store.Once(inner)
-	rb, err := s.Load(t.Context(), nil, nil, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := rb.Close(); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"head", "base"} {
+		rb, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rb.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: "other"}}); !errors.Is(err, inner.shut) {
-		t.Fatalf("the load answered %v, want the old rulebook's error", err)
+		t.Fatalf("the load answered %v, want the oldest rulebook's error", err)
 	}
-	if inner.open != 2 || inner.closed != 2 {
-		t.Errorf("%d rulebooks loaded and %d closed, want 2 and 2", inner.open, inner.closed)
+	if inner.open != 2 || inner.closed != 1 {
+		t.Errorf("%d rulebooks loaded and %d closed, want 2 and 1", inner.open, inner.closed)
 	}
 }

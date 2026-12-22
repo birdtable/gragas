@@ -46,9 +46,15 @@ func (e *upToDate) Unwrap() error { return ErrNothingToUpgrade }
 type upgradeStop struct {
 	word      model.Word
 	msg, hint string
+	// cause is what errors.Is finds in the stop, nil for none.
+	cause error
 }
 
+// errNoLock is the cause of the stop of a project that has no lock.
+var errNoLock = errors.New("the project has no lock")
+
 func (e *upgradeStop) Error() string { return e.msg }
+func (e *upgradeStop) Unwrap() error { return e.cause }
 
 // statusLine is the line an upgrade refused on a project's own files names:
 // status says what the pin and the lock hold.
@@ -173,6 +179,9 @@ func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (
 	}
 	lockFile := path.Join(l.Folder, pask.Files.Lock)
 	if err := upgradable(l, rec.Lock, lockFile, ua.Version); err != nil {
+		if errors.Is(err, errNoLock) {
+			err = unlocked(ctx, p, pask.Releases, l, err)
+		}
 		return upgrading{}, err
 	}
 	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {

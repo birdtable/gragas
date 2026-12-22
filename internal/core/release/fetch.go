@@ -110,7 +110,8 @@ type Fetched struct {
 //     no fingerprint line and no hash was given (HashEmpty);
 //   - the tree's fingerprint, Remote.Sum of it, is not the one the message
 //     states or the hash given (HashMismatch);
-//   - an entry of the tree is no plain file (FileNotPlain).
+//   - an entry of the tree is no plain file (FileNotPlain);
+//   - the tree, held to those hashes, has no bundle (FileMissing).
 //
 // The fingerprint is always computed from the tree fetched. Each file of it
 // is listed by its digest in the answer, computed here, since no list is
@@ -118,8 +119,8 @@ type Fetched struct {
 // read ends *NotReady naming both versions, and so does a run with no git. withdrawn
 // is the bytes of the rulebook's withdrawn list, read before anything is
 // fetched; nil says no list was fetched, and the answer says so. A refused
-// copy is removed from the cache; a removal that fails is joined to the
-// refusal.
+// copy is removed from the cache, but for one Want.keeps; a removal that
+// fails is joined to the refusal.
 func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
 	medium, remote := rd.Medium, rd.Remote
 	if err := WantForm(want); err != nil {
@@ -145,7 +146,7 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 	root := held.Root
 	out, err := verify(ctx, remote, tree, cache, held, want)
 	var r *Refused
-	if !fresh && errors.As(err, &r) && r.Cause != Outside {
+	if !fresh && errors.As(err, &r) && !want.keeps(r) {
 		if derr := remote.Discard(ctx, root); derr != nil {
 			return Fetched{}, errors.Join(err, derr)
 		}
@@ -157,7 +158,7 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 		fresh = true
 		out, err = verify(ctx, remote, tree, cache, held, want)
 	}
-	if errors.As(err, &r) && r.Cause != Outside {
+	if errors.As(err, &r) && !want.keeps(r) {
 		return Fetched{}, errors.Join(err, remote.Discard(ctx, root))
 	}
 	if err != nil {
@@ -166,6 +167,14 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 	out.Fresh = fresh
 	warn(&out, list, want.Version)
 	return out, nil
+}
+
+// keeps reports whether the copy r refuses stays where it is: one that is not
+// below the cache, which is not this engine's to remove, and one that has the
+// content hash the caller gave and no bundle. That one is the tree meant, so
+// fetching it again gives the same tree, and every read of it is refused.
+func (w Want) keeps(r *Refused) bool {
+	return r.Cause == Outside || r.Cause == FileMissing && w.ContentHash != ""
 }
 
 // warn sets what the withdrawn list says of version on out: that the list
@@ -267,7 +276,7 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		if want.ContentHash != "" {
 			return "", nil
 		}
-		return "", refuse(TagNotAnnotated, "release %s of %s is a lightweight tag, which states no fingerprint, and %s is empty: give the fingerprint of the tree with --content-hash, or tag the release with its message", want.Version, clip(want.Source), field)
+		return "", notStated(TagNotAnnotated, "release %s of %s is a lightweight tag, which states no fingerprint, and %s is empty", want.Version, clip(want.Source), field)
 	}
 	msg, err := ParseTagMessage(info.Message)
 	if err != nil {
@@ -283,7 +292,7 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, clip(want.Source), msg.Version)
 	}
 	if msg.Fingerprint == "" && want.ContentHash == "" {
-		return "", refuse(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty: give the fingerprint of the tree with --content-hash", want.Version, clip(want.Source), field)
+		return "", notStated(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty", want.Version, clip(want.Source), field)
 	}
 	return msg.Fingerprint, nil
 }
@@ -337,7 +346,7 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 	slices.SortFunc(out.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
 	switch Form(out) {
 	case BundlePath:
-		if out.Contract, out.Format, err = contractOf(heads[BundlePath]); err != nil {
+		if err = contractOf(heads[BundlePath], &out); err != nil {
 			return List{}, err
 		}
 	case RulebookTable:
@@ -347,7 +356,7 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 		}
 		out.Contract = line.contract
 	default:
-		return List{}, refuse(FileNotPlain, "the release holds no %s and no %s, so no contract it is written to is known and none of its rules can be read", BundlePath, RulebookTable)
+		return List{}, notBuilt(FileMissing, "the release holds no %s and no %s, so no contract it is written to is known and none of its rules can be read", BundlePath, RulebookTable)
 	}
 	return out, contractReads(out.Contract)
 }
@@ -356,28 +365,28 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 // contract field names the contract the release is written to.
 const BundlePath = "bundle.json"
 
-// contractOf is the contract version of the bundle's bytes, its own
-// top-level "contract" member, and the rulebook format, its top-level
-// "format" member: 0 when the bundle states none yet.
-func contractOf(bundle []byte) (string, int, error) {
+// contractOf sets on out the contract version of the bundle's bytes, its own
+// top-level "contract" member, the rulebook format, its top-level "format"
+// member (0 when the bundle states none yet), and the parsed bundle.
+func contractOf(bundle []byte, out *List) error {
 	doc, err := ordered.ParseStrict(bundle)
 	head, ok := doc.(*ordered.Map)
 	if err != nil || !ok {
-		return "", 0, refuse(FileNotPlain, "%s is not a JSON document with a \"contract\" member", BundlePath)
+		return refuse(FileNotPlain, "%s is not a JSON document with a \"contract\" member", BundlePath)
 	}
 	contract, isText := head.Val("contract").(string)
 	if !isText || !contractForm(contract) {
-		return "", 0, refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
+		return refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
 	}
-	format := 0
 	if v, has := head.Get("format"); has {
 		n, ok := v.(int64)
 		if !ok || n < 0 || n >= 1<<31 {
-			return "", 0, refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, clip(ordered.Repr(v)))
+			return refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, clip(ordered.Repr(v)))
 		}
-		format = int(n)
+		out.Format = int(n)
 	}
-	return contract, format, nil
+	out.Contract, out.Bundle = contract, doc
+	return nil
 }
 
 // contractReads ends not ready on a contract of any other major than this

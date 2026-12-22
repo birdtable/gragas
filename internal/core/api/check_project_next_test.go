@@ -28,7 +28,7 @@ func TestProjectNextNamesTheEditOfAPinThatDidNotLoad(t *testing.T) {
 		{"a pin that is a folder", map[string]string{git: "gitdir: x\n", pin + "/inside": "a\n"},
 			"edit .gragas/pin.json, then run gragas fetch"},
 		{"a YAML pin of a release, whose init line is filled", map[string]string{git: "gitdir: x\n", ".gragas/pin.yaml": "rulebook: example\nsource: https://example.com/book.git\nversion: 1.0.0\ncontent_hash: t2:" + strings.Repeat("a", 64) + "\nparts: [go]\nformat: 3\n"},
-			"gragas init --kind project --rulebook example --from https://example.com/book.git --version 1.0.0 --content-hash t2:" + strings.Repeat("a", 64) + " --parts go"},
+			"gragas init --kind project --rulebook example --from https://example.com/book.git --parts go"},
 		{"a YAML pin of a folder, which makes no line", map[string]string{git: "gitdir: x\n", ".gragas/pin.yaml": "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n"},
 			"edit .gragas/pin.yaml, then run gragas fetch"},
 		{"a pin newer than this gragas reads", map[string]string{git: "gitdir: x\n", pin: `{"format":99,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"},

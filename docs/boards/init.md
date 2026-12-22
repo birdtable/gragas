@@ -6,7 +6,7 @@ as-of: 2026-11-08
 
 # Init
 
-Init runs in any folder. In a folder that is neither a project nor a rulebook it asks one question first. The answer can be given as an argument, so that a script never waits. In a folder already pinned, or already a rulebook, it ends not ready and says so.
+Init runs in any folder. In a folder that is neither a project nor a rulebook it asks one question first. The answer can be given as an argument, so that a script never waits. In a folder already pinned, or already a rulebook, it ends not ready and says so. One pin it replaces: a pin written by hand to a tag that holds the rulebook's source and no bundle, in a project with no lock.
 
 ## The first question
 
@@ -55,3 +55,5 @@ this folder is pinned to the base rulebook at 1.2.0
 
 Ends: not ready, exit 4.
 Answered by: nothing.
+
+Over a `.gragas/pin.yaml`, the pin as gragas 0.1 wrote it, init says what `gragas check` says of it, to take it out with the lock and the state beside it, and ends not ready on the line that then sets the project up again: `gragas init --kind project` with the rulebook, the source, the parts and the kinds that pin names.

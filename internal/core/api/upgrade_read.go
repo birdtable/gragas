@@ -97,9 +97,10 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 	}
 	what := "release " + pin.version + " of " + pin.rulebook
 	if RefusedRelease(err) {
-		if ref, ok := errors.AsType[*release.Refused](err); ok && pin.hash == "" && (ref.Cause == release.HashEmpty || ref.Cause == release.TagNotAnnotated) {
-			// the source states no hash, so the person gives it
-			hint = r.maintainer("for the content hash of release "+pin.version) + ", and give it with " + contentHashFlag
+		hint = wayOut(err, pin.rulebook, hint)
+		if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && ref.Cause != release.FileMissing {
+			// the tag states no hash, so a person who has it gives it
+			hint += "; if release " + pin.version + " is one, ask for its content hash and give it with " + contentHashFlag
 		}
 		return pinnedRelease{}, refusedUpgrade(hint, "%s: %s", what, why)
 	}

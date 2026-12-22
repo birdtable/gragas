@@ -175,26 +175,30 @@ func (c fetchCounter) Held(context.Context, string, string) (model.Placed, error
 // TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject: a run
 // without --apply over a release the cache does not hold fetches it once, into
 // the releases cache, to show what it holds, and writes nothing in the folder.
+// With no --content-hash the fetch that reads the hash is that one, and the
+// plan ends on what it says.
 // Planted failure: no fetch for the plan, a second fetch, or a project file.
 func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testing.T) {
 	t.Parallel()
-	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
-		"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
-	var fetches atomic.Int32
-	j.p.Config.CacheDir = fakeCache()
-	j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
-	j.p.Medium = func(string) (port.Medium, error) {
-		return fetchCounter{Medium: NoMedium{}, n: &fetches}, nil
-	}
-	if code := j.run(); code == exit.Done {
-		t.Fatalf("exit %d: a plan with no release held ended done", code)
-	}
-	if fetches.Load() != 1 {
-		t.Errorf("a run without --apply tried %d fetches, want the one for the plan", fetches.Load())
-	}
-	for _, p := range []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json"} {
-		if j.has(p) {
-			t.Errorf("the dry run wrote %s", p)
+	for name, hash := range map[string][]string{"a hash given": {"--content-hash", "t2:" + strings.Repeat("ab", 32)}, "no hash given": nil} {
+		j := initProcess(t, map[string]string{"a.txt": "x"}, append([]string{"--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
+			"--version", "1.0.0", "--parts", "core"}, hash...)...)
+		var fetches atomic.Int32
+		j.p.Config.CacheDir = fakeCache()
+		j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
+		j.p.Medium = func(string) (port.Medium, error) {
+			return fetchCounter{Medium: NoMedium{}, n: &fetches}, nil
+		}
+		if code := j.run(); code == exit.Done {
+			t.Fatalf("%s: exit %d: a plan with no release held ended done", name, code)
+		}
+		if fetches.Load() != 1 {
+			t.Errorf("%s: a run without --apply tried %d fetches, want the one for the plan", name, fetches.Load())
+		}
+		for _, p := range []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json"} {
+			if j.has(p) {
+				t.Errorf("%s: the dry run wrote %s", name, p)
+			}
 		}
 	}
 }

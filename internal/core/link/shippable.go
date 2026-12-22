@@ -15,9 +15,9 @@ type PresetFile struct {
 	File model.File
 	// Tool is the tool the file configures.
 	Tool string
-	// CopyOnce is set where the tool has no extends: a project may take the
-	// file over by removing its mark, and the engine then never writes it
-	// again (S42).
+	// CopyOnce is set where the tool has no extends: where the file has a
+	// mark, a project may take it over by removing the mark, and the engine
+	// then never writes it again (S42).
 	CopyOnce bool
 	// Mark is the mark the plugin wrote in the file, "" where its manifest
 	// asks for none.
@@ -151,7 +151,8 @@ func UnservedTargets(book model.Book, targets func(tool string) ([]model.TargetT
 // Mark is the text of the mark a plugin's preset opens with, in no comment
 // syntax. It is the one mark, whatever the manifest's extends says: while a
 // copy carries it, preset --check holds the copy byte for byte, and a project
-// takes a copy-once file as its own by removing it.
+// takes a copy-once file as its own by removing it. A file with no mark is
+// never taken over.
 func Mark() string {
 	return markGenerated
 }

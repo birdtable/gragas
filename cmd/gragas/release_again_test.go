@@ -146,7 +146,7 @@ func TestARefusedReleaseIsRefusedInTheSameWordsWhenReadAgain(t *testing.T) {
 		{"1.0.3", bundled(nil), "", "tag-not-annotated", "lightweight"},
 		{"1.0.4", bundled(nil), "release example 1.0.4\n", "hash-empty", "fingerprint"},
 		{"1.0.5", old, porttest.TagMessage("example", "1.0.5", stated), "legacy-layout", "release entry"},
-		{"1.0.6", none, porttest.TagMessage("example", "1.0.6", stated), "file-not-plain", "bundle.json"},
+		{"1.0.6", none, porttest.TagMessage("example", "1.0.6", stated), "file-missing", "bundle.json"},
 		{"1.0.7", malformed, porttest.TagMessage("example", "1.0.7", stated), "file-not-plain", "bundle.json"},
 	} {
 		s.tag(t, c.version, c.files, c.message)

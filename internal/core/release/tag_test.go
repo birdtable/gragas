@@ -142,7 +142,7 @@ func TestAFolderThatIsNotAReleaseIsNotTagged(t *testing.T) {
 		cause release.Cause
 		names string
 	}{
-		"no bundle":            {noBundle, release.FileNotPlain, "bundle.json"},
+		"no bundle":            {noBundle, release.FileMissing, "bundle.json"},
 		"the old layout":       {legacy, release.Legacy, "release entry"},
 		"a bundle of no JSON":  {tagFiles("not json\n"), release.FileNotPlain, "bundle.json"},
 		"no identity":          {tagFiles(`{"contract":"` + model.ContractVersion + `","release":{"version":"1.2.3"}}`), release.FileNotPlain, "identity"},

@@ -201,15 +201,19 @@ pin=$(grep -E '^  golangci-lint@[0-9]+\.[0-9]+\.[0-9]+: \{' tools.yaml || true)
 plugin_version=$(printf '%s\n' "$pin" | sed -E 's/^  golangci-lint@([0-9.]+): .*/\1/')
 pinned=$(printf '%s\n' "$pin" | sed -nE 's/.* digest: "(sha256:[0-9a-f]{64})"\}$/\1/p')
 [ -n "$pinned" ] || fail "tools.yaml's golangci-lint@$plugin_version pin holds no digest"
-# The bundle is added by path from the run's folder, as a person adds one from a folder of their
-# own; a byte-for-byte copy, so its digest is the checkout's.
+# The bundle is the tree's folder of the pinned version, holding its contract 3 manifest.
+source="plugins/golangci-lint/$plugin_version"
+[ -d "$source" ] || fail "tools.yaml pins golangci-lint@$plugin_version, and the tree holds no folder $source"
+[ -f "$source/manifest.json" ] || fail "$source holds no manifest.json, so it is no bundle of contract 3"
+# It is added by path from the run's folder, as a person adds one from a folder of their own; a
+# byte-for-byte copy, so its digest is the checkout's.
 mkdir -p "$work/plugins/golangci-lint"
-cp -R "plugins/golangci-lint/$plugin_version" "$work/plugins/golangci-lint/$plugin_version"
+cp -R "$source" "$work/plugins/golangci-lint/$plugin_version"
 bundle="$work/plugins/golangci-lint/$plugin_version"
 install=()
 while IFS= read -r w; do install+=("$w"); done < <(jq -r '.wiring.install[]?' "$bundle/manifest.json" | tr -d '\r')
 if [ "${#install[@]}" -ne 3 ] || [ "${install[0]}" != go ] || [ "${install[1]}" != install ]; then
-  fail "the manifest's install line is not the three words go, install and <module>@<version>: ${install[*]}"
+  fail "the manifest's install line is not the three words go, install and <module>@<version>: ${install[*]-}"
 fi
 tool_version=${install[2]##*@v}
 [[ $tool_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "the manifest's install line names no version vX.Y.Z: ${install[2]}"

@@ -205,7 +205,7 @@ func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
 	}
 	pin := func(hash string) {
 		t.Helper()
-		write(pinned.PinFile, `{`+hash+`"format":1,"rulebook":"book","source":`+strconv.Quote(work)+`,"tags":["part:go"],"version":"1.5.0"}`+"\n")
+		write(pinned.PinFile, `{`+hash+`"format":1,"rulebook":"book","source":`+strconv.Quote(filepath.ToSlash(work))+`,"tags":["part:go"],"version":"1.5.0"}`+"\n")
 	}
 	pin("")
 	got, _, err := pinPlace(t.Context(), root, env)
