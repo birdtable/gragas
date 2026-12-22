@@ -213,3 +213,35 @@ func TestTheProjectDocumentHoldsEmptyListsNeverNil(t *testing.T) {
 
 // sprint is the listing as one string.
 func sprint(blocks []model.Block) string { return fmt.Sprint(blocks) }
+
+// TestARuleTheProjectsOwnCheckHoldsIsCountedApart: the listing counts and
+// names the rules held that way, says an entry with no effect, and the
+// document holds every entry. Risk: the project's word read as a tool's.
+func TestARuleTheProjectsOwnCheckHoldsIsCountedApart(t *testing.T) {
+	t.Parallel()
+	rows := []model.HeldRow{
+		{Rule: "go.errors.2", Command: "make authz", File: "Taskfile.yml", Name: "check", State: model.HeldIsWired},
+		{Rule: "go.errors.2", Command: "make authz", File: ".husky/pre-push", State: model.HeldIsWired},
+		{Rule: "go.errors.1", Command: "make lint", File: "Taskfile.yml", Name: "check", State: model.HeldIsNoEffect},
+		{Rule: "go.errors.3", Command: "make x", File: "Taskfile.yml", Name: "check", State: model.HeldIsWired},
+		{Rule: "go.errors.3", Command: "make y", File: "Taskfile.yml", Name: "check", State: model.HeldIsMissing},
+	}
+	s := inProject(model.ProjectCheck{ProjectChecks: rows})
+	runCheck(t, s)
+	text := strings.Join(strings.Fields(sprint((*s.ended).Lead)), " ")
+	for _, want := range []string{"Held by the project's own check (1 rule; the wiring was read, not the result)", "go.errors.2: make authz, run by check in Taskfile.yml",
+		"go.errors.1: the entry for check in Taskfile.yml has no effect: a tool holds the rule"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the listing holds %s; want %q", text, want)
+		}
+	}
+	if strings.Contains(text, "go.errors.3") {
+		t.Errorf("a rule with a check that is not wired is listed as held: %s", text)
+	}
+	s = inProject(model.ProjectCheck{ProjectChecks: rows})
+	s.json = true
+	runCheck(t, s)
+	if got, ok := (*s.written).(coreapi.ProjectDoc); !ok || !reflect.DeepEqual(got.ProjectChecks, rows) {
+		t.Errorf("the document is %+v; want the entries %+v", *s.written, rows)
+	}
+}

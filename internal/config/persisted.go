@@ -100,12 +100,14 @@ const (
 	ProjectState
 	// ProjectManifest is a package's manifest, below the package's folder.
 	ProjectManifest
+	// ProjectChecks names the project's own checks that hold rules.
+	ProjectChecks
 )
 
 // ProjectFiles is every file a project keeps, in the order architecture 7.2
 // names them.
 func ProjectFiles() []ProjectFile {
-	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
+	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectChecks, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
 }
 
 // ProjectPath is where f is, relative to the project root and
@@ -138,6 +140,8 @@ func ProjectPath(f ProjectFile, of string) string {
 		return path.Join(ProjectDir, "waivers.json")
 	case ProjectBaselines:
 		return path.Join(ProjectDir, "baselines.json")
+	case ProjectChecks:
+		return path.Join(ProjectDir, "checks.json")
 	case ProjectReport:
 		return path.Join(ProjectDir, "report.json")
 	case ProjectPresets:
@@ -196,6 +200,8 @@ func Persisted() []Kept {
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},
 		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectWaivers, ""), ProjectPath(ProjectBaselines, "")}, Place: InProject,
 			WrittenBy: "the project plans", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
+		{Names: []string{ProjectPath(ProjectChecks, "")}, Place: InProject, WrittenBy: "nothing: a person writes it",
+			Rebuilt: "no, and it lives in the owner's git repository", Durability: "not written by gragas", Built: true},
 		{Names: []string{ProjectPath(ProjectPresets, "*") + "*", ProjectPath(ProjectPresets, "*") + "**/*"}, Place: InProject,
 			WrittenBy: "the project plans that place a preset: init and preset",
 			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as placed, so an edit shows and is never overwritten", Durability: "replaced whole, flushed"},

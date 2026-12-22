@@ -514,7 +514,7 @@ func projectFiles() coreapi.ProjectNames {
 	return coreapi.ProjectNames{
 		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
 		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
-		Manifest: config.ProjectPath(config.ProjectManifest, ""),
+		Checks: config.ProjectPath(config.ProjectChecks, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
 	}
 }
 

@@ -665,3 +665,5 @@ changes:
     reason: "model.Upstream and the upstream set entity gain ToolVersion, and model.GateOldList is a link finding added at the end of LinkKinds: a list read from a version older than the tested one. Experimental."
   - step: "c2d9b0f18c65262a65938cb6fb1236b13d43b849b0aad7092bb6235451ee7f69"
     reason: "the joined surface of contract 2.1 with the upstream list of a tool; each one's own step above says what it changes. Experimental."
+  - step: "3685d7330aac3b82e28c0315d3b5b93ac6c3d17ab14b7fabd208a4e65c37556a"
+    reason: "a project's own checks: model.HeldRow and HeldState, ProjectCheck.ProjectChecks and HeldByOwnCheck, the gate kind project-check-missing and config.ProjectChecks, the checks file. Experimental."

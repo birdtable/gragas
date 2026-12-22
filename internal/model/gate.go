@@ -237,6 +237,10 @@ const (
 	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
 	// still in the project and no longer read.
 	GateUnreadRecord GateKind = "unread-record"
+	// GateProjectCheckMissing is an entry of the checks file that holds
+	// nothing: the script or the wiring it names is not there, or the project
+	// has no such rule.
+	GateProjectCheckMissing GateKind = "project-check-missing"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -245,7 +249,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -350,6 +354,9 @@ type ProjectCheck struct {
 	// Own are the entries the project's own settings add to the files a release
 	// places, or change in them: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
+	// ProjectChecks are the entries of the project's checks file, nil when it
+	// has none.
+	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
 }
 
 // OwnWord is how an entry of a project's own settings stands to the release's.

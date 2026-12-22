@@ -128,7 +128,8 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // bindings of the units they govern (checkConfigs), then the tier contract,
 // the exemptions, the waivers (waiverChecks), the baselines (baselineChecks),
 // the installed files (installedChecks), then the names, the tracked files and the counts
-// (repoChecks), the state and the release. The one file it writes is the explain index, when the ask
+// (repoChecks), the state, the release and the project's own checks
+// (heldChecks). The one file it writes is the explain index, when the ask
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
 // not vouch for ends the run in the error it is (the run's Halt).
@@ -251,7 +252,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
-	return oldRecordChecks(p.Tree, l, ask.Files, out), got, halt
+	out = oldRecordChecks(p.Tree, l, ask.Files, out)
+	return heldChecks(p.Tree, l, ask, rep.Book, units, out), got, halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open

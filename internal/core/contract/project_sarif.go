@@ -42,6 +42,8 @@ func projectText(k model.GateKind) string {
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
 	case model.GateUnreadRecord:
 		return "A waivers or baselines file of an earlier gragas is no longer read"
+	case model.GateProjectCheckMissing:
+		return "A check the project names as its own for a rule is not where it says, or names no rule of the project"
 	default:
 		return ""
 	}
