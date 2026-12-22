@@ -148,3 +148,23 @@ func TestCheckOverAMoveOfFormHoldsHistoryAndFolder(t *testing.T) {
 		})
 	}
 }
+
+// TestAnImportedRuleOfATableIsBorrowed: rules.jsonl says a rule is imported,
+// as rulebook.yaml's rules do, so a tightening of it passes as a tightening
+// of a borrowed rule does, where the same tightening of the book's own rule
+// is a finding.
+// Risk: the move to tables makes every imported rule the book's own.
+func TestAnImportedRuleOfATableIsBorrowed(t *testing.T) {
+	t.Parallel()
+	_, dir, run, _ := tablesProject(t)
+	writeIn(t, dir, "tools.jsonl", `{"tool_id":"gragas","description":"The checker.","hand_written_presets":false}`+"\n")
+	writeIn(t, dir, "bindings.jsonl", `{"rule_id":"base.general.1","n":1,"tool_id":"gragas","target":"source","entry":"base-general","severity":"error","rung":2,"run_point":"commit","tightens":"base.general.1"}`+"\n")
+	const own = "this rulebook's own rule"
+	if code, said := run("validate"); code == 0 || !strings.Contains(said, own) {
+		t.Fatalf("an own rule tightened: exit %d, want the finding %q\n%s", code, own, said)
+	}
+	edit(t, dir, "rules.jsonl", `"origin":"authored"`, `"origin":"imported"`)
+	if code, said := run("validate"); code != 0 {
+		t.Errorf("an imported rule tightened: exit %d, want none\n%s", code, said)
+	}
+}

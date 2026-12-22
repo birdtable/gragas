@@ -13,9 +13,8 @@ import (
 )
 
 // BookOf is the book a bundle says, with the rules in the bundle's order. The
-// parent's source is not in a bundle (its extends names the rulebook, version
-// and content hash alone), so Identity.Extends has none. It carries no
-// history or proofs, and its bindings are left to the caller. It carries what
+// parent's source is in a bundle only when it is portable (PortableSource),
+// so Identity.Extends may have none. It carries no history or proofs, and its bindings are left to the caller. It carries what
 // a release is compared with the one before it by, each rule's reasoning,
 // replacement and exemptions, and what a command in a project judges by: the
 // terms, the decisions, and each rule's zero-by, pairs and relations. A
@@ -51,7 +50,13 @@ func extendsOf(e *mc.RulebookExtends) *model.Extends {
 	if e == nil {
 		return nil
 	}
-	return &model.Extends{Rulebook: string(e.Rulebook), Version: string(e.Version), ContentHash: model.Digest(e.ContentHash)}
+	// the bundle is another party's file, and git also takes a path, so only an
+	// address a release may carry is read; any other is none
+	source, refused := string(e.Source), false
+	if source != "" && !model.PortableSource(source) {
+		source, refused = "", true
+	}
+	return &model.Extends{Rulebook: string(e.Rulebook), Version: string(e.Version), Source: source, SourceRefused: refused, ContentHash: model.Digest(e.ContentHash)}
 }
 
 func ruleRead(r mc.Rule) model.Rule {

@@ -617,6 +617,10 @@ changes:
     reason: "model gains FormatEngine, the oldest gragas that reads the current format, which init writes as a new rulebook's min_engine. Experimental."
   - step: "fb060c4dea43c2fb21cdfed60b753be054217ff8241194f1a65c022a49a2fbae"
     reason: "model.ProveLink gains Unlisted, a tool whose plugin does not name the config files it runs as code, and prove's help says when such a tool is run; experimental"
+  - step: "6fc644520348ba5c888d7eff49e03e206b83c6b2d886c7427c36dbbc58e7eeb6"
+    reason: "a bundle's extends names where the parent's release is fetched from: the contract's RulebookExtends gains Source, and model.PortableSource says which addresses a release carries. Experimental."
+  - step: "ddf81a38cb6697fd93c03df98ac7909313b48264a2b6b3c159b09e4766d2c6d0"
+    reason: "model.Extends gains SourceRefused, set when a release's bundle names a source in a form no release carries. Experimental."
   - step: "c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b"
     reason: "model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental."
   - step: 8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be
@@ -624,4 +628,6 @@ changes:
   - step: "1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b"
     reason: "model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental"
   - step: "743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b"
+    reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
+  - step: "02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5"
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
