@@ -35,7 +35,7 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
-				d.Identity.Extends.Source = mc.Text(named)
+				d.Identity.Extends.Source = mc.TextOrEmpty(named)
 				d.Exclusions = []mc.Exclusion{}
 				d.Identity.Extends.ContentHash = mc.ContentHashOrEmpty(hash)
 			}, nil)

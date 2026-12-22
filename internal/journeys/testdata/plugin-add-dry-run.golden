@@ -6,7 +6,7 @@ gragas  v1.2.3 (abc1234) go<version>
 Plugin lint-a@1.0.0
   file:plugins/lint-a/1.0.0/manifest.json: added
   file:plugins/lint-a/1.0.0/plugin.wasm: added
-  plugin:lint-a@1.0.0: sha256:5dcfdd58f8f26af0a9f4eb31212764ab9d4c177f8c9590a4c793bc69d22cc13c
+  plugin:lint-a@1.0.0: sha256:b1fa1b756e89e9a276dffcedbc42efc3fb21c03ff7192d5d2c8dc144acbfc75e
   this approves nothing: gragas plugin approve lint-a@1.0.0 shows what an approval covers
 
 what is written where

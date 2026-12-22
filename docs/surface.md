@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:80d02df44be9d71d629c3a20208e67a98ee5c8aba3243c8b86fa158ba130acb4`
+Listing digest: `sha256:4ab3cbe83d8cd5f48456d954ab72e8364ffde1ed465e9a07c9e56c55e42b360c`
 
-Listing sum: `93b73fcc77bf4acd1502752ebbd8295b60f4dfe6c2de2d2ffae3fe0a44ad2b66`
+Listing sum: `e39c53c0e723ad919d33b171a2fd4fe003c9a668ac35aa6e49f6af9ad0058e80`
 
 ## internal/port
 
@@ -1373,7 +1373,7 @@ Listing sum: `93b73fcc77bf4acd1502752ebbd8295b60f4dfe6c2de2d2ffae3fe0a44ad2b66`
 - `Rulebook` (type) **experimental**: `` struct{Name Slug `json:"name"`; Version Semver `json:"version"`; Kind RulebookKind `json:"kind"`; Licences RulebookLicences `json:"licences"`; Language Language `json:"language"`; DocsURL *URL `json:"docs_url,omitempty"`; ExplorerURL *URL `json:"explorer_url,omitempty"`; Extends *RulebookExtends `json:"extends,omitempty"`; Imports []RulebookImports `json:"imports,omitempty"`; Owners []Text `json:"owners"`; Governance RulebookGovernance `json:"governance"`; Format int `json:"format"`; HandWrittenPresets []Slug `json:"hand_written_presets,omitempty"`; Successor *Slug `json:"successor,omitempty"`} `` - Rulebook is Rulebook: the identity a document carries (entity, spec 16.1).
 - `Rulebook.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Rulebook has no field for, under its exact name, is refused.
 - `Rulebook.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Rulebook.
-- `RulebookExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`; Source Text `json:"source,omitempty"`} `` - RulebookExtends is has the shape the schema gives it.
+- `RulebookExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`; Source TextOrEmpty `json:"source,omitempty"`} `` - RulebookExtends is has the shape the schema gives it.
 - `RulebookExtends.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulebookExtends has no field for, under its exact name, is refused.
 - `RulebookExtends.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulebookExtends.
 - `RulebookGovernance` (type) **experimental**: `` struct{Contribution RulebookGovernanceContribution `json:"contribution"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - RulebookGovernance is has the shape the schema gives it.
@@ -2074,3 +2074,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `cd83b96ecf0661264b42aa64709b32335ca1d95925bb569769598b224617c655` model.ChangelogRelease declares Version and Date apart, since Version alone may decide: which releases an upgrade lists the consumer actions of. The fields and their types stay. Experimental.
 - step `02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
 - step `aff920fa9602770bae06e3b5ef39e458ed4c2e3db1b35780e7f610aacadf25c7` the joined surface of rule promote and demote with what the drain carries; each one's own step above says what it changes. Experimental.
+- step `4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a` RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental.
