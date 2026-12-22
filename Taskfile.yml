@@ -1206,7 +1206,7 @@ tasks:
         timeout: 2m
 
   leak:
-    desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets"
+    desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets; then no commit of it adds a home path with an account name"
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
@@ -1215,6 +1215,9 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE'
+        timeout: 5m
+      # hatch reads what the push changes as a whole; this reads each commit of it, for a home path with an account name.
+      - cmd: sh gate/home-paths.sh . gate/home-paths.allow
         timeout: 5m
 
   secrets:
