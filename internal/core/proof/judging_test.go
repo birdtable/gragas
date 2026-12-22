@@ -1,0 +1,116 @@
+package proof_test
+
+import (
+	"fmt"
+	"go/parser"
+	"go/token"
+	"os"
+	"path"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/proof"
+	"github.com/birdtable/gragas/internal/digest"
+)
+
+// modules are the outside modules the listed folders import, and why a new
+// version of each could change a verdict. Their go.mod lines are in the digest.
+func modules() []struct{ path, why string } {
+	return []struct{ path, why string }{
+		{"github.com/tetratelabs/wazero", "the wasm runtime a plugin runs in"},
+		{"github.com/birdtable/go-proc", "the sandbox and the process runner a tool runs under"},
+		{"github.com/birdtable/go-files", "confines and trusts the files a run reaches"},
+		{"github.com/birdtable/go-shell", "reads how a tool's command line is written"},
+	}
+}
+
+// judgedAs is Judging and the digest of the files it was last answered for.
+const judgedAs = "judging-1 cc3d9c087a9a341fc82b717ef98213c2a5303389afeba46d6624815d4458f306"
+
+// TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
+// decide a verdict. A forgotten raise would read an old cell as current, so
+// each change to them is answered here. Risk: a proof made by other judging
+// read as today's.
+func TestAChangeToHowAVerdictIsJudgedIsAnswered(t *testing.T) {
+	t.Parallel()
+	h := digest.New()
+	for _, j := range judged() {
+		files := []string{j.path}
+		if !strings.HasSuffix(j.path, ".go") {
+			entries, err := os.ReadDir(path.Join("../..", j.path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files = files[:0]
+			for _, e := range entries {
+				name := e.Name()
+				if strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") && path.Join(j.path, name) != "core/proof/judging.go" {
+					files = append(files, path.Join(j.path, name))
+				}
+			}
+		}
+		for _, file := range files {
+			data, err := os.ReadFile(path.Join("../..", file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := strings.ReplaceAll(string(data), "\r\n", "\n")
+			fmt.Fprintf(h, "%s %d\n%s", file, len(text), text)
+			unlisted(t, file, data)
+		}
+	}
+	mod, err := os.ReadFile("../../../go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range modules() {
+		var line string
+		for l := range strings.Lines(string(mod)) {
+			if f := strings.Fields(l); len(f) > 1 && f[0] == m.path {
+				line = f[0] + " " + f[1]
+			}
+		}
+		if line == "" {
+			t.Fatalf("go.mod requires no %s, listed as: %s", m.path, m.why)
+		}
+		fmt.Fprintf(h, "%s\n", line)
+	}
+	if got := proof.Judging + " " + digest.HexOf(h); got != judgedAs {
+		t.Errorf("how a verdict is judged changed. Raise proof.Judging if a verdict could change, else write the new digest down: judgedAs = %q", got)
+	}
+}
+
+// judged is what decides a verdict, below internal/, and why each is listed. A
+// folder is every Go file directly in it that is no test: none of these has a
+// subfolder but testdata, and one that decides something is listed by name.
+func judged() []struct{ path, why string } {
+	return []struct{ path, why string }{
+		{"core/proof", "places the cases, reads what a run found of them and gives the cell its word"},
+		{"core/plugins", "reads back what a plugin answers and turns it into findings"},
+		{"host/plugin", "calls the plugin and reads its answer"},
+		{"model/plugin", "the plugin's contract: what an answer is read as"},
+		{"host/sandbox", "decides what a tool can reach while it judges"},
+		{"host/tool", "runs the tool and reads its output and exit"},
+		{"core/api/prove_jobs.go", "builds the jobs: what is proven, at which level and with which files"},
+	}
+}
+
+// unlisted fails over an import of file from a module modules does not name.
+func unlisted(t *testing.T, file string, data []byte) {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), file, data, parser.ImportsOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, spec := range f.Imports {
+		p := strings.Trim(spec.Path.Value, `"`)
+		host, _, _ := strings.Cut(p, "/")
+		if !strings.Contains(host, ".") || strings.HasPrefix(p, "github.com/birdtable/gragas/") {
+			continue
+		}
+		if !slices.ContainsFunc(modules(), func(m struct{ path, why string }) bool { return strings.HasPrefix(p+"/", m.path+"/") }) {
+			t.Errorf("%s imports %s: name its module in modules, with why", file, p)
+		}
+	}
+}

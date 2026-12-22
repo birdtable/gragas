@@ -181,14 +181,14 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 		return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}
 	if err := hold(root); err != nil {
-		return Loaded{}, &CopyRefused{Pin: l.Pin, Locked: true, PinError: PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}}
+		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}}
 	}
 	sum, err := remote.Sum(ctx, book)
 	if err != nil {
 		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}
 	if sum != lock.Fingerprint {
-		return Loaded{}, &CopyRefused{Pin: l.Pin, Locked: true, PinError: PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum, lock.Fingerprint)}}}
+		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum, lock.Fingerprint)}}}
 	}
 	l.Bumped = l.Pin.Version
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook = held, sum, root
@@ -326,7 +326,7 @@ func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinRe
 		return "", fmt.Errorf("%s: sum the cached release %s of %s: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
 	if sum != pin.ContentHash {
-		return "", &CopyRefused{Pin: pin, PinError: PinError{Finding{Path: r.file, Line: r.at, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read; if %s refuses the release too, the pin's content_hash is not that of the tree its source gives: hold it to the one the maintainer of %s gives", pin.Version, pin.Rulebook, sum, pin.ContentHash, FetchLine, pin.Rulebook)}}}
+		return "", &CopyRefused{PinError: PinError{Finding{Path: r.file, Line: r.at, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read; if %s refuses the release too, the pin's content_hash is not that of the tree its source gives: hold it to the one the maintainer of %s gives", pin.Version, pin.Rulebook, sum, pin.ContentHash, FetchLine, pin.Rulebook)}}}
 	}
 	return book, nil
 }

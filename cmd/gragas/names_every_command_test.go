@@ -20,8 +20,7 @@ import (
 // merge base, each a test of its own, so no one test holds all their time. A
 // command the tree gains and neither table of sayNotEach holds is red, so a new
 // one cannot forget. HEAD and the folder together runs check and validate, the
-// two that read both; a command that opens no rulebook runs once, over the
-// refused rows there.
+// two that read both; a command that opens no rulebook runs once.
 // Risk: a command prints a row's refusal as it came, and the name leaves the
 // machine.
 
@@ -104,11 +103,8 @@ func sayNotOver(t *testing.T, c badPlace) {
 	if c.folder {
 		p.spoil(t, c.bad)
 	}
-	// HEAD and the folder together runs check and validate, the two that read
-	// both, and over the refused rows the commands that open no rulebook.
-	both := c.head && c.folder
 	switch {
-	case !both:
+	case !c.head || !c.folder:
 		sayNotEach(t, p, false)
 	case c.says == rulesFile:
 		sayNotEach(t, p, true)
@@ -133,7 +129,7 @@ func sayNotOver(t *testing.T, c badPlace) {
 	}
 }
 
-// sayNotEach runs, over p, every command of the tree that runs once, or every
+// sayNotEach runs over p every command of the tree that runs once, or every
 // other one.
 func sayNotEach(t *testing.T, p named, onceOnly bool) {
 	t.Helper()
