@@ -29,6 +29,11 @@ func (NoRemote) Sum(context.Context, model.Root) (string, error) {
 	return "", noGit("sum a release")
 }
 
+// SumFiles answers port.ErrUnavailable.
+func (NoRemote) SumFiles(context.Context, model.Root) (model.TreeSum, error) {
+	return model.TreeSum{}, noGit("sum a release")
+}
+
 // Discard answers port.ErrUnavailable.
 func (NoRemote) Discard(context.Context, model.Root) error {
 	return noGit("remove a release")
@@ -87,6 +92,11 @@ func (h NoHistory) Blob(context.Context, model.Root, string, string) ([]byte, er
 
 // Blobs answers the error of the history.
 func (h NoHistory) Blobs(context.Context, model.Root, string, []string) ([][]byte, error) {
+	return nil, h.fail()
+}
+
+// LinkTexts answers the error of the history.
+func (h NoHistory) LinkTexts(context.Context, model.Root, string) (map[string]string, error) {
 	return nil, h.fail()
 }
 

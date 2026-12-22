@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -70,7 +71,7 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 	for i, c := range folders {
 		if !checkerName(c.Name) || c.Name == GoAnalyzers {
 			return nil, &release.Refusal{
-				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", c.Name),
+				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", ShownFile(c.Name)),
 				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers,
 			}
 		}
@@ -91,28 +92,36 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 // its own name, and its input with the digest of its bytes. A name that is
 // not one file name is refused before anything is read.
 func packageFile(p port.Ports, pkg OwnerFile) (model.File, ReleaseInput, error) {
+	// the whole path is judged: the end of an address may be all of its login
+	whole := path.Join(pkg.Dir, pkg.Name)
+	called, cause := typedFile(whole)
+	if called == whole {
+		called = pkg.Name
+	}
 	if n := pkg.Name; n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
 		return model.File{}, ReleaseInput{}, &release.Refusal{
-			Msg:  fmt.Sprintf("the package file %q is not one file name", n),
+			Msg:  fmt.Sprintf("the package file %q is not one file name", called),
 			Hint: "give the package file's path; the release holds it at its root under its own name",
 		}
 	}
 	root, err := p.Tree.Open(pkg.Dir)
 	if err != nil {
-		return model.File{}, ReleaseInput{}, fmt.Errorf("open the folder of the package file %s: %w", pkg.Name, err)
+		return model.File{}, ReleaseInput{}, fmt.Errorf("open the folder of the package file %s: %w", called, cause(err))
 	}
 	data, err := p.Tree.Read(root, pkg.Name)
 	if err != nil {
-		return model.File{}, ReleaseInput{}, fmt.Errorf("read the package file %s: %w", pkg.Name, err)
+		return model.File{}, ReleaseInput{}, fmt.Errorf("read the package file %s: %w", called, cause(err))
 	}
-	input := ReleaseInput{At: pkg.Name, From: path.Join(pkg.Dir, pkg.Name), Digest: digest.Prefixed(data)}
+	input := ReleaseInput{At: pkg.Name, From: ShownWord(whole), Digest: digest.Prefixed(data)}
 	return model.File{Path: pkg.Name, Data: data}, input, nil
 }
 
 // ownerFiles are the owner's inputs as the folder holds them, and each input
 // with its digest: a file's of its bytes, a folder's its treesum, taken where
-// it was read. A checker named in a form that is not one path segment, or
-// named twice, is refused before anything is read.
+// it was read. The files of a folder are the ones its treesum is of, so a
+// folder that changes between the two is refused, and so is one that holds a
+// .git, before a file of it is read. A checker named in a form that is not one
+// path segment, or named twice, is refused before anything is read.
 func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File, []ReleaseInput, error) {
 	folders, err := checkerFolders(in)
 	if err != nil {
@@ -128,21 +137,60 @@ func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File
 		files, inputs = append(files, f), append(inputs, input)
 	}
 	for _, c := range folders {
-		root, err := p.Tree.Open(c.Dir)
+		root, name, err := openTyped(p.Tree, "checker folder", c.Dir)
 		if err != nil {
-			return nil, nil, fmt.Errorf("open the checker folder %s: %w", c.Dir, err)
+			return nil, nil, err
+		}
+		if err := holdsNoGit(p, root, name); err != nil {
+			return nil, nil, err
 		}
 		at := path.Join(folderCheckers, c.Name)
 		got, err := filesBelow(p, root, "", at)
 		if err != nil {
 			return nil, nil, err
 		}
-		sum, err := p.Remote.Sum(ctx, root)
+		sum, err := p.Remote.SumFiles(ctx, root)
 		if err != nil {
-			return nil, nil, fmt.Errorf("sum the checker folder %s: %w", c.Dir, err)
+			return nil, nil, fmt.Errorf("sum the checker folder %s: %w", name, err)
+		}
+		if unlike := release.Unlike(sum.Files, entriesOf(got, at)); unlike != "" {
+			return nil, nil, &release.Refusal{
+				Msg:  fmt.Sprintf("%s of the checker folder %s changed while the release read it", unlike, name),
+				Hint: "run this again when nothing writes to the folder",
+			}
 		}
 		files = append(files, got...)
-		inputs = append(inputs, ReleaseInput{At: at + "/", From: c.Dir, Digest: sum})
+		inputs = append(inputs, ReleaseInput{At: at + "/", From: ShownWord(c.Dir), Digest: sum.Fingerprint})
 	}
 	return files, inputs, nil
+}
+
+// holdsNoGit refuses the checker folder dir, opened as root, where a .git
+// stands in it at any depth, a repository's folder or the file that stands for
+// one: a tag holds no such path, and the folder's treesum leaves its own out,
+// so the release would ship what its digest does not cover.
+func holdsNoGit(p port.Ports, root model.Root, dir string) error {
+	entries, err := p.Tree.List(root, "", model.Every)
+	if err != nil {
+		return fmt.Errorf("list the checker folder %s: %w", dir, err)
+	}
+	for _, e := range entries {
+		if at := link.GitIn(e.Path); at != "" && !e.Dir {
+			return &release.Refusal{
+				Msg:  fmt.Sprintf("the checker folder %s holds %s, a repository's own, which no release can hold", dir, at),
+				Hint: "give a folder of the checker's files alone, with no .git in it",
+			}
+		}
+	}
+	return nil
+}
+
+// entriesOf is each of files, placed below at, by its path there and the
+// digest of its bytes.
+func entriesOf(files []model.File, at string) []release.Entry {
+	out := make([]release.Entry, 0, len(files))
+	for _, f := range files {
+		out = append(out, release.Entry{Path: strings.TrimPrefix(f.Path, at+"/"), Digest: digest.Hex(f.Data)})
+	}
+	return out
 }

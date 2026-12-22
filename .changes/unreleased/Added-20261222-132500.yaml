@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-  **`gragas query` reads a rulebook's history.** The table `rule_history` has one row for each line of `history.jsonl`:
-  the rule, the line's place, what was done, when, who, the plan, the decision and the status after.
-time: 2026-12-22T13:25:00Z

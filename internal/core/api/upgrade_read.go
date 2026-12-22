@@ -158,7 +158,7 @@ func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	if err != nil {
 		return pinnedRelease{}, err
 	}
-	if err := heldToLock(r.p.Tree, r.lock)(got.held.Root); err != nil {
+	if err := heldToLock(r.p.Tree, r.lock)(got.held.Root, model.TreeSum{}); err != nil {
 		return pinnedRelease{}, refusedUpgrade(statusLine, "release %s of %s is not held to the lock %s: %v", version, pin.rulebook, r.lockFile, err)
 	}
 	if r.l.Pin.Version == version && r.l.Pin.ContentHash != r.lock.Fingerprint {

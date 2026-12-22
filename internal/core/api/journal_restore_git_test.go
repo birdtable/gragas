@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -27,6 +28,34 @@ func TestRestoreNeverReadsOrSaysAPathUnderGit(t *testing.T) {
 		}
 		if len(got.Lines) != 0 || len(got.Files) != 0 {
 			t.Errorf("%s: restore said %q and %v, want nothing", p, got.Lines, got.Files)
+		}
+	}
+}
+
+// TestRestoreNamesNoAddressInARecord: a record's path that is an address with
+// a login is refused and not repeated, whether a line can carry it or not. No
+// run writes a name with a colon, so none gets as far as its line. Planted
+// failure: the path printed as the record holds it.
+func TestRestoreNamesNoAddressInARecord(t *testing.T) {
+	t.Parallel()
+	const kept = "https:/someone:made-up@host.example/r"
+	noLine := func([]string) (string, error) { return "", errors.New("no line holds it") }
+	for name, c := range map[string]struct {
+		path string
+		line coreapi.Liner
+		want error
+	}{
+		"a line carries it": {kept, posix, coreapi.ErrUnsafePath},
+		"no line does":      {kept, noLine, coreapi.ErrNoLine},
+		"outside the root":  {kept + "/../../../../x", posix, coreapi.ErrUnsafePath},
+	} {
+		j := newJournalWorld(t, map[string]string{"a.txt": "old"})
+		j.ports.FileJournal = canned{j.ports.FileJournal, []model.FileRun{{
+			ID: "r1", Outcome: "done", Began: now - 300, Kept: []model.FileKept{{Path: c.path, At: "/state/c/1"}},
+		}}}
+		_, err := coreapi.JournalRestore(t.Context(), readOnly(t, j.ports), j.root, restoreAsk("r1"), c.line)
+		if !errors.Is(err, c.want) || !strings.Contains(err.Error(), "(not shown)") || strings.Contains(err.Error(), "made-up") {
+			t.Errorf("%s: %v, want %v without the address", name, err, c.want)
 		}
 	}
 }

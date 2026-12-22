@@ -142,6 +142,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
+	// a release with no bundle holds no content to read its files by: what is
+	// read of it from here on is read as it was walked
+	p, refused := heldUncontained(p, l, got)
 	engineRow, err := engineReady(rep.Book, ask.Engine)
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -167,6 +170,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
 	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested)...), nested.Projects
+	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
 	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
@@ -252,24 +256,11 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
-	return oldRecordChecks(p.Tree, l, ask.Files, out), got, halt
-}
-
-// pinnedBook reads the rulebook the pin of l names, once no run is left open
-// in it (refuseOpenRun). A book that cannot judge the project (bookReady) is
-// ErrNotReady: nothing can be said against it.
-func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile string) (BookReport, error) {
-	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
-		return BookReport{}, err
+	out = oldRecordChecks(p.Tree, l, ask.Files, out)
+	if err := refused(); err != nil {
+		return model.ProjectCheck{}, nil, err
 	}
-	rep, err := LoadBookNamed(ctx, p, l.Rulebook, namesFile)
-	if err != nil {
-		return BookReport{}, err
-	}
-	if err := bookReady(rep, l); err != nil {
-		return BookReport{}, err
-	}
-	return rep, nil
+	return out, got, halt
 }
 
 // partsLacking is the parts, in the pin's order, that the book's structure

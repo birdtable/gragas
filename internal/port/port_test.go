@@ -54,11 +54,12 @@ func theSixteen() []string {
 		"Sandbox", "Schema", "Clock", "Assets", "Terminal", "Owned", "FileNames", "Trust", "Steps", "Bundles"}
 }
 
-// theTwentyOne is the fields of Ports: the seventeen of port.go, then Plugins
+// theTwentyOne is the fields of Ports: the sixteen of port.go, then Plugins
 // of plugin.go, which the core reaches the plugins through, FileJournal of
-// filejournal.go, Dependencies of dependencies.go and Store of store.go.
+// filejournal.go, Dependencies of dependencies.go, Store of store.go and Seals
+// of seals.go.
 func theTwentyOne() []string {
-	return append(theSixteen(), "Plugins", "FileJournal", "Dependencies", "Store")
+	return append(theSixteen(), "Plugins", "FileJournal", "Dependencies", "Store", "Seals")
 }
 
 // source is the package's one file, read from disk.
@@ -210,12 +211,14 @@ func TestEveryExportedNameStatesItsContract(t *testing.T) {
 	for _, p := range contracts(f) {
 		t.Error(p)
 	}
-	b, err := os.ReadFile("filejournal.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range contracts(parse(t, string(b))) {
-		t.Error(p)
+	for _, name := range []string{"filejournal.go", "seals.go"} {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range contracts(parse(t, string(b))) {
+			t.Error(p)
+		}
 	}
 
 	t.Run("a bare comment is seen", func(t *testing.T) {

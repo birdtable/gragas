@@ -88,9 +88,9 @@ func callLimitOf(stamp string) time.Duration {
 func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Ports {
 	a := assets.New()
 	writer := hostfs.Writer{Tree: tree}
-	// The approvals, the lock and the file journal judge the one state folder
-	// against the same folders a clone carries; the lock and
-	// the file journal only one a variable moved.
+	// The approvals, the lock, the file journal and the digests of the kept
+	// files judge the one state folder against the same folders a clone
+	// carries; all but the approvals only one a variable moved.
 	roots := carriedRoots(tree, cfg.CacheDir)
 	judged := stateRoots(cfg, config.SystemHome, roots)
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
@@ -117,6 +117,9 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Por
 
 		// The file journal keeps one folder a root in the state folder.
 		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts, Roots: judged},
+
+		// The digests of the files kept in the cache folder, in the state folder.
+		Seals: hostfs.Seals{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts, Roots: judged},
 
 		// One adapter for each ecosystem, in the order of their names.
 		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},

@@ -201,7 +201,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err := form.Check(world); err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, fill))
+	record, line, err := s.planLines(commandArgv(cmd, initProject, rulebookOnly(), fill))
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
@@ -213,7 +213,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	// plan is refused by the line to apply, not followed
 	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
 		fill["content-hash"] = []string{form.ContentHash}
-		if record, line, err = s.planLines(commandArgv(cmd, initProject, []string{"kind"}, fill)); err != nil {
+		if record, line, err = s.planLines(commandArgv(cmd, initProject, rulebookOnly(), fill)); err != nil {
 			return s.usage(err.Error(), helpLine(cmd))
 		}
 		form.Releases = s.releases(true, line)

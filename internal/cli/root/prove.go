@@ -28,7 +28,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.die("the prove command was run with %T, not a cobra command", cmd)
 	}
 	if req.Level != model.Isolated && req.Level != model.Sandboxed {
-		return s.end(ending{word: model.Usage, what: fmt.Sprintf("--level is isolated or sandboxed, not %q", req.Level), next: helpLine(c)})
+		return s.end(ending{word: model.Usage, what: fmt.Sprintf("--level is isolated or sandboxed, not %q", coreapi.ShownWord(string(req.Level))), next: helpLine(c)})
 	}
 	root, ok := s.folder()
 	if !ok {

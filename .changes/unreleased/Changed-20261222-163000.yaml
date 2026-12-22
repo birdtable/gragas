@@ -1,3 +1,0 @@
-kind: Changed
-body: "`gragas query` that reads a rule's standing from a rulebook folder's proof grid says that the age of the proofs was not compared, in its notes and as `not_checked` under `--json`."
-time: 2026-12-22T16:30:00Z

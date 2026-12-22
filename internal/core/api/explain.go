@@ -116,6 +116,9 @@ type ExplainAsk struct {
 // behind each binding's proof. A grid that cannot be read is refused with the
 // contract's error, which errors.As finds. It writes nothing.
 func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked string, ask ExplainAsk) (model.Explained, error) {
+	if err := noAddress(asked); err != nil {
+		return model.Explained{}, err
+	}
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
@@ -133,6 +136,9 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
 // tool; none is the unmapped answer, not an error. ask is as ExplainRule's.
 func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key string, ask ExplainAsk) (model.Explained, error) {
+	if err := noAddress(tool, key); err != nil {
+		return model.Explained{}, err
+	}
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}

@@ -2,14 +2,14 @@
 // it (arch.ports.1, arch.ports.10): every effect a run asks for, a file read
 // or replaced, a line journalled, a tag read, a tool run, the time, a
 // question asked, is a method of an interface here, and one package under
-// internal/host fills it. There are twenty-one ports: the seventeen declared in
+// internal/host fills it. There are twenty-one ports: the sixteen declared in
 // this file, which include Owned, FileNames, Trust, Steps and Bundles (Tool
 // went, its finds and runs being Steps'), Plugins, declared in plugin.go,
 // FileJournal, declared in filejournal.go, Dependencies, declared in
-// dependencies.go, and Store, declared in store.go. Each is one
-// subject, named by a singular noun, narrow, in the core's verbs. A method
-// says nothing about how an adapter does it, and no field or name here is one
-// platform's (arch.ports.5).
+// dependencies.go, Store, declared in store.go, and Seals, declared in
+// seals.go. Each is one subject, narrow, in the core's verbs, and named by a
+// singular noun but where it is a set. A method says nothing about how an
+// adapter does it, and no field or name here is one platform's (arch.ports.5).
 //
 // The package holds the interfaces, the one set main fills and the typed
 // failures a caller branches on, and nothing that runs. The values that
@@ -59,6 +59,10 @@ var ErrNotClean = errors.New("the path is not clean")
 // leads to. Such a path is never placed, since a tool that writes the file in
 // place writes the one the link leads to, and a tool that writes a new file
 // and renames it over replaces the link itself.
+// It is also what History.Blob's and Blobs' error matches when the revision
+// has a symbolic link at the path or at a step before it, which is never a
+// path the revision lacks; that error is an fs.PathError whose Path is the
+// link's own.
 var ErrLinked = errors.New("the path's last part is a link")
 
 // ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when
@@ -113,16 +117,16 @@ var ErrNotHeld = errors.New("this system can neither hold nor read the run's mem
 // account may read whole.
 var ErrNotOwned = errors.New("another account owns the file or can write it")
 
-// ErrCarried is what each method of Trust, FileJournal and Lock answers, matching
-// this, when the state folder it keeps its records in lies inside a folder
+// ErrCarried is what each method of Trust, FileJournal, Lock and Seals answers,
+// matching this, when the state folder it keeps its records in lies inside a folder
 // whose files another person may have written: the working folder, the
 // repository around it, the root the call names, or gragas's cache folder,
 // where every rulebook a run fetches is kept. An approval, a journal or a kept
 // copy there would come with the clone to every machine it is cloned to, or be
 // the rulebook author's, and an open run planted there would be rolled back
 // into the root by the next run that writes, so nothing is read, made or taken
-// there. The FileJournal and the Lock judge only a state folder a variable moved:
-// the account's own, under the home the system records, no clone and no
+// there. The FileJournal, the Lock and the Seals judge only a state folder a
+// variable moved: the account's own, under the home the system records, no clone and no
 // rulebook chooses.
 var ErrCarried = errors.New("the state folder lies in a folder this run works in or fetches rulebooks into")
 
@@ -224,8 +228,8 @@ type Tree interface {
 	// as the host spells a path matches ErrNotClean and is placed nowhere. A
 	// path that lies outside root matches ErrOutside, and so does one that
 	// lies inside through a link that leads out. A path whose last part is a
-	// link that leads inside matches ErrLinked, naming where it leads, and is
-	// placed nowhere. A relative or empty abs is an error. It reads no file.
+	// link that leads inside matches ErrLinked, in a *model.LinkedError that
+	// names where it leads, and is placed nowhere. A relative or empty abs is an error. It reads no file.
 	Within(root model.Root, abs string) (string, error)
 	// Written answers where the file at abs lies in root as abs spells it:
 	// slash-separated and relative to root, the part of abs the host reads as
@@ -388,6 +392,10 @@ type Steps interface {
 	// version its grant serves matches ErrStepNotReady; one that prints
 	// another version than the tools file pins it at is refused, matching
 	// ErrRefused. ctx ending first is its own error.
+	//
+	// Every step of the runner is held to the folder that stood at the scratch
+	// folder's path at Bind: a step that finds another folder there, by a
+	// link or otherwise, is refused, matching ErrRefused, and touches nothing.
 	Bind(ctx context.Context, s plugin.Scope) (StepRunner, error)
 	// SweepCaches removes every folder the runner keeps a grant's caches in
 	// from one step to the next (each an absolute folder below the tools
@@ -485,6 +493,13 @@ type Lock interface {
 // a caller tests for by type assertion, kept off the interface, which holds
 // ten methods (go.style.1). the gate asks it of a merge
 // whose sides have no one merge base, and judge no such merge without it.
+//
+// Every History of this module also answers LinkTexts(ctx context.Context,
+// root model.Root, rev string) (map[string]string, error): the text of each
+// symbolic link of rev, by path, which is the path the link names, as the
+// repository holds it, never followed. No link is an empty map, and a rev
+// that does not exist is an error matching ErrNoRev. It is a capability as
+// Bases is: the names check asks it of a repository with a tracked link.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.
 	// Histories with no common commit, or with more than one merge base, are
@@ -511,6 +526,8 @@ type History interface {
 	WorkObjects(ctx context.Context, root model.Root, paths []string) ([]string, error)
 	// Blob answers the whole content of the file at path, relative to root,
 	// as it is at rev, in bytes. A path the rev lacks matches fs.ErrNotExist,
+	// one at which it has a symbolic link, or below one, ErrLinked and never
+	// fs.ErrNotExist,
 	// a rev that does not exist ErrNoRev, and an empty file is an empty slice.
 	Blob(ctx context.Context, root model.Root, rev, path string) ([]byte, error)
 	// Blobs answers the whole content of each of paths at rev, in the order
@@ -580,6 +597,12 @@ type Remote interface {
 	// order, a file by the sha256 of its bytes. An empty tree has a sum of its
 	// own. A tree treesum refuses, or one past the adapter's caps, is an error.
 	Sum(ctx context.Context, root model.Root) (string, error)
+	// SumFiles answers, from one walk of the tree at root, the fingerprint Sum
+	// answers and the sha256 of the bytes of each file that fingerprint covers,
+	// 64 lowercase hex digits by the file's path, so a caller that goes on to use
+	// the files holds each to it with no second walk. It answers root as it
+	// was given, and no files for an empty tree. What Sum refuses is an error.
+	SumFiles(ctx context.Context, root model.Root) (model.TreeSum, error)
 	// Discard removes from the releases cache the folder at root, an absolute
 	// folder Medium.Release or Medium.Held answered, and everything in it, so
 	// a later Release places the version's files afresh and Held answers
@@ -808,6 +831,9 @@ type Ports struct {
 	// fills it, and gragas validate asks it through coreapi.ValidateTables
 	// without a test for its absence.
 	Store Store `port:"required"`
+	// Seals is the digests of the files kept in the cache folder, themselves
+	// kept in the state folder, declared in seals.go.
+	Seals Seals `port:"required"`
 }
 
 // Bundles is the installed bundles of one root as they lie on disk: the lock's

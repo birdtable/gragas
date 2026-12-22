@@ -259,8 +259,10 @@ func (r reader) history() error {
 	return nil
 }
 
+// exists asks by a read, which follows no link: a link to nothing is there, and
+// the read of it is refused, as a revision refuses it. A folder is there too.
 func (r reader) exists(file string) bool {
-	_, err := r.tree.Stat(r.root, file)
+	_, err := r.tree.ReadWithin(r.root, file, 0, port.AnyName)
 	return err == nil || !errors.Is(err, fs.ErrNotExist)
 }
 

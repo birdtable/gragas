@@ -124,13 +124,16 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if dir == "." || dir == "/" {
 		dir = ""
 	}
-	var resolve model.Link
+	var links depLinks
+	// A dependency folder holds code the tool loads, so a read with one runs
+	// at the sandboxed level only; below it the step runner refuses, naming
+	// the levels.
 	if name != "" {
-		// A dependency folder holds code the tool loads, so a read with one
-		// runs at the sandboxed level only; below it the step runner refuses,
-		// naming the levels.
-		if l, ok := resolveLink(p.Manifest(), r.root, dir); ok {
-			resolve, floor, level = l, plugin.LevelSandboxed, model.Sandboxed
+		var ok bool
+		if links, ok, err = linksFor(r.tree, p.Manifest(), r.root, dir); err != nil {
+			return plugin.EntriesResponse{}, err
+		} else if ok {
+			floor, level = plugin.LevelSandboxed, model.Sandboxed
 		}
 	}
 	var files []model.File
@@ -138,18 +141,20 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if name != "" {
 		base := path.Base(name)
 		text := string(data)
-		files, cfg = []model.File{{Path: base, Data: data}}, []plugin.Config{{Path: base, Data: &plugin.Bytes{Text: &text}}}
+		files, cfg = []model.File{{Path: path.Join(links.under, base), Data: data}}, []plugin.Config{{Path: base, Data: &plugin.Bytes{Text: &text}}}
 	}
-	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: resolve})
+	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: links.resolve, Above: links.above})
 	if err != nil {
 		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, err)
 	}
 	reached = sc.Level
+	made := sc
 	defer func() {
-		if rerr := r.sandbox.Release(sc); rerr != nil && err == nil {
+		if rerr := r.sandbox.Release(made); rerr != nil && err == nil {
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be released: %w", tool, rerr)
 		}
 	}()
+	sc = links.within(made)
 	steps, err := r.steps.Bind(ctx, plugin.Scope{Manifest: p.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: r.note})
 	if err != nil {
 		if errors.Is(err, port.ErrStepNotReady) {
@@ -171,7 +176,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		Target:      target,
 	})
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, err)
+		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, err))
 	}
 	return got, nil
 }

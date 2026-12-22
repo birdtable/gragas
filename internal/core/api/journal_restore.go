@@ -64,7 +64,7 @@ func JournalRestore(_ context.Context, ports port.Ports, root model.Root, ask Re
 	i := slices.IndexFunc(runs, func(r model.FileRun) bool { return r.ID == ask.Run })
 	switch {
 	case i < 0:
-		return Restoration{}, fmt.Errorf("%w: %s", ErrNoRun, ask.Run)
+		return Restoration{}, fmt.Errorf("%w: %s", ErrNoRun, ShownWord(ask.Run))
 	case runs[i].Outcome == "":
 		return Restoration{}, fmt.Errorf("%w: %s", ErrRunOpen, ask.Run)
 	}
@@ -135,7 +135,7 @@ func sayLine(line Liner, argv []string, p string) (string, error) {
 	case errors.Is(err, model.ErrInWords):
 		return "", nil
 	case err != nil:
-		return "", fmt.Errorf("%w: %q: %w", ErrNoLine, p, err)
+		return "", fmt.Errorf("%w: %q: %w", ErrNoLine, ShownWord(p), err)
 	}
 	return said, nil
 }
@@ -148,9 +148,9 @@ func vetPath(ports port.Ports, line Liner, p string) error {
 		return nil
 	}
 	if _, err := line([]string{"rm", "--", p}); err != nil && !errors.Is(err, model.ErrInWords) {
-		return fmt.Errorf("%w: %q: %w", ErrNoLine, p, err)
+		return fmt.Errorf("%w: %q: %w", ErrNoLine, ShownWord(p), err)
 	}
-	return fmt.Errorf("%w: %q", ErrUnsafePath, p)
+	return fmt.Errorf("%w: %q", ErrUnsafePath, ShownWord(p))
 }
 
 // wayBack is the file and the argv that put k back: rm of a file the run

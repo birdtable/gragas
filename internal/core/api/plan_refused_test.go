@@ -16,9 +16,10 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// laterRead is a tree that, once armed, answers the second read of the file at
-// with other bytes, or with fault when it is set: a release that was in order
-// when the change was made and is not when its plan is.
+// laterRead is a tree that, once armed, answers each read of the file at with
+// other bytes, or with fault when it is set: a release that was in order when
+// the change was made and is not when its plan is. The walk that gives a
+// release its fingerprint is the Remote's, so it never meets the change.
 type laterRead struct {
 	port.Tree
 	at    string
@@ -29,9 +30,10 @@ type laterRead struct {
 
 func (l *laterRead) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
 	data, err := l.Tree.ReadWithin(root, p, limit, names)
-	if err != nil || p != l.at || !l.armed.Load() || l.reads.Add(1) < 2 {
+	if err != nil || p != l.at || !l.armed.Load() {
 		return data, err
 	}
+	l.reads.Add(1)
 	if l.fault != nil {
 		return nil, l.fault
 	}
@@ -176,7 +178,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				if fault != nil && c.onFault != "" {
 					want = c.onFault
 				}
-				if out.Word != want || len(out.Changes) != 0 || tree.reads.Load() < 2 {
+				if out.Word != want || len(out.Changes) != 0 || tree.reads.Load() == 0 {
 					t.Fatalf("outcome = %+v after %d reads, want a plan that could not be made", out, tree.reads.Load())
 				}
 				next, refused := coreapi.OverARefusedRelease(out)

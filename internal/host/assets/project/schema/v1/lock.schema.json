@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["format", "release", "version", "commit", "fingerprint", "files", "tools", "plugins"],
   "properties": {
-    "format": {"const": 1, "description": "The number of the lock's form, from 1; the pin holds the same key."},
+    "format": {"enum": [1, 2], "description": "The number of the lock's form: 2 is form 1 and the files written, which a lock lists only while it has one."},
     "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
     "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$", "description": "The release, a semantic version written whole with no v."},
     "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})?$", "description": "The commit the release's tag names, empty for a release read from a folder."},
@@ -27,8 +27,26 @@
           "digest": {"$ref": "#/$defs/digest"}
         }
       }
+    },
+    "written": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The files gragas wrote into the project through a plugin, in a lock of form 2.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "digest", "plugin"],
+        "properties": {
+          "path": {"$ref": "#/$defs/file/properties/path"},
+          "digest": {"$ref": "#/$defs/digest"},
+          "plugin": {"type": "string", "minLength": 1}
+        }
+      }
     }
   },
+  "if": {"properties": {"format": {"const": 2}}},
+  "then": {"required": ["written"]},
+  "else": {"properties": {"written": false}},
   "$defs": {
     "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
     "file": {

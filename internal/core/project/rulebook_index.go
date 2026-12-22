@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -297,7 +298,7 @@ func ReadRulebookIndex(ctx context.Context, remote port.Remote, source string) (
 // query or fragment in a URL. The answer names the fault, never the text, so
 // no line shows a secret.
 func indexSourceFault(source string) string {
-	if fault := SecretFault(source); fault != "" {
+	if fault := model.SecretFault(source); fault != "" {
 		return "holds what only a secret would: it " + fault
 	}
 	if strings.IndexFunc(source, unicode.IsControl) >= 0 || strings.Contains(source, "::") {

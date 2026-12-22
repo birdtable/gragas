@@ -3,7 +3,6 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -148,12 +147,20 @@ func (a RepoAudit) counted(p string) bool {
 // minutes; the ids leave the reads to the files that changed. gragas makes
 // no object id of its own.
 //
+// A counted file that cannot be read, in the work tree (lost) or at the merge
+// base, or that is past maxRead, is left out of both sides and named in a row
+// of its own: its lines on one side alone would hide or make a rise. The row
+// ends the run not ready, since its lines were judged by nothing, unless git's
+// id says the file is as at the merge base, or it is past maxRead there alone
+// and was deleted or now holds no counted line a rule binds: none of those can
+// hold a new line. The other files are counted all the same.
+//
 // The take's read and git's hash are two reads of the work tree, made one
 // after the other. A file edited between them that is back at its base
 // bytes when git hashes it is taken as unchanged, with the lines the take
 // read: a gap only a tree edited during the run opens, and a landing tree
 // nobody edits closes it.
-func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base string, baseErr error) {
+func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost map[string]string, base string, baseErr error) {
 	if rules := audit.RepoRules(a.Rules); !rules.Has(audit.KeyDebt) && !rules.Has(audit.KeyDirective) {
 		r.row(audit.KeyCounts, noCountRule(a.Parts))
 		return
@@ -179,21 +186,21 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base st
 			head = append(head, t.Counted...)
 		}
 	}
+	r.leaveOut(ctx, a, lost, object)
 	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
 	was := unchanged(ctx, a, takes, object)
-	count := audit.NewCounter(countings(a.Counting))
-	for p := range object {
-		b, err := a.History.Blob(ctx, a.Root, base, p)
-		if err != nil {
-			r.cannot(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base: "+err.Error())
-			return
+	holds := map[string]bool{}
+	for _, c := range head {
+		if audit.RepoRules(a.Rules).Counts(c) {
+			holds[c.File] = true
 		}
-		if len(b) > maxRead {
-			r.cannot(audit.KeyCounts, model.CauseHistory, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB at the merge base and was not read")
-			return
-		}
-		was = append(was, count(audit.Doc{Path: p, Text: string(b)})...)
 	}
+	counted, left, ok := r.baseCounts(ctx, a, base, object, holds)
+	if !ok {
+		return
+	}
+	was = append(was, counted...)
+	head = slices.DeleteFunc(head, func(c audit.Counted) bool { return left[c.File] })
 	r.Findings = append(r.Findings, a.compare(was, head, adopting)...)
 }
 

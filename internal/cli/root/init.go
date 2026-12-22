@@ -141,6 +141,21 @@ func (s *session) besideOldLayout(old string) int {
 		next: "start the new rulebook in a folder of its own, and move the rules by hand: docs/format/README.md says which file becomes which"})
 }
 
+// projectOnly is the flags the rulebook form's lines leave out: --kind, which
+// their base holds, and those only a project reads. Nothing judges what one of
+// them is given in this form, so no line repeats it.
+func projectOnly() []string {
+	return []string{"kind", "from", "rulebook", "content-hash", "parts", "kinds", "tools"}
+}
+
+// rulebookOnly is the same for the project form's lines.
+func rulebookOnly() []string {
+	return []string{
+		"kind", "name", "owner", "rulebook-kind", "language", "licence", "presets-licence", "docs-url",
+		"parent", "parent-version", "parent-hash", "import", "layer", "part",
+	}
+}
+
 func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int {
 	if code, ended := s.initHere(ctx, cmd, f); ended {
 		return code
@@ -160,7 +175,7 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	case kindProject:
 		return s.initProject(ctx, cmd, f, false)
 	default:
-		return s.usage("--kind is project or rulebook, not "+f.kind, initRulebook, "gragas init --kind project")
+		return s.noSuchKind(f.kind)
 	}
 	if f.name == "" {
 		got, ok := s.askFor(ctx, cmd, "Name of the rulebook", "--name")
@@ -183,11 +198,13 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 		return s.initUsage(cmd, "a rulebook has at least one owner: name it with --owner", f.name, "--owner", "me")
 	}
 	form, err := f.form()
+	if err == nil {
+		err = coreapi.CheckInit(form)
+	}
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
-	// --from is a project's: this form reads none, so its lines hold none.
-	record, line, err := s.planLines(commandArgv(cmd, initRulebook, []string{"kind", "from"}, map[string][]string{"name": {f.name}, "owner": f.owners}))
+	record, line, err := s.planLines(commandArgv(cmd, initRulebook, projectOnly(), map[string][]string{"name": {f.name}, "owner": f.owners}))
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
@@ -201,6 +218,15 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	}
 	s.sayInitDoc(cmd, coreapi.InitDoc(form, config.StateFile))
 	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, ask: s.canAsk()})
+}
+
+// noSuchKind refuses a --kind that is neither form, repeated as typed unless
+// it may hold a login (model.SecretFault).
+func (s *session) noSuchKind(kind string) int {
+	if why := model.SecretFault(kind); why != "" {
+		kind = "(not shown: it " + why + ")"
+	}
+	return s.usage("--kind is project or rulebook, not "+kind, initRulebook, "gragas init --kind project")
 }
 
 // sayInitDoc holds doc as the run's document and says what to add to the
@@ -229,10 +255,10 @@ func (f initFlags) form() (model.InitForm, error) {
 	if f.parent != "" || f.parentVersion != "" {
 		out.Extends = &model.Extends{Rulebook: f.parent, Version: f.parentVersion, ContentHash: model.Digest(f.parentHash)}
 	}
-	for _, raw := range f.imports {
-		i, err := parseImport(raw)
-		if err != nil {
-			return out, err
+	for n, raw := range f.imports {
+		i, ok := parseImport(raw)
+		if !ok {
+			return out, fmt.Errorf("import %d is not RULEBOOK@VERSION=PART,PART=t2:<64 hex digits> (--import)", n+1)
 		}
 		out.Imports = append(out.Imports, i)
 	}
@@ -240,22 +266,22 @@ func (f initFlags) form() (model.InitForm, error) {
 }
 
 // parseImport reads one --import, RULEBOOK@VERSION=PART,PART=HASH: the pin, the
-// parts taken and the content hash of the release.
-func parseImport(raw string) (model.Import, error) {
-	bad := fmt.Errorf("the import %q is not RULEBOOK@VERSION=PART,PART=t2:<64 hex digits> (--import)", raw)
+// parts taken and the content hash of the release. It answers false for a raw
+// of another form, which may be an address with a login: it is not quoted.
+func parseImport(raw string) (model.Import, bool) {
 	pin, rest, ok := strings.Cut(raw, "=")
 	if !ok {
-		return model.Import{}, bad
+		return model.Import{}, false
 	}
 	parts, hash, ok := strings.Cut(rest, "=")
 	if !ok {
-		return model.Import{}, bad
+		return model.Import{}, false
 	}
 	at := strings.LastIndex(pin, "@")
 	if at <= 0 || at == len(pin)-1 || parts == "" {
-		return model.Import{}, bad
+		return model.Import{}, false
 	}
-	return model.Import{Rulebook: pin[:at], Version: pin[at+1:], Parts: strings.Split(parts, ","), ContentHash: model.Digest(hash)}, nil
+	return model.Import{Rulebook: pin[:at], Version: pin[at+1:], Parts: strings.Split(parts, ","), ContentHash: model.Digest(hash)}, true
 }
 
 // titled is a slug as a name: the first letter up.
@@ -295,6 +321,9 @@ func (s *session) usage(what string, lines ...string) int {
 // carry gives the help of init in its place, and what names the value
 // (A6): the name is never put in the line some other way.
 func (s *session) initUsage(cmd *cobra.Command, what, name string, extra ...string) int {
+	if model.SecretFault(name) != "" {
+		return s.usage(what, helpLine(cmd)) // a name that may hold a login is in no line
+	}
 	line, err := s.line(append(append(strings.Fields(initRulebook), "--name", name), extra...))
 	if err != nil {
 		return s.usage(what+"; "+err.Error(), helpLine(cmd))

@@ -213,6 +213,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	}
 	got.List.Bundle = nil // the model holds it from here
 	content, err := readContent(ctx, p, got, doc)
+	got.List.FormBytes = nil // and this too
 	if err != nil {
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}

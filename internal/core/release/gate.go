@@ -320,20 +320,37 @@ func entriesSince(in GateIn, now Chain) []HistoryEntry {
 }
 
 // pin is one pin as the gate compares it: a parent or an import, by the
-// rulebook it names.
+// rulebook it names. Its text is compared as it is, and said only when hidden
+// is false: a pin with an address that is not shown (model.SecretFault) still
+// counts as changed when that part alone changed.
 type pin struct {
 	entity, text string
+	hidden       bool
+}
+
+// shown is the pin's entity as a finding says it: its role alone when the name
+// is an address that is not shown.
+func (p pin) shown() string {
+	role, name, _ := strings.Cut(p.entity, ":")
+	if model.SecretFault(name) != "" {
+		return role
+	}
+	return p.entity
 }
 
 // pinsOf are the pins of an identity, by entity: parent:<rulebook> and
 // import:<rulebook>.
-func pinsOf(id model.RulebookIdentity) map[string]string {
-	out := map[string]string{}
+func pinsOf(id model.RulebookIdentity) map[string]pin {
+	out := map[string]pin{}
+	put := func(role, rulebook, source, text string) {
+		hidden := model.SecretFault(rulebook) != "" || model.SecretFault(source) != ""
+		out[role+rulebook] = pin{entity: role + rulebook, text: text, hidden: hidden}
+	}
 	if e := id.Extends; e != nil {
-		out["parent:"+e.Rulebook] = fmt.Sprintf("%s %s from %q, hash %q", e.Rulebook, e.Version, e.Source, e.ContentHash)
+		put("parent:", e.Rulebook, e.Source, fmt.Sprintf("%s %s from %q, hash %q", e.Rulebook, e.Version, e.Source, e.ContentHash))
 	}
 	for _, i := range id.Imports {
-		out["import:"+i.Rulebook] = fmt.Sprintf("%s %s from %q, hash %q, parts %s", i.Rulebook, i.Version, i.Source, i.ContentHash, strings.Join(i.Parts, ","))
+		put("import:", i.Rulebook, i.Source, fmt.Sprintf("%s %s from %q, hash %q, parts %s", i.Rulebook, i.Version, i.Source, i.ContentHash, strings.Join(i.Parts, ",")))
 	}
 	return out
 }
@@ -347,12 +364,12 @@ func pins(in GateIn, since []HistoryEntry) []model.GateFinding {
 	var changed []pin
 	for k, v := range after {
 		if before[k] != v {
-			changed = append(changed, pin{k, v})
+			changed = append(changed, v)
 		}
 	}
 	for k := range before {
 		if _, ok := after[k]; !ok {
-			changed = append(changed, pin{k, ""})
+			changed = append(changed, pin{entity: k})
 		}
 	}
 	slices.SortFunc(changed, func(a, b pin) int { return cmp.Compare(a.entity, b.entity) })
@@ -362,8 +379,11 @@ func pins(in GateIn, since []HistoryEntry) []model.GateFinding {
 			continue
 		}
 		was := before[p.entity]
-		out = append(out, gateFinding(model.GatePin, "rulebook.yaml", 0, p.entity,
-			fmt.Sprintf("the pin %s is %s since the merge base (it was %s), with no upgrade entry", p.entity, orNone(p.text), orNone(was)),
+		said := fmt.Sprintf("the pin %s is %s since the merge base (it was %s), with no upgrade entry", p.entity, orNone(p.text), orNone(was.text))
+		if p.hidden || was.hidden {
+			said = "the pin " + p.shown() + " changed since the merge base, with no upgrade entry; its address holds what only a secret would, so it is not shown"
+		}
+		out = append(out, gateFinding(model.GatePin, "rulebook.yaml", 0, p.shown(), said,
 			"put the pin back, then change it with gragas upgrade (not built yet)"))
 	}
 	return out

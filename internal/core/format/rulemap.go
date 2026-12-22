@@ -1,7 +1,9 @@
 package format
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"strings"
 
@@ -20,7 +22,13 @@ const rulemapSchema = "v3/rulemap.schema.json"
 // rulebook it maps toward; a row's left names a rule of this book, a row
 // names its arrival unless its mark is none, and a rule is mapped once.
 func (r reader) ruleMaps() error {
-	entries, err := r.tree.List(r.root, join(r.dir, RuleMapDir), model.Every)
+	folder := join(r.dir, RuleMapDir)
+	// List follows a link to a folder and a revision's does not, so the disk
+	// refuses one in the revision's words
+	if _, err := r.tree.ReadWithin(r.root, folder, 0, port.AnyName); errors.Is(err, port.ErrOutside) {
+		return &fs.PathError{Op: "list", Path: folder, Err: errors.New("is not a folder")}
+	}
+	entries, err := r.tree.List(r.root, folder, model.Every)
 	if err != nil {
 		return err
 	}

@@ -70,3 +70,17 @@ func TestARowThatNamesNothingDoesNotLoad(t *testing.T) {
 		})
 	}
 }
+
+// TestAParentNamedTwiceIsRefusedByItsLine: two rows of one parent are refused
+// on the second one's line, and a parent named by an address is not said.
+// Risk: the refusal of the key repeats an address with a login in it.
+func TestAParentNamedTwiceIsRefusedByItsLine(t *testing.T) {
+	t.Parallel()
+	for parent, want := range map[string]string{"house": "line 2 was not loaded, since a key", "https://someone:kumquat@host.example/r": "line 2 was not loaded, since a key"} {
+		row := `{"other_rulebook":"` + parent + `","version":"1.0.0","content_hash":"` + heldHash + `"}`
+		err := loadRows(t, loaderChecks(t)[0], storeRows{"rulebook_extends": {row, row}})
+		if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "kumquat") {
+			t.Errorf("two rows of a parent = %v, want a refusal that says %s and no address", err, want)
+		}
+	}
+}

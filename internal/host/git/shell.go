@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // A fetch from a host:
@@ -30,9 +32,13 @@ const maxURL = 2048
 // ssh names a user, of letters, digits, dots, underscores and dashes, not
 // starting with a dash, and nothing names a password. The path has one or
 // more names of letters, digits and . _ ~ + -, none of them . or .., and no
-// query, fragment or percent sign, so git and the host read the same path.
+// query, fragment or percent sign, so git and the host read the same path. A
+// refusal quotes s only when it may be shown (model.SecretFault).
 func parseURL(s string) (value, error) {
 	bad := func(why string) (value, error) {
+		if fault := model.SecretFault(s); fault != "" {
+			return value{}, fmt.Errorf("%w: %s", errBadURL, notShown(fault))
+		}
 		return value{}, fmt.Errorf("%w: %s %s", errBadURL, strconv.Quote(clip([]byte(s))), why)
 	}
 	if len(s) > maxURL {
@@ -74,6 +80,12 @@ func parseURL(s string) (value, error) {
 		}
 	}
 	return value{kind: kindURL, text: s}, nil
+}
+
+// notShown is what a refusal says of a source instead of quoting it, when
+// model.SecretFault answered fault.
+func notShown(fault string) string {
+	return "the source " + fault + ", so it is not shown; " + model.SourceMend
 }
 
 // nameOK is whether s is one or more ASCII letters, digits and the runes of

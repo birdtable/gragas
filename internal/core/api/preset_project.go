@@ -247,6 +247,9 @@ func (r projectPlaces) plan(tree port.Tree) ([]model.Target, model.Plan, error) 
 	if slices.Equal(placed.Tools, lock.Tools) {
 		return placed.Targets, pl, nil
 	}
+	if why := laterLock(r.lock, &lock); why != "" {
+		return nil, model.Plan{}, &apply.RefusedError{Reason: why, Hint: laterHint}
+	}
 	lock.Tools = slices.Concat([]model.LockFile{}, placed.Tools)
 	data, err := project.WriteLockRecord(lock)
 	if err != nil {

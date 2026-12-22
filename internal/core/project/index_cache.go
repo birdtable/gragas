@@ -14,9 +14,17 @@ package project
 // cut short, of another format or gragas version, or whose digest is not its
 // own) is rebuilt and never half used.
 //
+// Whoever can write the cache folder can make a file that fits its own first
+// line, so each file is held to a digest kept outside it too: the Seals port
+// keeps, in the state folder and under the file's kind and root, the digest
+// of the whole file as gragas wrote it. A file with no such digest, or
+// another, is rebuilt without a word. Where the digest cannot be kept, the
+// file is not either, and the command ends as it would.
+//
 // It is sequential: one call reads one file and writes at most one
 // (go.concurrency.7). A hold is the caller's: two runs that rebuild at once
-// each replace the file whole, and the later wins, which is a correct index.
+// each replace the digest and then the file, each whole: the later wins, or
+// the two are of different runs and the next need rebuilds.
 
 import (
 	"bytes"
@@ -65,6 +73,8 @@ type Cache struct {
 	Version string
 	// Clock dates a file when it is written.
 	Clock port.Clock
+	// Seals keeps the digest each file is held to, outside Folder.
+	Seals port.Seals
 }
 
 // ManifestDigest is a package manifest the index was built from and the
@@ -249,8 +259,13 @@ func (c Cache) Config(l Loaded, set string, read func() ([]plugin.Entry, error))
 // keepSeconds ago and each that cannot be trusted whole, relative to Folder:
 // what Sweep removes. A folder not there holds none.
 func (c Cache) Stale(keepSeconds int64) ([]string, error) {
+	stale, _, err := c.judged(keepSeconds)
+	return stale, err
+}
+
+// judged is what Stale lists, and the sealed name of each file left.
+func (c Cache) judged(keepSeconds int64) (stale, left []string, err error) {
 	cutoff := c.Clock.Now().Unix() - keepSeconds
-	var out []string
 	for _, kind := range []string{kindExplain, kindConfig} {
 		rel := c.Rel(kind, RootDigest(""))
 		if rel == "" {
@@ -258,25 +273,29 @@ func (c Cache) Stale(keepSeconds int64) ([]string, error) {
 		}
 		entries, err := c.Tree.List(c.Folder, path.Dir(rel), model.Every)
 		if err != nil {
-			return nil, fmt.Errorf("the %s cache could not be listed: %w", kind, err)
+			return nil, nil, fmt.Errorf("the %s cache could not be listed: %w", kind, err)
 		}
 		for _, e := range entries {
 			if e.Dir {
 				continue
 			}
 			if _, made, ok := c.read(e.Path, kind); !ok || made <= cutoff {
-				out = append(out, e.Path)
+				stale = append(stale, e.Path)
+			} else {
+				left = append(left, sealName(e.Path, kind))
 			}
 		}
 	}
-	return out, nil
+	return stale, left, nil
 }
 
-// Sweep removes what Stale lists and answers how many it removed. It takes no
-// lock: a file another run replaces as it is removed is only rebuilt on its
-// next need.
+// Sweep removes what Stale lists, then the digest of every file no longer
+// kept, and answers how many files it removed. It takes no lock: a file
+// another run replaces as it, or its digest, is removed is only rebuilt on its
+// next need. A digest that cannot be removed holds nothing up: it lets no file
+// through but the one it was made of, and the next sweep tries again.
 func (c Cache) Sweep(keepSeconds int64) (int, error) {
-	stale, err := c.Stale(keepSeconds)
+	stale, left, err := c.judged(keepSeconds)
 	if err != nil {
 		return 0, err
 	}
@@ -287,15 +306,30 @@ func (c Cache) Sweep(keepSeconds int64) (int, error) {
 		}
 		n++
 	}
+	if err := c.Seals.KeepOnly(left); err != nil {
+		return n, nil // a digest left lets no other file through, and the next sweep tries again
+	}
 	return n, nil
 }
 
+// sealName is the name the digest of the cache file rel of kind is kept
+// under: its kind and the root digest it is named by, whatever the cache
+// folder is called.
+func sealName(rel, kind string) string { return kind + "/" + path.Base(rel) }
+
 // read is the body of the cache file rel of kind and when it was made, when the
-// file is there, owned, whole and of this format and version. Any other file
-// is not ok, and is rebuilt.
+// file is there, owned, at its place, the one gragas wrote there by the digest
+// Seals keeps of it, whole and of this format and version. Any other file is
+// not ok, and is rebuilt.
 func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
+	if c.Rel(kind, path.Base(rel)) != rel {
+		return nil, 0, false
+	}
 	data, err := c.Owned.ReadOwned(c.Abs(rel))
 	if err != nil {
+		return nil, 0, false
+	}
+	if d, err := c.Seals.Sealed(sealName(rel, kind)); err != nil || string(d) != digest.Prefixed(data) {
 		return nil, 0, false
 	}
 	head, rest, found := bytes.Cut(data, []byte("\n"))
@@ -320,7 +354,8 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
 
 // write replaces the cache file rel of kind with body, under a first line that
 // names the kind, the format, the version, when it was made and the digest of
-// the rest.
+// the rest, once Seals keeps the digest of the whole. Where it cannot, nothing
+// is written and that is no error: no read would use the file.
 func (c Cache) write(rel, kind string, body canon.Object) error {
 	if c.Version == "" || strings.ContainsAny(c.Version, " \t\r\n") {
 		return fmt.Errorf("the %s cache is not written: the version %q is no one word of its first line", kind, c.Version)
@@ -330,7 +365,11 @@ func (c Cache) write(rel, kind string, body canon.Object) error {
 		return fmt.Errorf("the %s cache could not be encoded: %w", kind, err)
 	}
 	head := fmt.Sprintf("gragas-cache %s %d %s %d %s\n", kind, CacheFormat, c.Version, c.Clock.Now().Unix(), digest.Hex(rest))
-	if err := c.Writer.Replace(c.Folder, rel, append([]byte(head), rest...)); err != nil {
+	data := append([]byte(head), rest...)
+	if err := c.Seals.Seal(sealName(rel, kind), model.Digest(digest.Prefixed(data))); err != nil {
+		return nil // the kept copy alone is lost: the caller has what it built
+	}
+	if err := c.Writer.Replace(c.Folder, rel, data); err != nil {
 		return fmt.Errorf("the %s cache could not be written: %w", kind, err)
 	}
 	return nil

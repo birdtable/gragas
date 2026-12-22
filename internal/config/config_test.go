@@ -445,6 +445,51 @@ func TestAValueIsHeldToItsShape(t *testing.T) {
 	}
 }
 
+// TestARefusedSettingIsNotShownWhenItMayHoldASecret: a rulebook's source or
+// mirror, or a path, that holds a password is refused by its place and by
+// which part is wrong, and no refusal repeats it, as a key or as a value.
+// Risk: the settings' first mistake puts a password in a log.
+func TestARefusedSettingIsNotShownWhenItMayHoldASecret(t *testing.T) {
+	t.Parallel()
+	src := filepath.Join(t.TempDir(), "src")
+	addresses := []string{
+		"https://someone:made-up@host.example/r", "https://someone:made/up@host.example/r", "https://made-up@host.example/a@made",
+		"http://someone:made-up@host.example/r", "http://someone:made/up@host.example/r", "someone:made-up@host.example/r",
+		"made-up@host.example:org/r", "-someone:made/up@host.example/r", "someone:made up@host.example/r", "https://host.example:made/up@r",
+		"ssh://-someone%3Amade-up@host.example/r", "ssh://-made/up@host.example/r", "//someone:made-up@host.example/r", "ftp://host.example/r?key=made-up",
+	}
+	for _, address := range addresses {
+		for name, data := range map[string]string{
+			"a source":               fmt.Sprintf("mirrors: {%q: %q}\n", address, src),
+			"a mirror":               fmt.Sprintf("mirrors: {%q: %q}\n", src, address),
+			"a list of mirrors":      fmt.Sprintf("mirrors: {%q: [%q]}\n", src, address),
+			"a source written twice": fmt.Sprintf("mirrors:\n  %q: %q\n  %q: %q\n", address, src, address, src),
+			"a source out of place":  fmt.Sprintf("%q: %q\n", address, src),
+			"a program":              fmt.Sprintf("programs: {credential: %q}\n", address),
+			"a project":              fmt.Sprintf("tool-paths: {%q: {a@1: %q}}\n", address, src),
+			"mirrors as a string":    fmt.Sprintf("mirrors: %q\n", address),
+			"mirrors as a list":      fmt.Sprintf("mirrors: [%q]\n", address),
+			"a program as a list":    fmt.Sprintf("programs: {credential: [%q]}\n", address),
+			"mounts as a string":     fmt.Sprintf("mounts: %q\n", address),
+			"a revision as a list":   fmt.Sprintf("base-ref: [%q]\n", address),
+			"an option":              fmt.Sprintf("netblock: {%q: 1}\n", address),
+			"a quote in a program":   fmt.Sprintf("programs: {ssh: %q}\n", filepath.Join(src, address, "it's")),
+			"two revisions":          fmt.Sprintf("base-ref: %q\n", "made-up@host.example//r"),
+			"a revision's end":       fmt.Sprintf("base-ref: %q\n", "made-up@host.example/r.lock"),
+		} {
+			_, err := config.Parse("s.yaml", []byte("version: 1\n"+data))
+			p, ok := errors.AsType[*config.Problem](err)
+			if !ok || p.Kind != config.Refused || !strings.HasPrefix(p.What, "s.yaml:") {
+				t.Errorf("%s %q: %v, want it refused by its line", name, address, err)
+				continue
+			}
+			if said := fmt.Sprintf("%+v %v", *p, err); strings.Contains(said, "made") {
+				t.Errorf("%s %q is refused with %q, want the address nowhere", name, address, said)
+			}
+		}
+	}
+}
+
 // reader is a settings reader over a map of files: a path it does not hold
 // is missing.
 func reader(files map[string]string, errs map[string]error) func(string, []string) ([]byte, error) {
@@ -738,6 +783,10 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		{config.InState, "log.lock.holder", true},
 		{config.InState, "0123abcd.run.lock.holder", true},
 		{config.InState, "gragas.lock", false},
+		{config.InState, "kept/explain/0123abcd", true},
+		{config.InState, "kept/config/0123abcd", true},
+		{config.InState, "kept/0123abcd", false},
+		{config.InCache, "kept/explain/0123abcd", false},
 		{config.InState, "runs.jsonl", true},
 		{config.InRepository, "rulebook/rules.json", true},
 		{config.InRepository, "./rulebook/ids.lock", true},

@@ -67,7 +67,8 @@ packages           project   packages are the folders of the project that hold a
 reports            rulebook  reports are the projects' report.json files, one
                              row a project.
 rule_history       rulebook  rule_history is the history, one row a line of
-                             history.jsonl.
+                             history.jsonl; it is empty in a project whose
+                             release holds no bundle.
 rule_reasoning     rulebook  rule_reasoning is why a rule is as it is: one row a
                              rule.
 rule_relations     rulebook  rule_relations say how a rule relates to another.

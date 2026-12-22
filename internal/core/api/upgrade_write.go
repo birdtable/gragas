@@ -160,6 +160,9 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		u.targets = append(u.targets, w.pinAt.target(data))
 	}
 	u.targets = append(u.targets, w.placed.Targets...)
+	if why := laterLock(w.r.lockFile, w.r.lock); why != "" {
+		return upgrading{}, refusedUpgrade(laterHint, "%s", why)
+	}
 	data, err := project.WriteLockRecord(w.nextLock(u.in, got.to.held))
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)

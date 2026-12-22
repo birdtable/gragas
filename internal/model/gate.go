@@ -305,11 +305,17 @@ const (
 	CauseNamesList GateCause = "names-list"
 	// CauseText: a text the person named could not be read.
 	CauseText GateCause = "text"
+	// CauseFile: a file that is new or changed since the merge base could not
+	// be read, or is past the read cap, so it was not counted.
+	CauseFile GateCause = "file"
+	// CauseBaseCopy: a file's copy at the merge base is past the read cap and
+	// the file now holds a counted line, which cannot be told from an old one.
+	CauseBaseCopy GateCause = "base-copy"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CauseTool, CauseHistory, CauseBase, CauseNamesList, CauseText}
+	return []GateCause{CauseTool, CauseHistory, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy}
 }
 
 // NotChecked is a row of the project check that says something was not

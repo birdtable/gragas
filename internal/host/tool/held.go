@@ -323,9 +323,19 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 		}
 		add(&h.ro, dir)
 	}
-	add(&h.ro, linked)
+	// A step that runs in a folder of the made one reads the made folder, so
+	// what is linked at its top lies beneath a granted folder, and writes the
+	// folder it runs in alone.
+	each(add, &h.ro, append([]string{b.scope.Scratch.Made, linked}, b.scope.Scratch.LinkedAbove...))
 	h.ro = slices.DeleteFunc(h.ro, func(p string) bool { return slices.Contains(h.rw, p) })
 	return &h, nil
+}
+
+// each adds every one of paths to list.
+func each(add func(*[]string, string), list *[]string, paths []string) {
+	for _, p := range paths {
+		add(list, p)
+	}
 }
 
 // packages is the folder a node package manager installs packages in, the one
@@ -486,3 +496,6 @@ func closed(what string, err error) error {
 	}
 	return nil
 }
+
+// made is the folder the Sandbox made for s.
+func made(s model.Scratch) string { return cmp.Or(s.Made, s.Dir) }

@@ -90,7 +90,7 @@ func (b *bound) cacheEnv(id string) (stepCache, error) {
 	if err != nil {
 		return stepCache{}, fmt.Errorf("the key of the grant %s's cache: %w", hosttrust.Quote(id), err)
 	}
-	apart := []string{filepath.FromSlash(string(b.scope.Root)), filepath.FromSlash(b.scope.Scratch.Dir)}
+	apart := []string{filepath.FromSlash(string(b.scope.Root)), filepath.FromSlash(made(b.scope.Scratch))}
 	cache := filepath.FromSlash(b.t.cfg.Cache)
 	what := "the tools cache " + hosttrust.Quote(b.t.cfg.Cache) + ": "
 	tools, err := cacheTools(cache, hosttrust.Who{Mounts: b.t.cfg.Mounts, Apart: apart})

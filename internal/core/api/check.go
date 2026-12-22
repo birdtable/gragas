@@ -132,7 +132,7 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 		return in, ref, err
 	}
 	hist := join(now.Dir, format.HistoryFile)
-	in.Book, in.HistoryFile = now.Book, hist
+	in.Book, in.HistoryFile = now.Compared(), hist
 	if in.History, err = readOr(head, ask.Root, hist); err != nil {
 		return in, nil, err
 	}
@@ -164,6 +164,9 @@ func releases(ctx context.Context, p port.Ports, root model.Root, hist string) (
 		}
 		read++
 		b, err := p.History.Blob(ctx, root, t.Commit, hist)
+		if errors.Is(err, port.ErrLinked) {
+			return nil, 0, fmt.Errorf("the tag %s has a symbolic link at %s, so its history cannot be read: %w", t.Name, linkPath(err, hist), err)
+		}
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

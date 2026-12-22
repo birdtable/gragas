@@ -24,6 +24,8 @@ func nextOrder() []nextRow {
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},
 		{model.CauseText, "fix the text the ending names: it must be there, readable, under 8 MiB, owned by this account and not writable by others", "the names check reads the texts named"},
+		{model.CauseFile, "make each file the ending names readable and under 8 MiB, or take it out of the change", "a file that was not counted may hold a new line"},
+		{model.CauseBaseCopy, "take the counted lines out of each file the ending names: its copy at the merge base is past 8 MiB and could not be counted", "a counted line cannot be told from an old one without that copy"},
 	}
 }
 

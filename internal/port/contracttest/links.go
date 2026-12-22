@@ -235,7 +235,8 @@ func refusedAt(t *testing.T, method, path, link string, do func() error) {
 }
 
 // linkedLast: Within answers a path whose last part is a link that leads
-// inside with port.ErrLinked and no path, and places the real path.
+// inside with port.ErrLinked, carrying where it leads, and no path, and places
+// the real path.
 func linkedLast(t *testing.T, build LinksMaker) {
 	t.Helper()
 	tr, _, dir := build(t, LinkFiles(), LinkPlants())
@@ -243,10 +244,13 @@ func linkedLast(t *testing.T, build LinksMaker) {
 	if err != nil {
 		t.Fatalf("Open(%q) = %v", dir, err)
 	}
-	for _, below := range []string{"/history.jsonl", "/state"} {
+	for below, to := range map[string]string{"/history.jsonl": "real/config", "/state": "real"} {
 		got, err := tr.Within(root, dir+below)
 		if !errors.Is(err, port.ErrLinked) || got != "" {
 			t.Errorf("Within(%q) = %q, %v, want ErrLinked and no path", dir+below, got, err)
+		}
+		if at, ok := errors.AsType[*model.LinkedError](err); !ok || at.To != to {
+			t.Errorf("Within(%q) = %v, want a *model.LinkedError that leads to %s", dir+below, err, to)
 		}
 	}
 	if got, err := tr.Within(root, dir+"/real/config"); err != nil || got != "real/config" {

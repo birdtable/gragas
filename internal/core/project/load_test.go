@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"strings"
@@ -270,6 +271,64 @@ func TestLoadRefusesASourceThatIsAFile(t *testing.T) {
 	notReady(t, err, "rulebook", "is a file")
 	if _, ok := errors.AsType[*project.NoSource](err); !ok {
 		t.Errorf("Load's error = %v, want a *NoSource", err)
+	}
+}
+
+// unopened is a tree that opens no folder in another, and answers err with
+// the folder's name before it, as a real one does.
+type unopened struct {
+	port.Tree
+	err error
+}
+
+func (u unopened) OpenIn(_ model.Root, dir string) (model.Root, error) {
+	return "", fmt.Errorf("open %s: %w", dir, &fs.PathError{Op: "open", Path: dir, Err: u.err})
+}
+
+// TestAFolderThatDoesNotOpenIsNamedOnlyWhenItMayBeShown: a folder of the
+// repository may be spelled as an address with a login in it, and one that
+// does not open is refused for the same cause, without its name. Risk: a
+// login typed for an address is printed as the name of a folder.
+func TestAFolderThatDoesNotOpenIsNamedOnlyWhenItMayBeShown(t *testing.T) {
+	t.Parallel()
+	const word = "made-up"
+	broken := errors.New("the disk is gone")
+	for name, c := range map[string]struct {
+		err  error
+		says string
+	}{
+		"not there":       {fs.ErrNotExist, "is not there"},
+		"outside":         {port.ErrOutside, "leaves the repository"},
+		"a file":          {broken, "is a file, not a folder"},
+		"any other fault": {broken, broken.Error()},
+	} {
+		for source, shown := range map[string]bool{"books/" + word: true, word + "@host.example/r": false, "team/" + word + "@host.example": false} {
+			t.Run(name+" "+source, func(t *testing.T) {
+				t.Parallel()
+				files := map[string]string{".gragas/pin.json": strings.Replace(cleanPin, `"source":"rulebook"`, `"source":"`+source+`"`, 1)}
+				if name == "a file" {
+					files[source] = "a file\n"
+				}
+				w := porttest.NewWorld(t)
+				w.Seed(repoDir, git(files))
+				p := w.Ports()
+				_, err := project.Load(t.Context(), unopened{p.Tree, c.err}, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
+				if err == nil || !errors.Is(err, c.err) && name != "a file" || !strings.Contains(err.Error(), c.says) {
+					t.Fatalf("Load = %v, want %v, saying %q", err, c.err, c.says)
+				}
+				if strings.Contains(err.Error(), word) != shown {
+					t.Errorf("Load says %q, want the folder shown: %v", err, shown)
+				}
+				for e := errors.Unwrap(err); e != nil && !shown; e = errors.Unwrap(e) {
+					if strings.Contains(e.Error(), word) {
+						t.Errorf("the cause of Load says %q, want no folder", e)
+					}
+				}
+				if !shown && !strings.Contains(err.Error(), model.SourceMend) {
+					t.Errorf("Load says %q, want what to write instead", err)
+				}
+			})
+		}
 	}
 }
 

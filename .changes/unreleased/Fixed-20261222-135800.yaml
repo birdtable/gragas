@@ -1,3 +1,0 @@
-kind: Fixed
-body: "A plugin that does not provide `rank` now leaves two differing values of its tool unranked, as for a hand-written tool, where the whole read ended with an error."
-time: 2026-12-22T13:58:00.000000000+01:00

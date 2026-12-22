@@ -113,6 +113,19 @@ func TestCheckProjectWithARowAndNoToolBehindItIsDone(t *testing.T) {
 	}
 }
 
+// TestCheckWithTheCILinesWordsEndsFindings: the flags of the CI line init
+// prints, which coreapi's wiring test pins, end check on findings when an
+// installed file differs.
+func TestCheckWithTheCILinesWordsEndsFindings(t *testing.T) {
+	t.Parallel()
+	words := []string{"--fail-on", string(model.GateUpgradeOwed), "--fail-on", string(model.GateInstalledFileDiffers)}
+	s := inProject(model.ProjectCheck{Findings: []model.GateFinding{{Kind: model.GateInstalledFileDiffers, Entity: "file:a.json", Msg: "edited"}}})
+	runCheck(t, s, words...)
+	if e := *s.ended; e.Word != model.Findings {
+		t.Errorf("check %q ended %+v, want findings", words, e)
+	}
+}
+
 // TestTheProjectEndingTable: the same findings with and without --fail-on, a
 // kind that is not of the set, an empty value, and the pin that cannot be read.
 func TestTheProjectEndingTable(t *testing.T) {
@@ -237,6 +250,20 @@ func TestTheClosingLineCountsTheNestedProjects(t *testing.T) {
 		runCheck(t, s)
 		if got := s.ended.What; got != c.want {
 			t.Errorf("%v: the closing line is %q; want %q", c.nested, got, c.want)
+		}
+	}
+}
+
+// TestAKindTypedAsAnAddressIsNotShown: --fail-on names a value that is no kind
+// of finding as it was typed, and says of an address with a login that it is
+// not shown. Planted failure: the value printed as it came.
+func TestAKindTypedAsAnAddressIsNotShown(t *testing.T) {
+	t.Parallel()
+	for typed, want := range map[string]string{"https://someone:made-up@host.example/r": `names "(not shown)", which`, "no-such": `names "no-such", which`} {
+		s := inProject(model.ProjectCheck{})
+		runCheck(t, s, "--fail-on", typed)
+		if e := s.ended; e == nil || e.Word != model.Usage || !strings.Contains(e.What, want) || strings.Contains(e.What, "made-up") {
+			t.Errorf("--fail-on %s: ended %+v, want usage saying %s", typed, e, want)
 		}
 	}
 }

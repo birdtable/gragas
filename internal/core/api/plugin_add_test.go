@@ -336,3 +336,67 @@ func (m marksLinks) List(r model.Root, dir string, s model.Scope) ([]model.Entry
 	}
 	return es, err
 }
+
+// typedAs is a Tree that opens the folder typed as the root at, or, with at
+// "", answers that it is not there as a disk does, naming it.
+type typedAs struct {
+	port.Tree
+	typed string
+	at    model.Root
+}
+
+func (o typedAs) Open(dir string) (model.Root, error) {
+	if dir == o.typed && o.at == "" {
+		return "", &fs.PathError{Op: "open", Path: dir, Err: fs.ErrNotExist}
+	}
+	if dir == o.typed {
+		return o.at, nil
+	}
+	return o.Tree.Open(dir)
+}
+
+// TestAPluginsFolderTypedAsAnAddressIsNotShown: a person may type an address
+// with a login where plugin add and plugin upgrade read a folder. Whether the
+// folder is not there, holds no plugin, or holds one the lock does not name,
+// no refusal or next line repeats it. Risk: the typed password ends in a log.
+func TestAPluginsFolderTypedAsAnAddressIsNotShown(t *testing.T) {
+	t.Parallel()
+	for _, typed := range []string{"https://someone:made-up@host.example/r", "https://someone:made/up@host.example/r", "made-up@host.example:org/r"} {
+		w := porttest.NewWorld(t)
+		root := w.Seed("/work/repo", nil)
+		none := w.Seed("/none", map[string]string{"keep": "k"})
+		upSource(w, "/work/src", map[string]string{"1.1.0": grantsNew})
+		for _, at := range []model.Root{"", none, "/work/src"} {
+			p := w.Ports()
+			p.Tree = typedAs{Tree: p.Tree, typed: typed, at: at}
+			ask := addAsk(root, "run-x").Ask
+			_, r, err := coreapi.PluginAddFrom(t.Context(), p, typed, ask)
+			_, up, uerr := coreapi.PluginUpgradeFrom(t.Context(), p, typed, "standin", upAsk(root, "gragas plugin upgrade", "up-x"))
+			for name, said := range map[string]string{"add": refusedWith(r, err), "upgrade": refusedWith(up, uerr)} {
+				if said == "" || strings.Contains(said, "made") {
+					t.Errorf("plugin %s of %s, opened at %q, says %q, want a refusal without it", name, typed, at, said)
+				}
+				if at != "/work/src" && !strings.Contains(said, "name a folder here, never an address") {
+					t.Errorf("plugin %s of %s, opened at %q, says %q, want what to name instead", name, typed, at, said)
+				}
+			}
+			if at == "" && (!errors.Is(err, fs.ErrNotExist) || !errors.Is(uerr, fs.ErrNotExist)) {
+				t.Errorf("the folder %s that is not there: %v, %v, want fs.ErrNotExist", typed, err, uerr)
+			}
+			if at == "/work/src" && (up == nil || !strings.HasPrefix(up.Hint(), "gragas plugin add <folder>")) {
+				t.Errorf("a plugin the lock does not hold: %v, %v, want the next line in words", up, uerr)
+			}
+		}
+	}
+}
+
+// refusedWith is everything a person reads of a refusal or an error, "" for neither.
+func refusedWith(r *model.Refusal, err error) string {
+	switch {
+	case err != nil:
+		return err.Error()
+	case r != nil:
+		return r.Observed() + " " + r.Hint()
+	}
+	return ""
+}

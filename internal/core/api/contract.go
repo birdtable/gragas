@@ -35,20 +35,25 @@ func kindNames() []string {
 // lists the kinds; a newer contract major is told with both versions.
 func ContractValidate(p port.Ports, name, kind string) (model.ContractCheck, error) {
 	out := model.ContractCheck{Schema: model.ContractCheckSchema, Findings: []model.Finding{}}
+	called, cause := typedFile(name)
+	if called != name {
+		called = "the file " + called
+	}
 	dir, base := path.Split(name)
 	root, err := p.Tree.Open(path.Clean(dirOrDot(dir)))
 	if err != nil {
-		return out, fmt.Errorf("the folder of %s could not be opened: %w", name, err)
+		return out, fmt.Errorf("the folder of %s could not be opened: %w", called, cause(err))
 	}
 	doc, err := p.Tree.Read(root, base)
 	if err != nil {
-		return out, fmt.Errorf("%s could not be read: %w", name, err)
+		return out, fmt.Errorf("%s could not be read: %w", called, cause(err))
 	}
+	name = ShownWord(name) // a file that was read is named, but never by an address
 	var k contract.Kind
 	if kind != "" {
 		var ok bool
 		if k, ok = contract.ParseKind(kind); !ok {
-			out.Usage = fmt.Sprintf("%q is not a kind of document", kind)
+			out.Usage = fmt.Sprintf("%q is not a kind of document", ShownWord(kind))
 			out.Known = kindNames()
 			return out, nil
 		}
@@ -93,9 +98,10 @@ func dirOrDot(d string) string {
 // version each came in. An entity the contract lacks is a usage that lists
 // the ones it has.
 func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
-	out := model.ContractFields{Schema: model.ContractFieldsSchema, Entity: entity, Fields: []model.ContractField{}}
+	out := model.ContractFields{Schema: model.ContractFieldsSchema, Entity: ShownWord(entity), Fields: []model.ContractField{}}
 	f, err := contract.FieldsOf(entity, p.Assets)
 	if unknown, ok := errors.AsType[*contract.UnknownEntity](err); ok {
+		unknown.Name = ShownWord(entity)
 		out.Usage = unknown.Error()
 		out.Known = unknown.Known
 		return out, nil
@@ -114,7 +120,9 @@ func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
 // ContractFixture writes the fixture's documents into the folder out, which
 // must exist, under the root lock and each by the Writer's replace, and
 // nothing outside out. It is a report write: no plan, no journal and no
-// history line. Without apply it lists what it would write and writes nothing.
+// history line. Without apply it lists what it would write and writes nothing,
+// and opens out only when it is typed as an address that may not be shown: such
+// a folder is named only when it is there.
 func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) (model.ContractFixture, error) {
 	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: out, Files: []string{}}
 	files, err := contract.Fixture(p.Assets)
@@ -124,15 +132,19 @@ func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) 
 	for _, f := range files {
 		res.Files = append(res.Files, f.Path)
 	}
-	if !apply {
+	if !apply && model.SecretFault(out) == "" {
 		return res, nil
 	}
-	root, err := p.Tree.Open(out)
+	root, name, err := typedFolder(p.Tree, out)
 	if err != nil {
+		res.Out, out = name, name
 		if errors.Is(err, fs.ErrNotExist) {
 			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", out, err)
 		}
 		return res, fmt.Errorf("%s could not be opened: %w", out, err)
+	}
+	if !apply {
+		return res, nil
 	}
 	hold, err := p.Lock.Take(ctx, root, model.RootLock)
 	if err != nil {

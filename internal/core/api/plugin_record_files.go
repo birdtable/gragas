@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,9 +40,14 @@ func recordLine(ask PluginRecordAsk) string {
 
 // pasted is argv as the program's line maker writes it, so each value the
 // person or the project gave stays one word, or help, a line that holds none
-// of them, when there is no maker or no line can carry one.
+// of them, when there is no maker, no line can carry one, or the folder, a
+// config or a fixture is typed as an address that may not be shown.
 func (ask PluginRecordAsk) pasted(argv []string, help string) string {
-	if ask.Line != nil {
+	hidden := slices.Contains(argv, ask.Dir) && model.SecretFault(ask.Dir) != ""
+	for _, name := range slices.Concat(ask.Config, ask.Fixtures) {
+		hidden = hidden || slices.Contains(argv, name) && fileFault(name) != ""
+	}
+	if ask.Line != nil && !hidden {
 		if line, err := lineOrWords(ask.Line, argv); err == nil {
 			return line
 		}

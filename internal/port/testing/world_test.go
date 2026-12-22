@@ -481,6 +481,18 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			}}
 		})
 	})
+	t.Run("Seals", func(t *testing.T) {
+		t.Parallel()
+		contracttest.Seals(t, func(t *testing.T) contracttest.SealsSetup {
+			t.Helper()
+			w, carried := porttest.NewWorld(t), porttest.NewWorld(t)
+			carried.SeedSealsRefused(fmt.Errorf("the state folder lies in the project: %w", port.ErrCarried))
+			s := w.Ports().Seals
+			return contracttest.SealsSetup{A: s, B: s, Carried: carried.Ports().Seals, Loosen: func(*testing.T, string) {
+				w.SeedSealsRefused(fmt.Errorf("the digest's group can write it: %w: %w", port.ErrNotOwned, port.ErrOwnedWritable))
+			}}
+		})
+	})
 	t.Run("Steps", func(t *testing.T) {
 		t.Parallel()
 		contracttest.Steps(t, func(t *testing.T, note func(context.Context, plugin.Noted) error) (port.Steps, plugin.Scope) {
@@ -812,8 +824,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 20 {
-		t.Errorf("Ports has %d fields, want 20", n)
+	if n := porttest.CountPorts(p); n != 21 {
+		t.Errorf("Ports has %d fields, want 21", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()
@@ -890,4 +902,17 @@ func TestTheFakeHistoryNamesTheCommitWhoseMessageItCannotGiveWhole(t *testing.T)
 // assertion (port.History).
 type mergeBases interface {
 	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
+}
+
+// TestAListThroughAFileIsRefusedAsNotAFolder: the fake gives a path through a
+// file its own reason, held by value, as host/fs does.
+func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/book", map[string]string{"a": "x", "d/b": "x"})
+	for _, p := range []string{"a", "a/x", "a/x/y", "d/b", "d/b/z"} {
+		if got, err := w.Ports().Tree.List(root, p, model.Every); !errors.Is(err, porttest.ErrNotFolder) {
+			t.Errorf("List(%q) = %+v, %v, want the not-a-folder refusal", p, got, err)
+		}
+	}
 }

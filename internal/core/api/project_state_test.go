@@ -158,6 +158,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			}
 			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), files, "go")
 			l.Pin.Version = "1.0.0"
+			walkedPin(t, w, &l)
 			if c.tip != nil {
 				w.CommitTip(l.Pin.Source, release.WithdrawnPath, tipList(c.tip...))
 			}
@@ -285,6 +286,7 @@ func TestCheckWarnsOfTheArchiveTheListNames(t *testing.T) {
 			t.Parallel()
 			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: c.state}, "go")
 			l.Pin.Version = "1.0.0"
+			walkedPin(t, w, &l)
 			if c.tip != "" {
 				w.CommitTip(l.Pin.Source, release.WithdrawnPath, c.tip)
 			}

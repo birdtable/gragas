@@ -1,6 +1,0 @@
-kind: Added
-body: >-
-  **`gragas query` reads a rulebook's open entry conflicts.** The table `entry_conflicts` has one row for each rule in
-  each open conflict: the conflict's number, the rule, the tool, the target, the entry, what differs, and the sentence
-  and fix `gragas check` gives. It is empty in a project.
-time: 2026-12-22T14:23:00Z

@@ -88,17 +88,23 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 // it does not when it runs in a store that has every other table and view,
 // with no row in any. The other standing tables hold nothing a proof decides. Asked as readsTags asks.
 func readsStanding(ctx context.Context, s port.Store, q model.QueryAsk, files []string) (bool, error) {
-	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), func(t contract.Table) bool {
-		return t.Name == "binding_proofs"
-	})
 	views := slices.DeleteFunc(link.Definitions(), func(d port.Definition) bool { return d.Name == "rule_standing" })
+	return readsFrom(ctx, s, q, files, "binding_proofs", views)
+}
+
+// readsFrom says whether q does not run in a store that has views and every
+// table but table, with no row in any.
+func readsFrom(ctx context.Context, s port.Store, q model.QueryAsk, files []string, table string, views []port.Definition) (bool, error) {
+	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), func(t contract.Table) bool {
+		return t.Name == table
+	})
 	rb, err := s.Load(ctx, tables, nil, views, nil)
 	if err != nil {
-		return true, fmt.Errorf("load a store with no standing: %w", err)
+		return true, fmt.Errorf("load a store with no %s: %w", table, err)
 	}
 	_, stopped := selected(ctx, rb, q, "", files)
 	if err := errors.Join(ctx.Err(), rb.Close()); err != nil {
-		return true, fmt.Errorf("ask a store with no standing: %w", err)
+		return true, fmt.Errorf("ask a store with no %s: %w", table, err)
 	}
 	return stopped != nil, nil
 }
@@ -165,7 +171,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	dir, tables, err := pinnedTables(ctx, p, l, ask)
+	dir, tables, unheld, err := pinnedTables(ctx, p, l, ask)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
@@ -197,6 +203,9 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 		}
 	}
 	a.Dir, a.Release = dir, l.Pin.Version
+	if err == nil && !q.Rules {
+		err = saidIfRead(ctx, p.Store, q, files, unheld, &a)
+	}
 	return closed(facts.rb, a, err)
 }
 

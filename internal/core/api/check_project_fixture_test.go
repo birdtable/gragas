@@ -60,6 +60,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})
 	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Folder: ".", Pin: pin}
+	walkedPin(t, projWorld{World: w}, &l)
 	a := coreapi.ProjectAsk{
 		Today:         func() string { return fixtureToday },
 		Readers:       coreapi.Readers{Refused: "the conformance suite holds no plugin"},

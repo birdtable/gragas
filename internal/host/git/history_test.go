@@ -535,10 +535,13 @@ func TestALinkIsMarkedAndASubmoduleIsNotAFile(t *testing.T) {
 		if !slices.Equal(links, []string{"link", "ln"}) {
 			t.Errorf("Files(%q) marks %q a link, want [link ln] alone", rev, links)
 		}
-		for _, p := range []string{"link", "ln", "sub"} {
-			if _, err := g.Blob(t.Context(), root, rev, p); !errors.Is(err, fs.ErrNotExist) {
-				t.Errorf("Blob(%q, %s): %v, want fs.ErrNotExist", rev, p, err)
+		for _, p := range []string{"link", "ln"} {
+			if _, err := g.Blob(t.Context(), root, rev, p); !errors.Is(err, port.ErrLinked) || errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("Blob(%q, %s): %v, want port.ErrLinked alone", rev, p, err)
 			}
+		}
+		if _, err := g.Blob(t.Context(), root, rev, "sub"); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("Blob(%q, sub): %v, want fs.ErrNotExist", rev, err)
 		}
 	}
 }
@@ -718,6 +721,7 @@ func everyMethod(t *testing.T, g *git.Git, root model.Root) map[string]error {
 	_, out["Files of the index"] = g.Files(t.Context(), root, "")
 	_, out["Blob"] = g.Blob(t.Context(), root, "v1", "README")
 	_, out["Tags"] = g.Tags(t.Context(), root)
+	_, out["LinkTexts"] = g.LinkTexts(t.Context(), root, "v1")
 	_, out["WorkObjects"] = g.WorkObjects(t.Context(), root, []string{"README"})
 	return out
 }

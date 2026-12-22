@@ -39,7 +39,7 @@ func TestABadSettingsFileEndsTheRunNamingItsLine(t *testing.T) {
 	file, _ := settingsFile(t, "version: 1\n\ncolr: never\n")
 	env := map[string]string{"GRAGAS_CONFIG": file}
 	r := run(t, fixture(t), env, "check")
-	if said := r.stdout + r.stderr; r.code != 5 || !strings.Contains(said, file+":3:") || !strings.Contains(said, `unknown key "colr"`) {
+	if said := flat(r.stdout + r.stderr); r.code != 5 || !strings.Contains(said, file+":3:") || !strings.Contains(said, `unknown key "colr"`) {
 		t.Fatalf("exit %d, want 5 naming %s:3\nstdout:\n%s\nstderr:\n%s", r.code, file, r.stdout, r.stderr)
 	}
 	j := run(t, fixture(t), env, "--json", "check")

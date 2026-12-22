@@ -31,7 +31,7 @@ func proveChosen(book model.Book, only []string) (map[model.RuleID]bool, error) 
 		}
 		slugs, ok := partNamed(book.Structure, w)
 		if !ok {
-			return nil, fmt.Errorf("%q %w", w, ErrNotInBook)
+			return nil, fmt.Errorf("%q %w", ShownWord(w), ErrNotInBook)
 		}
 		for _, r := range book.Rules {
 			first, _, _ := strings.Cut(string(r.ID), ".")

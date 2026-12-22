@@ -105,3 +105,6 @@ func StateRefusal(dir string, err error) error { return stateRefusal(dir, err) }
 func OnList(t *Tree, reached func(walk int, entry string)) {
 	t.listing = reached
 }
+
+// ErrNotFolder is what List's *fs.PathError holds for a path through a file.
+var ErrNotFolder = errNotFolder

@@ -33,8 +33,9 @@ func QueryParams(typed []string) ([]model.QueryParam, error) {
 		name, value, ok := strings.Cut(t, "=")
 		switch {
 		case !ok:
-			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param takes name=value, and %q has no equals sign", t)}
+			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param takes name=value, and %q has no equals sign", ShownWord(t))}
 		case !queryName(name):
+			name, _, _ = strings.Cut(ShownWord(t), "=") // an address is judged whole: it may hold an = itself
 			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param %q is not a name: a name is lower-case letters, digits and underscores, a letter first", name)}
 		case name == model.QueryFiles:
 			return nil, &model.QueryUsage{Msg: "--param cannot be named files: $files is the list of the paths given with --file or --files-from"}
@@ -60,7 +61,9 @@ func queryPaths(asked []string, here, folder string) ([]string, error) {
 	}
 	out := make([]string, 0, len(asked))
 	for _, a := range asked {
-		refuse := func(why string) error { return &model.QueryRefused{Msg: fmt.Sprintf("the path %q %s", a, why)} }
+		refuse := func(why string) error {
+			return &model.QueryRefused{Msg: fmt.Sprintf("the path %q %s", ShownWord(a), why)}
+		}
 		rel := path.Join(here, a)
 		switch {
 		case a == "":

@@ -66,3 +66,24 @@ func TestExplainSaysNothingOfAPinThatIsNotThere(t *testing.T) {
 		}
 	}
 }
+
+// Planted failure: a listed name that was typed is printed back, in the path
+// or in the line.
+func TestExplainOfANestedProjectHidesAListedName(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedOutside("/names", "zorbquux\n")
+	root := w.Seed("/repo", map[string]string{".gragas/pin.json": nestedPin, "x/.gragas/pin.json": nestedPin, "zorbquux/.gragas/pin.json": nestedPin})
+	for asked, typed := range map[string]string{
+		"x/zorbquux.go": "gragas explain --help",
+		"zorbquux/a.go": "gragas explain ./a.go",
+		"x/a.go":        "gragas explain ./a.go",
+	} {
+		err := coreapi.NestedNamedAt(w.Ports(), root, "/names", asked)
+		var words []string
+		said := coreapi.ProjectNext(err, "gragas check", func(argv []string) (string, error) { words = argv; return strings.Join(argv, " "), nil })
+		if err == nil || said != typed || strings.Contains(err.Error()+strings.Join(words, " "), "zorbquux") {
+			t.Errorf("%q: line %q, err %v; want %q with the name hidden", asked, said, err, typed)
+		}
+	}
+}

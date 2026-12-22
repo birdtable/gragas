@@ -352,12 +352,15 @@ func scalarLine(scalars []ordered.Scalar, next, key int, s string) (line, after 
 
 // CheckCounts is the count check against the merge base: a count of any of
 // the four kinds that is higher in head than in base is a finding for each
-// line of head that base does not match, with the line, and a loosening line
+// line of head that base does not match, and a loosening line
 // of head that base does not match is one whatever the count, since a
 // changed value is a looser one as often as not (a keep-list shortened, a
 // revision moved). Lines are matched by what they say and not where they
 // stand, so a moved line is not a new one and a removed one lowers its
-// count. Nothing is stored: base is read from the merge base every time.
+// count. Nothing is stored: base is read from the merge base every time. A
+// kind whose key no rule binds is no finding. The finding of an
+// exclusion or a loosening holds the config's value; of a directive or a skip
+// it holds no line of the file, since a line may hold a secret.
 func CheckCounts(rules RepoRules, base, head []Counted) []Finding {
 	var out []Finding
 	have := map[string]int{}
@@ -379,8 +382,15 @@ func CheckCounts(rules RepoRules, base, head []Counted) []Finding {
 			have[k]--
 			continue
 		}
-		out = append(out, found(rules, keyOfKind(c.Kind), c.File, c.Line,
-			fmt.Sprintf("is a new %s (%d against %d at the merge base): %s", c.Kind, now[c.Kind], total[c.Kind], c.Text)))
+		key := keyOfKind(c.Kind)
+		if !rules.Has(key) {
+			continue
+		}
+		msg := fmt.Sprintf("is a new %s (%d against %d at the merge base)", c.Kind, now[c.Kind], total[c.Kind])
+		if c.Kind == KindExclusion || c.Kind == KindLoosening {
+			msg += ": " + c.Text
+		}
+		out = append(out, found(rules, key, c.File, c.Line, msg))
 	}
 	return sorted(out)
 }
@@ -425,6 +435,9 @@ const NoBaseSays = "were not counted: no merge base of "
 func NoBase(rules RepoRules, rev, why string) Finding {
 	return found(rules, KeyDebt, "", 0, fmt.Sprintf(NoBaseSays+"%s and HEAD in this clone (%s), as in a shallow checkout; fetch the whole history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow), or set base-ref to a ref this clone has", rev, why))
 }
+
+// Counts says whether a rule binds the kind of the counted line c.
+func (r RepoRules) Counts(c Counted) bool { return r.Has(keyOfKind(c.Kind)) }
 
 // keyOfKind is the key a kind of counted line is reported under.
 func keyOfKind(kind string) string {

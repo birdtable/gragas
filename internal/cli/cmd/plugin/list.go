@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -94,7 +95,7 @@ func digestOf(l model.PluginsListing, ref string) (model.Digest, string) {
 	}
 	switch len(found) {
 	case 0:
-		return "", ref + " is not locked here"
+		return "", coreapi.ShownWord(ref) + " is not locked here"
 	case 1:
 		// A note says the bundle is not the lock's or its manifest is refused:
 		// its digest alone would hide that from a script.

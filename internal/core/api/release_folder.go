@@ -237,12 +237,12 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 // ReleasesFolder opens out, the folder releases are written in; one that is
 // not there is refused, by a plan of a release as by its write.
 func ReleasesFolder(p port.Ports, out string) (model.Root, error) {
-	root, err := p.Tree.Open(out)
+	root, name, err := typedFolder(p.Tree, out)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", out), Hint: "make the folder the releases are written in, then run this again"}
+		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", name), Hint: "make the folder the releases are written in, then run this again"}
 	}
 	if err != nil {
-		return "", fmt.Errorf("open %s: %w", out, err)
+		return "", fmt.Errorf("open %s: %w", name, err)
 	}
 	return root, nil
 }

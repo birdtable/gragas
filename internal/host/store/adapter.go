@@ -197,6 +197,7 @@ func loadAll(ctx context.Context, in tableData, lines loader) (refused bool, err
 		}
 		if _, err := lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
 			refused = refusesTheRulebook(err, data)
+			err = sayable(err)
 			if refused {
 				err = fmt.Errorf("%w: %w", port.ErrRulebookRefused, err)
 			}

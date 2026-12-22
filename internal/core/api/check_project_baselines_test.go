@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,6 +32,13 @@ func baselinesOf(rows ...string) string {
 	return jsonLine("format: 1\nbaselines:\n" + strings.Join(rows, ""))
 }
 
+// linkAtBase as base makes the baselines path a symbolic link at the base.
+const linkAtBase = "a symbolic link"
+
+// linkAboveBase as base makes the baselines file's folder a symbolic link at
+// the base.
+const linkAboveBase = "a symbolic link above"
+
 // baselinedCheck checks a project whose baselines file holds now, and whose
 // merge base of origin/main and HEAD holds base ("" leaves the file out of
 // the base), read the way CheckProjectAt reads it, with today the date of the
@@ -40,12 +48,19 @@ func baselinedCheck(t *testing.T, day, now, base string, git bool) model.Project
 	files := map[string]string{baselinesFile: now, "Taskfile.yml": taskfileWith}
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), files, "go")
 	atBase := map[string]string{"Taskfile.yml": taskfileWith}
-	if base != "" {
+	baseLinks := map[string]string{}
+	switch base {
+	case "":
+	case linkAtBase:
+		baseLinks[baselinesFile] = "elsewhere.yaml"
+	case linkAboveBase:
+		baseLinks[path.Dir(baselinesFile)] = "elsewhere"
+	default:
 		atBase[baselinesFile] = base
 	}
 	w.SeedRepo(l.Root, porttest.Repo{Index: files,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
-		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: atBase}}})
+		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: atBase, Links: baseLinks}}})
 	names := coreapi.ProjectNames{Baselines: baselinesFile}
 	var err error
 	if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(names)); err != nil {
@@ -123,8 +138,13 @@ func TestCheckFindsAGrownBaselineAndOnePastItsZeroBy(t *testing.T) {
 		if kinds := baselineFindings(got); !slices.Equal(kinds, c.want) {
 			t.Errorf("%s: baseline findings %q, want %q", c.name, kinds, c.want)
 		}
-		if rows := growthRows(got); len(rows) != 0 {
-			t.Errorf("%s: growth rows %+v, want none", c.name, rows)
+		// a base with no file at all is said, since no count was compared
+		wantRows := 0
+		if c.base == "" {
+			wantRows = 1
+		}
+		if rows := growthRows(got); len(rows) != wantRows || wantRows == 1 && !strings.HasSuffix(rows[0].Msg, "the base has no baselines, so no count was compared") {
+			t.Errorf("%s: growth rows %+v, want %d", c.name, rows, wantRows)
 		}
 		if got.Word() != model.Done {
 			t.Errorf("%s: the check ends %q, want done", c.name, got.Word())

@@ -4,25 +4,81 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // notShown stands where an address is left out.
 const notShown = "(not shown)"
 
 // ShownArgs is a run's arguments as its record holds them, and whether an
-// address is left out: as typed, but for the value of a --from that
-// project.SecretFault refuses. args is not changed.
+// address is left out: as typed, but for what model.SecretFault refuses of
+// the value of a --from, and of any word, or value after an = in it, that
+// begins as a URL does. A word that only mentions a URL is kept whole. args
+// is not changed.
 func ShownArgs(args []string) (shown []string, left bool) {
 	const flag = "--from"
 	shown = slices.Clone(args)
+	before := ""
 	for i, a := range args {
-		if v, ok := strings.CutPrefix(a, flag+"="); ok && project.SecretFault(v) != "" {
-			shown[i], left = flag+"="+notShown, true
+		at := urlAt(a)
+		switch {
+		case before == flag:
+			at = 0
+		case strings.HasPrefix(a, flag+"="):
+			at = len(flag) + 1
 		}
-		if i > 0 && args[i-1] == flag && project.SecretFault(a) != "" {
-			shown[i], left = notShown, true
+		if at >= 0 && model.SecretFault(a[at:]) != "" {
+			shown[i], left = a[:at]+notShown, true
 		}
+		before = a
 	}
 	return shown, left
+}
+
+// ShownWord is a word a person typed as an answer repeats it: as ShownArgs
+// holds it.
+func ShownWord(word string) string {
+	shown, _ := ShownArgs([]string{word})
+	return shown[0]
+}
+
+// noAddress is an *UnknownRule for a rule, a path or an entry asked for by an
+// address that ShownArgs leaves out, which none of them is, and nil for any
+// other.
+func noAddress(asked ...string) error {
+	if shown, left := ShownArgs(asked); left {
+		return &UnknownRule{Asked: strings.Join(shown, " ")}
+	}
+	return nil
+}
+
+// urlAt is where the URL that word begins with starts, or -1 for none: at its
+// first letter, or after names that each end in an =, as in
+// --checker=name=https://host. Dashes before it are passed over, for an address
+// typed as a flag, and one slash or backslash after the scheme's colon is
+// enough, as a browser takes it. A path at a drive reads as one too, and
+// model.SecretFault finds no fault in it.
+func urlAt(word string) int {
+	const space = " \t\r\n"
+	for at := 0; ; {
+		rest := word[at:]
+		url := strings.TrimLeft(rest, space+"-")
+		if scheme, after, ok := strings.Cut(url, ":"); ok && isScheme(scheme) && strings.IndexAny(after, `/\`) == 0 {
+			return at + len(rest) - len(url)
+		}
+		name, _, ok := strings.Cut(rest, "=")
+		if !ok || strings.ContainsAny(name, space+":/") {
+			return -1
+		}
+		at += len(name) + 1
+	}
+}
+
+// isScheme is whether s is a URL's scheme: a letter, then letters, digits, +,
+// . and -.
+func isScheme(s string) bool {
+	letter := func(r rune) bool { return 'a' <= r|0x20 && r|0x20 <= 'z' }
+	return s != "" && letter(rune(s[0])) && strings.IndexFunc(s, func(r rune) bool {
+		return !letter(r) && (r < '0' || r > '9') && !strings.ContainsRune("+.-", r)
+	}) < 0
 }

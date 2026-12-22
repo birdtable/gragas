@@ -1,8 +1,0 @@
-kind: Fixed
-body: >-
-  **`gragas waive`, `gragas baseline` and `gragas preset` end refused, with exit code 5, over a release gragas refuses.**
-  They did so where the release changed before the plan was made, and ended not ready, with exit code 4, where the first
-  read found it. One release now gives one answer, `gragas preset --check` included, and the answer says what to hold the
-  pin to. A release that is not in the releases cache, or that the disk does not give, still ends not ready, with exit
-  code 4.
-time: 2026-12-22T15:30:00.000000000+01:00

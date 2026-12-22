@@ -74,7 +74,9 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	return out, nil
 }
 
-// toolLines are the import and the install line of one tool's adapter.
+// toolLines are the import and the install line of one tool's adapter. An
+// install step that holds an address that may hold a login is said in words
+// without it, so no run ends for a plugin's own words.
 func toolLines(tool string, m modelplugin.Tool, line LineMaker) ([]model.WiringLine, error) {
 	var out []model.WiringLine
 	if m.Wiring == nil {
@@ -88,13 +90,22 @@ func toolLines(tool string, m modelplugin.Tool, line LineMaker) ([]model.WiringL
 		})
 	}
 	if len(m.Wiring.Install) > 0 {
-		text, err := lineOrWords(line, m.Wiring.Install)
+		text, err := installText(tool, m.Wiring.Install, line)
 		if err != nil {
 			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
 		}
 		out = append(out, model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text, Where: installPlace(tool, m.Programs)})
 	}
 	return out, nil
+}
+
+// installText is a tool's install step as lineOrWords says it, or, where an
+// address in it may not be shown, the tool to install and why.
+func installText(tool string, argv []string, line LineMaker) (string, error) {
+	if why := AddressTyped(argv); why != "" {
+		return "install " + tool + " by hand, as its plugin's manifest says: in that step, " + modelplugin.Shown(why), nil
+	}
+	return lineOrWords(line, argv)
 }
 
 // installPlace is where a tool's install line goes. A grant that names a place
@@ -134,21 +145,31 @@ func lineOrWords(line LineMaker, argv []string) (string, error) {
 // maker quotes it; <path> and <id> are what the agent fills in.
 const PointerLine = "This project's rules are held by gragas: `gragas --help` lists its commands, `gragas status` says where the project stands, `gragas explain <path>` gives the rules a file is held to, and `gragas explain <id>` explains one rule."
 
+// hookSays is what a hook line's place adds: check ends 0 on findings (S40),
+// so a hook that runs it as printed stops nothing.
+const hookSays = ", where check lists the findings and ends 0: name with --fail-on the kinds to stop on"
+
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
-// pointer and the ignore line.
+// pointer and the ignore line. The CI step alone names kinds to fail on: a
+// pin moved with no lock, and an installed file that differs.
 func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	// the words the printed lines run are gragas's own, made by the line maker
 	check, err := lineOrWords(ask.Line, []string{"gragas", "check"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check: %w", err)
 	}
+	ci, err := lineOrWords(ask.Line, []string{"gragas", "check",
+		"--fail-on", string(model.GateUpgradeOwed), "--fail-on", string(model.GateInstalledFileDiffers)})
+	if err != nil {
+		return nil, fmt.Errorf("the line that runs check in CI: %w", err)
+	}
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
 	return []model.WiringLine{
-		hook(model.TierPreCommit, check, "the pre-commit hook"),
-		hook(model.TierPrePush, check, "the pre-push hook"),
-		{Kind: model.WiringCI, Text: check, Where: "one step of your CI"},
+		hook(model.TierPreCommit, check, "the pre-commit hook"+hookSays),
+		hook(model.TierPrePush, check, "the pre-push hook"+hookSays),
+		{Kind: model.WiringCI, Text: ci, Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"},
 	}, nil

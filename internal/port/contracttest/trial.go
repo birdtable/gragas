@@ -33,6 +33,7 @@ func trialCases() []trialCase {
 		{"an entries for an unknown target is unsupported", plugin.OpEntries, `{` + v + `,"config":[],"have":[],"target":"nowhere"}`, plugin.CodeUnsupported, "/target"},
 		{"an operation of no name is unsupported", "nothing", `{}`, plugin.CodeUnsupported, ""},
 		{"a version outside the range is unsupported, though members are missing", plugin.OpEntries, `{"tool_version":"2.0.0"}`, plugin.CodeUnsupported, "/tool_version"},
+		{"a version of two parts is judged by its major, as unsupported", plugin.OpEntries, `{"tool_version":"2.0","config":[],"have":[],"target":"source"}`, plugin.CodeUnsupported, "/tool_version"},
 		{"a plan with no member is a bug", plugin.OpPlan, `{}`, plugin.CodeBug, ""},
 		{"an entries with no member is a bug", plugin.OpEntries, `{}`, plugin.CodeBug, ""},
 		{"a findings with no member is a bug", plugin.OpFindings, `{}`, plugin.CodeBug, ""},

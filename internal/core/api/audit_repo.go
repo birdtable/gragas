@@ -166,12 +166,17 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	out.Findings = append(out.Findings, found...)
 	out.unfolded(unchecked)
 
-	takes, skipped, unread := a.readTracked(tracked)
+	takes, skipped, unread, lost := a.readTracked(tracked)
 	for _, p := range skipped {
 		out.part(audit.KeyNames, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB and was not read")
 	}
 	more, refused := a.readTexts()
 	takes = append(takes, more...)
+	links, linksErr := a.readLinks(ctx, tracked)
+	takes = append(takes, links...)
+	if linksErr != nil {
+		out.part(audit.KeyNames, "the tracked links could not be read and were not read for names: "+linksErr.Error())
+	}
 	if n := binaryCount(takes); n > 0 {
 		// Not checked, and never a halt: a tracked image would make every
 		// repository not ready.
@@ -182,7 +187,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	}
 	base, baseErr := a.mergeBase(ctx)
 	out.names(ctx, a, namesIn{tracked: tracked, takes: takes, refused: refused}, base, baseErr)
-	out.counts(ctx, a, takes, base, baseErr)
+	out.counts(ctx, a, takes, lost, base, baseErr)
 	return out
 }
 

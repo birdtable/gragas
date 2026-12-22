@@ -252,6 +252,10 @@ keeps is a row of `config.Persisted`: the file, the command that writes it, whet
 rebuilt, and how a write lands (architecture 5.5). A test runs every command that writes over the
 in-memory ports and fails on a written path the table does not hold.
 
+The run log holds the words of each command as they were typed, but for a word that is an address
+that may hold a login, which it leaves out. An address further on in a sentence, such as in a
+reason, is kept as typed, so a login never belongs in one.
+
 ## A rulebook's and a project's settings
 
 Two settings decide what an answer about rules holds, and a rulebook and a project may set them.

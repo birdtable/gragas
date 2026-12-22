@@ -19,6 +19,8 @@ import (
 type StoreSeed struct {
 	// Selects is the rows of each query, by its text with white space at both ends trimmed.
 	Selects map[string]model.StoreRows
+	// Others, when set, answers a query that Selects does not hold.
+	Others func(query string) model.StoreRows
 	// Refuses, when set, is what Load answers once it has taken the files, as
 	// the real store answers a rulebook that breaks a table or a check: an
 	// error that matches port.ErrRulebookRefused. Fails is the engine's own failure
@@ -52,7 +54,7 @@ func (w *World) SeedStore(s StoreSeed) {
 			return
 		}
 	}
-	w.store = &StoreSeed{Selects: maps.Clone(s.Selects), Refuses: s.Refuses, Fails: s.Fails}
+	w.store = &StoreSeed{Selects: maps.Clone(s.Selects), Others: s.Others, Refuses: s.Refuses, Fails: s.Fails}
 }
 
 // StoreLoaded is every Load the fake took, in order, each with its own copy of
@@ -175,6 +177,9 @@ func (r *rulebook) Select(ctx context.Context, query string, params ...any) (mod
 	}
 	r.w.storeAsked = append(r.w.storeAsked, StoreAsk{Query: query, Params: slices.Clone(params)})
 	rows, ok := r.seed.Selects[strings.TrimSpace(query)]
+	if !ok && r.seed.Others != nil {
+		rows, ok = r.seed.Others(query), true
+	}
 	if !ok {
 		return model.StoreRows{}, r.w.unseeded("Rulebook.Select", "the query %q", query)
 	}

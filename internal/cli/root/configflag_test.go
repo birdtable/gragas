@@ -40,6 +40,7 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 		{"after --", []string{"check", "--", "--config", a}, ""},
 		{"a line the tree cannot parse", []string{"check", "--aply", "--config", a}, ""},
 		{"with no value", []string{"check", "--config"}, ""},
+		{"an address with a login, as typed", []string{"check", "--config", "https://someone:made-up@host.example/s"}, "https://someone:made-up@host.example/s"},
 	}
 	named := 0
 	for _, tc := range tests {

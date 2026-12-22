@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 // Placed is one release a storage medium placed or holds: the folder of its
 // files in the releases cache, and what its source says of it beside the
 // files. A git source says the commit its tag names and the tag's message; a
@@ -11,6 +13,37 @@ type Placed struct {
 	Root Root
 	// Info is what the source says of the release.
 	Info TagInfo
+}
+
+// TreeSum is what one walk of a release's folder answers: the fingerprint of
+// the tree and the digest of each file it was made from. The zero value is no
+// walk, and holds nothing.
+type TreeSum struct {
+	// Root is the folder walked, as the caller named it. Decides: the answer
+	// holds for this folder and no other.
+	Root Root
+	// Fingerprint is the tree's digest, as Remote.Sum answers it. Decides: a
+	// release is read only when its tree has the fingerprint wanted.
+	Fingerprint string
+	// Files is the lowercase hex of each file's sha256, by its slash path from
+	// Root, for every file the fingerprint covers. Decides: a file is used only
+	// with the bytes that have its digest here.
+	Files map[string]string
+}
+
+// TreeSumOf is the walk of root that gave fingerprint, read from the listing
+// go-files' treesum hashes: a line for each entry, its kind, its path and, for
+// a file, the hex of its bytes, tabs between. A folder and a link give no
+// digest. A path holds no tab and no newline, since treesum refuses both.
+func TreeSumOf(root Root, fingerprint string, listing []byte) TreeSum {
+	files := map[string]string{}
+	for line := range strings.Lines(string(listing)) {
+		kind, rest, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+		if at, sum, ok := strings.Cut(rest, "\t"); ok && kind == "file" {
+			files[at] = sum
+		}
+	}
+	return TreeSum{Root: root, Fingerprint: fingerprint, Files: files}
 }
 
 // Newest is the highest of versions, each major.minor.patch, by number and not

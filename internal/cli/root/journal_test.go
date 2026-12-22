@@ -288,6 +288,17 @@ func TestRestoreOfAnOpenOrUnknownRunIsRefusedWithTheLineToType(t *testing.T) {
 	}
 }
 
+// TestRestoreOfAnAddressDoesNotRepeatIt: an address with a login typed as a
+// run's id is refused as an unknown run is, and not repeated. Risk: the typed
+// password ends in a log.
+func TestRestoreOfAnAddressDoesNotRepeatIt(t *testing.T) {
+	t.Parallel()
+	j := newJournal(t, map[string]string{"a.txt": "old"}, "journal", "restore", "https://someone:made-up@host.example/r")
+	if code, out := j.run(), j.sc.output(); code != exit.Refused || !strings.Contains(out, "holds no run (not shown)") || strings.Contains(out, "made-up") {
+		t.Errorf("exit %d, said:\n%s\nwant refused without the address", code, out)
+	}
+}
+
 // openRun leaves r1 open: it replaced a.txt and made b.txt, and the process
 // died.
 func (j *journalProcess) openRun() {

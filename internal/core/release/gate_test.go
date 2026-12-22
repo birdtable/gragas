@@ -266,6 +266,45 @@ func TestAPinChangedWithoutItsUpgradeEntryIsListed(t *testing.T) {
 	}
 }
 
+// TestAChangedPinSaysNoAddressThatIsNotShown: a parent or an import whose
+// address holds a password is listed when that part alone changed, when it is
+// mended and when it comes, and no finding says a part of either address.
+// Planted failure: the two addresses quoted, or compared by what is shown.
+func TestAChangedPinSaysNoAddressThatIsNotShown(t *testing.T) {
+	t.Parallel()
+	const one, two, mended = "https://someone:kumquat@host.example/r", "https://someone:pars/nip@host.example/r", "ssh://git@host.example/r"
+	for _, tc := range []struct{ name, was, is string }{
+		{"the hidden part alone", one, two}, {"mended", one, mended}, {"made worse", mended, two},
+	} {
+		for role, pinned := range map[string]func(name, source string) model.RulebookIdentity{
+			"parent": func(name, source string) model.RulebookIdentity {
+				return model.RulebookIdentity{Extends: &model.Extends{Rulebook: name, Version: "1.0.0", Source: source}}
+			},
+			"import": func(name, source string) model.RulebookIdentity {
+				return model.RulebookIdentity{Imports: []model.Import{{Rulebook: name, Version: "1.0.0", Source: source, Parts: []string{"go"}}}}
+			},
+		} {
+			for entity, sides := range map[string][2]model.RulebookIdentity{
+				role + ":other": {pinned("other", tc.was), pinned("other", tc.is)},
+				role:            {pinned(tc.was, ""), pinned(tc.is, "")},
+			} {
+				in := cleanGate(t)
+				in.Base.Identity.Extends, in.Base.Identity.Imports = sides[0].Extends, sides[0].Imports
+				in.Book.Identity.Extends, in.Book.Identity.Imports = sides[1].Extends, sides[1].Imports
+				got := release.Gate(in)
+				if !slices.ContainsFunc(got, func(f model.GateFinding) bool {
+					return f.Kind == model.GatePin && f.Entity == entity && strings.Contains(f.Msg, "the pin "+entity+" changed since the merge base")
+				}) {
+					t.Errorf("%s: %+v, want the pin %s listed as changed", tc.name, got, entity)
+				}
+				if said := fmt.Sprintf("%+v", got); strings.Contains(said, "kumquat") || strings.Contains(said, "pars") || strings.Contains(said, "nip") {
+					t.Errorf("%s: a finding says a part of the address: %s", tc.name, said)
+				}
+			}
+		}
+	}
+}
+
 // TestAnImportsContentHashChangedWithoutItsUpgradeEntryIsListed (S69):
 // the content hash is part of the pin, so an import that moves only its hash
 // is a pin changed.

@@ -157,14 +157,14 @@ func firstPlan(in plugin.PlanRequest, op plugin.Op) plugin.PlanRequest {
 // recordFolder reads where the author's folder is: <name>/<version>, in the
 // project or outside it, and not the installed copy.
 func recordFolder(p port.Ports, ask PluginRecordAsk) (recordPlace, *model.Refusal, error) {
-	root, err := p.Tree.Open(ask.Dir)
+	root, dir, err := openTyped(p.Tree, "bundle", ask.Dir)
 	if err != nil {
-		return recordPlace{}, nil, fmt.Errorf("the bundle %s could not be opened: %w", ask.Dir, err)
+		return recordPlace{}, nil, err
 	}
 	folder := path.Clean(string(root))
 	ref := model.PluginRef{Name: path.Base(path.Dir(folder)), Version: path.Base(folder)}
 	if ref.Name == "." || ref.Name == "/" || ref.Version == "." || ref.Version == "/" {
-		return recordPlace{}, nil, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", ask.Dir)
+		return recordPlace{}, nil, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", dir)
 	}
 	rel, err := p.Tree.Within(ask.Ask.Root, folder)
 	switch {
@@ -174,9 +174,9 @@ func recordFolder(p port.Ports, ask PluginRecordAsk) (recordPlace, *model.Refusa
 		return recordPlace{}, nil, fmt.Errorf("where the bundle %s lies in the project could not be told: %w", folder, err)
 	}
 	if rel != "" && rel == pluginbundle.FolderOf(ref) {
-		return recordPlace{}, newRefusal(model.Refused, "the folder "+ask.Dir+" is the installed copy, and a recording is never written into it: its digest is the lock's", recordLine(ask)), nil
+		return recordPlace{}, newRefusal(model.Refused, "the folder "+dir+" is the installed copy, and a recording is never written into it: its digest is the lock's", recordLine(ask)), nil
 	}
-	return recordPlace{ref: ref, root: root, dir: ask.Dir}, nil, nil
+	return recordPlace{ref: ref, root: root, dir: dir}, nil, nil
 }
 
 // guardModule refuses, before any step runs, a folder whose plugin.wasm is
@@ -200,7 +200,7 @@ func guardModule(ctx context.Context, p port.Ports, ask PluginRecordAsk, place r
 	}
 	return newRefusal(model.Refused,
 		fmt.Sprintf("the plugin.wasm in %s is %s and the installed %s@%s holds %s: a recording sits beside the module that made it", place.dir, folderSum, place.ref.Name, place.ref.Version, installedSum),
-		ask.pasted([]string{"gragas", "plugin", "add", place.dir, "--apply"}, "gragas plugin add --help"))
+		ask.pasted([]string{"gragas", "plugin", "add", ask.Dir, "--apply"}, "gragas plugin add --help"))
 }
 
 // recordInput is what a recording reads from the project: the scratch folder
@@ -216,6 +216,20 @@ type recordIn struct {
 	level model.Level
 }
 
+// recordLinks are the links of the first of configs that has any.
+func recordLinks(tree port.Tree, m plugin.Tool, root model.Root, configs []string) (depLinks, bool, error) {
+	for _, name := range configs {
+		dir := path.Dir(path.Clean(name))
+		if dir == "." || dir == "/" {
+			dir = ""
+		}
+		if l, ok, err := linksFor(tree, m, root, dir); ok || err != nil {
+			return l, ok, err
+		}
+	}
+	return depLinks{}, false, nil
+}
+
 func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugin.Tool) (recordIn, func() error, error) {
 	var in recordIn
 	var by string
@@ -225,7 +239,8 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	for _, name := range ask.Config {
 		data, err := p.Tree.Read(root, name)
 		if err != nil {
-			return in, nil, fmt.Errorf("the config %s could not be read: %w", name, err)
+			called, cause := typedFile(name)
+			return in, nil, fmt.Errorf("the config %s could not be read: %w", called, cause(err))
 		}
 		cfg = append(cfg, model.File{Path: path.Base(name), Data: data})
 		d := bytesOfFile(data)
@@ -234,7 +249,8 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	for _, name := range ask.Fixtures {
 		data, err := p.Tree.Read(root, name)
 		if err != nil {
-			return in, nil, fmt.Errorf("the fixture %s could not be read: %w", name, err)
+			called, cause := typedFile(name)
+			return in, nil, fmt.Errorf("the fixture %s could not be read: %w", called, cause(err))
 		}
 		fix = append(fix, model.File{Path: name, Data: data})
 		in.plan.Fixtures = append(in.plan.Fixtures, name)
@@ -245,26 +261,27 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	in.plan.Target = configTarget(m)
 	// A dependency folder holds code the tool loads, so a record whose config
 	// has one runs at the sandboxed level only, as the entries call does. The
-	// first config's folder that has one is linked.
-	var resolve model.Link
-	for _, name := range ask.Config {
-		dir := path.Dir(path.Clean(name))
-		if dir == "." || dir == "/" {
-			dir = ""
-		}
-		if l, ok := resolveLink(m, root, dir); ok {
-			resolve, in.floor, in.level = l, plugin.LevelSandboxed, model.Sandboxed
-			break
+	// folders linked are those of the first config's folder.
+	links, linked, err := recordLinks(p.Tree, m, root, ask.Config)
+	if err != nil {
+		return in, nil, err
+	}
+	if linked {
+		in.floor, in.level = plugin.LevelSandboxed, model.Sandboxed
+	}
+	for _, files := range [][]model.File{cfg, fix} {
+		for i := range files {
+			files[i].Path = path.Join(links.under, files[i].Path)
 		}
 	}
-	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix, Resolve: resolve})
+	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix, Resolve: links.resolve, Above: links.above})
 	if err != nil && by != "" {
-		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", by, err)
+		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", ShownFile(by), err)
 	}
 	if err != nil {
 		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", unstated(m, ask.Config, "", err))
 	}
-	in.scratch = sc
+	in.scratch = links.within(sc)
 	return in, func() error { return p.Sandbox.Release(sc) }, nil
 }
 

@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -45,6 +46,28 @@ func tracked(t *testing.T, w projWorld, l project.Loaded, files map[string]strin
 	a := asked()
 	a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
 	return a
+}
+
+// unread is a history that lists its files and fails the test on a read of one.
+type unread struct {
+	port.History
+	read func()
+}
+
+func (u unread) Blob(ctx context.Context, root model.Root, rev, path string) ([]byte, error) {
+	u.read()
+	return u.History.Blob(ctx, root, rev, path)
+}
+
+func (u unread) Blobs(ctx context.Context, root model.Root, rev string, paths []string) ([][]byte, error) {
+	u.read()
+	return u.History.Blobs(ctx, root, rev, paths)
+}
+
+// listedOnly opens w's history as an unread one, failing with msg.
+func listedOnly(t *testing.T, w projWorld, msg string) func() (port.History, error) {
+	t.Helper()
+	return func() (port.History, error) { return unread{w.Ports().History, func() { t.Error(msg) }}, nil }
 }
 
 func kindsOf(p model.ProjectCheck) []model.GateKind {
@@ -114,8 +137,9 @@ func TestCheckProjectACleanRepositoryHasNoRepositoryFindingAndNoRow(t *testing.T
 // TestCheckProjectJudgesTheRepositoryUnderThePinnedPartsOnly: a rule of a part
 // the pin does not name, and a proposed rule, bind none of the three checks,
 // so the names check and the counts say no rule binds them, the same tree has
-// no finding of theirs, and the history is never opened: a project that asks
-// for none of the three has none of its files read for them.
+// no finding of theirs, and no file is read
+// through the history: a project that asks for none of the three has none of
+// its files read for them.
 // Planted failure: repoRules reads every rule of the book.
 func TestCheckProjectJudgesTheRepositoryUnderThePinnedPartsOnly(t *testing.T) {
 	t.Parallel()
@@ -128,10 +152,7 @@ func TestCheckProjectJudgesTheRepositoryUnderThePinnedPartsOnly(t *testing.T) {
 	} {
 		w, l := projectOf(t, c.rules, repoFiles(), c.parts...)
 		a := tracked(t, w, l, repoFiles())
-		a.OpenHistory = func() (port.History, error) {
-			t.Errorf("%s: the history was opened with no rule to judge under", name)
-			return nil, errors.New("opened")
-		}
+		a.OpenHistory = listedOnly(t, w, name+": a file was read with no rule to judge under")
 		got, err := checkIn(t, w, l, a)
 		if err != nil {
 			t.Fatal(name, err)
@@ -149,8 +170,8 @@ func TestCheckProjectJudgesTheRepositoryUnderThePinnedPartsOnly(t *testing.T) {
 // TestCheckProjectSaysAKeyNoCheckJudgesNotChecked: a rule of the pinned parts
 // that binds a key of the program none of the three checks judges, replace
 // here, is one row that names the key and the rule, and the ending is as it
-// is: with the names bound beside it, and with nothing else bound, where the
-// history is still never opened. A part the pin does not name gives no row.
+// is: with the names bound beside it, and with nothing else bound, where
+// still no file is read through the history. A part the pin does not name gives no row.
 // Planted failure: the rule is passed in silence.
 func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 	t.Parallel()
@@ -162,17 +183,14 @@ func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 		want              int
 	}{
 		{"beside a bound check, one row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.2", "active", "gragas", "names"), rule("go.errors.7", "active", "gragas", "replace")), "go", true, 1},
-		{"bound alone, one row and no history", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "trial", "gragas", "replace")), "go", false, 1},
+		{"bound alone, one row and no file read", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "trial", "gragas", "replace")), "go", false, 1},
 		{"a proposed rule, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "proposed", "gragas", "replace")), "go", false, 0},
 		{"a part the pin does not name, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "active", "gragas", "replace")), "ts", false, 0},
 	} {
 		w, l := projectOf(t, c.rules, files, c.part)
 		a := tracked(t, w, l, files)
 		if !c.opens {
-			a.OpenHistory = func() (port.History, error) {
-				t.Errorf("%s: the history was opened with none of the three checks bound", c.name)
-				return nil, errors.New("opened")
-			}
+			a.OpenHistory = listedOnly(t, w, c.name+": a file was read with none of the three checks bound")
 		}
 		got, err := checkIn(t, w, l, a)
 		if err != nil {

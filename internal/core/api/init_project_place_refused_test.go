@@ -3,7 +3,6 @@ package coreapi_test
 import (
 	"errors"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/api"
@@ -11,26 +10,25 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// brokenRead is a tree whose disk fails at the second read of the file at.
+// brokenRead is a tree whose disk fails at each read of the file at.
 type brokenRead struct {
 	port.Tree
-	at    string
-	reads atomic.Int32
+	at string
 }
 
 func (b *brokenRead) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
-	if p == b.at && b.reads.Add(1) > 1 {
+	if p == b.at {
 		return nil, errors.New("input/output error")
 	}
 	return b.Tree.ReadWithin(root, p, limit, names)
 }
 
-// TestProjectInitOverAPlacedFileItCannotReadAgain: a file the release places
-// is read again after the release was held to its hash. One that changed in
+// TestProjectInitOverAPlacedFileItCannotRead: a file the release places is
+// read after the release was held to its hash. One that changed in
 // between ends the run refused, with the line that reads it anew; a disk that
 // fails there is no refusal and ends the run failed. Neither writes a file.
 // Planted failure: a changed file ended failed, or a broken disk refused.
-func TestProjectInitOverAPlacedFileItCannotReadAgain(t *testing.T) {
+func TestProjectInitOverAPlacedFileItCannotRead(t *testing.T) {
 	t.Parallel()
 	const conf = "presets/standin/standin.conf"
 	ended := func(t *testing.T, over func(port.Tree) port.Tree) coreapi.Outcome {

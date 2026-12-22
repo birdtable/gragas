@@ -34,6 +34,7 @@ func TestASwitchStopsWhereThereIsNoReleaseToLeaveOrNoneToReach(t *testing.T) {
 		{name: "a folder pin", pin: switchPin("../acme", ""), rulebook: "globex", version: "2.0.0", hint: "gragas status", says: "there is none to leave"},
 		{name: "the same rulebook", pin: switchPin("https://example.test/acme", "1.2.0"), rulebook: "acme", version: "1.3.0", hint: "gragas status", says: "an upgrade, not a switch"},
 		{name: "no version", pin: switchPin("https://example.test/acme", "1.2.0"), rulebook: "globex", version: "latest", hint: "by its version", says: `globex at "latest", which is not a version`},
+		{name: "an address for each", pin: switchPin("https://example.test/acme", "1.2.0"), rulebook: "https://someone:made-up@host.example/r", version: "https://made-up@host.example", hint: "by its version", says: `names (not shown) at "(not shown)", which`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

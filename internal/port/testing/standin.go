@@ -71,12 +71,8 @@ func (p *StandinPlugin) standinUnserved(body canon.Value) error {
 		return nil
 	}
 	if v, ok := o["tool_version"].(canon.String); ok {
-		served, err := model.ParseRange(p.Facts.ToolVersions)
-		if err != nil {
-			return fmt.Errorf("the standin's own tool_versions: %w", err)
-		}
-		if in, err := model.InRange(served, string(v)); err == nil && !in {
-			return standinError(plugin.CodeUnsupported, "/tool_version", "the standin serves tool versions %s, not %s", p.Facts.ToolVersions, v)
+		if err := p.standinServes(string(v)); err != nil {
+			return err
 		}
 	}
 	if t, ok := o["target"].(canon.String); ok && t != canon.String(plugin.TargetSource) {
@@ -336,4 +332,23 @@ func standinPreset(in plugin.PresetRequest) (plugin.PresetResponse, error) {
 		b.WriteString("\n")
 	}
 	return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: b.String()}}}, nil
+}
+
+// standinServes is nil where the standin serves the tool version v. A version
+// that is not of three parts is judged by its major, as standin.wasm judges it;
+// one with no number for a major is left to the request's own reading.
+func (p *StandinPlugin) standinServes(v string) error {
+	served, err := model.ParseRange(p.Facts.ToolVersions)
+	if err != nil {
+		return fmt.Errorf("the standin's own tool_versions: %w", err)
+	}
+	in, err := model.InRange(served, v)
+	if err != nil {
+		major, _, _ := strings.Cut(v, ".")
+		in, err = model.InRange(served, major+".0.0")
+	}
+	if err == nil && !in {
+		return standinError(plugin.CodeUnsupported, "/tool_version", "the standin serves tool versions %s, not %s", p.Facts.ToolVersions, v)
+	}
+	return nil
 }

@@ -41,7 +41,11 @@ func CoverageProject(ctx context.Context, p port.Ports, start, pinFile string, a
 	if err != nil {
 		return model.Coverage{}, fmt.Errorf("derive what the release holds: %w", err)
 	}
-	up, err := readUpstream(p.Tree, l.Rulebook, "")
+	read, refused := heldRulebook(p, l)
+	up, err := readUpstream(read.Tree, l.Rulebook, "")
+	if r := refused(); r != nil {
+		return model.Coverage{}, r
+	}
 	if err != nil {
 		return model.Coverage{}, err
 	}

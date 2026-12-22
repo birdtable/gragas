@@ -76,6 +76,11 @@ func (h oneCommit) WorkObjects(_ context.Context, root model.Root, paths []strin
 	return out, nil
 }
 
+// LinkTexts answers no link: the crash journeys' trees hold none.
+func (oneCommit) LinkTexts(context.Context, model.Root, string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
 func (h oneCommit) Blob(_ context.Context, root model.Root, _, p string) ([]byte, error) {
 	return h.tree.Read(root, p)
 }

@@ -72,6 +72,19 @@ func unseededTable() []unseededCase {
 		{method: "FileJournal.Recover", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Recover(root) }},
 		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},
 		{method: "FileJournal.Forget", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Forget(root, "r") }},
+		{method: "Seals.Seal", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
+			if err := p.Seals.Seal("explain/a", model.Digest("sha256:"+strings.Repeat("a", 64))); err != nil {
+				return err
+			}
+			return errAnswered
+		}},
+		{method: "Seals.Sealed", answers: fs.ErrNotExist, call: func(_ context.Context, p port.Ports) error { _, err := p.Seals.Sealed("explain/a"); return err }},
+		{method: "Seals.KeepOnly", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
+			if err := p.Seals.KeepOnly(nil); err != nil {
+				return err
+			}
+			return errAnswered
+		}},
 		{method: "Dependencies.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Dependencies.Read(root, "go.mod"); return err }},
 		{method: "Store.Load", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Store.Load(ctx, []ddl.Table{{Name: "t"}}, nil, nil, nil)
@@ -115,6 +128,10 @@ func unseededTable() []unseededCase {
 		}},
 		{method: "Remote.Sum", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Remote.Sum(ctx, root)
+			return err
+		}},
+		{method: "Remote.SumFiles", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Remote.SumFiles(ctx, root)
 			return err
 		}},
 		{method: "Remote.Discard", call: func(ctx context.Context, p port.Ports) error {

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
 // ConfigFile is the settings file --config names in args, as an absolute
@@ -18,7 +19,8 @@ import (
 // flag's value is never taken for the flag, and nothing after -- is read. A
 // line the tree cannot parse names none here, and the run then ends on the
 // usage error. A relative path is from the working folder, since a person
-// typed it there.
+// typed it there. An address that may hold a login (coreapi.ShownArgs) is
+// answered as typed: made a path, it would be a clean one, and shown.
 func ConfigFile(ctx context.Context, args []string) string {
 	tree := (&session{}).newRoot(ctx)
 	c, rest, err := tree.Find(args)
@@ -35,6 +37,9 @@ func ConfigFile(ctx context.Context, args []string) string {
 	file, err := c.Flags().GetString(strings.TrimPrefix(config.ConfigFlag, "--"))
 	if err != nil || file == "" {
 		return ""
+	}
+	if coreapi.ShownWord(file) != file {
+		return file
 	}
 	if abs, err := filepath.Abs(file); err == nil {
 		return abs

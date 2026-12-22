@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -197,7 +198,7 @@ func TestTheHeldChildWritesNothingThroughALinkedCodeFile(t *testing.T) {
 func TestASandboxedPrepareAnswersTheLevelOnlyOnceTheStartCheckPassed(t *testing.T) {
 	t.Parallel()
 	dir, deps := cache(t), cache(t)
-	if sc, err := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: linuxBlock}).Prepare(t.Context(), model.Prepare{Level: model.Sandboxed}); !errors.Is(err, port.ErrUnavailable) || sc != (model.Scratch{}) {
+	if sc, err := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: linuxBlock}).Prepare(t.Context(), model.Prepare{Level: model.Sandboxed}); !errors.Is(err, port.ErrUnavailable) || !reflect.DeepEqual(sc, model.Scratch{}) {
 		t.Errorf("no start check: %+v, %v; want unavailable", sc, err)
 	}
 	var asked []string
@@ -214,7 +215,7 @@ func TestASandboxedPrepareAnswersTheLevelOnlyOnceTheStartCheckPassed(t *testing.
 	}})
 	p := model.Prepare{Level: model.Sandboxed, Resolve: model.Link{Path: "node_modules", Dir: filepath.ToSlash(deps)}}
 	sc, err := s.Prepare(t.Context(), p)
-	if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), "landlock ABI 3") || sc != (model.Scratch{}) {
+	if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), "landlock ABI 3") || !reflect.DeepEqual(sc, model.Scratch{}) {
 		t.Errorf("a failed check: %+v, %v; want unavailable with its reason", sc, err)
 	}
 	if left := runs(t, dir); len(left) != 0 {
@@ -224,6 +225,13 @@ func TestASandboxedPrepareAnswersTheLevelOnlyOnceTheStartCheckPassed(t *testing.
 	sc, err = s.Prepare(t.Context(), p)
 	if err != nil || sc.Level != model.Sandboxed || sc.Linked != filepath.ToSlash(deps) {
 		t.Fatalf("a passed check: %+v, %v; want the sandboxed level with %s linked", sc, err, deps)
+	}
+	// A second folder that is none refuses the whole run, naming it.
+	gone := filepath.ToSlash(filepath.Join(deps, "gone"))
+	two := p
+	two.Above = []model.Link{{Path: "up/node_modules", Dir: gone}}
+	if _, err := s.Prepare(t.Context(), two); err == nil || !strings.Contains(err.Error(), gone) {
+		t.Errorf("a missing second folder: %v; want a refusal naming %s", err, gone)
 	}
 	// Each scratch is released, which lets go of its lock: Windows refuses to remove a folder
 	// that holds a file open.
@@ -313,11 +321,30 @@ func TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatClosesTheNetwork(t *t
 		asked := false
 		s := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: row.gives, StartCheck: func(context.Context, string) error { asked = true; return nil }})
 		sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
-		if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), row.says) || sc != (model.Scratch{}) || asked {
+		if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), row.says) || !reflect.DeepEqual(sc, model.Scratch{}) || asked {
 			t.Errorf("%s: %+v, %v, the check asked %v; want unavailable naming %q, the check never asked", name, sc, err, asked, row.says)
 		}
 		if left := runs(t, dir); len(left) != 0 {
 			t.Errorf("%s: left %v", name, left)
 		}
+	}
+}
+
+// TestASecondFolderThatIsALinkIsRefused: a folder above the first is held to
+// what the first is held to.
+// Planted: the first link checked alone (red: the second is linked).
+func TestASecondFolderThatIsALinkIsRefused(t *testing.T) {
+	t.Parallel()
+	dir, deps, beside := cache(t), cache(t), cache(t)
+	link := filepath.Join(beside, "node_modules")
+	testenv.Link(t, deps, link)
+	_, err := sandbox.New(sandbox.Config{Dir: dir}).Prepare(t.Context(), model.Prepare{Level: model.Isolated,
+		Resolve: model.Link{Path: "pkg/node_modules", Dir: filepath.ToSlash(deps)},
+		Above:   []model.Link{{Path: "node_modules", Dir: filepath.ToSlash(link)}}})
+	if !errors.Is(err, port.ErrRefused) {
+		t.Errorf("a second folder that is a link = %v, want it refused", err)
+	}
+	if left := runs(t, dir); len(left) != 0 {
+		t.Errorf("left %v", left)
 	}
 }

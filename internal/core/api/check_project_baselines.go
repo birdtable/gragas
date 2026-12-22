@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // notCheckedGrowth begins the row of a baseline growth that was not checked.
@@ -49,7 +50,13 @@ func baselineChecks(ctx context.Context, l project.Loaded, name, today string, a
 	if unjudged > 0 {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the zero-by of " + model.Plural(unjudged, "baseline") + " was not checked: no date was given"})
 	}
-	base, why := baselinesAtBase(ctx, l, file, ask)
+	base, why, linked := baselinesAtBase(ctx, l, file, ask)
+	if linked != "" {
+		out.Findings = append(out.Findings, gateFinding(model.GateBaselineGrown, "baselines", file, 0,
+			linked+" is a symbolic link at the merge base, so no count was compared",
+			"put the file itself there on the base branch, with no link on its path"))
+		return out
+	}
 	if why != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: notCheckedGrowth + why})
 		return out
@@ -145,31 +152,42 @@ func baselineSays(b model.Baseline) string {
 
 // baselinesAtBase reads the baselines file as the merge base of HEAD and the
 // base ref holds it: none when the base lacks the file, or why it could not.
-func baselinesAtBase(ctx context.Context, l project.Loaded, file string, ask ProjectAsk) (model.Baselines, string) {
+func baselinesAtBase(ctx context.Context, l project.Loaded, file string, ask ProjectAsk) (held model.Baselines, why, linked string) {
 	if ask.OpenHistory == nil {
-		return model.Baselines{}, "this build reads no git history"
+		return model.Baselines{}, "this build reads no git history", ""
 	}
 	if ask.BaseRef == "" {
-		return model.Baselines{}, "no base ref is named: set " + BaseRefKey + " in the settings file, or " + BaseRefVar
+		return model.Baselines{}, "no base ref is named: set " + BaseRefKey + " in the settings file, or " + BaseRefVar, ""
 	}
 	h, err := ask.OpenHistory()
 	if err != nil {
-		return model.Baselines{}, "the history could not be opened: " + err.Error()
+		return model.Baselines{}, "the history could not be opened: " + err.Error(), ""
 	}
 	base, err := h.Base(ctx, l.Root, ask.BaseRef, "HEAD")
 	if err != nil {
-		return model.Baselines{}, "no merge base of " + ask.BaseRef + " and HEAD: " + err.Error()
+		return model.Baselines{}, "no merge base of " + ask.BaseRef + " and HEAD: " + err.Error(), ""
 	}
 	data, err := h.Blob(ctx, l.Root, base, file)
 	switch {
+	case errors.Is(err, port.ErrLinked):
+		return model.Baselines{}, "", linkPath(err, file)
 	case errors.Is(err, fs.ErrNotExist):
-		return model.Baselines{}, ""
+		return model.Baselines{}, "the base has no baselines, so no count was compared", ""
 	case err != nil:
-		return model.Baselines{}, file + " could not be read at the merge base: " + err.Error()
+		return model.Baselines{}, file + " could not be read at the merge base: " + err.Error(), ""
 	}
-	held, err := project.ParseBaselines(file+" at the merge base", data)
+	held, err = project.ParseBaselines(file+" at the merge base", data)
 	if err != nil {
-		return model.Baselines{}, err.Error()
+		return model.Baselines{}, err.Error(), ""
 	}
-	return held, ""
+	return held, "", ""
+}
+
+// linkPath is the path of the link an error matching port.ErrLinked names, or
+// file when it names none.
+func linkPath(err error, file string) string {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
+		return pe.Path
+	}
+	return file
 }

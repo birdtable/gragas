@@ -56,7 +56,13 @@ func extendsOf(e *mc.RulebookExtends) *model.Extends {
 	if source != "" && !model.PortableSource(source) {
 		source, refused = "", true
 	}
-	return &model.Extends{Rulebook: string(e.Rulebook), Version: string(e.Version), Source: source, SourceRefused: refused, ContentHash: model.Digest(e.ContentHash)}
+	// the parent's name is any text there: one spelled as an address with a login
+	// in it is said nowhere, and no release is looked for by it
+	name := string(e.Rulebook)
+	if model.SecretFault(name) != "" {
+		name = "(its name is not shown)"
+	}
+	return &model.Extends{Rulebook: name, Version: string(e.Version), Source: source, SourceRefused: refused, ContentHash: model.Digest(e.ContentHash)}
 }
 
 func ruleRead(r mc.Rule) model.Rule {

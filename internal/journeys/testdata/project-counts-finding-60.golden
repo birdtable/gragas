@@ -6,8 +6,8 @@ Findings
 kind    about   what is wrong, and the fix
 counts  a.go:3  go.errors.5 (gragas directive): is a new
                 nolint directive (1 against 0 at the merge
-                base): //nolint:errcheck Fix: take the new
-                line out, or take out an old one of its kind
+                base) Fix: take the new line out, or take
+                out an old one of its kind
 
 Not checked
   none of the rules of the part go binds a tool, so no tool

@@ -103,6 +103,10 @@ func (s *session) ruleWord(ctx context.Context, cmd kit.Cmd, mk rulePlanner) int
 // ruleStore plans with mk, shows the plan and writes it only when --apply was
 // given: --apply is the only way a rule command writes.
 func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanner) int {
+	argv, _ := ruleArgv(c, c.Flags().Args())
+	if code, ok := s.noAddressTyped(c, argv); !ok {
+		return code
+	}
 	root, ok := s.folder()
 	if !ok {
 		return exit.Failed
@@ -201,7 +205,7 @@ func (s *session) asked(ctx context.Context, c *cobra.Command, qs []prompted) (c
 			return s.end(ending{word: model.Declined, what: "no answer to: " + q.ask, next: helpLine(c)}), false
 		}
 		if err := c.Flags().Set(name, answer); err != nil {
-			return s.end(ending{word: model.Usage, what: fmt.Sprintf("%s cannot be %q: %v", q.flag, answer, err), next: helpLine(c)}), false
+			return s.end(ending{word: model.Usage, what: fmt.Sprintf("%s cannot be %q: %v", q.flag, coreapi.ShownWord(answer), err), next: helpLine(c)}), false
 		}
 		*q.to = answer
 	}

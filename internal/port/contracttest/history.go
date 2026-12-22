@@ -205,6 +205,38 @@ type mergeBases interface {
 	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
 }
 
+// linkTexts is History's capability LinkTexts, which a caller tests for by
+// type assertion (port.History).
+type linkTexts interface {
+	LinkTexts(ctx context.Context, root model.Root, rev string) (map[string]string, error)
+}
+
+// linkTextsOf is h's capability LinkTexts, which every History of this module
+// answers.
+func linkTextsOf(t *testing.T, h port.History) linkTexts {
+	t.Helper()
+	lt, ok := h.(linkTexts)
+	if !ok {
+		t.Fatalf("the History %T does not name its links' texts (History.LinkTexts)", h)
+	}
+	return lt
+}
+
+// historyBlobAtLinks holds Blob, at a link and below one, to port.ErrLinked
+// with the link's own path.
+func historyBlobAtLinks(t *testing.T, h port.History, root model.Root) {
+	t.Helper()
+	for _, p := range []string{"ln", "ln/x"} {
+		got, err := h.Blob(t.Context(), root, commitOdd, p)
+		if !errors.Is(err, port.ErrLinked) || errors.Is(err, fs.ErrNotExist) || got != nil {
+			t.Errorf("Blob(odd, %s) = %q, %v; want port.ErrLinked, not fs.ErrNotExist", p, got, err)
+		}
+		if pe, ok := errors.AsType[*fs.PathError](err); !ok || pe.Path != "ln" {
+			t.Errorf("Blob(odd, %s): %v; want the path of the link, ln", p, err)
+		}
+	}
+}
+
 // historyBases holds Bases, which every History of this module answers
 // (History.Bases), to the one commit Base answers, in a list, to an empty
 // list for histories with no commit in common, and to ErrNoRev for a rev
@@ -437,9 +469,14 @@ func historyBlobsMany(t *testing.T, h port.History, root model.Root) {
 func historyBlobsRefused(t *testing.T, h port.History, root model.Root) {
 	t.Helper()
 	t.Run("blobs of a path the rev lacks, a link or a missing rev answer as Blob does, with no content", func(t *testing.T) {
-		for _, c := range [][2]string{{"v1", "empty"}, {"v1", "rules"}, {"v2", "nowhere/x"}, {commitOdd, "ln"}, {"", "ln"}} {
+		for _, c := range [][2]string{{"v1", "empty"}, {"v1", "rules"}, {"v2", "nowhere/x"}} {
 			if got, err := h.Blobs(t.Context(), root, c[0], []string{"README", c[1]}); !errors.Is(err, fs.ErrNotExist) || got != nil {
 				t.Errorf("Blobs(%q, README and %s) = %q, %v; want fs.ErrNotExist and no content", c[0], c[1], got, err)
+			}
+		}
+		for _, rev := range []string{commitOdd, ""} {
+			if got, err := h.Blobs(t.Context(), root, rev, []string{"README", "ln"}); !errors.Is(err, port.ErrLinked) || got != nil {
+				t.Errorf("Blobs(%q, README and ln) = %q, %v; want port.ErrLinked and no content", rev, got, err)
 			}
 		}
 		if got, err := h.Blobs(t.Context(), root, "v9", []string{"README"}); !errors.Is(err, port.ErrNoRev) || errors.Is(err, fs.ErrNotExist) || got != nil {
@@ -491,22 +528,31 @@ func historyCommits(t *testing.T, h port.History, root model.Root) {
 }
 
 // historyLinks holds Files to a symbolic link of a tree or of the index
-// marked as one, with the length of the path it names, and Blob to never
-// reading it (a link staged in the index among them).
+// marked as one, with the length of the path it names, Blob to answering
+// port.ErrLinked at one and below one, never fs.ErrNotExist, and LinkTexts to
+// the path each names.
 func historyLinks(t *testing.T, h port.History, root model.Root) {
 	t.Helper()
+	lt := linkTextsOf(t, h)
 	t.Run("a link of a tree is an entry marked Link, which Blob never reads", func(t *testing.T) {
 		want := []model.Entry{{Path: "README", Size: 8}, {Path: "empty"}, {Path: "ln", Size: 6, Link: true}, {Path: "rules/a.yaml", Size: 4}, {Path: "side.txt", Size: 5}}
 		if got, err := h.Files(t.Context(), root, commitOdd); err != nil || !reflect.DeepEqual(unnamed(got), want) {
 			t.Errorf("Files(odd) = %+v, %v; want %+v", unnamed(got), err, want)
 		}
-		if got, err := h.Blob(t.Context(), root, commitOdd, "ln"); !errors.Is(err, fs.ErrNotExist) || got != nil {
-			t.Errorf("Blob(odd, ln) = %q, %v; want fs.ErrNotExist", got, err)
+		historyBlobAtLinks(t, h, root)
+		if got, err := lt.LinkTexts(t.Context(), root, commitOdd); err != nil || !reflect.DeepEqual(got, map[string]string{"ln": "README"}) {
+			t.Errorf("LinkTexts(odd) = %q, %v; want ln to README", got, err)
+		}
+		if got, err := lt.LinkTexts(t.Context(), root, "v2"); err != nil || len(got) != 0 {
+			t.Errorf("LinkTexts(v2) = %q, %v; want none", got, err)
+		}
+		if _, err := lt.LinkTexts(t.Context(), root, "v9"); !errors.Is(err, port.ErrNoRev) {
+			t.Errorf("LinkTexts(v9): %v; want port.ErrNoRev", err)
 		}
 	})
 	t.Run("a link of the index is never read by Blob as a file", func(t *testing.T) {
-		if got, err := h.Blob(t.Context(), root, "", "ln"); !errors.Is(err, fs.ErrNotExist) || got != nil {
-			t.Errorf("Blob(index, ln) = %q, %v; want fs.ErrNotExist", got, err)
+		if got, err := h.Blob(t.Context(), root, "", "ln"); !errors.Is(err, port.ErrLinked) || got != nil {
+			t.Errorf("Blob(index, ln) = %q, %v; want port.ErrLinked", got, err)
 		}
 	})
 }

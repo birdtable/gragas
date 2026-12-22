@@ -135,7 +135,16 @@ func (c *cacheWorld) cache(version string) project.Cache {
 	return project.Cache{
 		Tree: c.tree, Owned: c.store, Writer: c.store, Folder: model.Root(cacheAbs),
 		Rel: cacheRel, Abs: func(rel string) string { return path.Join(cacheAbs, rel) },
-		Version: version, Clock: c.clock,
+		Version: version, Clock: c.clock, Seals: c.w.Ports().Seals,
+	}
+}
+
+// seal keeps the digest of the cache file f as it is now, as if gragas had
+// written it so: what is left to refuse it is its own form.
+func (c *cacheWorld) seal(t *testing.T, f string) {
+	t.Helper()
+	if err := c.w.Ports().Seals.Seal(f, model.Digest(digest.Prefixed(c.store.files[f]))); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -265,7 +274,8 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 
 // TestACacheFileThatCannotBeTrustedIsRebuilt plants a kept index cut short,
 // with another digest, of another format, kind or version, or in a folder
-// another account can write: each is rebuilt, and never half used.
+// another account can write, each with its digest kept as if gragas had
+// written it: each is rebuilt, and never half used.
 func TestACacheFileThatCannotBeTrustedIsRebuilt(t *testing.T) {
 	t.Parallel()
 	plants := map[string]func(c *cacheWorld, data []byte) []byte{
@@ -292,6 +302,7 @@ func TestACacheFileThatCannotBeTrustedIsRebuilt(t *testing.T) {
 			c.explain(t, "1.0.0", &builds)
 			f := c.explainFile()
 			c.store.files[f] = plant(c, c.store.files[f])
+			c.seal(t, f)
 			idx, warm := c.explain(t, "1.0.0", &builds)
 			if warm || builds != 2 || len(idx.Rows) != 1 || idx.Rows[0].ID != "go.errors.1" {
 				t.Errorf("explain over a planted file: warm %v, builds %d, rows %v; want a rebuild", warm, builds, idx.Rows)

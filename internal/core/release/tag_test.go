@@ -99,6 +99,34 @@ func tagFiles(bundle string) map[string]string {
 	return files
 }
 
+// TestAWalkOfNoFileHoldsTheTagsFolderToNone: a walk that names no file, its
+// list nil, is still the walk the folder is held to, so a folder that holds a
+// bundle is refused by the bundle's name.
+// Risk: a walk with nothing in it read as no walk, and a tag that states the
+// fingerprint of an empty folder for one that is not.
+func TestAWalkOfNoFileHoldsTheTagsFolderToNone(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	book := w.Seed("/releases/"+version, map[string]string{release.BundlePath: aBundle(name, version, version)})
+	got, err := release.PlanTag(w.Ports().Tree, book, model.TreeSum{Root: book, Fingerprint: aSum})
+	r, ok := errors.AsType[*release.Refused](err)
+	if !ok || r.Cause != release.FileChanged || !strings.Contains(r.Msg, release.BundlePath) {
+		t.Errorf("PlanTag = %+v, %v; want bundle.json refused as changed", got, err)
+	}
+}
+
+// walkedAs is the walk of the folder book, its fingerprint the one given, so a
+// message that states it states the caller's.
+func walkedAs(t *testing.T, w *porttest.World, book model.Root, fingerprint string) model.TreeSum {
+	t.Helper()
+	got, err := w.Ports().Remote.SumFiles(t.Context(), book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Fingerprint = fingerprint
+	return got
+}
+
 // aBundle is a bundle of contract and format this engine reads, naming
 // the rulebook and the release version given.
 func aBundle(rulebook, own, rel string) string {
@@ -114,7 +142,7 @@ func TestATagIsPlannedFromTheBundleAndTheFingerprintGiven(t *testing.T) {
 	w := porttest.NewWorld(t)
 	files := tagFiles(aBundle(name, version, version))
 	book := w.Seed("/releases/"+version, files)
-	plan, err := release.PlanTag(w.Ports().Tree, book, aSum)
+	plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +184,7 @@ func TestAFolderThatIsNotAReleaseIsNotTagged(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			book := w.Seed("/releases/"+version, c.files)
-			plan, err := release.PlanTag(w.Ports().Tree, book, aSum)
+			plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
 			if plan.Message != "" {
 				t.Errorf("PlanTag = %+v; want no message", plan)
 			}
@@ -171,7 +199,7 @@ func TestAFolderOfAnotherContractMajorIsNotReadyToTag(t *testing.T) {
 	w := porttest.NewWorld(t)
 	files := tagFiles(strings.Replace(aBundle(name, version, version), `"contract":"`+model.ContractVersion+`"`, `"contract":"99.0"`, 1))
 	book := w.Seed("/releases/"+version, files)
-	_, err := release.PlanTag(w.Ports().Tree, book, aSum)
+	_, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
 	if nr, ok := errors.AsType[*release.NotReady](err); !ok || nr.Theirs != "99.0" {
 		t.Fatalf("%v; want not ready on contract 99.0", err)
 	}
@@ -186,7 +214,7 @@ func TestTheFingerprintIsTheCallersAndNoFileOfTheFolders(t *testing.T) {
 	other := release.TreeHash + strings.Repeat("f", 64)
 	files["fingerprint"] = other + "\n"
 	book := w.Seed("/releases/"+version, files)
-	plan, err := release.PlanTag(w.Ports().Tree, book, aSum)
+	plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
 	if err != nil {
 		t.Fatal(err)
 	}

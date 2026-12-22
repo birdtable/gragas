@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -34,50 +34,51 @@ func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.
 // judge the project: a folder's own, or those a release lists at its root,
 // each with the digest the list gives it. A release that lists none holds its
 // rules in its bundle alone.
-func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (string, []model.StoreFile, error) {
+func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (dir string, out []model.StoreFile, unheld model.QueryUnheld, err error) {
 	if l.Pin.Version == "" {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		if err != nil {
-			return "", nil, err
+			return "", nil, unheld, err
 		}
 		dir, files, err := bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
 		if err != nil {
-			return "", nil, err
+			return "", nil, unheld, err
 		}
 		g, err := proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Releases.Contracts))
 		if err != nil {
-			return "", nil, fmt.Errorf("read the proof grid: %w", err)
+			return "", nil, unheld, fmt.Errorf("read the proof grid: %w", err)
 		}
 		// status reads no chain in a project, so nothing is blocked here.
 		facts, err := standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), model.Chain{})
 		if err != nil {
-			return "", nil, err
+			return "", nil, unheld, err
 		}
 		history, err := bookHistoryFiles(p.Tree, l.Rulebook, dir)
-		return dir, append(append(files, facts...), history...), err
+		return dir, append(append(files, facts...), history...), unheld, err
 	}
 	got, book, err := releaseAtLock(ctx, p, l, ask)
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	files, err := releaseTables(p.Tree, got.held, l.Pin)
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	g, _, err := releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Releases.Contracts))
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	if err := placeBindings(book.Rules, files); err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	// A release lists no history.jsonl: a bundle holds the history.
 	history, err := historyFiles(bundleHistory(got.history))
-	return "", append(append(files, facts...), history...), err
+	unheld.History = got.fromTables
+	return "", append(append(files, facts...), history...), unheld, err
 }
 
 // placeBindings gives each binding of rules, read from a release's bundle, the
@@ -125,17 +126,15 @@ func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model
 	}
 	var files []model.StoreFile
 	for _, name := range names {
-		want, ok := listed[name]
-		if !ok {
+		if _, ok := listed[name]; !ok {
 			continue
 		}
-		data, err := tree.ReadWithin(held.Root, name, release.MaxFile, port.AnyName)
-		if err != nil {
-			return nil, fmt.Errorf("read %s of the release: %w", name, err)
+		data, err := listedFile(tree, held, name, "")
+		if _, refused := errors.AsType[*release.Refused](err); refused {
+			return nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, pin.Version, pin.Rulebook), Err: err}
 		}
-		if digest.Hex(data) != want {
-			return nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, pin.Version, pin.Rulebook),
-				Err: &release.Refused{Cause: release.FileChanged, Msg: name + " changed"}}
+		if err != nil {
+			return nil, err
 		}
 		files = append(files, model.StoreFile{Name: name, Data: data})
 	}
@@ -153,5 +152,10 @@ func wholeBook(ctx context.Context, rb port.Rulebook) error {
 	if len(got.Rows) == 0 {
 		return nil
 	}
-	return &queryNotReady{msg: fmt.Sprintf("the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", cell[string](got.Rows[0][0]))}
+	// a release's tables are another party's: a name there may be an address
+	from := cell[string](got.Rows[0][0])
+	if model.SecretFault(from) != "" {
+		from = "another one (its name is not shown)"
+	}
+	return &queryNotReady{msg: fmt.Sprintf("the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", from)}
 }

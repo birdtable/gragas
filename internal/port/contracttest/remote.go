@@ -3,10 +3,12 @@ package contracttest
 import (
 	"errors"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -178,6 +180,25 @@ func remoteSum(t *testing.T, s RemoteSetup) {
 	}
 	if again, err := s.R.Sum(t.Context(), root); err != nil || again != sum {
 		t.Errorf("Sum again = %q, %v; want %q", again, err, sum)
+	}
+	walked, err := s.R.SumFiles(t.Context(), root)
+	if err != nil || walked.Root != root || walked.Fingerprint != sum {
+		t.Errorf("SumFiles = %q of %q, %v; want Sum's %q of %q", walked.Fingerprint, walked.Root, err, sum, root)
+	}
+	want := map[string]string{}
+	for p := range TheRelease() {
+		text, err := s.Read(root, p)
+		if err != nil {
+			t.Fatalf("read %s of the fetched release: %v", p, err)
+		}
+		want[p] = digest.Hex([]byte(text))
+	}
+	if !maps.Equal(walked.Files, want) {
+		t.Errorf("SumFiles lists %v, want each file of the release by the digest of its bytes, %v", walked.Files, want)
+	}
+	s.Plant(root, ".git/HEAD", "ref: refs/heads/planted\n")
+	if beside, err := s.R.SumFiles(t.Context(), root); err != nil || beside.Fingerprint != sum || !maps.Equal(beside.Files, want) {
+		t.Errorf("SumFiles beside a planted .git/HEAD = %q, %v, %v; want %q and the release's files alone", beside.Fingerprint, beside.Files, err, sum)
 	}
 	s.Plant(root, "rules.yaml", "r: 2\n")
 	cached, err := s.Fetched(s.From, "v1")

@@ -158,6 +158,7 @@ func TestTheSharedQueriesGiveTheExplorersRowsOnTheEnginesStore(t *testing.T) {
 		names = append(names, q.Name)
 	}
 	slices.Sort(asked)
+	slices.Sort(names)
 	if !slices.Equal(asked, names) {
 		t.Fatalf("the module holds %v, the expected rows ask %v: each query has its rows", names, asked)
 	}

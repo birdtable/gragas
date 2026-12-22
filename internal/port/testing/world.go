@@ -100,6 +100,10 @@ type World struct {
 	// dependencies is the rows Dependencies.Read answers for each root.
 	dependencies map[depKey][]model.Dependency
 	depErrs      map[depKey]error
+	// seals is the digest Seals keeps of each cache file, and sealsErr what
+	// every method of it answers instead when set.
+	seals    map[string]model.Digest
+	sealsErr error
 
 	// Writes is every Replace and Remove the Writer took, and every write a run of the
 	// FileJournal took, in order.
@@ -140,7 +144,7 @@ func (w *World) Ports() port.Ports {
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
 		Plugins: &w.plugins, FileJournal: fileJournalPort{w},
-		Dependencies: dependenciesPort{w}, Store: storePort{w},
+		Dependencies: dependenciesPort{w}, Store: storePort{w}, Seals: sealsPort{w},
 	}
 }
 

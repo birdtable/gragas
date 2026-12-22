@@ -32,12 +32,13 @@ import (
 // cannot be opened or a file that cannot be read; a bundle that fails a check
 // is no error, it is the answer.
 func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTest, err error) {
-	dir = path.Clean(dir)
-	out := model.PluginTest{Schema: model.PluginTestSchema, Bundle: dir, Cases: []string{}, Checks: []model.PluginCheck{}}
-	root, err := p.Tree.Open(dir)
-	if err != nil {
-		return out, fmt.Errorf("the bundle %s could not be opened: %w", dir, err)
+	out := model.PluginTest{Schema: model.PluginTestSchema, Cases: []string{}, Checks: []model.PluginCheck{}}
+	root, name, err := openTyped(p.Tree, "bundle", dir)
+	if out.Bundle = name; err != nil {
+		return out, err
 	}
+	dir = path.Clean(dir)
+	out.Bundle = dir
 	b := plugintest.Bundle{Version: path.Base(dir), Name: path.Base(path.Dir(dir))}
 	if b.Manifest, err = readOptional(p, root, pluginbundle.ManifestFile); err != nil {
 		return out, err
@@ -46,13 +47,13 @@ func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTe
 		return out, err
 	}
 	b.HasWasm = b.Wasm != nil
-	if b.Cases, err = pluginCases(p, root, dir); err != nil {
+	if b.Cases, err = pluginCases(p, root, name); err != nil {
 		return out, err
 	}
 	for _, c := range b.Cases {
 		out.Cases = append(out.Cases, c.Name)
 	}
-	if b.Recordings, err = pluginRecordings(p, root, dir); err != nil {
+	if b.Recordings, err = pluginRecordings(p, root, name); err != nil {
 		return out, err
 	}
 	if b.HasWasm {

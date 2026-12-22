@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"math"
 	"path"
 	"path/filepath"
@@ -261,6 +262,10 @@ func (t *tree) throughFile(dir string) bool {
 	return false
 }
 
+// errNotFolder is what List's *fs.PathError holds for a dir that names a file
+// or goes through one, as host/fs words it.
+var errNotFolder = errors.New("is not a folder")
+
 // under is dir with its links followed, once it is a folder a walk can list:
 // "" for the root. The root too is there while something is below it, once a
 // walk was thrown away.
@@ -279,7 +284,7 @@ func (t *tree) under(dir string, walk int) (string, error) {
 		return "", nil
 	}
 	if t.throughFile(real) {
-		return "", &fs.PathError{Op: "list", Path: dir, Err: errors.New("is not a folder")}
+		return "", &fs.PathError{Op: "list", Path: dir, Err: errNotFolder}
 	}
 	if walk > 1 && !t.isDir(real) {
 		return "", wentAway(dir)
@@ -679,7 +684,7 @@ func (x treePort) Within(root model.Root, abs string) (string, error) {
 	}
 	if target, ok := t.links[rel]; ok && t.linked("within", path.Dir(rel)) == nil {
 		if to := path.Join(path.Dir(rel), target); inside(to) == nil && to != "." {
-			return "", fmt.Errorf("within %s: %w to %s", abs, port.ErrLinked, to)
+			return "", fmt.Errorf("within %s: %w", abs, &model.LinkedError{To: to, Err: port.ErrLinked})
 		}
 	}
 	if err := t.linked("within", rel); err != nil {
@@ -742,7 +747,27 @@ func (x treePort) FS(root model.Root) (fs.FS, error) {
 		}
 		view[p] = &fstest.MapFile{Data: []byte(c)}
 	}
-	return view, nil
+	listed := map[string]*fstest.MapFile{}
+	for p := range t.links {
+		if t.linked("view", path.Dir(p)) == nil {
+			listed[p] = &fstest.MapFile{Mode: fs.ModeSymlink}
+		}
+	}
+	return linkView{MapFS: view, links: listed}, nil
+}
+
+// linkView is a view that lists each link as one, as a folder's own listing
+// shows it, and opens nothing at or through it.
+type linkView struct {
+	fstest.MapFS
+	links map[string]*fstest.MapFile
+}
+
+func (v linkView) ReadDir(name string) ([]fs.DirEntry, error) {
+	all := fstest.MapFS{}
+	maps.Copy(all, v.MapFS)
+	maps.Copy(all, v.links)
+	return all.ReadDir(name)
 }
 
 // resolve is p, a path inside t, with every link on it followed: one whose

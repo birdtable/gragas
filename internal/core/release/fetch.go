@@ -56,6 +56,11 @@ type Want struct {
 	// lock. Decides nothing: a tag that now names another commit is a warning
 	// (Fetched.Moved), since the fingerprint is what holds the release.
 	Commit string
+	// Sum is the walk this run already made of the release's folder, the zero
+	// value for none, and the folder is then walked. Decides, for the folder it
+	// was made of and no other: its fingerprint and digests are taken, and the
+	// folder is not walked again.
+	Sum model.TreeSum
 }
 
 // Moved is a tag that names another commit than the lock holds it at.
@@ -108,13 +113,16 @@ type Fetched struct {
 //   - the tag's message is no release's (TagMessageBad), or the tag is
 //     lightweight and no hash was given (TagNotAnnotated), or the message has
 //     no fingerprint line and no hash was given (HashEmpty);
-//   - the tree's fingerprint, Remote.Sum of it, is not the one the message
+//   - the tree's fingerprint, Remote.SumFiles of it, is not the one the message
 //     states or the hash given (HashMismatch);
 //   - an entry of the tree is no plain file (FileNotPlain);
-//   - the tree, held to those hashes, has no bundle (FileMissing).
+//   - the tree's files are not the ones its fingerprint was made from
+//     (FileChanged);
+//   - the tree, held to those hashes, has no bundle and no rulebook table
+//     (FileMissing).
 //
 // The fingerprint is always computed from the tree fetched. Each file of it
-// is listed by its digest in the answer, computed here, since no list is
+// is listed in the answer by the digest that walk gave it, since no list is
 // read from the release. A release written to a contract this engine does not
 // read ends *NotReady naming both versions, and so does a run with no git. withdrawn
 // is the bytes of the rulebook's withdrawn list, read before anything is
@@ -241,10 +249,11 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	if err != nil {
 		return Fetched{}, err
 	}
-	got, err := remote.Sum(ctx, root)
+	sum, err := sumOf(ctx, remote, root, want.Sum)
 	if err != nil {
 		return Fetched{}, unready(err, want)
 	}
+	got := sum.Fingerprint
 	for _, expected := range []struct {
 		by, hash string
 		given    bool
@@ -255,7 +264,7 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 			return Fetched{}, r
 		}
 	}
-	list, err := listTree(tree, book)
+	list, err := listTree(tree, book, sum.Files)
 	if err != nil {
 		return Fetched{}, err
 	}
@@ -264,6 +273,16 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 		out.Moved = &Moved{Locked: want.Commit, Now: info.Commit}
 	}
 	return out, nil
+}
+
+// sumOf is the walk of the folder root: walked, when this run made it of that
+// folder, and else one made here, so each file is held to the digest the
+// fingerprint was made from, whoever walked.
+func sumOf(ctx context.Context, remote port.Remote, root model.Root, walked model.TreeSum) (model.TreeSum, error) {
+	if walked.Root == root && walked.Fingerprint != "" {
+		return walked, nil
+	}
+	return remote.SumFiles(ctx, root)
 }
 
 // statedBy is the fingerprint the tag's message states, "" when none is
@@ -291,7 +310,7 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		return "", err
 	}
 	if want.Name != "" && msg.Rulebook != want.Name {
-		return "", refuse(TagMessageBad, "the tag v%s of %s says it is a release of %s, and the release wanted is of %s", want.Version, clip(want.Source), clip(msg.Rulebook), clip(want.Name))
+		return "", refuse(TagMessageBad, "the tag v%s of %s says it is a release of %q, and the release wanted is of %q", want.Version, clip(want.Source), clip(msg.Rulebook), clip(want.Name))
 	}
 	if msg.Version != want.Version {
 		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, clip(want.Source), msg.Version)
@@ -319,8 +338,14 @@ func noLegacy(tree port.Tree, book model.Root) error {
 // of its names since a store may hard-link what it holds, within
 // the bound a release file is read to, and the tree no more than MaxEntries
 // of them. The contract is the bundle's own; a major newer than this
-// engine's ends not ready.
-func listTree(tree port.Tree, book model.Root) (List, error) {
+// engine's ends not ready. With walked, the digests of the walk that gave the
+// tree its fingerprint, a file's digest is the walk's and the file is not
+// read, but for the bundle and the rulebook table, whose bytes are held to it,
+// those of the one Form names being kept; a file the
+// walk did not list came after it, and is refused, and so is a tree that no
+// longer holds a file the walk listed. A file in .git, which no fingerprint
+// covers, is read as without a walk.
+func listTree(tree port.Tree, book model.Root, walked map[string]string) (List, error) {
 	entries, err := tree.List(book, "", model.Every)
 	if err != nil {
 		return List{}, fmt.Errorf("list the release's files: %w", err)
@@ -328,6 +353,9 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 	out := List{}
 	// the bytes of the files a release is read by, whichever form wins
 	heads := map[string][]byte{}
+	if slices.ContainsFunc(entries, func(e model.Entry) bool { return e.Path == BundlePath && !e.Dir }) {
+		heads[BundlePath] = nil // known before the table is read; its bytes come with it
+	}
 	for _, e := range entries {
 		switch {
 		case e.Special || e.Link:
@@ -339,23 +367,26 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 		case len(out.Files) >= MaxEntries:
 			return List{}, refuse(FileNotPlain, "the release holds more than the %d files a release may", MaxEntries)
 		}
-		data, err := tree.ReadWithin(book, e.Path, MaxFile, port.AnyName)
-		if err != nil {
-			return List{}, readFault(e.Path, err, FileNotPlain)
-		}
-		out.Files = append(out.Files, Entry{Path: e.Path, Digest: digest.Hex(data)})
-		if e.Path == BundlePath || e.Path == RulebookTable {
-			heads[e.Path] = data
+		if err := listFile(tree, book, e.Path, walked, &out, heads); err != nil {
+			return List{}, err
 		}
 	}
 	slices.SortFunc(out.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
-	switch Form(out) {
+	// held to the walk before anything is parsed: bytes that differ from it
+	// are never read as a contract
+	if walked != nil {
+		if at := Unlike(walked, out.Files); at != "" {
+			return List{}, changedSince(at)
+		}
+	}
+	at := Form(out)
+	switch at {
 	case BundlePath:
-		if err = contractOf(heads[BundlePath], &out); err != nil {
+		if err := contractOf(heads[at], &out); err != nil {
 			return List{}, err
 		}
 	case RulebookTable:
-		line, err := rulebookOf(heads[RulebookTable])
+		line, err := rulebookOf(heads[at])
 		if err != nil {
 			return List{}, err
 		}
@@ -363,7 +394,78 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 	default:
 		return List{}, notBuilt(FileMissing, "the release holds no %s and no %s, so no contract it is written to is known and none of its rules can be read", BundlePath, RulebookTable)
 	}
+	if _, listed := walked[at]; listed {
+		out.FormBytes = heads[at]
+	}
 	return out, contractReads(out.Contract)
+}
+
+// listFile adds the file at of the tree at book to out, as listTree says, and
+// puts its bytes in heads when it is a file a release is read by.
+func listFile(tree port.Tree, book model.Root, at string, walked map[string]string, out *List, heads map[string][]byte) error {
+	sum, listed := walked[at]
+	head := at == BundlePath || at == RulebookTable
+	if listed && !head {
+		out.Files = append(out.Files, Entry{Path: at, Digest: sum})
+		return nil
+	}
+	// a release with no bundle is loaded from the table's bytes read here, and
+	// a table it is loaded from is a file by its one name
+	names := port.AnyName
+	if _, bundled := heads[BundlePath]; at == RulebookTable && !bundled {
+		names = port.SoleName
+	}
+	data, err := tree.ReadWithin(book, at, MaxFile, names)
+	if errors.Is(err, port.ErrManyNames) {
+		return refuse(FileNotPlain, "the release's %s has more than one name, and a table a release is loaded from has one", at)
+	}
+	if err != nil {
+		return readFault(at, err, FileNotPlain)
+	}
+	got := digest.Hex(data)
+	if walked != nil && got != sum && !unsummed(at) {
+		return changedSince(at)
+	}
+	out.Files = append(out.Files, Entry{Path: at, Digest: got})
+	if head {
+		heads[at] = data
+	}
+	return nil
+}
+
+// changedSince refuses the release's file at, which is not as the walk that
+// gave the release its fingerprint found it.
+func changedSince(at string) error {
+	return refuse(FileChanged, "%s changed after the release was held to its fingerprint, and it is not read", clip(at))
+}
+
+// unsummed says whether at, a path from the folder walked, is one no
+// fingerprint covers: .git and what is beneath it.
+func unsummed(at string) bool { return at == ".git" || strings.HasPrefix(at, ".git/") }
+
+// Unlike is the first path, in byte order, that files and the walk of their
+// folder do not both hold with one digest, "" when they hold the same: walked
+// is the walk's model.TreeSum.Files, and a file in .git, which no fingerprint
+// covers, is not compared. With "" the fingerprint is the one of these files.
+func Unlike(walked map[string]string, files []Entry) string {
+	first, listed := "", make(map[string]bool, len(files))
+	unlike := func(at string) {
+		if first == "" || at < first {
+			first = at
+		}
+	}
+	for _, f := range files {
+		listed[f.Path] = true
+		if sum, ok := walked[f.Path]; (!ok || sum != f.Digest) && !unsummed(f.Path) {
+			unlike(f.Path)
+		}
+	}
+	for at := range walked {
+		if !listed[at] {
+			unlike(at)
+		}
+	}
+	return first
 }
 
 // BundlePath is the release's bundle, relative to its root: the file whose

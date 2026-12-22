@@ -101,8 +101,8 @@ var ErrNotAtRev = errNotAtRev
 
 // HeldToLock is the check AtLock makes of a cached release against lock's
 // file digests, for the tests of what it refuses.
-func HeldToLock(tree port.Tree, lock *model.LockRecord, book model.Root) error {
-	return heldToLock(tree, lock)(book)
+func HeldToLock(tree port.Tree, lock *model.LockRecord, book model.Root, sum model.TreeSum) error {
+	return heldToLock(tree, lock)(book, sum)
 }
 
 // BundleBook is the book a release's bundle says, for the tests of what it
@@ -161,3 +161,25 @@ func ResolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 
 // Told is what a release of b is listed with and not refused over.
 func Told(b model.Bundle) []string { return told(b, proofAge{}, release.Bumped{}, nil) }
+
+// NestedNamedAt is what an explain of the path asked, from the root, says with
+// the names list at names.
+func NestedNamedAt(p port.Ports, root model.Root, names, asked string) error {
+	r := &projectRead{p: p, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json"}, ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}, NamesFile: names}}
+	_, _, err := r.rowsAt(asked)
+	return err
+}
+
+// ReadPinnedParent reads the parent release of version at from, from the cache
+// folder alone, held to hash.
+func ReadPinnedParent(ctx context.Context, p port.Ports, cache, from, version, hash string) error {
+	_, err := readPinned(ctx, p, Releases{Cache: cache}, pinned{role: "parent", rulebook: "example", version: version, source: from, hash: hash, field: "content_hash"})
+	return err
+}
+
+// StatHeld asks for at of the release at root as a reader of a pinned release
+// does, held to sum.
+func StatHeld(tree port.Tree, root model.Root, sum map[string]string, at string) error {
+	_, err := (&heldTree{Tree: tree, root: root, sum: sum}).Stat(root, at)
+	return err
+}

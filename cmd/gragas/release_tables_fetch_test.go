@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -8,7 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 )
 
 // TestAProjectReadsAReleaseOfTableFilesHeldFileByFile: a release with table
@@ -19,46 +23,10 @@ import (
 // as the release the lock names.
 func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	t.Parallel()
-	const fixture = "../../internal/core/release/testdata/folder/1.0.0"
-	versions := t.TempDir()
-	if err := os.CopyFS(filepath.Join(versions, "1.0.0"), os.DirFS(fixture)); err != nil {
-		t.Fatal(err)
-	}
-	release := filepath.Join(versions, "1.0.0")
-	// the table loader reads no scope of a package yet, so the copy drops it
-	scopes := readIn(t, release, "rule_scopes.jsonl")
-	writeIn(t, release, "rule_scopes.jsonl", strings.Replace(scopes, `{"rule_id":"go.server.1","scope_id":"http-servers"}`+"\n", "", 1))
-	cfg := lockConfig(t)
-	// The state folder is trusted only where no other account may write.
-	if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
-	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
-		configtest.MustGit(t, dir, nil, args...)
-	}
-	run := func(args ...string) (int, string) {
-		t.Helper()
-		_, code, said := loadsOf(t, cfg, dir, args...)
-		return code, said
-	}
-	init := func(hash string) []string {
-		return []string{"init", "--kind", "project", "--rulebook", "example", "--from", versions, "--version", "1.0.0",
-			"--content-hash", hash, "--parts", "go", "--apply"}
-	}
-	// a folder states no fingerprint: the refusal of a wrong one names the folder's
+	p := projectOfTables(t, nil)
+	cfg, dir, versions, release, hash, run := p.cfg, p.dir, p.versions, p.release, p.hash, p.run
 	wrong := "t2:" + strings.Repeat("0", 64)
-	_, said := run(init(wrong)...)
-	hash := ""
-	for _, h := range regexp.MustCompile(`t2:[0-9a-f]{64}`).FindAllString(said, -1) {
-		if h != wrong {
-			hash = h
-		}
-	}
-	if code, said := run(init(hash)...); code != 0 {
-		t.Fatalf("gragas init --apply: exit %d\n%s", code, said)
-	}
+	var said string
 	lock := readIn(t, dir, ".gragas/lock.json")
 	tables, err := filepath.Glob(filepath.Join(release, "*.jsonl"))
 	if err != nil || len(tables) == 0 {
@@ -110,4 +78,94 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	if code == 0 || !strings.Contains(said, "rules.jsonl has the digest") || !strings.Contains(said, "lock holds") || strings.Contains(said, "ignored") {
 		t.Errorf("gragas explain over an edited table: exit %d\n%s", code, said)
 	}
+}
+
+// TestAQuerySaysATableReleasesHistoryWasNotRead: a release with tables and no
+// bundle holds no history, and a query that reads rule_history, itself or
+// through a name of its own, says it was not read; a query of another table says nothing of it.
+// Risk: no row is read as no history.
+func TestAQuerySaysATableReleasesHistoryWasNotRead(t *testing.T) {
+	t.Parallel()
+	p := projectOfTables(t, nil)
+	const why = "the history: not read, since the pinned release holds no bundle"
+	for _, c := range []struct {
+		query string
+		says  bool
+	}{
+		{"SELECT rule_id FROM rule_history", true},
+		{"WITH past AS (SELECT rule_id FROM rule_history) SELECT rule_id FROM past", true},
+		{"SELECT rule_id FROM rules WHERE rule_id = 'no.such.1'", false},
+	} {
+		// The store main wires: it knows the project's tables too.
+		code, said := ranOver(t.Context(), t, p.cfg, p.dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...),
+			"query", c.query, "--json")
+		var doc struct {
+			Rows       [][]any
+			NotChecked []string `json:"not_checked"`
+		}
+		if err := json.Unmarshal([]byte(said), &doc); code != 0 || err != nil {
+			t.Fatalf("%s: exit %d, %v\n%s", c.query, code, err, said)
+		}
+		says := len(doc.NotChecked) == 1 && strings.HasPrefix(doc.NotChecked[0], why)
+		if len(doc.Rows) != 0 || says != c.says || (!c.says && len(doc.NotChecked) != 0) {
+			t.Errorf("%s: %d rows and %q", c.query, len(doc.Rows), doc.NotChecked)
+		}
+	}
+}
+
+// fetchedProject is a project pinned to a release of table files alone.
+type fetchedProject struct {
+	cfg                          config.Config
+	dir, versions, release, hash string
+	run                          func(args ...string) (int, string)
+}
+
+// projectOfTables inits a project on a copy of the fixture release, after
+// change, if any, edits the copy.
+func projectOfTables(t *testing.T, change func(release string)) fetchedProject {
+	t.Helper()
+	const fixture = "../../internal/core/release/testdata/folder/1.0.0"
+	versions := t.TempDir()
+	if err := os.CopyFS(filepath.Join(versions, "1.0.0"), os.DirFS(fixture)); err != nil {
+		t.Fatal(err)
+	}
+	release := filepath.Join(versions, "1.0.0")
+	if change != nil {
+		change(release)
+	}
+	// the table loader reads no scope of a package yet, so the copy drops it
+	scopes := readIn(t, release, "rule_scopes.jsonl")
+	writeIn(t, release, "rule_scopes.jsonl", strings.Replace(scopes, `{"rule_id":"go.server.1","scope_id":"http-servers"}`+"\n", "", 1))
+	cfg := lockConfig(t)
+	// The state folder is trusted only where no other account may write.
+	if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Settings.Programs.Git = configtest.Git(t)
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
+		configtest.MustGit(t, dir, nil, args...)
+	}
+	run := func(args ...string) (int, string) {
+		t.Helper()
+		_, code, said := loadsOf(t, cfg, dir, args...)
+		return code, said
+	}
+	init := func(hash string) []string {
+		return []string{"init", "--kind", "project", "--rulebook", "example", "--from", versions, "--version", "1.0.0",
+			"--content-hash", hash, "--parts", "go", "--apply"}
+	}
+	// a folder states no fingerprint: the refusal of a wrong one names the folder's
+	wrong := "t2:" + strings.Repeat("0", 64)
+	_, said := run(init(wrong)...)
+	hash := ""
+	for _, h := range regexp.MustCompile(`t2:[0-9a-f]{64}`).FindAllString(said, -1) {
+		if h != wrong {
+			hash = h
+		}
+	}
+	if code, said := run(init(hash)...); code != 0 {
+		t.Fatalf("gragas init --apply: exit %d\n%s", code, said)
+	}
+	return fetchedProject{cfg: cfg, dir: dir, versions: versions, release: release, hash: hash, run: run}
 }

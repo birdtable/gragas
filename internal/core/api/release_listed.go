@@ -10,8 +10,12 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// listedBundle is the bytes of the release's bundle (listedFile).
+// listedBundle is the bytes of the release's bundle: those the release's
+// check held to its walk, or else read again (listedFile).
 func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
+	if got.List.FormBytes != nil && release.Form(got.List) == BundlePath {
+		return got.List.FormBytes, nil
+	}
 	return listedFile(tree, got, BundlePath, "none of its rules can be read")
 }
 

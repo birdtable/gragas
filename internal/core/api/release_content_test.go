@@ -83,3 +83,65 @@ func TestAReleaseOfTableFilesIsRefusedUnlessItIsAsItWasHeld(t *testing.T) {
 		})
 	}
 }
+
+// counted counts the walks asked of the Remote and the reads of each file of
+// the Tree.
+type counted struct {
+	port.Remote
+	port.Tree
+	walks int
+	reads map[string]int
+}
+
+func (c *counted) SumFiles(ctx context.Context, root model.Root) (model.TreeSum, error) {
+	c.walks++
+	return c.Remote.SumFiles(ctx, root)
+}
+
+func (c *counted) Sum(ctx context.Context, root model.Root) (string, error) {
+	c.walks++
+	return c.Remote.Sum(ctx, root)
+}
+
+func (c *counted) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
+	c.reads[p]++
+	return c.Tree.ReadWithin(root, p, limit, names)
+}
+
+// TestAPinnedTableReleaseIsWalkedOnceAndReadOnce: a pinned release of table
+// files is walked once and each of its files read once, the rulebook table by
+// the release's check, whose bytes the load is then given.
+//
+// Risk: a table read again is one that may have changed since it was judged.
+// Planted: tableContent's tree without the kept bytes reads it twice.
+func TestAPinnedTableReleaseIsWalkedOnceAndReadOnce(t *testing.T) {
+	t.Parallel()
+	const from = "https://example.com/rules.git"
+	files := map[string]string{
+		release.RulebookTable: `{"contract":2,"name":"tabled","version":"1.0.0"}` + "\n",
+		"rules.jsonl":         "{}\n",
+	}
+	w := porttest.NewWorld(t)
+	w.SeedRelease(from, "v1.0.0", files)
+	hash, err := w.Ports().Remote.Sum(t.Context(), w.Seed("/same", files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the load ends at the store: what it read is what is counted
+	w.SeedStore(porttest.StoreSeed{Fails: errors.New("no store")})
+	pin := pinned{role: "parent", rulebook: "tabled", version: "1.0.0", source: from, hash: hash, field: "content_hash"}
+	rs := Releases{Cache: string(w.Seed("/cache", nil)), Fetch: true}
+	// the first read fetches the release, the second reads it from the cache
+	_, _ = readPinned(t.Context(), w.Ports(), rs, pin)
+	rs.Fetch = false
+	p := w.Ports()
+	c := &counted{Remote: p.Remote, Tree: p.Tree, reads: map[string]int{}}
+	p.Remote, p.Tree = c, c
+	_, err = readPinned(t.Context(), p, rs, pin)
+	if c.walks != 1 {
+		t.Errorf("the release was walked %d times, want once (the read ended: %v)", c.walks, err)
+	}
+	if want := map[string]int{release.RulebookTable: 1, "rules.jsonl": 1}; !maps.Equal(c.reads, want) {
+		t.Errorf("reads of the release = %v, want %v (the read ended: %v)", c.reads, want, err)
+	}
+}
