@@ -41,6 +41,7 @@ func skipMembers() []skipMember {
 		{"subset-build", "", true, false, false, false},
 		{"explorer-typecheck", "", false, true, false, false},
 		{"explorer-test", "", false, true, true, false},
+		{partsTask, "", false, true, true, false},
 		{"os-code", "", true, false, false, false},
 		{"standin", "", true, false, false, false},
 		{"lint-diff-system", "", true, false, false, false},
@@ -164,7 +165,7 @@ func TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt(t *testi
 		{"an ignored file under the explorer", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "explorer/node_modules/p/i.js", "x\n") }, func(int) bool { return false }},
 		{"a contract file edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "internal/testdata/contract-v1/x.json", "\n") }, func(i int) bool { return skipMembers()[i].contract }},
 		{"the licence list edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/licences.txt", "ISC\n") }, func(i int) bool {
-			return skipMembers()[i].licences || skipMembers()[i].name == "explorer-test" // licences.test.ts reads the list
+			return skipMembers()[i].licences || skipMembers()[i].name == "explorer-test" || skipMembers()[i].name == partsTask // licences.test.ts reads the list
 		}},
 		{"the sources edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/licence-sources.txt", "# row\n") }, func(i int) bool { return skipMembers()[i].licences }},
 		// One copy of two goes: a glob the shell expands names only the one left, so the inputs
@@ -346,14 +347,13 @@ func hostile(t *testing.T, dir string) []string {
 // same way the push does.
 func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 	t.Parallel()
-	push := []string{"lint-diff-system"}
-	full := []string{"build", "vet-system", "os-code", "licences-system", "subset-build", "explorer-typecheck", "explorer-test"}
+	full := []string{"build", "vet-system", "os-code", "licences-system", "subset-build", "explorer-typecheck", partsTask}
 	commit := []string{"format", "tidy", "explorer-format", "boards"}
 	tiers := []struct {
 		name    string
 		members []string
 		commit  []string // the commit-level members the tier runs
-	}{{"pre-push", push, []string{"format"}}, {"full", full, commit}}
+	}{{"full", full, commit}}
 	t.Run("the release runs every member, with --force", func(t *testing.T) {
 		t.Parallel()
 		dir := skipRepo(t)
@@ -362,10 +362,7 @@ func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 		if !ok {
 			t.Fatalf("task --force --dry release:\n%s", out)
 		}
-		for _, name := range slices.Concat(push, full, commit) {
-			if name == "lint-diff-system" {
-				continue // the push's alone: the release lints the whole tree
-			}
+		for _, name := range slices.Concat(full, commit) {
 			if !ran(t, out, name) {
 				t.Errorf("the release skipped %s under the gentle-force experiment and a hostile environment", name)
 			}

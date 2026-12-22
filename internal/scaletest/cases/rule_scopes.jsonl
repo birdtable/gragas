@@ -1,0 +1,8 @@
+{"rule_id":"ts.no-exemption","scope_id":"typescript"}
+{"rule_id":"ts.two-scopes","scope_id":"typescript"}
+{"rule_id":"ts.two-scopes","scope_id":"generated"}
+{"rule_id":"ts.exempt-by-file","scope_id":"typescript"}
+{"rule_id":"ts.exempt-by-package","scope_id":"typescript"}
+{"rule_id":"ts.exempt-where-it-applies","scope_id":"typescript"}
+{"rule_id":"ts.one-exemption-holds","scope_id":"typescript"}
+{"rule_id":"ts.judged-by-package","scope_id":"app"}

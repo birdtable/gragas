@@ -66,8 +66,7 @@
 # (sandbox.ErrNoBlock), never made unblocked. The gate then
 # runs every member with the network blocked (supply.install.2).
 #
-# opa is not listed: gragas has no Policy port, and D3, which named it, is
-# superseded. The gate refuses an opa entry.
+# opa is not listed: gragas has no Policy port. The gate refuses an opa entry.
 #
 # expected are the programs the engine runs that the settings file names
 # (architecture 9, programs:). They are never fetched or pinned here: the
@@ -229,13 +228,13 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.33.0), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.22.0 requires. It prints no
+  # carries the go-proc (v0.33.0), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.22.1 requires. It prints no
   # version through a flag, so the build info is the read-back.
   # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.22.0's four sums were built on linux/amd64 with the stated build, twice for each platform (the second with -a), the
+  # v0.22.1's four sums were built on linux/amd64 with the stated build, twice for each platform (the second with -a), the
   # two alike: linux/amd64 is built here, and linux/arm64, darwin/arm64 and darwin/amd64 are built across from it; no run on
-  # those systems measured its own. The linux/amd64 file task tools had built of v0.21.0 was the sum this row held. Since v0.19.3 hatch leak
+  # those systems measured its own. The linux/amd64 file task tools had built of v0.22.0 was the sum this row held. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
   # so a plugin bundle past the 4 MiB cap of the diff read is read whole and needs no .hatch-exempt entry; a binary past
   # 60 MiB is refused. Since v0.19.4 hatch leak reads .hatch-exempt-email from the base ref: an entry is the sha256 of one
@@ -253,20 +252,22 @@ tools:
   # Since v0.21.0 hatch secrets and hatch leak give gitleaks the size past which it skips a file (--max-target-megabytes, 0 for
   # none), and --tree reads each tracked file as it is on disk, whatever the repository's settings or attributes say.
   # Since v0.22.0 hatch leak's public-text and names steps read each commit of a push, as well as its net change.
+  # Since v0.22.1 they read every header of a pushed commit too, and hatch secrets --range, --ref and --all read the text
+  # of each commit and annotated tag they name.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.22.0
+    version: v0.22.1
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: b5fd372553274f5292da02353d91008cf43abfe8d61a5783d61234e495ca8c27}
-      darwin/amd64: {sha256: 1ce967869f6e5a98eda94cf3621245e98d2aa63ff736be945729ff83c1fbbe30}
-      linux/amd64: {sha256: fccdc2f79a23f6a4c32df649488addfc84e30f6f30ec543de9f03fb68f41cd38}
-      linux/arm64: {sha256: b2f0f92a7de18f622d0300eab792124c8458b0688b5bc6ad9b8e05c548ef5436}
+      darwin/arm64: {sha256: e606a6f6b5e0255c7f854ac9f131b45c386e65ef06d0a94304ab902eeb3bcc14}
+      darwin/amd64: {sha256: 48ba3133e7fe129202ad33f90af90a8fff341606969816b53cf610f3d1fcbcd4}
+      linux/amd64: {sha256: aa59b9691d316fbf1f4ca1132b32910fe0ef9377e831d9554773aa220a5f9b50}
+      linux/arm64: {sha256: 99c360e9aab252cd4fd2fc3e25de10be3b823ce662a7e039f3ef7d25829a51b0}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml

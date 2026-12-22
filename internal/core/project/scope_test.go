@@ -15,8 +15,8 @@ import (
 
 func names() project.Names {
 	return project.Names{
-		Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml",
-		State: ".gragas/state.yaml", Manifest: ".gragas/manifest.yaml",
+		Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", Baselines: ".gragas/baselines.json",
+		State: ".gragas/state.json", Manifest: ".gragas/manifest.json",
 	}
 }
 
@@ -29,12 +29,12 @@ func monorepo() map[string]string {
 		".golangci.yml":                           "root\n",
 		"eslint.config.js":                        "root\n",
 		"main.go":                                 "package main\n",
-		"packages/api/.gragas/manifest.yaml":      "format: 1\nparts: [go]\nname: api\n",
+		"packages/api/.gragas/manifest.json":      `{"format":1,"name":"api","parts":["go"]}` + "\n",
 		"packages/api/.golangci.yml":              "api\n",
 		"packages/api/internal/a.go":              "package a\n",
-		"packages/web/.gragas/manifest.yaml":      "format: 1\nparts: [web, base]\nkinds: [service]\n",
+		"packages/web/.gragas/manifest.json":      `{"format":1,"kinds":["service"],"parts":["web","base"]}` + "\n",
 		"packages/web/src/app.ts":                 "export {}\n",
-		"packages/ops/.gragas/manifest.yaml":      "format: 1\nparts: [go, python]\nkinds: [library]\n",
+		"packages/ops/.gragas/manifest.json":      `{"format":1,"kinds":["library"],"parts":["go","python"]}` + "\n",
 		"packages/ops/tool.go":                    "package ops\n",
 		"packages/web/legacy/eslint.config.js":    "legacy\n",
 		"packages/web/legacy/deeper/old/index.ts": "export {}\n",
@@ -112,7 +112,7 @@ func TestReadRecordsTakesAnAbsentFileAsNone(t *testing.T) {
 			w := porttest.NewWorld(t)
 			files := git(map[string]string{".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "root\n"})
 			if c.waivers != "" {
-				files[".gragas/waivers.yaml"] = c.waivers
+				files[".gragas/waivers.json"] = c.waivers
 			}
 			w.Seed(repoDir, files)
 			tree := w.Ports().Tree

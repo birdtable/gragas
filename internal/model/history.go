@@ -65,6 +65,9 @@ type HistoryEntry struct {
 	// a migrate of a rulebook with no rule. Decides: the prose
 	// lint holds a migrated rule whose statement still has its digest.
 	Statements map[RuleID]Digest `json:"statements,omitempty"`
+	// Changed are the fields the change moved that Before and After do not
+	// hold, each with its digests. Decides.
+	Changed []FieldChange `json:"changed,omitempty"`
 	// Restarts is the digest of the last entry of the history a restart
 	// replaced; only a restart entry, the first of its file, holds it. The
 	// private copy of the old history proves its continuity by it, and nothing
@@ -105,4 +108,13 @@ type RestartHistory struct {
 	// Files are the paths the plan writes to: the history, and the decisions
 	// when the decision is new.
 	Files PlanFiles
+}
+
+// FieldChange is one field of an entity that the lifecycle does not hold, as a
+// history entry says it moved: its name in the table, and the digest of its
+// value before and after. Before is "" for an entity that is new.
+type FieldChange struct {
+	Field  string `json:"field"`
+	Before Digest `json:"before,omitempty"`
+	After  Digest `json:"after,omitempty"`
 }

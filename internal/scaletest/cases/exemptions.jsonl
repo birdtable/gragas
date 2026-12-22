@@ -1,0 +1,6 @@
+{"rule_id":"ts.exempt-by-file","scope_id":"generated","reason":"The case under test."}
+{"rule_id":"ts.exempt-by-package","scope_id":"app","reason":"The case under test."}
+{"rule_id":"ts.exempt-where-it-applies","scope_id":"typescript","reason":"The case under test."}
+{"rule_id":"ts.one-exemption-holds","scope_id":"generated","reason":"The case under test."}
+{"rule_id":"ts.one-exemption-holds","scope_id":"library","reason":"The case under test."}
+{"rule_id":"ts.judged-by-package","scope_id":"generated","reason":"The case under test."}

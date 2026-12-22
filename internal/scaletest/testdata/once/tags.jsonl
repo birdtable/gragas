@@ -1,0 +1,4 @@
+{"tag_id":"typescript","dimension_id":"language","description":"TypeScript code."}
+{"tag_id":"web-app","dimension_id":"program","description":"A program that runs in a browser."}
+{"tag_id":"generated","dimension_id":"area","description":"Code a tool writes."}
+{"tag_id":"package","dimension_id":"part","description":"Packages."}

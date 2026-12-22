@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-rendering-manifest.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Digest, Id, Language, Semver, Standing, Text, Timestamp } from "./common.gen.js";
+import { Digest, Id, Language, Path, Semver, Standing, Text, Timestamp } from "./common.gen.js";
 
 export const RenderingManifestRenderingsRules = z.strictObject({
   rule: Id,
@@ -18,7 +18,7 @@ export const RenderingManifestRenderingsOmissions = z.strictObject({
 export type RenderingManifestRenderingsOmissions = z.infer<typeof RenderingManifestRenderingsOmissions>;
 
 export const RenderingManifestRenderings = z.strictObject({
-  path: Text,
+  path: Path,
   source_hash: Digest,
   language: Language,
   rules: z.array(RenderingManifestRenderingsRules).default([]),

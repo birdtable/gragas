@@ -1,0 +1,5 @@
+{"path":"src/area-{area}/view.ts","tag_id":"typescript","matcher_id":1,"evidence":"src/area-{area}/view.ts"}
+{"path":"src/area-{area}/view.ts","tag_id":"dir-{area}","matcher_id":{matcher},"evidence":"src/area-{area}/view.ts"}
+{"path":"src/area-{area}/client.gen.ts","tag_id":"typescript","matcher_id":1,"evidence":"src/area-{area}/client.gen.ts"}
+{"path":"src/area-{area}/client.gen.ts","tag_id":"generated","matcher_id":3,"evidence":"src/area-{area}/client.gen.ts"}
+{"path":"src/area-{area}/client.gen.ts","tag_id":"dir-{area}","matcher_id":{matcher},"evidence":"src/area-{area}/client.gen.ts"}
