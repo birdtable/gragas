@@ -743,11 +743,11 @@ type work struct {
 // newWork makes a work folder in parent, fresh and private by go-files'
 // confine.MkdirFresh, and its two empty folders in it private by
 // confine.MkdirPrivate. With parent "" the folder is one of the account's own
-// temp folder (hosttrust.FreshFolder), which a later run takes away if this
-// one is killed. With a parent the folder stays there, beside what is moved
-// out of it.
-func newWork(parent string) (_ work, err error) {
-	dir, remove, err := workFolder(parent)
+// temp folder (hosttrust.FreshFolder), apart from every folder of apart,
+// which a later run takes away if this one is killed. With a parent the
+// folder stays there, beside what is moved out of it.
+func newWork(parent string, apart ...string) (_ work, err error) {
+	dir, remove, err := workFolder(parent, apart)
 	if err != nil {
 		return work{}, fmt.Errorf("make the work folder: %w", err)
 	}
@@ -769,9 +769,9 @@ func newWork(parent string) (_ work, err error) {
 }
 
 // workFolder makes the folder of newWork and answers the call that removes it.
-func workFolder(parent string) (dir string, remove func() error, err error) {
+func workFolder(parent string, apart []string) (dir string, remove func() error, err error) {
 	if parent == "" {
-		dir, remove, err = hosttrust.FreshFolder(nil, ".gragas-")
+		dir, remove, err = hosttrust.FreshFolder(apart, ".gragas-")
 		if err != nil {
 			return "", nil, fmt.Errorf("trust fresh folder: %w", err)
 		}
@@ -885,7 +885,7 @@ func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, messa
 	if err != nil {
 		return "", err
 	}
-	w, err := newWork("")
+	w, err := newWork("", dir)
 	if err != nil {
 		return "", g.failed("the commit's folder could not be made", err)
 	}

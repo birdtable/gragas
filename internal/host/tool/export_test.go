@@ -17,7 +17,7 @@ import (
 // adapter's own, so a test of an ended run takes no minutes or megabytes.
 func (t *Tool) Bound(wait time.Duration, maxOutput int) { t.wait, t.max = wait, maxOutput }
 
-// FreshIn makes every later held run of t take its own folder from fresh in
+// FreshIn makes every later held run and version run of t take its own folder from fresh in
 // place of hosttrust.FreshFolder, which reads the process's temporary
 // variables, so a test places that folder and stays parallel.
 func FreshIn(t *Tool, fresh func(apart []string, prefix string) (string, func() error, error)) {
