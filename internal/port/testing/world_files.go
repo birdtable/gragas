@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"math"
 	"path"
 	"path/filepath"
@@ -611,7 +612,27 @@ func (x treePort) FS(root model.Root) (fs.FS, error) {
 		}
 		view[p] = &fstest.MapFile{Data: []byte(c)}
 	}
-	return view, nil
+	listed := map[string]*fstest.MapFile{}
+	for p := range t.links {
+		if t.linked("view", path.Dir(p)) == nil {
+			listed[p] = &fstest.MapFile{Mode: fs.ModeSymlink}
+		}
+	}
+	return linkView{MapFS: view, links: listed}, nil
+}
+
+// linkView is a view that lists each link as one, as a folder's own listing
+// shows it, and opens nothing at or through it.
+type linkView struct {
+	fstest.MapFS
+	links map[string]*fstest.MapFile
+}
+
+func (v linkView) ReadDir(name string) ([]fs.DirEntry, error) {
+	all := fstest.MapFS{}
+	maps.Copy(all, v.MapFS)
+	maps.Copy(all, v.links)
+	return all.ReadDir(name)
 }
 
 // resolve is p, a path inside t, with every link on it followed: one whose

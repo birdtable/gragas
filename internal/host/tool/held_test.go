@@ -379,12 +379,15 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 // TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt: the folder linked into
 // the scratch folder, a project's installed packages, is granted read-only
 // and never read-write. Risk: a tool behind the block that changes the
-// packages a project runs.
+// packages a project runs. With folders linked at two levels, each is granted
+// by name and no folder around them.
+// Planted: the first alone (red: the upper one is not read-only).
 func TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt(t *testing.T) {
 	t.Parallel()
-	deps := private(t)
-	r, _, s, _ := heldStep(t, private(t), deps)
-	if _, err := stepRunOf(t, r); err != nil {
+	deps, above := private(t), private(t)
+	_, tl, s, _ := heldStep(t, private(t), deps)
+	s.Scratch.LinkedAbove = []string{filepath.ToSlash(above)}
+	if _, err := stepRunOf(t, bind(t, tl, s)); err != nil {
 		t.Fatalf("an armed held run = %v", err)
 	}
 	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Dir), fakeHeld))
@@ -398,6 +401,10 @@ func TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt(t *testing.T) {
 	linked := filepath.FromSlash(deps) // the held child is given its folders in the system's form
 	if !slices.Contains(h.ReadOnly, linked) || slices.Contains(h.ReadWrite, linked) {
 		t.Errorf("read-only = %q, read-write = %q; want the linked folder %s read-only alone", h.ReadOnly, h.ReadWrite, linked)
+	}
+	up := filepath.FromSlash(above)
+	if !slices.Contains(h.ReadOnly, up) || slices.Contains(h.ReadWrite, up) || slices.Contains(h.ReadOnly, filepath.Dir(up)) {
+		t.Errorf("read-only = %q, read-write = %q; want the folder above %s read-only and nothing around it", h.ReadOnly, h.ReadWrite, up)
 	}
 }
 

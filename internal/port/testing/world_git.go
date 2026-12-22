@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -811,11 +812,14 @@ func (x sandboxPort) Prepare(_ context.Context, p model.Prepare) (model.Scratch,
 		}
 		files[f.Path] = string(f.Data)
 	}
-	if p.Resolve != (model.Link{}) {
-		if err := inside(p.Resolve.Path); err != nil || p.Resolve.Path == "" || !hostAbs(p.Resolve.Dir) {
+	for _, l := range append([]model.Link{p.Resolve}, p.Above...) {
+		if l == (model.Link{}) {
+			continue
+		}
+		if err := inside(l.Path); err != nil || l.Path == "" || !hostAbs(l.Dir) {
 			return model.Scratch{}, firstErr(err, errors.New("a link is placed at a path, to an absolute folder"))
 		}
-		if err := placeable(files, p.Resolve.Path); err != nil {
+		if err := placeable(files, l.Path); err != nil {
 			return model.Scratch{}, err
 		}
 	}
@@ -883,7 +887,7 @@ func placeable(files map[string]string, p string) error {
 func (x sandboxPort) Release(s model.Scratch) error {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	if s == (model.Scratch{}) || !absolute(s.Dir) {
+	if reflect.DeepEqual(s, model.Scratch{}) || !absolute(s.Dir) {
 		return fmt.Errorf("release: %q is no scratch folder", s.Dir)
 	}
 	// A folder the Tree holds open is not removed, as Windows refuses it.

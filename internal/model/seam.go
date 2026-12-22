@@ -138,6 +138,8 @@ type Scratch struct {
 	// absolute and slash-separated, "" for none: a step at the sandboxed
 	// level is granted it read-only, as the link reaches it.
 	Linked string
+	// LinkedAbove are the folders Prepare.Above linked.
+	LinkedAbove []string
 }
 
 // Prepare is what a sandbox is asked to set up.
@@ -157,6 +159,9 @@ type Prepare struct {
 	// Resolve is the folder the tool finds its plugins in, linked into the
 	// folder; the zero Link links none.
 	Resolve Link
+	// Above are more folders linked as Resolve is: the ones the folders above
+	// hold, where the folder is laid out as the project is.
+	Above []Link
 }
 
 // Link is a folder outside a scratch folder that a run reaches by a link

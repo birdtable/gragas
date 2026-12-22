@@ -323,9 +323,16 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 		}
 		add(&h.ro, dir)
 	}
-	add(&h.ro, linked)
+	each(add, &h.ro, append([]string{linked}, b.scope.Scratch.LinkedAbove...))
 	h.ro = slices.DeleteFunc(h.ro, func(p string) bool { return slices.Contains(h.rw, p) })
 	return &h, nil
+}
+
+// each adds every one of paths to list.
+func each(add func(*[]string, string), list *[]string, paths []string) {
+	for _, p := range paths {
+		add(list, p)
+	}
 }
 
 // packages is the folder a node package manager installs packages in, the one

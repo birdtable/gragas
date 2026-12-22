@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -125,32 +124,32 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if dir == "." || dir == "/" {
 		dir = ""
 	}
-	var resolve model.Link
-	if name != "" {
-		// A dependency folder holds code the tool loads, so a read with one
-		// runs at the sandboxed level only; below it the step runner refuses,
-		// naming the levels.
-		if l, ok := resolveLink(p.Manifest(), r.root, r.depsAt(p.Manifest(), dir)); ok {
-			resolve, floor, level = l, plugin.LevelSandboxed, model.Sandboxed
-		}
+	var links depLinks
+	// A dependency folder holds code the tool loads, so a read with one runs
+	// at the sandboxed level only; below it the step runner refuses, naming
+	// the levels.
+	if l, ok := linksFor(r.tree, p.Manifest(), r.root, dir); ok && name != "" {
+		links, floor, level = l, plugin.LevelSandboxed, model.Sandboxed
 	}
 	var files []model.File
 	cfg := []plugin.Config{}
 	if name != "" {
 		base := path.Base(name)
 		text := string(data)
-		files, cfg = []model.File{{Path: base, Data: data}}, []plugin.Config{{Path: base, Data: &plugin.Bytes{Text: &text}}}
+		files, cfg = []model.File{{Path: path.Join(links.under, base), Data: data}}, []plugin.Config{{Path: base, Data: &plugin.Bytes{Text: &text}}}
 	}
-	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: resolve})
+	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: links.resolve, Above: links.above})
 	if err != nil {
 		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, err)
 	}
 	reached = sc.Level
+	made := sc
 	defer func() {
-		if rerr := r.sandbox.Release(sc); rerr != nil && err == nil {
+		if rerr := r.sandbox.Release(made); rerr != nil && err == nil {
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be released: %w", tool, rerr)
 		}
 	}()
+	sc = links.within(made)
 	steps, err := r.steps.Bind(ctx, plugin.Scope{Manifest: p.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: r.note})
 	if err != nil {
 		if errors.Is(err, port.ErrStepNotReady) {
@@ -172,71 +171,9 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		Target:      target,
 	})
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, err)
+		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, err))
 	}
 	return got, nil
-}
-
-// depsAt is the folder whose resolve_from is linked for a config in dir: dir or
-// the nearest folder above it that holds one, as a hoisted workspace keeps it,
-// and dir where none does, so the sandbox refuses naming it. The walk goes down
-// from the root and enters folders alone, so it takes no step through a link;
-// a dir behind one counts as the folder above the link.
-func (r pluginRead) depsAt(m plugin.Tool, dir string) string {
-	if m.ResolveFrom == nil || r.tree == nil {
-		return dir
-	}
-	view, err := r.tree.FS(r.root)
-	if err != nil {
-		return dir
-	}
-	var steps []string
-	if dir != "" {
-		steps = strings.Split(dir, "/")
-	}
-	at, holds, found := ".", "", false
-	for i := 0; ; i++ {
-		list, err := fs.ReadDir(view, at)
-		if err != nil {
-			break
-		}
-		if stands(view, at, *m.ResolveFrom) {
-			holds, found = at, true
-		}
-		if i == len(steps) {
-			break
-		}
-		if !slices.ContainsFunc(list, func(e fs.DirEntry) bool { return e.Name() == steps[i] && e.IsDir() }) {
-			break
-		}
-		at = path.Join(at, steps[i])
-	}
-	switch {
-	case found:
-		return path.Clean(holds)
-	case at == path.Clean(dir):
-		return dir
-	}
-	return path.Clean(at)
-}
-
-// stands is whether something stands at p below the folder at, reached through
-// folders alone: a link at p itself stands there too, for the sandbox to judge.
-func stands(view fs.FS, at, p string) bool {
-	steps := strings.Split(p, "/")
-	for i, step := range steps {
-		list, err := fs.ReadDir(view, at)
-		if err != nil {
-			return false
-		}
-		if !slices.ContainsFunc(list, func(e fs.DirEntry) bool {
-			return e.Name() == step && (i == len(steps)-1 || e.IsDir())
-		}) {
-			return false
-		}
-		at = path.Join(at, step)
-	}
-	return true
 }
 
 // lintersSeconds is the deadline of a plugin's config read. It sets no memory

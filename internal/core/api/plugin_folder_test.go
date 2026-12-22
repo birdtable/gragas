@@ -3,7 +3,9 @@ package coreapi_test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -40,7 +42,8 @@ func TestCheckReadsAPackagesConfigFromItsOwnFolder(t *testing.T) {
 	}
 	w.Track(l.Root, "pkg/only.txt")
 	w.SeedRead("*.txt", nil)
-	w.Seed(scratchDir, nil)
+	// The package's read runs in the package's folder of its scratch folder.
+	w.Seed(scratchDir+"/pkg", nil)
 	w.SeedTool("ast-grep", model.Found{Path: "/tools/ast-grep", Version: "1.1.0"})
 	w.PluginsOf().Install(string(l.Root), model.PluginRef{Name: "ast-grep", Version: "1.0.0"}, p)
 	ports := w.Ports()
@@ -53,42 +56,52 @@ func TestCheckReadsAPackagesConfigFromItsOwnFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := ports.Tree.Read(model.Root(scratchDir), "only.txt"); err != nil {
+	if got, err := ports.Tree.Read(model.Root(scratchDir+"/pkg"), "only.txt"); err != nil {
 		t.Errorf("the package's own file was not placed beside its config: %q, %v", got, err)
 	}
 	var linked []string
 	for _, prepared := range sb.prepared {
-		linked = append(linked, prepared.Resolve.Dir)
+		linked = append(linked, strings.Join(linksOf(prepared), " "))
 	}
 	slices.Sort(linked)
-	want := []string{string(l.Root) + "/node_modules", string(l.Root) + "/pkg/node_modules"}
+	want := []string{
+		"node_modules=" + string(l.Root) + "/node_modules",
+		"pkg/node_modules=" + string(l.Root) + "/pkg/node_modules node_modules=" + string(l.Root) + "/node_modules",
+	}
 	if !slices.Equal(linked, want) {
 		t.Errorf("linked %v, want %v (not checked: %+v)", linked, want, got.NotChecked)
 	}
 }
 
-// TestTheDependencyFolderIsTheNearestOfTheProjectsOwn: a hoisted workspace keeps
-// a package's dependencies above it, and the search for them takes no step
-// through a link. The scratch folder links one folder, so where the package and
-// the root both hold one, the package's is linked, and a config that imports
-// what stands in the root's alone does not load: not checked, never held.
-// Planted: the config's own folder alone (the hoisted row red); a search that
-// follows links (the linked row red).
-func TestTheDependencyFolderIsTheNearestOfTheProjectsOwn(t *testing.T) {
+// TestEveryDependencyFolderAboveAConfigIsLinkedWhereTheProjectHasIt: the tool's
+// own search finds a package's dependencies and the root's, as npm workspaces
+// and pnpm lay them, so each folder from the config's up to the root that holds
+// one is linked, and with two or more the scratch folder has the project's
+// shape. With one, it is what it was. No step is taken through a link.
+// Planted: the nearest folder alone (the "both" rows red); a search that follows
+// links (the linked row red).
+func TestEveryDependencyFolderAboveAConfigIsLinkedWhereTheProjectHasIt(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		files []string
 		link  string
 		from  string // resolve_from, node_modules where empty
-		want  string
+		at    string // the config, pkg/sub/x.js where empty
+		want  []string
+		conf  string // the config's place in the scratch folder
 	}{
-		{name: "both hold one", files: []string{"node_modules/a/i.js", "pkg/node_modules/b/i.js"}, want: "/repo/pkg/node_modules"},
-		{name: "hoisted", files: []string{"node_modules/a/i.js"}, want: "/repo/node_modules"},
-		{name: "hoisted a level up", files: []string{"pkg/node_modules/a/i.js", "node_modules/b/i.js"}, want: "/repo/pkg/node_modules"},
-		{name: "a package folder behind a link", files: []string{"node_modules/a/i.js", "pkg/node_modules/b/i.js"}, link: "pkg", want: "/repo/node_modules"},
-		{name: "a nested folder, hoisted", from: "vendor/bundle", files: []string{"vendor/bundle/i.rb", "pkg/vendor/other"}, want: "/repo/vendor/bundle"},
-		{name: "none anywhere", want: "/repo/pkg/sub/node_modules"},
+		{name: "npm, both hold one", files: []string{"node_modules/a/i.js", "pkg/node_modules/b/i.js"}, at: "pkg/x.js", conf: "pkg/x.js",
+			want: []string{"pkg/node_modules=/repo/pkg/node_modules", "node_modules=/repo/node_modules"}},
+		{name: "three levels", files: []string{"node_modules/a", "pkg/node_modules/b", "pkg/sub/node_modules/c"}, conf: "pkg/sub/x.js",
+			want: []string{"pkg/sub/node_modules=/repo/pkg/sub/node_modules", "pkg/node_modules=/repo/pkg/node_modules", "node_modules=/repo/node_modules"}},
+		{name: "hoisted", files: []string{"node_modules/a/i.js"}, conf: "x.js", want: []string{"node_modules=/repo/node_modules"}},
+		{name: "the package's alone", files: []string{"pkg/node_modules/a/i.js"}, conf: "x.js", want: []string{"node_modules=/repo/pkg/node_modules"}},
+		{name: "a package folder behind a link", files: []string{"node_modules/a/i.js", "pkg/node_modules/b/i.js"}, link: "pkg", conf: "x.js",
+			want: []string{"node_modules=/repo/node_modules"}},
+		{name: "a nested folder, hoisted", from: "vendor/bundle", files: []string{"vendor/bundle/i.rb", "pkg/vendor/other"}, conf: "x.js",
+			want: []string{"vendor/bundle=/repo/vendor/bundle"}},
+		{name: "none anywhere", conf: "x.js", want: []string{"node_modules=/repo/pkg/sub/node_modules"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -103,20 +116,62 @@ func TestTheDependencyFolderIsTheNearestOfTheProjectsOwn(t *testing.T) {
 			if c.link != "" {
 				w.Link("/repo", c.link, "../elsewhere")
 			}
-			name := "pkg/sub/x.js"
-			if c.name == "both hold one" {
-				name = "pkg/x.js"
+			call, _, why := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+			if call == nil {
+				t.Fatalf("no call: %q", why)
+			}
+			text := "{}"
+			if _, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: cmp.Or(c.at, "pkg/sub/x.js"), Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig}); err != nil {
+				t.Fatal(err)
+			}
+			if len(sb.prepared) != 1 || !slices.Equal(linksOf(sb.prepared[0]), c.want) || sb.prepared[0].Config[0].Path != c.conf {
+				t.Errorf("prepared %+v, want the config at %s and the links %v", sb.prepared, c.conf, c.want)
+			}
+		})
+	}
+}
+
+// linksOf are the links a Prepare asked for, each as its place=its folder.
+func linksOf(p model.Prepare) []string {
+	var out []string
+	for _, l := range append([]model.Link{p.Resolve}, p.Above...) {
+		out = append(out, l.Path+"="+l.Dir)
+	}
+	return out
+}
+
+// TestAWorkspacesOwnPackageIsNamedWhereAReadFails: a package linked from a
+// dependency folder into the project is not granted, so a read that then fails
+// says which link it is; a link that stays in dependency folders is not named.
+// Planted: no name (the first row red); every link named (the second red).
+func TestAWorkspacesOwnPackageIsNamedWhereAReadFails(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, target string
+		named        bool
+	}{
+		{name: "a workspace's own package", target: "../../packages/config", named: true},
+		{name: "as pnpm links one", target: "../.pnpm/config@1/node_modules/config"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"x.js": "{}", "node_modules/a/i.js": "", "node_modules/@x/real/i.js": "", "packages/config/i.js": "", "node_modules/.pnpm/config@1/node_modules/config/i.js": ""}
+			w, a, p, _ := closureWorld(t, files, nil, "*.none", model.Sandboxed)
+			rf := "node_modules"
+			p.Facts.ResolveFrom = &rf
+			a.Writer = nil
+			w.Link("/repo", "node_modules/@x/config", c.target)
+			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) {
+				return plugin.PlanResponse{}, errors.New("Cannot find module")
 			}
 			call, _, why := coreapi.PluginAuditEntries(a, nil)("ast-grep")
 			if call == nil {
 				t.Fatalf("no call: %q", why)
 			}
 			text := "{}"
-			if _, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: name, Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig}); err != nil {
-				t.Fatal(err)
-			}
-			if len(sb.prepared) != 1 || sb.prepared[0].Resolve.Dir != c.want {
-				t.Errorf("prepared %+v, want the folder %s linked", sb.prepared, c.want)
+			_, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: "x.js", Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig})
+			if err == nil || strings.Contains(err.Error(), "node_modules/@x/config is a link") != c.named {
+				t.Errorf("err = %v, want the link named: %v", err, c.named)
 			}
 		})
 	}

@@ -245,26 +245,31 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	in.plan.Target = configTarget(m)
 	// A dependency folder holds code the tool loads, so a record whose config
 	// has one runs at the sandboxed level only, as the entries call does. The
-	// first config's folder that has one is linked.
-	var resolve model.Link
+	// folders linked are those of the first config's folder.
+	var links depLinks
 	for _, name := range ask.Config {
 		dir := path.Dir(path.Clean(name))
 		if dir == "." || dir == "/" {
 			dir = ""
 		}
-		if l, ok := resolveLink(m, root, dir); ok {
-			resolve, in.floor, in.level = l, plugin.LevelSandboxed, model.Sandboxed
+		if l, ok := linksFor(p.Tree, m, root, dir); ok {
+			links, in.floor, in.level = l, plugin.LevelSandboxed, model.Sandboxed
 			break
 		}
 	}
-	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix, Resolve: resolve})
+	for _, files := range [][]model.File{cfg, fix} {
+		for i := range files {
+			files[i].Path = path.Join(links.under, files[i].Path)
+		}
+	}
+	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix, Resolve: links.resolve, Above: links.above})
 	if err != nil && by != "" {
 		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", by, err)
 	}
 	if err != nil {
 		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", unstated(m, ask.Config, "", err))
 	}
-	in.scratch = sc
+	in.scratch = links.within(sc)
 	return in, func() error { return p.Sandbox.Release(sc) }, nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -320,7 +321,7 @@ func TestTheSandboxedLevelIsUnavailableAndMakesNoFolder(t *testing.T) {
 	t.Parallel()
 	dir := cache(t)
 	sc, err := sandbox.New(sandbox.Config{Dir: dir}).Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
-	if !errors.Is(err, port.ErrUnavailable) || sc != (model.Scratch{}) {
+	if !errors.Is(err, port.ErrUnavailable) || !reflect.DeepEqual(sc, model.Scratch{}) {
 		t.Errorf("sandboxed = %+v, %v; want unavailable", sc, err)
 	}
 	if _, err := os.Lstat(filepath.Join(dir, sandbox.Folder)); !errors.Is(err, fs.ErrNotExist) {

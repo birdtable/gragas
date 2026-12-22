@@ -1,3 +1,3 @@
 kind: Fixed
-body: '`gragas check` reads the config of a package''s tool from the package''s folder: what it imports is found in the package''s dependency folder, or the nearest one above it, and the files beside it are found too. It read them from the project''s root, so a config could be judged by what another folder held.'
+body: '`gragas check` reads the config of a package''s tool from the package''s folder: what it imports is found in the dependency folders from the package''s own up to the project''s, and the files beside it are found too. It read them from the project''s root, so a config could be judged by what another folder held.'
 time: 2026-12-22T19:30:00.000000000+01:00

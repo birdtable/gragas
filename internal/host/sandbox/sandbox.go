@@ -40,6 +40,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -159,10 +160,14 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 		}
 	}
 	s.keep(name, held)
+	var above []string
+	for _, l := range p.Above {
+		above = append(above, l.Dir)
+	}
 	return model.Scratch{
 		Dir: filepath.ToSlash(dir), Root: model.Root(filepath.ToSlash(dir)), Level: p.Level,
 		Seconds: or(p.Seconds, Seconds), MemoryMiB: p.MemoryMiB,
-		Linked: p.Resolve.Dir,
+		Linked: p.Resolve.Dir, LinkedAbove: above,
 	}, nil
 }
 
@@ -220,7 +225,7 @@ func (s *Sandbox) given() error {
 // it named stays. Any folder but one Prepare could have made is refused. It
 // is removed by go-files' confine.RemoveAll through the base held as a root.
 func (s *Sandbox) Release(sc model.Scratch) (err error) {
-	if sc == (model.Scratch{}) {
+	if reflect.DeepEqual(sc, model.Scratch{}) {
 		return refused("the zero scratch folder names no folder, so nothing is removed")
 	}
 	dir := filepath.FromSlash(sc.Dir)
@@ -397,24 +402,40 @@ func (s *Sandbox) check(p model.Prepare) error {
 			return err
 		}
 	}
-	if p.Resolve == (model.Link{}) {
-		return nil
+	for _, l := range links(p) {
+		if err := linkable(l); err != nil {
+			return err
+		}
 	}
-	if err := inside(p.Resolve.Path); err != nil {
+	return nil
+}
+
+// links are the links p asks for.
+func links(p model.Prepare) []model.Link {
+	if p.Resolve == (model.Link{}) {
+		return p.Above
+	}
+	return append([]model.Link{p.Resolve}, p.Above...)
+}
+
+// linkable refuses a link whose path leaves the scratch folder or whose target
+// is not a folder of its own.
+func linkable(l model.Link) error {
+	if err := inside(l.Path); err != nil {
 		return err
 	}
-	d := filepath.FromSlash(p.Resolve.Dir)
+	d := filepath.FromSlash(l.Dir)
 	if !filepath.IsAbs(d) || filepath.Clean(d) != d {
-		return refused(fmt.Sprintf("the folder %q to link is not an absolute, clean path", p.Resolve.Dir))
+		return refused(fmt.Sprintf("the folder %q to link is not an absolute, clean path", l.Dir))
 	}
 	fi, err := os.Lstat(d)
 	switch {
 	case err != nil:
-		return fmt.Errorf("refused: the folder %s to link: %w", p.Resolve.Dir, err)
+		return fmt.Errorf("refused: the folder %s to link: %w", l.Dir, err)
 	case fi.Mode().Type() == fs.ModeSymlink:
-		return refused(fmt.Sprintf("the folder %s to link is itself a link", p.Resolve.Dir))
+		return refused(fmt.Sprintf("the folder %s to link is itself a link", l.Dir))
 	case !fi.IsDir():
-		return refused(fmt.Sprintf("%s, the folder to link, is not a folder", p.Resolve.Dir))
+		return refused(fmt.Sprintf("%s, the folder to link, is not a folder", l.Dir))
 	}
 	return nil
 }
@@ -647,17 +668,16 @@ func place(ctx context.Context, root *os.Root, p model.Prepare) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if p.Resolve == (model.Link{}) {
-		return nil
-	}
-	if err := parent(root, p.Resolve.Path); err != nil {
-		return err
-	}
-	// check held the target to an absolute, clean path of a folder that is no
+	// check held each target to an absolute, clean path of a folder that is no
 	// link. LinkFolder makes a symbolic link, or on Windows a junction, and
 	// refuses a link at any folder on the way to it.
-	if err := confine.LinkFolder(root, filepath.FromSlash(p.Resolve.Dir), filepath.FromSlash(p.Resolve.Path)); err != nil {
-		return refusedBy(fmt.Sprintf("the folder %s could not be linked at %s", p.Resolve.Dir, p.Resolve.Path), err)
+	for _, l := range links(p) {
+		if err := parent(root, l.Path); err != nil {
+			return err
+		}
+		if err := confine.LinkFolder(root, filepath.FromSlash(l.Dir), filepath.FromSlash(l.Path)); err != nil {
+			return refusedBy(fmt.Sprintf("the folder %s could not be linked at %s", l.Dir, l.Path), err)
+		}
 	}
 	return nil
 }
