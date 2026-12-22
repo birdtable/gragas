@@ -66,6 +66,39 @@ export const RowsDocument = z.strictObject({
         "owner": z.string(),
       }),
     ),
+    "identity": z.array(
+      z.strictObject({
+        "name": z.string(),
+        "version": z.string(),
+        "kind": z.string(),
+        "contribution": z.string(),
+        "decision_required": z.boolean(),
+        "trial_releases": z.int(),
+        "review_days": z.int(),
+        "licence_rules": z.string(),
+        "licence_checker_code": z.string(),
+        "licence_presets": z.string(),
+      }),
+    ),
+    "extends": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "version": z.string(),
+      }),
+    ),
+    "imports": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "version": z.string(),
+        "content_hash": z.string(),
+      }),
+    ),
+    "import-parts": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "part": z.string(),
+      }),
+    ),
     "marks": z.array(
       z.strictObject({
         "id": z.string(),
@@ -152,6 +185,38 @@ export const RowsDocument = z.strictObject({
       z.strictObject({
         "checker": z.string(),
         "tool": z.string(),
+      }),
+    ),
+    "sources": z.array(
+      z.strictObject({
+        "slug": z.string(),
+        "title": z.string(),
+      }),
+    ),
+    "rule-parts": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "part": z.string(),
+      }),
+    ),
+    "bindings": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "tool": z.string(),
+        "entry": z.string(),
+      }),
+    ),
+    "decisions": z.array(
+      z.strictObject({
+        "slug": z.string(),
+        "title": z.string(),
+      }),
+    ),
+    "decision-cites": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "kind": z.string(),
+        "ref": z.string(),
       }),
     ),
   }),

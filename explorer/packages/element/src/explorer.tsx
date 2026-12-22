@@ -95,7 +95,9 @@ function Notices({
 
 const rowViews: ReadonlySet<string> = new Set([
   "attention",
+  "relations",
   "rule",
+  "rulebooks",
   "rules",
   "standing",
   "terms",

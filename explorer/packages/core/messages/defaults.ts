@@ -239,8 +239,9 @@ export const defaultMessages = {
   "relations.kind.tool-entry": "tool entry",
   "relations.kind.part": "part",
   "relations.kind.term": "term",
+  "relations.tools.unread":
+    "A tool that only a preset or checker code names is not shown.",
   "relations.edge.cites": "cites",
-  "relations.edge.excludes": "excludes",
   "relations.edge.covers": "covers",
   "relations.edge.holds": "holds",
   "relations.edge.defined-in": "is defined in",
@@ -272,8 +273,8 @@ export const defaultMessages = {
   "rulebooks.imports": "Imports by part",
   "rulebooks.imports.none": "This rulebook imports no part of another.",
   "rulebooks.imports.parts": "parts: {parts}",
+  "rulebooks.imports.parts.all": "every part",
   "rulebooks.imports.hash": "fingerprint: {hash}",
-  "rulebooks.imports.hash.unrecorded": "fingerprint: unrecorded",
   "rulebooks.maps": "Rule maps",
   "rulebooks.maps.none": "No rulebook maps its rules onto this one.",
   "rulebooks.maps.counts":
@@ -290,8 +291,6 @@ export const defaultMessages = {
   "rulebooks.licence.rules": "Rules",
   "rulebooks.licence.checker-code": "Checker code",
   "rulebooks.licence.presets": "Presets",
-  "rulebooks.archived": "Archived",
-  "rulebooks.archived.successor": "Successor",
   "rulebooks.no-rulebook": "no rulebook",
   "rulebooks.handbook":
     "There is no rulebook to describe yet; read the handbook to start one.",

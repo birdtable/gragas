@@ -310,3 +310,92 @@ func TestThePageReadsAWholeRule(t *testing.T) {
 		}
 	}
 }
+
+// TestThePageReadsWhatARulebookIsBuiltOn: the identity row, the parent, the
+// imports by their rulebook, and the parts of each in the order written, none
+// for an import of every part.
+func TestThePageReadsWhatARulebookIsBuiltOn(t *testing.T) {
+	t.Parallel()
+	hash := "t2:" + strings.Repeat("a", 64)
+	imported := func(name, takes string) string {
+		return `{"other_rulebook":"` + name + `","version":"0.3.0","content_hash":"` + hash + `","takes":[` + takes + `]}`
+	}
+	rb := pageRulebook(t, "",
+		model.StoreFile{Name: "rulebook_extends.jsonl", Data: []byte(`{"other_rulebook":"parent","version":"0.9.0","content_hash":"` + hash + `"}` + "\n")},
+		model.StoreFile{Name: "rulebook_imports.jsonl", Data: []byte(imported("z", `"part:sql","part:go"`) + "\n" + imported("a", "") + "\n")},
+	)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, nil, "v0.0.0-dev")
+	if err != nil {
+		t.Fatalf("the rows: %v", err)
+	}
+	for _, want := range []string{
+		`"identity":[{"contribution":"closed","decision_required":false,"kind":"base","licence_checker_code":"x","licence_presets":"x","licence_rules":"x","name":"n","review_days":90,"trial_releases":1,"version":"1.0.0"}]`,
+		`"extends":[{"rulebook":"parent","version":"0.9.0"}]`,
+		`"imports":[{"content_hash":"` + hash + `","rulebook":"a","version":"0.3.0"},{"content_hash":"` + hash + `","rulebook":"z","version":"0.3.0"}]`,
+		`"import-parts":[{"part":"sql","rulebook":"z"},{"part":"go","rulebook":"z"}]`,
+	} {
+		if !strings.Contains(string(doc), want) {
+			t.Errorf("the rows hold no %s:\n%s", want, doc)
+		}
+	}
+}
+
+// TestThePageReadsWhatARuleIsRelatedTo: each source a rule rests on once, in
+// the order first cited; the parts its scope names, not an excluded one; its
+// bindings; and the decisions by their day, each with its sources, then rules,
+// then bindings as tool/key.
+func TestThePageReadsWhatARuleIsRelatedTo(t *testing.T) {
+	t.Parallel()
+	lines := func(name string, rows ...string) model.StoreFile {
+		return model.StoreFile{Name: name, Data: []byte(strings.Join(rows, "\n") + "\n")}
+	}
+	source := func(id string) string {
+		return `{"source_id":"` + id + `","kind":"guide","title":"The ` + id + `","locator":"https://example.com/` + id + `"}`
+	}
+	cites := func(n, id string) string {
+		return `{"rule_id":"go.errors.1","n":` + n + `,"source_id":"` + id + `","backs":"statement","location":"` + n + `","says":"It does."}`
+	}
+	binding := func(n, tool, entry string) string {
+		return `{"rule_id":"go.errors.1","n":` + n + `,"tool_id":"` + tool + `","target":"go","entry":"` + entry +
+			`","severity":"error","rung":3,"run_point":"commit"}`
+	}
+	decision := func(id, day, sources, rules, bindings string) string {
+		return `{"decision_id":"` + id + `","title":"` + id + `","text":"Do it.","rejected":["not it"],"cited_sources":[` + sources +
+			`],"cited_rules":[` + rules + `],"cited_bindings":[` + bindings + `],"who":"sam","decided_on":"` + day + `"}`
+	}
+	rb := pageRulebook(t, "",
+		lines("sources.jsonl", source("b"), source("a")),
+		lines("rule_sources.jsonl", cites("1", "b"), cites("2", "a"), cites("3", "b")),
+		lines("dimensions.jsonl", `{"dimension_id":"part","description":"d"}`),
+		lines("tags.jsonl", `{"tag_id":"go","dimension_id":"part","description":"d"}`,
+			`{"tag_id":"sql","dimension_id":"part","description":"d"}`),
+		lines("scopes.jsonl", `{"scope_id":"s","description":"d"}`),
+		lines("scope_tags.jsonl", `{"scope_id":"s","tag_id":"go","is_excluded":false}`,
+			`{"scope_id":"s","tag_id":"sql","is_excluded":true}`),
+		lines("rule_scopes.jsonl", `{"rule_id":"go.errors.1","scope_id":"s"}`),
+		lines("tools.jsonl", `{"tool_id":"vet","description":"d","hand_written_presets":false}`,
+			`{"tool_id":"lint","description":"d","hand_written_presets":false}`),
+		lines("bindings.jsonl", binding("1", "vet", "a"), binding("2", "lint", "b")),
+		lines("decisions.jsonl",
+			decision("later", "2026-02-03", `"a"`, `"go.errors.1"`, `"go.errors.1 lint b"`),
+			decision("first", "2026-01-02", "", "", "")),
+	)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, nil, "v0.0.0-dev")
+	if err != nil {
+		t.Fatalf("the rows: %v", err)
+	}
+	for _, want := range []string{
+		`"sources":[{"slug":"a","title":"The a"},{"slug":"b","title":"The b"}]`,
+		`"rule-sources":[{"id":"go.errors.1","kind":"guide","locator":"https://example.com/b","slug":"b","title":"The b"},` +
+			`{"id":"go.errors.1","kind":"guide","locator":"https://example.com/a","slug":"a","title":"The a"}]`,
+		`"rule-parts":[{"id":"go.errors.1","part":"go"}]`,
+		`"bindings":[{"entry":"a","id":"go.errors.1","tool":"vet"},{"entry":"b","id":"go.errors.1","tool":"lint"}]`,
+		`"decisions":[{"slug":"first","title":"first"},{"slug":"later","title":"later"}]`,
+		`"decision-cites":[{"id":"later","kind":"source","ref":"a"},{"id":"later","kind":"rule","ref":"go.errors.1"},` +
+			`{"id":"later","kind":"tool-entry","ref":"lint/b"}]`,
+	} {
+		if !strings.Contains(string(doc), want) {
+			t.Errorf("the rows hold no %s:\n%s", want, doc)
+		}
+	}
+}

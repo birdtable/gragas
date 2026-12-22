@@ -155,6 +155,59 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
         checker: c.name,
         tool: c.tool,
       })),
+      identity: [
+        {
+          name: bundle.identity.name,
+          version: bundle.identity.version,
+          kind: bundle.identity.kind,
+          contribution: bundle.identity.governance.contribution,
+          decision_required: bundle.identity.governance.decision_required,
+          trial_releases: bundle.identity.governance.trial_releases,
+          review_days: bundle.identity.governance.review_days,
+          licence_rules: bundle.identity.licences.rules ?? "",
+          licence_checker_code: bundle.identity.licences.checker_code,
+          licence_presets: bundle.identity.licences.presets,
+        },
+      ],
+      extends:
+        bundle.identity.extends === null
+          ? []
+          : [
+              {
+                rulebook: bundle.identity.extends.rulebook,
+                version: bundle.identity.extends.version,
+              },
+            ],
+      imports: bundle.identity.imports.map((i) => ({
+        rulebook: i.rulebook,
+        version: i.version,
+        content_hash: i.content_hash,
+      })),
+      "import-parts": bundle.identity.imports.flatMap((i) =>
+        i.parts.map((part) => ({ rulebook: i.rulebook, part })),
+      ),
+      sources: bundle.sources.map((s) => ({ slug: s.slug, title: s.title })),
+      "rule-parts": bundle.rules.flatMap((r) =>
+        r.scope.parts.map((part) => ({ id: r.id, part })),
+      ),
+      bindings: bundle.bindings.map((b) => ({
+        id: b.rule,
+        tool: b.tool,
+        entry: b.key,
+      })),
+      decisions: bundle.decisions.map((d) => ({
+        slug: d.slug,
+        title: d.title,
+      })),
+      "decision-cites": bundle.decisions.flatMap((d) =>
+        [
+          { kind: "source", refs: d.cites.sources },
+          { kind: "rule", refs: d.cites.rules },
+          { kind: "tool-entry", refs: d.cites.bindings },
+        ].flatMap(({ kind, refs }) =>
+          refs.map((ref) => ({ id: d.slug, kind, ref })),
+        ),
+      ),
     },
   };
 }

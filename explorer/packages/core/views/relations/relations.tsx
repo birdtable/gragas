@@ -6,16 +6,18 @@
 // neighbours than the cap shows an "N more" count in its place, never a frozen
 // page. Which nodes are expanded is in the address (`?expanded=`), so a reload
 // finds the same graph. `RelationsRegion` is plain props: it imports no data
-// layer, so the element and the iframe mount it with a bundle in hand
+// layer, so the element and the iframe mount it with rows in hand
 // (react.components.1). `RelationsPage` is the one orchestrator that asks the
 // cache. Every word is the message module's.
 import { Button } from "@base-ui/react/button";
 import { type BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import * as z from "zod";
 import {
+  dataRegion,
   destinationPath,
+  freshness,
   keys,
   relationKinds,
   retryLoad,
@@ -23,6 +25,7 @@ import {
   type Loaded,
   type RelationKind,
 } from "../../data/index.ts";
+import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
   createSay,
@@ -31,8 +34,8 @@ import {
   staleBanner,
 } from "../../messages/index.ts";
 import { Banner, EmptyFrame, ErrorFrame, Link } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
 import {
+  releaseTools,
   relationsView,
   type RelationNode,
   type RelationsGraph,
@@ -41,6 +44,7 @@ import "../../parts/base.css";
 import "./relations.css";
 
 type Bundle = z.output<typeof BundleDocument>;
+type Rows = RowsDocumentValue["rows"];
 
 export const relationsSearchSchema = z.strictObject({
   /** Node keys (`kind:id`) with one more hop drawn around each. */
@@ -198,14 +202,41 @@ function Entity({
   );
 }
 
+function ReleaseTools({
+  region,
+  onRetry,
+}: Readonly<{
+  region: DataState<readonly string[]>;
+  onRetry: () => void;
+}>): ReactElement | null {
+  if (region.state === "ready") return null;
+  if (region.state === "loading") {
+    return <p role="status">{say("shell.loading")}</p>;
+  }
+  if (region.state === "stale") {
+    return <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>;
+  }
+  return (
+    <div data-part="relations-tools">
+      <p>{say("relations.tools.unread")}</p>
+      <ErrorFrame
+        message={say("shell.data.failed", { file: region.file })}
+        onRetry={onRetry}
+      />
+    </div>
+  );
+}
+
 function Content({
-  bundle,
+  rows,
+  tools,
   kind,
   id,
   expanded,
   onExpand,
 }: Readonly<{
-  bundle: Bundle;
+  rows: Rows;
+  tools: readonly string[];
   kind: string;
   id: string;
   expanded: readonly string[];
@@ -215,7 +246,7 @@ function Content({
   if (entity === undefined) {
     return <EmptyFrame title={say("relations.bad-kind", { kind })} />;
   }
-  const result = relationsView(bundle, entity, id, { expanded });
+  const result = relationsView(rows, tools, entity, id, { expanded });
   if (result.kind === "missing") {
     return (
       <EmptyFrame
@@ -279,7 +310,9 @@ function Content({
 }
 
 export type RelationsRegionProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<Rows>;
+  /** The tools only a release document names, still the bundle's. */
+  tools: DataState<readonly string[]>;
   /** The entity the address names: its kind and its id. */
   kind: string;
   id: string;
@@ -288,6 +321,7 @@ export type RelationsRegionProps = Readonly<{
   /** Writes the new set of expanded keys; absent where nothing owns an address. */
   onExpand?: ((keys: readonly string[]) => void) | undefined;
   onRetry: () => void;
+  onRetryTools: () => void;
 }>;
 
 export function RelationsRegion({
@@ -297,6 +331,8 @@ export function RelationsRegion({
   expanded = [],
   onExpand,
   onRetry,
+  tools,
+  onRetryTools,
 }: RelationsRegionProps): ReactElement {
   return (
     <section data-view="relations" data-state={region.state}>
@@ -331,19 +367,27 @@ export function RelationsRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content
-          bundle={region.value}
-          kind={kind}
-          id={id}
-          expanded={expanded}
-          onExpand={onExpand}
-        />
+        <>
+          <ReleaseTools region={tools} onRetry={onRetryTools} />
+          <Content
+            rows={region.value}
+            tools={
+              tools.state === "ready" || tools.state === "stale"
+                ? tools.value
+                : []
+            }
+            kind={kind}
+            id={id}
+            expanded={expanded}
+            onExpand={onExpand}
+          />
+        </>
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle the shell loaded and hands it down. */
+/** The page: reads the cached rows and, for the release tools alone, the bundle. */
 export function RelationsPage({
   search,
   params,
@@ -354,13 +398,48 @@ export function RelationsPage({
   onSearch?: ((next: RelationsSearch) => void) | undefined;
 }>): ReactElement {
   const client = useQueryClient();
+  // The route has asked for the rows before it draws the page; this only reads.
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
+    queryFn: skipToken,
+    ...freshness,
+  });
   const bundle = useQuery<Loaded<Bundle>>({
     queryKey: keys.bundle(),
     queryFn: skipToken,
   });
+  // The clock is state, not a render-time read, so a stale banner's age moves.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => {
+      setNow(Date.now());
+    }, 30_000);
+    return () => {
+      clearInterval(tick);
+    };
+  }, []);
+  const loaded = dataRegion("rows.json", rows, now, (d) =>
+    [
+      d.rows["rule-prose"],
+      d.rows.decisions,
+      d.rows.sources,
+      d.rows.parts,
+      d.rows.terms,
+    ].every((set) => set.length === 0),
+  );
+  const tools = dataRegion("bundle.json", bundle, now);
   return (
     <RelationsRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={
+        loaded.state === "ready" || loaded.state === "stale"
+          ? { ...loaded, value: loaded.value.rows }
+          : loaded
+      }
+      tools={
+        tools.state === "ready" || tools.state === "stale"
+          ? { ...tools, value: releaseTools(tools.value) }
+          : tools
+      }
       kind={params["kind"] ?? ""}
       id={params["id"] ?? ""}
       expanded={search.expanded}
@@ -372,6 +451,9 @@ export function RelationsPage({
             }
       }
       onRetry={() => {
+        void retryLoad(client, "rows.json");
+      }}
+      onRetryTools={() => {
         void retryLoad(client, "bundle.json");
       }}
     />

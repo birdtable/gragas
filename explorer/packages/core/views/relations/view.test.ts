@@ -20,9 +20,11 @@ import {
   searchBundle,
   type RelationKind,
 } from "../../data/index.ts";
+import { rowsOf } from "../../test/rows.ts";
 import { documents, type Bundle } from "../../test/support.ts";
 import {
   defaultCap,
+  releaseTools,
   relationsView,
   type RelationsGraph,
   type RelationsOptions,
@@ -35,14 +37,16 @@ function fixture(): Bundle {
 }
 
 const bundle = fixture();
+const rows = rowsOf(bundle).rows;
+const tools = releaseTools(bundle);
 
 function graph(
   kind: RelationKind,
   id: string,
   options: RelationsOptions = {},
-  from: Bundle = bundle,
+  from: typeof rows = rows,
 ): RelationsGraph {
-  const result = relationsView(from, kind, id, options);
+  const result = relationsView(from, tools, kind, id, options);
   if (result.kind !== "found") throw new Error(`${kind}:${id} is missing`);
   return result.graph;
 }
@@ -53,14 +57,7 @@ const listSet = (g: RelationsGraph): string[] =>
   g.list.map((r) => `${r.from.key} ${r.label} ${r.to.key}`).sort();
 
 describe("a decision", () => {
-  it("lists the rules it excludes, and the sources it cites", () => {
-    const excluded = graph("decision", "house-call");
-    expect(
-      excluded.edges.filter((e) => e.label === "excludes").map((e) => e.to),
-    ).toEqual(["rule:std.errors.2", "rule:std.errors.3"]);
-    expect(excluded.nodes.find((n) => n.id === "std.errors.2")?.known).toBe(
-      false,
-    );
+  it("lists the sources, rules and tool entries it cites", () => {
     const cites = graph("decision", "wrap-errors");
     expect(
       cites.edges
@@ -112,7 +109,6 @@ describe("the list for assistive technology", () => {
     const ends: [RelationKind, string][] = [
       ["rule", "go.errors.1"],
       ["decision", "wrap-errors"],
-      ["decision", "house-call"],
       ["source", "effective-go"],
       ["binding", "go.errors.1/golangci-lint/wrapcheck"],
       ["tool-entry", "golangci-lint/wrapcheck"],
@@ -132,18 +128,16 @@ describe("the list for assistive technology", () => {
 });
 
 describe("a huge neighbourhood", () => {
-  const rule = bundle.rules[0];
-  if (rule === undefined) throw new Error("the fixture has rules");
-  const crowded: Bundle = {
-    ...bundle,
-    rules: Array.from({ length: 40 }, (_, i) => ({
-      ...rule,
-      id: `crowd.many.${String(i + 1)}`,
-      aliases: [],
-      sources: [],
-      bindings: [],
-      scope: { ...rule.scope, parts: ["crowd"] },
-    })),
+  const many = Array.from(
+    { length: 40 },
+    (_, i) => `crowd.many.${String(i + 1)}`,
+  );
+  const crowded: typeof rows = {
+    ...rows,
+    "rule-prose": many.map((id) => ({ id, statement: "", reasoning: "" })),
+    "rule-sources": [],
+    "rule-parts": many.map((id) => ({ id, part: "crowd" })),
+    "decision-cites": [],
     bindings: [],
   };
 
@@ -196,8 +190,8 @@ describe("a tool, a binding and a term", () => {
     ).toEqual(using);
   });
 
-  it("an entity the bundle does not name is missing", () => {
-    expect(relationsView(bundle, "rule", "no.such.1")).toEqual({
+  it("an entity the rows do not name is missing", () => {
+    expect(relationsView(rows, tools, "rule", "no.such.1")).toEqual({
       kind: "missing",
       entity: "rule",
       id: "no.such.1",
@@ -223,7 +217,9 @@ describe("the route the palette writes and this view reads", () => {
     const read = links.map((d) => parseDestination(destinationPath(d)));
     expect(read).toEqual(links);
     const opened = links.flatMap((d) =>
-      d.route === "relations" ? [relationsView(bundle, d.kind, d.id).kind] : [],
+      d.route === "relations"
+        ? [relationsView(rows, tools, d.kind, d.id).kind]
+        : [],
     );
     expect(opened.length).toBeGreaterThan(3);
     expect(new Set(opened)).toEqual(new Set(["found"]));
@@ -243,17 +239,9 @@ describe("the route the palette writes and this view reads", () => {
 });
 
 describe("what the view reads", () => {
-  it("is listed in the consumer-driven field list", () => {
+  it("takes only the release tools from the bundle, as the field list says", () => {
     const recorder = recordReads(bundle);
-    for (const [kind, id] of [
-      ["rule", "go.errors.1"],
-      ["decision", "house-call"],
-      ["source", "effective-go"],
-      ["term", "wrap"],
-      ["part", "go"],
-    ] as const) {
-      relationsView(recorder.value, kind, id, { expanded: [`${kind}:${id}`] });
-    }
+    releaseTools(recorder.value);
     const list = FieldListSchema.parse(
       JSON.parse(
         readFileSync(
@@ -266,6 +254,19 @@ describe("what the view reads", () => {
     );
     expect(unlisted(list, "relations", "bundle", recorder.reads())).toEqual([]);
   });
+
+  it("opens a tool that only a release document names", () => {
+    const only = relationsView(
+      rows,
+      ["only-preset"],
+      "tool-entry",
+      "only-preset",
+    );
+    expect(only.kind).toBe("found");
+    expect(relationsView(rows, [], "tool-entry", "only-preset").kind).toBe(
+      "missing",
+    );
+  });
 });
 
 describe("the direction of each edge label", () => {
@@ -276,7 +277,6 @@ describe("the direction of each edge label", () => {
       ["rule", "go.errors.1"],
       ["rule", "base.errors.1"],
       ["decision", "wrap-errors"],
-      ["decision", "house-call"],
       ["tool-entry", "golangci-lint"],
       ["tool-entry", "golangci-lint/wrapcheck"],
       ["binding", "go.errors.1/golangci-lint/wrapcheck"],
@@ -301,13 +301,6 @@ describe("the direction of each edge label", () => {
       "source:effective-go cites decision:wrap-errors",
     );
     expect(edges).not.toContain("rule:go.errors.1 cites decision:wrap-errors");
-  });
-
-  it("excludes runs from a decision to a rule", () => {
-    expect(edges).toContain("decision:house-call excludes rule:std.errors.2");
-    expect(edges).not.toContain(
-      "rule:std.errors.2 excludes decision:house-call",
-    );
   });
 
   it("covers runs from a part to a rule", () => {
@@ -335,13 +328,12 @@ describe("the direction of each edge label", () => {
     expect(edges).not.toContain("rule:go.errors.1 defined-in term:wrap");
   });
 
-  it("uses no label but the five of the issue", () => {
+  it("uses no label but these four", () => {
     const labels = new Set([...edges].map((e) => e.split(" ")[1]));
     expect([...labels].sort()).toEqual([
       "cites",
       "covers",
       "defined-in",
-      "excludes",
       "holds",
     ]);
   });
