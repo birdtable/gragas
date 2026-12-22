@@ -95,7 +95,7 @@ describe("the default story", () => {
     expect(text[2]).toContain("ui");
   });
 
-  test("draws each import's content hash, a field the list names", () => {
+  test("draws each import's fingerprint, a field the list names", () => {
     const list = FieldListSchema.parse(JSON.parse(fieldsText));
     expect(
       list.views
@@ -108,10 +108,10 @@ describe("the default story", () => {
     expect(
       shown.container.querySelector('[data-part="rulebooks-hash"]')
         ?.textContent,
-    ).toBe(`content hash: ${hash}`);
+    ).toBe(`fingerprint: ${hash}`);
   });
 
-  test("says an empty content hash is unrecorded", () => {
+  test("says an empty fingerprint is unrecorded", () => {
     const bundle = bundleOf();
     shown = render(
       draw({
@@ -135,7 +135,7 @@ describe("the default story", () => {
     expect(
       shown.container.querySelector('[data-part="rulebooks-hash"]')
         ?.textContent,
-    ).toBe("content hash: unrecorded");
+    ).toBe("fingerprint: unrecorded");
   });
 
   test("the rule map shows kept, tighter, weaker, gone and new", () => {

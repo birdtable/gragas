@@ -42,7 +42,9 @@ func plantOpenRun(t *testing.T, root model.Root, dir, state string) {
 // plantOpen begins the run r0 of root in a state folder of its own, over a
 // Tree of its own, lets write change the root, and copies the folder, the
 // run still open, to state. The run is then ended in the folder it was made
-// in, so the copy holds the only open run, with no lock held on it.
+// in, so the copy holds the only open run, with no lock held on it. The held
+// lock file is copied as an empty one: Windows lets no one read it, and a lock
+// is the system's, not the file's bytes.
 func plantOpen(t *testing.T, root model.Root, dir, state string, write func(port.FileChange) error) {
 	t.Helper()
 	elsewhere := filepath.Join(t.TempDir(), "state")
@@ -56,6 +58,13 @@ func plantOpen(t *testing.T, root model.Root, dir, state string, write func(port
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Deferred, so a failed step ends the run too: it holds the lock, and
+	// Windows removes no folder with that file open.
+	defer func() {
+		if err := c.Done(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if err := write(c); err != nil {
 		t.Fatal(err)
 	}
@@ -71,16 +80,15 @@ func plantOpen(t *testing.T, root model.Root, dir, state string, write func(port
 		if d.IsDir() {
 			return os.MkdirAll(to, 0o700)
 		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
+		var b []byte
+		if d.Name() != "lock" {
+			if b, err = os.ReadFile(p); err != nil {
+				return err
+			}
 		}
 		return os.WriteFile(to, b, 0o600)
 	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Done(); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -68,7 +68,9 @@ func main() {
 	// given, on every system.
 	os.Exit(term.Main(context.Background(), "gragas-crash", os.Stderr, func(ctx context.Context, args []string) int {
 		if len(args) > 0 && args[0] == "plant" {
-			return plant(args[1:], os.Stdin, &say{w: os.Stderr})
+			// The process ends here, so what the plant holds is not released.
+			_, code := plant(args[1:], os.Stdin, &say{w: os.Stderr})
+			return code
 		}
 		if len(args) > 0 && args[0] == "run" {
 			return runTree(ctx, args[1:], os.Getenv, os.Stdout, os.Stderr)

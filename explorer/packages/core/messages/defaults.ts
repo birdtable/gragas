@@ -280,8 +280,8 @@ export const defaultMessages = {
   "rulebooks.imports": "Imports by part",
   "rulebooks.imports.none": "This rulebook imports no part of another.",
   "rulebooks.imports.parts": "parts: {parts}",
-  "rulebooks.imports.hash": "content hash: {hash}",
-  "rulebooks.imports.hash.unrecorded": "content hash: unrecorded",
+  "rulebooks.imports.hash": "fingerprint: {hash}",
+  "rulebooks.imports.hash.unrecorded": "fingerprint: unrecorded",
   "rulebooks.maps": "Rule maps",
   "rulebooks.maps.none": "No rulebook maps its rules onto this one.",
   "rulebooks.maps.counts":
@@ -571,6 +571,7 @@ export const defaultMessages = {
   "here.entries.none":
     "The report names no entry that differs from the rulebook.",
   "here.rules": "Rules in section {section}",
+  "here.rule.as-set": "as-set",
   "here.rule.held": "held",
   "here.rule.not-held": "not held",
   "here.rule.not-observed": "not observed",
