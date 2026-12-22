@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:e1ad658d08af99b14c47c7e8d32ce7eeff234115b6c2c6e5877696e63d62a43d`
+Listing digest: `sha256:16739da3ae3354f247b9bf859988fae80b5ca1ecd27f94bf740d0ebd5d271c12`
 
-Listing sum: `450165ba60778a4d69c75c742ffd55234152043d237b70c9e14066c57c94e5cc`
+Listing sum: `0a42f62f07dbadec8be394415345a8f3ac0ea1fda5349c3b035cdb578d6497b2`
 
 ## internal/port
 
-173 exported names.
+174 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -123,6 +123,7 @@ Listing sum: `450165ba60778a4d69c75c742ffd55234152043d237b70c9e14066c57c94e5cc`
 - `Plugin.Preset` (method) **experimental**: `func(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)` - Preset writes the tool's file from entries; it answers CodeRefused, with the path of the option, for one it cannot write.
 - `Plugin.Rank` (method) **experimental**: `func(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)` - Rank says, for each pair, whether the found value is tighter or weaker than the preset's: one word for each pair, in order.
 - `Plugins` (type) **experimental**: `interface{}` - Plugins is the installed plugins of one root.
+- `Plugins.Judge` (method) **experimental**: `func(m plugin.Tool) error` - Judge is what Open holds a manifest's content to past its bundle: the features it needs, the engine's judgement of it and the names a step's environment sets itself.
 - `Plugins.List` (method) **experimental**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
 - `Plugins.Open` (method) **experimental**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
 - `Plugins.Try` (method) **experimental**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
@@ -200,7 +201,7 @@ Listing sum: `450165ba60778a4d69c75c742ffd55234152043d237b70c9e14066c57c94e5cc`
 
 ## internal/model
 
-834 exported names.
+835 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -697,12 +698,13 @@ Listing sum: `450165ba60778a4d69c75c742ffd55234152043d237b70c9e14066c57c94e5cc`
 - `PluginApproval` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Preset string `json:"preset"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
 - `PluginBundle` (type) **experimental**: `struct{Locked Digest; Read Digest; Manifest []byte; Module []byte; Other []File}` - PluginBundle is one installed plugin's bundle as port.Bundles read it: the digests the opener holds the files to, the two files it judges and runs, and every other file of the folder, which the digest covers.
 - `PluginCheck` (type) **experimental**: `` struct{N int `json:"n"`; Name string `json:"name"`; Status string `json:"status"`; What []string `json:"what,omitempty"`} `` - PluginCheck is one numbered check of the plugin design's 24, with where it stands over the bundle.
-- `PluginChecks` (const) **experimental**: `= 23` - PluginChecks is the number of checks C1 to C23 that `plugin test` holds a bundle to; done is said only when each of them passed once.
+- `PluginChecks` (const) **experimental**: `= 24` - PluginChecks is the number of checks that `plugin test` holds a bundle to, C1 to C23 and C25; done is said only when each of them passed once.
 - `PluginGrant` (type) **experimental**: `` struct{ID string `json:"id"`; Where string `json:"where"`; Path string `json:"path"`; Manifest string `json:"manifest"`; ScriptAt string `json:"script_at"`; Interpreter string `json:"interpreter"`; Versions string `json:"versions"`; VersionArgv []string `json:"version_argv"`; VersionPattern string `json:"version_pattern"`; WholeLine bool `json:"whole_line"`; CacheVars []string `json:"cache_vars"`} `` - PluginGrant is one program a plugin may ask the engine to run, as `plugin approve` shows it before the yes.
+- `PluginOpenerCheck` (const) **experimental**: `= 25` - PluginOpenerCheck is C25, the opener's own judgement of the manifest.
 - `PluginRef` (type) **experimental**: `struct{Name string; Version string}` - PluginRef names one installed plugin: the folder name of its bundle and the plugin's own version (plugins/<name>/<version>/).
 - `PluginRow` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Tool string `json:"tool"`; Digest Digest `json:"digest"`; Approved bool `json:"approved"`; Note string `json:"note"`} `` - PluginRow is one installed plugin as `plugin list` shows it.
 - `PluginTest` (type) **experimental**: `` struct{Schema int `json:"schema"`; Bundle string `json:"bundle"`; Cases []string `json:"cases"`; Checks []PluginCheck `json:"checks"`} `` - PluginTest is what `plugin test` found in one bundle: the checks it holds the bundle to, in order.
-- `PluginTest.Word` (method) **experimental**: `func() Word` - Word is the closing word: findings when any check failed, not ready when none failed and some did not run or the list is not C1 to C23, each once, done only when each of those twenty-three passed or was not asked.
+- `PluginTest.Word` (method) **experimental**: `func() Word` - Word is the closing word: findings when any check failed, not ready when none failed and some did not run or the list is not C1 to C23 and C25, each once, done only when each of those passed or was not asked.
 - `PluginTestSchema` (const) **experimental**: `= 1` - PluginTestSchema is the schema number of the document `plugin test` answers with under --json.
 - `PluginsListing` (type) **experimental**: `` struct{Rows []PluginRow `json:"rows"`} `` - PluginsListing is the plugins installed under the working folder, by name and then version as bytes; none is a nil list.
 - `Plural` (func) **experimental**: `func(n int, noun string) string` - Plural is n and its noun, 1 rule, 2 rules, 3 people (cli.look.3).
@@ -723,12 +725,12 @@ Listing sum: `450165ba60778a4d69c75c742ffd55234152043d237b70c9e14066c57c94e5cc`
 - `PresetYAML` (const) **experimental**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **experimental**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Nested []string `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectCheckID` (func) **experimental**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Says *RuleText `json:"says,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; NoProject string `json:"-"`; Says *RuleText `json:"says,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectState` (type) **experimental**: `` struct{Format int `json:"format"`; Tools []StateTool `json:"tools,omitempty"`; LastFetch string `json:"-"`; Withdrawn []WithdrawnList `json:"withdrawn,omitempty"`} `` - ProjectState is a project's state file on one machine (.gragas/state.json, spec 16.4), kept out of version control.
 - `ProjectState.For` (method) **experimental**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
@@ -2133,6 +2135,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
 - step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.
 - step `f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068` model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental.
+- step `7ece552dd0fc68fc0ed5ce2e78ffa5988644ecb847349c523f2d65c5f5b360ac` plugin test reports the opener's refusals as C25: port.Plugins gains Judge, the judgement Open makes of a manifest, and model gains PluginOpenerCheck, 25, and PluginChecks is 24, not 23: C1 to C23 and C25, C24 being the host's. Experimental.
 - step `854074e66bdb043d1522bd964a59336008a6f8a53381a850135a0491b1fe4f42` model.GateRefused, a link finding kind added at the end of LinkKinds: an entry the plugin of its tool refused to write. Experimental.
 - step `0a0179d00ec6290c5c1d93d6c5497c39483b9fbd8ea4fc72e9605e9f33c4f347` model.PresetStop gains Cause and Unwrap: a preset run that stops over a release names the error it stopped on, so its caller can tell a release refused from another stop. Experimental.
 - step `adcaefb97fdce7426689d9d4c5c73a13b0ebac7bae0920f43b25be461400a80d` the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental.
@@ -2147,3 +2150,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0d21853c8a79a7b3011fb00d8421b97bee2182c5fe9c8c52ea47aedb43c52481` the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental.
 - step `c5fcc92dcda40079efd4e682738c2048b618f823061f3b99009440952ce37642` model.SchemaView gains Comment, one sentence of what a view holds, so gragas schema says it beside each view, experimental
 - step `a35e3cc71d86f9e03881962fc55a731e96a5489de7844e4088f7b1006f9ef58b` query says that the age of the proofs was not compared: model.QueryAnswer gains Unaged and model.QueryDoc NotChecked; experimental
+- step `2fcde5f2af895fbcfd989bb390e92816e7aea75bdacc4906a1733256e28ce8e3` model.ProjectCheck gains Nested, the folders check left out as projects of their own, for its closing line; not in the JSON. Experimental.
+- step `16a5555426de5ae615adcdeb195f8620fcc909ac5fb84618417bdc75388f6857` model.ProjectExplained gains NoProject, why a folder above an explained path is no project of its own; not in the JSON. Experimental.

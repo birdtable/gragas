@@ -1,6 +1,7 @@
 package contracttest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -19,7 +20,8 @@ import (
 // adapter: a plugin of Ref whose Call ends in it. Name labels the case. The
 // error must match Is with errors.Is where Is is set, and As with errors.As
 // where As is set (a pointer to *plugin.CallError, *plugin.LimitError or
-// *plugin.AnswerError).
+// *plugin.AnswerError), and with As the error is taken as neither of the other
+// two.
 type PluginFailure struct {
 	Name string
 	Ref  model.PluginRef
@@ -52,6 +54,8 @@ type PluginsFixture struct {
 	// is a module that does not match its lock), the ref of a plugin installed
 	// at Root that Open refuses with it.
 	Refused map[error]model.PluginRef
+	// Unopenable is a manifest the adapter's Judge refuses for what it holds.
+	Unopenable plugin.Tool
 	// Call is a call that succeeds on a live ctx, on any plugin of Installed.
 	Call func(ctx context.Context, p port.Plugin) error
 	// Failures is a failure for each of port.ErrGrant, port.ErrStepNotReady,
@@ -84,6 +88,7 @@ func Plugins(t *testing.T, build func(t *testing.T) PluginsFixture) {
 		}
 	})
 	pluginsOpening(t, build)
+	pluginsJudging(t, build)
 	pluginsDeadCtx(t, build)
 	pluginsCalls(t, build)
 	pluginsClosing(t, build)
@@ -99,6 +104,11 @@ func pluginsListing(t *testing.T, build func(t *testing.T) PluginsFixture) {
 			t.Errorf("List of a root with none = %#v, %v, want a nil list and no error", got, err)
 		}
 	})
+	t.Run("the fixture installs a pair that sorts two ways", func(t *testing.T) {
+		if f := build(t); !sortsTwoWays(f.Installed) {
+			t.Errorf("the fixture installs %v, want two versions of one name that sort one way as bytes and another as numbers", f.Installed)
+		}
+	})
 	t.Run("the plugins list by name, then by version as bytes", func(t *testing.T) {
 		f := build(t)
 		if len(f.Installed) < 3 {
@@ -112,6 +122,22 @@ func pluginsListing(t *testing.T, build func(t *testing.T) PluginsFixture) {
 			t.Errorf("List = %v, want %v", got, want)
 		}
 	})
+}
+
+// sortsTwoWays is whether refs holds two versions of one name that sort one way
+// as bytes and another as numbers.
+func sortsTwoWays(refs []model.PluginRef) bool {
+	// no version has a leading zero, so the longer of two parts is the greater
+	numbers := func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b)) }
+	for _, a := range refs {
+		for _, b := range refs {
+			if a.Name == b.Name && a.Version < b.Version &&
+				slices.CompareFunc(strings.Split(a.Version, "."), strings.Split(b.Version, "."), numbers) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // listedRefs is the refs List must name for f, in the order it must name them.
@@ -174,6 +200,23 @@ func openRefused(t *testing.T, f PluginsFixture, want error) {
 	if after := pluginRan(f, ref); after != before {
 		t.Errorf("a refused plugin ran %d calls of its code", after-before)
 	}
+}
+
+// pluginsJudging holds the cases of Judge.
+func pluginsJudging(t *testing.T, build func(t *testing.T) PluginsFixture) {
+	t.Helper()
+	t.Run("Judge passes the manifest of a plugin that opens", func(t *testing.T) {
+		f := build(t)
+		if err := f.Plugins.Judge(openPlugin(t, f, f.Installed[0]).Manifest()); err != nil {
+			t.Errorf("Judge of an opened plugin's manifest = %v, want nil", err)
+		}
+	})
+	t.Run("Judge refuses a manifest with ErrManifest", func(t *testing.T) {
+		f := build(t)
+		if err := f.Plugins.Judge(f.Unopenable); !errors.Is(err, port.ErrManifest) {
+			t.Errorf("Judge of a manifest the adapter refuses = %v, want ErrManifest", err)
+		}
+	})
 }
 
 // pluginsDeadCtx holds the cases of a ctx that has ended.
@@ -332,6 +375,13 @@ func failureMatches(t *testing.T, f PluginsFixture, c PluginFailure) {
 	}
 	if c.As != nil && !errors.As(err, c.As) {
 		t.Errorf("error = %v, want one taken as %T", err, c.As)
+	}
+	if c.As != nil {
+		for _, other := range []any{new(*plugin.CallError), new(*plugin.LimitError), new(*plugin.AnswerError)} {
+			if !sameType(c.As, other) && errors.As(err, other) {
+				t.Errorf("error = %v, taken as %T too, want it taken as no other kind of failure", err, other)
+			}
+		}
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error = %v, matches a context's end, which the ctx did not come to", err)

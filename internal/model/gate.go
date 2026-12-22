@@ -347,6 +347,10 @@ type ProjectCheck struct {
 	// Own are the entries the project's own settings add to the files a release
 	// places, or change in them: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
+	// Nested are the folders below the pin's that are projects of their own,
+	// which the check read no manifest or config set of. The document names
+	// each in a row of NotChecked; this is what the closing line counts.
+	Nested []string `json:"-"`
 }
 
 // OwnWord is how an entry of a project's own settings stands to the release's.

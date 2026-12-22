@@ -3,6 +3,7 @@ package porttest_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -16,18 +17,22 @@ import (
 // plant that fails for another reason is red and named (see passes).
 func pluginsPlants() map[string]string {
 	return map[string]string{
-		"a list in the order installed":             "List = ",
-		"a root with none listed as an empty slice": "want a nil list and no error",
-		"an Open that ignores its ctx":              "Open = <nil>, want an error matching context deadline exceeded",
-		"a call that ignores its ctx":               "Plan = the plugin answered unsupported at /target: the standin serves source only, want an error matching context deadline exceeded",
-		"a Close that frees nothing":                "after Close answered no error",
-		"a missing ref as a manifest refusal":       "want no plugin and ErrNotInstalled",
-		"a digest refusal as a manifest one":        "Open = ",
-		"a failed call answered as an empty answer": "answered no error, want one",
-		"a refusal that opened the plugin":          "Open of a refused plugin answered one",
-		"a failure that matches every sentinel":     "matches a sentinel of the port besides what the failure names",
-		"a refusal that ran the plugin's code":      "a refused plugin ran 1 calls of its code",
-		"a fixture that counts no calls":            "the fixture counts no calls of the plugin's code",
+		"a list in the order installed":                "List = ",
+		"a root with none listed as an empty slice":    "want a nil list and no error",
+		"an Open that ignores its ctx":                 "Open = <nil>, want an error matching context deadline exceeded",
+		"a call that ignores its ctx":                  "Plan = the plugin answered unsupported at /target: the standin serves source only, want an error matching context deadline exceeded",
+		"a Close that frees nothing":                   "after Close answered no error",
+		"a missing ref as a manifest refusal":          "want no plugin and ErrNotInstalled",
+		"a digest refusal as a manifest one":           "Open = ",
+		"a failed call answered as an empty answer":    "answered no error, want one",
+		"a refusal that opened the plugin":             "Open of a refused plugin answered one",
+		"a failure that matches every sentinel":        "matches a sentinel of the port besides what the failure names",
+		"a refusal that ran the plugin's code":         "a refused plugin ran 1 calls of its code",
+		"a fixture that counts no calls":               "the fixture counts no calls of the plugin's code",
+		"a fixture with no pair that sorts two ways":   "want two versions of one name that sort one way as bytes",
+		"a failure of one kind that is the others too": "want it taken as no other kind of failure",
+		"a Judge that refuses nothing":                 "want ErrManifest",
+		"a Judge that refuses everything":              "Judge of an opened plugin's manifest",
 	}
 }
 
@@ -45,6 +50,8 @@ func (p plantedPlugins) List(ctx context.Context, root string) ([]model.PluginRe
 		got[0], got[len(got)-1] = got[len(got)-1], got[0]
 	case p.label == "a root with none listed as an empty slice" && got == nil:
 		got = []model.PluginRef{}
+	case p.label == "a fixture with no pair that sorts two ways":
+		got = slices.DeleteFunc(got, secondOfThePair)
 	}
 	return got, err
 }
@@ -70,6 +77,16 @@ func (p plantedPlugins) Open(ctx context.Context, root string, ref model.PluginR
 	return &plantedPlugin{Plugin: got, label: p.label}, nil
 }
 
+func (p plantedPlugins) Judge(m plugin.Tool) error {
+	switch p.label {
+	case "a Judge that refuses nothing":
+		return nil
+	case "a Judge that refuses everything":
+		return port.ErrManifest
+	}
+	return p.Plugins.Judge(m)
+}
+
 // plantedPlugin is the opened plugin with its plant.
 type plantedPlugin struct {
 	port.Plugin
@@ -92,11 +109,18 @@ func (p *plantedPlugin) Plan(ctx context.Context, in plugin.PlanRequest) (plugin
 	if p.label == "a failure that matches every sentinel" && err != nil {
 		err = errors.Join(err, port.ErrGrant, port.ErrStepNotReady, port.ErrTrap)
 	}
+	if p.label == "a failure of one kind that is the others too" && err != nil {
+		err = errors.Join(err, &plugin.CallError{Code: plugin.CodeBug}, &plugin.LimitError{What: plugin.LimitTime}, &plugin.AnswerError{Why: "planted"})
+	}
 	if p.label == "a failed call answered as an empty answer" && err != nil {
 		return plugin.PlanResponse{}, nil
 	}
 	return r, err
 }
+
+// secondOfThePair is the version of the stand-in's pair that sorts second as
+// bytes.
+func secondOfThePair(r model.PluginRef) bool { return r.Version == "1.0.2" }
 
 // plantFixture is f with the plant of label: the adapter wrapped, or the
 // fixture's own count taken out or made to see a run of code.
@@ -104,6 +128,8 @@ func plantFixture(f contracttest.PluginsFixture, label string) contracttest.Plug
 	ran := new(atomic.Int32)
 	f.Plugins = plantedPlugins{Plugins: f.Plugins, label: label, ran: ran}
 	switch label {
+	case "a fixture with no pair that sorts two ways":
+		f.Installed = slices.DeleteFunc(slices.Clone(f.Installed), secondOfThePair)
 	case "a fixture that counts no calls":
 		f.Ran = nil
 	case "a refusal that ran the plugin's code":

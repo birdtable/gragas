@@ -75,8 +75,8 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return "", nil, err
 	}
-	// A release lists no history.jsonl: its bundle holds the history.
-	history, err := historyFiles(bundleHistory(got.doc.History))
+	// A release lists no history.jsonl: a bundle holds the history.
+	history, err := historyFiles(bundleHistory(got.history))
 	return "", append(append(files, facts...), history...), err
 }
 

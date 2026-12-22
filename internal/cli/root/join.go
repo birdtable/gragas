@@ -443,7 +443,7 @@ func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.E
 	})
 }
 
-// PluginTest holds one plugin bundle to checks C1 to C23 of the plugin design.
+// PluginTest holds one plugin bundle to checks C1 to C23 and C25 of the plugin design.
 func (k kitSession) PluginTest(ctx context.Context, dir string) (model.PluginTest, error) {
 	got, err := coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
 	if err != nil {

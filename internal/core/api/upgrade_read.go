@@ -228,7 +228,7 @@ func (r upgradeRead) kept(ctx context.Context) (machineState, error) {
 // installs none. Every build is at one version, or the project has not settled
 // which release it is moving to.
 func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]installedBuild, error) {
-	locates, err := installLocates(ctx, atRelease(r.p.Tree, old.held.Root, &old), r.ask.Plugins, bundleBook(old.doc).Identity.Tested)
+	locates, err := installLocates(ctx, atRelease(r.p.Tree, old.held.Root, &old), r.ask.Plugins, old.book.Identity.Tested)
 	if err != nil {
 		if _, byPlugin := PluginNext(err); byPlugin || ctx.Err() != nil {
 			return nil, err
@@ -239,7 +239,7 @@ func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]instal
 	if err != nil {
 		return nil, fmt.Errorf("read the project %s: %w", r.l.Root, err)
 	}
-	units, _, err := projectUnits(ctx, r.p.Tree, repo, r.l, r.ask)
+	units, _, _, err := projectUnits(ctx, r.p, repo, r.l, r.ask)
 	if err != nil {
 		return nil, projectNotReady(err)
 	}

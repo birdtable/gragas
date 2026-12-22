@@ -15,7 +15,6 @@ import (
 	"path"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -133,7 +132,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err != nil {
 		return switching{}, heldOr(err, toPin)
 	}
-	fromBook, toBook := bundleBook(from.doc), bundleBook(to.doc)
+	fromBook, toBook := from.book, to.book
 	if err := heldAs(fromBook.Identity.Name, fromPin); err != nil {
 		return switching{}, err
 	}
@@ -142,8 +141,8 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	}
 	rank := newRankers(p.Plugins, l.Root).reading(fromBook.Identity).of(ctx)
 	s := switching{root: l.Root, pin: l.PinPath, in: project.SwitchInput{
-		From: project.SwitchSide{Rulebook: l.Pin.Rulebook, Version: l.Pin.Version, Rules: fromBook.Rules, Maps: contract.RuleMapsOf(from.doc)},
-		To:   project.SwitchSide{Rulebook: sa.Rulebook, Version: sa.Version, Rules: toBook.Rules, Maps: contract.RuleMapsOf(to.doc)},
+		From: project.SwitchSide{Rulebook: l.Pin.Rulebook, Version: l.Pin.Version, Rules: fromBook.Rules, Maps: from.maps},
+		To:   project.SwitchSide{Rulebook: sa.Rulebook, Version: sa.Version, Rules: toBook.Rules, Maps: to.maps},
 		Guess: func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
 			return link.Guess(rank, left, arrived)
 		},

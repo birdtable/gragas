@@ -34,7 +34,7 @@ func TestTheKindsAreNamedOnceAndTheJournalIsBuilt(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
 	for _, k := range config.CacheKinds() {
-		if seen[k.Name] || k.Holds == "" || len(k.Names) == 0 {
+		if seen[k.Name] || k.Holds == "" || len(k.Names) == 0 || k.Clears != config.ClearsPastKeep && k.Clears != config.ClearsAtAnyAge {
 			t.Errorf("kind %+v: declared twice or with a column empty", k)
 		}
 		seen[k.Name] = true

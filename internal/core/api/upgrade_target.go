@@ -209,7 +209,7 @@ func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []insta
 	if err != nil {
 		return pinnedRelease{}, err
 	}
-	if id := bundleBook(got.doc).Identity; id.Name != pin.rulebook || id.Version != t.version {
+	if id := got.book.Identity; id.Name != pin.rulebook || id.Version != t.version {
 		return pinnedRelease{}, refusedUpgrade(hint, "what the source gives as release %s of %s is the rulebook %s %s", t.version, pin.rulebook, id.Name, id.Version)
 	}
 	files := make([]model.LockFile, 0, len(got.held.List.Files))

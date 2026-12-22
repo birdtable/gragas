@@ -29,3 +29,7 @@ func (noPlugins) Open(_ context.Context, root string, ref model.PluginRef) (port
 func (noPlugins) Try(_ context.Context, m plugin.Tool, _ []byte) (port.Trial, error) {
 	return nil, fmt.Errorf("try the plugin %s %s: the names gate runs no plugin: %w", m.Name, m.Version, port.ErrUnavailable)
 }
+
+func (noPlugins) Judge(m plugin.Tool) error {
+	return fmt.Errorf("judge the plugin %s %s: the names gate runs no plugin: %w", m.Name, m.Version, port.ErrUnavailable)
+}
