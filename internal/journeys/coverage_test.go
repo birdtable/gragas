@@ -74,7 +74,7 @@ func TestTheCoverageGoldens(t *testing.T) {
 		{"coverage-no-upstream-file", coverBook(""), 0, "0 rules held, 2 entries explained"},
 		{"coverage-no-binding", map[string]string{}, 0, "gragas bind"},
 		{"coverage-no-rulebook", nil, 4, "gragas init"},
-		{"coverage-newer-upstream", coverBook(`{"version":2,"tool":"golangci-lint","sets":[],"observed":[]}`), 4, "version 2"},
+		{"coverage-newer-upstream", coverBook(`{"version":3,"tool":"golangci-lint","sets":[],"observed":[]}`), 4, "version 3"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

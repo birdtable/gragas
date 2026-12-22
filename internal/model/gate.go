@@ -75,6 +75,9 @@ const (
 	// GateUnmapped is an entry a tool's upstream set holds that no rule
 	// explains (S7, S47).
 	GateUnmapped GateKind = "unmapped tool entry"
+	// GateOldList is a tool's upstream list read from a version older than the
+	// newest the tested set names.
+	GateOldList GateKind = "upstream list older than the tested version"
 	// GateNoAdapter is a binding to a tool no installed plugin serves, which
 	// the identity does not list as hand-written.
 	GateNoAdapter GateKind = "binding with no adapter"
@@ -92,7 +95,7 @@ const (
 // LinkKinds are the kinds of the link's findings, in the order a listing
 // groups them.
 func LinkKinds() []GateKind {
-	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset, GateRefused}
+	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset, GateRefused, GateOldList}
 }
 
 // LinkCheck is the id a SARIF result of a link finding of kind carries,

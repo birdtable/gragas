@@ -75,8 +75,8 @@ func (e *ManifestError) Error() string {
 //   - cache-vars in needs when no grant gives cache_vars;
 //   - a baseline when needs does not name tool-baseline, and tool-baseline
 //     in needs when the manifest holds no baseline;
-//   - a preset.more when needs does not name preset-files, and preset-files
-//     in needs when the manifest declares no further file;
+//   - a preset.more when needs does not name preset-files, and preset-files in
+//     needs when the manifest holds no preset.more;
 //   - a preset file that is one name with another of them, or a folder of it;
 //   - a counted.exclusions path, or a counted.loosening at, given a second
 //     time: the schema's uniqueItems compares whole entries, so
@@ -113,10 +113,7 @@ func Judge(m plugin.Tool) error {
 			return g.refuse("versions", fmt.Sprintf("the tool's own grant serves %s and tool_versions says %s; the two are one range", plugin.Shown(g.versions), plugin.Shown(m.ToolVersions)))
 		}
 	}
-	if err := judgeCacheFeature(m); err != nil {
-		return err
-	}
-	if err := judgeBaselineFeature(m); err != nil {
+	if err := judgeFeatures(m); err != nil {
 		return err
 	}
 	if !tool {
@@ -359,6 +356,16 @@ const (
 // digits and _, starting with a capital and holding CACHE.
 var cacheVarName = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$`)
 
+// judgeFeatures holds each feature and what needs it to each other.
+func judgeFeatures(m plugin.Tool) error {
+	for _, judge := range []func(plugin.Tool) error{judgeCacheFeature, judgeBaselineFeature, judgePresetFilesFeature} {
+		if err := judge(m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // judgeCacheFeature holds cache_vars and the feature cache-vars to each other: a grant that gives cache_vars when needs does not name the
 // feature is refused at its cache_vars, so an engine without the feature
 // refuses the plugin and never passes the names over; the feature in needs
@@ -403,28 +410,35 @@ func judgeBaselineFeature(m plugin.Tool) error {
 	return nil
 }
 
+// judgePresetFilesFeature holds preset.more and the feature preset-files to
+// each other, as judgeBaselineFeature holds baseline: a manifest that holds
+// more files and does not need the feature is refused, so no engine writes the
+// first file and says nothing of the others.
+func judgePresetFilesFeature(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeaturePresetFiles)
+	held := m.Preset != nil && m.Preset.More != nil
+	switch {
+	case held && need < 0:
+		return &ManifestError{Path: "/preset/more", Why: fmt.Sprintf("the manifest holds preset.more and needs does not name %s: a manifest that holds more files needs the feature, so an engine without it refuses the plugin and leaves none of them unwritten", plugin.Shown(plugin.FeaturePresetFiles))}
+	case !held && need >= 0:
+		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no preset.more: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePresetFiles))}
+	}
+	return nil
+}
+
 // maxMore is the bound the schema states on preset.more.
 const maxMore = 16
 
-// judgePresetFiles holds preset.more and the feature preset-files to each
-// other, as judgeBaselineFeature holds baseline, and the declared files apart:
-// no two are one name on a disk that folds case (model.SameName, part by
-// part), and none is a folder of another, so each is a file of its own.
+// judgePresetFiles holds the further preset files to their count, and the
+// declared files apart: no two are one name on a disk that folds case
+// (model.SameName, part by part), and none is a folder of another, so each is a
+// file of its own.
 func judgePresetFiles(m plugin.Tool) error {
-	need := slices.Index(m.Needs, plugin.FeaturePresetFiles)
-	var more []plugin.PresetExtra
-	if m.Preset != nil {
-		more = m.Preset.More
-	}
-	switch {
-	case more == nil && need >= 0:
-		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest declares no further preset file: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePresetFiles))}
-	case more == nil:
+	if m.Preset == nil || m.Preset.More == nil {
 		return nil
-	case need < 0:
-		return &ManifestError{Path: "/preset/more", Why: fmt.Sprintf("the manifest holds preset.more and needs does not name %s: an engine without the feature would write a part of the preset", plugin.Shown(plugin.FeaturePresetFiles))}
-	case len(more) == 0 || len(more) > maxMore:
-		return &ManifestError{Path: "/preset/more", Why: fmt.Sprintf("holds %d files, and it holds 1 to %d", len(more), maxMore)}
+	}
+	if n := len(m.Preset.More); n == 0 || n > maxMore {
+		return &ManifestError{Path: "/preset/more", Why: fmt.Sprintf("holds %d files, and it holds 1 to %d", n, maxMore)}
 	}
 	paths := PresetPaths(m)
 	for i := 1; i < len(paths); i++ {

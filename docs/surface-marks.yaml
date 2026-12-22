@@ -661,3 +661,7 @@ changes:
     reason: "contract 2.1: ContractVersion, contract.Trials, model.HealthStaleProof and the fields of the 2.1 schemas in the generated types, with preset.more and config_path in the plugin types. Experimental."
   - step: "4731bc656b0ff786b4e4ff7ebf8c704f43590e95aac9ae3bec400674be1c4db6"
     reason: "model.FormatEngine gives way to model.DocumentsEngine, the oldest gragas that reads contract 2.1: init writes it as a new rulebook's min_engine and release refuses one below it. Experimental."
+  - step: "6142a12455a6b7a7bf69c4d9a9eb37b88338ffdeb90e2a44c88abaee083ea156"
+    reason: "model.Upstream and the upstream set entity gain ToolVersion, and model.GateOldList is a link finding added at the end of LinkKinds: a list read from a version older than the tested one. Experimental."
+  - step: "c2d9b0f18c65262a65938cb6fb1236b13d43b849b0aad7092bb6235451ee7f69"
+    reason: "the joined surface of contract 2.1 with the upstream list of a tool; each one's own step above says what it changes. Experimental."

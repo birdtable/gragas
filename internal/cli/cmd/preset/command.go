@@ -22,7 +22,7 @@ func Row() kit.Command {
 			{Line: "gragas preset", Does: "show the preset files that are new or differ"},
 			{Line: "gragas preset --check", Does: "name each file that differs, writing nothing"},
 		},
-		Writes:   []string{"presets/<tool>/ files", ".gragas/presets/<tool>/ files and lock.json in a project"},
+		Writes:   []string{"presets/<tool>/ files", "upstream/<tool>.flat.json", ".gragas/presets/<tool>/ files and lock.json in a project"},
 		Exits:    []model.Word{model.Done, model.Findings, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -47,11 +47,18 @@ that is gone is written again, and one someone changed is refused by
 name. It fetches nothing, and a release that places no file is not
 ready.
 
+A rulebook can also hold a list of every entry a tool has, in
+upstream/<tool>.flat.json, and coverage and check name each entry no
+rule covers. preset keeps a list that is there up to date, and starts
+one only where --start-upstream names the tool. A list is written only
+where the tool's plugin names the entries that are off too.
+
 --check writes nothing: it names each file that differs, prints how many
 it compared, and exits 1 when one differs.
 
   gragas preset
   gragas preset --apply
+  gragas preset --start-upstream <tool>
   gragas preset --check`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{"writes": "with --apply"},
@@ -62,5 +69,7 @@ it compared, and exits 1 when one differs.
 	f := c.Flags()
 	f.BoolVar(&check, "check", false, "Fail when a file would change")
 	f.Bool("apply", false, "Write the files")
+	f.String("start-upstream", "", "Start the list of one tool's own entries")
+	c.MarkFlagsMutuallyExclusive("check", "start-upstream")
 	return c
 }

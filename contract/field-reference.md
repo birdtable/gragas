@@ -584,7 +584,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | sets[].entries | array | 1.0 | required | to be written |
 | sets[].preset | text | 1.0 | required | to be written |
 | tool | slug | 1.0 | required | to be written |
-| tool_version | textOrEmpty | 2.1 | `""` | to be written |
+| tool_version | textOrEmpty | 2.1 | `""` | the version of the tool the preset was read with, as the run that wrote the list found it; a list of version 2 names it, one of version 1 names none. A link finding says the list is older than the newest tested version of the tool |
 | version | integer | 1.0 | required | to be written |
 
 ## entity-waiver

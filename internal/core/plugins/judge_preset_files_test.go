@@ -9,6 +9,37 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
+// TestJudgeHoldsPresetMoreToTheFeature: preset.more with no preset-files in
+// needs is refused at /preset/more, and preset-files with no more at /needs/0.
+// Risk: a manifest that names further files without the feature is opened, and
+// the engine writes the first and drops the rest without a word.
+func TestJudgeHoldsPresetMoreToTheFeature(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		needs      []string
+		more       []plugin.PresetExtra
+		path, says string
+	}{
+		"more with no preset-files in needs": {
+			[]string{}, []plugin.PresetExtra{{}}, "/preset/more", "needs does not name preset-files",
+		},
+		"preset-files in needs with no more": {
+			[]string{plugin.FeaturePresetFiles}, nil, "/needs/0", "holds no preset.more",
+		},
+	} {
+		m := counting()
+		m.Baseline, m.Needs = nil, row.needs
+		if m.Preset == nil {
+			m.Preset = &plugin.ManifestPreset{Path: "tool.json"}
+		}
+		m.Preset.More = row.more
+		me := refusal(t, m)
+		if me.Path != row.path || !strings.Contains(me.Why, row.says) {
+			t.Errorf("%s: refused at %q: %s; want %q, saying %q", name, me.Path, me.Why, row.path, row.says)
+		}
+	}
+}
+
 // severalFiles is the good manifest with two further preset files and the
 // feature preset-files needed.
 func severalFiles() plugin.Tool {
@@ -20,12 +51,11 @@ func severalFiles() plugin.Tool {
 	return m
 }
 
-// TestJudgeHoldsFurtherPresetFilesToTheFeature: preset.more with preset-files
-// in needs is nothing to Judge; one without the other is refused, and so is a
-// file that is one name with another, or a folder of it.
-// Risk: an engine without the feature writes a part of a preset, or one file
-// of two is written over the other on a disk that folds case.
-func TestJudgeHoldsFurtherPresetFilesToTheFeature(t *testing.T) {
+// TestJudgeHoldsFurtherPresetFilesApart: several files with the feature are
+// nothing to Judge; a file that is one name with another, or a folder of it,
+// is refused.
+// Risk: one file of two is written over the other on a disk that folds case.
+func TestJudgeHoldsFurtherPresetFilesApart(t *testing.T) {
 	t.Parallel()
 	if err := plugins.Judge(severalFiles()); err != nil {
 		t.Fatalf("Judge = %v, want nil", err)
@@ -34,14 +64,6 @@ func TestJudgeHoldsFurtherPresetFilesToTheFeature(t *testing.T) {
 		plant      func(m *plugin.Tool)
 		path, says string
 	}{
-		"more with no preset-files in needs": {
-			func(m *plugin.Tool) { m.Needs = []string{} },
-			"/preset/more", "needs does not name preset-files",
-		},
-		"preset-files in needs with no more": {
-			func(m *plugin.Tool) { m.Preset.More = nil },
-			"/needs/0", "declares no further preset file",
-		},
 		"the first file again, in another case": {
 			func(m *plugin.Tool) { m.Preset.More[1].Path = strings.ToUpper(m.Preset.Path) },
 			"/preset/more/1/path", "one name",

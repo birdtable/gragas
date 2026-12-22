@@ -13,9 +13,8 @@ import (
 // bundle must, or one too old to read the bundle (model.DocumentsEngine). The
 // column is optional, as a book is written before it is released; prove's
 // proposal in the grid names one where the book does not, and is the one used
-// where both do. 0.0.0 is what a build that names no release proposes, and is
-// not held to the floor. Nothing is filled in. A book with findings is left to the draft, which
-// refuses it for those.
+// where both do. Nothing is filled in. A book with findings is left to the draft,
+// which refuses it for those.
 func namesMinEngine(p port.Ports, ask ReleaseAsk, rep BookReport) error {
 	if len(rep.Findings) > 0 {
 		return nil
@@ -26,7 +25,7 @@ func namesMinEngine(p port.Ports, ask ReleaseAsk, rep BookReport) error {
 	}
 	t := release.FixedTested(rep.Book.Identity.Tested, g.TestedSet)
 	if t != nil && t.MinEngine != "" {
-		return readsDocuments(t.MinEngine, g.TestedSet != nil, bookAt{dir: rep.Dir, tables: rep.tables}.identity())
+		return readsDocuments(t.MinEngine, ask.Engine, g.TestedSet != nil, bookAt{dir: rep.Dir, tables: rep.tables}.identity())
 	}
 	file := bookAt{dir: rep.Dir, tables: rep.tables}.identity()
 	set := `add "min_engine":"` + model.DocumentsEngine + `" or later to the row of ` + file
@@ -42,9 +41,12 @@ func namesMinEngine(p port.Ports, ask ReleaseAsk, rep BookReport) error {
 
 // readsDocuments refuses min, the oldest engine the release would name, where
 // a gragas of that version can't read what the release writes. proven says the
-// grid's proposal named it, which the book's own does not replace.
-func readsDocuments(min string, proven bool, file string) error {
-	if !model.VersionWhole(min) || min == "0.0.0" || model.CompareVersions(min, model.DocumentsEngine) >= 0 {
+// grid's proposal named it, which the book's own does not replace. engine is
+// the build that releases: one that names no release is 0.0.0, and it alone
+// lets through the 0.0.0 such a build proposes.
+func readsDocuments(min, engine string, proven bool, file string) error {
+	untagged := min == "0.0.0" && engine == "0.0.0"
+	if !model.VersionWhole(min) || untagged || model.CompareVersions(min, model.DocumentsEngine) >= 0 {
 		return nil
 	}
 	hint := "set min_engine to " + model.DocumentsEngine + " or later in " + file + ", then run this again"

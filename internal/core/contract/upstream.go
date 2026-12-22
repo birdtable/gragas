@@ -12,9 +12,9 @@ import (
 )
 
 // UpstreamVersion is the version of the flattened upstream set this engine
-// reads. The upgrade command writes the same shape (the architecture page's file
-// list), so the two read one document.
-const UpstreamVersion = 1
+// writes, and the newest it reads. Version 2 names the tool version the list
+// was read from; a file of version 1 names none.
+const UpstreamVersion = 2
 
 // MaxUpstream caps a flattened set file, read unparsed past it never.
 const MaxUpstream = 1 << 20
@@ -72,7 +72,10 @@ func ReadUpstream(tool string, data []byte) (model.Upstream, error) {
 	if string(doc.Tool) != tool {
 		return model.Upstream{}, fmt.Errorf("the flattened upstream set is for %q, not %q", doc.Tool, tool)
 	}
-	out := model.Upstream{Tool: tool}
+	out := model.Upstream{Tool: tool, ToolVersion: string(doc.ToolVersion)}
+	if (doc.Version > 1) != (out.ToolVersion != "") {
+		return model.Upstream{}, errors.New("the flattened upstream set fails its schema: tool_version is in a file of version 2 and no other")
+	}
 	seen := map[string]bool{}
 	for _, s := range doc.Sets {
 		if seen[string(s.Preset)] {
@@ -95,6 +98,37 @@ func ReadUpstream(tool string, data []byte) (model.Upstream, error) {
 		return model.Upstream{}, errors.New("the flattened upstream set names an observed entry twice")
 	}
 	return out, nil
+}
+
+// EncodeUpstream is u as the file preset writes: version UpstreamVersion, the
+// sets in their order with their entries, and the observed entries sorted. It
+// refuses what ReadUpstream would refuse, so no file is written that the engine
+// cannot read back.
+func EncodeUpstream(u model.Upstream) ([]byte, error) {
+	sets := canon.Array{}
+	for _, s := range u.Sets {
+		sets = append(sets, canon.Object{"preset": canon.String(s.Preset), "entries": textArray(s.Entries)})
+	}
+	out, err := canon.Encode(canon.Object{
+		"version": canon.Int(UpstreamVersion), "tool": canon.String(u.Tool), "tool_version": canon.String(u.ToolVersion),
+		"sets": sets, "observed": textArray(slices.SortedFunc(slices.Values(u.Observed), canon.Compare)),
+	}, canon.Document)
+	if err != nil {
+		return nil, fmt.Errorf("encode the flattened upstream set of %s: %w", u.Tool, err)
+	}
+	if _, err := ReadUpstream(u.Tool, out); err != nil {
+		return nil, fmt.Errorf("encode the flattened upstream set of %s: %w", u.Tool, err)
+	}
+	return out, nil
+}
+
+// textArray is list as an array of texts, empty and never null.
+func textArray(list []string) canon.Array {
+	out := canon.Array{}
+	for _, e := range list {
+		out = append(out, canon.String(e))
+	}
+	return out
 }
 
 // repeated is whether a key is in keys twice.

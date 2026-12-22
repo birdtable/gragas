@@ -6,11 +6,10 @@ body: >-
   gragas still reads what was written as 2.0. The bundle has room for the
   rulebook's `settings` and `docs_profile`, a binding for `no_pair` and
   `pair_path_bad`, the report for `project_checks` and a rendering that is
-  `missing`, and a new document, `trials.json`, is defined. A lock that lists
-  the files gragas wrote is form 2, and a plugin may declare further preset
-  files. `release` refuses a `min_engine` below 0.3.0, which a new rulebook
-  is now started with, except the 0.0.0 an untagged build proposes. Consumer
-  action: set `min_engine` to 0.3.0 or later before the next release, and
-  where the proof grid names an older gragas, run `gragas prove` again with
-  0.3.0 or later.
+  `missing`, and a new document, `trials.json`, is defined. `release` refuses
+  a `min_engine` below 0.3.0, which a new rulebook is now started with, except
+  that an untagged build lets through the 0.0.0 it proposes. Consumer action:
+  set `min_engine` to 0.3.0 or later before the next release, and where the
+  proof grid names an older gragas, run `gragas prove` again with 0.3.0 or
+  later.
 time: 2026-12-22T15:25:00.00000Z

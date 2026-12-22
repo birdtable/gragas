@@ -78,9 +78,9 @@ func itoa(n int) string {
 // walking each schema as a schema: through properties, items, the any/all/one
 // lists, additionalProperties and $defs, never through a field that is itself
 // named "properties".
-func schemaProps(t testing.TB) map[string]string {
+func schemaProps(t testing.TB) map[string][]string {
 	t.Helper()
-	out := map[string]string{}
+	out := map[string][]string{}
 	var walk func(file string, v any)
 	walk = func(file string, v any) {
 		node, ok := v.(map[string]any)
@@ -89,7 +89,9 @@ func schemaProps(t testing.TB) map[string]string {
 		}
 		if props, ok := node["properties"].(map[string]any); ok {
 			for k, c := range props {
-				out[k] = file
+				if !slices.Contains(out[k], file) {
+					out[k] = append(out[k], file)
+				}
 				walk(file, c)
 			}
 		}
@@ -136,27 +138,29 @@ func keysOf(v canon.Value, into map[string]bool) {
 
 // notInTheFixture is the fields of the schemas that no fixture document
 // carries, each with why; the README says the same. A field leaves this list
-// when a document carries it.
+// when a document carries it. A name many documents could give is excused for
+// one document, as "<schema file>:<field>", so a later field of that name is
+// not excused with it.
 func notInTheFixture() map[string]string {
 	return map[string]string{
-		"since":                 "no shape of v1.0 is deprecated, so no document carries a deprecation",
-		"removed_in":            "no shape of v1.0 is deprecated, so no document carries a deprecation",
-		"preset":                "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
-		"sets":                  "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
-		"observed":              "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
-		"settings":              "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"size_guard_tokens":     "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"copy_threshold_rows":   "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"agents_max_file_bytes": "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"review_max_file_bytes": "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"docs_profile":          "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"no_pair":               "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"pair_path_bad":         "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"project_checks":        "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"file":                  "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"why":                   "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"trials":                "no fixture document is a trials document: internal/testdata/contract-v1 holds its example",
-		"rule_id":               "no fixture document is a trials document: internal/testdata/contract-v1 holds its example",
+		"since":                               "no shape of v1.0 is deprecated, so no document carries a deprecation",
+		"removed_in":                          "no shape of v1.0 is deprecated, so no document carries a deprecation",
+		"preset":                              "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
+		"sets":                                "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
+		"observed":                            "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
+		"settings":                            "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"size_guard_tokens":                   "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"copy_threshold_rows":                 "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"agents_max_file_bytes":               "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"review_max_file_bytes":               "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"docs_profile":                        "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"no_pair":                             "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"pair_path_bad":                       "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"project_checks":                      "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"document-report.schema.json:file":    "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"document-report.schema.json:why":     "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"trials":                              "no fixture document is a trials document: internal/testdata/contract-v1 holds its example",
+		"document-trials.schema.json:rule_id": "no fixture document is a trials document: internal/testdata/contract-v1 holds its example",
 	}
 }
 
@@ -174,8 +178,17 @@ func TestEveryFieldOfTheSchemasIsInAFixtureDocument(t *testing.T) {
 		keysOf(v, seen)
 	}
 	skip := notInTheFixture()
-	for field, file := range schemaProps(t) {
+	for field, files := range schemaProps(t) {
 		why, listed := skip[field]
+		if !listed {
+			listed = true
+			for _, file := range files {
+				var here bool
+				why, here = skip[file+":"+field]
+				listed = listed && here
+			}
+		}
+		file := strings.Join(files, ", ")
 		switch {
 		case !seen[field] && !listed:
 			t.Errorf("%s declares %q and no fixture document carries it", file, field)

@@ -125,7 +125,19 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 // own preset is written again on every run, save a copy-once file whose mark
 // its owner removed (owned).
 func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
-	first, err := presetPlan(ctx, p, ask.Root)
+	return PresetWithLists(ctx, p, ask, UpstreamLists{})
+}
+
+// PresetWithLists is Preset that writes the upstream lists read too.
+func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, lists UpstreamLists) (*Change, *model.Refusal, error) {
+	plan := func(ctx context.Context) (presetPlanned, error) {
+		m, err := presetPlan(ctx, p, ask.Root)
+		if err != nil {
+			return m, err
+		}
+		return m, lists.plan(p, ask.Root, &m)
+	}
+	first, err := plan(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,7 +146,7 @@ func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *m
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
 		Scope: first.paths,
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			m, err := presetPlan(ctx, p, ask.Root)
+			m, err := plan(ctx)
 			if err != nil {
 				return model.Plan{}, err
 			}
