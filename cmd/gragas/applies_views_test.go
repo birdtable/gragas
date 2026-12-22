@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/scaletest"
@@ -358,8 +359,10 @@ func TestTheViewsSayWhatCheckSaysOfTheFixtureBooks(t *testing.T) {
 	}
 }
 
-// shutWorld is world with its store closed when t ends: the store keeps a
-// rulebook it loaded until then.
+// shutWorld is world with its store and then its tree closed when t ends. The
+// store keeps a rulebook it loaded until then, and the tree holds every folder
+// it opened, which Windows then does not remove. Cleanups run backwards, so a
+// test calls it after the t.TempDir of its project.
 func shutWorld(t *testing.T) port.Ports {
 	t.Helper()
 	p := world(nil, config.Config{})
@@ -368,6 +371,9 @@ func shutWorld(t *testing.T) port.Ports {
 			if err := c.Close(); err != nil {
 				t.Error(err)
 			}
+		}
+		if err := p.Tree.(*hostfs.Tree).Close(); err != nil {
+			t.Errorf("close the tree: %v", err)
 		}
 	})
 	return p
