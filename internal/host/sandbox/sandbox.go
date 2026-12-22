@@ -6,10 +6,10 @@
 // Steps adapter (package tool) runs the tool in the folder, with PATH and LANG alone, held
 // to those limits.
 //
-// The memory limit at this level is per process and best-effort: the
-// Steps adapter judges the largest single process of the run against it,
-// never the sum of the processes that run at once, and on Linux backs it
-// with a cap per process. Only the sandboxed level caps the whole run.
+// The memory limit is held in one way at both levels, by the Steps adapter
+// and not by the block: go-proc caps the run's whole tree where this system
+// holds one, else its peak is judged after the run, and where neither can be
+// done the run is refused before it starts (architecture 4.2).
 //
 // An isolated run cannot deny a network socket or a write through the
 // linked folder: only the sandboxed level does, through go-proc's block

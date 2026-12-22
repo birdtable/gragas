@@ -4378,7 +4378,7 @@ linters:
             - pkg: github.com/birdtable/go-files/journal/
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
         own-birdtable-go-files-lock:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/work.go", "!**/internal/host/trust/work_test.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/lock$
               desc: "arch.ports.6: github.com/birdtable/go-files/lock is imported by internal/host/fs only"

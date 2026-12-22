@@ -1,4 +1,0 @@
-version: 1
-container:
-  runtime: {root}/usr/bin/podman
-  image: alpine:3.20
