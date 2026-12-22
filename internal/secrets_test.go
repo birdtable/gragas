@@ -108,6 +108,11 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	return string(out), err == nil
 }
 
+// foundSecret is what hatch secrets' red line holds when gitleaks found
+// something, in a commit's lines, in a commit's or tag's own text or in a
+// pushed config.
+const foundSecret = "it found a secret"
+
 // scanPass runs task secrets-scan over dir with SCAN set to scan: HEAD,
 // tree, all or a revision range.
 func scanPass(t *testing.T, dir, scan string) (string, bool) {
@@ -501,7 +506,7 @@ func TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds(t *test
 		if ok || !strings.Contains(out, "sets format.pretty") {
 			t.Errorf("SCAN=%s under format.pretty: ok %v, want red naming the setting:\n%s", scan, ok, out)
 		}
-		if strings.Contains(out, "leaks found:") {
+		if strings.Contains(out, foundSecret) {
 			t.Errorf("SCAN=%s under format.pretty holds a finding, so it is not red on the setting alone:\n%s", scan, out)
 		}
 	}
