@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:cc0aab7caec8bc919cdbcae6b26b112485a230956b813cd9f2ded030bc15d133`
+Listing digest: `sha256:25951fa2d96c897034eb7d94d5f39c900511d82f3cd9822b084ca421cc0ec951`
 
-Listing sum: `6058474f7778466a6b74113968a76b83eedd2feec303af730dc15a93995dc476`
+Listing sum: `7e9607fddd50eeee6bab58a1f1f1031e68ed54c16ac3f1af9e298844ad9856b1`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `6058474f7778466a6b74113968a76b83eedd2feec303af730dc15a93995dc476`
 
 ## internal/model
 
-757 exported names.
+758 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -496,6 +496,7 @@ Listing sum: `6058474f7778466a6b74113968a76b83eedd2feec303af730dc15a93995dc476`
 - `GateTwice` (const) **experimental**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
+- `GateUnrecorded` (const) **experimental**: `GateKind = "change with no entry"` - GateUnrecorded is a rule added or gone, a field of a rule or a release of the withdrawn list that the history's entries do not account for.
 - `GateUntestedVersion` (const) **experimental**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
 - `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's, or than an installed build's: the pin or the package moved and no upgrade's yes has moved the lock with it.
 - `GateWaiverSuppression` (const) **experimental**: `GateKind = "waiver-suppression"` - GateWaiverSuppression is a waiver whose suppression text does not carry its id, so the tool's comment or entry cannot be traced to it.
@@ -1981,3 +1982,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
 - step `c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b` model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental.
 - step `8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be` rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same
+- step `1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b` model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental

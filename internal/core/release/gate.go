@@ -28,6 +28,11 @@ type GateIn struct {
 	// Kept is history.jsonl of a merge base whose book is not compared with
 	// HEAD's: each of its lines is still held.
 	Kept []byte
+	// Tables says both books are kept as tables, so the rules are held to the
+	// history.
+	Tables bool
+	// WithdrawnList is withdrawn.yaml at HEAD, nil when there is none.
+	WithdrawnList []byte
 	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
 	// the rulebook stands now: a base whose history began again at a restart
 	// since the merge base holds the branch to the restart.
@@ -61,7 +66,8 @@ type Release struct {
 // chain now has no broken link, no gap and no line it cannot read; no
 // lifecycle change is made on two branches since the merge base, and no
 // lifecycle field is moved two ways on them; every
-// lifecycle field is as the entries since the merge base leave it; a parent
+// rule added or gone, every field of a rule the history holds and every
+// release of the withdrawn list is as the entries leave it; a parent
 // or import pin changes only with its upgrade entry; and no rule stays on
 // trial past the governance's trial_releases. The findings are in the order
 // of model.GateKinds, and of one kind in the order they are found.
@@ -84,6 +90,8 @@ func Gate(in GateIn) []model.GateFinding {
 	}
 	out = append(out, twice(in.HistoryFile, now, since)...)
 	out = append(out, diverged(in.HistoryFile, now, since)...)
+	out = append(out, unaccounted(in, now, since)...)
+	out = append(out, withdrawnHeld(in, now)...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
 	out = append(out, trials(in, now)...)

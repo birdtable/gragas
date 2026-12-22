@@ -43,6 +43,9 @@ const (
 	// The merge keeps both lines, and which value the rulebook holds is only
 	// what git kept of the file (A38).
 	GateDiverged GateKind = "lifecycle field moved two ways"
+	// GateUnrecorded is a rule added or gone, a field of a rule or a release
+	// of the withdrawn list that the history's entries do not account for.
+	GateUnrecorded GateKind = "change with no entry"
 	// GatePin is a parent or import pin that changed since the merge base
 	// with no upgrade entry (S64).
 	GatePin GateKind = "pin changed without its upgrade entry"
@@ -104,7 +107,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about

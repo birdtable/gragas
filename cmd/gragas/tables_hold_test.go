@@ -1,0 +1,103 @@
+package main
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const unrecordedKind = "change with no entry"
+
+// TestCheckHoldsAHandEditToTheHistory: a field of a rule edited in its table
+// passes validate and is one finding of check, against the base.
+// Risk: a status or a sentence changes with nobody's name on it.
+func TestCheckHoldsAHandEditToTheHistory(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	commit()
+	edit(t, dir, "rules.jsonl", "Say why.", "Say why not.")
+	commitHead(t, dir)
+	if code, said := run("validate"); code != 0 {
+		t.Errorf("gragas validate over a hand edit: exit %d\n%s", code, said)
+	}
+	code, said := run("check")
+	if code == 0 || strings.Count(said, unrecordedKind) != 1 || !strings.Contains(said, "the statement of base.general.1") {
+		t.Errorf("gragas check over a hand edit: exit %d, want the one finding of the statement\n%s", code, said)
+	}
+}
+
+// TestCheckTakesWhatTheRuleCommandsChange: a rule added, edited and retired by
+// the commands since the base is accounted for by their entries.
+// Risk: the hold reads an entry otherwise than the command writes it, and the
+// sanctioned way to change a rule is red.
+func TestCheckTakesWhatTheRuleCommandsChange(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	commit()
+	for _, args := range [][]string{
+		{"rule", "new", "--concern", "base.general", "--statement", "Name it.", "--strength", "may"},
+		{"rule", "edit", "base.general.1", "--statement", "Say why it is so.", "--strength", "should", "--review-by", "2030-01-01", "--zero-by", "2030-06-01"},
+		{"rule", "edit", "base.general.1", "--statement", "Say why, and when."},
+		{"rule", "retire", "base.general.1", "--replaced-by", "base.general.2"},
+	} {
+		if code, said := run(append(args, "--apply")...); code != 0 {
+			t.Fatalf("gragas %v: exit %d\n%s", args, code, said)
+		}
+	}
+	commitHead(t, dir)
+	if code, said := run("check"); code != 0 || strings.Contains(said, unrecordedKind) {
+		t.Errorf("gragas check over the commands' changes: exit %d\n%s", code, said)
+	}
+}
+
+// TestCheckFindsABaseEntryRemoved: a line of the base's history.jsonl taken
+// out is a finding over the tables.
+// Risk: the record of a change is dropped and the change stays.
+func TestCheckFindsABaseEntryRemoved(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	commit()
+	lines := strings.SplitAfter(readIn(t, dir, "history.jsonl"), "\n")
+	writeIn(t, dir, "history.jsonl", strings.Join(lines[:len(lines)-2], ""))
+	commitHead(t, dir)
+	if code, said := run("check"); code == 0 || !strings.Contains(said, "is removed or rewritten") {
+		t.Errorf("gragas check over a history a line short: exit %d, want the finding\n%s", code, said)
+	}
+}
+
+// TestTheStoreRefusesAnExclusionWrittenTwice: a rule left out of one scope by
+// two rows, as a union merge of two branches would write it, does not load.
+// Risk: both rows load, and one of the two reasons is read by nobody.
+func TestTheStoreRefusesAnExclusionWrittenTwice(t *testing.T) {
+	t.Parallel()
+	_, dir, run, _ := tablesProject(t)
+	writeIn(t, dir, "scopes.jsonl", `{"scope_id":"old","description":"The old code."}`+"\n")
+	for name, line := range map[string]string{
+		"tags.jsonl":       `{"tag_id":"kind.cli","dimension_id":"kind","description":"A command line tool."}`,
+		"scope_tags.jsonl": `{"scope_id":"old","tag_id":"kind.cli","is_excluded":false}`,
+	} {
+		appendIn(t, dir, name, line+"\n")
+	}
+	row := `{"rule_id":"base.general.1","scope_id":"old","reason":"Not yet."}` + "\n"
+	writeIn(t, dir, "exemptions.jsonl", row)
+	if code, said := run("validate"); code != 0 {
+		t.Fatalf("gragas validate with one row: exit %d\n%s", code, said)
+	}
+	writeIn(t, dir, "exemptions.jsonl", row+strings.Replace(row, "Not yet.", "Not here.", 1))
+	if code, said := run("validate"); code == 0 || !strings.Contains(said, "exemptions") {
+		t.Errorf("gragas validate with the row twice: exit %d, want a refusal naming exemptions\n%s", code, said)
+	}
+}
+
+// appendIn adds body to the end of the table name, which init may have left out.
+func appendIn(t *testing.T, dir, name, body string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	writeIn(t, dir, name, string(b)+body)
+}
