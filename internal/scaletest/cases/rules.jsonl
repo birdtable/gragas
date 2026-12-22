@@ -1,7 +1,7 @@
-{"rule_id":"no-exemption","statement":"A rule with no exemption.","strength":"must","status":"active","origin":"authored"}
-{"rule_id":"two-scopes","statement":"A rule with two scopes.","strength":"must","status":"active","origin":"authored"}
-{"rule_id":"exempt-by-file","statement":"A rule exempt in a scope of files.","strength":"must","status":"active","origin":"authored"}
-{"rule_id":"exempt-by-package","statement":"A rule exempt in a scope of packages.","strength":"must","status":"active","origin":"authored"}
-{"rule_id":"exempt-where-it-applies","statement":"A rule whose one scope is its exemption too.","strength":"must","status":"active","origin":"authored"}
-{"rule_id":"one-exemption-holds","statement":"A rule with two exemptions, of which one holds for a file.","strength":"must","status":"active","origin":"authored"}
-{"rule_id":"judged-by-package","statement":"A rule of a package, exempt in a scope of files.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.no-exemption","statement":"A rule with no exemption.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.two-scopes","statement":"A rule with two scopes.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.exempt-by-file","statement":"A rule exempt in a scope of files.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.exempt-by-package","statement":"A rule exempt in a scope of packages.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.exempt-where-it-applies","statement":"A rule whose one scope is its exemption too.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.one-exemption-holds","statement":"A rule with two exemptions, of which one holds for a file.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.judged-by-package","statement":"A rule of a package, exempt in a scope of files.","strength":"must","status":"active","origin":"authored"}

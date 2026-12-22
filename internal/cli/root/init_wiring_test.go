@@ -29,7 +29,7 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: line("gragas", "check"), Where: "the pre-push hook"},
 		{Kind: model.WiringCI, Text: line("gragas", "check"), Where: "one step of your CI"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
-		{Kind: model.WiringIgnore, Text: ".gragas/state.yaml", Where: ".gitignore"},
+		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
 	}}
 }
 

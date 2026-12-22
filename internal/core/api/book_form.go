@@ -179,7 +179,7 @@ func baseBook(ctx context.Context, p port.Ports, ask CheckAsk, s sides, was book
 		case err != nil:
 			return nil, fmt.Errorf("the merge base's rulebook could not be read: %w", err)
 		default:
-			in.Base = l.Book
+			in.Base, in.Tables = l.Book, was.tables
 			return nil, histories(ctx, p, ask, s.at, join(was.dir, format.HistoryFile), in)
 		}
 	}
