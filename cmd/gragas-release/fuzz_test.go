@@ -110,15 +110,36 @@ func TestTheBuiltSeedReachesItsReader(t *testing.T) {
 // The release build reads what the built binary printed for version --json,
 // which is foreign input to this program (tests.generated.1): whatever the
 // bytes, it does not panic, and a binary is called marked only where they are
-// one JSON object whose explorer is "marked".
+// one JSON object whose explorer is "marked", the key in any case, as
+// encoding/json matches it.
 func FuzzMarked(f *testing.F) {
-	for _, s := range []string{`{"explorer":"marked"}`, `{"explorer":"placeholder"}`, ``, `{}`, `null`, `{"explorer":1}`, `{"explorer":"marked"}x`} {
+	for _, s := range []string{`{"explorer":"marked"}`, `{"explorer":"placeholder"}`, ``, `{}`, `null`, `{"explorer":1}`, `{"explorer":"marked"}x`,
+		`{"Explorer":"marked"}`, `{"explorer":"marked","explorer":null}`, `{"explorer":"placeholder","note":"marked"}`, `[{"explorer":"marked"}]`} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, said string) {
-		var v map[string]any
-		if marked(said) && (json.Unmarshal([]byte(said), &v) != nil || len(v) == 0) {
+		if marked(said) && !saysMarked(said) {
 			t.Fatalf("marked: %q", said)
 		}
 	})
+}
+
+// saysMarked says whether said is one JSON object with a member named explorer
+// whose value is "marked".
+func saysMarked(said string) bool {
+	d := json.NewDecoder(strings.NewReader(said))
+	if open, err := d.Token(); !json.Valid([]byte(said)) || err != nil || open != json.Delim('{') {
+		return false
+	}
+	found := false
+	for d.More() {
+		key, err := d.Token()
+		var value any
+		if err != nil || d.Decode(&value) != nil {
+			return false
+		}
+		name, _ := key.(string)
+		found = found || (strings.EqualFold(name, "explorer") && value == "marked")
+	}
+	return found
 }
