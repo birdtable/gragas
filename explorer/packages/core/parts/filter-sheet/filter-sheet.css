@@ -18,8 +18,10 @@
   }
 }
 
+/* Under a facet's list (10, rules-view.css), over the host's page. */
 .gr-sheet-backdrop {
   position: fixed;
+  z-index: 9;
   inset: 0;
   background: color-mix(in srgb, var(--gr-ground-page) 70%, transparent);
 }
@@ -27,6 +29,7 @@
 /* A sheet from the bottom edge: dvh, never vh, and clear of the home bar. */
 .gr-sheet {
   position: fixed;
+  z-index: 9;
   inset-inline: 0;
   inset-block-end: 0;
   display: grid;

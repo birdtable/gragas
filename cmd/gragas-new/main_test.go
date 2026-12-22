@@ -75,7 +75,7 @@ func TestADryRunWritesNothingAndApplyWritesTheFiles(t *testing.T) {
 	if files(t, dir) != before+5 {
 		t.Errorf("apply left %d more files, want 5", files(t, dir)-before)
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "internal/cli/cmd/show/command.go"))
+	b, _ := os.ReadFile(filepath.Join(dir, "internal", "cli", "cmd", "show", "command.go"))
 	if !strings.Contains(string(b), "package show") {
 		t.Errorf("the package of show is not there:\n%s", b)
 	}

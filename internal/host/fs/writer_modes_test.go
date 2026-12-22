@@ -72,7 +72,7 @@ func TestTheStoreMakesFilesAndFoldersShared(t *testing.T) {
 		t.Fatal(err)
 	}
 	trusttest.Perm(t, filepath.Join(dir, "a"), 0o755)
-	trusttest.Perm(t, filepath.Join(dir, "a/f"), 0o644)
+	trusttest.Perm(t, filepath.Join(dir, "a", "f"), 0o644)
 }
 
 // TestTheStoreTellsMissingAndUnreadableApart (store.seams.3): a missing file

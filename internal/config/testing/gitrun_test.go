@@ -352,7 +352,8 @@ func TestNoTestMakesARepositoryItLeavesLoud(t *testing.T) {
 // TestTheQuietGuardNamesEachPlantedRepository is the quiet guard's plant: in a
 // scratch module, a clone through a helper that calls a helper that calls
 // MustGit, with no SetConfig after, an init by MustGit itself, and an init
-// that SetConfig follows for gc.auto alone, twice, are named at their line; an
+// that SetConfig follows for gc.auto alone, twice, and an init by GitWithin
+// are named at their line; an
 // init through the same helper that both keys follow, in either order,
 // gittest's Repo and Pair, and an "init" handed to a function that starts no
 // git are not.
@@ -392,6 +393,7 @@ func TestB(t *testing.T) {
 	gitIn(t, "p", "init")
 	gittest.SetConfig(t, "p", "gc.auto", "0")
 	gittest.SetConfig(t, "p", "gc.auto", "0")
+	_, _, _, _ = configtest.GitWithin(t, ".", nil, 0, "init")
 }
 `,
 	}
@@ -408,7 +410,7 @@ func TestB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"a/a_test.go:20", "a/a_test.go:21", "a/a_test.go:29"}; !slices.Equal(found, want) {
+	if want := []string{"a/a_test.go:20", "a/a_test.go:21", "a/a_test.go:29", "a/a_test.go:32"}; !slices.Equal(found, want) {
 		t.Errorf("the quiet guard named %q, want %q", found, want)
 	}
 }
@@ -479,9 +481,9 @@ func loudRepos(paths []string) ([]start, error) {
 }
 
 // isGitRunner is whether name is one of configtest's git runners, GitRun,
-// GitPiped or MustGit.
+// GitWithin, GitPiped or MustGit.
 func isGitRunner(name string) bool {
-	return name == "GitRun" || name == "GitPiped" || name == "MustGit"
+	return name == "GitRun" || name == "GitWithin" || name == "GitPiped" || name == "MustGit"
 }
 
 // gitHelpers are the functions of files (no method) that call a git runner,

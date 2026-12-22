@@ -194,7 +194,7 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 	// host/trust's FreshFolder: fresh at 0700 in the account's
 	// own temp folder, which no other account can write, and held until
 	// remove, so no other run takes it away.
-	dir, remove, err := hosttrust.FreshFolder(nil, "gragas-release-run-")
+	dir, remove, err := hosttrust.FreshFolder(nil, nil, "gragas-release-run-")
 	if err != nil {
 		return fmt.Errorf("make run folder: %w", err)
 	}

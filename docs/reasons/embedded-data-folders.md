@@ -12,12 +12,12 @@ The explorer's subset build is `cmd/gragas-subset`, with no build tag. It is the
 
 ## Why
 
-`go:embed` reads only below its own package, and go.layout.1 keeps programs under `cmd/` and everything else under `internal/`, so the folders the binary embeds sit in the one adapter that embeds them. A build tag is not an interface, and go.layout.1's repository test refuses a build constraint outside `host/`, so the subset build is a second entry that passes a different value for the port, as an optional port is where its capability is missing.
+`go:embed` reads only below its own package, and go.layout.1 keeps programs under `cmd/` and everything else under `internal/`, so the folders the binary embeds sit in the one adapter that embeds them. A build tag is not an interface, and go.layout.1's repository test refuses a build constraint, so the subset build is a second entry that passes a different value for the port, as an optional port is where its capability is missing.
 
 ## What was weighed instead
 
 - A root package that embeds the folders at the repository root. It lost because go.layout.1 allows no package outside `cmd/` and `internal/`.
-- A `subset` build tag in `cmd/gragas`. It lost because a build tag is not an interface, and a build constraint outside `host/` is refused.
+- A `subset` build tag in `cmd/gragas`. It lost because a build tag is not an interface, and a build constraint is refused.
 - Copying the folders into the adapter at build time. It lost because it puts a generated or committed build product in the tree.
 
 ## Rules it serves
