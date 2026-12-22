@@ -159,3 +159,45 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 		})
 	}
 }
+
+// TestAProofAgesWithItsOwnPluginAlone: go.errors.1 is bound in two tools and
+// proven under both. Another bundle of lint-b's plugin ages lint-b's cell and
+// leaves lint-a's. Another gragas build is no input: prove has nothing to run.
+func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
+	t.Parallel()
+	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
+	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n"+lintBBinding, 1)
+	world := func(grid string, lintB model.Digest) proveWorld {
+		more := map[string]string{"book/rulebook.yaml": both}
+		if grid != "" {
+			more[proveGrid] = grid
+		}
+		pw := newProveWorld(t, rules, more)
+		other := newProveWorldServing(t, "lint-b", rules, more).standin
+		a, b := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}, model.PluginRef{Name: "standin-lint-b", Version: "1.0.0"}
+		pw.w.PluginsOf().Install(string(pw.root), b, other)
+		pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{a: {Locked: proveBundle}, b: {Locked: lintB}})
+		pw.w.SeedTool("lint-b", model.Found{Path: "/tools/lint-b", Version: "2.5.0"})
+		pw.w.SeedStep("lint-b", plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
+		return pw
+	}
+	first := world("", proveBundle)
+	proved, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true))
+	if err != nil || len(proved.Cells) != 2 {
+		t.Fatalf("prove: %v, cells %+v", err, proved.Cells)
+	}
+	grid := read(t, first.w, first.root, proveGrid)
+
+	patched := world(grid, proveBundle)
+	ask := proveAsk(patched.root, true)
+	ask.Engine += ".1"
+	if _, err := coreapi.Prove(t.Context(), patched.ports, ask); err != nil || read(t, patched.w, patched.root, proveGrid) != grid {
+		t.Errorf("prove under another build: %v; want the grid as it was", err)
+	}
+
+	aged := world(grid, "sha256:"+model.Digest(strings.Repeat("c2", 32)))
+	out := proofCheck(t, aged.w, aged.root, true)
+	if len(out.Proof) != 1 || !strings.Contains(out.Proof[0].Msg, "under lint-b 2.5.0 is older") {
+		t.Errorf("proof findings %+v, want lint-b's alone", out.Proof)
+	}
+}

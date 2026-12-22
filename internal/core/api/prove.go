@@ -24,10 +24,6 @@ type ProveAsk struct {
 	Command string
 	// Engine is the engine's build as the journal records it.
 	Engine string
-	// Judge is the engine as the grid's cells are keyed (proof.Job's Engine):
-	// its release and commit, without the toolchain, so a Go release stales
-	// no cell.
-	Judge string
 	// MinimumEngine is the engine's release, a semver without its v: the
 	// minimum engine of the tested set the grid proposes.
 	MinimumEngine string
