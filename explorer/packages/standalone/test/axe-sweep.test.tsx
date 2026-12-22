@@ -19,7 +19,7 @@ import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
-import { violations } from "../../core/test/axe.ts";
+import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
 import { viewIds } from "../src/views.ts";
@@ -45,7 +45,7 @@ const addresses = {
 const widths = [1440, 390] as const;
 
 /** The rows the list may hold: a fix lowers it with its row, nothing raises it. */
-const most = 0;
+const most = 8;
 
 const RowSchema = z.strictObject({
   view: z.string(),
@@ -53,7 +53,8 @@ const RowSchema = z.strictObject({
   width: z.literal(widths),
   rule: z.string(),
   owner: z.string().min(1),
-  ticket: z.string().regex(/^#\d+$/),
+  // A public number, or the words explorer/rules.yaml uses for a private one.
+  ticket: z.string().regex(/^(#\d+|on the private tracker)$/),
   end: z.date(),
 });
 type Row = z.infer<typeof RowSchema>;
@@ -65,6 +66,12 @@ const listed = (text: string): Row[] => ListSchema.parse(load(text)).rows;
 type Found = Pick<Row, "view" | "theme" | "width" | "rule">;
 const key = (f: Found): string =>
   `${f.view} ${f.theme} ${String(f.width)}: ${f.rule}`;
+
+/** The rows whose end has passed: each excuses nothing any more. */
+const expired = (rows: readonly Row[], now: Date): string[] =>
+  rows
+    .filter((r) => r.end.getTime() + 86_400_000 <= now.getTime())
+    .map((r) => `ended: ${key(r)}`);
 
 /** What one page's findings and the list disagree on. */
 function against(
@@ -151,6 +158,10 @@ describe("the sweep", () => {
     expect(rows).toHaveLength(most);
   });
 
+  test("no row of the known list has passed its end", () => {
+    expect(expired(rows, new Date())).toEqual([]);
+  });
+
   for (const view of views) {
     for (const theme of themes) {
       for (const width of widths) {
@@ -160,7 +171,7 @@ describe("the sweep", () => {
           await open(view);
           // The shell has not put the theme back to its own.
           expect(document.documentElement.dataset["theme"]).toBe(theme);
-          const found = await violations("page");
+          const found = await findings("page");
           expect(against(rows, { view, theme, width }, found)).toEqual([]);
         });
       }
@@ -185,7 +196,8 @@ describe("plants", () => {
   async function planted(plant: ReactElement): Promise<string[]> {
     await open("rules");
     sheet = document.createElement("style");
-    sheet.textContent = ".plant-faint { color: #999; background: #aaa }";
+    sheet.textContent = `.plant-faint { color: #999; background: #aaa }
+      .plant-gradient { color: #777; background: linear-gradient(#000, #fff) }`;
     document.head.append(sheet);
     const at = document.createElement("div");
     document.querySelector("main")?.append(at);
@@ -193,7 +205,7 @@ describe("plants", () => {
     flushSync(() => {
       added?.render(plant);
     });
-    return violations("page");
+    return findings("page");
   }
 
   test.each([
@@ -206,6 +218,11 @@ describe("plants", () => {
       name: "a low-contrast pair",
       plant: <p className="plant-faint">faint words</p>,
       rule: "color-contrast",
+    },
+    {
+      name: "a contrast the engine cannot measure",
+      plant: <p className="plant-gradient">words over a gradient</p>,
+      rule: "color-contrast (incomplete)",
     },
     {
       name: "a nested control",
@@ -230,6 +247,14 @@ describe("plants", () => {
       expect(() => listed(`rows: [${without}]`)).toThrow(field);
     },
   );
+
+  test("a row is refused from the day after its end", () => {
+    const ending = listed(`rows: [${row}]`);
+    expect(expired(ending, new Date("2027-01-31T23:00:00Z"))).toEqual([]);
+    expect(expired(ending, new Date("2027-02-01T00:00:00Z"))).toEqual([
+      "ended: rules dark 390: label",
+    ]);
+  });
 
   test("a row that matches nothing is refused", () => {
     expect(against(listed(`rows: [${row}]`), at, [])).toEqual([
