@@ -1,301 +1,301 @@
 # The contract's field reference, v1
 
-A skeleton written from the schemas under `internal/host/assets/contract/schema/v2/` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `task gen`; a hand edit is lost.
+A skeleton written from the schemas under `internal/host/assets/contract/schema/v2/` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost.
 
 ## document-bundle
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| adapters_used | array | 1.0 | `[]` | to be written |
-| adapters_used[].adapter_version | text | 1.0 | required | to be written |
-| adapters_used[].tool | text | 1.0 | required | to be written |
-| adapters_used[].waiver_syntax |  | 1.3 | `null` | to be written |
-| bindings | array | 1.0 | required | to be written |
-| changelog | array | 1.0 | required | to be written |
-| checker_code | array | 1.0 | `[]` | to be written |
-| conflicts | array | 1.0 | `[]` | to be written |
-| contract | contract | 1.0 | required | to be written |
-| coverage | object | 1.0 | `{}` | to be written |
-| coverage.bindings_to_rules | array | 1.0 | `[]` | to be written |
-| coverage.rules_to_bindings | array | 1.0 | `[]` | to be written |
-| decisions | array | 1.0 | required | to be written |
-| exclusions | array | 1.0 | `[]` | to be written |
-| format | integer | 2.0 | required | to be written |
+| adapters_used | array | 1.0 | `[]` | the plugins that serve the tools, one per tool |
+| adapters_used[].adapter_version | text | 1.0 | required | the plugin's version |
+| adapters_used[].tool | text | 1.0 | required | the tool the plugin serves |
+| adapters_used[].waiver_syntax |  | 1.3 | `null` | nothing writes this yet |
+| bindings | array | 1.0 | required | every binding of every rule, in the order of the rules' ids and of each rule's bindings: `entity-binding` |
+| changelog | array | 1.0 | required | the entries of this release's changelog: `entity-changelog-entry`; empty for a bundle from a working tree |
+| checker_code | array | 1.0 | `[]` | each checker code artifact by digest, a parent's or an import's by reference: `entity-checker-code` |
+| conflicts | array | 1.0 | `[]` | the findings of the open entry conflicts, each of kind `conflict` |
+| contract | contract | 1.0 | required | the version of the contract the bundle is written in |
+| coverage | object | 1.0 | `{}` | both directions, counted from the bindings of the rules that are neither proposed nor retired: see the two lists |
+| coverage.bindings_to_rules | array | 1.0 | `[]` | each entry a rule explains, as `tool/key`, once, sorted |
+| coverage.rules_to_bindings | array | 1.0 | `[]` | the ids of the rules a binding explains an entry for, sorted |
+| decisions | array | 1.0 | required | the rulebook's decisions, in the order it lists them: `entity-decision` |
+| exclusions | array | 1.0 | `[]` | the exclusions of the rulebook, as recorded: `entity-exclusion` |
+| format | integer | 2.0 | required | the format version the rulebook's identity declares |
 | health | entity-health | 1.0 | required | the release's seven health numbers: `entity-health`, computed by the engine at the release and never edited (S29) |
-| history | array | 1.0 | required | to be written |
-| identity | entity-rulebook | 1.0 | required | to be written |
-| presets | array | 1.0 | `[]` | to be written |
-| proof_grid | array | 1.0 | `[]` | to be written |
-| release | entity-release | 1.0 | required | to be written |
-| released | boolean | 1.0 | required | to be written |
-| rendering_manifest | array | 1.0 | `[]` | to be written |
-| rule_map | array | 1.0 | `[]` | to be written |
-| rules | array | 1.0 | required | to be written |
-| sources | array | 1.0 | required | to be written |
-| structure | entity-structure | 1.0 | required | to be written |
-| terms | array | 1.0 | required | to be written |
-| tested_set | entity-tested-set | 1.0 | required | to be written |
-| versions | versions | 1.0 | required | to be written |
+| history | array | 1.0 | required | every step of the history file: `entity-history-entry` |
+| identity | entity-rulebook | 1.0 | required | the rulebook's identity: `entity-rulebook` |
+| presets | array | 1.0 | `[]` | the presets generated for the release, one per tool: `entity-preset` |
+| proof_grid | array | 1.0 | `[]` | one cell per binding and tool version of the proof grid: `entity-proof-result` |
+| release | entity-release | 1.0 | required | this release: `entity-release` |
+| released | boolean | 1.0 | required | true for the bundle of a release, false for one built from a working tree |
+| rendering_manifest | array | 1.0 | `[]` | always empty: the engine renders nothing that a release ships |
+| rule_map | array | 1.0 | `[]` | the rule maps the release publishes toward other rulebooks: `entity-rule-map` |
+| rules | array | 1.0 | required | every rule, in the order of the ids, so a rule moved between files does not move: `entity-rule` |
+| sources | array | 1.0 | required | the rulebook's sources, in the order it lists them: `entity-source` |
+| structure | entity-structure | 1.0 | required | from the structure file, or from the tags where the rulebook's tables hold them; each part with its layer and its concerns, numbered in order |
+| terms | array | 1.0 | required | the rulebook's terms, in the order it lists them: `entity-term` |
+| tested_set | entity-tested-set | 1.0 | required | the tested set the rulebook's identity holds, which the release fixes from the proposal of `prove`: `entity-tested-set` |
+| versions | versions | 1.0 | required | the contract's version and the version of the engine that built the bundle |
 
 ## document-changelog
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| contract | contract | 1.0 | required | to be written |
-| releases | array | 1.0 | required | to be written |
-| releases[].bump |  | 1.1 | `null` | to be written |
-| releases[].date | date | 1.0 | required | to be written |
-| releases[].entries | array | 1.0 | required | to be written |
-| releases[].release_note | textOrEmpty | 1.0 | `""` | to be written |
-| releases[].version | semver | 1.0 | required | to be written |
-| rulebook | slug | 1.0 | required | to be written |
+| contract | contract | 1.0 | required | the version of the contract the document is written in |
+| releases | array | 1.0 | required | one item per release, newest first |
+| releases[].bump |  | 1.1 | `null` | the bump of that release, as `entity-release` `bump` says; a first release has none |
+| releases[].date | date | 1.0 | required | the release's date |
+| releases[].entries | array | 1.0 | required | the entries of that release, rules first, then presets, then checker code: `entity-changelog-entry` |
+| releases[].release_note | textOrEmpty | 1.0 | `""` | the release's note |
+| releases[].version | semver | 1.0 | required | the release's version, as `entity-release` `version` says |
+| rulebook | slug | 1.0 | required | the rulebook's slug |
 
 ## document-grid
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| cells | array | 1.0 | required | to be written |
-| contract | contract | 1.0 | required | to be written |
-| tested_set |  | 1.0 | `null` | to be written |
+| cells | array | 1.0 | required | the proof grid's cells in the order given: `entity-proof-result` |
+| contract | contract | 1.0 | required | the version of the contract the grid is written in |
+| tested_set |  | 1.0 | `null` | the tool versions the grid was proven on, where it names them: `entity-tested-set` |
 
 ## document-plan
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| contract | contract | 1.0 | required | to be written |
-| plan | entity-plan | 1.0 | required | to be written |
+| contract | contract | 1.0 | required | nothing writes this yet |
+| plan | entity-plan | 1.0 | required | nothing writes this yet |
 
 ## document-proposal
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| contract | contract | 1.0 | required | to be written |
-| proposal | entity-proposal | 1.0 | required | to be written |
+| contract | contract | 1.0 | required | nothing writes this yet |
+| proposal | entity-proposal | 1.0 | required | nothing writes this yet |
 
 ## document-rendering-manifest
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| accepted | array | 2.0 | required | to be written |
-| accepted[].fields | array | 2.0 | required | to be written |
-| accepted[].set | digest | 2.0 | required | to be written |
-| accepted[].when | timestamp | 2.0 | required | to be written |
-| accepted[].who | text | 2.0 | required | to be written |
-| contract | contract | 2.0 | required | to be written |
-| profile | slug | 2.0 | required | to be written |
-| renderings | array | 2.0 | required | to be written |
-| renderings[].anchors | array | 2.0 | `[]` | to be written |
-| renderings[].attribution | array | 2.0 | required | to be written |
-| renderings[].attribution[].kind | enum | 2.0 | required | to be written |
-| renderings[].attribution[].licence | text | 2.0 | required | to be written |
-| renderings[].attribution[].text | text | 2.0 | required | to be written |
-| renderings[].language | language | 2.0 | required | to be written |
-| renderings[].omitted | array | 2.0 | required | to be written |
-| renderings[].path | path | 2.0 | required | to be written |
-| renderings[].rules | array | 2.0 | required | to be written |
-| renderings[].rules[].rule | id | 2.0 | required | to be written |
-| renderings[].rules[].standing | standing | 2.0 | required | to be written |
-| renderings[].source_hash | digest | 2.0 | required | to be written |
-| renderings[].written_hash | digest | 2.0 | required | to be written |
+| accepted | array | 2.0 | required | the earlier entries, and the one a yes to omitted fields adds; an entry no line of the history records is taken out then |
+| accepted[].fields | array | 2.0 | required | the omitted fields the yes accepted, sorted |
+| accepted[].set | digest | 2.0 | required | the digest of that set of fields |
+| accepted[].when | timestamp | 2.0 | required | the time of the accepting run, in UTC |
+| accepted[].who | text | 2.0 | required | who the yes is recorded under |
+| contract | contract | 2.0 | required | the version of the contract the manifest is written in |
+| profile | slug | 2.0 | required | the docs profile the export ran with; a folder holding pages of another profile is refused |
+| renderings | array | 2.0 | required | one entry per page of the export, by path |
+| renderings[].anchors | array | 2.0 | `[]` | the anchors of the page's headings, read from its bytes; none for the rows file and the navigation file |
+| renderings[].attribution | array | 2.0 | required | one entry on every page |
+| renderings[].attribution[].kind | enum | 2.0 | required | `rules`, the one kind the export writes |
+| renderings[].attribution[].licence | text | 2.0 | required | the rulebook's licence |
+| renderings[].attribution[].text | text | 2.0 | required | the credits of the sources of the rules whose words the page shows (a guide adds its own source's, and a replaced rule keeps its own on its page and in the rows file), or the rulebook's name where there are none or the page shows no rule's words |
+| renderings[].language | language | 2.0 | required | the language of the export |
+| renderings[].omitted | array | 2.0 | required | the fields the profile left out, on every rule's page but a replaced rule's, and in the rows file; empty on every other page |
+| renderings[].path | path | 2.0 | required | the page's path inside the folder |
+| renderings[].rules | array | 2.0 | required | the rules whose words the page shows, and also: on a term page those that use the term, and a replaced rule on its own page and in the rows file; a decision's or a source's page and the navigation file only name or link rules and list none |
+| renderings[].rules[].rule | id | 2.0 | required | the rule's id |
+| renderings[].rules[].standing | standing | 2.0 | required | the rule's standing when the page was made |
+| renderings[].source_hash | digest | 2.0 | required | the digest of what the file was made from: its rows, or for the navigation file and the rows file their own bytes |
+| renderings[].written_hash | digest | 2.0 | required | the digest of the page's bytes |
 
 ## document-report
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| baselines | array | 1.0 | `[]` | to be written |
-| contract | contract | 1.0 | required | to be written |
-| drift | array | 1.0 | `[]` | to be written |
-| drift[].entry | text | 1.0 | required | to be written |
-| drift[].kind | enum | 1.0 | required | to be written |
-| format | integer | 2.0 | required | to be written |
-| last_change |  | 1.0 | `null` | to be written |
-| lock_digest | digest | 1.0 | required | to be written |
-| mismatches | array | 1.0 | `[]` | to be written |
-| mismatches[].expected | text | 1.0 | required | to be written |
-| mismatches[].found | text | 1.0 | required | to be written |
-| mismatches[].what | enum | 1.0 | required | to be written |
-| pin | object | 1.0 | required | to be written |
-| pin.rulebook | text | 1.0 | required | to be written |
-| pin.version | semver | 1.0 | required | to be written |
-| project_checks | array | 2.1 | `[]` | to be written |
-| project_checks[].command | text | 2.1 | required | to be written |
-| project_checks[].file | path | 2.1 | required | to be written |
-| project_checks[].name | textOrEmpty | 2.1 | `""` | to be written |
-| project_checks[].rule | id | 2.1 | required | to be written |
-| project_checks[].state | enum | 2.1 | required | to be written |
-| project_checks[].why | textOrEmpty | 2.1 | `""` | to be written |
-| release | entity-release | 1.0 | required | to be written |
-| renderings | array | 1.0 | `[]` | to be written |
-| renderings[].path | path | 1.0 | required | to be written |
-| renderings[].state | enum | 1.0 | required | to be written |
-| run_time | timestamp | 1.0 | required | to be written |
-| sections | array | 1.0 | required | to be written |
-| sections[].manifest | digest | 1.0 | required | to be written |
-| sections[].name | textOrEmpty | 1.0 | `""` | to be written |
-| sections[].per_rule | array | 1.0 | required | to be written |
-| sections[].per_rule[].bindings | array | 1.0 | `[]` | to be written |
-| sections[].per_rule[].marks | array | 1.0 | `[]` | to be written |
-| sections[].per_rule[].observation | enum | 1.0 | `"held"` | to be written |
-| sections[].per_rule[].provenance | object | 1.0 | `{}` | to be written |
-| sections[].per_rule[].provenance.decision |  | 1.0 | `null` | to be written |
-| sections[].per_rule[].provenance.layer |  | 1.0 | `null` | to be written |
-| sections[].per_rule[].provenance.switch |  | 1.0 | `null` | to be written |
-| sections[].per_rule[].rule | id | 1.0 | required | to be written |
-| sections[].per_rule[].standing | standing | 1.0 | required | to be written |
-| trust | object | 1.0 | required | to be written |
-| trust.digests_matched | boolean | 1.0 | required | to be written |
-| trust.release_state | enum | 1.0 | required | to be written |
-| trust.signature | enum | 1.0 | required | to be written |
-| versions | versions | 1.0 | required | to be written |
-| waivers | array | 1.0 | `[]` | to be written |
-| wiring | array | 1.0 | `[]` | to be written |
-| wiring[].line | text | 1.0 | required | to be written |
-| wiring[].present | boolean | 1.0 | required | to be written |
+| baselines | array | 1.0 | `[]` | nothing writes this yet |
+| contract | contract | 1.0 | required | nothing writes this yet |
+| drift | array | 1.0 | `[]` | nothing writes this yet |
+| drift[].entry | text | 1.0 | required | nothing writes this yet |
+| drift[].kind | enum | 1.0 | required | nothing writes this yet |
+| format | integer | 2.0 | required | nothing writes this yet |
+| last_change |  | 1.0 | `null` | nothing writes this yet |
+| lock_digest | digest | 1.0 | required | nothing writes this yet |
+| mismatches | array | 1.0 | `[]` | nothing writes this yet |
+| mismatches[].expected | text | 1.0 | required | nothing writes this yet |
+| mismatches[].found | text | 1.0 | required | nothing writes this yet |
+| mismatches[].what | enum | 1.0 | required | nothing writes this yet |
+| pin | object | 1.0 | required | nothing writes this yet |
+| pin.rulebook | text | 1.0 | required | nothing writes this yet |
+| pin.version | semver | 1.0 | required | nothing writes this yet |
+| project_checks | array | 2.1 | `[]` | nothing writes this yet |
+| project_checks[].command | text | 2.1 | required | nothing writes this yet |
+| project_checks[].file | path | 2.1 | required | nothing writes this yet |
+| project_checks[].name | textOrEmpty | 2.1 | `""` | nothing writes this yet |
+| project_checks[].rule | id | 2.1 | required | nothing writes this yet |
+| project_checks[].state | enum | 2.1 | required | nothing writes this yet |
+| project_checks[].why | textOrEmpty | 2.1 | `""` | nothing writes this yet |
+| release | entity-release | 1.0 | required | nothing writes this yet |
+| renderings | array | 1.0 | `[]` | nothing writes this yet |
+| renderings[].path | path | 1.0 | required | nothing writes this yet |
+| renderings[].state | enum | 1.0 | required | nothing writes this yet |
+| run_time | timestamp | 1.0 | required | nothing writes this yet |
+| sections | array | 1.0 | required | nothing writes this yet |
+| sections[].manifest | digest | 1.0 | required | nothing writes this yet |
+| sections[].name | textOrEmpty | 1.0 | `""` | nothing writes this yet |
+| sections[].per_rule | array | 1.0 | required | nothing writes this yet |
+| sections[].per_rule[].bindings | array | 1.0 | `[]` | nothing writes this yet |
+| sections[].per_rule[].marks | array | 1.0 | `[]` | nothing writes this yet |
+| sections[].per_rule[].observation | enum | 1.0 | `"held"` | nothing writes this yet |
+| sections[].per_rule[].provenance | object | 1.0 | `{}` | nothing writes this yet |
+| sections[].per_rule[].provenance.decision |  | 1.0 | `null` | nothing writes this yet |
+| sections[].per_rule[].provenance.layer |  | 1.0 | `null` | nothing writes this yet |
+| sections[].per_rule[].provenance.switch |  | 1.0 | `null` | nothing writes this yet |
+| sections[].per_rule[].rule | id | 1.0 | required | nothing writes this yet |
+| sections[].per_rule[].standing | standing | 1.0 | required | nothing writes this yet |
+| trust | object | 1.0 | required | nothing writes this yet |
+| trust.digests_matched | boolean | 1.0 | required | nothing writes this yet |
+| trust.release_state | enum | 1.0 | required | nothing writes this yet |
+| trust.signature | enum | 1.0 | required | nothing writes this yet |
+| versions | versions | 1.0 | required | nothing writes this yet |
+| waivers | array | 1.0 | `[]` | nothing writes this yet |
+| wiring | array | 1.0 | `[]` | nothing writes this yet |
+| wiring[].line | text | 1.0 | required | nothing writes this yet |
+| wiring[].present | boolean | 1.0 | required | nothing writes this yet |
 
 ## document-sarif
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| $schema |  | 1.0 | `null` | to be written |
-| contract | contract | 1.0 | required | to be written |
-| runs | array | 1.0 | required | to be written |
-| runs[].results | array | 1.0 | required | to be written |
-| runs[].results[].level | enum | 1.0 | `"error"` | to be written |
-| runs[].results[].locations | array | 1.0 | `[]` | to be written |
-| runs[].results[].locations[].physicalLocation | object | 1.0 | required | to be written |
-| runs[].results[].locations[].physicalLocation.artifactLocation | object | 1.0 | required | to be written |
-| runs[].results[].locations[].physicalLocation.artifactLocation.uri | path | 1.0 | required | to be written |
-| runs[].results[].locations[].physicalLocation.region | object | 1.0 | `{}` | to be written |
-| runs[].results[].locations[].physicalLocation.region.startLine |  | 1.0 | `null` | to be written |
-| runs[].results[].message | object | 1.0 | required | to be written |
-| runs[].results[].message.text | text | 1.0 | required | to be written |
-| runs[].results[].properties | object | 1.0 | `{}` | to be written |
-| runs[].results[].properties.gragas | object | 1.0 | `{}` | to be written |
-| runs[].results[].properties.gragas.fix | textOrEmpty | 1.0 | `""` | to be written |
-| runs[].results[].properties.gragas.notice | boolean | 1.0 | `false` | to be written |
-| runs[].results[].properties.gragas.standing |  | 1.0 | `null` | to be written |
-| runs[].results[].ruleId | id | 1.0 | required | to be written |
-| runs[].tool | object | 1.0 | required | to be written |
-| runs[].tool.driver | object | 1.0 | required | to be written |
-| runs[].tool.driver.name | text | 1.0 | required | to be written |
-| runs[].tool.driver.rules | array | 1.0 | `[]` | to be written |
-| runs[].tool.driver.rules[].id | id | 1.0 | required | to be written |
-| runs[].tool.driver.rules[].shortDescription |  | 1.0 | `null` | to be written |
-| runs[].tool.driver.version |  | 1.0 | `null` | to be written |
-| version |  | 1.0 | required | to be written |
+| $schema |  | 1.0 | `null` | nothing writes this yet |
+| contract | contract | 1.0 | required | the version of the contract the document is written in |
+| runs | array | 1.0 | required | one run of one tool per document |
+| runs[].results | array | 1.0 | required | one result per finding or notice, in the order given |
+| runs[].results[].level | enum | 1.0 | `"error"` | `note` for a notice; a finding writes none |
+| runs[].results[].locations | array | 1.0 | `[]` | where it is, none for a result about no file |
+| runs[].results[].locations[].physicalLocation | object | 1.0 | required | the file and line |
+| runs[].results[].locations[].physicalLocation.artifactLocation | object | 1.0 | required | the file |
+| runs[].results[].locations[].physicalLocation.artifactLocation.uri | path | 1.0 | required | its path, relative and with forward slashes |
+| runs[].results[].locations[].physicalLocation.region | object | 1.0 | `{}` | the line, none where there is none |
+| runs[].results[].locations[].physicalLocation.region.startLine |  | 1.0 | `null` | the line's number |
+| runs[].results[].message | object | 1.0 | required | the result's message |
+| runs[].results[].message.text | text | 1.0 | required | what is wrong |
+| runs[].results[].properties | object | 1.0 | `{}` | gragas's own properties, written for a result with a fix and for a notice |
+| runs[].results[].properties.gragas | object | 1.0 | `{}` | as `properties` |
+| runs[].results[].properties.gragas.fix | textOrEmpty | 1.0 | `""` | the fix, empty where none is offered |
+| runs[].results[].properties.gragas.notice | boolean | 1.0 | `false` | true for a notice, which never changes the closing word |
+| runs[].results[].properties.gragas.standing |  | 1.0 | `null` | nothing writes this yet |
+| runs[].results[].ruleId | id | 1.0 | required | the check that says it, one of the driver's |
+| runs[].tool | object | 1.0 | required | the tool of the run |
+| runs[].tool.driver | object | 1.0 | required | the tool's driver |
+| runs[].tool.driver.name | text | 1.0 | required | the tool's name |
+| runs[].tool.driver.rules | array | 1.0 | `[]` | the checks the results may name |
+| runs[].tool.driver.rules[].id | id | 1.0 | required | the check's id, of the form part.concern.n, named once |
+| runs[].tool.driver.rules[].shortDescription |  | 1.0 | `null` | the sentence shown beside the check |
+| runs[].tool.driver.version |  | 1.0 | `null` | its version, written only when it is a semantic version |
+| version |  | 1.0 | required | the SARIF version the engine writes |
 
 ## document-trials
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| contract | contract | 2.1 | required | to be written |
-| trials | array | 2.1 | required | to be written |
-| trials[].release | semver | 2.1 | required | to be written |
-| trials[].rule_id | id | 2.1 | required | to be written |
+| contract | contract | 2.1 | required | nothing writes this yet |
+| trials | array | 2.1 | required | nothing writes this yet |
+| trials[].release | semver | 2.1 | required | nothing writes this yet |
+| trials[].rule_id | id | 2.1 | required | nothing writes this yet |
 
 ## entity-baseline
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| age_days | integer | 1.0 | `0` | to be written |
-| count | integer | 1.0 | required | to be written |
-| owner | text | 1.0 | required | to be written |
-| rule | id | 1.0 | required | to be written |
-| slug | slug | 1.0 | required | to be written |
-| tool | text | 1.0 | required | to be written |
-| zero_by | date | 1.0 | required | to be written |
+| age_days | integer | 1.0 | `0` | nothing writes this yet |
+| count | integer | 1.0 | required | nothing writes this yet |
+| owner | text | 1.0 | required | nothing writes this yet |
+| rule | id | 1.0 | required | nothing writes this yet |
+| slug | slug | 1.0 | required | nothing writes this yet |
+| tool | text | 1.0 | required | nothing writes this yet |
+| zero_by | date | 1.0 | required | nothing writes this yet |
 
 ## entity-binding
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| checker |  | 1.0 | `null` | to be written |
-| key | text | 1.0 | required | to be written |
-| no_pair |  | 2.1 | `null` | to be written |
-| options | object | 1.0 | `{}` | to be written |
-| pair |  | 1.0 | `null` | to be written |
-| pair_path | pathOrEmpty | 1.0 | `""` | to be written |
-| pair_path_bad | pathOrEmpty | 2.1 | `""` | to be written |
-| proof |  | 1.0 | `null` | to be written |
-| reason |  | 1.0 | `null` | to be written |
-| remedy | textOrEmpty | 1.0 | `""` | to be written |
-| rule | id | 1.0 | required | to be written |
-| run_point | runPoint | 1.0 | required | to be written |
-| rung | rung | 1.0 | required | to be written |
-| severity | bindingSeverity | 1.0 | required | to be written |
-| target_type | targetType | 1.0 | required | to be written |
-| tightens |  | 1.0 | `null` | to be written |
-| tool | text | 1.0 | required | to be written |
-| value |  | 1.0 | `null` | to be written |
+| checker |  | 1.0 | `null` | authored: a person states it |
+| key | text | 1.0 | required | authored: a person states it |
+| no_pair |  | 2.1 | `null` | nothing writes this yet |
+| options | object | 1.0 | `{}` | authored: a person states it |
+| pair |  | 1.0 | `null` | authored: a person states it |
+| pair_path | pathOrEmpty | 1.0 | `""` | authored: a person states it |
+| pair_path_bad | pathOrEmpty | 2.1 | `""` | nothing writes this yet |
+| proof |  | 1.0 | `null` | the proof grid's result for this binding, found by what decides it, not by its place; none when the grid has no cell for it |
+| reason |  | 1.0 | `null` | authored: a person states it |
+| remedy | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| rule | id | 1.0 | required | the id of the rule the binding stands on |
+| run_point | runPoint | 1.0 | required | authored: a person states it |
+| rung | rung | 1.0 | required | authored: a person states it |
+| severity | bindingSeverity | 1.0 | required | authored: a person states it |
+| target_type | targetType | 1.0 | required | authored: a person states it |
+| tightens |  | 1.0 | `null` | authored: a person states it |
+| tool | text | 1.0 | required | authored: a person states it |
+| value |  | 1.0 | `null` | authored: a person states it |
 
 ## entity-changelog-entry
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| bump |  | 1.1 | `null` | to be written |
-| change | enum | 1.0 | required | to be written |
-| consumer_action | textOrEmpty | 1.0 | `""` | to be written |
-| date |  | 1.1 | `null` | to be written |
-| diff |  | 1.0 | `null` | to be written |
-| entity | text | 1.0 | required | to be written |
-| release | semver | 1.0 | required | to be written |
-| remedy | textOrEmpty | 1.0 | `""` | to be written |
-| sentence | textOrEmpty | 1.0 | `""` | to be written |
+| bump |  | 1.1 | `null` | the bump of the release the entry is in, the same for each of its entries; none for a first release |
+| change | enum | 1.0 | required | the kind of change the diff found |
+| consumer_action | textOrEmpty | 1.0 | `""` | the phrase of the engine's closed table of consumer actions that the change draws |
+| date |  | 1.1 | `null` | the release's date |
+| diff |  | 1.0 | `null` | the link to the rule's diff, none where there is no link to give |
+| entity | text | 1.0 | required | the rule, preset or checker code that changed, from the diff of the two releases |
+| release | semver | 1.0 | required | the version of the release the entry is in |
+| remedy | textOrEmpty | 1.0 | `""` | the id of the replacing rule, or the old id of a renumbered one, else empty |
+| sentence | textOrEmpty | 1.0 | `""` | the sentence the engine proposes for the change, or the person's rewrite of it |
 
 ## entity-checker-code
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| by_reference | boolean | 1.0 | `false` | to be written |
-| digest | digest | 1.0 | required | to be written |
-| licence | textOrEmpty | 1.0 | `""` | to be written |
-| name | slug | 1.0 | required | to be written |
-| publisher | text | 1.0 | required | to be written |
-| reviewed_by | array | 1.0 | `[]` | to be written |
-| tests_present | boolean | 1.0 | required | to be written |
-| tool | text | 1.0 | required | to be written |
+| by_reference | boolean | 1.0 | `false` | true for an artifact of a parent or an import, which the release names and does not carry |
+| digest | digest | 1.0 | required | the digest its rulebook lists |
+| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook gives it |
+| name | slug | 1.0 | required | the artifact's name |
+| publisher | text | 1.0 | required | the publisher the rulebook lists for it |
+| reviewed_by | array | 1.0 | `[]` | who reviewed it, as the rulebook records |
+| tests_present | boolean | 1.0 | required | whether the artifact holds tests |
+| tool | text | 1.0 | required | the tool the code runs under |
 
 ## entity-decision
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| cites | object | 1.0 | `{}` | to be written |
-| cites.bindings | array | 1.0 | `[]` | to be written |
-| cites.rules | array | 1.0 | `[]` | to be written |
-| cites.sources | array | 1.0 | `[]` | to be written |
-| date | date | 1.0 | required | to be written |
-| rejected | array | 1.0 | `[]` | to be written |
-| slug | slug | 1.0 | required | to be written |
-| superseded_by |  | 1.0 | `null` | to be written |
-| supersedes |  | 1.0 | `null` | to be written |
-| text | text | 1.0 | required | to be written |
-| title | text | 1.0 | required | to be written |
-| who | text | 1.0 | required | to be written |
+| cites | object | 1.0 | `{}` | authored: a person states it |
+| cites.bindings | array | 1.0 | `[]` | authored: a person states it |
+| cites.rules | array | 1.0 | `[]` | authored: a person states it |
+| cites.sources | array | 1.0 | `[]` | authored: a person states it |
+| date | date | 1.0 | required | authored: a person states it |
+| rejected | array | 1.0 | `[]` | authored: a person states it |
+| slug | slug | 1.0 | required | authored: a person states it |
+| superseded_by |  | 1.0 | `null` | authored: a person states it |
+| supersedes |  | 1.0 | `null` | authored: a person states it |
+| text | text | 1.0 | required | authored: a person states it |
+| title | text | 1.0 | required | authored: a person states it |
+| who | text | 1.0 | required | authored: a person states it |
 
 ## entity-exclusion
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| decision | slug | 1.0 | required | to be written |
-| lifted |  | 1.0 | `null` | to be written |
-| number | integer | 1.0 | required | to be written |
-| overlay | slug | 1.0 | required | to be written |
-| rule | id | 1.0 | required | to be written |
-| when | timestamp | 1.0 | required | to be written |
-| who | text | 1.0 | required | to be written |
+| decision | slug | 1.0 | required | authored: a person states it |
+| lifted |  | 1.0 | `null` | authored: a person states it |
+| number | integer | 1.0 | required | authored: a person states it |
+| overlay | slug | 1.0 | required | authored: a person states it |
+| rule | id | 1.0 | required | authored: a person states it |
+| when | timestamp | 1.0 | required | authored: a person states it |
+| who | text | 1.0 | required | authored: a person states it |
 
 ## entity-finding
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| entity | text | 1.0 | required | to be written |
-| fix | textOrEmpty | 1.0 | `""` | to be written |
-| kind | slug | 1.0 | required | to be written |
-| location | textOrEmpty | 1.0 | `""` | to be written |
-| message | text | 1.0 | required | to be written |
-| notice | boolean | 1.0 | `false` | to be written |
-| refusal | boolean | 1.0 | `false` | to be written |
-| rule |  | 1.0 | `null` | to be written |
+| entity | text | 1.0 | required | what the finding is about |
+| fix | textOrEmpty | 1.0 | `""` | the fix, empty where none is offered |
+| kind | slug | 1.0 | required | `conflict`: the bundle's conflicts are the one list that writes findings |
+| location | textOrEmpty | 1.0 | `""` | the file it is in, empty where it is in none |
+| message | text | 1.0 | required | what is wrong |
+| notice | boolean | 1.0 | `false` | nothing writes this yet |
+| refusal | boolean | 1.0 | `false` | nothing writes this yet |
+| rule |  | 1.0 | `null` | the rule's id, none where the finding names no rule |
 
 ## entity-health
 
@@ -311,315 +311,315 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| after | object | 1.0 | required | to be written |
-| before | object | 1.0 | `{}` | to be written |
-| command |  | 1.0 | `null` | to be written |
-| decision |  | 1.0 | `null` | to be written |
-| entity | text | 1.0 | required | to be written |
-| kind | slug | 1.0 | required | to be written |
-| number | integer | 1.0 | required | to be written |
-| plan | digest | 1.0 | required | to be written |
-| status |  | 1.3 | `null` | to be written |
-| when | timestamp | 1.0 | required | to be written |
-| who | text | 1.0 | required | to be written |
+| after | object | 1.0 | required | the lifecycle fields that are set after the step, by their names in the history file |
+| before | object | 1.0 | `{}` | the lifecycle fields that were set before the step, by their names in the history file |
+| command |  | 1.0 | `null` | the command that made the step, none where the history records none |
+| decision |  | 1.0 | `null` | the decision the step names, none where it names none |
+| entity | text | 1.0 | required | what the step changed, as the history file records it |
+| kind | slug | 1.0 | required | the kind of step, as the history file records it |
+| number | integer | 1.0 | required | the step's number, as the history file records it; the command that makes a step writes it |
+| plan | digest | 1.0 | required | the digest of the plan the step was confirmed by |
+| status |  | 1.3 | `null` | the status in `after`, written from that one value so the two never differ |
+| when | timestamp | 1.0 | required | when the step was taken, as the history file records it |
+| who | text | 1.0 | required | who took the step, as the history file records it |
 
 ## entity-plan
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| changes | array | 1.0 | required | to be written |
-| changes[].entity | text | 1.0 | required | to be written |
-| changes[].standing_after |  | 1.0 | `null` | to be written |
-| changes[].standing_before |  | 1.0 | `null` | to be written |
-| changes[].what | text | 1.0 | required | to be written |
-| checker_code | array | 1.0 | `[]` | to be written |
-| checker_code[].diff |  | 1.0 | `null` | to be written |
-| checker_code[].name | slug | 1.0 | required | to be written |
-| command | text | 1.0 | required | to be written |
-| consumer_actions | array | 1.0 | `[]` | to be written |
-| digest | digest | 1.0 | required | to be written |
-| question | text | 1.0 | required | to be written |
-| rekeyed | array | 1.0 | `[]` | to be written |
-| rekeyed[].entity | enum | 1.0 | required | to be written |
-| rekeyed[].slug | slug | 1.0 | required | to be written |
-| rekeyed[].state | enum | 1.0 | required | to be written |
-| renderings | array | 1.0 | `[]` | to be written |
-| renderings[].path | path | 1.0 | required | to be written |
-| renderings[].what | enum | 1.0 | required | to be written |
-| writes | array | 1.0 | required | to be written |
-| writes[].path | path | 1.0 | required | to be written |
-| writes[].what | text | 1.0 | required | to be written |
+| changes | array | 1.0 | required | nothing writes this yet |
+| changes[].entity | text | 1.0 | required | nothing writes this yet |
+| changes[].standing_after |  | 1.0 | `null` | nothing writes this yet |
+| changes[].standing_before |  | 1.0 | `null` | nothing writes this yet |
+| changes[].what | text | 1.0 | required | nothing writes this yet |
+| checker_code | array | 1.0 | `[]` | nothing writes this yet |
+| checker_code[].diff |  | 1.0 | `null` | nothing writes this yet |
+| checker_code[].name | slug | 1.0 | required | nothing writes this yet |
+| command | text | 1.0 | required | nothing writes this yet |
+| consumer_actions | array | 1.0 | `[]` | nothing writes this yet |
+| digest | digest | 1.0 | required | nothing writes this yet |
+| question | text | 1.0 | required | nothing writes this yet |
+| rekeyed | array | 1.0 | `[]` | nothing writes this yet |
+| rekeyed[].entity | enum | 1.0 | required | nothing writes this yet |
+| rekeyed[].slug | slug | 1.0 | required | nothing writes this yet |
+| rekeyed[].state | enum | 1.0 | required | nothing writes this yet |
+| renderings | array | 1.0 | `[]` | nothing writes this yet |
+| renderings[].path | path | 1.0 | required | nothing writes this yet |
+| renderings[].what | enum | 1.0 | required | nothing writes this yet |
+| writes | array | 1.0 | required | nothing writes this yet |
+| writes[].path | path | 1.0 | required | nothing writes this yet |
+| writes[].what | text | 1.0 | required | nothing writes this yet |
 
 ## entity-preset
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| digest | digest | 1.0 | required | to be written |
+| digest | digest | 1.0 | required | the digest of the preset's bytes |
 | entries | integer | 1.0 | `0` | the entries of the tool its plugin was given. A tool of several preset files has a row for each, every one with this whole count, so a reader that adds up counts a tool once |
-| extends | array | 1.0 | `[]` | to be written |
-| extends[].rulebook | text | 1.0 | required | to be written |
-| extends[].version | semver | 1.0 | required | to be written |
-| licence | textOrEmpty | 1.0 | `""` | to be written |
-| name | slug | 1.0 | required | to be written |
+| extends | array | 1.0 | `[]` | nothing writes this yet |
+| extends[].rulebook | text | 1.0 | required | nothing writes this yet |
+| extends[].version | semver | 1.0 | required | nothing writes this yet |
+| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook's identity gives presets |
+| name | slug | 1.0 | required | the tool's name: one preset per tool |
 | path | pathOrEmpty | 2.1 | `""` | the file's path below the rulebook's folder, `presets/<tool>/<path>`, where the tool's plugin declares several preset files; not written for a tool of one file |
-| release | semver | 1.0 | required | to be written |
-| tool | text | 1.0 | required | to be written |
+| release | semver | 1.0 | required | the version of the release that generated it |
+| tool | text | 1.0 | required | the tool the preset is for |
 
 ## entity-proof-result
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| adapter_version | textOrEmpty | 1.0 | `""` | to be written |
-| binding | text | 1.0 | required | to be written |
-| inputs | digestOrEmpty | 1.0 | `""` | to be written |
-| reached_level |  | 1.4 | `null` | to be written |
-| reason | enum | 1.0 | `"no pair"` | to be written |
-| result | result | 1.0 | required | to be written |
-| run_level | enum | 1.0 | `"fixture"` | to be written |
-| rung | rung | 1.0 | `0` | to be written |
-| tool | textOrEmpty | 1.0 | `""` | to be written |
-| tool_version | text | 1.0 | required | to be written |
+| adapter_version | textOrEmpty | 1.0 | `""` | the version of the adapter that ran the tool, empty for a run no adapter made |
+| binding | text | 1.0 | required | the text of what decides the binding, which the cell is matched by and no reader looks inside |
+| inputs | digestOrEmpty | 1.0 | `""` | the digest of what the cell was proven on; the cell keeps its result only while that stays the same |
+| reached_level |  | 1.4 | `null` | the proof level the sandbox reported as reached; none for a cell no run made |
+| reason | enum | 1.0 | `"no pair"` | why the cell was not run: no pair, tool missing, limit hit, sandbox missing or tool failed; none for every other result |
+| result | result | 1.0 | required | `pass`, `fail`, `not run` or `reviewed`; a binding at rung 6 is never `pass` or `fail` |
+| run_level | enum | 1.0 | `"fixture"` | the run level the cell was proven at |
+| rung | rung | 1.0 | `0` | the rung of the binding |
+| tool | textOrEmpty | 1.0 | `""` | the tool the binding ran under; display only |
+| tool_version | text | 1.0 | required | the version of the tool it ran under |
 
 ## entity-proposal
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| change | object | 1.0 | required | to be written |
-| change.anatomy | text | 1.0 | required | to be written |
-| change.binding | textOrEmpty | 1.0 | `""` | to be written |
-| change.pair | textOrEmpty | 1.0 | `""` | to be written |
-| change.sources | array | 1.0 | `[]` | to be written |
-| evidence | array | 1.0 | `[]` | to be written |
-| evidence[].kind | enum | 1.0 | required | to be written |
-| evidence[].text | text | 1.0 | required | to be written |
-| link |  | 1.0 | `null` | to be written |
-| opened | date | 1.0 | required | to be written |
-| slug | slug | 1.0 | required | to be written |
-| state | enum | 1.0 | required | to be written |
-| target | text | 1.0 | required | to be written |
+| change | object | 1.0 | required | nothing writes this yet |
+| change.anatomy | text | 1.0 | required | nothing writes this yet |
+| change.binding | textOrEmpty | 1.0 | `""` | nothing writes this yet |
+| change.pair | textOrEmpty | 1.0 | `""` | nothing writes this yet |
+| change.sources | array | 1.0 | `[]` | nothing writes this yet |
+| evidence | array | 1.0 | `[]` | nothing writes this yet |
+| evidence[].kind | enum | 1.0 | required | nothing writes this yet |
+| evidence[].text | text | 1.0 | required | nothing writes this yet |
+| link |  | 1.0 | `null` | nothing writes this yet |
+| opened | date | 1.0 | required | nothing writes this yet |
+| slug | slug | 1.0 | required | nothing writes this yet |
+| state | enum | 1.0 | required | nothing writes this yet |
+| target | text | 1.0 | required | nothing writes this yet |
 
 ## entity-release
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| assets | array | 1.0 | `[]` | to be written |
-| assets[].digest | digest | 1.0 | required | to be written |
-| assets[].path | path | 1.0 | required | to be written |
-| bump | enum | 1.0 | required | to be written |
-| checker_code | array | 1.0 | `[]` | to be written |
-| checker_code[].digest | digest | 1.0 | required | to be written |
-| checker_code[].name | slug | 1.0 | required | to be written |
-| checker_code[].publisher | text | 1.0 | required | to be written |
-| contract | contract | 1.0 | required | to be written |
-| date | date | 1.0 | required | to be written |
-| format | integer | 1.0 | required | to be written |
+| assets | array | 1.0 | `[]` | the files a project imports from the release, each accepted by its digest: its presets |
+| assets[].digest | digest | 1.0 | required | the digest of the preset's bytes |
+| assets[].path | path | 1.0 | required | the preset's path in the release |
+| bump | enum | 1.0 | required | the largest level any difference from the previous release draws (major, minor or patch), from the diff of the two releases' rules, bindings and presets |
+| checker_code | array | 1.0 | `[]` | the checker code of the release, one row per artifact |
+| checker_code[].digest | digest | 1.0 | required | the digest of the artifact |
+| checker_code[].name | slug | 1.0 | required | the artifact's name |
+| checker_code[].publisher | text | 1.0 | required | the publisher the rulebook lists for it |
+| contract | contract | 1.0 | required | the version of the contract the release is written in |
+| date | date | 1.0 | required | authored: a person states it |
+| format | integer | 1.0 | required | the format version the rulebook's identity declares |
 | health |  | 1.0 | `null` | the seven health numbers of the release, computed by the engine from the rulebook, its proof grid and its history at the release; never typed, never edited, and never folded with signals (S29) |
-| release_note | textOrEmpty | 1.0 | `""` | to be written |
-| tested_set |  | 1.0 | `null` | to be written |
-| version | semver | 1.0 | required | to be written |
-| withdrawn |  | 1.0 | `null` | to be written |
+| release_note | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| tested_set |  | 1.0 | `null` | as `document-bundle` `tested_set` |
+| version | semver | 1.0 | required | the version the changes draw from the previous release by the largest bump; a first release declares its own, and a version that is not the bump's is refused |
+| withdrawn |  | 1.0 | `null` | nothing writes this yet |
 
 ## entity-rendering-manifest
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| release | semver | 1.0 | required | to be written |
-| renderings | array | 1.0 | required | to be written |
-| renderings[].language | language | 1.0 | required | to be written |
-| renderings[].omissions | array | 1.0 | `[]` | to be written |
-| renderings[].omissions[].plan | digest | 1.0 | required | to be written |
-| renderings[].omissions[].what | text | 1.0 | required | to be written |
-| renderings[].omissions[].when | timestamp | 1.0 | required | to be written |
-| renderings[].omissions[].who | text | 1.0 | required | to be written |
-| renderings[].path | path | 1.0 | required | to be written |
-| renderings[].rules | array | 1.1 | `[]` | to be written |
-| renderings[].rules[].rule | id | 1.1 | required | to be written |
-| renderings[].rules[].standing | standing | 1.1 | required | to be written |
-| renderings[].source_hash | digest | 1.0 | required | to be written |
-| target | text | 1.0 | required | to be written |
+| release | semver | 1.0 | required | nothing writes this yet |
+| renderings | array | 1.0 | required | nothing writes this yet |
+| renderings[].language | language | 1.0 | required | nothing writes this yet |
+| renderings[].omissions | array | 1.0 | `[]` | nothing writes this yet |
+| renderings[].omissions[].plan | digest | 1.0 | required | nothing writes this yet |
+| renderings[].omissions[].what | text | 1.0 | required | nothing writes this yet |
+| renderings[].omissions[].when | timestamp | 1.0 | required | nothing writes this yet |
+| renderings[].omissions[].who | text | 1.0 | required | nothing writes this yet |
+| renderings[].path | path | 1.0 | required | nothing writes this yet |
+| renderings[].rules | array | 1.1 | `[]` | nothing writes this yet |
+| renderings[].rules[].rule | id | 1.1 | required | nothing writes this yet |
+| renderings[].rules[].standing | standing | 1.1 | required | nothing writes this yet |
+| renderings[].source_hash | digest | 1.0 | required | nothing writes this yet |
+| target | text | 1.0 | required | nothing writes this yet |
 
 ## entity-rule-map
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| rows | array | 1.0 | required | to be written |
-| rows[].arrived |  | 1.0 | `null` | to be written |
-| rows[].left |  | 1.0 | `null` | to be written |
-| rows[].mark | mark | 1.0 | required | to be written |
-| rows[].reason |  | 1.0 | `null` | to be written |
-| rulebook | text | 1.0 | required | to be written |
+| rows | array | 1.0 | required | one row per rule that left or arrived, from the declared map and the two rulebooks |
+| rows[].arrived |  | 1.0 | `null` | the id that takes its place, none for a rule that only leaves |
+| rows[].left |  | 1.0 | `null` | the id left behind, none for a rule that only arrives |
+| rows[].mark | mark | 1.0 | required | how the row maps the rule |
+| rows[].reason |  | 1.0 | `null` | why, where the row gives a reason |
+| rulebook | text | 1.0 | required | the rulebook the map is toward |
 
 ## entity-rule
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| aliases | array | 1.0 | `[]` | to be written |
-| anchor | textOrEmpty | 1.0 | `""` | to be written |
-| bindings | array | 1.0 | `[]` | to be written |
-| cons | array | 1.3 | `[]` | to be written |
-| exemptions | array | 1.0 | `[]` | to be written |
-| exemptions[].kind |  | 1.0 | `null` | to be written |
-| exemptions[].path | pathOrEmpty | 1.0 | `""` | to be written |
-| exemptions[].reason | reason | 1.0 | required | to be written |
-| id | id | 1.0 | required | to be written |
-| marks | array | 1.0 | `[]` | to be written |
-| origin | origin | 1.0 | required | to be written |
-| owner | textOrEmpty | 1.0 | `""` | to be written |
-| pairs | array | 1.0 | `[]` | to be written |
-| pairs[].bad |  | 1.3 | `null` | to be written |
-| pairs[].good |  | 1.3 | `null` | to be written |
-| pairs[].number | integer | 1.0 | required | to be written |
-| pairs[].target_type | targetType | 1.0 | required | to be written |
-| pros | array | 1.3 | `[]` | to be written |
-| reasoning | textOrEmpty | 1.0 | `""` | to be written |
-| reasoning_decision |  | 1.2 | `null` | to be written |
-| relations | array | 1.0 | `[]` | to be written |
-| relations[].kind | enum | 1.0 | required | to be written |
-| relations[].rule | id | 1.0 | required | to be written |
-| replaced_by |  | 1.0 | `null` | to be written |
-| review_by |  | 1.0 | `null` | to be written |
-| scope | object | 1.0 | `{}` | to be written |
-| scope.kinds | array | 1.0 | `[]` | to be written |
-| scope.parts | array | 1.0 | `[]` | to be written |
-| scope.paths | array | 1.0 | `[]` | path matchers, each matched from the project's root: a `*` and a `?` stop at a `/`, and `**/` is any number of folders, none included. So `*.go` holds only a Go file at the root and `**/*.go` one at any depth, `**/go.mod` a `go.mod` at the root or below, and a root file is named literally (`go.mod`): a matcher means the depth it writes. The gate refuses one that starts with `*` but not `**/` |
-| sources | array | 1.0 | `[]` | to be written |
-| standing | standing | 1.0 | required | to be written |
-| statement | text | 1.0 | required | to be written |
-| status | status | 1.0 | required | to be written |
-| strength | strength | 1.0 | required | to be written |
-| translations | array | 1.0 | `[]` | to be written |
-| trial_shipped | array | 1.1 | `[]` | to be written |
-| zero_by |  | 1.0 | `null` | to be written |
+| aliases | array | 1.0 | `[]` | authored: a person states it |
+| anchor | textOrEmpty | 1.0 | `""` | the anchor of the guide block the rule is read from; empty for a rule of a rules file |
+| bindings | array | 1.0 | `[]` | each binding of the rule as `tool/key`, in the order they stand on the rule |
+| cons | array | 1.3 | `[]` | authored: a person states it |
+| exemptions | array | 1.0 | `[]` | authored: a person states it |
+| exemptions[].kind |  | 1.0 | `null` | authored: a person states it |
+| exemptions[].path | pathOrEmpty | 1.0 | `""` | authored: a person states it |
+| exemptions[].reason | reason | 1.0 | required | authored: a person states it |
+| id | id | 1.0 | required | authored: a person states it |
+| marks | array | 1.0 | `[]` | `trial` when the status is trial; `blocked` when a binding at rung 0 to 5 is in an open entry conflict; `unproven` when a binding that is neither at severity `off` nor blocked is not effective: its proof is not `pass`, or at rung 6 its pair is missing. A retired or proposed rule has none |
+| origin | origin | 1.0 | required | authored: a person states it |
+| owner | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| pairs | array | 1.0 | `[]` | authored: a person states it |
+| pairs[].bad |  | 1.3 | `null` | nothing writes this yet |
+| pairs[].good |  | 1.3 | `null` | nothing writes this yet |
+| pairs[].number | integer | 1.0 | required | authored: a person states it |
+| pairs[].target_type | targetType | 1.0 | required | authored: a person states it |
+| pros | array | 1.3 | `[]` | authored: a person states it |
+| reasoning | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| reasoning_decision |  | 1.2 | `null` | authored: a person states it |
+| relations | array | 1.0 | `[]` | authored: a person states it |
+| relations[].kind | enum | 1.0 | required | from the rule's four lists: `relates` and `depends` read `see-also`, `conflicts` reads `conflicts-with`, `covers` reads `refines` |
+| relations[].rule | id | 1.0 | required | the id named in one of the rule's lists `relates`, `conflicts`, `depends` and `covers` |
+| replaced_by |  | 1.0 | `null` | authored: a person states it |
+| review_by |  | 1.0 | `null` | authored: a person states it |
+| scope | object | 1.0 | `{}` | authored: a person states it |
+| scope.kinds | array | 1.0 | `[]` | authored: a person states it |
+| scope.parts | array | 1.0 | `[]` | authored: a person states it |
+| scope.paths | array | 1.0 | `[]` | authored: path matchers, each matched from the project's root: a `*` and a `?` stop at a `/`, and `**/` is any number of folders, none included. So `*.go` holds only a Go file at the root and `**/*.go` one at any depth, `**/go.mod` a `go.mod` at the root or below, and a root file is named literally (`go.mod`): a matcher means the depth it writes. The gate refuses one that starts with `*` but not `**/` |
+| sources | array | 1.0 | `[]` | authored: a person states it |
+| standing | standing | 1.0 | required | from the status, the strength and the bindings, the first that holds: `retired` or `proposed` as the status says; `enforced`, a binding at rung 0 to 5 whose proof is `pass`; `reviewed`, a binding at rung 6 whose pair exists; `advisory`, a may; else `planned`. A binding at severity `off` holds nothing, and one at rung 0 to 5 in an open entry conflict holds nothing either |
+| statement | text | 1.0 | required | authored: a person states it |
+| status | status | 1.0 | required | authored: a person states it |
+| strength | strength | 1.0 | required | authored: a person states it |
+| translations | array | 1.0 | `[]` | nothing writes this yet |
+| trial_shipped | array | 1.1 | `[]` | the releases that shipped the rule on trial, none for a rule not on trial now: the previous bundle's list, and this release when an entry of the history left the rule on trial |
+| zero_by |  | 1.0 | `null` | authored: a person states it |
 
 ## entity-rulebook
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | docs_profile |  | 2.1 | `null` | the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.yaml or of the `rulebook` table, absent when the rulebook sets none |
-| docs_url |  | 1.0 | `null` | to be written |
-| explorer_url |  | 1.0 | `null` | to be written |
-| extends |  | 1.0 | `null` | to be written |
-| format | integer | 1.0 | required | to be written |
-| governance | object | 1.0 | required | to be written |
-| governance.contribution | enum | 1.0 | required | to be written |
-| governance.decision_required | boolean | 1.0 | required | to be written |
-| governance.review_days | integer | 1.0 | required | to be written |
-| governance.trial_releases | integer | 1.0 | required | to be written |
-| hand_written_presets | array | 2.0 | `[]` | to be written |
-| imports | array | 1.0 | `[]` | to be written |
-| imports[].content_hash | contentHashOrEmpty | 1.0 | `""` | to be written |
-| imports[].parts | array | 1.0 | required | to be written |
-| imports[].rulebook | text | 1.0 | required | to be written |
-| imports[].version | semver | 1.0 | required | to be written |
-| kind | enum | 1.0 | required | to be written |
-| language | language | 1.0 | required | to be written |
-| licences | object | 1.0 | required | to be written |
-| licences.checker_code | textOrEmpty | 1.0 | `""` | to be written |
-| licences.presets | textOrEmpty | 1.0 | `""` | to be written |
-| licences.rules | text | 1.0 | required | to be written |
-| name | slug | 1.0 | required | to be written |
-| owners | array | 1.0 | required | to be written |
-| settings | object | 2.1 | `{}` | to be written |
-| settings.agents_max_file_bytes |  | 2.1 | `null` | to be written |
-| settings.copy_threshold_rows |  | 2.1 | `null` | to be written |
-| settings.review_max_file_bytes |  | 2.1 | `null` | to be written |
-| settings.size_guard_tokens |  | 2.1 | `null` | to be written |
-| successor |  | 1.3 | `null` | to be written |
-| version | semver | 1.0 | required | to be written |
+| docs_url |  | 1.0 | `null` | authored: a person states it |
+| explorer_url |  | 1.0 | `null` | authored: a person states it |
+| extends |  | 1.0 | `null` | authored: a person states it |
+| format | integer | 1.0 | required | authored: a person states it |
+| governance | object | 1.0 | required | authored: a person states it |
+| governance.contribution | enum | 1.0 | required | authored: a person states it |
+| governance.decision_required | boolean | 1.0 | required | authored: a person states it |
+| governance.review_days | integer | 1.0 | required | authored: a person states it |
+| governance.trial_releases | integer | 1.0 | required | authored: a person states it |
+| hand_written_presets | array | 2.0 | `[]` | authored: a person states it |
+| imports | array | 1.0 | `[]` | authored: a person states it |
+| imports[].content_hash | contentHashOrEmpty | 1.0 | `""` | authored: a person states it |
+| imports[].parts | array | 1.0 | required | authored: a person states it |
+| imports[].rulebook | text | 1.0 | required | authored: a person states it |
+| imports[].version | semver | 1.0 | required | authored: a person states it |
+| kind | enum | 1.0 | required | authored: a person states it |
+| language | language | 1.0 | required | authored: a person states it |
+| licences | object | 1.0 | required | authored: a person states it |
+| licences.checker_code | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| licences.presets | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| licences.rules | text | 1.0 | required | authored: a person states it |
+| name | slug | 1.0 | required | authored: a person states it |
+| owners | array | 1.0 | required | authored: a person states it |
+| settings | object | 2.1 | `{}` | nothing writes this yet |
+| settings.agents_max_file_bytes |  | 2.1 | `null` | nothing writes this yet |
+| settings.copy_threshold_rows |  | 2.1 | `null` | nothing writes this yet |
+| settings.review_max_file_bytes |  | 2.1 | `null` | nothing writes this yet |
+| settings.size_guard_tokens |  | 2.1 | `null` | nothing writes this yet |
+| successor |  | 1.3 | `null` | nothing writes this yet |
+| version | semver | 1.0 | required | authored: a person states it |
 
 ## entity-source
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| attribution | textOrEmpty | 1.0 | `""` | to be written |
-| kind | enum | 1.0 | required | to be written |
-| locator | textOrEmpty | 1.0 | `""` | to be written |
-| slug | slug | 1.0 | required | to be written |
-| title | text | 1.0 | required | to be written |
+| attribution | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| kind | enum | 1.0 | required | authored: a person states it |
+| locator | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| slug | slug | 1.0 | required | authored: a person states it |
+| title | text | 1.0 | required | authored: a person states it |
 
 ## entity-structure
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| kinds | array | 1.0 | required | to be written |
-| kinds[].description | textOrEmpty | 1.0 | `""` | to be written |
-| kinds[].name | text | 1.0 | required | to be written |
-| kinds[].slug | slug | 1.0 | required | to be written |
-| layers | array | 1.0 | required | to be written |
-| layers[].name | text | 1.0 | required | to be written |
-| layers[].order | integer | 1.0 | required | to be written |
-| layers[].slug | slug | 1.0 | required | to be written |
-| parts | array | 1.0 | required | to be written |
-| parts[].aliases | array | 1.0 | `[]` | to be written |
-| parts[].concerns | array | 1.0 | `[]` | to be written |
-| parts[].concerns[].name | text | 1.0 | required | to be written |
-| parts[].concerns[].order | integer | 1.0 | required | to be written |
-| parts[].concerns[].slug | slug | 1.0 | required | to be written |
-| parts[].guide | textOrEmpty | 1.0 | `""` | to be written |
-| parts[].layer | slug | 1.0 | required | to be written |
-| parts[].name | text | 1.0 | required | to be written |
-| parts[].order | integer | 1.0 | required | to be written |
-| parts[].owners | array | 1.0 | `[]` | to be written |
-| parts[].slug | slug | 1.0 | required | to be written |
+| kinds | array | 1.0 | required | authored: a person states it |
+| kinds[].description | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| kinds[].name | text | 1.0 | required | authored: a person states it |
+| kinds[].slug | slug | 1.0 | required | authored: a person states it |
+| layers | array | 1.0 | required | authored: a person states it |
+| layers[].name | text | 1.0 | required | authored: a person states it |
+| layers[].order | integer | 1.0 | required | the layer's place in the order the structure gives them, from 1 |
+| layers[].slug | slug | 1.0 | required | authored: a person states it |
+| parts | array | 1.0 | required | authored: a person states it |
+| parts[].aliases | array | 1.0 | `[]` | authored: a person states it |
+| parts[].concerns | array | 1.0 | `[]` | authored: a person states it |
+| parts[].concerns[].name | text | 1.0 | required | authored: a person states it |
+| parts[].concerns[].order | integer | 1.0 | required | the concern's place in its part, from 1 |
+| parts[].concerns[].slug | slug | 1.0 | required | authored: a person states it |
+| parts[].guide | textOrEmpty | 1.0 | `""` | the text of the part's guide, empty where the part has none |
+| parts[].layer | slug | 1.0 | required | the layer the part stands under |
+| parts[].name | text | 1.0 | required | authored: a person states it |
+| parts[].order | integer | 1.0 | required | the part's place in its layer, from 1 |
+| parts[].owners | array | 1.0 | `[]` | authored: a person states it |
+| parts[].slug | slug | 1.0 | required | authored: a person states it |
 
 ## entity-term
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| definition | text | 1.0 | required | to be written |
-| literal | textOrEmpty | 1.0 | `""` | to be written |
-| slug | slug | 1.0 | required | to be written |
-| status | enum | 2.0 | `"active"` | to be written |
-| translations | array | 1.0 | `[]` | to be written |
+| definition | text | 1.0 | required | authored: a person states it |
+| literal | textOrEmpty | 1.0 | `""` | authored: a person states it |
+| slug | slug | 1.0 | required | authored: a person states it |
+| status | enum | 2.0 | `"active"` | authored: a person states it |
+| translations | array | 1.0 | `[]` | nothing writes this yet |
 
 ## entity-tested-set
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| adapters | array | 1.0 | `[]` | to be written |
-| adapters[].adapter | text | 1.0 | required | to be written |
-| adapters[].version | text | 1.0 | required | to be written |
-| kits | array | 1.0 | `[]` | to be written |
-| kits[].kit | text | 1.0 | required | to be written |
-| kits[].version | text | 1.0 | required | to be written |
-| minimum_engine | semver | 1.0 | required | to be written |
-| plugins | array | 1.0 | `[]` | to be written |
-| plugins[].plugin | text | 1.0 | required | to be written |
-| plugins[].version | text | 1.0 | required | to be written |
-| tools | array | 1.0 | required | to be written |
-| tools[].tool | text | 1.0 | required | to be written |
-| tools[].version | text | 1.0 | required | to be written |
+| adapters | array | 1.0 | `[]` | the adapters the proof ran with |
+| adapters[].adapter | text | 1.0 | required | the adapter |
+| adapters[].version | text | 1.0 | required | its version |
+| kits | array | 1.0 | `[]` | the kits the proof ran with |
+| kits[].kit | text | 1.0 | required | the kit |
+| kits[].version | text | 1.0 | required | its version |
+| minimum_engine | semver | 1.0 | required | the oldest engine the tested set names; the whole set is the rulebook identity's, which the release fixes from the proposal of `prove` |
+| plugins | array | 1.0 | `[]` | the plugins the proof ran with |
+| plugins[].plugin | text | 1.0 | required | the plugin |
+| plugins[].version | text | 1.0 | required | its version |
+| tools | array | 1.0 | required | the tools the rulebook was proven on |
+| tools[].tool | text | 1.0 | required | the tool |
+| tools[].version | text | 1.0 | required | its version |
 
 ## entity-translation
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| authoritative_hash | digest | 1.0 | required | to be written |
-| entity | text | 1.0 | required | to be written |
-| field | slug | 1.0 | required | to be written |
-| language | language | 1.0 | required | to be written |
-| stale | boolean | 1.0 | required | to be written |
-| text | text | 1.0 | required | to be written |
+| authoritative_hash | digest | 1.0 | required | nothing writes this yet |
+| entity | text | 1.0 | required | nothing writes this yet |
+| field | slug | 1.0 | required | nothing writes this yet |
+| language | language | 1.0 | required | nothing writes this yet |
+| stale | boolean | 1.0 | required | nothing writes this yet |
+| text | text | 1.0 | required | nothing writes this yet |
 
 ## entity-upstream-set
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| observed | array | 1.0 | required | to be written |
-| sets | array | 1.0 | required | to be written |
-| sets[].entries | array | 1.0 | required | to be written |
-| sets[].preset | text | 1.0 | required | to be written |
-| tool | slug | 1.0 | required | to be written |
+| observed | array | 1.0 | required | nothing writes this yet |
+| sets | array | 1.0 | required | nothing writes this yet |
+| sets[].entries | array | 1.0 | required | nothing writes this yet |
+| sets[].preset | text | 1.0 | required | nothing writes this yet |
+| tool | slug | 1.0 | required | nothing writes this yet |
 | tool_version | textOrEmpty | 2.1 | `""` | the version of the tool the preset was read with, as the run that wrote the list found it; a list of version 2 names it, one of version 1 names none. A link finding says the list is older than the newest tested version of the tool |
-| version | integer | 1.0 | required | to be written |
+| version | integer | 1.0 | required | nothing writes this yet |
 
 ## entity-waiver
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| age_days | integer | 1.0 | required | to be written |
-| expires | date | 1.0 | required | to be written |
-| kind | enum | 1.0 | required | to be written |
-| owner_present | boolean | 1.0 | required | to be written |
-| rule | id | 1.0 | required | to be written |
-| slug | slug | 1.0 | required | to be written |
+| age_days | integer | 1.0 | required | nothing writes this yet |
+| expires | date | 1.0 | required | nothing writes this yet |
+| kind | enum | 1.0 | required | nothing writes this yet |
+| owner_present | boolean | 1.0 | required | nothing writes this yet |
+| rule | id | 1.0 | required | nothing writes this yet |
+| slug | slug | 1.0 | required | nothing writes this yet |
