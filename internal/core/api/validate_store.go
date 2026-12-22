@@ -6,13 +6,19 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
+
+// TablesEntity is the entity of the finding that says the store refused a
+// rulebook's table files.
+const TablesEntity = "rulebook tables"
 
 // ValidateRulebook loads the rulebook's files into the store with the
 // published tables, every rule over them (contract.TableChecks) and the standing
@@ -21,7 +27,11 @@ import (
 // closes it. The error is the store's, wrapped, and matches whatever the
 // store's refusal matches.
 func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile) error {
-	rb, err := s.Load(ctx, contract.Tables(), contract.TableChecks(), link.StandingDefinitions(), files)
+	checks, err := loadChecks()
+	if err != nil {
+		return fmt.Errorf("validate: %w", err)
+	}
+	rb, err := s.Load(ctx, contract.Tables(), checks, link.StandingDefinitions(), files)
 	if err != nil {
 		return fmt.Errorf("validate: the rulebook does not load: %w", err)
 	}
@@ -31,31 +41,62 @@ func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile
 	return nil
 }
 
-// ValidateTables reads the rulebook's table files through the Tree and has
-// the Store check them (ValidateRulebook). A rulebook without the files holds
-// empty tables. A rulebook the store refuses (port.ErrRulebookRefused) is one finding that carries
-// the store's words; a file that cannot be read, a context that is over, a
-// failure of the engine during the load are errors, so no run passes for want of a check.
-func ValidateTables(ctx context.Context, p port.Ports, root model.Root) ([]model.Finding, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("validate: %w", err)
+// tableFiles are the rulebook's table files and the folder that holds them: the
+// one with the rulebook table's file, found by its name alone. A repository
+// with no such file is read at its root. The files are in name order, and one
+// that is absent is left out.
+func tableFiles(tree port.Tree, root model.Root) (string, []model.StoreFile, error) {
+	names := contract.TableFiles()
+	dir, err := format.FindTables(tree, root, names["rulebook"])
+	// Under a rulebook in the old form, table books deeper than it are fixtures.
+	if at, found := findBook(tree, root); found == nil && !at.tables {
+		dir, err = "", nil
+	}
+	if err != nil && !errors.Is(err, format.ErrNoBook) {
+		return "", nil, fmt.Errorf("find the rulebook's folder: %w", err)
 	}
 	var files []model.StoreFile
-	for _, name := range slices.Sorted(maps.Values(contract.TableFiles())) {
-		data, err := p.Tree.Read(root, name)
+	for _, name := range slices.Sorted(maps.Values(names)) {
+		data, err := tree.Read(root, path.Join(dir, name))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
-			return nil, fmt.Errorf("validate: read %s: %w", name, err)
+			return "", nil, fmt.Errorf("read %s: %w", path.Join(dir, name), err)
 		default:
 			files = append(files, model.StoreFile{Name: name, Data: data})
 		}
 	}
+	return dir, files, nil
+}
+
+// ValidateTables reads the rulebook's table files through the Tree and has
+// the Store check them (ValidateRulebook). A rulebook without the files holds
+// empty tables. A rulebook the store refuses (port.ErrRulebookRefused) is one finding that carries
+// the store's words, after the folder's name where the files are not at the root; a file that cannot be read, a context that is over, a
+// failure of the engine during the load are errors, so no run passes for want of a check.
+// The store's words quote rows' ids, so the finding and the errors are said with
+// each name of the list at namesFile hidden.
+func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFile string) ([]model.Finding, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("validate: %w", err)
+	}
+	names, _, err := readBookNames(p.Owned, namesFile)
+	if err != nil {
+		return nil, err
+	}
+	dir, files, err := tableFiles(p.Tree, root)
+	if err != nil {
+		return nil, maskErr(names, fmt.Errorf("validate: %w", err))
+	}
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
 		if !errors.Is(err, port.ErrRulebookRefused) {
-			return nil, err
+			return nil, maskErr(names, err)
 		}
-		return []model.Finding{{Entity: "rulebook tables", Msg: err.Error()}}, nil
+		msg := err.Error()
+		if dir != "" {
+			msg = dir + ": " + msg
+		}
+		return []model.Finding{{Entity: TablesEntity, Msg: names.Mask(msg)}}, nil
 	}
 	return nil, nil
 }

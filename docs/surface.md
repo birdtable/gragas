@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:34b53e48ddd062212581eed3d87ead233e946c2e9eef5998c0ccab3e1ed93312`
+Listing digest: `sha256:4c18b7819b44523fb800b311a57adb4936044c66d9389f530c8f9499914c45c5`
 
-Listing sum: `db11fa5040968a1ea76a119bbbebee9e3692ee7d5e36430b5e9b906291c2332a`
+Listing sum: `315263a4de537f620d364e68f29876eced31b2b2da30cc9283b292b65c561775`
 
 ## internal/port
 
@@ -159,7 +159,7 @@ Listing sum: `db11fa5040968a1ea76a119bbbebee9e3692ee7d5e36430b5e9b906291c2332a`
 - `Steps.Bind` (method) **experimental**: `func(ctx context.Context, s plugin.Scope) (StepRunner, error)` - Bind answers the runner of one read's steps under s: its manifest, the root the grants' programs are found for, the prepared scratch folder and the level it reached, the engine's floor, and the note each step is journalled by before it starts.
 - `Steps.CachesLeft` (method) **experimental**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
 - `Steps.SweepCaches` (method) **experimental**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
-- `Store` (type) **experimental**: `interface{}` - Store makes a store the core asks questions of from table values and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product (D15, D30).
+- `Store` (type) **experimental**: `interface{}` - Store makes a store the core asks questions of from table values and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product.
 - `Store.Load` (method) **experimental**: `func(ctx context.Context, tables []ddl.Table, checks []TableCheck, definitions []Definition, files []model.StoreFile) (Rulebook, error)` - Load makes the store from tables, the ddl values the contract context declares, checks, the rules over them that a table cannot hold, definitions, the named SELECTs kept over them, and files, the bytes of the files the Tree adapter listed and judged.
 - `TOML` (type) **experimental**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
 - `TOML.Read` (method) **experimental**: `func(data []byte) (map[string]any, error)`
@@ -199,7 +199,7 @@ Listing sum: `db11fa5040968a1ea76a119bbbebee9e3692ee7d5e36430b5e9b906291c2332a`
 
 ## internal/model
 
-750 exported names.
+757 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -236,7 +236,10 @@ Listing sum: `db11fa5040968a1ea76a119bbbebee9e3692ee7d5e36430b5e9b906291c2332a`
 - `BindingRef` (type) **experimental**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **experimental**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
-- `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `BrokenCheck` (type) **experimental**: `struct{Check string; Rows [][]string; More int}` - BrokenCheck is what one check of the tables found in a load: its first rows, each the values its query answered, and how many more there were.
+- `BrokenChecks` (type) **experimental**: `struct{Checks []BrokenCheck}` - BrokenChecks is what the store's refusal of a load carries when checks find rows: every such check, in the order they were handed over.
+- `BrokenChecks.Error` (method) **experimental**: `func() string` - Error is each check by name with its rows, on one line.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
 - `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Chain Chain `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
 - `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
@@ -366,6 +369,7 @@ Listing sum: `db11fa5040968a1ea76a119bbbebee9e3692ee7d5e36430b5e9b906291c2332a`
 - `DiffValue` (const) **experimental**: `= "value"` - What two bindings of an entry can differ in.
 - `Digest` (type) **experimental**: `string` - Digest is a digest as canon writes it: "sha256:" and sixty-four lower-case hexadecimal digits.
 - `Digest.Formed` (method) **experimental**: `func() bool` - Formed is whether d is in the digest's text form: "sha256:" and exactly sixty-four lower-case hexadecimal digits, nothing before or after.
+- `Dimension` (type) **experimental**: `struct{ID string; Description string; WhenMissing string}` - Dimension is one way a tag says what a thing is.
 - `DocsOption` (type) **experimental**: `` struct{Option string `json:"option"`} `` - DocsOption is the option of a tool's config that sets a diagnostic's docs URL (S37).
 - `Done` (const) **experimental**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **experimental**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
@@ -903,7 +907,7 @@ Listing sum: `db11fa5040968a1ea76a119bbbebee9e3692ee7d5e36430b5e9b906291c2332a`
 - `UpstreamSet` (type) **experimental**: `` struct{Preset string `json:"preset"`; Entries []string `json:"entries"`} `` - UpstreamSet is one upstream preset of a tool and the entries it held at the pin, as the flattened set names them.
 - `Usage` (const) **experimental**: `Word = "usage"` - The eight closing words.
 - `ValidateCheck` (const) **experimental**: `= EnginePart + ".validate.1"` - ValidateCheck is the id every result of validate carries in SARIF, listed once in the tool's rules.
-- `Validation` (type) **experimental**: `struct{Dir string; Rules int; Findings []Finding; Notices []Notice; Held int}` - A Validation is what validate found in a rulebook: where its files are, how many rules it holds, what is wrong with it and what is only worth saying.
+- `Validation` (type) **experimental**: `` struct{Dir string; Rules int; Findings []Finding; Notices []Notice; Held int; Refused bool `json:"-"`} `` - A Validation is what validate found in a rulebook: where its files are, how many rules it holds, what is wrong with it and what is only worth saying.
 - `Validation.Word` (method) **experimental**: `func() Word` - Word is how validate ends on v: findings when there is one, otherwise done.
 - `ValueScale` (type) **experimental**: `` struct{Off []any `json:"off_values,omitempty"`; Order []any `json:"order,omitempty"`; Keys []KeyScale `json:"keys,omitempty"`} `` - ValueScale is how a tool's entry values stand against one another: each a scalar as the adapter writes it (a bool, a number or a text), none twice, and none both off and in the order.
 - `Version` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`} `` - Version is one named thing at one version.
@@ -911,6 +915,9 @@ Listing sum: `db11fa5040968a1ea76a119bbbebee9e3692ee7d5e36430b5e9b906291c2332a`
 - `VersionOrdered` (func) **experimental**: `func(v string) bool` - VersionOrdered is whether CompareVersions orders v: a semver version, so no part has a leading zero.
 - `VersionRange` (type) **experimental**: `struct{Lower VersionBound; Upper VersionBound}` - VersionRange is a tool version range parsed: a lower bound, an upper bound, or both.
 - `VersionWhole` (func) **experimental**: `func(v string) bool` - VersionWhole is whether v is a semver version written whole, as major.minor.patch with any prerelease and no build: what semver's shorthand 1.0 or 1 is not, so one release has one spelling.
+- `Vocabulary` (type) **experimental**: `struct{Dimensions []Dimension; Tags []VocabularyTag; RuleFileDimensions []string}` - Vocabulary is what a rulebook's tables say a tag can be.
+- `VocabularyTag` (type) **experimental**: `struct{ID string; Dimension string; Description string; Name string; Implies []string}` - VocabularyTag is one value of a dimension.
+- `VocabularyTag.Title` (method) **experimental**: `func() string` - Title is what the tag is called: its name, or its description when it has none.
 - `WaiveRule` (type) **experimental**: `struct{Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string}` - WaiveRule is the request of gragas waive: one rule waived for one path of the project, with why, who answers for it and until when (spec 16.6).
 - `Waiver` (type) **experimental**: `struct{ID string; Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string; Created Stamp; Suppression string; State WaiverState; Closed *WaiverClosing}` - Waiver is one waived rule (spec 16.6).
 - `WaiverAcceptedRisk` (const) **experimental**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
@@ -1960,6 +1967,9 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
 - step `50287c81c3e376a47960289162a5834aafde1cfa525919b446adaaf732f4064f` check holds each installed file to the lock: port.LinkedName is the third Names of Tree.ReadWithin, a read through links that stay in the root, for files a package manager placed; model.GateNoBuildInstalled is the finding of a project with a lock and no installed build, last in ProjectKinds, which --fail-on reads. Experimental.
 - step `c131ce903a35b46696d8bf612e86d4d2020144ced4faf5a5c6a048c6371056d4` explain of a rule by its id says the rule whole, also where no tool enforces it: model.RuleText, RulePair and PairText are its statement, reasoning and one example pair, and ProjectExplained gains Says; the project explain document goes to schema 3; proof.PairFile and PairEntries read a rule's pair files. Experimental.
+- step `1fac0a4a59fef3ba307d2b4aa3b1b1df7415c34ec96d99609494d318604370a8` model gains Vocabulary, Dimension and VocabularyTag, and Book carries the vocabulary its tables hold, which the bundle's structure is built from. Experimental.
+- step `7f9e9a56d73dd72e65b876510314f01115fe5828e0856d6c64a331a4ec88d636` model gains BrokenCheck and BrokenChecks: the refusal of Store.Load carries every check that found a row, with the rows. Experimental.
+- step `32863c6e5f4ec43f6c022d4b2c85ee1d8e9c8760ff26a3abb657b32268a3e632` model.Validation gains Refused, the mark that the store refused the tables, hidden from the JSON, so no caller knows a refusal by the words of a finding; experimental
 - step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.
 - step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.
 - step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
@@ -1970,3 +1980,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
 - step `0198e08ff2a54a49b8b60670cb42f12a85301ec2b84f3f2666d8d8ae50f12bd3` ProveLink moves from the operations surface to the model, experimental
+- step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.

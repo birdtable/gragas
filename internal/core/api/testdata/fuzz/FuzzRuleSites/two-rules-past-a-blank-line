@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"rule_id\":\"a.b.1\"}\n\n{\"rule_id\":\"a.b.2\",\"review_by\":\"2027-01-01\"}\n")

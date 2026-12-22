@@ -54,7 +54,7 @@ func TestInitOfARulebookOffATerminalPrintsThePlanAndDeclines(t *testing.T) {
 	if code := j.run(); code != exit.Declined || j.sc.closing() != model.Declined {
 		t.Fatalf("exit %d, word %q; want declined", code, j.sc.closing())
 	}
-	if j.has("rulebook.yaml") || j.has("history.jsonl") {
+	if j.has("rulebook.jsonl") || j.has("history.jsonl") {
 		t.Fatal("the dry run wrote a file")
 	}
 	said := strings.Join(j.sc.out.Said, "\n") + sayOf(j)
@@ -65,7 +65,7 @@ func TestInitOfARulebookOffATerminalPrintsThePlanAndDeclines(t *testing.T) {
 	}
 }
 
-// TestInitApplyWritesTheRulebook: identity, structure and the first history
+// TestInitApplyWritesTheRulebook: the tables and the first history
 // line are in the folder, and the run ends done.
 func TestInitApplyWritesTheRulebook(t *testing.T) {
 	t.Parallel()
@@ -73,7 +73,7 @@ func TestInitApplyWritesTheRulebook(t *testing.T) {
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("exit %d, word %q; want done", code, j.sc.closing())
 	}
-	for _, p := range []string{"rulebook.yaml", "structure.yaml", "history.jsonl"} {
+	for _, p := range []string{"rulebook.jsonl", "tags.jsonl", "history.jsonl"} {
 		if !j.has(p) {
 			t.Errorf("%s was not written", p)
 		}
@@ -86,7 +86,7 @@ func TestInitApplyWritesTheRulebook(t *testing.T) {
 // TestInitInARulebookOrAProjectIsNotReady: the folder is already set up.
 func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 	t.Parallel()
-	for file, name := range map[string]string{"rulebook.yaml": "rulebook", ".gragas/pin.json": "pinned"} {
+	for file, name := range map[string]string{"rulebook.jsonl": "rulebook", "rulebook.yaml": "rulebook", ".gragas/pin.json": "pinned"} {
 		j := initProcess(t, map[string]string{file: "x"}, "--kind", "rulebook", "--name", "demo", "--owner", "team-a")
 		if code := j.run(); code != exit.NotReady || j.sc.closing() != model.NotReady {
 			t.Errorf("%s: exit %d, word %q; want not ready", file, code, j.sc.closing())

@@ -1,0 +1,119 @@
+package format
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// The queries that answer what holds a rule. A number or a JSON value is asked
+// as its text, so each cell is text or NULL whatever the store's own type.
+const (
+	pairsQuery    = `SELECT rule_id, CAST(number AS VARCHAR) AS number, target FROM example_pairs ORDER BY rule_id, example_pairs.number`
+	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker FROM bindings ORDER BY rule_id, bindings.n`
+)
+
+// bindingColumns are the columns of bindingsQuery, in its order.
+func bindingColumns() []string {
+	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker"}
+}
+
+func readPairs(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	rows, err := ask(ctx, rb, "example_pairs", pairsQuery, "rule_id", "number", "target")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "example_pairs")
+		if err != nil {
+			return err
+		}
+		n, err := number("example_pairs", "number", r[1])
+		if err != nil {
+			return err
+		}
+		rule.Pairs = append(rule.Pairs, model.Pair{Number: n, Target: model.TargetType(r[2])})
+	}
+	return nil
+}
+
+func readBindings(ctx context.Context, rb port.Rulebook, x *ruleIndex, decode JSONDecoder) error {
+	rows, err := ask(ctx, rb, "bindings", bindingsQuery, bindingColumns()...)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "bindings")
+		if err != nil {
+			return err
+		}
+		b, err := bindingRow(r, decode)
+		if err != nil {
+			return err
+		}
+		rule.Bindings = append(rule.Bindings, b)
+	}
+	return nil
+}
+
+// bindingRow is one row of bindingsQuery as a binding. Its value and options
+// are kept as written and not interpreted, since link owns what they mean.
+func bindingRow(r []string, decode JSONDecoder) (model.Binding, error) {
+	cell := map[string]string{}
+	for i, name := range bindingColumns() {
+		cell[name] = r[i]
+	}
+	b := model.Binding{
+		Tool: cell["tool_id"], Target: model.TargetType(cell["target"]), Key: cell["entry"],
+		Severity: model.Severity(cell["severity"]), Reason: cell["reason"], RunPoint: model.RunPoint(cell["run_point"]),
+		Remedy: cell["remedy"], PairPath: cell["pair_path"], Tightens: model.RuleID(cell["tightens"]), Checker: cell["checker"],
+	}
+	rung, err := number("bindings", "rung", cell["rung"])
+	if err != nil {
+		return b, err
+	}
+	b.Rung = model.Rung(rung)
+	if cell["pair"] != "" {
+		if b.Pair, err = number("bindings", "pair", cell["pair"]); err != nil {
+			return b, err
+		}
+	}
+	if b.Value, err = jsonValue(decode, "entry_value", cell["entry_value"]); err != nil {
+		return b, err
+	}
+	options, err := jsonValue(decode, "options", cell["options"])
+	if err != nil {
+		return b, err
+	}
+	if options != nil {
+		o, ok := options.(map[string]any)
+		if !ok {
+			return b, fmt.Errorf("%w: bindings has options that are no mapping: %s", ErrBadTables, cell["options"])
+		}
+		b.Options = o
+	}
+	return b, nil
+}
+
+func number(table, column, text string) (int, error) {
+	n, err := strconv.Atoi(text)
+	if err != nil {
+		return 0, fmt.Errorf("%w: %s has %q in %s, want a number", ErrBadTables, table, text, column)
+	}
+	return n, nil
+}
+
+// jsonValue is the value of a JSON cell of bindings, nil for NULL.
+func jsonValue(decode JSONDecoder, column, text string) (any, error) {
+	if text == "" {
+		return nil, nil
+	}
+	v, err := decode(text)
+	if err != nil {
+		return nil, fmt.Errorf("%w: bindings has %q in %s, which is not JSON: %w", ErrBadTables, text, column, err)
+	}
+	return v, nil
+}
