@@ -33,6 +33,11 @@ document_tags      rulebook  the tags a guide is filed under
 documents          rulebook  documents are the guides a rulebook carries, each
                              one a source. The text of a document is in its
                              sections, which are a table of their own.
+entry_conflicts    rulebook  entry_conflicts holds the open conflicts of a
+                             rulebook's own files, one row for each rule in one;
+                             in a project it is always empty, since a release is
+                             refused with one and a pinned folder's chain is not
+                             read.
 example_pairs      rulebook  example_pairs are the pairs of a rule, each one a
                              good file and a bad one in a target type, which a
                              proof run places at a binding's pair path.
@@ -149,5 +154,5 @@ tag_levels              project   each tag, whether it is judged for a file or
 words                   rulebook  words are the words of an item's text, one row
                                   a word of an item, for ranked word search.
 
-  done       46 tables
+  done       47 tables
 --- stderr

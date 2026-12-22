@@ -13,6 +13,7 @@ gragas  v1.2.3 (abc1234) go<version>
   document_sections
   document_tags
   documents
+  entry_conflicts
   example_pairs
   exemption_sources
   exemptions
