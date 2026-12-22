@@ -187,6 +187,18 @@ func releaseBuildProblems(script string, cross []string) []string {
 	if strings.Contains(script, "-Wl,-no_uuid") {
 		out = append(out, "release-build.sh links the darwin binary with -no_uuid, and macOS refuses to start a binary without an LC_UUID")
 	}
+	_, engine, _ := strings.Cut(script, "\n  engine)\n")
+	engine, _, _ = strings.Cut(engine, "\n  prebuild)\n")
+	for _, want := range []string{
+		"\n        unset CGO_LDFLAGS\n",
+		"\n        uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"\n",
+		`-ldflags "-buildid= $uuid -X main.version=`,
+		"\n    \"$out\" version\n",
+	} {
+		if !strings.Contains(engine, want) {
+			out = append(out, "release-build.sh's engine lacks "+strings.TrimSpace(want)+": macOS starts no binary without an LC_UUID")
+		}
+	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
 	last := -1
@@ -388,7 +400,11 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a system dropped":           {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"a warm rebuild":             {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
 		"verify ahead of check":      {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
-		"a darwin link with no uuid": {plant(script, `darwin_*) ext=""`, `darwin_*) ext="-Wl,-no_uuid"`), "without an LC_UUID"},
+		"a darwin link with no uuid": {plant(script, "        ext=\"\"\n        unset", "        ext=\"-Wl,-no_uuid\"\n        unset"), "without an LC_UUID"},
+		"go-release's flags kept":    {plant(script, "        unset CGO_LDFLAGS\n", ""), "lacks unset CGO_LDFLAGS"},
+		"no uuid of the commit's":    {plant(script, "uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"", `uuid=""`), "lacks uuid="},
+		"the uuid not linked in":     {plant(script, "-buildid= $uuid ", "-buildid= "), "lacks -ldflags"},
+		"the engine never started":   {plant(script, "    \"$out\" version\n", ""), "lacks \"$out\" version"},
 		"no engine held":             {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
 		"no verify":                  {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
 	} {
