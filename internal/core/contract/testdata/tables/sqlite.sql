@@ -240,6 +240,12 @@ CREATE TABLE IF NOT EXISTS rules (
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+CREATE TABLE IF NOT EXISTS saved_queries (
+  name TEXT NOT NULL CHECK (name <> ''),
+  description TEXT NOT NULL CHECK (description <> ''),
+  sql TEXT NOT NULL CHECK (sql <> ''),
+  PRIMARY KEY (name)
+) STRICT;
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id TEXT NOT NULL,
   tag_id TEXT NOT NULL,
@@ -300,6 +306,11 @@ CREATE TABLE IF NOT EXISTS terms (
   literal TEXT CHECK (literal <> ''),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
   PRIMARY KEY (term_id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS tested_adapters (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS tested_plugins (
   name TEXT NOT NULL CHECK (name <> ''),

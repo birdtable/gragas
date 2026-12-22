@@ -20,6 +20,7 @@ const (
 	takesQuery          = `SELECT other_rulebook, generate_subscripts(takes, 1) AS n, unnest(takes) AS take FROM rulebook_imports ORDER BY other_rulebook, n`
 	testedToolsQuery    = `SELECT tool_id, version FROM tested_tools ORDER BY tool_id`
 	testedPluginsQuery  = `SELECT name, version FROM tested_plugins ORDER BY name`
+	testedAdaptersQuery = `SELECT name, version FROM tested_adapters ORDER BY name`
 	handPresetToolQuery = `SELECT tool_id FROM tools WHERE hand_written_presets ORDER BY tool_id`
 )
 
@@ -53,7 +54,7 @@ func readIdentity(ctx context.Context, rb port.Rulebook) (model.RulebookIdentity
 		}
 	}
 	// a rulebook that names no engine, tool or plugin was tested on nothing
-	if t := id.Tested; t.MinEngine == "" && len(t.Tools) == 0 && len(t.Plugins) == 0 {
+	if t := id.Tested; t.MinEngine == "" && len(t.Tools) == 0 && len(t.Plugins) == 0 && len(t.Adapters) == 0 {
 		id.Tested = nil
 	}
 	return id, nil
@@ -205,6 +206,9 @@ func readTested(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentit
 		return err
 	}
 	if id.Tested.Plugins, err = versions("tested_plugins", testedPluginsQuery, "name"); err != nil {
+		return err
+	}
+	if id.Tested.Adapters, err = versions("tested_adapters", testedAdaptersQuery, "name"); err != nil {
 		return err
 	}
 	rows, err := ask(ctx, rb, "tools", handPresetToolQuery, "tool_id")

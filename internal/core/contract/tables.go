@@ -32,8 +32,9 @@ func Tables() []ddl.Table {
 		locks(), lockFiles(), lockTools(), lockPlugins(),
 		tools(), exampleTargets(), bindings(), bindingOptions(),
 		documentTags(), documentScopes(),
-		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(),
+		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(), testedAdapters(),
 		reports(),
+		savedQueries(),
 	}
 }
 

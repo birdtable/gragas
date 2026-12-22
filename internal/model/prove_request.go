@@ -9,8 +9,8 @@ type ProveRequest struct {
 	Only []string
 	// Level is the run level, isolated or sandboxed.
 	Level Level
-	// LevelNamed is that --level was given on the command line, which a run
-	// that links a folder of the project needs at the isolated level.
+	// LevelNamed is that --level was given on the command line, which a
+	// tool of a ProveLink needs at the isolated level.
 	LevelNamed bool
 	// Force runs every case again, fresh or not.
 	Force bool
@@ -18,9 +18,14 @@ type ProveRequest struct {
 	Show bool
 }
 
-// ProveLink is a tool whose cases link a folder of the project.
+// ProveLink is a tool whose cases are run at the isolated level only when the
+// person named it: they link a folder of the project, Folder, empty for none,
+// or Unlisted is set.
 type ProveLink struct {
 	Tool, Folder string
+	// Unlisted is that the plugin does not name the config files its tool runs
+	// as code, so no example could be weighed by its name.
+	Unlisted bool
 	// Unnamed is that the cases are not run: the level is isolated and the
 	// person did not name it.
 	Unnamed bool
