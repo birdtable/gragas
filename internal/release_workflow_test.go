@@ -291,6 +291,9 @@ func installLegProblems(leg string) []string {
 		`if [ "$got" != "$want" ]; then`, `printf '%s\n' "$digest" > "$DIGEST_FILE"`,
 		// The tool installed is the one the bundle's manifest of contract 3 names.
 		`done < <(jq -r '.wiring.install[]?' "$bundle/manifest.json" | tr -d '\r')`,
+		// The bundle is the pinned version's folder, and a tree without it is refused by name.
+		`source="plugins/golangci-lint/$plugin_version"`,
+		`[ -d "$source" ] || fail`, `[ -f "$source/manifest.json" ] || fail`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -328,7 +331,8 @@ func testTagProblems(test string) []string {
 // snapshot build, the proxy on, a system dropped, a warm rebuild, verify ahead of the check, no
 // verify, test.yml run on a tag again, install-run.yml run on a push, go-release at a tag there, run
 // at the tag itself, its leg not install-leg.sh or its digests not held, and install-leg.sh naming the
-// snapshot's archive on a tag, taking any runner, leaving its sum unchecked or writing no digest.
+// snapshot's archive on a tag, taking any runner, leaving its sum unchecked or writing no digest, or
+// naming a version of its own or not looking for the pinned folder or its manifest.
 func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	t.Parallel()
 	release, script, test := read(t, releaseWorkflowFile), read(t, releaseBuildScript), read(t, testWorkflowFile)
@@ -447,6 +451,9 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"the sum unchecked":                {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
 		"the digest unwritten":             {plant(leg, `printf '%s\n' "$digest" > "$DIGEST_FILE"`, `true`), "lacks printf"},
 		"the install line of another file": {plant(leg, `"$bundle/manifest.json"`, `"$bundle/plugin.yaml"`), "lacks done < <(jq"},
+		"a version written in the script":  {plant(leg, `source="plugins/golangci-lint/$plugin_version"`, `source="plugins/golangci-lint/3.0.0"`), "lacks source="},
+		"a folder not looked for":          {plant(leg, `[ -d "$source" ] || fail`, `true`), "lacks [ -d"},
+		"a manifest not looked for":        {plant(leg, `[ -f "$source/manifest.json" ] || fail`, `true`), "lacks [ -f"},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {
