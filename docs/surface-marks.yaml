@@ -721,3 +721,5 @@ changes:
     reason: "model.Prepare gains Above, the further folders linked into a scratch folder beside Resolve, and model.Scratch gains LinkedAbove, the folders they point at, which a step at the sandboxed level is granted read-only as Linked is; experimental"
   - step: "b4046dc155a7d805801bb5d9438c903eb1206c6426b4b48350c1d2057078b1dd"
     reason: "model.Scratch gains Made, the folder Prepare made where Dir is a folder of it that a step starts in: a step at the sandboxed level may write Made whole; experimental"
+  - step: "dbf1d1dbd4873b87050c9f662e07b8ee0e004cba85c2f0ecd11e8a29cfc83fbf"
+    reason: "port gains LinkedError, the ErrLinked that Tree.Within answers, with where the link leads in its field To, so that no caller reads it from the text. Experimental."

@@ -61,6 +61,18 @@ var ErrNotClean = errors.New("the path is not clean")
 // and renames it over replaces the link itself.
 var ErrLinked = errors.New("the path's last part is a link")
 
+// LinkedError is the ErrLinked that Tree.Within answers: it matches ErrLinked,
+// and carries where the link leads, so that no caller reads it from the text.
+type LinkedError struct {
+	// To is where the link leads, slash-separated and relative to the root.
+	To string
+}
+
+func (e *LinkedError) Error() string { return ErrLinked.Error() + " to " + e.To }
+
+// Unwrap makes the error match ErrLinked.
+func (e *LinkedError) Unwrap() error { return ErrLinked }
+
 // ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when
 // the file at the path has more than one name, by hard links. Such a file is changed under
 // every name it has, so a judge that read it by one name would let an edit

@@ -321,15 +321,20 @@ func linksOf(p model.Prepare) []string {
 // TestAWorkspacesOwnPackageIsNamedWhereAReadFails: a package linked from a
 // dependency folder into the project is not granted, so a read that then fails
 // says which link it is; a link that stays in dependency folders is not named.
-// Planted: no name (the first row red); every link named (the second red).
+// Where a link leads is read from the error's field, so a folder's name changes
+// nothing.
+// Planted: no name (the first row red); every link named (the second red); the
+// place read from the error's text (the third red).
 func TestAWorkspacesOwnPackageIsNamedWhereAReadFails(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, target string
-		named        bool
+		name, link, target string
+		named              bool
 	}{
-		{name: "a workspace's own package", target: "../../packages/config", named: true},
-		{name: "as pnpm links one", target: "../.pnpm/config@1/node_modules/config"},
+		{name: "a workspace's own package", link: "node_modules/@x/config", target: "../../packages/config", named: true},
+		{name: "as pnpm links one", link: "node_modules/@x/config", target: "../.pnpm/config@1/node_modules/config"},
+		{name: "a scope named in an error's own words", link: "node_modules/@x the path's last part is a link to node_modules/config",
+			target: "../../packages/config", named: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -338,7 +343,7 @@ func TestAWorkspacesOwnPackageIsNamedWhereAReadFails(t *testing.T) {
 			rf := "node_modules"
 			p.Facts.ResolveFrom = &rf
 			a.Writer = nil
-			w.Link("/repo", "node_modules/@x/config", c.target)
+			w.Link("/repo", c.link, c.target)
 			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) {
 				return plugin.PlanResponse{}, errors.New("Cannot find module")
 			}
@@ -348,7 +353,7 @@ func TestAWorkspacesOwnPackageIsNamedWhereAReadFails(t *testing.T) {
 			}
 			text := "{}"
 			_, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: "x.js", Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig})
-			if err == nil || strings.Contains(err.Error(), "node_modules/@x/config is a link") != c.named {
+			if err == nil || strings.Contains(err.Error(), c.link+" is a link") != c.named {
 				t.Errorf("err = %v, want the link named: %v", err, c.named)
 			}
 		})

@@ -158,8 +158,9 @@ func intoProject(tree port.Tree, root model.Root, links depLinks) string {
 			if !errors.Is(err, port.ErrLinked) {
 				continue
 			}
-			_, to, _ := strings.Cut(err.Error(), port.ErrLinked.Error()+" to ")
-			if !slices.Contains(strings.Split(to, "/"), path.Base(l.Dir)) {
+			// A link that does not say where it leads counts as leading out.
+			to, ok := errors.AsType[*port.LinkedError](err)
+			if !ok || !slices.Contains(strings.Split(to.To, "/"), path.Base(l.Dir)) {
 				return at
 			}
 		}

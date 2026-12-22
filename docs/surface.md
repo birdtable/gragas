@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8372f3ca92c330f13f4fe8ad8ae22a72e9f0768a7865302f24ce73f4bac5c61e`
+Listing digest: `sha256:3757dd9001ad79ff13388f89816d350c0ea7473b4645dee46ba3777759843240`
 
-Listing sum: `20d847d9e564e8ef45702aeea55ae37b8b0feb189020265fbd31c52b4edc7885`
+Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 
 ## internal/port
 
-174 exported names.
+177 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -98,6 +98,9 @@ Listing sum: `20d847d9e564e8ef45702aeea55ae37b8b0feb189020265fbd31c52b4edc7885`
 - `History.Tags` (method) **experimental**: `func(ctx context.Context, root model.Root) ([]model.Tag, error)` - Tags answers every tag of the repository, sorted by name; none is an empty list, not an error.
 - `History.Who` (method) **experimental**: `func(ctx context.Context, root model.Root) (model.Identity, error)` - Who answers the name and address, as text of one line each, the repository commits as.
 - `History.WorkObjects` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string) ([]string, error)` - WorkObjects answers, for each of paths in the order given, the Object Files would give the file if the work tree's bytes at that path were staged as they are: hashed with no filter, so no attribute, no end-of-line conversion and no program the repository names runs, and nothing is written.
+- `LinkedError` (type) **experimental**: `struct{To string}` - LinkedError is the ErrLinked that Tree.Within answers: it matches ErrLinked, and carries where the link leads, so that no caller reads it from the text.
+- `LinkedError.Error` (method) **experimental**: `func() string`
+- `LinkedError.Unwrap` (method) **experimental**: `func() error` - Unwrap makes the error match ErrLinked.
 - `LinkedName` (const) **experimental** - LinkedName reads a file by any of its names, and through each link on its path that stays inside the root, as a package manager lays a package out.
 - `Lock` (type) **experimental**: `interface{}` - Lock keeps two runs that write from writing at once.
 - `Lock.Release` (method) **experimental**: `func(h model.Hold) error` - Release puts back the lock Take answered, the hold with its Since in seconds, so the next Take of it succeeds.
@@ -2170,3 +2173,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `07176d9765e0b0fc5558aa0c6183f770b077a77318ccd470256d5f9c6a029500` A query of the history of a pinned release with no bundle says it was not read: model.QueryAnswer gains NoHistory, model.QueryUnheld is new, and the table rule_history says it in its description. Experimental.
 - step `70175ea0751a7862fd1da97532b19a38b4898a7c6008fa631c289c597e2cf970` model.Prepare gains Above, the further folders linked into a scratch folder beside Resolve, and model.Scratch gains LinkedAbove, the folders they point at, which a step at the sandboxed level is granted read-only as Linked is; experimental
 - step `b4046dc155a7d805801bb5d9438c903eb1206c6426b4b48350c1d2057078b1dd` model.Scratch gains Made, the folder Prepare made where Dir is a folder of it that a step starts in: a step at the sandboxed level may write Made whole; experimental
+- step `dbf1d1dbd4873b87050c9f662e07b8ee0e004cba85c2f0ecd11e8a29cfc83fbf` port gains LinkedError, the ErrLinked that Tree.Within answers, with where the link leads in its field To, so that no caller reads it from the text. Experimental.

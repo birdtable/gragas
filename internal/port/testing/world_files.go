@@ -684,7 +684,7 @@ func (x treePort) Within(root model.Root, abs string) (string, error) {
 	}
 	if target, ok := t.links[rel]; ok && t.linked("within", path.Dir(rel)) == nil {
 		if to := path.Join(path.Dir(rel), target); inside(to) == nil && to != "." {
-			return "", fmt.Errorf("within %s: %w to %s", abs, port.ErrLinked, to)
+			return "", fmt.Errorf("within %s: %w", abs, &port.LinkedError{To: to})
 		}
 	}
 	if err := t.linked("within", rel); err != nil {

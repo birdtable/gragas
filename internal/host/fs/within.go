@@ -58,7 +58,7 @@ func (t *Tree) Within(root model.Root, abs string) (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("within %s: %w", abs, err)
 	case linked:
-		return "", fmt.Errorf("within %s: %w to %s", abs, port.ErrLinked, filepath.ToSlash(rel))
+		return "", fmt.Errorf("within %s: %w", abs, &port.LinkedError{To: filepath.ToSlash(rel)})
 	}
 	return filepath.ToSlash(rel), nil
 }
