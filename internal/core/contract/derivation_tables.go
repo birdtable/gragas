@@ -5,7 +5,8 @@ func derivationTables() kinds {
 	const format, project = "format/schema/v3/", "project/schema/v1/"
 	rule := []string{format + "rule.schema.json", format + "rules.schema.json", format + "block.schema.json", format + "common.schema.json"}
 	return kinds{
-		Rules: derivationRules(),
+		Rules:    derivationRules(),
+		Meanings: fieldMeanings(),
 		AuthoredSections: map[string][]string{
 			"entity-rulebook":  {format + "identity.schema.json", format + "common.schema.json"},
 			"entity-rule":      rule,
