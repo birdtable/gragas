@@ -91,7 +91,7 @@ async function press(href: string): Promise<void> {
 
 for (const theme of ["light", "dark"] as const) {
   describe(`in ${theme}`, () => {
-    test("opens from the hash, shows the eight kinds and the day, and survives a reload", async () => {
+    test("opens from the hash, shows the seven kinds and the day, and survives a reload", async () => {
       document.documentElement.dataset["theme"] = theme;
       open("#/attention");
       await expect
@@ -102,7 +102,7 @@ for (const theme of ["light", "dark"] as const) {
         [
           ...document.querySelectorAll('main [data-part="attention-group"]'),
         ].map((g) => g.getAttribute("data-kind")),
-      ).toHaveLength(8);
+      ).toHaveLength(7);
       expect(
         document.querySelector('main [data-part="attention-today"]')
           ?.textContent,

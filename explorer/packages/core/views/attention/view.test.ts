@@ -1,5 +1,5 @@
 // The attention view's selectors over the fixture bundle, in node:
-// the eight kinds and what puts a rule in each, the clock moving a rule into
+// the seven kinds and what puts a rule in each, the clock moving a rule into
 // "overdue", the absence of "high override rate", the further lists, the clock
 // function, and, by absence, no field the list does not name.
 import { readFileSync } from "node:fs";
@@ -49,10 +49,10 @@ const lackingDecision = (view: AttentionView): string[] =>
 const rulesOf = (view: AttentionView, kind: string): string[] =>
   view.groups.find((g) => g.kind === kind)?.items.map((i) => i.rule) ?? [];
 
-describe("the eight kinds", () => {
+describe("the seven kinds", () => {
   it("are one group each, in the order the page draws them", () => {
     expect(early.groups.map((g) => g.kind)).toEqual([...attentionKinds]);
-    expect(attentionKinds).toHaveLength(8);
+    expect(attentionKinds).toHaveLength(7);
   });
 
   it("put every rule with the unproven mark under unproven", () => {
@@ -215,63 +215,6 @@ describe("a trial past its window", () => {
   });
 });
 
-describe("a rule a linter now holds that still sits in review text", () => {
-  it("is absent from the fixture, whose renderings agree with the rules", () => {
-    expect(rulesOf(early, "review-held")).toEqual([]);
-    expect(early.staleRenderings).toEqual([]);
-  });
-
-  it("is an enforced rule whose agent or review rendering still shows it as planned", () => {
-    const stale = {
-      ...bundle,
-      rendering_manifest: bundle.rendering_manifest.map((m) => ({
-        ...m,
-        target: "agent",
-        renderings: m.renderings.map((r) => ({
-          ...r,
-          rules: r.rules.map((x) =>
-            x.rule === "go.errors.1"
-              ? { ...x, standing: "planned" as const }
-              : x,
-          ),
-        })),
-      })),
-    };
-    const view = viewOf(stale, earlyDay);
-    expect(rulesOf(view, "review-held")).toEqual(["go.errors.1"]);
-    expect(
-      view.groups.find((g) => g.kind === "review-held")?.items[0],
-    ).toMatchObject({
-      shown: "planned",
-      path: "pages/fr/go/errors.md",
-    });
-    expect(view.staleRenderings.map((s) => s.rule)).toEqual([
-      "go.errors.1",
-      "go.errors.1",
-    ]);
-  });
-
-  it("is not raised for a rendering of another target, which is only stale", () => {
-    const pages = {
-      ...bundle,
-      rendering_manifest: bundle.rendering_manifest.map((m) => ({
-        ...m,
-        renderings: m.renderings.map((r) => ({
-          ...r,
-          rules: r.rules.map((x) =>
-            x.rule === "go.errors.1"
-              ? { ...x, standing: "planned" as const }
-              : x,
-          ),
-        })),
-      })),
-    };
-    const view = viewOf(pages, earlyDay);
-    expect(rulesOf(view, "review-held")).toEqual([]);
-    expect(view.staleRenderings).toHaveLength(2);
-  });
-});
-
 describe("high override rate", () => {
   it("is never computed: the bundle carries no batches, and the group says so", () => {
     const group = early.groups.find((g) => g.kind === "override-rate");
@@ -280,7 +223,7 @@ describe("high override rate", () => {
   });
 });
 
-describe("the further lists", () => {
+describe("the further list", () => {
   it("hold the open conflicts of the bundle", () => {
     expect(early.conflicts).toHaveLength(1);
     expect(early.conflicts[0]).toMatchObject({
@@ -351,14 +294,13 @@ describe("no page of its own", () => {
 });
 
 describe("what is still the bundle's", () => {
-  it("is three fields, each one the list names", () => {
+  it("is two fields, each one the list names", () => {
     const recorder = recordReads(bundle);
     attentionView(dataOf(bundle).rows, recorder.value, lateDay);
     const reads = recorder.reads();
     // What the bundle is still read for, and nothing else of it.
     expect([...new Set(reads.map((r) => r.split(/[.[]/)[0]))].sort()).toEqual([
       "conflicts",
-      "rendering_manifest",
       "rules",
     ]);
     const list = FieldListSchema.parse(

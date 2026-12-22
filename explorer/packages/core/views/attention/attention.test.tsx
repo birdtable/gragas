@@ -1,6 +1,6 @@
 // The attention view in a real browser, both engines: the same
 // component renders with no provider, in both themes, at 1440 and at 390 pixels
-// width; every state it declares draws; the eight kinds are groups; "high
+// width; every state it declares draws; the seven kinds are groups; "high
 // override rate" says no batches were given; the day used is stated.
 import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
@@ -97,7 +97,7 @@ const items = (): Element[] => [
 ];
 
 describe("the default story", () => {
-  test("shows the eight kinds as groups, in order", () => {
+  test("shows the seven kinds as groups, in order", () => {
     shown = render(draw(args("Default")));
     expect(groups().map((g) => g.getAttribute("data-kind"))).toEqual([
       "unproven",
@@ -107,7 +107,6 @@ describe("the default story", () => {
       "trial-overrun",
       "blocked",
       "override-rate",
-      "review-held",
     ]);
   });
 
@@ -161,11 +160,6 @@ describe("the default story", () => {
     expect(
       shown.container.querySelectorAll('[data-part="attention-conflict"]'),
     ).toHaveLength(1);
-    expect(
-      shown.container.querySelector(
-        '[data-part="attention-further"][data-kind="renderings"]',
-      )?.textContent,
-    ).toContain("no stale rendering");
   });
 
   test("offers each kind as a link that sets it in the address", () => {
@@ -175,7 +169,7 @@ describe("the default story", () => {
     ].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("#/attention");
     expect(hrefs).toContain("#/attention?kind=overdue");
-    expect(hrefs).toHaveLength(9);
+    expect(hrefs).toHaveLength(8);
   });
 
   test("offers no button that applies anything", () => {

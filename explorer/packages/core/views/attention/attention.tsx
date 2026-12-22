@@ -1,6 +1,6 @@
 // The attention view: the rules that need a person now, grouped by
-// why, in eight kinds, each item with its rule, date and owner; the rulebook's
-// open conflicts and stale renderings follow as two further lists. The day is
+// why, in seven kinds, each item with its rule, date and owner; the rulebook's
+// open conflicts follow as a further list. The day is
 // read once from the clock when the page draws and is shown (S55, web.content.4);
 // "high override rate" needs two batches the bundle never carries, so it says
 // "override rate: no batches given". The kind filter is in the URL
@@ -120,16 +120,6 @@ function Why({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
       </p>
     );
   }
-  if (item.kind === "review-held") {
-    return (
-      <p>
-        {say("attention.why.review-held", {
-          path: item.path ?? "",
-          shown: item.shown ?? "",
-        })}
-      </p>
-    );
-  }
   return <p>{say(`attention.why.${item.kind}`)}</p>;
 }
 
@@ -235,29 +225,6 @@ function Further({ view }: Readonly<{ view: AttentionView }>): ReactElement {
                     {c.rule.value}
                   </Link>
                 ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section data-part="attention-further" data-kind="renderings">
-        <h2>{say("attention.renderings")}</h2>
-        {view.staleRenderings.length === 0 ? (
-          <p>{say("attention.renderings.none")}</p>
-        ) : (
-          <ul className="gr-attention-items">
-            {view.staleRenderings.map((s) => (
-              <li key={`${s.rule}/${s.path}`} data-part="attention-rendering">
-                <Link
-                  href={`#${destinationPath({ route: "rule", id: s.rule })}`}
-                >
-                  {s.rule}
-                </Link>{" "}
-                {say("attention.renderings.row", {
-                  path: s.path,
-                  shown: s.shown,
-                  now: s.now,
-                })}
               </li>
             ))}
           </ul>

@@ -412,7 +412,6 @@ export const defaultMessages = {
   "attention.kind.trial-overrun": "Trial over its allowed releases",
   "attention.kind.blocked": "Blocked binding",
   "attention.kind.override-rate": "High override rate",
-  "attention.kind.review-held": "Held by a linter, still in review text",
   "attention.why.unproven":
     "A binding of this rule has no passing proof: it is missing, failing or not run.",
   "attention.why.missing": "It lacks: {what}.",
@@ -421,8 +420,6 @@ export const defaultMessages = {
   "attention.why.past-zero-by": "It is still planned after its zero-by date.",
   "attention.why.trial-overrun":
     "It has shipped in {shipped} releases as a trial; the allowance is {allowed}.",
-  "attention.why.review-held":
-    "A tool holds it now, but {path} still shows it as {shown}; the next release rebuilds that file.",
   "attention.why.blocked":
     "A binding of this rule is in an unresolved entry conflict.",
   "attention.override-rate.none": "override rate: no batches given",
@@ -440,9 +437,6 @@ export const defaultMessages = {
   "attention.conflicts": "Open conflicts",
   "attention.conflicts.none": "no open conflict",
   "attention.conflicts.fix": "Fix",
-  "attention.renderings": "Stale renderings",
-  "attention.renderings.none": "no stale rendering",
-  "attention.renderings.row": "{path} shows {shown}; the rule is now {now}",
   "shell.view.attention": "Attention",
 
   // The words of the rules view.

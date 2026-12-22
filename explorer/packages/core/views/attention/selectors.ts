@@ -1,10 +1,9 @@
 // The attention view's selectors: which rules need a person now, and
-// why, in eight kinds. They read the page's rows and the day the caller gives
+// why, in seven kinds. They read the page's rows and the day the caller gives
 // (S55: gragas keeps no timer, so the view reads the clock once and hands the
-// day down), and nothing else (web.structure.5). Four facts no row holds yet
+// day down), and nothing else (web.structure.5). Three facts no row holds yet
 // still come from the bundle, each through a function that takes only its own
-// field: the open conflicts, the rendering manifest, and each rule's zero-by and
-// shipped trials. "High override rate" needs two batches of reports, which the
+// field: the open conflicts, and each rule's zero-by and shipped trials. "High override rate" needs two batches of reports, which the
 // page never carries, so that kind is always absent and the view says so.
 import type { BundleDocument } from "@gragas/contract";
 import type * as z from "zod";
@@ -17,7 +16,7 @@ type Bundle = z.output<typeof BundleDocument>;
 type Rows = RowsDocumentValue["rows"];
 
 /** What the view still reads from the bundle: what no row holds yet. */
-export type Kept = Pick<Bundle, "conflicts" | "rendering_manifest" | "rules">;
+export type Kept = Pick<Bundle, "conflicts" | "rules">;
 
 /** What the region draws: the page's rows, and what no row holds yet. */
 export interface AttentionData {
@@ -33,7 +32,7 @@ export function attentionRegion(
   return joinedRegion(rows, bundle, (read, kept) => ({ rows: read, kept }));
 }
 
-/** The eight kinds, in the order the page groups them. */
+/** The seven kinds, in the order the page groups them. */
 export const attentionKinds = [
   "unproven",
   "missing",
@@ -42,7 +41,6 @@ export const attentionKinds = [
   "trial-overrun",
   "blocked",
   "override-rate",
-  "review-held",
 ] as const;
 export type AttentionKind = (typeof attentionKinds)[number];
 
@@ -65,10 +63,6 @@ export interface AttentionItem {
   readonly missing: readonly Missing[];
   /** For "trial-overrun": releases shipped in trial against the window. */
   readonly trial: { readonly shipped: number; readonly allowed: number } | null;
-  /** For "review-held": the standing the shipped rendering still shows. */
-  readonly shown: string | null;
-  /** For "review-held": the rendering's path. */
-  readonly path: string | null;
 }
 
 export interface AttentionGroup {
@@ -76,14 +70,6 @@ export interface AttentionGroup {
   readonly items: readonly AttentionItem[];
   /** The kind cannot be computed from the page (override rate). */
   readonly needsBatches: boolean;
-}
-
-export interface StaleRendering {
-  readonly rule: string;
-  readonly path: string;
-  readonly target: string;
-  readonly shown: string;
-  readonly now: string;
 }
 
 export interface OpenConflict {
@@ -105,11 +91,8 @@ export interface AttentionView {
   readonly itemCount: number;
   /** Every live rule is proposed, so the whole book is listed (S13). */
   readonly allProposed: boolean;
-  readonly staleRenderings: readonly StaleRendering[];
   readonly conflicts: readonly OpenConflict[];
 }
-
-const reviewTargets: ReadonlySet<string> = new Set(["agent", "review"]);
 
 const isLive = (status: string): boolean => status !== "retired";
 
@@ -188,8 +171,6 @@ function blank(
     ),
     missing: [],
     trial: null,
-    shown: null,
-    path: null,
   };
 }
 
@@ -202,34 +183,6 @@ function missingOf(rule: Rule, wantsDecision: boolean): readonly Missing[] {
   if (!rule.sourced) out.push("source");
   if (wantsDecision && !rule.settled) out.push("decision");
   return out;
-}
-
-/** The renderings an agent or a reviewer reads, whose shipped standing no longer matches the rule's. */
-export function staleRenderings(
-  manifests: Bundle["rendering_manifest"],
-  rules: Rows["rules"],
-): readonly StaleRendering[] {
-  const standing = new Map(rules.map((r) => [r.id, r.standing]));
-  const out: StaleRendering[] = [];
-  for (const manifest of manifests) {
-    for (const rendering of manifest.renderings) {
-      for (const entry of rendering.rules) {
-        const now = standing.get(entry.rule);
-        if (now !== undefined && now !== entry.standing) {
-          out.push({
-            rule: entry.rule,
-            path: rendering.path,
-            target: manifest.target,
-            shown: entry.standing,
-            now,
-          });
-        }
-      }
-    }
-  }
-  return out.sort(
-    (a, b) => a.rule.localeCompare(b.rule) || a.path.localeCompare(b.path),
-  );
 }
 
 function openConflicts(
@@ -248,22 +201,9 @@ function openConflicts(
 function itemsOf(
   rules: readonly Rule[],
   governance: Rows["rulebook"][number] | undefined,
-  stale: readonly StaleRendering[],
   today: string,
 ): readonly AttentionItem[] {
   const wantsDecision = governance?.decision_required === true;
-  const held = new Map<string, StaleRendering>();
-  for (const s of stale) {
-    // A linter now holds the rule: it is enforced, yet a review-text rendering
-    // still says it is not (S13). The first such rendering names it.
-    if (
-      reviewTargets.has(s.target) &&
-      s.now === "enforced" &&
-      !held.has(s.rule)
-    ) {
-      held.set(s.rule, s);
-    }
-  }
   const out: AttentionItem[] = [];
   for (const rule of rules.filter((r) => isLive(r.status))) {
     if (rule.marks.includes("unproven")) {
@@ -297,19 +237,11 @@ function itemsOf(
       });
     }
     if (rule.marks.includes("blocked")) out.push(blank(rule, "blocked", null));
-    const rendering = held.get(rule.id);
-    if (rendering !== undefined) {
-      out.push({
-        ...blank(rule, "review-held", null),
-        shown: rendering.shown,
-        path: rendering.path,
-      });
-    }
   }
   return out;
 }
 
-/** The rules that need a person on `today`, grouped by why, and the two further lists. */
+/** The rules that need a person on `today`, grouped by why, and the open conflicts. */
 export function attentionView(
   rows: Rows,
   kept: Kept,
@@ -317,8 +249,7 @@ export function attentionView(
   filters: Filters = {},
 ): AttentionView {
   const rules = rulesOf(rows, kept.rules);
-  const stale = staleRenderings(kept.rendering_manifest, rows.rules);
-  const items = itemsOf(rules, rows.rulebook[0], stale, today);
+  const items = itemsOf(rules, rows.rulebook[0], today);
   const groups = attentionKinds.map((kind): AttentionGroup => ({
     kind,
     items: items
@@ -336,7 +267,6 @@ export function attentionView(
     ruleCount: new Set(items.map((i) => i.rule)).size,
     itemCount: items.length,
     allProposed: live.length > 0 && live.every((r) => r.status === "proposed"),
-    staleRenderings: stale,
     conflicts: openConflicts(kept.conflicts),
   };
 }
