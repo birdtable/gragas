@@ -69,6 +69,15 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 			return BookReport{}, maskErr(names, err)
 		}
 	}
+	if err := format.CheckTables(p.Tree, root, &l, r.sites); err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	r.Held = l.Held
+	// First, so prose stays beside the finding of its index.
+	for _, found := range l.Findings {
+		r.add(found)
+		r.prose = append(r.prose, found.Prose)
+	}
 	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, contract.TableFiles()["rulebook"]))
 	for _, f := range slices.Concat(bad, listed, namesInTables(names, l, files)) {
 		r.add(f)

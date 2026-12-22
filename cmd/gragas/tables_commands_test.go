@@ -151,3 +151,34 @@ func TestCheckOverAMoveOfForm(t *testing.T) {
 		t.Errorf("check over a move back to the old form: exit %d, want a refusal\n%s", code, said)
 	}
 }
+
+// TestTablesAreHeldToIDsLockAndTheProseLint: ids.lock stays beside the
+// tables, and rule text is held to the lint and to the terms, in validate and
+// in check.
+// Risk: the move to tables drops the two checks the store's keys do not make.
+func TestTablesAreHeldToIDsLockAndTheProseLint(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	rules := filepath.Join(dir, "rules.jsonl")
+	data, err := os.ReadFile(rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"rules.jsonl": strings.Replace(string(data), "Say why.", "We say {nowhere} why.", 1),
+		"ids.lock":    "base.general.1\nbase.general.9\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit()
+	for _, command := range []string{"validate", "check"} {
+		code, said := run(command)
+		for _, want := range []string{"base.general.9 was issued and is gone", "says we or our", "the term {nowhere} is not defined", "rules.jsonl:1"} {
+			if code == 0 || !strings.Contains(said, want) {
+				t.Errorf("gragas %s: exit %d, want %q\n%s", command, code, want, said)
+			}
+		}
+	}
+}
