@@ -37,6 +37,51 @@ func queryBook(t *testing.T) string {
 	return dir
 }
 
+// queryRulesProject is a project of one package of kind command, with a
+// rulebook beside it that holds one rule of that kind, one of every package of
+// its part and one proposed.
+func queryRulesProject(t *testing.T) string {
+	t.Helper()
+	dir := newFolder(t)
+	book := filepath.Join(dir, "book")
+	if err := os.Mkdir(book, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if r := initRun(t, book, "80", append(initFlags(), "--apply")...); r.code != 0 {
+		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	lines := func(rows ...string) string { return strings.Join(rows, "\n") + "\n" }
+	rule := func(id, statement, status string) string {
+		return `{"rule_id":"` + id + `","statement":"` + statement + `","strength":"must","status":"` + status + `","origin":"authored"}`
+	}
+	backs := func(id string) string { return `{"rule_id":"` + id + `","source_id":"s1","backs":"statement","n":1}` }
+	for name, data := range map[string]string{
+		"book/tags.jsonl": lines(`{"description":"d","dimension_id":"kind","tag_id":"kind.cli"}`,
+			`{"description":"d","dimension_id":"part","tag_id":"go"}`),
+		// init wrote relations of tags this book does not keep.
+		"book/tag_relations.jsonl": "",
+		"book/rules.jsonl": lines(rule("go.errors.1", "Wrap errors.", "active"), rule("go.errors.2", "Name errors.", "active"),
+			rule("go.errors.3", "Log errors once.", "proposed")),
+		"book/sources.jsonl":      lines(`{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}`),
+		"book/rule_sources.jsonl": lines(backs("go.errors.1"), backs("go.errors.2")),
+		"book/scopes.jsonl":       lines(`{"description":"a command","scope_id":"command"}`),
+		"book/scope_tags.jsonl":   lines(`{"is_excluded":false,"scope_id":"command","tag_id":"kind.cli"}`),
+		"book/rule_scopes.jsonl":  lines(`{"rule_id":"go.errors.1","scope_id":"command"}`),
+		".gragas/pin.json":        `{"format":1,"rulebook":"demo","source":"book","tags":["kind:cli","part:go"]}` + "\n",
+		"a/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
+		"a/main.go":               "package main\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
 // queryRun runs gragas query in dir with stdin as its standard input.
 func queryRun(t *testing.T, dir string, env map[string]string, stdin string, args ...string) result {
 	t.Helper()
@@ -214,8 +259,8 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 // TestTheQueryGoldens: query at 80 columns against its goldens (cli.look.8):
 // the rows as a table, an answer of no row, a write refused with what to type
 // next, a table that is not there, a name no value was given for, a value typed
-// wrong, an answer cut at the size guard and the page after it, and, in a project whose pin names a rulebook kept as YAML, not ready
-// with the reason. Each golden is new and is read by a person in the diff
+// wrong, an answer cut at the size guard and the page after it, in a project whose pin names a rulebook kept as YAML, not ready
+// with the reason, and the rules for a file, without and with the proposed. Each golden is new and is read by a person in the diff
 // before it lands (tests.generated.5).
 // Risk: a query that answers from no rules, or from a part of them, and looks
 // answered.
@@ -223,6 +268,7 @@ func TestTheQueryGoldens(t *testing.T) {
 	t.Parallel()
 	book, env := queryBook(t), ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
+	project := queryRulesProject(t)
 	for _, c := range []struct {
 		golden, dir string
 		code        int
@@ -238,6 +284,8 @@ func TestTheQueryGoldens(t *testing.T) {
 		{"query-files-80", book, 0, []string{"SELECT unnest($files) AS path", "--file", "a.go", "--files-from", "-"}},
 		{"query-usage-80", book, 2, []string{"SELECT $files", "--param", "files=a.go"}},
 		{"query-not-ready-80", projectRepo(t, "gate"), 4, []string{"SELECT rule_id FROM rules"}},
+		{"query-rules-80", project, 0, []string{"--file", "a/main.go", "--file", "a/none.go"}},
+		{"query-rules-all-80", project, 0, []string{"--file", "a/main.go", "--all"}},
 	} {
 		r := queryRun(t, c.dir, env, "", c.args...)
 		if r.code != c.code {
