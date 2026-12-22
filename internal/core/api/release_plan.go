@@ -84,8 +84,9 @@ type ReleasePlan struct {
 // the previous release's bundle after it. A release with nothing changed
 // since the previous one is Nothing, and has no further plan. Refused: a
 // blocked entry, an entry conflict a decision settles (the bundle does not say
-// which rule won), what the bundle's checker code is refused over, and a version
-// that cannot be the bump's. A refused release has no files and no
+// which rule won), what the bundle's checker code is refused over, a version
+// that cannot be the bump's, and a declared version that is neither the
+// previous release's nor this one's. A refused release has no files and no
 // fingerprint. Told: a binding that ships unproven, a bump larger than
 // expected, and a tested-set version no proof column holds.
 func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan, error) {
@@ -151,7 +152,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	// the bundle carries what was derived for it, as the writer requires
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
-	plan.Refused = refusedOf(plan, got)
+	plan.Refused = append(refusedOf(plan, got), versionRefusals(rep, plan)...)
 	plan.Told = told(plan.Bundle, got.Bumped, expected)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder
@@ -202,6 +203,22 @@ func refusedOf(plan ReleasePlan, got release.Derived) []model.BundleRefusal {
 		out = append(out, link.ConflictRefusal(c, plan.Version))
 	}
 	return out
+}
+
+// versionRefusals is the refusal of a rulebook that declares a version which is
+// neither the previous release's, which the yes raises, nor this release's,
+// which a person may have written ahead of it. Any other was typed by hand, and
+// is neither published nor written over.
+func versionRefusals(rep BookReport, plan ReleasePlan) []model.BundleRefusal {
+	declared := rep.Book.Identity.Version
+	if plan.First || declared == plan.Previous || declared == plan.Version {
+		return nil
+	}
+	return []model.BundleRefusal{{
+		Subject: bookAt{dir: rep.Dir, tables: rep.tables}.identity(),
+		Why: fmt.Sprintf("it declares version %s, which is neither %s, the last release, nor %s, which this release's changes make; set it to %s",
+			declared, plan.Previous, plan.Version, plan.Version),
+	}}
 }
 
 // bindingCompare is how two bindings of one entry compare, by the rank of the
