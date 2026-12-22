@@ -70,7 +70,8 @@ func rulebookPage(ctx context.Context, p port.Ports, root model.Root, contracts 
 // digest list is listed, each path's hex digest, and whose book is the one
 // projectBook gave, as status and the docs export take it. Every part is held
 // to the list as it is read: the grid as status reads it, each table, and each
-// file the page's documents show. A file the list does not name is never read.
+// file the page's documents show. A file the list does not name refuses the
+// page.
 // ask gives the names list, whose every name is hidden in the rows and in an
 // error, the contract's schemas and the program's version. A release with no
 // proof grid has no rule proven. It writes nothing.
