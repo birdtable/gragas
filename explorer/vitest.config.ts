@@ -153,7 +153,7 @@ export default defineConfig({
     // real component in Chromium's headless shell and in WebKit, with no DOM
     // shim; test/engines.ts says when a run names fewer. Playwright's browsers
     // are the folder the gate pins (tools.yaml, browsers:), placed in
-    // .tools/playwright by task tools.
+    // .tools/playwright-<version> by task tools.
     reporters: ["default", "./count-reporter.ts"],
     attachmentsDir,
     projects: [

@@ -309,7 +309,7 @@ func parseOsCodeAllowlist(text string) (paths []string, problems []string) {
 		p, row, _ := strings.Cut(line, " ")
 		switch {
 		case strings.TrimSpace(row) == "":
-			problems = append(problems, "line "+strconv.Itoa(i+1)+": "+p+" names no row of gragas#1446")
+			problems = append(problems, "line "+strconv.Itoa(i+1)+": "+p+" does not say what change deletes it")
 		case seen[p]:
 			problems = append(problems, "line "+strconv.Itoa(i+1)+": "+p+" is listed twice")
 		default:
@@ -440,7 +440,7 @@ func TestTheOsCodeCheckSeesEachKindRed(t *testing.T) {
 // matches, or passes with no merge base.
 func TestTheOsCodeAllowlistOnlyShrinks(t *testing.T) {
 	t.Parallel()
-	const a, b, c = "host/a_linux.go #1446 row 1a\n", "host/b_linux.go #1446 row 1b\n", "host/c_linux.go #1446 row 1c\n"
+	const a, b, c = "host/a_linux.go row 1a\n", "host/b_linux.go row 1b\n", "host/c_linux.go row 1c\n"
 	tree := func(files ...string) fstest.MapFS {
 		repo := fstest.MapFS{}
 		for _, f := range files {
@@ -459,12 +459,12 @@ func TestTheOsCodeAllowlistOnlyShrinks(t *testing.T) {
 		{"a removed line with its file cleaned", tree("host/a_linux.go", "host/b.go"), a, a + b, nil},
 		{"an added line", tree("host/a_linux.go", "host/c_linux.go"), a + c, a, []string{"host/c_linux.go " + added}},
 		{"a swapped line", tree("host/a_linux.go", "host/c_linux.go"), a + c, a + b, []string{"host/c_linux.go " + added}},
-		{"a renamed file", tree("host/z_linux.go"), "host/z_linux.go #1446 row 1a\n", a, []string{"host/z_linux.go " + added, "a rename or a move of a listed file is an addition too"}},
+		{"a renamed file", tree("host/z_linux.go"), "host/z_linux.go row 1a\n", a, []string{"host/z_linux.go " + added, "a rename or a move of a listed file is an addition too"}},
 		{"an added line names its rule and route", tree("host/a_linux.go", "host/c_linux.go"), a + c, a, []string{"an ASK on the platform side for the need, never a new line"}},
 		{"a removed line with its file left", tree("host/a_linux.go", "host/b_linux.go"), a, a + b, []string{"host/b_linux.go carries operating-system code"}},
-		{"a listed file with no system's code left", tree("host/a_linux.go", "host/b.go"), a + "host/b.go #1446 row 1b\n", a + "host/b.go #1446 row 1b\n", []string{"host/b.go is listed in " + osCodeAllowlist + " and no longer carries"}},
+		{"a listed file with no system's code left", tree("host/a_linux.go", "host/b.go"), a + "host/b.go row 1b\n", a + "host/b.go row 1b\n", []string{"host/b.go is listed in " + osCodeAllowlist + " and no longer carries"}},
 		{"a listed file that is gone", tree("host/a_linux.go"), a + b, a + b, []string{"host/b_linux.go is listed in " + osCodeAllowlist + " and no longer carries"}},
-		{"a line with no row", tree("host/a_linux.go"), "host/a_linux.go\n", a, []string{"names no row of gragas#1446"}},
+		{"a line with no row", tree("host/a_linux.go"), "host/a_linux.go\n", a, []string{"does not say what change deletes it"}},
 		{"a path listed twice", tree("host/a_linux.go"), a + a, a, []string{"is listed twice"}},
 	} {
 		got := osCodeProblems(tc.repo, tc.list, tc.base)
@@ -549,7 +549,7 @@ func TestTheOsCodeAllowlistNamesItsRows(t *testing.T) {
 // commit that adds one.
 func TestTheOsCodeBaseOfAMergeIsTheNewerOfItsTwoParentsBases(t *testing.T) {
 	t.Parallel()
-	const a, c = "host/a_linux.go #1446 row 1a\n", "host/c_linux.go #1446 row 1c\n"
+	const a, c = "host/a_linux.go row 1a\n", "host/c_linux.go row 1c\n"
 	repo := filepath.Join(t.TempDir(), "repo")
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q", "-b", "main")
@@ -707,7 +707,7 @@ func TestAListIsHeldToTheNewestBaseOfMainAndARelease(t *testing.T) {
 // an older main is held to the newer list, so a row main has since removed cannot come back through the merge.
 func TestTheOsCodeBaseOfAMergeKeepsTheNewerOfTwoBases(t *testing.T) {
 	t.Parallel()
-	const a, b = "host/a_linux.go #1446 row 1a\n", "host/b_linux.go #1446 row 1b\n"
+	const a, b = "host/a_linux.go row 1a\n", "host/b_linux.go row 1b\n"
 	repo := filepath.Join(t.TempDir(), "repo")
 	put(t, repo, osCodeAllowlist, []byte(a+b))
 	put(t, repo, "README", []byte("x\n"))

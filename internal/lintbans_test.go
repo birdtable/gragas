@@ -149,7 +149,7 @@ func silentVoids(now, base *ordered.Map) []string {
 			if had {
 				why = "the ban was there at the merge base with origin/main, and the exclusion did not reach it; a ban gains no exclusion by a change to its message or to the exclusion's text"
 			}
-			out = append(out, "the "+b.key+" ("+b.msg+") is switched off at "+files+" by the exclusion for "+k+": "+why+"; give the ban a message of its own id, or its own exclusion beside it (gragas#1750)")
+			out = append(out, "the "+b.key+" ("+b.msg+") is switched off at "+files+" by the exclusion for "+k+": "+why+"; give the ban a message of its own id, or its own exclusion beside it")
 		}
 	}
 	slices.Sort(out)

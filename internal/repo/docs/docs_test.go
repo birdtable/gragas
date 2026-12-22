@@ -281,7 +281,7 @@ func generated(text string) bool { return strings.HasPrefix(text, "<!-- generate
 
 // frontMatter is docs.freshness.1: every document carries a type, a status
 // and an as-of date in typed front matter. layers.md is generated and takes
-// its front matter from its generator (M0a-04).
+// its front matter from its generator.
 func frontMatter(w docWorld) []string {
 	var out []string
 	for _, name := range w.names() {

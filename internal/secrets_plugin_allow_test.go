@@ -38,7 +38,7 @@ func TestTheGitleaksConfigHoldsItsOneAllowListLast(t *testing.T) {
 	}
 	s := string(b)
 	if n := strings.Count(s, "[[allowlists]]"); n != 1 {
-		t.Errorf(".gitleaks.toml holds %d allow-lists, want the one of gragas#2340: another is a change a reviewer reads, and this test names it", n)
+		t.Errorf(".gitleaks.toml holds %d allow-lists, want the one for recorded linter names: another is a change a reviewer reads, and this test names it", n)
 	}
 	if !strings.HasSuffix(s, "\n\n"+theAllowList) {
 		t.Errorf(".gitleaks.toml does not end with its one allow-list as written here:\n%s", theAllowList)
