@@ -367,7 +367,7 @@ func overMemory(name string, peak int, kind string, read, judgedAfter bool, mib 
 	case peak > mib:
 		says := "held " + itoa(peak) + " MiB at its peak (" + kind + "), over " + limit
 		if judgedAfter {
-			says += "; this system judges memory after the run, and only a sandboxed run caps it"
+			says += "; this system judges memory after the run, and nothing held it while it ran"
 		}
 		return &Ended{Tool: name, Why: EndedMemory, Says: says, Limit: limit}
 	}
