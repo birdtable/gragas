@@ -22,7 +22,7 @@ func TestAProjectWithAYAMLPinIsSetUpAgainByTheLineItIsGiven(t *testing.T) {
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	env["COLUMNS"] = "200"
-	built := newBuiltSource(t, env, true).release(t, "")
+	built := newPlacingSource(t, env).release(t, "")
 	placed := built.files[releasedPreset]
 	if placed == "" {
 		t.Fatalf("release %s ships no %s", built.version, releasedPreset)

@@ -42,7 +42,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 	judge := s.build
 	judge.Go = "" // the toolchain says nothing of gragas, so a Go release stales no cell
 	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), Judge: strings.TrimSpace(judge.String()), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
-		Level: req.Level, Force: req.Force, Apply: s.applied, Only: req.Only,
+		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
 		Hint: func(line string) { s.say(line) }, Judged: s.proveProgress()}
 	got, err := coreapi.Prove(ctx, s.p.World, ask)
 	if err != nil {
@@ -69,7 +69,8 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 		lead = append(lead, model.DryRunFooter{Flag: applyFlag})
 		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
 	}
-	lead := append(s.unserved(got), proveTable(coreapi.ProofRows(got.Cells, got.Names))...)
+	lead := append(s.linked(got), s.unserved(got)...)
+	lead = append(lead, proveTable(coreapi.ProofRows(got.Cells, got.Names))...)
 	what := fmt.Sprintf("%s run, %s kept", model.Plural(got.Run, "case"), model.Plural(got.Kept, "cell"))
 	switch {
 	case got.Wrote:
@@ -81,7 +82,13 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 	lead = append(lead, proposalBlocks(got.Proposal)...)
 	if got.Word == model.Findings {
 		lead = append(lead, proofFindings(got.Findings)...)
-		return s.end(ending{word: model.Findings, what: s.withRun(got.Why + "; " + what), next: "gragas prove --show"}, lead...)
+		next := "gragas prove --show"
+		if slices.ContainsFunc(got.Linked, func(l model.ProveLink) bool { return l.Unnamed }) {
+			held := req
+			held.Level, held.LevelNamed = model.Sandboxed, true
+			next = s.proveApplyLine(c, held)
+		}
+		return s.end(ending{word: model.Findings, what: s.withRun(got.Why + "; " + what), next: next}, lead...)
 	}
 	return s.end(ending{word: model.Done, what: s.withRun(what)}, lead...)
 }
@@ -90,7 +97,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 // machine cannot run, and the one file the run writes (architecture.md: a
 // report write's plan is the file set).
 func (s *session) provePlan(got coreapi.Proved) []model.Block {
-	lead := s.unserved(got)
+	lead := append(s.linked(got), s.unserved(got)...)
 	if len(got.Planned) > 0 {
 		var cases []string
 		for _, pc := range got.Planned {
@@ -104,6 +111,26 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 	return append(lead, model.Heading{Text: "what is written where"}, model.List{Items: []string{s.change("write", got.File)}})
 }
 
+// linked notes each tool whose cases link a folder of the project, and for
+// one that is not run for want of a named level, what each level does.
+func (s *session) linked(got coreapi.Proved) []model.Block {
+	var out []model.Block
+	for _, l := range got.Linked {
+		text := l.Tool + ": the project's " + l.Folder + " is linked into each folder it runs in, and the tool loads code from there"
+		if l.Unnamed {
+			was := ""
+			if l.Stands {
+				was = "Its results are from an earlier run and were not checked again. "
+			}
+			text = l.Tool + ": not run: it loads code from the project's " + l.Folder + ", and no --level was given. " + was +
+				"At the isolated level that code can read and write this account's files and use the network. " +
+				"--level sandboxed holds it where this system has a sandbox, and --level isolated runs it as it is"
+		}
+		out = append(out, model.Note{Text: text})
+	}
+	return out
+}
+
 // unserved notes each tool the book binds that this machine cannot run: for
 // one whose version the sandboxed level could not ask for, that the level
 // needs a sandbox.
@@ -114,7 +141,11 @@ func (s *session) unserved(got coreapi.Proved) []model.Block {
 		if slices.Contains(got.Unversioned, t) {
 			why = "the sandboxed level needs a sandbox to find " + t + "'s version"
 		}
-		out = append(out, model.Note{Text: t + ": " + why + ", so its cells are kept as they stand"})
+		text := t + ": " + why + ", so its cells are kept as they stand"
+		if missing := got.Missing[t]; missing != "" {
+			text = t + ": its cells are kept as they stand: " + missing
+		}
+		out = append(out, model.Note{Text: text})
 	}
 	return out
 }
@@ -224,7 +255,7 @@ func (s *session) proveArgv(req model.ProveRequest, apply bool) []string {
 	if req.Force {
 		argv = append(argv, "--rerun")
 	}
-	if req.Level != model.Isolated {
+	if req.LevelNamed {
 		argv = append(argv, "--level", string(req.Level))
 	}
 	if apply {

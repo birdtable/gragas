@@ -345,7 +345,11 @@ func TestAnExclusionThatSparesNothingIsNamed(t *testing.T) {
 	files, _ := osBanModule(t, nil)
 	out, _ := lint(t, pinnedLint(t), writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",
 		"--enable-only=forbidigo", "--allow-parallel-runners", "./..."))
-	if !strings.Contains(out, "Skipped 0 issues by rules") || !strings.Contains(out, "internal/ordered/encode") {
+	// The line names a rule by its path pattern, whose separator is written as the system's own, escaped, so the folders are
+	// read by name.
+	if !slices.ContainsFunc(strings.Split(out, "\n"), func(l string) bool {
+		return strings.Contains(l, "Skipped 0 issues by rules") && strings.Contains(l, "ordered") && strings.Contains(l, "encode")
+	}) {
 		t.Errorf("an exclusion rule that spares nothing is not named:\n%s", out)
 	}
 }

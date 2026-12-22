@@ -18,7 +18,7 @@ import (
 func standinMemberProblems(checks, member, taskfile, tests string, specs []string, budgets string) []string {
 	var bad []string
 	if !strings.Contains(checks, "\n      - task: standin\n") {
-		bad = append(bad, "standin is not a call of push-checks, so the plugin path is not held at push")
+		bad = append(bad, "standin is not a call of push-checks, so the plugin path is held in neither full nor the release")
 	}
 	if !regexp.MustCompile(`-count=1 [^\n]*-run '\{\{\.STANDIN_RUN\}\}' \./internal\n`).MatchString(member) {
 		bad = append(bad, "standin does not run STANDIN_RUN over ./internal with -count=1: a cached pass outlives a change of what the stand-in imports and of the toolchain")
