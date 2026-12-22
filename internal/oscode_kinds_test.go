@@ -627,8 +627,8 @@ func TestTheOsKnowledgeListIsExact(t *testing.T) {
 		"a kind that shrank":                        "p/b7.go BC the move\n",
 		"a line the base lacks":                     a,
 		"a kind the base lacks":                     "p/a1.go B the move\n",
-		"a base whose lines end on an issue number": "p/a1.go A #1591\np/b7.go B #1591\n",
-		"a kind the numbered base lacks":            "p/a1.go B #1591\n",
+		"a base whose lines end on an issue number": "p/a1.go A #12\np/b7.go B #12\n",
+		"a kind the numbered base lacks":            "p/a1.go B #12\n",
 	}
 	for _, tc := range []struct {
 		name string
@@ -654,8 +654,8 @@ func TestTheOsKnowledgeListIsExact(t *testing.T) {
 		{"kinds out of order", tree("p/a1.go"), "p/a1.go BA the move\n", "the kinds BA are not in order"},
 		{"a line with no ticket", tree("p/a1.go"), "p/a1.go A\n", "is not <path> <kinds A-F> <what empties it"},
 		{"a kind that is not one", tree("p/a1.go"), "p/a1.go G the move\n", "is not <path> <kinds A-F> <what empties it"},
-		{"an issue number for the words", tree("p/a1.go"), "p/a1.go A #1591\n", "is not <path> <kinds A-F> <what empties it"},
-		{"words that name an issue", tree("p/a1.go"), "p/a1.go A the move, after #1591\n", "is not <path> <kinds A-F> <what empties it"},
+		{"an issue number for the words", tree("p/a1.go"), "p/a1.go A #12\n", "is not <path> <kinds A-F> <what empties it"},
+		{"words that name an issue", tree("p/a1.go"), "p/a1.go A the move, after #12\n", "is not <path> <kinds A-F> <what empties it"},
 	} {
 		base, held := bases[tc.name]
 		got := knowledgeProblems(tc.repo, tc.list, base, held)
