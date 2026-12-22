@@ -273,7 +273,7 @@ go-proc holds a run with a memory limit set. Where it holds it and what it does:
 - **macOS and the BSDs:** the peak is judged after the run.
 - **Windows:** the Job Object holds it.
 
-To hold a limit on Linux, the fix is the host's, not a setting of gragas. Run gragas as a systemd user service with `Delegate=yes` and `DelegateSubgroup=app` (systemd 254 or later). The service's cgroup is then the program's to make children in, and gragas itself sits in its `app` child. A one-off run can be a transient service, `systemd-run --user --wait --pty --same-dir -p Delegate=yes -p DelegateSubgroup=app gragas check`. The user manager must have the memory controller delegated to it, as `user@.service` does by default on current distributions. The other way is the sandboxed level, which caps the whole run on every system.
+To hold a limit on Linux, the fix is the host's, not a setting of gragas. Run gragas as a systemd user service with `Delegate=yes` and `DelegateSubgroup=app` (systemd 254 or later). The service's cgroup is then the program's to make children in, and gragas itself sits in its `app` child. A one-off run can be a transient service, `systemd-run --user --wait --pty --same-dir -p Delegate=yes -p DelegateSubgroup=app gragas check`. The user manager must have the memory controller delegated to it, as `user@.service` does by default on current distributions. The sandboxed level is no way round it: its block limits no memory, and a run behind it is held to a limit in the same way.
 
 The tests of a run with a limit ask go-proc the same question before they expect a run (`configtest.HoldOf`), never the system's name, so a host with no delegated cgroup holds the refusal, not the run. The tests of a run with no limit expect it to run on every host.
 
