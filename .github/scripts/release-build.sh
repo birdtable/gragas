@@ -59,7 +59,7 @@ case "${1:-}" in
     CGO_CXXFLAGS="-O2 -ffile-prefix-map=$root=."
     export SOURCE_DATE_EPOCH ZERO_AR_DATE CGO_ENABLED CGO_CFLAGS CGO_CXXFLAGS
     case "$here" in
-      linux_*) ext="-Wl,--build-id=none"; ldd --version | head -1 ;;
+      linux_*) ext="-Wl,--build-id=none"; ldd --version | sed -n 1p ;; # sed reads it all: head leaves early, and pipefail reds ldd's SIGPIPE
       darwin_*) ext="" ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;
     esac

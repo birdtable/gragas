@@ -97,7 +97,7 @@ func toolIsData(changes []toolChange, adapters string) []string {
 	var out []string
 	for _, a := range added {
 		out = append(out, a+" is added, and the same change touches Go: "+strings.Join(goFiles, ", ")+
-			"; a new tool or a new adapter version is data only (gragas#1993), so the Go change is generic and goes in its own pull request, proves itself with a fixture and lands first")
+			"; a new tool or a new adapter version is data only, so the Go change is generic and goes in its own pull request, proves itself with a fixture and lands first")
 	}
 	return out
 }
@@ -265,7 +265,7 @@ func TestAChangeIsHeldToGD139OnPlantedChanges(t *testing.T) {
 		changes []toolChange
 		want    []string
 	}{
-		{"an adapter version and a Go file", []toolChange{{"A", dir + "/eslint/1.2.0.yaml"}, {"M", "cmd/gragas-new/main.go"}}, []string{dir + "/eslint/1.2.0.yaml is added", "cmd/gragas-new/main.go", "gragas#1993"}},
+		{"an adapter version and a Go file", []toolChange{{"A", dir + "/eslint/1.2.0.yaml"}, {"M", "cmd/gragas-new/main.go"}}, []string{dir + "/eslint/1.2.0.yaml is added", "cmd/gragas-new/main.go", "data only"}},
 		{"an adapter version and a test file", []toolChange{{"A", dir + "/eslint/1.2.0.yaml"}, {"A", "internal/x_test.go"}}, []string{dir + "/eslint/1.2.0.yaml is added", "internal/x_test.go"}},
 		{"an adapter version and a Go file deleted", []toolChange{{"A", dir + "/eslint/1.2.0.yaml"}, {"D", "internal/old.go"}}, []string{"internal/old.go"}},
 		{"a version file renamed to another, with Go changed", []toolChange{{"D", dir + "/eslint/1.1.0.yaml"}, {"A", dir + "/eslint/1.2.0.yaml"}, {"M", "internal/core/link/generate.go"}}, []string{dir + "/eslint/1.2.0.yaml is added", "internal/core/link/generate.go"}},
