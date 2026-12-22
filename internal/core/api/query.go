@@ -5,10 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
+	"strings"
 
-	"github.com/birdtable/gragas/internal/core/asking"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -52,7 +56,11 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, err := loadTables(ctx, p.Store, tables)
+	q, name, err := namedQuery(p.Assets, tables, q)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	rb, err := loadViews(ctx, p.Store, link.AsOffered(link.StandingDefinitions()), tables)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
@@ -63,9 +71,26 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if q.Rules {
 		return model.QueryAnswer{}, errors.Join(&QueryRefused{Msg: "the rules for a file are asked in a project, which says what its packages are; this folder holds a rulebook"}, rb.Close())
 	}
-	a, err := guarded(ctx, rb, repo, q, files)
+	a, err := guarded(ctx, rb, repo, q, name, files)
+	_, refused := errors.AsType[*QueryRefused](err)
+	_, setting := errors.AsType[*settingRefused](err)
+	if refused && !setting && name != "" && readsAProject(ctx, p.Store, tables, q, name, files) {
+		err = &queryNotReady{msg: "the query reads what applies to a project, and this folder holds a rulebook and no project"}
+	}
 	a.Dir = dir
 	return a, err
+}
+
+// readsAProject reports whether q, which the rulebook's tables alone did not
+// answer, is answered once a project's tables and views are there too, with no
+// row of a project in them.
+func readsAProject(ctx context.Context, s port.Store, book []model.StoreFile, q model.QueryAsk, name string, files []string) bool {
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables()), contract.TableChecks(), link.AsOffered(link.Definitions()), book)
+	if err != nil {
+		return false
+	}
+	_, err = selected(ctx, rb, q, name, files)
+	return err == nil
 }
 
 // QueryProject answers q from the rulebook the pin of the project at start
@@ -107,7 +132,15 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, missing, err := LoadFacts(ctx, p, start, pinFile, ask.Files, tables)
+	q, name, err := namedQuery(p.Assets, tables, q)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	named, err := onDisk(ctx, p.History, l, files)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	rb, missing, err := LoadFacts(ctx, p, start, ask.Files, tables, named)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
@@ -122,7 +155,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if q.Rules {
 		a, err = ruled(ctx, p.Assets, rb, own, filesAsk{q: q, files: files, names: names})
 	} else {
-		a, err = guarded(ctx, rb, own, q, files)
+		a, err = guarded(ctx, rb, own, q, name, files)
 	}
 	a.Dir, a.Release, a.Missing = dir, l.Pin.Version, missing
 	return a, err
@@ -141,65 +174,25 @@ func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
 	return sub, nil
 }
 
-// guarded resolves the settings of the call, runs q on rb, closes rb, and
-// holds the answer to the size guard.
-func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, q model.QueryAsk, files []string) (model.QueryAnswer, error) {
-	settings, findings, err := settingsOf(ctx, rb, own, q.Flags)
+// onDisk are those of files, paths from the project's folder, that are on disk.
+// The facts take a named file HEAD does not hold and refuse one that is not
+// there, and a query of such a file answers no row of it instead.
+func onDisk(ctx context.Context, h port.History, l project.Loaded, files []string) ([]string, error) {
+	paths := make([]string, len(files))
+	for i, f := range files {
+		paths[i] = path.Join(l.Folder, f)
+	}
+	objects, err := h.WorkObjects(ctx, l.Root, paths)
 	if err != nil {
-		return model.QueryAnswer{}, errors.Join(err, rb.Close())
+		return nil, fmt.Errorf("the files on disk: %w", err)
 	}
-	rows, err := selected(ctx, rb, q, files)
-	if err != nil {
-		return model.QueryAnswer{}, err
+	var out []string
+	for i, f := range files {
+		if objects[i] != "" {
+			out = append(out, f)
+		}
 	}
-	if q.Offset > len(rows.Rows) {
-		return model.QueryAnswer{}, pastAnswer(q.Offset, len(rows.Rows))
-	}
-	a := model.QueryAnswer{Findings: findings}
-	a.Rows, a.Cut = asking.Guard(rows, q.Offset, settings.SizeGuard.Value)
-	return a, nil
-}
-
-// holdNext marks a cut whose next command would hold a listed name: the
-// command repeats what was typed, and one with a name hidden would not run.
-func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut) {
-	if names == nil || cut == nil {
-		return
-	}
-	cut.NextHidden = holdsName(names, q)
-}
-
-// holdsName says whether what was typed of q holds a listed name.
-func holdsName(names *format.Names, q model.QueryAsk) bool {
-	typed := append([]string{q.SQL}, q.Files...)
-	for _, v := range q.Params {
-		typed = append(typed, v.Name+"="+v.Value)
-	}
-	return slices.ContainsFunc(typed, func(s string) bool { return names.Mask(s) != s })
-}
-
-// settingsOf is SettingsInForce, a value that cannot be held being the
-// query's refusal.
-func settingsOf(ctx context.Context, rb port.Rulebook, own fs.FS, flags map[string]int) (model.Settings, []model.Finding, error) {
-	settings, findings, err := SettingsInForce(ctx, rb, own, flags)
-	if refused, ok := errors.AsType[*settingRefused](err); ok {
-		err = &QueryRefused{Err: err, Msg: refused.Msg}
-	}
-	return settings, findings, err
-}
-
-// pastAnswer is the usage of an offset past the rows the answer has.
-func pastAnswer(offset, rows int) error {
-	return &QueryUsage{Msg: fmt.Sprintf("--offset %d is past the answer, which has %s", offset, model.Plural(rows, "row"))}
-}
-
-// maskQueryErr is err with each name of the list hidden, also in the words of a
-// refusal, which a command prints by themselves: the engine's can quote a row.
-func maskQueryErr(names *format.Names, err error) error {
-	if refused, ok := errors.AsType[*QueryRefused](err); ok && names != nil {
-		return &QueryRefused{Msg: names.Mask(refused.Msg), Err: maskErr(names, refused.Err)}
-	}
-	return maskErr(names, err)
+	return out, nil
 }
 
 // storeNotReady is a load's error: a rulebook the store refuses is one to mend
@@ -235,8 +228,9 @@ func QueryNext(err error, pinned bool, line func([]string) (string, error)) stri
 	return "gragas version"
 }
 
-// selected runs q on rb, every value bound, and closes rb.
-func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []string) (model.StoreRows, error) {
+// selected runs q on rb, every value bound, and closes rb. name is the saved
+// query q is, "" for a SELECT that was typed.
+func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, name string, files []string) (model.StoreRows, error) {
 	var params []any
 	if files != nil {
 		params = append(params, port.Named{Name: model.QueryFiles, Value: files})
@@ -251,7 +245,7 @@ func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []s
 	if err := rb.Close(); err != nil {
 		return model.StoreRows{}, fmt.Errorf("close the store: %w", err)
 	}
-	return rows, nil
+	return ranked(name, rows)
 }
 
 // notAnswered is err, which the store answered a query with, as the query's
@@ -269,6 +263,9 @@ func notAnswered(ctx context.Context, err error) error {
 		return &QueryRefused{Err: err, Msg: "the query ran longer than a query may"}
 	}
 	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
+		if strings.Contains(stop.Why, link.StandingNotOffered) {
+			return &QueryRefused{Err: err, Msg: link.StandingNotOffered}
+		}
 		return &QueryRefused{Err: err, Msg: stop.Why}
 	}
 	return &QueryRefused{Err: err, Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + err.Error()}

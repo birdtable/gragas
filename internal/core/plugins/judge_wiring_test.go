@@ -40,7 +40,9 @@ func TestJudgeHasNothingAgainstAContract2Manifest(t *testing.T) {
 	t.Parallel()
 	at := placing()
 	at.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel-extra.yaml", At: "/settings/config", Form: plugin.WiringFormList}}
-	for name, m := range map[string]plugin.Tool{"extending": extending(), "placing": placing(), "placing by a key": at} {
+	merging := placing()
+	merging.Merge = &plugin.Merge{Project: "project.yaml", File: "lintel-extra.yaml"}
+	for name, m := range map[string]plugin.Tool{"extending": extending(), "placing": placing(), "placing by a key": at, "merging": merging} {
 		if err := plugins.Judge(m); err != nil {
 			t.Errorf("%s: Judge = %v, want nothing against it", name, err)
 		}
@@ -77,6 +79,11 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		{"a name ending in a dot", func(m *plugin.Tool) { m.Place[1] = "lintel." }, placing, "/place/1", "not ending in a dot"},
 		{"a name past 128 bytes", func(m *plugin.Tool) { m.Place[1] = strings.Repeat("a", 129) }, placing, "/place/1", "at most 128 bytes"},
 		{"a name a folding disk holds as an earlier one", func(m *plugin.Tool) { m.Place[1] = "LINTEL.yaml" }, placing, "/place/1", "is place 0's name"},
+		{"a merge into a file that is not placed", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "project.yaml", File: "other.yaml"} }, placing, "/merge/file", "is not one of place"},
+		{"a merge where nothing is placed", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "project.yaml", File: "lintel.yaml"} }, extending, "/merge/file", "is not one of place"},
+		{"a project's file that is a placed one", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "lintel-extra.yaml", File: "lintel.yaml"} }, placing, "/merge/project", "is place 1's name"},
+		{"a project's file a folding disk holds as a placed one", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "LINTEL.yaml", File: "lintel.yaml"} }, placing, "/merge/project", "is place 0's name"},
+		{"a project's file that climbs", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "../project.yaml", File: "lintel.yaml"} }, placing, "/merge/project", "is not one name"},
 		{"no setting where the tool cannot extend", func(m *plugin.Tool) { m.Setting = nil }, placing, "/setting", "a setting must point"},
 		{"a setting with no place", func(m *plugin.Tool) {
 			m.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel.yaml", At: "/config", Form: plugin.WiringFormString}}

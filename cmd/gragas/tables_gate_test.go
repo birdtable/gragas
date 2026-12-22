@@ -17,8 +17,8 @@ func TestTablesAreHeldToTheirParentAndImports(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
 	for name, row := range map[string]string{
-		"rulebook_extends.jsonl": `{"other_rulebook":"house","version":"1.0.0","content_hash":"t2:` + strings.Repeat("a", 64) + `"}`,
-		"rulebook_imports.jsonl": `{"other_rulebook":"web","version":"2.0.0","content_hash":"t2:` + strings.Repeat("b", 64) + `","takes":["part:ui"]}`,
+		"rulebook_extends.jsonl": `{"content_hash":"t2:` + strings.Repeat("a", 64) + `","other_rulebook":"house","version":"1.0.0"}`,
+		"rulebook_imports.jsonl": `{"content_hash":"t2:` + strings.Repeat("b", 64) + `","other_rulebook":"web","takes":["part:ui"],"version":"2.0.0"}`,
 	} {
 		writeIn(t, dir, name, row+"\n")
 	}
@@ -146,5 +146,25 @@ func TestCheckOverAMoveOfFormHoldsHistoryAndFolder(t *testing.T) {
 				t.Errorf("check: exit %d, want %q\n%s", code, c.says, said)
 			}
 		})
+	}
+}
+
+// TestAnImportedRuleOfATableIsBorrowed: rules.jsonl says a rule is imported,
+// as rulebook.yaml's rules do, so a tightening of it passes as a tightening
+// of a borrowed rule does, where the same tightening of the book's own rule
+// is a finding.
+// Risk: the move to tables makes every imported rule the book's own.
+func TestAnImportedRuleOfATableIsBorrowed(t *testing.T) {
+	t.Parallel()
+	_, dir, run, _ := tablesProject(t)
+	writeIn(t, dir, "tools.jsonl", `{"description":"The checker.","hand_written_presets":false,"tool_id":"gragas"}`+"\n")
+	writeIn(t, dir, "bindings.jsonl", `{"entry":"base-general","n":1,"rule_id":"base.general.1","run_point":"commit","rung":2,"severity":"error","target":"source","tightens":"base.general.1","tool_id":"gragas"}`+"\n")
+	const own = "this rulebook's own rule"
+	if code, said := run("validate"); code == 0 || !strings.Contains(said, own) {
+		t.Fatalf("an own rule tightened: exit %d, want the finding %q\n%s", code, own, said)
+	}
+	edit(t, dir, "rules.jsonl", `"origin":"authored"`, `"origin":"imported"`)
+	if code, said := run("validate"); code != 0 {
+		t.Errorf("an imported rule tightened: exit %d, want none\n%s", code, said)
 	}
 }

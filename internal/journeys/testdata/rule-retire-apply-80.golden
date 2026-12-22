@@ -4,7 +4,7 @@ $ gragas rule retire go.errors.2 --replaced-by go.errors.1 --apply
 gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.2","statement":"Wrap errors.","status":"proposed","strength":"must"}
 rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":"go.errors.1","rule_id":"go.errors.2","statement":"Wrap errors.","status":"retired","strength":"must"}
-history.jsonl adds: {"after":{"replaced_by":"go.errors.1","status":"retired"},"before":{"status":"proposed"},"command":"gragas rule retire go.errors.2 --replaced-by go.errors.1","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:5aa3ac36ad2d8f48a2563eaffead8cb1c63564045b0352c3708c31dbed98bbed","previous":"sha256:356f18f4a9f3c44ac666430866c8a84803703648a4313b05b47ce76004aa841e","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"after":{"replaced_by":"go.errors.1","status":"retired"},"before":{"status":"proposed"},"command":"gragas rule retire go.errors.2 --replaced-by go.errors.1","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:5aa3ac36ad2d8f48a2563eaffead8cb1c63564045b0352c3708c31dbed98bbed","previous":"sha256:d9015fedf9358cac331a9f77322f6c8de208c58d42a524839dd74c0b28db07e6","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   done       retire go.errors.2
 --- stderr

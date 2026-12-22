@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
@@ -14,7 +15,8 @@ import (
 // digest is approved on this machine. It reads through
 // Bundles.List and Bundles.Read and judges nothing it shows as fit to run: a
 // bundle whose bytes are not its lock's, or whose manifest is refused, is a row
-// with a note, and is not approved. A bundle that cannot be read, a lock that
+// with a note, and is not approved. A version of a plugin that no command uses,
+// for a newer one is installed, has a note that says so. A bundle that cannot be read, a lock that
 // cannot, and a record of approvals that cannot be read are errors; the listing
 // never says a plugin is unapproved for a record it could not read.
 func ListPlugins(ctx context.Context, b port.Bundles, t port.Trust, root model.Root) (model.PluginsListing, error) {
@@ -35,6 +37,9 @@ func ListPlugins(ctx context.Context, b port.Bundles, t port.Trust, root model.R
 			row.Note = modelplugin.Shown(err.Error())
 		} else {
 			row.Tool = m.Tool
+		}
+		if unused := notNewest(refs, ref); unused != "" {
+			row.Note = strings.TrimPrefix(row.Note+"; "+modelplugin.Shown(unused), "; ")
 		}
 		ok, err := t.Approved(ctx, bundle.Read)
 		if err != nil {

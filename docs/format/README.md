@@ -18,9 +18,13 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 | The fixture rulebooks, the conformance suite | `internal/host/assets/fixture/` |
 | The rule map toward another rulebook, `rulemap/<name>.yaml` | [rule maps](rulemap.md) |
 | These pages and the checks that hold them to the schemas | this folder |
-| The overlay's rebind records under `bindings/` | [rules](rules.md) shows the one record the fixture has |
+No page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.json` or a `migrate` command.
 
-No schema takes the `bindings/` records, and no page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.yaml` or a `migrate` command.
+## The two forms
+
+A rulebook is held in one of two forms. `gragas init` writes it as tables, one JSON Lines file for each table. In that form `rulebook.yaml`, `structure.yaml`, `terms.yaml`, `sources.yaml`, `decisions.yaml`, the translations folder and the YAML rule files are findings, since no release reads them. The pages below describe the other form, the YAML files, which gragas still reads.
+
+In neither form is `exclusions.yaml`, a proposals folder or a bindings folder read: a rulebook that holds one gets a finding.
 
 ## The pages
 
@@ -76,7 +80,7 @@ What moves between them, by file:
 | `rulebook/parts.yaml` | `structure.yaml` | layers, parts and concerns, with aliases for what was renamed; product kinds become kinds |
 | a rules file of a part | `<layer>/<part>/rules/<concern>.yaml` | one concern per file; the Markdown form is a guide with fenced blocks |
 | `sources.yaml` | `sources.yaml` | source kinds are renamed to the seven of [sources](sources.md); a locator is one text |
-| `rulebook/ids.lock` | the ids in the rules and their aliases | an id is frozen at birth and never reused |
+| `rulebook/ids.lock` | the ids in the rules and their aliases | an id is frozen at birth and never reused; a rulebook that still has the file keeps it: `rule new` adds to it and `validate` holds it to the rules |
 | a tool's `checks` | a rule's `bindings` | a binding names its tool, target, key, severity, rung and run point |
 | none | `terms.yaml`, `decisions.yaml`, `exclusions.yaml`, the translations folder, `history.jsonl` | new in v3 |
 

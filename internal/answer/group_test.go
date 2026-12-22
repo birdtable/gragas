@@ -283,15 +283,18 @@ func TestAnEmptyAnswerSaysWhy(t *testing.T) {
 		name         string
 		asked, known []string
 		want, never  string
+		hidden       int
 	}{
-		{"understood, and no scope held", []string{"README"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\n", "not understood"},
-		{"not in the tree", []string{"nope.go"}, nil, "not understood, so not judged (not in the project's tree): nope.go\n", "nothing applies"},
-		{"one of each", []string{"README", "nope.go"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\nnot understood, so not judged (not in the project's tree): nope.go\n", "\x00"},
+		{"understood, and no scope held", []string{"README"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\n", "not understood", 0},
+		{"not in the tree", []string{"nope.go"}, nil, "not understood, so not judged (not in the project's tree): nope.go\n", "nothing applies", 0},
+		{"one of each", []string{"README", "nope.go"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\nnot understood, so not judged (not in the project's tree): nope.go\n", "\x00", 0},
+		{"proposed rules alone", []string{"README"}, []string{"README"}, "no rule in force applies to the 1 paths understood\n1 proposed rule not shown: ask with --all\n", "no scope held", 1},
 	} {
 		g, err := answer.ByScope(nil, c.asked, c.known)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
+		g.Hidden = c.hidden
 		text, err := g.Text(answer.Options{})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)

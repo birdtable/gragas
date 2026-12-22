@@ -64,6 +64,11 @@ func Set(shipped, own []byte) ([]Query, []model.Finding, error) {
 				Msg: fmt.Sprintf("gragas ships a query named %q, so the rulebook's row is not used: give it another name", q.Name)})
 			continue
 		}
+		if !IsName(q.Name) {
+			findings = append(findings, model.Finding{Entity: "saved query:" + q.Name,
+				Msg: "a saved query is run by its name, which is a-z first, then a-z, 0-9 and hyphens: this one cannot be run, so give it another name"})
+			continue
+		}
 		out = append(out, q)
 	}
 	slices.SortFunc(out, func(a, b Query) int { return strings.Compare(a.Name, b.Name) })
@@ -105,8 +110,9 @@ func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string
 	if len(paths) == 0 {
 		return answer.Grouped{}, nil
 	}
+	files := port.Named{Name: model.QueryFiles, Value: paths}
 	// The shipped row is asked for all, so that what is left out is counted.
-	got, err := Run(ctx, rb, set, RulesForFiles, port.Named{Name: model.QueryFiles, Value: paths}, port.Named{Name: "all", Value: true})
+	got, err := Run(ctx, rb, set, RulesForFiles, files, port.Named{Name: "all", Value: true})
 	if err != nil {
 		return answer.Grouped{}, err
 	}
@@ -123,7 +129,7 @@ func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string
 		}
 		rows = append(rows, row)
 	}
-	known, err := rb.Select(ctx, "SELECT path FROM files WHERE list_contains($files, path)", port.Named{Name: model.QueryFiles, Value: paths})
+	known, err := rb.Select(ctx, "SELECT path FROM files WHERE list_contains($files, path)", files)
 	if err != nil {
 		return answer.Grouped{}, fmt.Errorf("asking: the project's files: %w", err)
 	}
@@ -144,10 +150,11 @@ func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string
 }
 
 // fileRule is one row of the rules-for-files query: path, rule, statement,
-// scope, level, description, the scope's required tags, one a line, and
-// "proposed" for a proposed rule.
+// scope, level, description, the scope's required tags, one a line,
+// "proposed" for a proposed rule, and the paths and the reason of each
+// exemption by path that the rule holds beside it, one a line and in step.
 func fileRule(r []any) (answer.FileRule, error) {
-	var text [8]string
+	var text [10]string
 	if len(r) != len(text) {
 		return answer.FileRule{}, fmt.Errorf("asking: a row of %s holds %d cells, not %d", RulesForFiles, len(r), len(text))
 	}
@@ -166,5 +173,14 @@ func fileRule(r []any) (answer.FileRule, error) {
 		out.Tags = strings.Split(text[6], "\n")
 	}
 	out.Proposed = text[7] != ""
+	if text[8] != "" {
+		paths, reasons := strings.Split(text[8], "\n"), strings.Split(text[9], "\n")
+		if len(paths) != len(reasons) {
+			return answer.FileRule{}, fmt.Errorf("asking: %s gives %d exemptions and %d reasons", RulesForFiles, len(paths), len(reasons))
+		}
+		for i := range paths {
+			out.Except = append(out.Except, answer.Exemption{Paths: paths[i], Reason: reasons[i]})
+		}
+	}
 	return out, nil
 }

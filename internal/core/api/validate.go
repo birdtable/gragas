@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -102,8 +103,19 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	if err != nil {
 		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
 	}
-	rep.Findings = append(append(rep.Findings, unknown...), refused...)
-	return rep, model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: rep.Findings, Notices: rep.Notices, Held: rep.Held, Refused: rep.Refused}, nil
+	// these come after the report was masked, and quote the file's words
+	for _, f := range append(unknown, refused...) {
+		f.Msg, f.Entity, f.File = rep.names.Mask(f.Msg), rep.names.Mask(f.Entity), rep.names.Mask(f.File)
+		rep.Findings = append(rep.Findings, f)
+	}
+	findings := rep.Findings
+	if written := writtenTables(rep.Dir, rep.files); len(written) > 0 {
+		for i := range written {
+			written[i].Msg, written[i].Entity = rep.names.Mask(written[i].Msg), rep.names.Mask(written[i].Entity)
+		}
+		findings = append(slices.Clone(findings), written...)
+	}
+	return rep, model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: findings, Notices: rep.Notices, Held: rep.Held, Refused: rep.Refused}, nil
 }
 
 // IsOpenRecord is whether err is a root with an open run.
@@ -151,6 +163,8 @@ type Validation struct {
 	Findings []model.Finding `json:"findings"`
 	Notices  []model.Notice  `json:"notices"`
 	Next     string          `json:"next,omitempty"`
+	// Rewrite are the table files --apply rewrites, or rewrote.
+	Rewrite []string `json:"rewrite,omitempty"`
 }
 
 // ValidationDoc is v as the document, listing at most limit findings.

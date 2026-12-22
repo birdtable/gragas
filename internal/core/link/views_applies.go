@@ -3,8 +3,9 @@ package link
 import "github.com/birdtable/gragas/internal/port"
 
 // The views that answer which rules apply, as check says it of a folder
-// (project.Scope.Applies). A rule applies only where its own part, the first
-// word of its id, is a tag of the package. A scope holds when one required tag
+// (project.Scope.Applies). A rule is in them only when rules_in_force holds
+// it, and applies only where its own part, the first word of its id, is a tag
+// of the package. A scope holds when one required tag
 // of each of its fields is in the context and no excluded tag is: the tags a
 // path matcher gives are one field, whatever their dimension, and any other
 // tag's field is its dimension. A rule with no scope applies wherever its own
@@ -70,7 +71,7 @@ WHERE p.is_declared AND (l.field <> 'path' OR p.is_folder)
 GROUP BY p.package_id, st.scope_id, n.required_count
 HAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0`},
 		{Name: "rule_packages", Query: `SELECT p.package_id, r.rule_id
-FROM rules r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'`},
+FROM rules_in_force r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'`},
 		{Name: "file_rules", Query: `SELECT w.path, w.rule_id, w.scope_id
 FROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (
   SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)

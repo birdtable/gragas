@@ -45,7 +45,7 @@ func (v *ChangelogDocument) fromAt(c canon.Value, at string) error {
 
 // ChangelogDocumentReleases is has the shape the schema gives it.
 type ChangelogDocumentReleases struct {
-	// Display only.
+	// Decides: which releases' entries an upgrade's plan shows: those after the release the lock holds.
 	// Since contract 1.0.
 	Version Semver `json:"version"`
 	// Display only.

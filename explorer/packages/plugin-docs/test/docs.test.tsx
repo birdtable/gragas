@@ -11,7 +11,7 @@ import { page } from "vitest/browser";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { measured } from "../../core/test/contrast.ts";
-import { openSite, siteInk } from "./sample-site.tsx";
+import { memoryHistory, openSite, siteInk } from "./sample-site.tsx";
 
 const src = `${location.origin}/docs-site/bundle.json`;
 const route = "/standards/explorer";
@@ -44,6 +44,13 @@ afterEach(() => {
 function visit(url: string): HTMLElement {
   window.history.pushState(null, "", url);
   const site = openSite(src);
+  open.push(site);
+  return site.page;
+}
+
+/** The site at a URL it keeps to itself, for a test that reads no address. */
+function drawn(url: string): HTMLElement {
+  const site = openSite(src, memoryHistory(url));
   open.push(site);
   return site.page;
 }
@@ -109,7 +116,7 @@ test("the route draws the filtered list in the site's theme; reload and Back kee
 });
 
 test("a deep link to a rule opens the rule view", async () => {
-  const page = visit(`${route}#/rules/${ruleId}`);
+  const page = drawn(`${route}#/rules/${ruleId}`);
   expect((await ready(page, "rule")).textContent).toContain(ruleId);
 });
 
@@ -128,13 +135,13 @@ const addresses: Record<(typeof viewIds)[number], string> = {
 };
 
 test.each(viewIds)("the route reaches the %s view", async (id) => {
-  const page = visit(`${route}#${addresses[id]}`);
+  const page = drawn(`${route}#${addresses[id]}`);
   await ready(page, id);
   expect(inside(page, '[data-state="refused"]')).toBeNull();
 });
 
 test("the route does not reach the here view", async () => {
-  const page = visit(`${route}#/here`);
+  const page = drawn(`${route}#/here`);
   await expect
     .poll(() => inside(page, '[data-state="refused"]'), { timeout: 10_000 })
     .not.toBeNull();
@@ -159,7 +166,7 @@ describe("the accessibility sweep in the sample docs site", () => {
     const ground = document.createElement("style");
     document.head.append(ground);
     try {
-      const host = visit(`${route}#${at}`);
+      const host = drawn(`${route}#${at}`);
       await ready(host, id);
       const found: string[] = [];
       for (const theme of themes) {

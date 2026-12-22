@@ -36,8 +36,8 @@ $ gragas --help
   say which rules hold it
     gragas query "SELECT rule_id FROM
   rules"   list the rules
-    gragas query --file main.go
-  list the rules for a file
+    gragas query "SELECT * FROM rules"
+  --json  as one JSON document
     gragas preset
   show the preset files that are new or
   differ
@@ -68,8 +68,8 @@ $ gragas --help
   as one JSON document
     gragas upgrade
   show the plan
-    gragas upgrade --to 1.2.0
-  plan the move to that release
+    gragas upgrade --to 1.2.0 --apply
+  move the project to that release
     gragas fetch
   say what it would fetch
     gragas fetch --apply
@@ -172,7 +172,7 @@ $ gragas --help
                          through its
                          tool and write
                          the proof grid
-    query [select] [--flags]
+    query <select or name> [--flags]
                          Answer one
                          question about
                          the rules,
@@ -189,11 +189,10 @@ $ gragas --help
     tools                List the tools
                          the rules bind
                          to
-    upgrade [--flags]    Show the plan
-                         of moving a
-                         project to a
-                         newer release
-                         of its rulebook
+    upgrade [--flags]    Move a project
+                         to a newer
+                         release of its
+                         rulebook
     validate [--flags]   Check a
                          rulebook and
                          list what is

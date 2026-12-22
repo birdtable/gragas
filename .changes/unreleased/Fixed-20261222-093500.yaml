@@ -1,0 +1,9 @@
+kind: Fixed
+body: >-
+  **Node tools start behind the network block.** With `sandbox: netblock`, a node tool such as ESLint that is installed
+  outside the project and named under `tool-paths` in the settings file, or in the tools file, is now run: gragas starts
+  node with the tool's script, and lets it read the `node_modules` folder it is installed in and nothing beside it. It
+  used to be refused, so no `eslint.config.js` could be read. A shell shim in place of the script is still not started
+  there, and the refusal now says which file to name. `gragas init` says of a tool it has you install in the project
+  that gragas needs one outside it too, and docs/settings.md has the steps.
+time: 2026-12-22T09:35:00Z

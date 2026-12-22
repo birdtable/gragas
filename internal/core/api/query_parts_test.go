@@ -33,7 +33,7 @@ func TestAQuerysPathIsReadFromTheWorkingFolder(t *testing.T) {
 		"in a project below the root": {typed: "x.go", here: "app/a", folder: "app", want: "a/x.go"},
 		"SQL in the name":             {typed: `x'); DROP TABLE rules; --`, want: `x'); DROP TABLE rules; --`},
 		"empty":                       {refused: "is empty"},
-		"absolute":                    {typed: "/etc/hosts", refused: "is absolute"},
+		"absolute":                    {typed: "/outside/main.go", refused: "is absolute"},
 		"above the root":              {typed: "../../x.go", here: "a", refused: "leaves the repository"},
 		"beside the project":          {typed: "../other/x.go", here: "app", folder: "app", refused: "is not below the project's folder app"},
 		"a folder named alike":        {typed: "../app2/x.go", here: "app", folder: "app", refused: "is not below the project's folder app"},
@@ -236,5 +236,20 @@ func TestARefusedQueryHidesAListedName(t *testing.T) {
 	got, ok := errors.AsType[*QueryRefused](maskQueryErr(names, &QueryRefused{Msg: "no table zorbquux", Err: errors.New("at zorbquux")}))
 	if !ok || got.Msg != "no table <name>" || strings.Contains(got.Err.Error(), "zorbquux") {
 		t.Errorf("the refusal = %+v, want the name hidden in both", got)
+	}
+}
+
+// TestAQueryIsAskedAboutAtMostMaxQueryPaths (boundary: MaxQueryPaths): as many
+// paths as the cap are read, and one more is refused.
+// Risk: a query takes paths without end.
+func TestAQueryIsAskedAboutAtMostMaxQueryPaths(t *testing.T) {
+	t.Parallel()
+	asked := slices.Repeat([]string{"a"}, MaxQueryPaths)
+	if got, err := queryPaths(asked, "", ""); err != nil || len(got) != MaxQueryPaths {
+		t.Errorf("%d paths: %d read, %v; want all of them", MaxQueryPaths, len(got), err)
+	}
+	_, err := queryPaths(append(asked, "a"), "", "")
+	if _, ok := errors.AsType[*QueryRefused](err); !ok {
+		t.Errorf("%d paths: %v, want the query refused", MaxQueryPaths+1, err)
 	}
 }

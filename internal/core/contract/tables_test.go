@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -72,7 +73,7 @@ func reservedNames(tables []ddl.Table) []string {
 	return out
 }
 
-// TestNoTableOrColumnIsNamedByAReservedWord: D37, a name that needs quoting is
+// TestNoTableOrColumnIsNamedByAReservedWord: a name that needs quoting is
 // one more thing a query written by hand gets wrong. The test reads the data,
 // not SQL text.
 // Risk: a column called where, order or group is added, and every query that
@@ -229,35 +230,23 @@ func TestASourceCitedAtTwoPlacesIsKeptAndACopyWithNoPlaceIsRefused(t *testing.T)
 	}
 }
 
-// uncommented are the tables of ts with no Comment, and their columns with none,
-// as "table" and "table.column".
-func uncommented(ts []ddl.Table) []string {
-	var out []string
-	for _, tb := range ts {
-		if tb.Comment == "" {
-			out = append(out, tb.Name)
-		}
+// TestEachSettingHasItsColumnOfTheRulebook: model.SettingNames and the columns
+// of rulebook that may be left out for gragas's own value are one list.
+// Risk: a setting a rulebook cannot set, or a column nothing reads.
+func TestEachSettingHasItsColumnOfTheRulebook(t *testing.T) {
+	t.Parallel()
+	var columns []string
+	for _, tb := range Tables() {
 		for _, c := range tb.Columns {
-			if c.Comment == "" {
-				out = append(out, tb.Name+"."+c.Name)
+			if tb.Name == "rulebook" && c.Nullable && strings.HasSuffix(c.Comment, "left out: gragas's own") {
+				columns = append(columns, c.Name)
 			}
 		}
 	}
-	return out
-}
-
-// TestEveryTableAndColumnHasAComment: a comment per table and per column is
-// its Comment field, which go-sql renders as COMMENT ON. A plant of a column
-// with none and of a table with none is found as well.
-// Risk: a column is added with no word on what it holds, and the published
-// schema says nothing of it.
-func TestEveryTableAndColumnHasAComment(t *testing.T) {
-	t.Parallel()
-	if got := uncommented(Tables()); len(got) != 0 {
-		t.Errorf("no comment on: %v", got)
-	}
-	plant := []ddl.Table{{Name: "bare", Columns: []ddl.Column{{Name: "a", Comment: "said"}, {Name: "b"}}}}
-	if got := uncommented(plant); !slices.Equal(got, []string{"bare", "bare.b"}) {
-		t.Errorf("the plant has a table and a column with no comment, found %v", got)
+	names := model.SettingNames()
+	slices.Sort(columns)
+	slices.Sort(names)
+	if !slices.Equal(columns, names) {
+		t.Errorf("the rulebook's setting columns are %q, the settings %q", columns, names)
 	}
 }

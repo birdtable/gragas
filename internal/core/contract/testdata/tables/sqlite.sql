@@ -203,6 +203,8 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required INTEGER NOT NULL CHECK (decision_required IN (0, 1)),
   trial_releases INTEGER NOT NULL CHECK (trial_releases >= 1),
   review_days INTEGER NOT NULL CHECK (review_days >= 1),
+  size_guard_tokens INTEGER CHECK (size_guard_tokens >= 1),
+  copy_threshold_rows INTEGER CHECK (copy_threshold_rows >= 1),
   licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code TEXT CHECK (licence_checker_code <> ''),
   licence_presets TEXT CHECK (licence_presets <> ''),
@@ -233,9 +235,10 @@ CREATE TABLE IF NOT EXISTS rules (
   statement TEXT NOT NULL CHECK (statement <> ''),
   strength TEXT NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status TEXT NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
-  origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  origin TEXT NOT NULL CHECK (origin IN ('authored', 'imported', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
+  zero_by TEXT CHECK (zero_by <> ''),
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
@@ -257,11 +260,6 @@ CREATE TABLE IF NOT EXISTS scopes (
   scope_id TEXT NOT NULL CHECK (scope_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
   PRIMARY KEY (scope_id)
-) STRICT;
-CREATE TABLE IF NOT EXISTS settings (
-  name TEXT NOT NULL CHECK (name IN ('copy_threshold_rows', 'size_guard_tokens')),
-  value INTEGER NOT NULL CHECK (value >= 1),
-  PRIMARY KEY (name)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS sources (
   source_id TEXT NOT NULL CHECK (source_id <> ''),
@@ -310,6 +308,11 @@ CREATE TABLE IF NOT EXISTS terms (
   literal TEXT CHECK (literal <> ''),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
   PRIMARY KEY (term_id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS tested_adapters (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS tested_plugins (
   name TEXT NOT NULL CHECK (name <> ''),

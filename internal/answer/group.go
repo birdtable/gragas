@@ -22,6 +22,7 @@ type FileRule struct {
 	// Proposed marks a rule that is not in force: it is grouped apart from the
 	// scope's other rules, in a group that says so.
 	Proposed bool
+	Except   []Exemption // the rule's exemptions by path, which leave it in force elsewhere
 }
 
 // Grouped is the answer to "the rules for these files": one group per scope
@@ -99,12 +100,12 @@ type grouper struct {
 // add puts a checked row's rule in its scope's group, refusing a row that
 // contradicts an earlier one on the rule or on the scope.
 func (gr grouper) add(r FileRule) error {
-	row := Row{ID: r.Rule, Text: r.Text, Extra: slices.Clone(r.Extra)}
+	row := Row{ID: r.Rule, Text: r.Text, Extra: slices.Clone(r.Extra), Except: slices.Clone(r.Except)}
 	if err := checkColumns(row); err != nil {
 		return err
 	}
-	if seen, ok := gr.rules[r.Rule]; ok && (seen.Text != row.Text || !slices.Equal(seen.Extra, row.Extra)) {
-		return fmt.Errorf("the rule %q has a second text or a second value of a column", r.Rule)
+	if seen, ok := gr.rules[r.Rule]; ok && (seen.Text != row.Text || !slices.Equal(seen.Extra, row.Extra) || !slices.Equal(seen.Except, row.Except)) {
+		return fmt.Errorf("the rule %q has a second text, value of a column or exemption", r.Rule)
 	}
 	gr.rules[r.Rule] = row
 	tags := slices.Clone(r.Tags)
@@ -172,8 +173,8 @@ func checkRow(r FileRule, asked, known map[string]bool) error {
 }
 
 // Text is the grouped answer as text: the groups as Text gives them, then a
-// line when no rule applies to the paths understood, and a line naming the
-// paths not understood. Those lines count against the guard.
+// line when no rule applies to the paths understood, a line naming the paths
+// in no package that declares a part and a line naming the paths not understood. Those lines count against the guard.
 func (g Grouped) Text(o Options) (string, error) {
 	tail := g.textTail()
 	o.reserve = Estimate(tail)
@@ -209,8 +210,10 @@ func (g Grouped) nothingApplies() bool {
 
 func (g Grouped) textTail() string {
 	var b strings.Builder
-	if g.nothingApplies() {
-		fmt.Fprintf(&b, "nothing applies: no scope held for the %d paths understood\n", g.Asked-len(g.Unknown))
+	if n := g.Asked - len(g.Unknown); g.nothingApplies() && g.Hidden > 0 {
+		fmt.Fprintf(&b, "no rule in force applies to the %d paths understood\n", n)
+	} else if g.nothingApplies() {
+		fmt.Fprintf(&b, "nothing applies: no scope held for the %d paths understood\n", n)
 	}
 	if len(g.Unknown) > 0 {
 		fmt.Fprintf(&b, "not understood, so not judged (not in the project's tree): %s\n", strings.Join(g.Unknown, ", "))

@@ -6,6 +6,8 @@ gragas  v1.2.3 (abc1234) go<version>
 Record standin@1.0.0
   round 0, step 0 runs standin check src/a.txt
   the tool is 1.4.2: its version was asked, and nothing else was run
+  the plugin does not name the config files its tool runs as code, so the
+  fixtures were not weighed
 
 what is written where
   make testdata/recordings/1.4.2/0-0.stdout

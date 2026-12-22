@@ -19,7 +19,7 @@ $ gragas
     gragas explain <id>                        say what holds a rule
     gragas explain <tool> <key>                say which rules hold it
     gragas query "SELECT rule_id FROM rules"   list the rules
-    gragas query --file main.go                list the rules for a file
+    gragas query "SELECT * FROM rules" --json  as one JSON document
     gragas preset                              show the preset files that are new or differ
     gragas preset --check                      name each file that differs, writing nothing
     gragas prove                               show the cases that would run and the file
@@ -33,7 +33,7 @@ $ gragas
     gragas check                               list the findings
     gragas check --json                        as one JSON document
     gragas upgrade                             show the plan
-    gragas upgrade --to 1.2.0                  plan the move to that release
+    gragas upgrade --to 1.2.0 --apply          move the project to that release
     gragas fetch                               say what it would fetch
     gragas fetch --apply                       fetch it
     gragas contract validate <file>            check a document
@@ -76,11 +76,11 @@ $ gragas
     plugin [command]                      Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks
     preset [--flags]                      Write every tool's preset from the rulebook's bindings
     prove [<id> ...] [--flags]            Run every rule's pairs through its tool and write the proof grid
-    query [select] [--flags]              Answer one question about the rules, asked in SQL
+    query <select or name> [--flags]      Answer one question about the rules, asked in SQL
     release [command] [--flags]           Write the rulebook's release folder and print its fingerprint
     rule [command]                        Add or change a rule, with its history
     tools                                 List the tools the rules bind to
-    upgrade [--flags]                     Show the plan of moving a project to a newer release of its rulebook
+    upgrade [--flags]                     Move a project to a newer release of its rulebook
     validate [--flags]                    Check a rulebook and list what is wrong in it
     version                               Print this build
     withdraw <release> [--flags]          Withdraw a release, with the reason, for good

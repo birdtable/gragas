@@ -2,13 +2,13 @@
   "contract": 3,
   "plugins": [
     {
-      "digest": "sha256:5dcfdd58f8f26af0a9f4eb31212764ab9d4c177f8c9590a4c793bc69d22cc13c",
+      "digest": "sha256:b1fa1b756e89e9a276dffcedbc42efc3fb21c03ff7192d5d2c8dc144acbfc75e",
       "name": "lint-a",
       "source": "local",
       "version": "1.0.0"
     },
     {
-      "digest": "sha256:0635fb8d2aa54879422f201c8549e8c85d42f0499b5917e2798f6b22adabf72a",
+      "digest": "sha256:6d90a367820a8841836acbc58fb67e9d4e747009f00730758d8cf0b9b705366e",
       "name": "lint-b",
       "source": "file:vendor/lint-b/2.0.0",
       "version": "2.0.0"

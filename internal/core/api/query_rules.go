@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/answer"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -69,14 +70,25 @@ func maskGrouped(names *format.Names, g *answer.Grouped) {
 	for i := range g.Unknown {
 		g.Unknown[i] = names.Mask(g.Unknown[i])
 	}
+	// two ids that hide to one text are numbered: each group is its own key
+	seen := map[string]int{}
 	for i := range g.Groups {
 		group := &g.Groups[i]
 		group.ID, group.Description = names.Mask(group.ID), names.Mask(group.Description)
+		if seen[group.ID]++; seen[group.ID] > 1 {
+			group.ID = fmt.Sprintf("%s (%d)", group.ID, seen[group.ID])
+		}
 		for j := range group.Tags {
 			group.Tags[j] = names.Mask(group.Tags[j])
 		}
 		for j := range group.Rows {
-			group.Rows[j].ID, group.Rows[j].Text = names.Mask(group.Rows[j].ID), names.Mask(group.Rows[j].Text)
+			row := &group.Rows[j]
+			row.ID, row.Text = names.Mask(row.ID), names.Mask(row.Text)
+			// a row in two groups shares its exemptions, so they are copied
+			row.Except = slices.Clone(row.Except)
+			for k, e := range row.Except {
+				row.Except[k] = answer.Exemption{Paths: names.Mask(e.Paths), Reason: names.Mask(e.Reason)}
+			}
 		}
 	}
 }
