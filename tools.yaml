@@ -574,9 +574,12 @@ expected:
 # pin, not signed by the publisher (supply.provenance.7). The gate holds the
 # folder to it before a test starts a browser (gragas-dev browsers), refusing a
 # changed file, an added file, a link out of the folder and a folder past the
-# caps. To bump Playwright, change it in the explorer, run task tools, read the
-# new digest with gragas-dev browsers --print --platform <platform> on each
-# platform, and put it here. The digest is browsers2: since go-files v0.4.0
+# caps. To bump Playwright, change it in the explorer, in the playwright: line
+# below and in every place that names .tools/playwright-<version> (the Taskfile
+# among them), and only then run task tools: without that the old folder passes
+# the check and nothing is installed. Read the new digest with gragas-dev
+# browsers --print --platform <platform> on each platform, and put it here. The
+# digest is browsers2: since go-files v0.4.0
 # (treesum's t2: lines, which no longer cover the executable bit); a
 # browsers1: pin is refused as an older format. The darwin/arm64 pin was
 # measured twice, by the new binary, from a tree the old binary had just
