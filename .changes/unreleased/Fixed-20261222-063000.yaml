@@ -1,0 +1,13 @@
+kind: Fixed
+body: >-
+  **A preset holds what `gragas check` judged, or the check is red.** The presets and the release settled
+  a key two rules state differently on their own, so a preset could hold the statement a decision turned
+  down, or the looser binding a child rulebook had tightened, and could drop one of two statements at two
+  targets, all with a green check. They now read the same resolved rulebook as the check: the winner a
+  decision names ships, and so does the tighter binding of a child. One key stated differently at two
+  targets is an entry conflict that names both rules, and a binding at a target its plugin does not serve
+  is a finding. `gragas preset`, `gragas prove` and `gragas explain` now ask the plugins to rank the
+  values, so a plugin that cannot ends them. Consumer action: run `gragas check`, settle each new
+  conflict with a rebind or a decision, then run `gragas preset --apply`. A project's preset is not made
+  from a release whose bundle leaves a conflict open on a tool the preset is for.
+time: 2026-12-22T06:30:00.00000Z
