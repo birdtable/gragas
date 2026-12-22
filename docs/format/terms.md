@@ -6,7 +6,7 @@ as-of: 2026-11-09
 
 # Terms: terms.yaml
 
-A term is a word the rulebook defines once, so a statement can use it and mean one thing. Another language's definition is a translation, never a field here. The index of [the format](README.md) says how to read a table.
+A term is a word the rulebook defines once, so a statement can use it and mean one thing. Another language's definition is not a field here: translations are [designed only](designed.md). The index of [the format](README.md) says how to read a table.
 
 Schema: [terms.schema.json](../../internal/host/assets/format/schema/v3/terms.schema.json)
 

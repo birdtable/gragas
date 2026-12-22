@@ -20,7 +20,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `licences.rules` | yes | An SPDX expression for the rules and their prose |
 | `licences.checker_code` | no | An SPDX expression for the hand-written checkers. Absent when the rulebook ships none |
 | `licences.presets` | no | An SPDX expression for the generated presets |
-| `language` | yes | The authoritative language. A translation names its own, and a reader with none gets this language's text |
+| `language` | yes | The language the rulebook is written in. Translations are [designed only](designed.md) |
 | `docs_url` | no | The base URL of the published pages |
 | `explorer_url` | no | The base URL of an explorer the owner hosts |
 | `docs_profile` | no | The docs profile taken when none is asked for, a name as `gragas docs --profile` takes one |
@@ -68,7 +68,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 
 - `extends` is for an overlay, and an imported rule or a parent's rule can only be tightened by a binding that names it in `tightens` (see [rules](rules.md)).
 - An `imports` entry names parts by slug; ids stay namespaced by the prefix of the rulebook that owns them.
-- A rulebook may be named `gragas`. That word is reserved only as a part name (see [structure](structure.md)): an imported id is namespaced as `name.part.concern.number`, four words, and an engine check's id, such as `gragas.validate.1`, has three, so the two never meet.
+- A rulebook may be named `gragas`. That word is reserved only as a part name (see [structure](structure.md)): a rule id is three words and starts with a part, never with a rulebook's name, so no rule id meets an engine check's, such as `gragas.validate.1`.
 - `budgets` sets the limits of the prose lint (S24): a statement is one sentence in the imperative within `statement_words`.
 - `committed_generated` says which of the generated files the repository commits. A file the list leaves out is a build output, so a rulebook that commits only `rulebook/ids.lock` keeps `rulebook/rules.json` a build output written when asked, and two pull requests that each add a rule do not conflict in it. `rulebook/ids.lock` is never left out: a list without it is refused, since a new id that reaches the book without its lock line would be issued twice. A list that leaves out `rulebook/rules.json` while the repository tracks it is a finding at the key: list it, or stop tracking it. Tracking is read through the history, and `rulebook/rules.json` is a build output only where the history says it is not tracked: with no git, or a history that cannot be read, it is treated as listed. With the key left out, both files are committed, as before the key.
 - `hand_written_presets` lists the tools whose presets the owners write by hand. No plugin is asked to rank a value of a listed tool, and the conflicts listing does not end not ready for want of one; two values of it that differ as text are a conflict, at one target: the same key at two targets is two entries for a listed tool, and one for any other. A tool a rule binds that no installed plugin serves and the list does not name still ends it not ready, so the list is never the default. A listed tool no active or trial rule binds is a finding, and so is a listed tool an installed plugin serves.

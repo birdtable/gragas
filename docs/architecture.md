@@ -505,7 +505,7 @@ Compatibility: a minor adds fields and enum values with defaults; both shapes ar
 
 ### 7.4 Goldens and the fixture rulebook
 
-The fixture rulebook under `internal/host/assets/fixture/` is the conformance suite and is never for use (S25). It holds: a base fixture with every field exercised (two kinds, the four statuses, every standing and mark, every observation, Markdown and YAML forms, a translation, an exclusion, an import), a second fixture it maps to, three releases of history, two project fixtures (clean and weakened), and the documents those produce: the bundle, two reports, a changelog across three releases, a rule map, the renderings. Those documents are the goldens of the Go encoders, the fixtures of the explorer's tests, and the suite a second implementation runs. `contract fixture` emits them; the gate compares without writing [tests.generated.5, cli.output.3].
+The fixture rulebook under `internal/host/assets/fixture/` is the conformance suite and is never for use (S25). It holds: a base fixture with every field exercised (two kinds, the four statuses, every standing and mark, every observation, Markdown and YAML forms, an import), a second fixture it maps to, three releases of history, two project fixtures (clean and weakened), and the documents those produce: the bundle, two reports, a changelog across three releases, a rule map, the renderings. Those documents are the goldens of the Go encoders, the fixtures of the explorer's tests, and the suite a second implementation runs. `contract fixture` emits them; the gate compares without writing [tests.generated.5, cli.output.3].
 
 ## 8. The explorer
 
