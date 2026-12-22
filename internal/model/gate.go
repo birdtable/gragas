@@ -200,13 +200,15 @@ const (
 	// GateArchived is a pin that names a rulebook the release marks archived:
 	// it takes no further changes.
 	GateArchived GateKind = "archived"
-	// GateUpgradeOwed is a lock that holds another release than the pin's: the
-	// pin moved and no upgrade's yes has moved the lock with it.
+	// GateUpgradeOwed is a lock that holds another release than the pin's, or
+	// than an installed build's: the pin or the package moved and no upgrade's
+	// yes has moved the lock with it.
 	GateUpgradeOwed GateKind = "upgrade-owed"
-	// GateInstalledFileDiffers is a file init placed below .gragas/presets
-	// whose digest is no longer the one the lock holds for it, or that is
-	// gone: the project's copy differs from what was installed. The CI line
-	// init prints fails on it, as on GateUpgradeOwed.
+	// GateInstalledFileDiffers is a file the lock holds a digest for that the
+	// project's copy holds with another digest, or does not hold: a file of the
+	// release in the project's installed build, or one init placed below
+	// .gragas/presets. A file that is gone is a loss of enforcement as an edited
+	// one is. The CI line init prints fails on it, as on GateUpgradeOwed.
 	GateInstalledFileDiffers GateKind = "installed-file-differs"
 	// GateUntestedVersion is a tool the run found at a version the pinned
 	// release's tested set does not hold.
@@ -217,6 +219,11 @@ const (
 	// GateBaselineGrown is a baseline whose count is above the one it holds at
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
+	// GateNoBuildInstalled is a project with a lock and no installed build of
+	// the release where its tools' plugins say one lies: a project no package
+	// manager installs one in, or one not installed yet. It says that no
+	// installed file was held to the lock.
+	GateNoBuildInstalled GateKind = "no-build-installed"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -225,7 +232,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

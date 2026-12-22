@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "contract": "2.0",
   "command": "explain",
   "word": "done",

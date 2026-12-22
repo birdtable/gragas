@@ -77,15 +77,37 @@ func (x treePort) Read(root model.Root, p string) ([]byte, error) {
 
 // ReadWithin is Read of at most max bytes: with SoleName, for a file with the
 // one name p, a file given a second name by World.Name matching
-// port.ErrManyNames; with AnyName, by any of its names. A file with more than
+// port.ErrManyNames; with AnyName, by any of its names; with LinkedName, through
+// each link that stays inside the root too. A file with more than
 // max bytes matches pluginbundle.ErrOverBound and answers no bytes, as host/fs
-// answers. A max outside [0, MaxInt64), or a names that is neither, is refused
-// as host/fs refuses it.
+// answers. A max outside [0, MaxInt64), or a names that is none of them, is
+// refused as host/fs refuses it.
 func (x treePort) ReadWithin(root model.Root, p string, max int64, names port.Names) ([]byte, error) {
-	if names != port.SoleName && names != port.AnyName {
-		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", p, names)
+	switch names {
+	case port.SoleName, port.AnyName:
+		return x.within("Tree.ReadWithin", root, p, max, names == port.SoleName)
+	case port.LinkedName:
+		followed, err := x.followed("Tree.ReadWithin", root, p)
+		if err != nil {
+			return nil, err
+		}
+		return x.within("Tree.ReadWithin", root, followed, max, false)
 	}
-	return x.within("Tree.ReadWithin", root, p, max, names == port.SoleName)
+	return nil, fmt.Errorf("read %s: names %d is not SoleName, AnyName or LinkedName", p, names)
+}
+
+// followed is the link-free path in root that p leads to, called as call.
+func (x treePort) followed(call string, root model.Root, p string) (string, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	t, err := x.w.rootOf(call, root)
+	if err != nil {
+		return "", err
+	}
+	if err := inside(p); err != nil {
+		return "", err
+	}
+	return t.resolve("read", p)
 }
 
 // within is ReadWithin, of SoleName when sole is set, called as call.

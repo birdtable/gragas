@@ -1,0 +1,228 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// installedFix is what mends an installed file that is not the lock's.
+const installedFix = "install the release the lock holds again, and change no installed file by hand"
+
+// installedChecks holds the files the project has installed to its lock, one
+// file at a time (spec S14): the tool files the lock lists, from the pin's
+// folder, and each file of the release in each installed build of it. A build
+// is looked for where the tools' plugins say one lies (installedCopies), and
+// every copy a monorepo installed is held to the one lock. A copy whose own
+// manifest gives another version than the lock's is an upgrade owed
+// (movedBuild), and its files are not held: they are another release's. A file
+// whose digest is not the lock's, that is gone, that is over release.MaxFile, or
+// that a link leads out of the project is a finding; a file the lock does not
+// name is not looked for, since a package manager adds and drops files of its
+// own. No tree is hashed.
+//
+// A project with a lock and no installed build is one finding of its own, so a
+// pass never hides that no file was held. With no lock there is nothing to hold
+// a file to, and nothing is said. A run given no plugins, or whose plugins
+// cannot be opened, does not know where a build lies, and says so in a row that
+// names no tool: the tools' own rows say what their rules lost by it.
+// Nothing is written and nothing is fetched.
+func installedChecks(ctx context.Context, tree port.Tree, l project.Loaded, units []unit, ask ProjectAsk, tested *model.Tested) ([]model.GateFinding, []model.NotChecked) {
+	held := l.Records.Lock
+	version := held.ReleaseVersion() // "" with no lock
+	if version == "" {
+		return nil, nil
+	}
+	out := heldInstalled(tree, l.Root, l.Folder, held.Tools)
+	locates, err := installLocates(ctx, tree, l.Rulebook, ask.Plugins, tested)
+	if err != nil {
+		return out, []model.NotChecked{{Msg: "the installed build was not held to the lock: " + err.Error()}}
+	}
+	copies, refused := installedCopies(tree, l.Root, units, locates)
+	out = append(out, refused...)
+	for _, c := range copies {
+		if f, moved := movedBuild(tree, c, version); moved {
+			out = append(out, f)
+			continue
+		}
+		out = append(out, heldInstalled(tree, l.Root, c.at, held.Files)...)
+	}
+	if len(copies) == 0 && len(refused) == 0 {
+		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, path.Join(l.Folder, ask.Files.Lock), 0,
+			"no installed build of release "+version+" was found, so no installed file was held to the lock",
+			"install the project's packages where a package manager installs the release; a project that installs none has nothing to mend"))
+	}
+	return out, nil
+}
+
+// heldInstalled is a finding for each file that is not, below the folder dir of
+// root, the file its digest names, in the order given. Each is read by any of
+// its names, and through a link that stays inside root, as a package manager
+// lays files out: how a file came to its place decides nothing, its bytes do.
+func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.LockFile) []model.GateFinding {
+	var out []model.GateFinding
+	for _, f := range files {
+		at := path.Join(dir, f.Path)
+		why := ""
+		data, err := tree.ReadWithin(root, at, release.MaxFile, port.LinkedName)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			why = "is gone, and the lock holds " + f.Digest + " for it"
+		case errors.Is(err, port.ErrOutside):
+			why = "is reached by a link that leads out of the project, so it was not read"
+		case errors.Is(err, pluginbundle.ErrOverBound):
+			why = fmt.Sprintf("is over the %d bytes a release's file holds at most", int64(release.MaxFile))
+		case err != nil:
+			why = "could not be read"
+		default:
+			if got := digest.Prefixed(data); got != f.Digest {
+				why = "has the digest " + got + ", and the lock holds " + f.Digest
+			}
+		}
+		if why != "" {
+			out = append(out, gateFinding(model.GateInstalledFileDiffers, "file "+f.Path, at, 0, "the installed file "+at+" "+why, installedFix))
+		}
+	}
+	return out
+}
+
+// errNoPlugins is a run that was given no plugins to ask.
+var errNoPlugins = errors.New("this run holds no plugin, so where one lies is not known")
+
+// movedBuild is the finding of a copy installed at another version than locked,
+// the lock's: the package manager moved it, and no upgrade was accepted, or one
+// was and the copy was not installed since. A copy whose manifest gives no
+// version that can be read is not one: its files are held to the lock, the
+// manifest among them where the lock names it.
+func movedBuild(tree port.Tree, c installedCopy, locked string) (model.GateFinding, bool) {
+	version, err := plugins.BuildVersion(tree, c.dir, c.name, c.npm)
+	if err != nil || version == locked {
+		return model.GateFinding{}, false
+	}
+	fix := "accept the upgrade plan to release " + version + ", or install release " + locked + " again"
+	if model.VersionOrdered(version) && model.VersionOrdered(locked) && model.CompareVersions(version, locked) < 0 {
+		fix = "install release " + locked + ", which the lock holds"
+	}
+	return gateFinding(model.GateUpgradeOwed, "package "+c.name, path.Join(c.at, c.npm.Manifest), 0,
+		"the installed build is at "+version+", the lock at "+locked+": the files of "+c.at+" were not held to the lock, which holds another release's", fix), true
+}
+
+// installLocate is where a tool's plugin says a project's installed build of the
+// release lies: the package name, below resolveFrom, with the manifest npm
+// names in it.
+type installLocate struct {
+	name, resolveFrom string
+	npm               plugin.LocateNpm
+}
+
+// installedCopy is one installed build: its folder at, relative to the
+// project's root, opened at dir.
+type installedCopy struct {
+	installLocate
+	at  string
+	dir model.Root
+}
+
+// installLocates are the places the chosen plugins (chosenPlugins) name, each
+// once, in the order of the tools' names. A plugin that locates no package, as
+// one of a Go tool, names none, and neither does one whose locate finds no
+// package's name in the release: a release that is no package is installed by no
+// package manager. Each plugin is closed once its manifest is read, and no call
+// is made to it.
+func installLocates(ctx context.Context, tree port.Tree, rulebook model.Root, by AuditPlugins, tested *model.Tested) ([]installLocate, error) {
+	if by.Root == "" {
+		return nil, errNoPlugins
+	}
+	chosen, err := chosenPlugins(ctx, by.Plugins, by.Root, tested)
+	if err != nil {
+		return nil, err
+	}
+	var manifests []plugin.Tool
+	for _, tool := range slices.Sorted(maps.Keys(chosen)) {
+		manifests = append(manifests, chosen[tool].Manifest())
+	}
+	if err := closePresetPlugins(chosen); err != nil {
+		return nil, err
+	}
+	var out []installLocate
+	for _, m := range manifests {
+		if m.Locate == nil || m.Locate.Npm == nil || m.ResolveFrom == nil {
+			continue
+		}
+		name, err := plugins.PackageName(tree, rulebook, *m.Locate.Npm)
+		if err != nil {
+			continue
+		}
+		if at := (installLocate{name, *m.ResolveFrom, *m.Locate.Npm}); !slices.Contains(out, at) {
+			out = append(out, at)
+		}
+	}
+	return out, nil
+}
+
+// installedCopies are the installed builds of the project: for each unit and
+// each place of locates, the nearest one from the unit's folder up to root, as a
+// package manager places a build in the package or above it. One folder is one
+// copy, however many units or links lead to it. A place whose nearest one does
+// not open, as a folder a link leads out of the project, is a finding, once, for
+// its files cannot be held to the lock.
+func installedCopies(tree port.Tree, root model.Root, units []unit, locates []installLocate) ([]installedCopy, []model.GateFinding) {
+	var out []installedCopy
+	var refused []model.GateFinding
+	seen := map[string]bool{} // each copy by its root, each refused place by its path
+	for _, u := range units {
+		for _, l := range locates {
+			c, err := nearestBuild(tree, root, dirOrDot(u.dir), l)
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+			case err != nil:
+				if seen[c.at] {
+					continue
+				}
+				seen[c.at] = true
+				why := "could not be opened as a folder"
+				if errors.Is(err, port.ErrOutside) {
+					why = "is reached by a link that leads out of the project"
+				}
+				refused = append(refused, gateFinding(model.GateInstalledFileDiffers, "package "+l.name, c.at, 0,
+					"the installed build "+c.at+" "+why+", so its files were not held to the lock", installedFix))
+			case !seen[string(c.dir)]:
+				seen[string(c.dir)] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out, refused
+}
+
+// nearestBuild is the build at the place l in the folder from, relative to root,
+// or in the nearest folder above it that has one there, root itself the last.
+// Its error matches fs.ErrNotExist where none has one; any other is of the place
+// the copy it answers names, and nothing above that place is asked.
+func nearestBuild(tree port.Tree, root model.Root, from string, l installLocate) (installedCopy, error) {
+	for {
+		below := path.Join(from, l.resolveFrom)
+		dir, err := plugins.OpenBuild(tree, root, below, l.name)
+		c := installedCopy{l, path.Join(below, l.name), dir}
+		if err == nil {
+			return c, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) || from == "." {
+			return c, fmt.Errorf("open the installed build %s: %w", c.at, err)
+		}
+		from = path.Dir(from)
+	}
+}

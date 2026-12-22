@@ -40,7 +40,7 @@ func PlanTag(tree port.Tree, book model.Root, fingerprint string) (TagPlan, erro
 	if err != nil {
 		return TagPlan{}, err
 	}
-	data, err := tree.ReadWithin(book, BundlePath, MaxFile, port.SoleName)
+	data, err := tree.ReadWithin(book, BundlePath, MaxFile, port.AnyName)
 	if err != nil {
 		return TagPlan{}, readFault(BundlePath, err, FileNotPlain)
 	}
