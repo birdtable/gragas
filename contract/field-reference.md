@@ -329,12 +329,13 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | digest | digest | 1.0 | required | to be written |
-| entries | integer | 1.0 | `0` | to be written |
+| entries | integer | 1.0 | `0` | the entries of the tool its plugin was given. A tool of several preset files has a row for each, every one with this whole count, so a reader that adds up counts a tool once |
 | extends | array | 1.0 | `[]` | to be written |
 | extends[].rulebook | text | 1.0 | required | to be written |
 | extends[].version | semver | 1.0 | required | to be written |
 | licence | textOrEmpty | 1.0 | `""` | to be written |
 | name | slug | 1.0 | required | to be written |
+| path | pathOrEmpty | 2.1 | `""` | the file's path below the rulebook's folder, `presets/<tool>/<path>`, where the tool's plugin declares several preset files; not written for a tool of one file |
 | release | semver | 1.0 | required | to be written |
 | tool | text | 1.0 | required | to be written |
 

@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -177,7 +178,14 @@ func FindingsRun(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanReq
 // its Config, so a file counts once against the entries cap; a
 // read that returned none leaves the whole config.
 func entriesRequest(in plugin.PlanRequest, have []plugin.Result) plugin.EntriesRequest {
-	return plugin.EntriesRequest{ToolVersion: in.ToolVersion, Scratch: in.Scratch, Config: unread(in.Config, have), Have: have, Target: in.Target}
+	cfg := unread(in.Config, have)
+	load := in.ConfigPath
+	// a config_path that is none of the config sent is refused, so it goes
+	// with its file
+	if load != nil && !slices.ContainsFunc(cfg, func(c plugin.Config) bool { return c.Path == *load }) {
+		load = nil
+	}
+	return plugin.EntriesRequest{ToolVersion: in.ToolVersion, Scratch: in.Scratch, Config: cfg, ConfigPath: load, Have: have, Target: in.Target}
 }
 
 // unread is cfg without the files a read result of have returned, by path. It
@@ -207,7 +215,7 @@ func unread(cfg []plugin.Config, have []plugin.Result) []plugin.Config {
 // findingsRequest is the findings call of a read, as entriesRequest is the
 // entries call: it holds the fixtures where that one holds the target.
 func findingsRequest(in plugin.PlanRequest, have []plugin.Result) plugin.FindingsRequest {
-	return plugin.FindingsRequest{ToolVersion: in.ToolVersion, Scratch: in.Scratch, Config: in.Config, Have: have, Fixtures: in.Fixtures}
+	return plugin.FindingsRequest{ToolVersion: in.ToolVersion, Scratch: in.Scratch, Config: in.Config, ConfigPath: in.ConfigPath, Have: have, Fixtures: in.Fixtures}
 }
 
 // read is one read: the rounds, then the one reading call, made with the

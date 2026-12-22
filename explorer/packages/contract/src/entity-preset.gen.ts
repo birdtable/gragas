@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-preset.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Digest, Semver, Slug, Text, TextOrEmpty } from "./common.gen.js";
+import { Digest, PathOrEmpty, Semver, Slug, Text, TextOrEmpty } from "./common.gen.js";
 
 export const PresetExtends = z.strictObject({
   rulebook: Text,
@@ -15,6 +15,7 @@ export const Preset = z.strictObject({
   name: Slug,
   release: Semver,
   digest: Digest,
+  path: PathOrEmpty.default(""),
   entries: z.number().int().min(0).default(0),
   extends: z.array(PresetExtends).default([]),
   licence: TextOrEmpty.default(""),
