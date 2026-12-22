@@ -84,3 +84,4 @@ internal/scaletest
 internal/sharedrow
 internal/slots
 internal/wcag
+internal/wording

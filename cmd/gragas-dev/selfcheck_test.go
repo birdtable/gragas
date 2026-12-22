@@ -170,6 +170,32 @@ func TestARunThatFetchesNamesGitInItsSettings(t *testing.T) {
 	}
 }
 
+// The self-check approves every pinned plugin, so off GitHub Actions it runs nothing. The root holds no tools.yaml:
+// on GitHub the run goes on and fails there, before it approves anything.
+// Risk: a person's machine approving plugins through the full tier.
+func TestTheSelfCheckRunsOnGitHubAlone(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	for _, c := range []struct {
+		name    string
+		environ []string
+		want    int
+		says    string
+	}{
+		{"on GitHub it runs", []string{"CI=true", "GITHUB_ACTIONS=true"}, exitFailed, "gragas-dev self-check: "},
+		{"off GitHub it is left out", nil, exitDone, "left out"},
+		{"CI that is not GitHub is red", []string{"CI=true"}, exitFailed, "nothing held the project"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var out, errw strings.Builder
+			got := runSelfCheck(t.Context(), c.environ, []string{"-C", root}, &out, &errw)
+			if got != c.want || !strings.Contains(errw.String(), c.says) || (c.says != "left out" && strings.Contains(errw.String(), "left out")) {
+				t.Errorf("exit %d, stderr %q; want exit %d and %q", got, errw.String(), c.want, c.says)
+			}
+		})
+	}
+}
+
 // While plugins/lock.yaml holds the contract 2 bundles and there is no
 // plugins/lock.json, the self-check has no plugin this gragas can open: it
 // says so on stderr and exits 0, as the preset step does. The change that

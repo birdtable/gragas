@@ -1,0 +1,3 @@
+kind: Fixed
+body: "**A release's path from a drive, written with backslashes, is refused with what to write instead.** For such a `source` in `.gragas/pin.json` the line now shows the same path with forward slashes. The pin's schema takes that form too. A path that the fetch refuses once its backslashes are slashes, with a `..` step or to a device, is now refused at the pin's line, as a share is."
+time: 2026-12-22T13:10:00Z

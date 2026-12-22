@@ -34,21 +34,54 @@ func onRelease(t *testing.T, dir string, r builtRelease) {
 	}
 }
 
+// verifyBound has the book's next release ask for the task verify where the
+// last one asked for the task gate (taskBound). moveOn commits it.
+func verifyBound(t *testing.T, s builtSource) {
+	t.Helper()
+	const (
+		errs = "core/base/rules/errors.yaml"
+		grid = "proof/grid.json"
+	)
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), "key: gate\n", "key: verify\n", 1))
+	write(t, s.book, grid, replaced(t, read(t, s.book, grid), "base.errors.1/task/gate", "base.errors.1/task/verify", 1))
+}
+
+// checked runs check in the project in dir, as it is and with --fail-on over
+// the kind that holds the project's tools to the release, and fails the
+// journey unless both end done and change no file.
+func checked(t *testing.T, dir string, env map[string]string, when string) {
+	t.Helper()
+	before := filesBelow(t, dir)
+	ends(t, "check "+when, run(t, dir, env, "check"), 0, "done")
+	ends(t, "check --fail-on "+when, run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Errorf("check %s changed the project's files", when)
+	}
+}
+
 // TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply: a project set up
 // by init on a release that gragas release built and release tag tagged is
 // moved to the next one. The plan names the rule tightened, the one retired
 // and the waiver re-keyed, and writes nothing. With --apply the pin, the lock
 // and the waiver are at the next release and the history gains one line,
-// and a second upgrade ends done and changes nothing. Risk: an upgrade that moves
-// the pin without the lock, loses a waiver, or never reaches its goal.
+// and a second upgrade ends done and changes nothing. check ends done on both
+// releases, and between them it finds what only the next one asks for: the
+// Taskfile that held the first release's rule breaks the renumbered one. Risk:
+// an upgrade that moves the pin without the lock, loses a waiver, never reaches
+// its goal, or leaves a project that check can't read or still judges by the
+// release before.
 func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	source := newBuiltSource(t, env)
+	taskBound(t, source)
 	first := source.release(t, "")
 	dir := source.initOn(t, first)
 	onRelease(t, dir, first)
+	write(t, dir, "Taskfile.yml", gateTaskfile)
+	checked(t, dir, env, "after init")
+	verifyBound(t, source)
 	source.moveOn(t, "2.0.0")
 	next := source.release(t, first.folder)
 
@@ -71,6 +104,10 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 	if was == "" || !strings.HasPrefix(now, was) || strings.Count(now, "\n") != strings.Count(was, "\n")+1 {
 		t.Errorf("the history is\n%s\nwant one line added to\n%s", now, was)
 	}
+
+	ends(t, "check of what the next release asks for", run(t, dir, env, "check", "--fail-on", "tool-config"), 1, "findings", "tool-config", "base.errors.3", "verify")
+	write(t, dir, "Taskfile.yml", gateTaskfile+"  verify: {cmds: [echo]}\n")
+	checked(t, dir, env, "after upgrade --apply")
 
 	applied := filesBelow(t, dir)
 	ends(t, "a second upgrade", run(t, dir, env, "upgrade", "--apply"), 0, "done", "nothing to upgrade")

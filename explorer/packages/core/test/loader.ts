@@ -1,4 +1,4 @@
-// The explorer's loader: it is handed a DuckDB handle and the bytes of the rule
+// The tests' loader, which no page runs: it is handed a DuckDB handle and the bytes of the rule
 // files, registers each file under its own name and reads it through read_json.
 // It opens no database, reads no URL and fetches nothing (web.structure.1), so the
 // same code runs under node in the tests and in the browser. Whoever calls it gets
@@ -29,6 +29,8 @@ export interface TableSource {
   readonly table: string;
   readonly files: readonly RuleFile[];
   readonly columns?: Readonly<Record<string, string>>;
+  /** A column the files do not hold: the rows are numbered from 1 in line order. */
+  readonly numbered?: string;
 }
 
 const identifier = /^[a-z][a-z0-9_]*$/;
@@ -70,7 +72,12 @@ export function tableSql(source: TableSource): string {
     });
     options += `, columns = {${columns.join(", ")}}`;
   }
-  return `CREATE OR REPLACE TABLE ${source.table} AS SELECT * FROM read_json([${paths}], ${options})`;
+  let select = "*";
+  if (source.numbered !== undefined) {
+    checkIdentifier("column", source.numbered);
+    select = `row_number() OVER () AS ${source.numbered}, *`;
+  }
+  return `CREATE OR REPLACE TABLE ${source.table} AS SELECT ${select} FROM read_json([${paths}], ${options})`;
 }
 
 /**

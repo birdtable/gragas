@@ -1,0 +1,4 @@
+{"package_id":1,"tag_id":"web","matcher_id":2,"evidence":"react 19.3.1"}
+{"package_id":1,"tag_id":"ts","matcher_id":3,"evidence":"part:ts"}
+{"package_id":1,"tag_id":"ui","matcher_id":4,"evidence":"part:ui"}
+{"package_id":2,"tag_id":"ts","matcher_id":3,"evidence":"part:ts"}
