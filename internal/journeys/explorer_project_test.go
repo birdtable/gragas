@@ -18,18 +18,18 @@ func standinRun(t *testing.T, dir string, env map[string]string, args ...string)
 }
 
 // crashRun runs args in dir in the crash child, which holds a stand-in
-// explorer copy, with env's own settings and folders, so it reads the releases
-// that env has fetched; flags go to the child before them.
+// explorer copy, with env's own settings and folders; flags go to the child
+// before them.
 func crashRun(t *testing.T, dir string, env map[string]string, flags []string, args ...string) result {
 	t.Helper()
 	env = maps.Clone(env)
-	env["COLUMNS"], env["GRAGAS_GIT"] = "200", journeyGit(t)
+	env["COLUMNS"] = "200"
 	placedEnv := placed(env)
 	kv := make([]string, 0, len(placedEnv))
 	for _, k := range slices.Sorted(maps.Keys(placedEnv)) {
 		kv = append(kv, k+"="+placedEnv[k])
 	}
-	res := testenv.Build("cmd/gragas-crash").Dir(dir).Env(kv...).Run(slices.Concat([]string{"run", "-cached"}, flags, []string{"--"}, args)...)
+	res := testenv.Build("cmd/gragas-crash").Dir(dir).Env(kv...).Run(slices.Concat([]string{"run"}, flags, []string{"--"}, args)...)
 	return result{stdout: string(res.Stdout), stderr: string(res.Stderr), code: res.Code}
 }
 
@@ -38,10 +38,13 @@ func crashRun(t *testing.T, dir string, env map[string]string, flags []string, a
 // changelog or health of that release.
 func TestExplorerWritesAPinnedReleaseWithTheReportInTheStandalonePageAlone(t *testing.T) {
 	t.Parallel()
-	dir, env := releasedBook(t)
+	dir, env, releases := releasedBookAt(t)
+	pinned := []string{"-releases", releases}
+	// the child reads the releases it has fetched, from the folder
+	ends(t, "fetch", crashRun(t, dir, env, pinned, "fetch", "--apply"), 0, "done")
 	write(t, dir, ".gragas/report.json", `{"planted":"here-marker"}`)
 	for _, packaging := range []string{"standalone", "iframe"} {
-		ends(t, packaging, standinRun(t, dir, env, "explorer", "--packaging", packaging, "--out", packaging), 0, "done")
+		ends(t, packaging, crashRun(t, dir, env, pinned, "explorer", "--packaging", packaging, "--out", packaging), 0, "done")
 	}
 	page := read(t, dir, "standalone/index.html")
 	for _, want := range []string{
@@ -59,7 +62,7 @@ func TestExplorerWritesAPinnedReleaseWithTheReportInTheStandalonePageAlone(t *te
 	}
 	// no command writes the report yet, so the refusal names none
 	write(t, dir, ".gragas/report.json", "{")
-	ends(t, "a report that is not JSON", standinRun(t, dir, env, "explorer", "--packaging", "standalone", "--out", "broken"), 4,
+	ends(t, "a report that is not JSON", crashRun(t, dir, env, pinned, "explorer", "--packaging", "standalone", "--out", "broken"), 4,
 		"not ready", "is not JSON: remove the file")
 }
 

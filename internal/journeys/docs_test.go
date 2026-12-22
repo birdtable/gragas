@@ -215,9 +215,17 @@ func TestTheDocsCommandGoldens(t *testing.T) {
 	uitest.Golden(t, "docs-accept-apply-80", said(append(slices.Clip(accept), "--apply")))
 }
 
-// releasedBook is a project pinned to one release of a table rulebook of one
-// rule, as gragas release wrote it and release tag published it.
+// releasedBook is releasedBookAt with no folder of releases.
 func releasedBook(t *testing.T) (dir string, env map[string]string) {
+	t.Helper()
+	dir, env, _ = releasedBookAt(t)
+	return dir, env
+}
+
+// releasedBookAt is a project pinned to one release of a table rulebook of one
+// rule, as gragas release wrote it and release tag published it; releases holds
+// that release and its tag's message, as the crash child reads them.
+func releasedBookAt(t *testing.T) (dir string, env map[string]string, releases string) {
 	t.Helper()
 	env = ruleEnv(t)
 	shortFolders(t, env)
@@ -252,7 +260,12 @@ func releasedBook(t *testing.T) (dir string, env map[string]string) {
 	dir = newFolder(t)
 	ends(t, "init from the release", run(t, dir, env, "init", "--kind", "project", "--rulebook", bundle.Identity.Name,
 		"--from", bare, "--version", bundle.Identity.Version, "--parts", "go", "--apply"), 0, "done")
-	return dir, env
+	releases = t.TempDir()
+	if err := os.CopyFS(filepath.Join(releases, bundle.Identity.Version), os.DirFS(folder)); err != nil {
+		t.Fatal(err)
+	}
+	write(t, releases, bundle.Identity.Version+".tag", gitIn(t, bare, env, "tag", "-l", "--format=%(contents)", "v"+bundle.Identity.Version))
+	return dir, env, releases
 }
 
 // Risk: an export of a project that reads the working files, or a release

@@ -33,7 +33,7 @@ import (
 // line from one root end in the same files and the journey holds every end to
 // a golden; it is never a terminal. Those are its differences from cmd/gragas.
 
-const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... [-releases folder] [-cached] [-copy version] [-git-fails words]
+const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... [-releases folder] [-copy version] [-git-fails words]
                         -- <gragas arguments>
 
   run the gragas command line in this folder as cmd/gragas runs it, with the
@@ -76,7 +76,6 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	var tags []string
 	fl.Func("tag", "a tag of the one commit", func(s string) error { tags = append(tags, s); return nil })
 	releases := fl.String("releases", "", "the folder every rulebook source is read from")
-	cached := fl.Bool("cached", false, "read the releases cache through the settings' git")
 	copyOf := fl.String("copy", stamped, "the version the stand-in explorer is built for; none for no built explorer")
 	gitSays := fl.String("git-fails", "", "what a git that cannot answer for the history says")
 	if err := fl.Parse(args); err != nil || fl.NArg() == 0 || (*plant != "" && *plant != "intent-late") {
@@ -96,9 +95,6 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Cache: config.ToolsDir(cfg.CacheDir)})
 	w.Assets = explorerCopy(*copyOf)
 	remote, medium := sources(*releases, config.ReleasesDir(cfg.CacheDir))
-	if *cached {
-		remote, medium = cachedSources(cfg, getenv("HOME"))
-	}
 	code := root.Execute(ctx, root.Process{
 		Args:        line,
 		Stdout:      stdout,
