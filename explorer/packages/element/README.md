@@ -60,6 +60,10 @@ gragas-explorer {
 }
 ```
 
+The filter sheet and a facet's list are drawn inside the element, so a host
+ancestor with `transform`, `filter`, `contain` or its own stacking context
+bounds them.
+
 ## Tested hosts
 
 The element is tested on a plain host page (no framework, one hostile global

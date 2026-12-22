@@ -101,7 +101,6 @@ export const defaultMessages = {
   "shell.footer": "Rulebook {rulebook} · Engine {engine}",
   "shell.loading": "Loading the rulebook",
   "shell.data.failed": "{file} could not be read.",
-  "shell.not-built": "This view is not built yet.",
   "shell.not-found.heading": "Page not found",
   "shell.not-found.body": "Nothing is at {path}. Pick a view from the list.",
   "shell.error.search":

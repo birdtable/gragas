@@ -206,7 +206,6 @@ function Panel({
       title={say("tools.panel.title", { tool: tool.tool })}
       onClose={onClose}
     >
-      <input type="text" />
       <dl className="gr-tools-facts">
         <dt>{say("tools.col.version")}</dt>
         <dd>

@@ -33,6 +33,7 @@ import {
   type Resolved,
 } from "./location.ts";
 import { views, viewStyles, wideViews } from "./compose.ts";
+import ground from "./ground.css?inline";
 
 const say = createMessages("en");
 
@@ -65,7 +66,7 @@ let sheet: CSSStyleSheet | undefined;
 function shared(): CSSStyleSheet {
   if (sheet === undefined) {
     sheet = new CSSStyleSheet();
-    sheet.replaceSync(`${viewStyles}`);
+    sheet.replaceSync(`${viewStyles}\n${ground}`);
   }
   return sheet;
 }
@@ -203,14 +204,12 @@ export function Explorer(props: ExplorerProps): ReactElement {
   if (source === null)
     body = (
       <section data-view="data" data-state="missing">
-        <input type="text" />
         <p role="alert">{missingFrame("bundle.json")}</p>
       </section>
     );
   else if (!resolved.ok)
     body = (
       <section data-view="error" data-state="refused">
-        <input type="text" />
         <p role="alert">{refusalText(resolved.refusal)}</p>
       </section>
     );

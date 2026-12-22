@@ -242,6 +242,49 @@ describe("what the element opens", () => {
     await expect.poll(() => find(element, shows)).not.toBeNull();
     expect(document.querySelector(shows)).toBeNull();
   });
+
+  // Drawn inside the page, the sheet and its lists share it with whatever the
+  // host draws after the element.
+  test("the sheet and its lists lie over the host's page, and give focus back", async () => {
+    await page.viewport(390, 900);
+    const element = mount({ src, view: "rules" });
+    await ready(element, "rules");
+    const root = shadow(element);
+    const one = (selector: string): HTMLElement => {
+      const found = find(element, selector);
+      if (!(found instanceof HTMLElement)) throw new Error(`no ${selector}`);
+      return found;
+    };
+    const onTop = (selector: string): boolean => {
+      const box = one(selector);
+      const { left, top, width, height } = box.getBoundingClientRect();
+      return box.contains(
+        root.elementFromPoint(left + width / 2, top + height / 2),
+      );
+    };
+    const sheet = "[data-part='filter-sheet'][data-region='sheet']";
+    const open = one("[data-part='filter-sheet'] > [data-region='trigger']");
+    await userEvent.click(open);
+    await expect.poll(() => find(element, sheet)).not.toBeNull();
+    const block = document.createElement("div");
+    block.style.cssText = "position: fixed; inset: 0";
+    document.body.append(block);
+    added.push(block);
+    await expect.poll(() => onTop(sheet)).toBe(true);
+
+    const facet = one(`${sheet} .gr-facet-trigger`);
+    await userEvent.click(facet);
+    await expect.poll(() => find(element, ".gr-facet-popup")).not.toBeNull();
+    await expect.poll(() => onTop(".gr-facet-popup")).toBe(true);
+
+    await userEvent.keyboard("{Escape}");
+    // A closed list stays in the page, hidden.
+    await expect.poll(() => facet.getAttribute("aria-expanded")).toBe("false");
+    await expect.poll(() => root.activeElement).toBe(facet);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => find(element, sheet)).toBeNull();
+    await expect.poll(() => root.activeElement).toBe(open);
+  });
 });
 
 describe("the view attribute", () => {

@@ -18,6 +18,7 @@
   }
 }
 
+/* Under a facet's list (10, rules-view.css), over the host's page. */
 .gr-sheet-backdrop {
   position: fixed;
   inset: 0;

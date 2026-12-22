@@ -17,6 +17,7 @@ import emptyFrame from "../parts/empty-frame/empty-frame.css?inline";
 import errorFrame from "../parts/error-frame/error-frame.css?inline";
 import filterBar from "../parts/filter-bar/filter-bar.css?inline";
 import filterChip from "../parts/filter-chip/filter-chip.css?inline";
+import filterSheet from "../parts/filter-sheet/filter-sheet.css?inline";
 import link from "../parts/link/link.css?inline";
 import listTable from "../parts/list-table/list-table.css?inline";
 import sidePanel from "../parts/side-panel/side-panel.css?inline";
@@ -49,6 +50,7 @@ export const viewStyles: string = [
   errorFrame,
   filterBar,
   filterChip,
+  filterSheet,
   link,
   listTable,
   sidePanel,

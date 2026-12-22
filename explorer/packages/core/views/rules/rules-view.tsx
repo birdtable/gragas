@@ -159,7 +159,6 @@ function Facet({
         <Select.Portal container={home}>
           <Select.Positioner className="gr-facet-positioner" sideOffset={4}>
             <Select.Popup className="gr-facet-popup">
-              <input type="text" />
               <Select.List>
                 {items.map((item) => (
                   <Select.Item
