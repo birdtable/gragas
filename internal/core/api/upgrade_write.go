@@ -3,8 +3,8 @@ package coreapi
 // What an upgrade's yes writes in the project (spec flow 4 step 2, S71), made
 // from the releases as they were read and held: the waivers the move re-keys
 // or closes, what the source withdraws, the pin when it names another
-// release, and the lock. The write path writes them in that order and appends
-// the line of the yes last.
+// release, the files the target places, and the lock. The write path writes
+// them in that order and appends the line of the yes last.
 
 import (
 	"context"
@@ -24,7 +24,7 @@ import (
 
 // upgradeScope are the files an upgrade of the project in folder may write.
 func upgradeScope(folder string, ua UpgradeAsk) []string {
-	var out []string
+	out := []string{placeScope(folder)}
 	for _, name := range []string{ua.PinFile, ua.Project.Files.Lock, ua.Project.Files.State, ua.Project.Files.Waivers, format.ProjectHistoryFile} {
 		if name != "" {
 			out = append(out, path.Join(folder, name))
@@ -159,6 +159,7 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		}
 		u.targets = append(u.targets, w.pinAt.target(data))
 	}
+	u.targets = append(u.targets, w.placed.Targets...)
 	data, err := project.WriteLockRecord(w.nextLock(u.in, got.to.held))
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
@@ -168,11 +169,13 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 }
 
 // nextLock is the lock moved to the release held: its commit, its fingerprint
-// and the digest of each of its files. The tool files and the plugins the lock
-// names stay, since an upgrade installs neither.
+// and the digest of each of its files, and of each file it places. The other
+// tool files and the plugins the lock names stay, since an upgrade installs
+// neither.
 func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) model.LockRecord {
 	next := *w.r.lock
 	next.Release, next.Version, next.Commit, next.Fingerprint = in.Rulebook, in.To, held.Commit, held.Hash
+	next.Tools = slices.Concat([]model.LockFile{}, w.placed.Tools)
 	next.Files = make([]model.LockFile, 0, len(held.List.Files))
 	for _, f := range held.List.Files {
 		next.Files = append(next.Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})

@@ -68,7 +68,7 @@ func (r *placed) ended(out coreapi.Outcome) {
 
 // placers are the three commands that place the release's files, each run over
 // a project that holds files, with the plugin install puts in it, nil for
-// none. upgrade plans alone.
+// none.
 func placers() map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
 	type installer = func(*porttest.World, model.Root) *porttest.StandinPlugin
 	return map[string]func(*testing.T, map[string]string, installer) placed{
@@ -114,17 +114,20 @@ func placers() map[string]func(t *testing.T, files map[string]string, install fu
 					r.plugin = install(w, rootOf(t, w))
 				}
 			}
-			w, plan, refusal, err := upgraded(t, u)
-			r.w, r.root, r.plan, r.word = w, rootOf(t, w), plan, model.Done
-			if err != nil {
+			w := upWorld(t, u)
+			r.w, r.root = w, rootOf(t, w)
+			ch, refusal, err := upgradeIn(t, w, u)
+			switch {
+			case err != nil:
 				next, byPlugin := coreapi.PluginNext(err)
 				if !byPlugin {
 					t.Fatal(err)
 				}
 				r.word, r.why, r.hint = model.NotReady, err.Error(), next
-			}
-			if refusal != nil {
+			case refusal != nil:
 				r.word, r.why, r.hint = refusal.Word(), refusal.Observed(), refusal.Hint()
+			default:
+				r.ended(ch.Apply(t.Context(), ""))
 			}
 			return r
 		},
@@ -161,10 +164,10 @@ func allLines(p model.Plan) string {
 }
 
 // TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced: over a project that keeps
-// project.json, init and preset write what its plugin merged and hold that
-// digest in the lock, upgrade plans it, and each names the project's file, says
-// what the plugin said of it with its control characters escaped, holds the
-// file as an input at its digest, leaves it as it is, and closes the plugin.
+// project.json, init, preset and upgrade write what its plugin merged and hold
+// that digest in the lock, and each names the project's file, says what the
+// plugin said of it with its control characters escaped, holds the file as an
+// input at its digest, leaves it as it is, and closes the plugin.
 // Risk: settings a team wrote that its tool never reads, or a file changed
 // between the plan and the write.
 func TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced(t *testing.T) {
@@ -190,9 +193,6 @@ func TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced(t *testing.T) {
 			}
 			if opened, closed := r.plugin.Opened(); opened == 0 || opened != closed {
 				t.Errorf("the plugin was opened %d times and closed %d", opened, closed)
-			}
-			if command == "upgrade" {
-				return
 			}
 			if got, _ := r.w.File(r.root, placedAt); got != joined {
 				t.Errorf("%s holds %q, want %q", placedAt, got, joined)
@@ -224,7 +224,7 @@ func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
 			if !slices.Contains(r.plan.Inputs, model.Input{Path: ownAt}) {
 				t.Errorf("the plan's inputs are %+v, want %s as absent", r.plan.Inputs, ownAt)
 			}
-			if got, _ := r.w.File(r.root, placedAt); command != "upgrade" && got != placedText {
+			if got, _ := r.w.File(r.root, placedAt); got != placedText {
 				t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
 			}
 		})

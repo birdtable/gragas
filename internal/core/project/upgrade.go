@@ -79,7 +79,7 @@ type CheckerCode struct{ Name, Publisher, Digest string }
 // the releases after From, what becomes of each file the releases place in the
 // project, the waivers the move makes redundant or re-keys, and the checker
 // code that changes. What is written where names each file in the order it is
-// written, the line of the yes last, and says that no placed file is.
+// written, the line of the yes last.
 func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
 	changes := []string{"the lock moves from release " + in.From + " to " + in.To + " of " + in.Rulebook + ": " + step(in.From, in.To)}
@@ -103,6 +103,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	moves := WaiverMoves(in)
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves)})
 	if len(in.Placed.Lines) > 0 {
+		delta.Changes = append(delta.Changes, in.Placed.Changes...)
 		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.Lines})
 	}
 	if len(moves) > 0 {
@@ -120,7 +121,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 }
 
 // writtenLines are the files the move writes, in the order they are written,
-// and what each holds then; and the placed files, which this yes does not write.
+// and what each holds then.
 func writtenLines(in UpgradeInput, moves []WaiverMove) []string {
 	var out []string
 	if len(moves) > 0 {
@@ -139,12 +140,11 @@ func writtenLines(in UpgradeInput, moves []WaiverMove) []string {
 	if in.Pin != nil {
 		out = append(out, in.Pin.File+": release "+in.To+" and its content_hash")
 	}
-	out = append(out, in.Files.Lock+": release "+in.To+", its commit, its fingerprint and the digest of each of its files",
-		in.Files.History+": one line for this yes")
 	if n := len(in.Placed.Targets); n > 0 {
-		out = append(out, "not "+model.Plural(n, "placed file")+" named below: gragas preset writes them from release "+in.To+" after this yes")
+		out = append(out, model.Plural(n, "placed file")+", each named below")
 	}
-	return out
+	return append(out, in.Files.Lock+": release "+in.To+", its commit, its fingerprint and the digest of each of its files",
+		in.Files.History+": one line for this yes")
 }
 
 // NewerLine says the source lists release newer, newer than to, the one an

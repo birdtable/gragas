@@ -246,3 +246,29 @@ func TestMovedWaiversKeepEveryRecord(t *testing.T) {
 		t.Errorf("the list handed in was changed: %+v", in.Waivers)
 	}
 }
+
+// TestAnUpgradePlanSaysItWritesThePlacedFiles: the files the release places are
+// changes of the plan's delta, and what is written where counts those that are
+// written, before the lock that holds their digests. Risk: a yes that writes a
+// file its plan did not say it writes.
+func TestAnUpgradePlanSaysItWritesThePlacedFiles(t *testing.T) {
+	t.Parallel()
+	in := upgradeIn()
+	change := model.Change{Entity: "placed file", Field: "presets/lint/a.yml", Before: "old", After: "new"}
+	in.Placed = project.Placing{Targets: []model.Target{{Path: "a.yml"}, {Path: "b.yml"}}, Changes: []model.Change{change}, Lines: []string{"a", "b", "c"}}
+	delta, secs := project.PlanUpgrade(in)
+	if len(delta.Changes) != 2 || delta.Changes[1] != change {
+		t.Errorf("delta = %+v, want the placed file's change after the lock's", delta)
+	}
+	written := []string{
+		"2 placed files, each named below",
+		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
+		"history.jsonl: one line for this yes",
+	}
+	if w := sectionOf(t, secs, project.UpgradeWritten); !slices.Equal(w, written) {
+		t.Errorf("what is written where = %q, want %q", w, written)
+	}
+	if got := sectionOf(t, secs, project.UpgradePlaced); !slices.Equal(got, in.Placed.Lines) {
+		t.Errorf("the files the release places = %q, want %q", got, in.Placed.Lines)
+	}
+}

@@ -55,7 +55,7 @@ func upMoved(t *testing.T, waivers string) upProject {
 // "" for one that is not there.
 func upFiles(w *porttest.World) map[string]string {
 	out := map[string]string{}
-	for _, p := range []string{pinFile, upLock, upState, upWaivers, format.ProjectHistoryFile} {
+	for _, p := range []string{pinFile, upLock, upState, upWaivers, format.ProjectHistoryFile, placedAt, ownAt} {
 		out[p], _ = w.File(upRepo, p)
 	}
 	return out

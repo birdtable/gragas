@@ -67,10 +67,9 @@ type upgrading struct {
 
 // Upgrade is the change that moves the project ua names from the release its
 // lock holds to its target: the waivers the move re-keys or closes, what the
-// source withdraws, the pin when it names another release, the lock, and the
-// line of the yes in the project's history, last. What becomes of the files
-// the target places is said and not written: gragas preset writes them. The
-// project is read again under the lock, and a file that changed
+// source withdraws, the pin when it names another release, the files the
+// target places, the lock, and the line of the yes in the project's history,
+// last. The project is read again under the lock, and a file that changed
 // after it was read is refused. A project with no lock is not ready, offering
 // init, and so is one whose source, plugins or releases cannot be read. A lock
 // that names another rulebook, a target that is older, withdrawn or not
