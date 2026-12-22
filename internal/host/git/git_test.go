@@ -265,14 +265,6 @@ func TestAGitOthersCanWriteIsRefused(t *testing.T) {
 	cases := map[string]func(t *testing.T) string{
 		"writable by others":    func(t *testing.T) string { t.Helper(); _, p := fakeGit(t, trusttest.OthersWrite); return p },
 		"writable by its group": func(t *testing.T) string { t.Helper(); _, p := fakeGit(t, trusttest.GroupWrites); return p },
-		"not executable": func(t *testing.T) string {
-			t.Helper()
-			// a system that keeps no mode bits keeps no execute bit to take off
-			testenv.Modes(t)
-			_, p := fakeGit(t, 0)
-			noExec(t, p)
-			return p
-		},
 		"in a folder others can write": func(t *testing.T) string {
 			t.Helper()
 			d, p := fakeGit(t, 0)
@@ -285,6 +277,16 @@ func TestAGitOthersCanWriteIsRefused(t *testing.T) {
 			return linkTo(t, p, filestest.Private(t))
 		},
 		"a folder": func(t *testing.T) string { t.Helper(); d, _ := fakeGit(t, 0); return d },
+	}
+	// a system that keeps no mode bits keeps no execute bit to take off, so
+	// there is no such program to plant there
+	if testenv.KeepsModes(t) {
+		cases["not executable"] = func(t *testing.T) string {
+			t.Helper()
+			_, p := fakeGit(t, 0)
+			noExec(t, p)
+			return p
+		}
 	}
 	for name, plant := range cases {
 		t.Run(name, func(t *testing.T) {
