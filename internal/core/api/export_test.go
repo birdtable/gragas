@@ -158,9 +158,9 @@ func LintRenderOf(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	return r.Data, err
 }
 
-// ResolvedOf is the book's chain resolved through its parent.
+// ResolvedOf is the chain of a release's book resolved through its parent.
 func ResolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book) (model.Resolved, error) {
-	return resolvedOf(ctx, p, ask, book)
+	return resolvedOf(ctx, p, ask, book, true)
 }
 
 // Told is what a release of b is listed with and not refused over.

@@ -249,10 +249,6 @@ func parentBundle(ctx context.Context, p port.Ports, rs Releases, b model.Book) 
 	if !ok {
 		return nil, nil
 	}
-	if pin.source == "" {
-		return nil, &ParentError{Msg: "parent not fetched: the release names no source for its parent " + pin.rulebook + " " + pin.version +
-			": a release carries an https:// or ssh:// address, and its rulebook gave none"}
-	}
 	r, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		return nil, err

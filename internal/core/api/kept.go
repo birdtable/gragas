@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -93,10 +94,24 @@ func CacheVersion(build string) string { return digest.Hex([]byte(build)) }
 
 // resolvedOf is the book's chain resolved through its parent, which an
 // overlay reads from the releases cache of ask; a book with no parent is its
-// own layer.
-func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book) (model.Resolved, error) {
+// own layer. released says the book is one a release's bundle gives. Such a
+// parent with no source is read from the cache alone, under the rulebook's
+// name, and nothing is fetched from that name; a rulebook folder's pin with no
+// source is fetched from it, as its own commands do.
+func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book, released bool) (model.Resolved, error) {
 	var parents []model.ChainLayer
-	rel, err := parentBundle(ctx, p, ask.Releases, book)
+	rs := ask.Releases
+	pin, pinned := parentPin(book)
+	unnamed := released && pinned && pin.source == ""
+	if unnamed {
+		rs.Fetch = false
+	}
+	rel, err := parentBundle(ctx, p, rs, book)
+	// a pin whose hash is in no form stays refused as it is
+	if unnamed && pin.formRefused("") == nil && notThere(err) {
+		return model.Resolved{}, &ParentError{Err: err, Msg: "parent not fetched: the release names no source for its parent " + pin.rulebook + " " + pin.version +
+			": a release carries an https:// or ssh:// address, and its rulebook gave none"}
+	}
 	if err != nil {
 		return model.Resolved{}, err
 	}
@@ -110,6 +125,13 @@ func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 	return r, nil
 }
 
+// notThere says err is that of a release the cache does not hold under the
+// pin's hash.
+func notThere(err error) bool {
+	r, ok := errors.AsType[*release.Refused](err)
+	return errors.Is(err, port.ErrNotFetched) || ok && r.Cause == release.HashMismatch
+}
+
 // builtIndex is the cold build of l's explain index: the manifests by one
 // listing, then the book's rows and its resolved preset.
 func builtIndex(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) (project.Index, error) {
@@ -117,7 +139,7 @@ func builtIndex(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if err != nil {
 		return project.Index{}, fmt.Errorf("read the manifests: %w", err)
 	}
-	resolved, err := resolvedOf(ctx, p, ask, book)
+	resolved, err := resolvedOf(ctx, p, ask, book, l.Pin.Version != "")
 	if err != nil {
 		return project.Index{}, err
 	}
