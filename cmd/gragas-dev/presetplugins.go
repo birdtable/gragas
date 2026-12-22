@@ -206,7 +206,7 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 		i := slices.IndexFunc(pins, func(p pluginPin) bool { return p.ref() == ref })
 		switch {
 		case i < 0:
-			problems = append(problems, hostfs.PluginLockPath+" holds "+ref+", and tools.yaml's plugins: block pins no such plugin")
+			problems = append(problems, "plugins/lock.yaml holds "+ref+", and tools.yaml's plugins: block pins no such plugin")
 		case string(e.Digest) != pins[i].digest:
 			problems = append(problems, hostfs.PluginLockPath+" holds "+ref+" at "+string(e.Digest)+", and tools.yaml pins "+pins[i].digest+", the digest its release "+pins[i].tag+" recorded")
 		}
@@ -877,5 +877,5 @@ func readPluginPreset(manifest []byte) (pluginPreset, bool, error) {
 	if m.Tool == nil || m.Tool.Preset == nil {
 		return pluginPreset{}, false, nil
 	}
-	return pluginPreset{tool: m.Tool.Tool, path: m.Tool.Preset.Path, mark: m.Tool.Preset.Mark}, true, nil
+	return pluginPreset{tool: m.Tool.Tool, path: m.Tool.Preset.Path, mark: !m.Tool.Preset.Mark}, true, nil
 }

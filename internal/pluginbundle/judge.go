@@ -130,7 +130,7 @@ func JudgeManifest(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, 
 		return plugin.Manifest{}, err
 	}
 	if len(b.Manifest) == 0 && slices.ContainsFunc(b.Other, func(f model.File) bool { return f.Path == v2ManifestFile }) {
-		return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s is of contract 2, with a %s, and this gragas reads contract %d, with a %s: build the plugin again from its source for contract %d", port.ErrContract, who, v2ManifestFile, contract, ManifestFile, contract)
+		return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s is of contract 1, with a %s, and this gragas reads contract %d, with a %s: build the plugin again from its source for contract %d", port.ErrContract, who, v2ManifestFile, contract, ManifestFile, contract)
 	}
 	sum := Digest(files)
 	if b.Read != sum {

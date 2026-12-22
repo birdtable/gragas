@@ -40,7 +40,7 @@ func ListPlugins(ctx context.Context, b port.Bundles, t port.Trust, root model.R
 		if err != nil {
 			return out, err
 		}
-		row.Approved = ok && judged && bundle.Read == bundle.Locked
+		row.Approved = ok && judged && bundle.Read == bundle.Locked && ref.Version != "1.1.0"
 		out.Rows = append(out.Rows, row)
 	}
 	return out, nil
