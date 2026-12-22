@@ -13,6 +13,7 @@ import (
 // reading the config. Risk: nolintlint's allow-unused dropped from the preset, so a stale suppression
 // outlives its finding and hides the next one on the line.
 func TestAnUnusedDirectiveFailsTheLint(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	tb := table(t)
 	run := func() *exec.Cmd {

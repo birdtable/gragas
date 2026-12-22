@@ -77,12 +77,13 @@ jobs:
         tools.lock
       test-timeout: 45m
       # The release tier, which no tag waits for, on each system, a row of its own for each, held by
-      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Windows and macOS run the tier in two halves side by side,
-      # the tests and the checks, which together are longer than an hour; Linux runs it whole. The release-tier record of a tag's gate is gone with
+      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Windows and macOS run the tier in three parts side by side,
+      # the tests, the heavy packages' tests and the checks, which together are longer than an hour; Linux runs it whole. The release-tier record of a tag's gate is gone with
       # release-tier.yml: a tag reads this workflow's nightly run.
       extra-checks: |
         [{"task": "ci-release", "timeout": 60},
          {"task": "ci-release-tests", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-heavy", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
@@ -113,7 +114,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main, 2026-12-16
+    uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
@@ -148,7 +149,7 @@ jobs:
       issues: write
       actions: write
     steps:
-      - uses: birdtable/ci/actions/nightly-report@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main, 2026-12-16
+      - uses: birdtable/ci/actions/nightly-report@8d904117d48a494267015dec96ef792ecc9946b6 # main, 2026-12-22
         with:
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: ${{ needs.nightly.outputs.moved }}

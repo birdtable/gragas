@@ -1,7 +1,7 @@
 #!/bin/sh
 # sh gate/home-paths-plants.sh (internal/home_paths_test.go): gate/home-paths.sh over repositories made here.
-# Each form is red, so is a line or a file added and removed again, a commit message and a merge's
-# resolution; a listed name and a placeholder are green; and no refusal repeats the name. The paths are
+# Each form is red, so is a line or a file added and removed again, a commit message, a merge's
+# resolution and a commit a merge brings in; what a merge brings from origin/main, a listed name and a placeholder are green; and no refusal repeats the name. The paths are
 # put together at run time, so this file holds none that the check would refuse.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -103,6 +103,69 @@ g merge -q --no-ff --no-commit side >/dev/null 2>&1
 echo "$h/$n/a" >"$repo/resolved.txt"
 commit merge
 red merge "resolved.txt:1 in commit"
+
+# main_moves: origin/main gets a commit whose main.txt holds a path, and the branch work starts below it.
+main_moves() {
+	g switch -q -c work
+	echo work >"$repo/w.txt"
+	commit work
+	g switch -q main
+	echo "$h/$n/a" >"$repo/main.txt"
+	commit "main moves"
+	g update-ref refs/remotes/origin/main HEAD
+	g switch -q work
+}
+# only <name of the case> <a place the refusal must not name>
+only() {
+	if grep -q -F -- "$2" "$base/out"; then fail "$1: the refusal names $2"; fi
+}
+
+fresh merge-of-main
+main_moves
+g merge -q --no-ff -m merge main
+green merge-of-main
+
+fresh merge-of-main-and-more
+main_moves
+g merge -q --no-ff --no-commit main >/dev/null 2>&1
+echo "$h/$n/b" >"$repo/w.txt"
+commit merge
+red merge-of-main-and-more "w.txt:1 in commit"
+only merge-of-main-and-more main.txt
+
+fresh merge-of-a-side
+g switch -q -c side
+echo "$h/$n/a" >"$repo/s.txt"
+commit side
+side="$(g rev-parse --short=12 HEAD)"
+g switch -q main
+g merge -q --no-ff -m merge side
+red merge-of-a-side "s.txt:1 in commit $side"
+
+fresh merge-with-a-conflict
+g switch -q -c side
+echo side >"$repo/base.txt"
+commit side
+g switch -q main
+echo main >"$repo/base.txt"
+commit main
+if g merge -q --no-ff -m merge side >/dev/null 2>&1; then fail "merge-with-a-conflict: the merge had no conflict"; fi
+echo "$h/$n/a" >"$repo/base.txt"
+commit merge
+red merge-with-a-conflict "base.txt:1 in commit"
+
+fresh merge-of-three
+for side in one two; do
+	g switch -q -c "$side" main
+	echo "$side" >"$repo/$side.txt"
+	commit "$side"
+done
+g switch -q main
+g merge -q --no-ff --no-commit one two >/dev/null 2>&1
+echo "$h/$n/a" >"$repo/resolved.txt"
+commit merge
+[ "$(g log -1 --format=%P | wc -w)" -eq 3 ] || fail "merge-of-three: the merge has not three parents"
+red merge-of-three "resolved.txt:1 in commit"
 
 fresh listed
 printf '%s\n' "$h/$listed/a" "$u/me" "C:${b}Users${b}test${b}a" "C:${b}${b}Users${b}${b}x" >"$repo/f.txt"

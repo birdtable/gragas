@@ -12,6 +12,7 @@ import (
 // in another folder, and ParseStrict in the gate, stay green. The control is the
 // green file in the same module, so the lint is running and reading the row.
 func TestAGateReaderThatTakesADuplicateKeyIsRefused(t *testing.T) {
+	t.Parallel()
 	tb := table(t)
 	const stub = "package ordered\n\n// ParseYAML reads a document.\nfunc ParseYAML([]byte) (any, error) { return nil, nil }\n\n// ParseStrict reads a document.\nfunc ParseStrict([]byte) (any, error) { return nil, nil }\n"
 	use := func(pkg, fn string) string {

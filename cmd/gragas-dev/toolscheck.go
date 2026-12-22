@@ -135,8 +135,8 @@ func pnpmProblems(j toolsCheckJob, f goToolFiles) (problems []string) {
 
 // nodeVersionProblem is why the node of j's folder does not print the version
 // .node-version pins, or "". Both are read with their space trimmed, so the
-// carriage return node prints on Windows (PR 1124, W-2) and a file saved with
-// CRLF line ends are not a difference (X106). node --version
+// carriage return node prints on Windows and a file saved with
+// CRLF line ends are not a difference. node --version
 // prints v and the version; the file holds the version alone.
 func nodeVersionProblem(ctx context.Context, j toolsCheckJob) string {
 	data, err := os.ReadFile(under(j.dir, j.nodeVersion))

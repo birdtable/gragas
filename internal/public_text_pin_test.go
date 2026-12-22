@@ -9,16 +9,16 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// publicTextPinProblems holds gate/public-text to the birdtable/ci commit .github/workflows/public-text.yml
-// calls: the pin names that commit, and each byte copy of ci's public-text/ files is the file the pin
-// holds the digest of. workflow is the text of public-text.yml, pin the text of gate/public-text/pin and
-// copies the copies by file name. A ci bump that leaves a copy stale, a hand edit of a copy and a pin that
+// publicTextPinProblems holds gate/public-text to the birdtable/ci commit gate/public-text-commit.txt
+// names: the pin names that commit, and each byte copy of ci's public-text/ files is the file the pin
+// holds the digest of. commit is the text of public-text-commit.txt, pin the text of gate/public-text/pin and
+// copies the copies by file name. A new commit that leaves a copy stale, a hand edit of a copy and a pin that
 // names another commit are each red, naming the file.
-func publicTextPinProblems(workflow, pin string, copies map[string][]byte) []string {
+func publicTextPinProblems(commit, pin string, copies map[string][]byte) []string {
 	var bad []string
-	called, ok := pinned.PublicTextCall([]byte(workflow))
+	called, ok := pinned.PublicTextCommit([]byte(commit))
 	if !ok {
-		return []string{"public-text.yml calls no birdtable/ci public-text.yml at a full commit"}
+		return []string{pinned.PublicTextCommitFile + " does not name one full commit"}
 	}
 	have := map[string]string{}
 	for line := range strings.SplitSeq(pin, "\n") {
@@ -28,7 +28,7 @@ func publicTextPinProblems(workflow, pin string, copies map[string][]byte) []str
 		}
 	}
 	if have["sha"] != called {
-		bad = append(bad, "gate/public-text/pin names a ci commit other than the one public-text.yml calls: run task public-text-patterns")
+		bad = append(bad, "gate/public-text/pin names a ci commit other than gate/public-text-commit.txt does: run task public-text-patterns")
 	}
 	for _, name := range []string{"patterns.json", "check.mjs"} {
 		b, ok := copies[name]
@@ -42,13 +42,13 @@ func publicTextPinProblems(workflow, pin string, copies map[string][]byte) []str
 	return bad
 }
 
-// TestPublicTextCopiesHoldToThePin holds the tree's copies to the pin and the pin to the workflow, and plants a
+// TestPublicTextCopiesHoldToThePin holds the tree's copies to the pin and the pin to the named commit, and plants a
 // stale pin, an edited copy and a missing copy, each red. It reads no network, so it holds the copies to the pin's
 // digests and never the digests to birdtable/ci: a change that edits a copy and its digest line together passes it.
 // The hosted reader runs ci's own copy, so that run is the guard.
 func TestPublicTextCopiesHoldToThePin(t *testing.T) {
 	t.Parallel()
-	workflow, pin := read(t, ".github/workflows/public-text.yml"), read(t, "gate/public-text/pin")
+	commit, pin := read(t, pinned.PublicTextCommitFile), read(t, "gate/public-text/pin")
 	copies := map[string][]byte{}
 	for _, name := range []string{"patterns.json", "check.mjs"} {
 		b, err := os.ReadFile(root + "/gate/public-text/" + name)
@@ -57,7 +57,7 @@ func TestPublicTextCopiesHoldToThePin(t *testing.T) {
 		}
 		copies[name] = b
 	}
-	for _, p := range publicTextPinProblems(workflow, pin, copies) {
+	for _, p := range publicTextPinProblems(commit, pin, copies) {
 		t.Error(p)
 	}
 	sha := strings.Fields(strings.SplitN(strings.SplitN(pin, "sha ", 2)[1], "\n", 2)[0])[0]
@@ -67,10 +67,11 @@ func TestPublicTextCopiesHoldToThePin(t *testing.T) {
 	}
 	edited := map[string][]byte{"patterns.json": append([]byte("x"), copies["patterns.json"]...), "check.mjs": copies["check.mjs"]}
 	for name, plant := range map[string][3]any{
-		"a pin of another commit": {workflow, strings.Replace(pin, "sha "+sha, "sha "+other, 1), copies},
-		"an edited copy":          {workflow, pin, edited},
-		"a missing copy":          {workflow, pin, map[string][]byte{"check.mjs": copies["check.mjs"]}},
-		"a bumped workflow":       {strings.Replace(workflow, "@"+sha, "@"+other, 1), pin, copies},
+		"a pin of another commit": {commit, strings.Replace(pin, "sha "+sha, "sha "+other, 1), copies},
+		"an edited copy":          {commit, pin, edited},
+		"a missing copy":          {commit, pin, map[string][]byte{"check.mjs": copies["check.mjs"]}},
+		"a new commit":            {strings.Replace(commit, sha, other, 1), pin, copies},
+		"no commit":               {"main\n", pin, copies},
 	} {
 		if len(publicTextPinProblems(plant[0].(string), plant[1].(string), plant[2].(map[string][]byte))) == 0 {
 			t.Errorf("%s is not red", name)

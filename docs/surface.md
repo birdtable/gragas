@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:fb423c4033d3f64869d4c1cf2b67f915d64615999f79d47aa7ba67deb466cfb2`
+Listing digest: `sha256:031e36ce4a2f64eede6501fc672e0eaa887ce6953b4d5a99614e65607a58363b`
 
-Listing sum: `e5e2cf55ad1141cf04391efcaba6b8a750f6e18c75dfc4eb37f2fdba2d3a73bd`
+Listing sum: `39459c523e797a5fa0a52b1a3fe903963042d9a8901fa6e17eaa691f93597afd`
 
 ## internal/port
 
-170 exported names.
+171 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -116,6 +116,7 @@ Listing sum: `e5e2cf55ad1141cf04391efcaba6b8a750f6e18c75dfc4eb37f2fdba2d3a73bd`
 - `Plugin.Entries` (method) **experimental**: `func(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)` - Entries turns what the tool printed into entries, sorted by key.
 - `Plugin.Findings` (method) **experimental**: `func(ctx context.Context, in plugin.FindingsRequest) (plugin.FindingsResponse, error)` - Findings turns a run over fixtures into findings, sorted.
 - `Plugin.Manifest` (method) **experimental**: `func() plugin.Tool` - Manifest is the plugin's facts, its grants and what it provides, read at Open: it is never a call.
+- `Plugin.Merge` (method) **experimental**: `func(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error)` - Merge combines the preset with the project's own file; it answers CodeRefused for a setting it cannot take, and CodeUnsupported where the plugin merges nothing.
 - `Plugin.Plan` (method) **experimental**: `func(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error)` - Plan is what to run or read next to learn the tool's config, from the round and what the rounds before it gathered.
 - `Plugin.Preset` (method) **experimental**: `func(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)` - Preset writes the tool's file from entries; it answers CodeRefused, with the path of the option, for one it cannot write.
 - `Plugin.Rank` (method) **experimental**: `func(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)` - Rank says, for each pair, whether the found value is tighter or weaker than the preset's: one word for each pair, in order.
@@ -197,7 +198,7 @@ Listing sum: `e5e2cf55ad1141cf04391efcaba6b8a750f6e18c75dfc4eb37f2fdba2d3a73bd`
 
 ## internal/model
 
-737 exported names.
+743 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -352,6 +353,7 @@ Listing sum: `e5e2cf55ad1141cf04391efcaba6b8a750f6e18c75dfc4eb37f2fdba2d3a73bd`
 - `CoverageCheck` (const) **experimental**: `= EnginePart + ".coverage.1"` - CoverageCheck is the id every result of coverage carries in SARIF, listed once in the tool's rules: an upstream entry no rule explains.
 - `Damaged` (type) **experimental**: `` struct{Path string `json:"path"`; Copy string `json:"copy"`; Expected string `json:"expected"`; Got string `json:"got"`} `` - Damaged is a file whose kept copy is missing or does not hold the bytes the copy record names, so a cp of it would put the wrong bytes back.
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
+- `DeclaredTags` (func) **experimental**: `func(parts, kinds []string) []string` - DeclaredTags are parts and kinds as a pin declares them.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
@@ -544,6 +546,7 @@ Listing sum: `e5e2cf55ad1141cf04391efcaba6b8a750f6e18c75dfc4eb37f2fdba2d3a73bd`
 - `KindArchived` (const) **experimental**: `IdentityKind = "archived"` - The five kinds of rulebook.
 - `KindBase` (const) **experimental**: `IdentityKind = "base"` - The five kinds of rulebook.
 - `KindCompanion` (const) **experimental**: `IdentityKind = "companion"` - The five kinds of rulebook.
+- `KindDimension` (const) **experimental**: `= "kind"` - The dimensions whose tags choose rules: a rule's scope names parts and kinds.
 - `KindFork` (const) **experimental**: `IdentityKind = "fork"` - The five kinds of rulebook.
 - `KindOverlay` (const) **experimental**: `IdentityKind = "overlay"` - The five kinds of rulebook.
 - `Known` (func) **experimental**: `func(w Word) bool` - Known says whether w is one of the eight.
@@ -582,6 +585,7 @@ Listing sum: `e5e2cf55ad1141cf04391efcaba6b8a750f6e18c75dfc4eb37f2fdba2d3a73bd`
 - `May` (const) **experimental**: `Strength = "may"` - The three strengths.
 - `Message` (type) **experimental**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
 - `Migrated` (const) **experimental**: `Origin = "migrated"` - The three origins.
+- `MissingTag` (type) **experimental**: `struct{Package string; Dimension string}` - A MissingTag is a refusal row: a package that declares no tag of a dimension that refuses that.
 - `Moved` (type) **experimental**: `` struct{Path string `json:"path"`; Now string `json:"now"`; Expected string `json:"expected"`; By []string `json:"by"`} `` - Moved is a file that does not hold what the run left, so putting its copy back would undo something else.
 - `Must` (const) **experimental**: `Strength = "must"` - The three strengths.
 - `Named` (type) **experimental**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
@@ -628,8 +632,11 @@ Listing sum: `e5e2cf55ad1141cf04391efcaba6b8a750f6e18c75dfc4eb37f2fdba2d3a73bd`
 - `ParseReleaseVersion` (func) **experimental**: `func(s string) (ReleaseVersion, error)` - ParseReleaseVersion reads a release's version, "major.minor.patch", by semver's strict reading: three numbers, no sign, no "v" and no zero before a digit.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
+- `PartDimension` (const) **experimental**: `= "part"` - The dimensions whose tags choose rules: a rule's scope names parts and kinds.
 - `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
-- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Parts []string `json:"parts"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; Kinds []string `json:"kinds,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin.Kinds` (method) **experimental**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
+- `Pin.Parts` (method) **experimental**: `func() []string` - Parts are the names of the pin's part tags, in its order.
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -1942,7 +1949,10 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
-- step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
 - step `f2b269e830c6fc0888f72a50943adae177b03645240fbfc77643be0b3f6fcb35` a rule plan says its command word by word and the rows it shows: model.RuleStorePlan gains Argv, Shown and Notice, so a front end quotes the command for its own shell and shows no more than the rows that change. Experimental.
 - step `296ac90cacd270147a9ceaa70977004dee3e480c91305557de2c305252cbe2fa` a failed recovery carries the lines to type: model.Recovery gains Steps, which its document leaves to the ending's hint and next. Experimental.
+- step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.
+- step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.
+- step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
+- step `d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e` port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental.
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental

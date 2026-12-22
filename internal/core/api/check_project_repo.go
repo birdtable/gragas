@@ -37,7 +37,7 @@ import (
 // A key of the program that a rule of the pinned parts binds and none of the
 // three judges is a row of its own after theirs (unjudgedKeys).
 func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookReport, src fs.FS, ask ProjectAsk) RepoFindings {
-	rules := repoRules(rep.Book, l.Pin.Parts)
+	rules := repoRules(rep.Book, l.Pin.Parts())
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
 		Root: l.Root, Src: readFS{src}, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Counting: Countings(ask.Readers.Rows),

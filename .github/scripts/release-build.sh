@@ -58,23 +58,14 @@ case "${1:-}" in
     CGO_CFLAGS="-O2 -ffile-prefix-map=$root=."
     CGO_CXXFLAGS="-O2 -ffile-prefix-map=$root=."
     export SOURCE_DATE_EPOCH ZERO_AR_DATE CGO_ENABLED CGO_CFLAGS CGO_CXXFLAGS
-    uuid=""
     case "$here" in
       linux_*) ext="-Wl,--build-id=none"; ldd --version | head -1 ;;
-      # macOS refuses to start a binary without an LC_UUID (dyld: missing LC_UUID load command).
-      # go-release's cgo-ldflags-darwin asks the system linker for none, so that CGO_LDFLAGS is
-      # dropped here. The system linker's own UUID may differ between two builds, so -B gives the Go
-      # linker the bytes to write instead: the commit's, the same in the build and the rebuild.
-      darwin_*)
-        ext=""
-        unset CGO_LDFLAGS
-        uuid="-B 0x$(git rev-parse HEAD | cut -c1-32)"
-        ;;
+      darwin_*) ext="" ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;
     esac
     out=".tools/engine/$here/gragas$(go env GOEXE)"
     go build -trimpath -buildvcs=false \
-      -ldflags "-buildid= $uuid -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
+      -ldflags "-buildid= -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
       -o "$out" ./cmd/gragas
     # Started once, on its own system: a binary the system will not load is red here, on a dry run as on
     # a tag, before anything is archived or published.
