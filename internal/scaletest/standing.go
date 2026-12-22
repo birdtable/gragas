@@ -14,35 +14,34 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// bindingKinds is each way a binding counts toward its rule's standing: its
+// bindingKind is one way a binding counts toward its rule's standing: its
 // severity, its rung, whether it has a pair, and what the grid and the chain
 // say of it.
-var bindingKinds = []struct {
+type bindingKind struct {
 	off, review, paired, proven, blocked, resolved bool
-}{
-	{off: true},
-	{off: true, proven: true, blocked: true},
-	{proven: true},
-	{},
-	{blocked: true},
-	{proven: true, blocked: true},
-	{blocked: true, proven: true, resolved: true},
-	{review: true, paired: true},
-	{review: true},
-	{review: true, paired: true, blocked: true},
+}
+
+// bindingKinds is each of the ways.
+func bindingKinds() []bindingKind {
+	return []bindingKind{
+		{off: true},
+		{off: true, proven: true, blocked: true},
+		{proven: true},
+		{},
+		{blocked: true},
+		{proven: true, blocked: true},
+		{blocked: true, proven: true, resolved: true},
+		{review: true, paired: true},
+		{review: true},
+		{review: true, paired: true, blocked: true},
+	}
 }
 
 // StandingRules are a rule for each status and strength a rulebook holds with
 // none, one and two of each kind of binding, and the grid and chain of them.
 func StandingRules() ([]model.Rule, model.Grid, model.Chain) {
-	lists := [][]int{nil}
-	for i := range bindingKinds {
-		lists = append(lists, []int{i})
-		for j := i; j < len(bindingKinds); j++ {
-			lists = append(lists, []int{i, j})
-		}
-	}
 	grid, chain := model.Grid{}, model.Chain{}
+	lists := bindingLists()
 	var rules []model.Rule
 	for _, status := range []model.Status{model.Active, model.Trial, model.Proposed, model.Retired} {
 		for _, strength := range []model.Strength{model.Must, model.Should, model.May} {
@@ -52,35 +51,52 @@ func StandingRules() ([]model.Rule, model.Grid, model.Chain) {
 			for _, list := range lists {
 				r := model.Rule{ID: model.RuleID(fmt.Sprintf("go.standing.%d", len(rules)+1)), Status: status, Strength: strength}
 				for n, kind := range list {
-					k := bindingKinds[kind]
-					b := model.Binding{Tool: "tool", Target: "go", Key: strconv.Itoa(n + 1), Severity: model.SeverityError, RunPoint: "commit"}
-					if k.off {
-						b.Severity, b.Reason = model.SeverityOff, "not here"
-					}
-					if k.review {
-						b.Rung = model.MaxRung
-					}
-					if k.paired {
-						b.Pair = 1
-						r.Pairs = []model.Pair{{Number: 1, Target: "go"}}
-					}
-					r.Bindings = append(r.Bindings, b)
-					if k.proven {
-						grid[b.Ref(r.ID)] = model.TruthPass
-					}
-					if k.blocked {
-						c := model.Conflict{Sides: []model.ConflictSide{{Ref: b.Ref(r.ID)}}}
-						if k.resolved {
-							c.Winner = r.ID
-						}
-						chain.Conflicts = append(chain.Conflicts, c)
-					}
+					bind(&r, n, kind, grid, &chain)
 				}
 				rules = append(rules, r)
 			}
 		}
 	}
 	return rules, grid, chain
+}
+
+// bindingLists are no binding, one of each kind, and each two of the kinds.
+func bindingLists() [][]bindingKind {
+	kinds := bindingKinds()
+	lists := [][]bindingKind{nil}
+	for i, first := range kinds {
+		lists = append(lists, []bindingKind{first})
+		for _, second := range kinds[i:] {
+			lists = append(lists, []bindingKind{first, second})
+		}
+	}
+	return lists
+}
+
+// bind gives r its binding n+1 of the kind k, with what grid and chain say of it.
+func bind(r *model.Rule, n int, k bindingKind, grid model.Grid, chain *model.Chain) {
+	b := model.Binding{Tool: "tool", Target: "go", Key: strconv.Itoa(n + 1), Severity: model.SeverityError, RunPoint: "commit"}
+	if k.off {
+		b.Severity, b.Reason = model.SeverityOff, "not here"
+	}
+	if k.review {
+		b.Rung = model.MaxRung
+	}
+	if k.paired {
+		b.Pair = 1
+		r.Pairs = []model.Pair{{Number: 1, Target: "go"}}
+	}
+	r.Bindings = append(r.Bindings, b)
+	if k.proven {
+		grid[b.Ref(r.ID)] = model.TruthPass
+	}
+	if k.blocked {
+		c := model.Conflict{Sides: []model.ConflictSide{{Ref: b.Ref(r.ID)}}}
+		if k.resolved {
+			c.Winner = r.ID
+		}
+		chain.Conflicts = append(chain.Conflicts, c)
+	}
 }
 
 // Standings loads rules into s and answers what rule_standing says of each and
@@ -119,15 +135,12 @@ func Standings(ctx context.Context, s port.Store, rules []model.Rule, grid model
 // them, as the files of the tables.
 func standingFiles(rules []model.Rule, grid model.Grid, chain model.Chain) ([]model.StoreFile, error) {
 	names := TableFiles()
-	rows := map[string]*strings.Builder{}
+	rows := map[string][]byte{}
 	var failed error
 	add := func(table string, row any) {
 		data, err := json.Marshal(row)
 		failed = errors.Join(failed, err)
-		if rows[table] == nil {
-			rows[table] = &strings.Builder{}
-		}
-		rows[table].Write(append(data, '\n'))
+		rows[table] = append(append(rows[table], data...), '\n')
 	}
 	add("tools", map[string]any{"tool_id": "tool", "description": "A tool.", "hand_written_presets": false})
 	for _, r := range rules {
@@ -155,7 +168,7 @@ func standingFiles(rules []model.Rule, grid model.Grid, chain model.Chain) ([]mo
 	}
 	var files []model.StoreFile
 	for table, text := range rows {
-		files = append(files, model.StoreFile{Name: names[table], Data: []byte(text.String())})
+		files = append(files, model.StoreFile{Name: names[table], Data: text})
 	}
 	return files, failed
 }
