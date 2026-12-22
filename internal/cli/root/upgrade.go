@@ -24,12 +24,19 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	if !ok {
 		return s.die("the upgrade command was run with %T, not a cobra command", cmd)
 	}
-	version, err := c.Flags().GetString("to")
-	if err != nil {
-		return s.die("the upgrade command has no --to: %v", err)
-	}
-	if c.Flags().Changed("to") && version == "" {
-		return s.end(ending{word: model.Usage, what: "--to is empty: it names the release to upgrade to", next: helpLine(c)})
+	given := map[string]string{}
+	for _, f := range []struct{ name, is string }{
+		{"to", "it names the release to upgrade to"},
+		{"content-hash", "it gives the hash the release's tree must have"},
+	} {
+		v, err := c.Flags().GetString(f.name)
+		if err != nil {
+			return s.die("the upgrade command has no --%s: %v", f.name, err)
+		}
+		if c.Flags().Changed(f.name) && v == "" {
+			return s.end(ending{word: model.Usage, what: "--" + f.name + " is empty: " + f.is, next: helpLine(c)})
+		}
+		given[f.name] = v
 	}
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
@@ -42,6 +49,6 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, Version: version, Project: pask})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, Version: given["to"], ContentHash: given["content-hash"], Project: pask})
 	}, planRun{shown: true, next: "gragas status"})
 }

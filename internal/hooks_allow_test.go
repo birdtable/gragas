@@ -2,7 +2,7 @@ package internal
 
 // hooks/ held to its allowlist: task hooks installs origin/main's hooks/ in every clone, so a change
 // to them reaches each one once it lands, and it must be loud: gate/hooks.allow names each file
-// hooks/ may hold with its sha256, and the push member gate-lists holds the tree to it, at the push,
+// hooks/ may hold with its sha256, and the member gate-lists holds the tree to it, in CI,
 // in review and at landing.
 
 import (

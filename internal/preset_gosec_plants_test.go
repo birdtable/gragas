@@ -86,14 +86,14 @@ func gosecRules() []string {
 // of them run (TestEachGosecRuleThePresetTurnsOnFindsItsPlantAndSparesItsControl),
 // and a rule the preset turns on with no row here fails that test, so a rule is
 // never turned on unproven. The rows are kept in two files by family: the
-// general rules (G1) here, and the rest in gosecFamilyPlants.
+// general rules (G1xx) here, and the rest in gosecFamilyPlants.
 func gosecPlants() map[string]gosecPlant {
 	plants := gosecGeneralPlants()
 	maps.Copy(plants, gosecFamilyPlants())
 	return plants
 }
 
-// gosecGeneralPlants are the plants of the general rules, G1.
+// gosecGeneralPlants are the plants of the general rules, G1xx.
 func gosecGeneralPlants() map[string]gosecPlant {
 	return map[string]gosecPlant{
 		"G101": {

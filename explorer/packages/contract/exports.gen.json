@@ -162,6 +162,18 @@
     "summary": ""
   },
   {
+    "name": "Path",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "PathOrEmpty",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "TextOrEmpty",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
@@ -826,6 +838,12 @@
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": "Term (entity, spec 16.1)"
+  },
+  {
+    "name": "TermStatus",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
   },
   {
     "name": "TestedSet",

@@ -422,11 +422,14 @@ layers:
     template: "`internal/dev/*`: the engine's own tooling, not shipped; an edge for the read of the clone's pin and releases folder"
     product: "gragas's: internal/dev/pinned finds the release gragas's own pin names in the clone's releases folder, a layout of gragas's fetch; it serves no other program, and no platform home is named in this table"
     may:
+      - internal/core/contract
       - internal/core/project
+      - internal/host/assets
       - internal/host/fs
+      - internal/host/jsonschema
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+    why: "supply.intake.2, arch.layers.13: a built release holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge
@@ -548,6 +551,7 @@ layers:
     may:
       - internal/config
       - internal/core/api
+      - internal/core/contract
       - internal/core/format
       - internal/dev/say
       - internal/digest
@@ -555,12 +559,13 @@ layers:
       - internal/host/assets
       - internal/host/fs
       - internal/host/jsonschema
+      - internal/host/store
       - internal/host/term
       - internal/host/trust
       - internal/model
       - internal/model/plugin
       - internal/port
-    why: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file, and a Plugins and a History port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins and its committed_generated against the tracked files, and each port is filled, never nil: arch.ports.5), and nothing else"
+    why: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file, the store that reads a rulebook's tables, and a Plugins and a History port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins and its committed_generated against the tracked files, and each port is filled, never nil: arch.ports.5), and nothing else"
 
   - layer: tmp-entry
     kind: edge
@@ -1041,6 +1046,20 @@ layers:
       - internal/ordered
     why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
 
+  - layer: scale-stand-in
+    kind: stand-in
+    packages:
+      - internal/scaletest
+    holds: "the generator of a rulebook of any number of rules and the project it applies to: the rows it repeats, one file for each table under testdata, and the load and the query of them through the Store port"
+    template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
+    product: "gragas's: the rows are of its own tables, for the tests that hold what its store costs at scale; no platform home is named in this table"
+    may:
+      - internal/core/contract
+      - internal/core/link
+      - internal/model
+      - internal/port
+    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; it takes the tables and checks from the contract context and the views and the query from the link context, so a store's test names none of them"
+
   - layer: repo
     kind: tests
     packages:
@@ -1136,6 +1155,7 @@ external:
     also:
       - {owner: internal/core/api, why: "the rule editor's plan reads rules.jsonl and history.jsonl and writes the lines of its change through it, in place of a codec of its own"}
       - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
+      - {owner: internal/scaletest, why: "the generator reads its seed rows and writes the rows it repeats through it, in place of a codec of its own", files: [scaletest.go]}
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The Store port takes the values as they
@@ -1310,6 +1330,7 @@ external:
       - {owner: internal/host/trust, why: "its Bind plants judge the walk, Held and ReadOwned on a disk mounted nosuid, which go-files' trusttest.Bind mounts in a user namespace that keeps its capabilities, as no test may with syscall or x/sys"}
       - {owner: cmd/gragas-dev, why: "place_test checks the mode a placed program keeps through trusttest.Perm, the mode bits on Unix and the access list on Windows, not Mode().Perm()", files: [tests]}
       - {owner: internal/host/fs, why: "the Tree's owned read is judged on a file its group can write, planted through go-files' trusttest.Loosen, and its tests check the mode a file or folder the store or the lock made keeps through trusttest.Perm, the mode bits on Unix and the access list on Windows, not os.Chmod or Mode().Perm() against a number", files: [tests]}
+      - {owner: internal/host/store, why: "its test checks that the private copy a load opens is this account's alone through trusttest.Perm, the mode bits on Unix and the access list on Windows, not Mode().Perm()", files: [tests]}
       - {owner: cmd/gragas, why: "the settings and tools files main reads through host/trust's ReadOwned are judged in a folder others can write, planted through go-files' trusttest.Loosen, the mode bits on Unix and the access list on Windows, not os.Chmod", files: [tests]}
   - path: github.com/birdtable/go-files/filestest
     owner: internal/host/git

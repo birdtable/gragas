@@ -34,7 +34,7 @@ func Row() kit.Command {
 			{Line: "gragas fetch", Does: "say what it would fetch"},
 			{Line: "gragas fetch --apply", Does: "fetch it"},
 		},
-		Writes:   []string{"the releases cache", "in a project, this machine's state file, .gragas/state.yaml"},
+		Writes:   []string{"the releases cache", "in a project, this machine's state file, .gragas/state.json"},
 		Exits:    []model.Word{model.Done, model.Refused, model.NotReady},
 		JSONKind: "fetch",
 	}
@@ -206,7 +206,7 @@ func ended(s kit.Session, err error) int {
 		if s.Applying() {
 			again = applyLine
 		}
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again), coreapi.NextOf(err, ""), "gragas version")})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again, s.Line), coreapi.NextOf(err, ""), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the release could not be fetched: " + err.Error(), Steps: model.StepsOf(err)})
 }

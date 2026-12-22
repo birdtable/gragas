@@ -219,6 +219,17 @@
         "reviewed"
       ]
     },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)?)*)?$",
+      "description": "a path of the repository, relative to it, with slashes; never absolute and with no .. segment"
+    },
+    "pathOrEmpty": {
+      "type": "string",
+      "pattern": "^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)?)*)?$",
+      "description": "a path whose absence means empty: none is given"
+    },
     "textOrEmpty": {
       "type": "string",
       "description": "text whose absence means empty: the one text shape that takes the empty string"

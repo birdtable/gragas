@@ -15,10 +15,12 @@ import (
 // BookOf is the book a bundle says, with the rules in the bundle's order. The
 // parent's source is not in a bundle (its extends names the rulebook, version
 // and content hash alone), so Identity.Extends has none. It carries no
-// history, terms or proofs, and its bindings are left to the caller. It
-// carries what a release is compared with the one before it by: each rule's
-// reasoning, replacement and exemptions, and the translations of the rules
-// and terms.
+// history or proofs, and its bindings are left to the caller. It carries what
+// a release is compared with the one before it by, each rule's reasoning,
+// replacement and exemptions, and what a command in a project judges by: the
+// terms, the decisions, and each rule's zero-by, pairs and relations. A
+// decision's cited binding names its entry alone, as the bundle does, so no
+// such decision names the side that wins a conflict.
 func BookOf(doc mc.BundleDocument) model.Book {
 	return model.Book{
 		Identity: model.RulebookIdentity{
@@ -26,10 +28,14 @@ func BookOf(doc mc.BundleDocument) model.Book {
 			DocsURL: urlText(doc.Identity.DocsURL), ExplorerURL: urlText(doc.Identity.ExplorerURL),
 			Tested:  testedOf(&doc.TestedSet),
 			Extends: extendsOf(doc.Identity.Extends),
+
+			HandWrittenPresets: mapped(doc.Identity.HandWrittenPresets, func(v mc.Slug) string { return string(v) }),
 		},
 		Rules:      mapped(doc.Rules, ruleRead),
 		Exclusions: mapped(doc.Exclusions, exclusionRead),
 		Structure:  structureRead(doc.Structure),
+		Terms:      mapped(doc.Terms, termRead),
+		Decisions:  mapped(doc.Decisions, decisionRead),
 	}
 }
 
@@ -54,6 +60,9 @@ func ruleRead(r mc.Rule) model.Rule {
 		Aliases:    mapped(r.Aliases, func(a mc.ID) model.RuleID { return model.RuleID(a) }),
 		Scope:      scopeRead(r.Scope),
 		Exemptions: mapped(r.Exemptions, exemptionOf),
+		ZeroBy:     textOf(r.ZeroBy),
+		Pairs:      mapped(r.Pairs, pairRead),
+		Relations:  relationsRead(r.Relations),
 	}
 	out.ReplacedBy = model.RuleID(textOf(r.ReplacedBy))
 	// The reasoning is always copied, empty when the bundle gives none: a
@@ -65,6 +74,56 @@ func ruleRead(r mc.Rule) model.Rule {
 		Decision:   textOf(r.ReasoningDecision),
 	}
 	return out
+}
+
+func termRead(t mc.Term) model.Term {
+	return model.Term{Slug: string(t.Slug), Definition: string(t.Definition), Literal: string(t.Literal), Status: model.Status(textOf(t.Status))}
+}
+
+func decisionRead(d mc.Decision) model.Decision {
+	return model.Decision{
+		Slug: string(d.Slug), Title: string(d.Title), Text: string(d.Text), Who: string(d.Who), Date: string(d.Date),
+		Rejected:   mapped(d.Rejected, func(v mc.Text) string { return string(v) }),
+		Cites:      citesRead(d.Cites),
+		Supersedes: textOf(d.Supersedes), SupersededBy: textOf(d.SupersededBy),
+	}
+}
+
+func citesRead(c *mc.DecisionCites) *model.Cites {
+	if c == nil {
+		return nil
+	}
+	return &model.Cites{
+		Sources:  mapped(c.Sources, func(v mc.Slug) string { return string(v) }),
+		Rules:    mapped(c.Rules, func(v mc.ID) model.RuleID { return model.RuleID(v) }),
+		Bindings: mapped(c.Bindings, func(v mc.Text) string { return string(v) }),
+	}
+}
+
+func pairRead(p mc.RulePairs) model.Pair {
+	return model.Pair{Number: p.Number, Target: model.TargetType(p.TargetType)}
+}
+
+// relationsRead is the relations a bundle lists, nil for none. The bundle
+// writes relates and depends as one kind, so both read back as relates.
+func relationsRead(in []mc.RuleRelations) *model.Relations {
+	if len(in) == 0 {
+		return nil
+	}
+	of := func(kind mc.RuleRelationsKind) []model.RuleID {
+		var out []model.RuleID
+		for _, x := range in {
+			if x.Kind == kind {
+				out = append(out, model.RuleID(x.Rule))
+			}
+		}
+		return out
+	}
+	return &model.Relations{
+		Relates:   of(mc.RuleRelationsKindSeeAlso),
+		Conflicts: of(mc.RuleRelationsKindConflictsWith),
+		Covers:    of(mc.RuleRelationsKindRefines),
+	}
 }
 
 // textOf is the text p points at, "" for none.
@@ -107,7 +166,7 @@ func scopeRead(s *mc.RuleScope) *model.RuleScope {
 	}
 	return &model.RuleScope{
 		Parts: mapped(s.Parts, func(v mc.Slug) string { return string(v) }),
-		Paths: mapped(s.Paths, func(v mc.Text) string { return string(v) }),
+		Paths: mapped(s.Paths, func(v mc.Path) string { return string(v) }),
 		Kinds: mapped(s.Kinds, func(v mc.Slug) string { return string(v) }),
 	}
 }

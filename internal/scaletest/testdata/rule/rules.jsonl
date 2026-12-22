@@ -1,0 +1,1 @@
+{"rule_id":"area-{area}.rule-{rule}","statement":"A caught error in area {area} is narrowed to its own type before rule {rule} reads it.","strength":"must","status":"active","origin":"authored"}

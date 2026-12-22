@@ -136,6 +136,11 @@ CREATE TABLE IF NOT EXISTS lock_tools (
   digest TEXT NOT NULL CHECK (digest <> ''),
   PRIMARY KEY (path)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS reports (
+  project TEXT NOT NULL CHECK (project <> ''),
+  body TEXT NOT NULL,
+  PRIMARY KEY (project)
+) STRICT;
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT CHECK (definition <> ''),
@@ -231,6 +236,7 @@ CREATE TABLE IF NOT EXISTS rules (
   origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
+  zero_by TEXT CHECK (zero_by <> ''),
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;

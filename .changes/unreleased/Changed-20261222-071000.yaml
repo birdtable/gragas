@@ -1,0 +1,3 @@
+kind: Changed
+body: '**A project pinned with `pin.yaml` is set up again with `gragas init`.** The pin, the lock and the state file are JSON and state now, and a YAML pin is refused. Take `pin.yaml`, `lock.yaml` and `state.yaml` out of `.gragas/`, then run the `gragas init --kind project …` line the refusal prints, filled from your old pin. `init` leaves your preset files as they are; `preset --check` says which differ.'
+time: 2026-12-22T07:10:00Z

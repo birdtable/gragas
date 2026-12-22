@@ -668,15 +668,15 @@ func TestProjectPathMakesEachFile(t *testing.T) {
 		config.ProjectPin:       ".gragas/pin.json",
 		config.ProjectLock:      ".gragas/lock.json",
 		config.ProjectHistory:   ".gragas/history.jsonl",
-		config.ProjectWaivers:   ".gragas/waivers.yaml",
-		config.ProjectBaselines: ".gragas/baselines.yaml",
+		config.ProjectWaivers:   ".gragas/waivers.json",
+		config.ProjectBaselines: ".gragas/baselines.json",
 		config.ProjectReport:    ".gragas/report.json",
 		config.ProjectPresets:   ".gragas/presets/golangci/",
-		config.ProjectState:     ".gragas/state.yaml",
-		config.ProjectManifest:  "svc/api/.gragas/manifest.yaml",
+		config.ProjectState:     ".gragas/state.json",
+		config.ProjectManifest:  "svc/api/.gragas/manifest.json",
 	}
 	of := map[config.ProjectFile]string{config.ProjectPresets: "golangci", config.ProjectManifest: "svc/api"}
-	if got := config.ProjectPath(config.ProjectManifest, "."); got != ".gragas/manifest.yaml" {
+	if got := config.ProjectPath(config.ProjectManifest, "."); got != ".gragas/manifest.json" {
 		t.Errorf("the root's manifest is at %q", got)
 	}
 	table := config.Persisted()
@@ -715,7 +715,7 @@ func TestProjectPathConfinesOf(t *testing.T) {
 	if got := config.ProjectPath(config.ProjectPresets, "*"); got != ".gragas/presets/*/" {
 		t.Errorf("the presets of * are at %q", got)
 	}
-	if got := config.ProjectPath(config.ProjectManifest, "**"); got != "**/.gragas/manifest.yaml" {
+	if got := config.ProjectPath(config.ProjectManifest, "**"); got != "**/.gragas/manifest.json" {
 		t.Errorf("the manifests of ** are at %q", got)
 	}
 }
@@ -748,18 +748,18 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		{config.InProject, ".gragas/pin.json", true},
 		{config.InProject, ".gragas/lock.json", true},
 		{config.InProject, ".gragas/history.jsonl", true},
-		{config.InProject, ".gragas/waivers.yaml", true},
-		{config.InProject, ".gragas/baselines.yaml", true},
+		{config.InProject, ".gragas/waivers.json", true},
+		{config.InProject, ".gragas/baselines.json", true},
 		{config.InProject, ".gragas/report.json", true},
-		{config.InProject, ".gragas/state.yaml", true},
+		{config.InProject, ".gragas/state.json", true},
 		{config.InProject, ".gragas/presets/golangci/golangci.yml", true},
 		{config.InProject, ".gragas/presets/eslint/rules/base.json", true},
-		{config.InProject, ".gragas/manifest.yaml", true},
-		{config.InProject, "svc/api/.gragas/manifest.yaml", true},
+		{config.InProject, ".gragas/manifest.json", true},
+		{config.InProject, "svc/api/.gragas/manifest.json", true},
 		{config.InProject, ".gragas/presets/golangci", false},
 		{config.InProject, ".gragas/notes.yaml", false},
 		{config.InProject, "svc/.gragas/lock.json", false},
-		{config.InProject, "svc/manifest.yaml", false},
+		{config.InProject, "svc/manifest.json", false},
 		{config.InState, ".gragas/pin.json", false},
 	} {
 		if _, held := config.Holds(table, tc.place, tc.name); held != tc.held {

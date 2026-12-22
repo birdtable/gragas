@@ -1,0 +1,3 @@
+kind: Added
+body: '**A rule kept in the tables can carry a `zero_by` date.** A `must` or `should` rule that is still planned after it is a finding. `rule edit` and `rule retire` keep the two dates of the line they rewrite, which they dropped before.'
+time: 2026-12-22T06:30:00Z

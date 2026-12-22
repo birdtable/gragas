@@ -269,7 +269,7 @@ func TestTheLintFileHoldsEachBanAndNoOther(t *testing.T) {
 // names unless a banned row renders it; one for another linter, or confined
 // to another rule's id, is not. Risk: a hand exclusion in lint/project.yml,
 // which is not protected, that keeps the lint from reporting a ban while the
-// registry still holds (review-sec-2's X1, X2 and Y3 on PR 631).
+// registry still holds (three such exclusions were found in a review).
 func TestAnExclusionThatCouldVoidABanIsRefused(t *testing.T) {
 	t.Parallel()
 	reg := shared(t, registry)
