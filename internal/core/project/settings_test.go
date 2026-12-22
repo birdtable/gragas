@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -55,6 +56,27 @@ func TestAProjectSettingsFileThatCannotBeHeldIsAFinding(t *testing.T) {
 		}
 		if len(values) != c.values || !slices.Equal(msgs, c.findings) {
 			t.Errorf("%s: %d values and findings %q, want %d and %q", c.name, len(values), msgs, c.values, c.findings)
+		}
+	}
+}
+
+// boundary: maxSetting
+// boundary: maxSettingsLine
+func TestTheSettingsFileIsReadUpToItsCaps(t *testing.T) {
+	t.Parallel()
+	line := func(n int) string { return `{"size_guard":9` + strings.Repeat(" ", n-len(`{"size_guard":9}`)) + "}\n" }
+	for _, c := range []struct {
+		name, file    string
+		held, refused int
+	}{
+		{"the largest value", `{"size_guard":2147483647}`, 1, 0},
+		{"a value past the largest", `{"size_guard":2147483648}`, 0, 1},
+		{"the longest line", line(64 << 10), 1, 0},
+		{"a line a byte longer", line(64<<10 + 1), 0, 1},
+	} {
+		values, findings := project.ReadSettings([]byte(c.file))
+		if len(values) != c.held || len(findings) != c.refused {
+			t.Errorf("%s: %d held and %d refused, want %d and %d", c.name, len(values), len(findings), c.held, c.refused)
 		}
 	}
 }
