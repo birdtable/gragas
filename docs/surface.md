@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:e183158e869b527501acf5360cdef7289981d3cf478c6d7f55117b689c6eaa6a`
+Listing digest: `sha256:e75d0549437f70f617154675311e6d39924dd958ae21ebe5a3b24b49fd658f57`
 
-Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
+Listing sum: `f236f438bbb7d4164fb92688aba5ae506f2a4526bfcde8324afc28531072e9a6`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 
 ## internal/model
 
-756 exported names.
+773 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -228,8 +228,8 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `Backings` (func) **experimental**: `func() []Backing` - Backings is the closed set.
 - `BacksCheck` (const) **experimental**: `Backing = "check"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
 - `BacksStatement` (const) **experimental**: `Backing = "statement"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
-- `Baseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Owner string; ZeroBy string; ToolFile string; Created Stamp; Counted Stamp}` - Baseline is one rule's counted debt for one tool (spec 16.7).
-- `Baselines` (type) **experimental**: `struct{Format int; Baselines []Baseline}` - Baselines is a project's baselines file (.gragas/baselines.yaml).
+- `Baseline` (type) **experimental**: `` struct{ID string `json:"id"`; Rule string `json:"rule"`; Tool string `json:"tool"`; Count int `json:"count"`; Owner string `json:"owner"`; ZeroBy string `json:"zero_by"`; ToolFile string `json:"tool_file,omitzero"`; Created Stamp `json:"created"`; Counted Stamp `json:"last_counted"`} `` - Baseline is one rule's counted debt for one tool (spec 16.7).
+- `Baselines` (type) **experimental**: `` struct{Format int `json:"format"`; Baselines []Baseline `json:"baselines"`} `` - Baselines is a project's baselines file (.gragas/baselines.json).
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
@@ -494,6 +494,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `GateTrial` (const) **experimental**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
 - `GateTwice` (const) **experimental**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
+- `GateUnreadRecord` (const) **experimental**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers or baselines file an earlier gragas wrote, still in the project and no longer read.
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUntestedVersion` (const) **experimental**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
 - `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's, or than an installed build's: the pin or the package moved and no upgrade's yes has moved the lock with it.
@@ -512,6 +513,22 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `Grid` (type) **experimental**: `map[BindingRef]Truth` - Grid is the proof grid as a value: the truth of each binding it names.
 - `GuideRef` (type) **experimental**: `struct{Slug string; Title string; URL string; Tag string; Attribution string}` - GuideRef names a guide at one release.
 - `Heading` (type) **experimental**: `struct{Text string}` - Heading is a line that names the screen: the command and what it is about.
+- `HealthAttentionSize` (const) **experimental**: `= "attention-size"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthCompleteness` (const) **experimental**: `= "completeness"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthDaysToActive` (const) **experimental**: `= "days-to-active-median"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthEntriesExplained` (const) **experimental**: `= "entries-explained"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthNames` (func) **experimental**: `func() []string` - HealthNames are the names of the seven numbers, in S29's order.
+- `HealthNoActivation` (const) **experimental**: `= "no rule went from proposed to active in the history"` - HealthNoActivation is days-to-active-median's.
+- `HealthNoActiveRule` (const) **experimental**: `= "no rule is active"` - HealthNoActiveRule is completeness's.
+- `HealthNoEntries` (const) **experimental**: `= "the rulebook has no entries"` - HealthNoEntries is entries-explained's.
+- `HealthNoLiveRule` (const) **experimental**: `= "no rule is active or trial"` - HealthNoLiveRule is rules-held's: every rule is proposed or retired.
+- `HealthNoProof` (const) **experimental**: `= "no proof ran"` - HealthNoProof is proof-pass-rate's: no cell of the grid passed or failed.
+- `HealthNoReviewBy` (const) **experimental**: `= "no live rule has a review-by"` - HealthNoReviewBy is review-currency's.
+- `HealthNoRules` (const) **experimental**: `= "no rules"` - HealthNoRules is every number's reason in a rulebook with no rule.
+- `HealthProofPassRate` (const) **experimental**: `= "proof-pass-rate"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthReasons` (func) **experimental**: `func(name string) []string` - HealthReasons are the reasons the number name may be absent for, and none for a name that is not one of the seven.
+- `HealthReviewCurrency` (const) **experimental**: `= "review-currency"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthRulesHeld` (const) **experimental**: `= "rules-held"` - The seven health numbers of a release (docs/spec.md S29), in its order.
 - `Held` (type) **experimental**: `struct{Rule RuleID; Standing Standing; Marks []Mark}` - Held is a rule's derived standing and its marks, in the order of Marks.
 - `Held.Has` (method) **experimental**: `func(m Mark) bool` - Has says whether the mark is shown beside the standing.
 - `Held.String` (method) **experimental**: `func() string` - String is the words as a person reads them: "enforced, trial".
@@ -633,7 +650,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `OutputJSON` (const) **experimental**: `OutputFormat = "json"` - The three output formats.
 - `OutputLines` (const) **experimental**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **experimental**: `OutputFormat = "sarif"` - The three output formats.
-- `PackageManifest` (type) **experimental**: `struct{Format int; Parts []string; Kinds []string; Name string}` - PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
+- `PackageManifest` (type) **experimental**: `` struct{Format int `json:"format"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds,omitempty"`; Name string `json:"name,omitzero"`} `` - PackageManifest is a package's manifest (<package>/.gragas/manifest.json, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `PairText` (type) **experimental**: `` struct{File string `json:"file"`; Text string `json:"text"`} `` - PairText is one file of an example pair: its path in the release and its text, as committed.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
@@ -688,7 +705,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `ProjectCheckID` (func) **experimental**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
 - `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Says *RuleText `json:"says,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
-- `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []WithdrawnList}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
+- `ProjectState` (type) **experimental**: `` struct{Format int `json:"format"`; Tools []StateTool `json:"tools,omitempty"`; LastFetch string `json:"-"`; Withdrawn []WithdrawnList `json:"withdrawn,omitempty"`} `` - ProjectState is a project's state file on one machine (.gragas/state.json, spec 16.4), kept out of version control.
 - `ProjectState.For` (method) **experimental**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
 - `ProjectState.List` (method) **experimental**: `func(source string) WithdrawnList` - List is the list of source as it was last read, the zero list for a source the file holds no list of.
 - `ProjectState.Read` (method) **experimental**: `func(source, day string, releases []string, archived *StateArchive) ProjectState` - Read is s with the list of source made the releases and the archive read on day: the list of another source stays, the rows are sorted by source, and the last fetch is the latest day any of them was read.
@@ -829,7 +846,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `SourceStandard` (const) **experimental**: `SourceKind = "standard"` - The seven kinds of source.
 - `SourceStudy` (const) **experimental**: `SourceKind = "study"` - The seven kinds of source.
 - `SourceVendorDocument` (const) **experimental**: `SourceKind = "vendor-document"` - The seven kinds of source.
-- `Stamp` (type) **experimental**: `struct{By string; On string}` - Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes it as who and when.
+- `Stamp` (type) **experimental**: `` struct{By string `json:"who"`; On string `json:"when"`} `` - Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes it as who and when.
 - `Standing` (type) **experimental**: `string` - Standing is what a rule is held as, derived from its status, its effective bindings and their proof, and never typed (spec 17.2, S32).
 - `StandingAdvisory` (const) **experimental**: `Standing = "advisory"` - The six standings.
 - `StandingEnforced` (const) **experimental**: `Standing = "enforced"` - The six standings.
@@ -838,8 +855,8 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `StandingRetired` (const) **experimental**: `Standing = "retired"` - The six standings.
 - `StandingReviewed` (const) **experimental**: `Standing = "reviewed"` - The six standings.
 - `Standings` (func) **experimental**: `func() []Standing` - Standings is the closed set, in the order spec 17.2 lists them.
-- `StateArchive` (type) **experimental**: `struct{Successor string; Date string}` - StateArchive is a rulebook's archive as its withdrawn list, read unsigned, names it: the successor its maintainer names and the day.
-- `StateTool` (type) **experimental**: `struct{Name string; Version string; Tested bool; Step string}` - StateTool is one tool's version as found, against the tested set.
+- `StateArchive` (type) **experimental**: `` struct{Successor string `json:"successor"`; Date string `json:"date"`} `` - StateArchive is a rulebook's archive as its withdrawn list, read unsigned, names it: the successor its maintainer names and the day.
+- `StateTool` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Tested bool `json:"tested"`; Step string `json:"step,omitzero"`} `` - StateTool is one tool's version as found, against the tested set.
 - `Status` (type) **experimental**: `string` - Status is the state of a rule that people type.
 - `StatusGroup` (type) **experimental**: `` struct{Standing Standing `json:"standing"`; Rules []StatusRule `json:"rules"`} `` - StatusGroup is the applying rules of one standing.
 - `StatusRule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Marks []Mark `json:"marks"`; Statement string `json:"statement"`} `` - StatusRule is one applying rule: its id, its marks, and its statement.
@@ -918,11 +935,11 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `VocabularyTag` (type) **experimental**: `struct{ID string; Dimension string; Description string; Name string; Implies []string}` - VocabularyTag is one value of a dimension.
 - `VocabularyTag.Title` (method) **experimental**: `func() string` - Title is what the tag is called: its name, or its description when it has none.
 - `WaiveRule` (type) **experimental**: `struct{Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string}` - WaiveRule is the request of gragas waive: one rule waived for one path of the project, with why, who answers for it and until when (spec 16.6).
-- `Waiver` (type) **experimental**: `struct{ID string; Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string; Created Stamp; Suppression string; State WaiverState; Closed *WaiverClosing}` - Waiver is one waived rule (spec 16.6).
+- `Waiver` (type) **experimental**: `` struct{ID string `json:"id"`; Rule string `json:"rule"`; Path string `json:"path"`; Reason string `json:"reason"`; Kind WaiverKind `json:"kind"`; Owner string `json:"owner"`; Expiry string `json:"expiry"`; Ticket string `json:"ticket,omitzero"`; Created Stamp `json:"created"`; Suppression string `json:"suppression,omitzero"`; State WaiverState `json:"state"`; Closed *WaiverClosing `json:"closed,omitzero"`} `` - Waiver is one waived rule (spec 16.6).
 - `WaiverAcceptedRisk` (const) **experimental**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
 - `WaiverActive` (const) **experimental**: `WaiverState = "active"` - The four states of a waiver.
 - `WaiverClosed` (const) **experimental**: `WaiverState = "closed"` - The four states of a waiver.
-- `WaiverClosing` (type) **experimental**: `struct{Stamp; Why WaiverWhy}` - WaiverClosing is who closed a waiver, when, and why; the record stays.
+- `WaiverClosing` (type) **experimental**: `` struct{Stamp; Why WaiverWhy `json:"why"`} `` - WaiverClosing is who closed a waiver, when, and why; the record stays.
 - `WaiverExpired` (const) **experimental**: `WaiverState = "expired"` - The four states of a waiver.
 - `WaiverFalsePositive` (const) **experimental**: `WaiverKind = "false-positive"` - The four kinds of waiver.
 - `WaiverKind` (type) **experimental**: `string` - WaiverKind is why a waiver stands.
@@ -934,7 +951,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `WaiverStates` (func) **experimental**: `func() []WaiverState` - WaiverStates is every state, in the order a refusal names them.
 - `WaiverWhy` (type) **experimental**: `string` - WaiverWhy is why a waiver was closed.
 - `WaiverWhys` (func) **experimental**: `func() []WaiverWhy` - WaiverWhys is every reason, in the order a refusal names them.
-- `Waivers` (type) **experimental**: `struct{Format int; Waivers []Waiver}` - Waivers is a project's waivers file (.gragas/waivers.yaml).
+- `Waivers` (type) **experimental**: `` struct{Format int `json:"format"`; Waivers []Waiver `json:"waivers"`} `` - Waivers is a project's waivers file (.gragas/waivers.json).
 - `WarnArchived` (const) **experimental**: `StatusWarningKind = "archived"` - The kinds of warning.
 - `WarnEngine` (const) **experimental**: `StatusWarningKind = "engine"` - The kinds of warning.
 - `WarnLockMismatch` (const) **experimental**: `StatusWarningKind = "lock"` - The kinds of warning.
@@ -953,14 +970,14 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `WiringSeen` (type) **experimental**: `` struct{Line string `json:"line"`; File string `json:"file"`; Present bool `json:"present"`} `` - WiringSeen is one line of the wiring a check of the project read for: the line, the file it was read in, and whether that file holds it.
 - `WiringTiers` (func) **experimental**: `func() []string` - WiringTiers is the closed set of hook tiers, in the order printed.
 - `WithdrawRelease` (type) **experimental**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
-- `WithdrawnList` (type) **experimental**: `struct{Source string; Read string; Releases []string; Archived *StateArchive}` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
+- `WithdrawnList` (type) **experimental**: `` struct{Source string `json:"source"`; Read string `json:"read"`; Releases []string `json:"releases,omitempty"`; Archived *StateArchive `json:"archived,omitzero"`} `` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
 - `Words` (func) **experimental**: `func() []Word` - Words returns the closed set, in the order the spec lists the codes.
 - `Yes` (type) **experimental**: `struct{Who string; At int64; Command string; Plan Digest}` - A Yes is the record of the yes a plan adds: a line of history.jsonl in a rulebook and of .gragas/history.jsonl in a project (architecture 5.1).
 
 ## internal/model/contract
 
-578 exported names.
+598 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1051,9 +1068,29 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `Health` (type) **experimental**: `` struct{Numbers []HealthNumbers `json:"numbers"`; Resolved bool `json:"resolved,omitempty"`} `` - Health is The seven health numbers of a release (entity, spec 16.1).
 - `Health.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Health has no field for, under its exact name, is refused.
 - `Health.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Health.
-- `HealthNumbers` (type) **experimental**: `` struct{Name Slug `json:"name"`; Value float64 `json:"value"`} `` - HealthNumbers is has the shape the schema gives it.
+- `HealthNumbers` (type) **experimental**: `` struct{Name HealthNumbersName `json:"name"`; Value *float64 `json:"value,omitempty"`; Reason *HealthNumbersReason `json:"reason,omitempty"`} `` - HealthNumbers is has the shape the schema gives it.
 - `HealthNumbers.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HealthNumbers has no field for, under its exact name, is refused.
 - `HealthNumbers.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbers.
+- `HealthNumbersName` (type) **experimental**: `string` - HealthNumbersName is has the shape the schema gives it.
+- `HealthNumbersName.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HealthNumbersName has no field for, under its exact name, is refused.
+- `HealthNumbersName.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbersName.
+- `HealthNumbersNameAttentionSize` (const) **experimental**: `HealthNumbersName = "attention-size"` - The values of HealthNumbersName.
+- `HealthNumbersNameCompleteness` (const) **experimental**: `HealthNumbersName = "completeness"` - The values of HealthNumbersName.
+- `HealthNumbersNameDaysToActiveMedian` (const) **experimental**: `HealthNumbersName = "days-to-active-median"` - The values of HealthNumbersName.
+- `HealthNumbersNameEntriesExplained` (const) **experimental**: `HealthNumbersName = "entries-explained"` - The values of HealthNumbersName.
+- `HealthNumbersNameProofPassRate` (const) **experimental**: `HealthNumbersName = "proof-pass-rate"` - The values of HealthNumbersName.
+- `HealthNumbersNameReviewCurrency` (const) **experimental**: `HealthNumbersName = "review-currency"` - The values of HealthNumbersName.
+- `HealthNumbersNameRulesHeld` (const) **experimental**: `HealthNumbersName = "rules-held"` - The values of HealthNumbersName.
+- `HealthNumbersReason` (type) **experimental**: `string` - HealthNumbersReason is has the shape the schema gives it.
+- `HealthNumbersReason.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HealthNumbersReason has no field for, under its exact name, is refused.
+- `HealthNumbersReason.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbersReason.
+- `HealthNumbersReasonNoLiveRuleHasAReviewBy` (const) **experimental**: `HealthNumbersReason = "no live rule has a review-by"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoProofRan` (const) **experimental**: `HealthNumbersReason = "no proof ran"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRuleIsActive` (const) **experimental**: `HealthNumbersReason = "no rule is active"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRuleIsActiveOrTrial` (const) **experimental**: `HealthNumbersReason = "no rule is active or trial"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRuleWentFromProposedToActiveInTheHistory` (const) **experimental**: `HealthNumbersReason = "no rule went from proposed to active in the history"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRules` (const) **experimental**: `HealthNumbersReason = "no rules"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonTheRulebookHasNoEntries` (const) **experimental**: `HealthNumbersReason = "the rulebook has no entries"` - The values of HealthNumbersReason.
 - `HistoryEntry` (type) **experimental**: `` struct{Number int `json:"number"`; Kind Slug `json:"kind"`; Entity Text `json:"entity"`; Before canon.Object `json:"before,omitempty"`; After canon.Object `json:"after"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`; Command *Text `json:"command,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Status *Status `json:"status,omitempty"`} `` - HistoryEntry is History entry (entity, spec 16.1).
 - `HistoryEntry.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HistoryEntry has no field for, under its exact name, is refused.
 - `HistoryEntry.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HistoryEntry.
@@ -1543,7 +1580,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 
 ## explorer/packages/contract
 
-147 exported names.
+149 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1571,6 +1608,8 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `GridDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - The proof grid, binding by tool version (document, spec S57)
 - `Health` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - The seven health numbers of a release (entity, spec 16.1)
 - `HealthNumbers` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HealthNumbersName` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HealthNumbersReason` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HistoryEntry` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - History entry (entity, spec 16.1)
 - `Id` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Language` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1974,7 +2013,10 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
 - step `d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e` port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental.
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
+- step `ec9184192c3ae64220fbeea2ae2d78db62107e53c23d1b2eba6bc637be12ad52` The project's waivers, baselines, manifest and state files are JSON: their model records carry json tags, over the pin's one list of tags and the refusal rows. Experimental.
+- step `dc30736b994f96dbd7c2b9f6031ba9f9ddd4cc2322a447cf103d99916a719fd5` a project check names the record files an earlier gragas wrote: model gains GateUnreadRecord, a waivers or baselines file that is no longer read, after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental.
 - step `e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea` a proof cell that was not run may say tool failed: model.ReasonToolFailed and its contract value, for a tool that started and gave no result. Experimental.
 - step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.

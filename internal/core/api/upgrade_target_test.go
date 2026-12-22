@@ -21,8 +21,8 @@ const (
 	upRepo     = "/proj"
 	upFrom     = "/versions"
 	upLock     = ".gragas/lock.json"
-	upState    = ".gragas/state.yaml"
-	upManifest = ".gragas/manifest.yaml"
+	upState    = ".gragas/state.json"
+	upManifest = ".gragas/manifest.json"
 	noneOut    = "format: 1\nwithdrawn: []\n"
 )
 
@@ -259,7 +259,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"installed at the lock, the pin moved": {u: upProject{lists: all, pin: "1.3.0", lock: "1.0.0", installed: "1.0.0"},
 			word: model.Refused, says: []string{"1.0.0", "1.3.0"}, hint: "install release 1.3.0 with the project's package manager"},
 		"two builds at two versions": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0",
-			files: withFile(below("sub/"+installedAt, upRelease(t, "1.3.0")), "sub/"+upManifest, "format: 1\nparts: [base]\n"),
+			files: withFile(below("sub/"+installedAt, upRelease(t, "1.3.0")), "sub/"+upManifest, jsonLine("format: 1\nparts: [base]\n")),
 			ask:   func(a *coreapi.ProjectAsk) { a.Files.Manifest, a.OpenHistory = upManifest, nil }}, word: model.Refused, says: []string{"1.2.0", "1.3.0", "sub/" + installedAt}, hint: "at one version"},
 		"withdrawn, installed": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0", withdrawn: out12},
 			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "install"},
@@ -321,7 +321,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 			files: map[string]string{installedAt + "/package.json": "{\"name\":\"@example/rulebook\"}\n"}},
 			word: model.Refused, says: []string{installedAt, "gives no version"}, hint: "package manager"},
 		"a list that takes a withdrawal back": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
-			files: map[string]string{upState: "format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n"}},
+			files: map[string]string{upState: jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n")}},
 			word: model.Refused, says: []string{"no longer withdraws 1.3.0"}, hint: "maintainer of fixture-parent"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -355,7 +355,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 func TestAnUpgradeWithNothingNewerIsDone(t *testing.T) {
 	t.Parallel()
 	all := []string{"1.0.0", "1.2.0"}
-	tracked := "format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.0.0]}\n"
+	tracked := jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.0.0]}\n")
 	for name, c := range map[string]struct {
 		u    upProject
 		says []string
@@ -412,7 +412,7 @@ func TestAnUpgradeThatCannotReadIsNotReady(t *testing.T) {
 		"no git":                            {plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { w.RemoteMissing() }},
 		"a plugin that does not open":       {plant: func(_ *testing.T, _ *porttest.World, pl *porttest.StandinPlugin) { pl.OpenErr = port.ErrNotApproved }},
 		"no plugin given to ask":            {ask: func(a *coreapi.ProjectAsk) { a.Plugins = coreapi.AuditPlugins{} }},
-		"a state file of a newer format":    {files: map[string]string{upState: "format: 99\n"}},
+		"a state file of a newer format":    {files: map[string]string{upState: jsonLine("format: 99\n")}},
 		"a cache that no release is put in": {ask: func(a *coreapi.ProjectAsk) { a.Releases.Cache = "" }},
 	} {
 		t.Run(name, func(t *testing.T) {

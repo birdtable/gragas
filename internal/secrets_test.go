@@ -80,6 +80,13 @@ func runSecrets(t *testing.T, dir, name string, settings ...string) (string, boo
 // The settings may give TOOLS, in place of the repository's.
 func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string) (string, bool) {
 	t.Helper()
+	return runSecretsUnder(t, nil, taskfile, dir, name, settings...)
+}
+
+// runSecretsUnder is runSecretsFrom with the variables of env (NAME=value)
+// over the environment the member is given.
+func runSecretsUnder(t *testing.T, env []string, taskfile, dir, name string, settings ...string) (string, bool) {
+	t.Helper()
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +110,7 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	cmd.Args = append(cmd.Args, name, "SECRETS_DIR="+dir)
 	cmd.Args = append(cmd.Args, settings...)
 	cmd.Dir = abs
-	cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+inheritedPath())
+	cmd.Env = append(append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+inheritedPath()), env...)
 	out, err := cmd.CombinedOutput()
 	return string(out), err == nil
 }

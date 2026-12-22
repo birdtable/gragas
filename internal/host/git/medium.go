@@ -48,7 +48,7 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 		return nil, nil, err
 	}
 	if !folder {
-		return g.tagVersions(ctx, from, src)
+		return g.tagVersions(ctx, src)
 	}
 	entries, err := os.ReadDir(src.text)
 	if err != nil {
@@ -82,8 +82,8 @@ func folderVersions(entries []fs.DirEntry) (versions, notes []string) {
 // another account owns and never looks past it for another, before its tags
 // are listed: a work tree's by go-gitrun's Tags, and a bare repository's by
 // its TagsOf, which reads it by its git dir alone.
-func (g *Git) tagVersions(ctx context.Context, from string, src value) ([]string, []string, error) {
-	names, err := g.tagNames(ctx, from, src)
+func (g *Git) tagVersions(ctx context.Context, src value) ([]string, []string, error) {
+	names, err := g.tagNames(ctx, src)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -101,11 +101,11 @@ func (g *Git) tagVersions(ctx context.Context, from string, src value) ([]string
 }
 
 // tagNames is the name of every tag of a git source, without refs/tags/.
-func (g *Git) tagNames(ctx context.Context, from string, src value) ([]string, error) {
+func (g *Git) tagNames(ctx context.Context, src value) ([]string, error) {
 	if src.kind != kindPath {
 		return g.remoteTagNames(ctx, src)
 	}
-	gitDir, err := g.holdSource(ctx, from)
+	gitDir, err := g.holdSource(ctx, src)
 	if err != nil {
 		return nil, err
 	}

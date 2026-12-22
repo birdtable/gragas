@@ -103,6 +103,7 @@ const stopHeard = "stopping on a signal (%v): the run ends at its next step"
 // the one Execute made cancellable. Then it ends the run on a
 // settings problem, and claims the record of a run that writes.
 func (s *session) preRun(c *cobra.Command, _ []string) error {
+	s.running = c
 	if s.stop != nil {
 		// The signal reaches c's context through two goroutines of the kit,
 		// so a run can read on past it. The run says it heard the signal

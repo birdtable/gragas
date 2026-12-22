@@ -27,11 +27,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -318,46 +320,109 @@ func TestAGateThatNeverStartsIsNeitherVerdict(t *testing.T) {
 }
 
 // A squash's subject and body are in no commit when the lander writes them,
-// so secrets-text reads the file that holds them: a token in it is red and
-// its value is not printed, clean text is green with one commit scanned, and
-// a file that is empty or missing is red, never a green scan of nothing. No
-// ref of the repository moves and its tree stays clean.
-func TestASquashsTextIsScannedWhileNoCommitHoldsIt(t *testing.T) {
+// so secrets-text reads the file that holds them, for secrets and for private
+// text by one command. One plant of each kind is red under the name of its
+// kind and is not printed: a made-up token, a home path, a private tracker's
+// number, a session link and a name of a made-up list. A clean text is green,
+// with both readings said. No text, no names list, and a list that cannot be
+// read are red and say so, never a green reading of nothing. After each run,
+// green or red, the throwaway repository is gone, and this clone holds
+// no object of the text.
+func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 	t.Parallel()
-	dir := secretsBase(t)
 	env := gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull)
-	refs := func() string {
-		return string(configtest.MustGit(t, dir, env, "show-ref", "--head")) +
-			string(configtest.MustGit(t, dir, env, "status", "--porcelain", "--untracked-files=all"))
+	list := filepath.Join(t.TempDir(), "names.txt")
+	if err := os.WriteFile(list, []byte("quill[a]mander\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	before := refs()
-	token := canaryToken()
-	text := func(body string) string {
-		// a space and a quote in the path, which the member must hand on whole
-		path := filepath.Join(t.TempDir(), "the lander's squash.txt")
-		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+	// The member builds gragas-dev beside the tools it runs, so it gets a folder of its own and writes nothing to this
+	// clone's, which other tests run from; the runs share it, so they are one after the other.
+	tools := t.TempDir()
+	for _, tool := range []string{"gitleaks", "hatch"} {
+		from := pinnedPath(t, tool)
+		data, err := os.ReadFile(from)
+		if err != nil {
+			t.Fatalf("the pinned %s is not installed: run task tools: %v", tool, err)
+		}
+		if err := os.WriteFile(filepath.Join(tools, filepath.Base(from)), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		return path
 	}
-	for name, c := range map[string]struct{ path, want string }{
-		"a token in the body": {text("Land the change\n\nIt was tried with " + token + "\n"), canaryRule},
-		"an empty file":       {text(""), "there is no text to scan"},
-		"no file":             {filepath.Join(t.TempDir(), "none.txt"), "there is no text to scan"},
+	const clean = "It was tried by hand."
+	// Each plant is built from parts, so the scans of this repository find none here. The home path is a system's, so
+	// it is a file of testdata, cut in two by a mark.
+	cutHome, err := os.ReadFile(filepath.Join("testdata", "squash-home-path.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, home := canaryToken(), strings.TrimSpace(strings.Replace(string(cutHome), "<cut>", "", 1))
+	number, link := "quill-priv"+"ate#12", "https://claude"+".ai/code/sess"+"ion_0123456789abcdefABCDEF"
+	const privateRed = "the reading for private text is red"
+	for name, c := range map[string]struct {
+		body, list    string
+		want          []string
+		green, noFile bool
+	}{
+		"a clean text": {body: clean, list: list, green: true, want: []string{
+			"green, 1 commits scanned by each of 2 configs", "public-text ok, 1 files and 1 commits",
+			"names ok, 1 files and 1 commits", "both readings ran and found nothing",
+		}},
+		"a token":                        {body: token, list: list, want: []string{canaryRule, "the reading for secrets is red"}},
+		"a home path":                    {body: home, list: list, want: []string{"squash.txt, line 3: a home folder path", "message line 3: a home folder path", privateRed}},
+		"a private number":               {body: number, list: list, want: []string{"a private tracker's issue", privateRed}},
+		"a session link":                 {body: link, list: list, want: []string{"a session link or id", privateRed}},
+		"a listed name":                  {body: "quill" + "amander", list: list, want: []string{"hatch leak: names refused", privateRed}},
+		"an empty file":                  {list: list, want: []string{"there is no text to scan"}},
+		"no file":                        {list: list, want: []string{"there is no text to scan"}, noFile: true},
+		"no names list":                  {body: clean, want: []string{"GRAGAS_NAMES_FILE is not set"}},
+		"a names list that is not there": {body: clean, list: list + ".none", want: []string{"the reading for private text could not run"}},
 	} {
-		out, ok := runSecrets(t, dir, "secrets-text", "TEXT="+c.path)
-		if strings.Contains(out, token[4:]) {
-			t.Errorf("%s: the report holds the token's value", name)
-		}
-		if ok || !strings.Contains(out, c.want) {
-			t.Errorf("%s: ok %v, want red naming %q:\n%s", name, ok, c.want, strings.ReplaceAll(out, token[4:], "<the canary>"))
-		}
-	}
-	out, ok := runSecrets(t, dir, "secrets-text", "TEXT="+text("Land the change\n\nIt was tried by hand.\n"))
-	if !ok || !strings.Contains(out, "1 commits scanned") {
-		t.Errorf("clean text: ok %v, want green with one commit scanned:\n%s", ok, out)
-	}
-	if after := refs(); after != before {
-		t.Errorf("the scan moved a ref or the tree: %q, then %q", before, after)
+		t.Run(name, func(t *testing.T) {
+			text := ""
+			if c.body != "" {
+				text = "Land the change\n\nThe note: " + c.body + "\n"
+			}
+			// a space and a quote in the path, which the member must hand on whole
+			path := filepath.Join(t.TempDir(), "the lander's squash.txt")
+			if !c.noFile {
+				if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tmp := t.TempDir()
+			if err := os.Chmod(tmp, 0o700); err != nil { // hatch refuses a temp folder a group can write
+				t.Fatal(err)
+			}
+			temp, err := proc.TempEnv(tmp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, ok := runSecretsUnder(t, append(temp, toolchainPin(t), "GRAGAS_NAMES_FILE="+c.list), "", t.TempDir(), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
+			shown := out
+			if !c.green && c.body != "" && c.body != clean {
+				shown = strings.ReplaceAll(out, c.body, "<the plant>")
+				if shown != out {
+					t.Error("the report holds the plant")
+				}
+			}
+			if missing := slices.DeleteFunc(slices.Clone(c.want), func(w string) bool { return strings.Contains(out, w) }); ok != c.green || len(missing) != 0 {
+				t.Errorf("green %v, want %v; not in the report: %q\n%s", ok, c.green, missing, shown)
+			}
+			left, err := filepath.Glob(filepath.Join(tmp, "gragas-secrets-text-*"))
+			if err != nil || len(left) != 0 {
+				t.Errorf("the throwaway repository is left behind: %v %v", left, err)
+			}
+			if text == "" {
+				return
+			}
+			abs, err := filepath.Abs(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			blob := strings.TrimSpace(string(configtest.MustGit(t, abs, env, "hash-object", "--no-filters", "--", path)))
+			if held := string(configtest.MustGit(t, abs, env, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)")); strings.Contains(held, blob) {
+				t.Error("the clone holds the text as an object")
+			}
+		})
 	}
 }

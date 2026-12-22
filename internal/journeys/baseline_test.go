@@ -33,7 +33,7 @@ func TestABaselineIsRecordedThenOnlyShrinks(t *testing.T) {
 	env["COLUMNS"] = "80"
 	env["GRAGAS_NAMES_FILE"] = ""
 	dir := projectRepo(t, "gate")
-	file := filepath.Join(dir, ".gragas", "baselines.yaml")
+	file := filepath.Join(dir, ".gragas", "baselines.json")
 	unwritten := func(what string) {
 		t.Helper()
 		if _, err := os.Stat(file); !os.IsNotExist(err) {
@@ -42,7 +42,7 @@ func TestABaselineIsRecordedThenOnlyShrinks(t *testing.T) {
 	}
 	args := baselineArgs("12")
 	plan := run(t, dir, env, args...)
-	ends(t, "baseline without --apply", plan, 6, "baseline legacy-errors: go.errors.1 counted for linter at 12", "the count may only shrink", ".gragas/baselines.yaml")
+	ends(t, "baseline without --apply", plan, 6, "baseline legacy-errors: go.errors.1 counted for linter at 12", "the count may only shrink", ".gragas/baselines.json")
 	unwritten("a dry run")
 	goldenShown(t, "baseline-plan-80", createdOn.ReplaceAllString(scrub(transcript(args, plan), dir), "<today>"))
 
@@ -69,7 +69,7 @@ func TestABaselineIsRecordedThenOnlyShrinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: legacy-errors", "rule: go.errors.1", "tool: linter", "count: 12", "owner: team-a", `zero_by: "2099-12-31"`, "gragas baseline"} {
+	for _, want := range []string{`"id":"legacy-errors"`, `"rule":"go.errors.1"`, `"tool":"linter"`, `"count":12`, `"owner":"team-a"`, `"zero_by":"2099-12-31"`, "gragas baseline"} {
 		if !strings.Contains(string(written), want) {
 			t.Errorf("the baselines file lacks %q:\n%s", want, written)
 		}
@@ -87,18 +87,18 @@ func TestABaselineIsRecordedThenOnlyShrinks(t *testing.T) {
 	ends(t, "a lower count", run(t, dir, env, "baseline", "legacy-errors", "--count", "9", "--apply"), 0, "recorded at 9")
 	ends(t, "a count of zero", run(t, dir, env, "baseline", "legacy-errors", "--count", "0", "--apply"), 0, "closed at zero")
 	closed, err := os.ReadFile(file)
-	if err != nil || !strings.Contains(string(closed), "id: legacy-errors") || !strings.Contains(string(closed), "count: 0") {
+	if err != nil || !strings.Contains(string(closed), `"id":"legacy-errors"`) || !strings.Contains(string(closed), `"count":0`) {
 		t.Fatalf("the closed baseline is not kept: %v\n%s", err, closed)
 	}
 
-	// a comment of the team's own: a new baseline is refused, since it would
+	// a space of the team's own: a new baseline is refused, since it would
 	// write the file whole, and the file is as it was
-	hand := append([]byte("# kept by hand\n"), closed...)
+	hand := append([]byte(" "), closed...)
 	if err := os.WriteFile(file, hand, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	other := []string{"baseline", "style-debt", "--rule", "go.errors.1", "--tool", "linter", "--count", "2", "--baseline-owner", "o", "--zero-by", "2099-12-31", "--apply"}
-	ends(t, "a baseline into a file laid out by hand", run(t, dir, env, other...), 5, "not in gragas's own form from line 1")
+	ends(t, "a baseline into a file laid out by hand", run(t, dir, env, other...), 1, "not in canonical form")
 	if again, _ := os.ReadFile(file); string(again) != string(hand) {
 		t.Errorf("a refused baseline left\n%s\nwant\n%s", again, hand)
 	}

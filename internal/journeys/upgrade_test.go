@@ -141,8 +141,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	}
 
 	fetchRelease(t, dir, source, "1.0.0", env)
-	write(t, dir, filepath.Join(".gragas", "waivers.yaml"), "format: 1\nwaivers:\n  - id: w-1\n    rule: std.errors.3\n    path: internal/legacy\n"+
-		"    reason: Old code.\n    kind: legacy\n    owner: o\n    expiry: 2099-12-31\n    created: {who: o, when: 2026-01-01}\n    state: active\n")
+	write(t, dir, filepath.Join(".gragas", "waivers.json"), `{"format":1,"waivers":[{"created":{"when":"2026-01-01","who":"o"},"expiry":"2099-12-31","id":"w-1","kind":"legacy","owner":"o","path":"internal/legacy","reason":"Old code.","rule":"std.errors.3","state":"active"}]}`+"\n")
 	before := filesBelow(t, dir)
 	args := []string{"upgrade"}
 	plan := run(t, dir, env, args...)

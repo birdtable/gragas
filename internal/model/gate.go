@@ -224,6 +224,9 @@ const (
 	// manager installs one in, or one not installed yet. It says that no
 	// installed file was held to the lock.
 	GateNoBuildInstalled GateKind = "no-build-installed"
+	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
+	// still in the project and no longer read.
+	GateUnreadRecord GateKind = "unread-record"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -232,7 +235,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

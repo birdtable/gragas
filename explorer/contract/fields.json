@@ -212,6 +212,7 @@
             "changelog[].change",
             "changelog[].release",
             "health.numbers[].name",
+            "health.numbers[].reason",
             "health.numbers[].value",
             "health.resolved",
             "identity.kind",

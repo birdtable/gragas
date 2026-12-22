@@ -33,6 +33,7 @@ import {
   type Resolved,
 } from "./location.ts";
 import { views, viewStyles, wideViews } from "./compose.ts";
+import ground from "./ground.css?inline";
 
 const say = createMessages("en");
 
@@ -65,7 +66,7 @@ let sheet: CSSStyleSheet | undefined;
 function shared(): CSSStyleSheet {
   if (sheet === undefined) {
     sheet = new CSSStyleSheet();
-    sheet.replaceSync(viewStyles);
+    sheet.replaceSync(`${viewStyles}\n${ground}`);
   }
   return sheet;
 }

@@ -406,7 +406,7 @@ func parseSource(from string) (value, error) {
 func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 	switch {
 	case src.kind == kindPath:
-		gitDir, err := g.holdSource(ctx, src.text)
+		gitDir, err := g.holdSource(ctx, src)
 		if err != nil {
 			return verb{}, nil, err
 		}
