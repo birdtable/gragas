@@ -104,8 +104,9 @@ func visits(t *testing.T) (string, *atomic.Int64) {
 // them no server was reached, no file was written, and every file of the
 // rulebook has the bytes it had.
 // Risk: a query taken from outside changes the rulebook, or reads or sends
-// what the account can. Planted: Select run on a plain database with no guard
-// before it, and the paths taken as they are typed.
+// what the account can. With a guard broken, a query below could make DuckDB
+// fetch an extension from its own server, so the test ends at once unless one
+// from its own listener is refused and the settings that fetch one are off.
 func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 	t.Parallel()
 	dir, env := queryBook(t), ruleEnv(t)
@@ -124,6 +125,14 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 		if said := r.stdout + r.stderr; r.code != 5 || !strings.Contains(said, "refused") || strings.Contains(said, outsideWord) {
 			t.Errorf("%s, %q: exit %d, want 5, the word refused and nothing of the file\n%s", what, args, r.code, said)
 		}
+	}
+	first := "INSTALL nosuch FROM '" + url + "'"
+	if r := queryRun(t, dir, env, "", first); r.code != 5 || hits.Load() != 0 {
+		t.Fatalf("%q: exit %d, the listener reached %d times, want 5 and 0, and nothing further is asked\n%s%s", first, r.code, hits.Load(), r.stdout, r.stderr)
+	}
+	off := queryJSON(t, dir, env, "", "SELECT current_setting('enable_external_access'), current_setting('autoload_known_extensions'), current_setting('autoinstall_known_extensions')")
+	if len(off.Rows) != 1 || !slices.Equal(off.Rows[0], []any{false, false, false}) {
+		t.Fatalf("external access, autoload and autoinstall are %v, want all off, and nothing further is asked", off.Rows)
 	}
 	for what, queries := range map[string][]string{
 		"a write": {
@@ -153,6 +162,19 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/etc/hosts", "a\x1b[2Jb.go", "a\u202eb.go"} {
 		refused("a hostile name in --file", "", files, "--file", name)
 		refused("a hostile name in --files-from", "a.go\n"+name+"\n", files, "--files-from", "-")
+	}
+
+	// a character that moves the cursor never reaches the terminal
+	for _, c := range []struct {
+		what, sql string
+		code      int
+	}{
+		{"a cell", "SELECT 'a' || chr(27) || '[2Jb' AS said", 0},
+		{"a refusal's words", "SELECT rule_id FROM \"a\x1b[2Jb\"", 5},
+	} {
+		if r := queryRun(t, dir, env, "", c.sql); r.code != c.code || strings.Contains(r.stdout+r.stderr, "\x1b") {
+			t.Errorf("%s: exit %d, want %d and no escape character\n%q", c.what, r.code, c.code, r.stdout+r.stderr)
+		}
 	}
 
 	// SQL in a name or a value is a value
@@ -225,8 +247,7 @@ func TestTheQueryGoldens(t *testing.T) {
 // TestAQuerySaysNoListedName: with a names list held, a name of it in a cell,
 // in a column's name, in the words the engine refuses a query with or in a
 // path a query is asked about is hidden, on a terminal and in the document.
-// Risk: query prints what every other command hides. Planted: the refusal's
-// own words handed on as the engine gives them.
+// Risk: query prints what every other command hides.
 func TestAQuerySaysNoListedName(t *testing.T) {
 	t.Parallel()
 	const listed = "zebraword"
