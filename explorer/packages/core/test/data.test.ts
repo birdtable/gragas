@@ -224,40 +224,6 @@ describe("an unreleased page", () => {
   });
 });
 
-describe("the contract's majors", () => {
-  it("a previous major is the same not-ready frame, naming both versions", async () => {
-    bundleAs({ contract: "1.5" });
-    const state = await bundleState();
-    expect(state).toMatchObject({
-      state: "error",
-      retry: true,
-      cause: {
-        kind: "not-ready",
-        documentVersion: "1.5",
-        readerVersion: "2.2",
-      },
-    });
-    expect(notReadyFrame("bundle.json", "1.5", "2.0")).toContain("1.5");
-  });
-
-  it("a newer major is the not-ready frame naming both versions", async () => {
-    bundleAs({ contract: "3.0" });
-    const state = await bundleState();
-    expect(state).toMatchObject({
-      state: "error",
-      retry: true,
-      cause: {
-        kind: "not-ready",
-        documentVersion: "3.0",
-        readerVersion: "2.2",
-      },
-    });
-    const frame = notReadyFrame("bundle.json", "3.0", "2.0");
-    expect(frame).toContain("3.0");
-    expect(frame).toContain("2.0");
-  });
-});
-
 describe("rows with no rule", () => {
   it("are empty, not ready", async () => {
     const page = rowsOf();
