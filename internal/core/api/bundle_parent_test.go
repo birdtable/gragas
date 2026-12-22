@@ -62,6 +62,59 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 	}
 }
 
+// TestAParentWithNoSourceIsReadFromTheCacheAndNeverFetched: a release's book that
+// names no source for its parent reads the parent the releases cache holds under the rulebook's
+// name, and one the cache lacks is not ready, saying the release names no
+// source, also on a run that fetches. Planted: the pin refused before the
+// cache is read, or the name fetched from.
+func TestAParentWithNoSourceIsReadFromTheCacheAndNeverFetched(t *testing.T) {
+	t.Parallel()
+	parent := fixtureBundleDoc(t)
+	parent.Identity.Extends, parent.Rules, parent.Exclusions, parent.Bindings = nil, []mc.Rule{}, []mc.Exclusion{}, []mc.Binding{}
+	data, err := contract.Encode(contract.Bundle, parent)
+	if err != nil {
+		t.Fatalf("Encode the parent: %v", err)
+	}
+	tag := map[string]string{coreapi.BundlePath: string(data)}
+	hash := porttest.TreeSum(tag)
+	for name, cached := range map[string]bool{"cached": true, "not cached": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
+				d.Identity.Extends.Source = ""
+				// a name the child's own release is not cached under
+				d.Identity.Extends.Rulebook = "base"
+				d.Exclusions = []mc.Exclusion{}
+				d.Identity.Extends.ContentHash = mc.ContentHashOrEmpty(hash)
+			}, nil)
+			e := fixtureBundleDoc(t).Identity.Extends
+			const named = "base"
+			w.SeedRelease(named, "v"+string(e.Version), tag)
+			if cached {
+				if _, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache,
+					release.Want{Source: named, Version: string(e.Version), ContentHash: hash}, nil); err != nil {
+					t.Fatalf("Fetch the parent: %v", err)
+				}
+			}
+			book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
+			if err != nil {
+				t.Fatalf("BookAtLock: %v", err)
+			}
+			ask.Releases.Fetch = true
+			// twice: a first run that fetched would leave the second one reading
+			for range 2 {
+				_, err = coreapi.ResolvedOf(t.Context(), w.Ports(), ask, book)
+				switch {
+				case cached && err != nil:
+					t.Errorf("a cached parent with no source: %v, want it read", err)
+				case !cached && (err == nil || !strings.Contains(err.Error(), "names no source")):
+					t.Errorf("no source and no cached parent: %v, want not ready saying the release names none, and nothing fetched", err)
+				}
+			}
+		})
+	}
+}
+
 // TestAParentByLocalPathIsNotInTheBundle: a release of a rulebook that names
 // its parent by a path on a machine carries no source, and says so.
 // Risk: a release that publishes somebody's folders.
