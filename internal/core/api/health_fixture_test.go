@@ -85,7 +85,7 @@ func TestTheHealthOfTheFixtureIsTheSevenNumbersTheContractCarries(t *testing.T) 
 			t.Errorf("number %d is %s, the contract's is %s", i, n.Name, want[i].Name)
 			continue
 		}
-		if n.Value == nil || *n.Value != float64(want[i].Value) {
+		if n.Value == nil || want[i].Value == nil || *n.Value != *want[i].Value {
 			t.Errorf("%s = %v (%q), the contract carries %v", n.Name, n.Value, n.Reason, want[i].Value)
 		}
 	}

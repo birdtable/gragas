@@ -55,14 +55,14 @@ const fixtureParentPin = "  source: https://example.com/fixture-parent.git\n  co
 func overlayRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	copyTree(t, filepath.Join(moduleRoot(), "internal/host/assets/fixture/base"), dir)
+	copyTree(t, filepath.Join(moduleRoot(), "internal", "host", "assets", "fixture", "base"), dir)
 	return dir
 }
 
 // parentBundle is the parent stand-in, the bundle of fixture-parent 0.9.0.
 func parentBundle(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(moduleRoot(), "internal/core/api/testdata/parent/bundle.json"))
+	b, err := os.ReadFile(filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "parent", "bundle.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,9 +374,9 @@ func handDecisionNew(t *testing.T, dir, slug string) {
 func historyRepo(t *testing.T, history string) string {
 	t.Helper()
 	dir := t.TempDir()
-	copyTree(t, filepath.Join(moduleRoot(), "internal/journeys/testdata/history/rulebook"), dir)
+	copyTree(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "history", "rulebook"), dir)
 	if history != "" {
-		copyFile(t, filepath.Join(moduleRoot(), "internal/journeys/testdata/history", history), filepath.Join(dir, "history.jsonl"))
+		copyFile(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "history", history), filepath.Join(dir, "history.jsonl"))
 	}
 	return dir
 }

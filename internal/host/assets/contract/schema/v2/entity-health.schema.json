@@ -14,23 +14,100 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "name",
-          "value"
+          "name"
         ],
         "properties": {
           "name": {
-            "$ref": "common.schema.json#/$defs/slug",
-            "x-introduced": "1.0"
+            "type": "string",
+            "enum": [
+              "rules-held",
+              "entries-explained",
+              "proof-pass-rate",
+              "completeness",
+              "review-currency",
+              "attention-size",
+              "days-to-active-median"
+            ],
+            "x-introduced": "1.0",
+            "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused"
           },
           "value": {
-            "type": "number",
-            "x-introduced": "1.0"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "absent, or null, for a number that cannot be established, which then has a reason",
+            "x-introduced": "1.0",
+            "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused",
+            "default": null
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no rules",
+                  "no rule is active or trial",
+                  "the rulebook has no entries",
+                  "no proof ran",
+                  "no rule is active",
+                  "no live rule has a review-by",
+                  "no rule went from proposed to active in the history"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why the number has no value",
+            "x-introduced": "2.0",
+            "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused",
+            "default": null
           }
-        }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "number",
+                "x-introduced": "1.0"
+              },
+              "reason": {
+                "type": "null",
+                "x-introduced": "2.0",
+                "default": null
+              }
+            }
+          },
+          {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "x-introduced": "2.0"
+              },
+              "value": {
+                "type": "null",
+                "x-introduced": "1.0",
+                "default": null
+              }
+            }
+          }
+        ]
       },
       "minItems": 7,
       "maxItems": 7,
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused"
     },
     "resolved": {
       "type": "boolean",

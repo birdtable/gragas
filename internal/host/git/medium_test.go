@@ -277,6 +277,27 @@ func TestABareGitSourceListsItsOwnTagsByItsGitDir(t *testing.T) {
 	}
 }
 
+// TestAGitSourceInSlashFormListsTheTagsItsOwnFormDoes: a pin writes a path in
+// slash form, and the versions of a git source named so are the ones this
+// system's own form of the path lists, for a work tree and for a bare
+// repository. Planted failure: the path as it was given handed to the hold of
+// the git dir, red where the system's separator is not the slash.
+func TestAGitSourceInSlashFormListsTheTagsItsOwnFormDoes(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	story(t, w.home, w.src, "tag", "v1.2.3")
+	bare := filepath.Join(w.base, "bare.git")
+	gitIn(t, w.home, w.base, "clone", "-q", "--bare", w.src, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
+	g := w.adapter(t)
+	for _, source := range []string{w.src, bare} {
+		slash := filepath.ToSlash(source)
+		if got, _, err := g.Versions(t.Context(), slash); err != nil || !slices.Equal(got, []string{"1.2.3"}) {
+			t.Errorf("Versions(%s) = %v, %v; want [1.2.3], as %s lists", slash, got, err, source)
+		}
+	}
+}
+
 // TestAFolderWithNoWithdrawnListHasNoneWithdrawn: a versions folder with no
 // withdrawn.yaml answers an error matching fs.ErrNotExist, as a git tip with
 // none does.
