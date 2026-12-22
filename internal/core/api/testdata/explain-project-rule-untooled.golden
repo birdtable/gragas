@@ -1,0 +1,19 @@
+{
+  "schema": 3,
+  "contract": "2.0",
+  "command": "explain",
+  "word": "done",
+  "asked": "go.naming.2",
+  "subject": "rule",
+  "release": "1.2.0",
+  "observations": [],
+  "rules": [],
+  "says": {
+    "rule": "go.naming.2",
+    "statement": "Name a package for what it holds.",
+    "status": "active",
+    "reasoning": {},
+    "held_by": [],
+    "no_pair": "the release holds no example pair for the rule"
+  }
+}

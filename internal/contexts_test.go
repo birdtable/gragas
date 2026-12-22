@@ -67,7 +67,7 @@ func lintPin(doc *ordered.Map) (says string, sums []string, err error) {
 	return toolPin(doc, "golangci-lint")
 }
 
-// pinnedLintPath is the golangci-lint the gate runs, the .tools/bin copy make
+// pinnedLintPath is the golangci-lint the gate runs, the .tools/bin copy task
 // tools places.
 func pinnedLintPath(t *testing.T) string {
 	t.Helper()

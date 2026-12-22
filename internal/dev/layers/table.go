@@ -41,7 +41,7 @@ var ErrTable = errors.New("the layer table")
 // milestone is a milestone of the architecture's phasing.
 var milestone = regexp.MustCompile("^M(0[ab]|[1-9]|10)$")
 
-// taskID is a task of a milestone: M0a-19.
+// taskID is a task of a milestone: a milestone, a hyphen and a number.
 var taskID = regexp.MustCompile("^M(0[ab]|[1-9]|10)-[0-9]+$")
 
 // programName is the shape of an outside program's name. The name is
@@ -188,8 +188,8 @@ type External struct {
 	// a library cannot refuse itself. A root file anywhere else stays refused.
 	Modules []string
 	// Also are the other owners: packages that import the library beside the
-	// owner. One that is going names the task that moves it off (Until, as
-	// M0a-19); one that stays says why. An also that no longer imports the
+	// owner. One that is going names the task that moves it off (Until, a
+	// task's id); one that stays says why. An also that no longer imports the
 	// library fails the layer test, so a row cannot outlive its move.
 	Also []Also
 	// Pure is a library a pure package may import.

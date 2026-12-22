@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  **A rule command prints the lines that name you to git.** Where git's configuration sets no `user.name`
+  or no `user.email`, `gragas rule new`, `rule edit` and `rule retire` print the command that sets each
+  one that is missing, a line each. They named `git config user.name`, which sets nothing.
+time: 2026-12-22T11:00:00.00000Z

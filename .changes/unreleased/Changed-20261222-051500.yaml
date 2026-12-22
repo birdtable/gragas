@@ -1,0 +1,3 @@
+kind: Changed
+body: '**`gragas upgrade` finds the release to move to.** It takes the version your package manager installed, else the one you give with `--to`, else the one the pin names when it is ahead of the lock, else the newest the source lists and has not withdrawn. Before, it planned only a pin somebody had already moved, and ended done, exit code 0, when the pin and the lock agreed; now it ends declined, exit code 6, when the source lists a newer release. It fetches both releases itself, holds the installed files to their release, and refuses a withdrawn one. With the source out of reach it is not ready, exit code 4. It still writes nothing in the project.'
+time: 2026-12-22T05:15:00.000000000+01:00

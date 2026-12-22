@@ -49,19 +49,20 @@ type namesCase struct {
 // Names runs the suite of a file's names. ReadWithin of SoleName refuses a
 // file with more than one name by every name it has, matching
 // port.ErrManyNames and answering no bytes, while Read and ReadWithin of
-// AnyName read it by either; a file with one name reads by ReadWithin of
-// either names as by Read. Of either names, ReadWithin holds its bound, and
-// answers a missing file, a folder and a path that leaves the root as Read
-// does; a names that is neither is refused with no bytes.
+// AnyName and of LinkedName read it by either; a file with one name reads by
+// ReadWithin of each names as by Read. Of each names, ReadWithin holds its
+// bound, and answers a missing file, a folder and a path that leaves the root
+// as Read does; a names that is none of them is refused with no bytes. What
+// LinkedName reads through a link is the Links suite's.
 func Names(t *testing.T, build NamesMaker) {
 	t.Helper()
 	cases := []namesCase{
 		{"a file with a second name is ErrManyNames by each of its names under SoleName, with no bytes", manyNamesRefused},
 		{"Read reads a file with a second name by either name", manyNamesRead},
-		{"ReadWithin of AnyName reads a file with a second name by either name", anyNameWithin},
-		{"a names that is neither SoleName nor AnyName is refused, with no bytes", unknownNames},
+		{"ReadWithin of AnyName and of LinkedName reads a file with a second name by either name", anyNameWithin},
+		{"a names that is not SoleName, AnyName or LinkedName is refused, with no bytes", unknownNames},
 	}
-	for _, n := range []port.Names{port.SoleName, port.AnyName} {
+	for _, n := range []port.Names{port.SoleName, port.AnyName, port.LinkedName} {
 		cases = append(cases,
 			namesCase{"the control: a file with one name reads by ReadWithin of " + namesWord(n) + " as by Read", func(t *testing.T, tr port.Tree, root model.Root) {
 				t.Helper()
@@ -110,22 +111,24 @@ func manyNamesRead(t *testing.T, tr port.Tree, root model.Root) {
 	}
 }
 
-// anyNameWithin: ReadWithin of AnyName reads a file with a second name by
-// either name, as Read does, where SoleName refuses it.
+// anyNameWithin: ReadWithin of AnyName, and of LinkedName, reads a file with a
+// second name by either name, as Read does, where SoleName refuses it.
 func anyNameWithin(t *testing.T, tr port.Tree, root model.Root) {
 	t.Helper()
 	for p, want := range map[string]string{"rules/a.yaml": "a\n", "rules/twin.yaml": "a\n", "elsewhere.yaml": "c\n"} {
-		if data, err := tr.ReadWithin(root, p, ample, port.AnyName); err != nil || string(data) != want {
-			t.Errorf("ReadWithin(%q, AnyName) = %q, %v, want %q", p, data, err, want)
+		for _, n := range []port.Names{port.AnyName, port.LinkedName} {
+			if data, err := tr.ReadWithin(root, p, ample, n); err != nil || string(data) != want {
+				t.Errorf("ReadWithin(%q, %s) = %q, %v, want %q", p, namesWord(n), data, err, want)
+			}
 		}
 	}
 }
 
-// unknownNames: a names that is neither SoleName nor AnyName is no rule, and
-// is refused with no bytes, never read as one of them.
+// unknownNames: a names that is not SoleName, AnyName or LinkedName is no rule,
+// and is refused with no bytes, never read as one of them.
 func unknownNames(t *testing.T, tr port.Tree, root model.Root) {
 	t.Helper()
-	for _, n := range []port.Names{port.AnyName + 1, 255} {
+	for _, n := range []port.Names{port.LinkedName + 1, 255} {
 		if data, err := tr.ReadWithin(root, "rules/b.yaml", ample, n); err == nil || data != nil {
 			t.Errorf("ReadWithin(rules/b.yaml, %s) = %q, %v, want no bytes and an error", namesWord(n), data, err)
 		}
@@ -185,6 +188,8 @@ func namesWord(n port.Names) string {
 		return "SoleName"
 	case port.AnyName:
 		return "AnyName"
+	case port.LinkedName:
+		return "LinkedName"
 	}
 	return fmt.Sprintf("Names(%d)", uint8(n))
 }

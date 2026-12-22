@@ -23,7 +23,7 @@ export default defineConfig({
     // render in a real browser and run from the workspace's browser project (../../vitest.config.ts).
     include: ["test/**/*.test.ts", "views/**/*.test.ts"],
     environment: "node",
-    // The count reporter appends the run's test count for make explorer-test.
+    // The count reporter appends the run's test count for task explorer-test.
     reporters: ["default", "../../count-reporter.ts"],
   },
 });

@@ -150,7 +150,7 @@ func TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged(t *testing.T) {
 				t.Errorf("with --whole-files: want the %s finding at the func line, got:\n%s", tc.linter, out)
 			}
 			if out := run(); strings.Contains(out, "fx/f.go") {
-				t.Errorf("without --whole-files the run was meant to be quiet (the gap of #1678), got:\n%s", out)
+				t.Errorf("without --whole-files the run was meant to be quiet (a finding at a func line that no hunk holds is left out), got:\n%s", out)
 			}
 		})
 	}

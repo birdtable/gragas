@@ -232,7 +232,7 @@ func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
 	if want == "" {
 		return nil, &release.Refused{Cause: release.FileMissing, Msg: "the release lists no " + BundlePath + ", so none of its rules can be read"}
 	}
-	data, err := tree.ReadWithin(got.Root, BundlePath, release.MaxFile, port.SoleName)
+	data, err := tree.ReadWithin(got.Root, BundlePath, release.MaxFile, port.AnyName)
 	if err != nil {
 		return nil, fmt.Errorf("read %s of the release: %w", BundlePath, err)
 	}

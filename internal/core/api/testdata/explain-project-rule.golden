@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "contract": "2.0",
   "command": "explain",
   "word": "done",
@@ -98,5 +98,40 @@
       "explorer": "https://explore.example/go.errors.1"
     }
   ],
-  "rules": []
+  "rules": [],
+  "says": {
+    "rule": "go.errors.1",
+    "statement": "Wrap errors you return.",
+    "status": "active",
+    "reasoning": {
+      "definition": "An error says what failed.",
+      "pros": [
+        "The cause is kept."
+      ],
+      "cons": [
+        "A line more."
+      ],
+      "decision": "d1"
+    },
+    "held_by": [
+      {
+        "tool": "golangci-lint",
+        "keys": [
+          "linters.errorlint"
+        ]
+      }
+    ],
+    "pair": {
+      "number": 1,
+      "good": {
+        "file": "pairs/go.errors.1/1/good.go",
+        "text": "return fmt.Errorf(\"read: %w\", err)\n"
+      },
+      "bad": {
+        "file": "pairs/go.errors.1/1/bad.go",
+        "text": "return err\n"
+      },
+      "installed": "node_modules/@example/rulebook"
+    }
+  }
 }

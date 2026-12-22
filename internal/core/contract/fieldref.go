@@ -19,7 +19,7 @@ const CommonFile = "common.schema.json"
 // named in the lead sentence.
 func FieldReference(all map[string]*ordered.Map, dir string) string {
 	var b strings.Builder
-	b.WriteString("# The contract's field reference, v1\n\nA skeleton written from the schemas under `" + dir + "` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `make gen`; a hand edit is lost.\n")
+	b.WriteString("# The contract's field reference, v1\n\nA skeleton written from the schemas under `" + dir + "` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `task gen`; a hand edit is lost.\n")
 	names := make([]string, 0, len(all))
 	for n := range all {
 		if n != CommonFile {

@@ -89,6 +89,10 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	id, err := h.Who(ctx, root)
+	if r, ok := coreapi.AsRefusal(err); ok {
+		// git says what it lacks, and each line that sets it
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+	}
 	if err != nil {
 		return s.end(ending{word: model.NotReady, what: "git names no one to make the change as: " + err.Error(), next: "git config user.name"})
 	}

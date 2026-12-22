@@ -171,7 +171,7 @@ func presetModule(t *testing.T, goMod string, files map[string]string) string {
 }
 
 // lintMod runs the pinned golangci-lint with the two linters this file holds,
-// the way make lint does, offline.
+// the way task lint does, offline.
 func lintMod(t *testing.T, bin, dir string) (string, bool) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=gomodguard_v2,gomoddirectives",
