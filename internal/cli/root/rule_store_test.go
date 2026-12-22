@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -133,7 +133,7 @@ func windowsWords(line string) []string {
 // into, or the record says another command than the one that was run.
 func TestARulesStatementComesBackAsOneWord(t *testing.T) {
 	t.Parallel()
-	const quotes, double = "Say `why`, it's $HOME.", "Say `why`, it's \"$HOME\"."
+	const quotes, double = "Say `why`, it's $name.", "Say `why`, it's \"$name\"."
 	for _, word := range []struct {
 		name string
 		args []string

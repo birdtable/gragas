@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/model"

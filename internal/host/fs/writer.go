@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/birdtable/go-files/confine"
@@ -31,6 +32,23 @@ type Writer struct {
 	// a test sees another account's root refused without a second account.
 	// It is never set outside a test binary.
 	as func() string
+	// step, when a test of this package sets it, is told each step of a
+	// replace, so a test kills the run there. It is read only under
+	// testing.Testing().
+	step steps
+}
+
+// steps is told where a replace is: "temp" once the file aside is made and
+// holds none of the new bytes, "written" once it holds them all and is
+// flushed, before the rename, and "placed" once the rename is made and the
+// folder flushed.
+type steps func(at string)
+
+// Write tells "temp": go-files reads the new file's bytes once the file aside
+// is there, and hands them to it after this.
+func (s steps) Write(p []byte) (int, error) {
+	s("temp")
+	return len(p), nil
 }
 
 // Replace makes the file at path in root hold data, through go-files'
@@ -91,7 +109,16 @@ func (w Writer) replace(root model.Root, path string, src io.Reader) (err error)
 		return err
 	}
 	defer func() { err = errClosed(err, dir.Close()) }()
-	err = write.FileFromIn(dir, base, src, options()...)
+	opts := options()
+	told := w.step != nil && testing.Testing()
+	if told {
+		src = io.TeeReader(src, w.step)
+		opts = append(opts, write.Check(func(*os.File) error { w.step("written"); return nil }))
+	}
+	err = write.FileFromIn(dir, base, src, opts...)
+	if told && err == nil {
+		w.step("placed")
+	}
 	if r := replaceRefused(path, err); r != nil {
 		return r
 	}

@@ -42,6 +42,8 @@ func messages() ui.Messages {
 		LiveNoName:            "this row has no name to type, so nothing was changed",
 		LiveBack:              "back from %s",
 
+		PickMoreAbove: "%d more above", PickMoreBelow: "%d more below",
+
 		HelpArgs: "[topic or command]", HelpShort: "Help about a command, or a lesson on a topic", HelpUnknownTopic: "Unknown help topic %#q",
 		NameOnCommandLine: "Or name it on the command line: %s", AnswerWith: "Or answer with %s",
 		MenuCouldNotShow: "could not show the menu (%s), so here is the help instead", CouldNotAskFor: "could not ask for %s (%s)", MenuNothingPicked: "nothing was picked",

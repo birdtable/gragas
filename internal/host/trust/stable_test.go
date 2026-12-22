@@ -152,7 +152,7 @@ func TestAFreshFolderIsNeverSwept(t *testing.T) {
 	t.Parallel() // a sweep leaves every folder that is not an old Home, and meets an old Home another sweep took without an error
 	for _, prefix := range []string{"run-", "run-gragas-"} {
 		if dir, _, err := FreshFolder(nil, prefix); err == nil {
-			t.Errorf("FreshFolder(%q) = %s, want a refusal: SweepHomes would take it", prefix, dir)
+			t.Errorf("FreshFolder(%q) = %s, want a refusal: a sweep would read it as a Home", prefix, dir)
 		}
 	}
 	home, removeHome, err := RunHome(nil)

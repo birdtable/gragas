@@ -29,11 +29,11 @@ type longRuns struct {
 }
 
 // releaseRowSystems is where the nightly runs each release row, by task: the tier whole on Linux alone, its two halves on Windows
-// and the Apple-silicon macOS pool (never the Intel pool), and the release build as a dry run on Linux. An entry with no systems
+// and the Apple-silicon macOS pool (never the Intel pool). An entry with no systems
 // runs on ubuntu-latest alone, so a row that loses its systems silently drops the tier from Windows and macOS.
 func releaseRowSystems() map[string][]string {
 	apple := []string{"windows-latest", "macos-latest"}
-	return map[string][]string{"ci-release": nil, "ci-release-tests": apple, "ci-release-checks": apple, "ci-release-dry-run": nil}
+	return map[string][]string{"ci-release": nil, "ci-release-tests": apple, "ci-release-checks": apple}
 }
 
 // nightlyEntries are the extra-checks entries of the nightly call of a long-runs.yml.
@@ -172,10 +172,10 @@ func releaseCallLimitProblems(taskfile, script string) []string {
 	return out
 }
 
-var fullShaCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@[0-9a-f]{40}$`)
+var nightlyCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@(main|[0-9a-f]{40})$`)
 
 // longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
-// not go-nightly at a full commit or whose job is not named nightly (the name the release's vulnerability read
+// not go-nightly at main or a full commit or whose job is not named nightly (the name the release's vulnerability read
 // takes, "nightly / deps"), a job the report does not read, or a token with more than its job needs.
 func longRunsProblems(w longRuns) []string {
 	var out []string
@@ -189,8 +189,8 @@ func longRunsProblems(w longRuns) []string {
 	}
 	if nightly, ok := w.Jobs["nightly"]; !ok {
 		out = append(out, "it has no job named nightly, so the release's vulnerability read finds no job \"nightly / deps\"")
-	} else if !fullShaCall.MatchString(nightly.Uses) {
-		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at a full commit: "+nightly.Uses)
+	} else if !nightlyCall.MatchString(nightly.Uses) {
+		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at main or a full commit: "+nightly.Uses)
 	}
 	report, ok := w.Jobs["report"]
 	if !ok {
@@ -241,7 +241,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"the tests half without its systems", `"ci-release-tests", "systems": ["windows-latest", "macos-latest"], `, `"ci-release-tests", `},
 		{"the checks half on the Intel pool", `"ci-release-checks", "systems": ["windows-latest", "macos-latest"]`, `"ci-release-checks", "systems": ["windows-latest", "macos-latest", "macos-26-intel"]`},
 		{"the whole tier on Windows too", `{"task": "ci-release", "timeout": 60}`, `{"task": "ci-release", "systems": ["ubuntu-latest", "windows-latest"], "timeout": 60}`},
-		{"a row given twice", `{"task": "ci-release-dry-run", "timeout": 12}`, `{"task": "ci-release-dry-run", "timeout": 12}, {"task": "ci-release-dry-run", "timeout": 12}`},
+		{"a row given twice", `{"task": "ci-release", "timeout": 60}`, `{"task": "ci-release", "timeout": 60}, {"task": "ci-release", "timeout": 60}`},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
 		if planted == text {
@@ -254,7 +254,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	}
 	for _, plant := range []struct{ name, from, to string }{
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
-		{"a call at main", "go-nightly.yml@c02d902165131e1cb1ce12402c23ffdb8204e865", "go-nightly.yml@main"},
+		{"a call at a tag", "go-nightly.yml@main", "go-nightly.yml@v1"},
 		{"the job renamed", "  nightly:\n", "  night:\n"},
 		{"a job the report leaves out", "needs: [nightly, release-dry-run]", "needs: [nightly]"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},

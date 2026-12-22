@@ -242,6 +242,26 @@ func TestEachAnswerOfTheWalkIsTheAdaptersOwn(t *testing.T) {
 	}
 }
 
+// TestAMissingProgramsFixIsWordsEverySystemReads: a program no setting names
+// is not ready with the setting to set, and the fix gives no shell command to
+// find the path with: `command -v` is no command of Windows. Planted
+// failure: the command put back.
+func TestAMissingProgramsFixIsWordsEverySystemReads(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		s    subject
+		want string
+	}{
+		{gitProgram(), "set programs.git in the settings file to the absolute path of git"},
+		{sshProgram(), "set programs.ssh in the settings file to the absolute path of ssh"},
+	} {
+		err := c.s.missing("is not set")
+		if nr, ok := errors.AsType[*NotReady](err); !ok || nr.Hint() != c.want {
+			t.Errorf("%s: %v, want not ready with the fix %q", c.s.name, err, c.want)
+		}
+	}
+}
+
 func isFailedErr(err error) bool {
 	_, ok := errors.AsType[*Failed](err)
 	return ok

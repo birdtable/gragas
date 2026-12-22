@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	shell "github.com/birdtable/go-console/shell"
 	gotrust "github.com/birdtable/go-files/trust"
+	shell "github.com/birdtable/go-shell/shell"
 )
 
 // TestNoFixLineRunsPartOfAPathAPersonPastes: a

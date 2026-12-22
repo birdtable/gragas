@@ -4131,7 +4131,7 @@ linters:
             - strings$
             - unicode$
             - github.com/birdtable/gragas
-            - github.com/birdtable/go-console/shell
+            - github.com/birdtable/go-shell/shell
             - github.com/birdtable/go-files/appdirs
           deny:
             - pkg: os
@@ -4231,13 +4231,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-console/ui is imported by internal/host/term only"
             - pkg: github.com/birdtable/go-console/ui/
               desc: "arch.ports.6: github.com/birdtable/go-console/ui is imported by internal/host/term only"
-        own-birdtable-go-console-shell:
+        own-birdtable-go-shell-shell:
           files: ["$all", "!**/internal/config/*.go", "!**/internal/cli/root/*.go", "!**/internal/core/api/*_test.go", "!**/cmd/gragas/*.go", "!**/internal/host/term/*.go", "!**/internal/host/tool/tool.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
-            - pkg: github.com/birdtable/go-console/shell$
-              desc: "arch.ports.6: github.com/birdtable/go-console/shell is imported by internal/config only"
-            - pkg: github.com/birdtable/go-console/shell/
-              desc: "arch.ports.6: github.com/birdtable/go-console/shell is imported by internal/config only"
+            - pkg: github.com/birdtable/go-shell/shell$
+              desc: "arch.ports.6: github.com/birdtable/go-shell/shell is imported by internal/config only"
+            - pkg: github.com/birdtable/go-shell/shell/
+              desc: "arch.ports.6: github.com/birdtable/go-shell/shell is imported by internal/config only"
         own-birdtable-go-console-uitest:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/cli/root/*.go", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4295,12 +4295,12 @@ linters:
             - pkg: github.com/birdtable/go-gitrun/gitrun/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitrun is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/shapes.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-below:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-release/*_test.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/shapes.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-release/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
@@ -4378,7 +4378,7 @@ linters:
             - pkg: github.com/birdtable/go-files/journal/
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
         own-birdtable-go-files-lock:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/work.go", "!**/internal/host/trust/work_test.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/lock$
               desc: "arch.ports.6: github.com/birdtable/go-files/lock is imported by internal/host/fs only"
@@ -4713,7 +4713,7 @@ linters:
         # confine: path reads a backslash and a drive letter as part of a name, so
         # path.Clean and path.IsAbs differ from the system's on Windows. path is
         # right for a slash path of the model's tree or a URL, and the exclusions
-        # below name each package or file that holds only those.
+        # below name each file that judges only those. A new file is not spared.
         - pattern: ^path\.(IsAbs|Clean)$
           pkg: ^path$
           msg: "arch.ports.24: a local path is judged with filepath or confine, not path.IsAbs or path.Clean; path is for slash paths and URLs"
@@ -5315,11 +5315,11 @@ linters:
       # path.IsAbs and path.Clean are banned for the code of a local path; each
       # exclusion is slash-path code, which the model's tree and a URL spell with slashes.
       # The command layer and the proof judge slash paths of the model's tree.
-      - path: ^internal/(core/api|core/proof|apply)/
+      - path: ^internal/(core/api/(contract|explain_project_subject|plugin_(add_from|check|entries|record|upgrade)|rev_tree(_reads)?)|core/proof/(place|run)|apply/apply)\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a local path is judged with filepath"
       # The in-memory world's names and the sandbox's one file of names are slash paths too.
-      - path: ^internal/port/testing/|^internal/host/sandbox/sandbox\.go$
+      - path: ^internal/(port/testing/world(_files|_git|_steps)?|host/sandbox/sandbox)\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a local path is judged with filepath"
       # The contract test's sandbox check and the fixture and deprecation readers name slash paths of the contract.
@@ -5334,8 +5334,8 @@ linters:
       - path: ^internal/host/tool/(packagebin|locate|trust)\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a local path is judged with filepath"
-      # The persisted name is the model's slash name, and the release's archive member names are slash names.
-      - path: ^(internal/config/(persisted|tools_test)|cmd/gragas-release/archive)\.go$
+      # The persisted name is the model's slash name.
+      - path: ^internal/config/(persisted|tools_test)\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a local path is judged with filepath"
       # The root package's os-code test reads the slash names of the allow-lists.

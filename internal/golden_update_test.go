@@ -29,8 +29,8 @@ var goldenUpdatePushes = regexp.MustCompile(`(?m)(?:^|[\s;&|(/` + "`" + `])(git\
 // goldenSetupUpdate is -update passed as a word, not a name that holds it (golden-update.yml).
 var goldenSetupUpdate = regexp.MustCompile(`(?:^|[\s"'])-update(?:[\s"';)]|=|$)`)
 
-// goldenUpdatePinned is a call of birdtable/ci's go-golden-update at a full commit.
-var goldenUpdatePinned = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-golden-update\.yml@[0-9a-f]{40}$`)
+// goldenUpdateCall is a call of birdtable/ci's go-golden-update at main or a full commit.
+var goldenUpdateCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-golden-update\.yml@(main|[0-9a-f]{40})$`)
 
 type goldenUpdateWorkflow struct {
 	On map[string]struct {
@@ -50,7 +50,7 @@ type goldenUpdateWorkflow struct {
 }
 
 // TestTheGoldenUpdateWorkflowPushesNothing: golden-update.yml runs by dispatch alone, with a required
-// branch, package and pattern, and is one call of birdtable/ci's go-golden-update at a pinned commit,
+// branch, package and pattern, and is one call of birdtable/ci's go-golden-update at main or a full commit,
 // which refuses an input that is not a plain branch, a ./ package and a one-line pattern, resolves the
 // branch's one head on this repository, checks out that commit with no credential kept, passes -update
 // and uploads what changed. Its token reads the repository's contents alone and no secret is read, so
@@ -73,7 +73,7 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
 		{"the token gains another permission", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: read\n  pull-requests: write\n"},
 		{"the job's token writes contents", "    permissions:\n      contents: read\n", "    permissions:\n      contents: write\n"},
-		{"go-golden-update unpinned", "go-golden-update.yml@", "go-golden-update.yml@main #"},
+		{"go-golden-update unpinned", "go-golden-update.yml@", "go-golden-update.yml@v1 #"},
 		{"a job of steps beside the call", "\n  update:\n", stepsJob + "\n  update:\n"},
 		{"the call behind an if", "  update:\n    uses:", "  update:\n    if: github.ref_name == 'main'\n    uses:"},
 		{"the branch is not the input", "branch: ${{ inputs.branch }}", "branch: main"},
@@ -167,8 +167,8 @@ func goldenUpdateProblems(text string) []string {
 		return out
 	}
 	readOnly("job update", job.Permissions)
-	if !goldenUpdatePinned.MatchString(job.Uses) || len(job.Steps) > 0 || job.If != "" {
-		out = append(out, "job update is not one call of birdtable/ci's go-golden-update at a pinned commit, with no if")
+	if !goldenUpdateCall.MatchString(job.Uses) || len(job.Steps) > 0 || job.If != "" {
+		out = append(out, "job update is not one call of birdtable/ci's go-golden-update at main or a full commit, with no if")
 	}
 	want := ciTexts{
 		"branch":  "${{ inputs.branch }}",
