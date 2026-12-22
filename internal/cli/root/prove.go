@@ -118,7 +118,11 @@ func (s *session) linked(got coreapi.Proved) []model.Block {
 	for _, l := range got.Linked {
 		text := l.Tool + ": the project's " + l.Folder + " is linked into each folder it runs in, and the tool loads code from there"
 		if l.Unnamed {
-			text = l.Tool + ": not run: it loads code from the project's " + l.Folder + ", and no --level was given. " +
+			was := ""
+			if l.Stands {
+				was = "Its results are from an earlier run and were not checked again. "
+			}
+			text = l.Tool + ": not run: it loads code from the project's " + l.Folder + ", and no --level was given. " + was +
 				"At the isolated level that code can read and write this account's files and use the network. " +
 				"--level sandboxed holds it where this system has a sandbox, and --level isolated runs it as it is"
 		}
