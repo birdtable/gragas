@@ -125,6 +125,9 @@ func refusesTheRulebook(err error, data []byte) bool {
 	return false
 }
 
+// loader makes each line of data a row of t in tx, as load.Lines does.
+type loader func(ctx context.Context, tx *sql.Tx, d ddl.Dialect, t ddl.Table, data []byte) (int, error)
+
 // loadFiles reads each table's file into it, in one transaction, so a file with
 // a bad line leaves no row of any. A table's file is the one tableFiles names
 // for it, found by the name of a StoreFile at the folder root; the bytes are all
@@ -132,40 +135,72 @@ func refusesTheRulebook(err error, data []byte) bool {
 // and a file no table names is refused, never skipped. Each JSON line is a row, mapped by the
 // table's own definition through go-sql, and a line that does not fit is a
 // refusal naming the file and the line. Two files of one name are refused.
-func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles map[string]string, files []model.StoreFile) (err error) {
+func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles map[string]string, files []model.StoreFile) error {
 	byName, err := filesByName(tables, tableFiles, files)
 	if err != nil {
 		return err
 	}
-	tx, err := db.BeginTx(ctx, nil)
+	return loadTwice(ctx, tableData{db, tables, tableFiles, byName}, load.Lines, load.Lines)
+}
+
+// tableData is what one load writes: the tables of db, and the bytes of the files
+// that are theirs.
+type tableData struct {
+	db     *sql.DB
+	tables []ddl.Table
+	names  map[string]string
+	byName map[string][]byte
+}
+
+// loadTwice loads the files with fast, which may send many rows a statement
+// and so need not say which line was refused. A refused row rolls that load
+// back, and every file is loaded again with exact, from the same bytes: what
+// exact answers is the result, also when it takes what fast refused. Any other
+// failure, a cancel or the engine's own, comes back at once.
+func loadTwice(ctx context.Context, in tableData, fast, exact loader) error {
+	refused, err := loadAll(ctx, in, fast)
+	if !refused {
+		return err
+	}
+	_, err = loadAll(ctx, in, exact)
+	return err
+}
+
+// loadAll is one load of every file with lines, in one transaction, and whether
+// it failed on a refused row and left nothing behind.
+func loadAll(ctx context.Context, in tableData, lines loader) (refused bool, err error) {
+	tx, err := in.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("store: the files: %w", err)
+		return false, fmt.Errorf("store: the files: %w", err)
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, tx.Rollback())
+			back := tx.Rollback()
+			refused = refused && back == nil
+			err = errors.Join(err, back)
 		}
 	}()
-	for _, t := range tables {
-		name, ok := tableFiles[t.Name]
+	for _, t := range in.tables {
+		name, ok := in.names[t.Name]
 		if !ok {
 			continue
 		}
-		data, ok := byName[name]
+		data, ok := in.byName[name]
 		if !ok {
 			continue
 		}
-		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
-			if refusesTheRulebook(err, data) {
+		if _, err := lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
+			refused = refusesTheRulebook(err, data)
+			if refused {
 				err = errors.Join(port.ErrRulebookRefused, err)
 			}
-			return fmt.Errorf("store: the file %q: %w", name, err)
+			return refused, fmt.Errorf("store: the file %q: %w", name, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: the files: %w", err)
+		return false, fmt.Errorf("store: the files: %w", err)
 	}
-	return nil
+	return false, nil
 }
 
 // verify runs every check after the load, the dangling-key queries of the
