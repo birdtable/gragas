@@ -213,6 +213,8 @@ func Persisted() []Kept {
 			Rebuilt: "yes: from the rulebook, the lock and the manifests, or the tools' config, on the next need", Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
 		{Names: []string{ReleasesFolder + "/*"}, Place: InCache, WrittenBy: "fetch, managed by cache",
 			Rebuilt: "yes", Durability: "replaced whole"},
+		{Names: []string{CopyFolder + "/*"}, Place: InCache, WrittenBy: "validate, explain, coverage and tools, for a large rulebook; a new copy removes all but the 8 newest",
+			Rebuilt: "yes: from the rule files, on the next need", Durability: "replaced whole", Built: true},
 		{Names: []string{"scratch/*"}, Place: InCache, WrittenBy: "prove, one folder a run, removed when the run ends, a cancel included",
 			Rebuilt: "yes: each run makes its own", Durability: "made and removed by the run that prepared it; never read by another", Built: true},
 		{Names: []string{ToolsFolder + "/*"}, Place: InCache, WrittenBy: "a plugin's step whose grant names cache_vars: gragas makes the folders, and the grant's program writes in them",

@@ -65,6 +65,11 @@ func ToolsDir(cache string) string {
 	return filepath.ToSlash(filepath.Join(cache, ToolsFolder))
 }
 
+// CopyFolder is the folder of the cache the store's speed copies live in,
+// one folder for each version of their format. The store bounds it itself,
+// to the 8 newest copies.
+const CopyFolder = "copy"
+
 // ReleasesFolder is the folder of the cache the releases kind lives in: the
 // git Remote fetches a pinned release below ReleasesDir of the cache folder,
 // and the engine reads it there.
