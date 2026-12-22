@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/host/treepin"
 )
 
 // SourceExt ends the name of the folder, beside a source's releases, that
@@ -37,9 +39,20 @@ func (r Release) SourceDir() string {
 	return filepath.Join(filepath.Dir(r.Dir)+SourceExt, r.Commit)
 }
 
-// SourceWhole is the empty file pin-place writes beside SourceDir once the
-// tree in it is whole, so a run cut short is never read.
+// SourceWhole is the file pin-place writes beside SourceDir once the tree in
+// it is whole, holding that tree's SourceSum, so neither a run cut short nor a
+// tree changed since is read.
 func (r Release) SourceWhole() string { return r.SourceDir() + ".whole" }
+
+// SourceSum is the sum of the tree in SourceDir, by the digest the release
+// itself is summed with.
+func (r Release) SourceSum() (string, error) {
+	sum, err := treepin.Tree(r.SourceDir(), entries, bytes)
+	if err != nil {
+		return "", fmt.Errorf("sum the source of release %s: %w", r.Pin.Version, err)
+	}
+	return sum, nil
+}
 
 // Built says whether the release is a built one, which holds BundleFile in
 // place of the rulebook's source files.
@@ -66,12 +79,19 @@ func (r Release) Source() (string, error) {
 		return "", fmt.Errorf("release %s is a built one and %s names no commit, so no source is read", r.Pin.Version, CommitFile)
 	}
 	dir := r.SourceDir()
-	_, err = os.Lstat(r.SourceWhole())
-	if err == nil {
-		return dir, nil
+	placed, err := os.ReadFile(r.SourceWhole())
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("the source of release %s is not at %s: run %s", r.Pin.Version, dir, FetchLine)
 	}
-	if !errors.Is(err, fs.ErrNotExist) {
+	if err != nil {
 		return "", fmt.Errorf("the source of release %s: %w", r.Pin.Version, err)
 	}
-	return "", fmt.Errorf("the source of release %s is not at %s: run %s", r.Pin.Version, dir, FetchLine)
+	sum, err := r.SourceSum()
+	if err != nil {
+		return "", err
+	}
+	if sum != string(placed) {
+		return "", fmt.Errorf("the source of release %s at %s is not the tree that was placed: run %s", r.Pin.Version, dir, FetchLine)
+	}
+	return dir, nil
 }

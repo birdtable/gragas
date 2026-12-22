@@ -74,12 +74,9 @@ func placeSource(ctx context.Context, program string, environ []string, rel pinn
 	if !built {
 		return nil
 	}
-	_, err = os.Lstat(rel.SourceWhole())
-	if err == nil {
+	// a tree that is not the one placed is made again
+	if _, err := rel.Source(); err == nil {
 		return nil
-	}
-	if !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("look for the source: %w", err)
 	}
 	commit := rel.Commit
 	git := func(stdin []byte, args ...string) ([]byte, error) {
@@ -139,7 +136,11 @@ func writeTree(rel pinned.Release, names []string, blobs []byte) (err error) {
 	if err := errors.Join(writeBlobs(root, names, blobs), root.Close()); err != nil {
 		return fmt.Errorf("write the source %s: %w", dir, err)
 	}
-	if err := os.WriteFile(rel.SourceWhole(), nil, 0o600); err != nil {
+	sum, err := rel.SourceSum()
+	if err != nil {
+		return fmt.Errorf("mark the source whole: %w", err)
+	}
+	if err := os.WriteFile(rel.SourceWhole(), []byte(sum), 0o600); err != nil {
 		return fmt.Errorf("mark the source whole: %w", err)
 	}
 	return nil

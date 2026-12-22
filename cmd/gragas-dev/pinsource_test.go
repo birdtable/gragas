@@ -4,8 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/model"
@@ -25,6 +28,13 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 	}
 	work := t.TempDir()
 	gitIn(t, work, "init", "-q", "-b", "main")
+	still := func(dir string) {
+		t.Helper()
+		// no git in the background writes in a folder being removed
+		gittest.SetConfig(t, dir, "gc.auto", "0")
+		gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	}
+	still(work)
 	write := func(name, body string) {
 		t.Helper()
 		p := filepath.Join(work, filepath.FromSlash(name))
@@ -52,6 +62,7 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 
 	rels := t.TempDir()
 	gitIn(t, work, "clone", "-q", "--bare", work, filepath.Join(rels, "s.git"))
+	still(filepath.Join(rels, "s.git"))
 	release := func(id string, files ...string) pinned.Release {
 		t.Helper()
 		dir := filepath.Join(rels, "s", id)
@@ -123,11 +134,102 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 		t.Errorf("Source once it is made again = %v", err)
 	}
 
+	placedAgain(t, program, rel)
+
 	plain := release("c0ffee")
 	if err := placeSource(t.Context(), program, os.Environ(), plain); err != nil {
 		t.Fatal(err)
 	}
 	if dir, err := plain.Source(); err != nil || dir != plain.Dir {
 		t.Errorf("Source of a release that is not built = %q, %v; want its own folder", dir, err)
+	}
+}
+
+// placedAgain: a file changed after it was placed is not read, and the next
+// placing makes the tree again.
+func placedAgain(t *testing.T, program string, rel pinned.Release) {
+	t.Helper()
+	changed := filepath.Join(rel.SourceDir(), "rulebook", "ids.lock")
+	if err := os.WriteFile(changed, []byte("three"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rel.Source(); err == nil {
+		t.Error("Source of a changed tree = no error")
+	}
+	if err := placeSource(t.Context(), program, os.Environ(), rel); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(changed); err != nil || string(got) != "one\ntwo" {
+		t.Errorf("ids.lock once placed again = %q, %v", got, err)
+	}
+}
+
+// TestPinPlaceHoldsTheTagToTheCommittedLine: pin-place itself, over a
+// repository made in the test, refuses a tag that is not on the committed line
+// and places the source of one that is. Risk: a pin-place that no longer asks.
+func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
+	t.Parallel()
+	work, root := t.TempDir(), t.TempDir()
+	gitIn(t, root, "init", "-q")
+	gittest.SetConfig(t, root, "gc.auto", "0")
+	gittest.SetConfig(t, root, "maintenance.auto", "false")
+	gitIn(t, work, "init", "-q", "-b", "main")
+	gittest.SetConfig(t, work, "gc.auto", "0")
+	gittest.SetConfig(t, work, "maintenance.auto", "false")
+	commit := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(work, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitIn(t, work, "add", "-A")
+		gitIn(t, work, "commit", "-q", "-m", name)
+	}
+	commit("source.yaml", "name: book\n")
+	gitIn(t, work, "rm", "-q", "source.yaml")
+	commit(pinned.BundleFile, "{}\n")
+	gitIn(t, work, "tag", "-a", "-m", "release", "v1.5.0")
+	built := gitIn(t, work, "rev-parse", "HEAD")
+
+	// the releases folder is the clone's own, whatever the run names
+	env := append(os.Environ(), pinned.ReleasesVar+"=")
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pin := func(hash string) {
+		t.Helper()
+		write(pinned.PinFile, `{`+hash+`"format":1,"rulebook":"book","source":`+strconv.Quote(work)+`,"tags":["part:go"],"version":"1.5.0"}`+"\n")
+	}
+	pin("")
+	got, _, err := pinPlace(t.Context(), root, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin(`"content_hash":"` + got.Sum + `",`)
+
+	write(pinned.CommitFile, strings.Repeat("0", 40)+"\n")
+	if _, _, err := pinPlace(t.Context(), root, env); err == nil || !strings.Contains(err.Error(), pinned.CommitFile) || !strings.Contains(err.Error(), built) {
+		t.Errorf("pinPlace with another commit named = %v, want a refusal", err)
+	}
+	write(pinned.CommitFile, built+"\n")
+	if _, _, err := pinPlace(t.Context(), root, env); err != nil {
+		t.Fatal(err)
+	}
+	rel, err := pinned.Book(root, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := rel.Source()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "source.yaml")); err != nil {
+		t.Errorf("the placed source: %v", err)
 	}
 }
