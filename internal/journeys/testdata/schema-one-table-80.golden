@@ -10,12 +10,15 @@ rule_id              text  yes        the rule's own name
 statement            text             what the rule says
 strength             text             how binding the rule is
 status               text             where it is in its life
-origin               text             written for this rulebook, or carried from
-                                      an older one
+origin               text             written for this rulebook, carried from an
+                                      older one, or borrowed from an import
 replaced_by_rule_id  text       yes   the rule that replaces this one, when it
                                       is retired
 review_by            text       yes   the day the rule is to be reviewed by,
                                       YYYY-MM-DD; a date past is a finding
+zero_by              text       yes   the day by which a binding is to hold the
+                                      rule, YYYY-MM-DD; a must or should rule
+                                      still planned after it is a finding
 
-  done       rules, 7 columns
+  done       rules, 8 columns
 --- stderr

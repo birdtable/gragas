@@ -33,6 +33,7 @@ gragas  v1.2.3 (abc1234) go<version>
   rulebook_imports
   rulebook_owners
   rules
+  saved_queries
   scope_tags
   scopes
   sources
@@ -41,6 +42,7 @@ gragas  v1.2.3 (abc1234) go<version>
   tag_terms
   tags
   terms
+  tested_adapters
   tested_plugins
   tested_tools
   tools

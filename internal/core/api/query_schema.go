@@ -8,7 +8,25 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
+
+// MaskedSchema is SchemaTables(name) with each name of the list at namesFile
+// hidden where the name typed is said back. The rest is the engine's own words.
+// A list that cannot be read leaves the name out, so none is said unmasked.
+func MaskedSchema(owned port.Owned, namesFile, name string) model.SchemaTables {
+	out := SchemaTables(name)
+	if out.Usage == "" {
+		return out
+	}
+	switch names, _, err := readBookNames(owned, namesFile); {
+	case err != nil:
+		out.Usage = "there is no table of that name"
+	case names != nil:
+		out.Usage = names.Mask(out.Usage)
+	}
+	return out
+}
 
 // SchemaTables is the tables a query can name, by name: the published ones, and
 // the project's, which are there in a project alone. A name asks for that table

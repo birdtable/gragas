@@ -75,6 +75,8 @@ rulebook_owners    rulebook  rulebook_owners are who owns the rulebook.
 rules              rulebook  rules are the rules themselves, the short fields.
                              The reasoning, the links and the sources are tables
                              of their own.
+saved_queries      rulebook  saved_queries are the queries the rulebook adds to
+                             gragas's own, each run by its name.
 scope_tags         rulebook  scope_tags are the tags a scope requires or
                              excludes.
 scopes             rulebook  scopes are the places a rule applies: a set of tags
@@ -91,6 +93,8 @@ tag_terms          rulebook  tag_terms are the words a search for a tag also
 tags               rulebook  tags are the values of a dimension a package or a
                              file can hold.
 terms              rulebook  terms are the words a rulebook defines once.
+tested_adapters    rulebook  tested_adapters are the adapters, and their
+                             versions, the rulebook was tested on.
 tested_plugins     rulebook  tested_plugins are the plugins, and their versions,
                              the rulebook was tested on. The lock_plugins table
                              is a project's lock, so no key points at it.
@@ -103,5 +107,5 @@ words. In a project also: exemption_scopes, file_context, file_rules,
 file_scopes, package_context, package_rules, package_scopes, rule_packages,
 scope_needs, tag_closure, tag_levels.
 
-  done       41 tables
+  done       43 tables
 --- stderr

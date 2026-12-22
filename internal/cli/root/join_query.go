@@ -32,9 +32,9 @@ func (k kitSession) QueryProject(ctx context.Context, q model.QueryAsk) (model.Q
 	})
 }
 
-// SchemaTables lists the tables a query can name (coreapi.SchemaTables).
+// SchemaTables lists the tables a query can name (coreapi.MaskedSchema).
 func (k kitSession) SchemaTables(_ context.Context, name string) model.SchemaTables {
-	return coreapi.SchemaTables(name)
+	return coreapi.MaskedSchema(k.s.p.World.Owned, k.s.p.Config.NamesFile, name)
 }
 
 // QueryPaths reads the paths of a query from standard input. An input past
