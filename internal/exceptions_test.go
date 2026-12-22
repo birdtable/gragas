@@ -237,6 +237,8 @@ func admitted() []string {
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/root/root.go wrapcheck",
+		// gate's ruling on the test draw: PCG, G404 on one line
+		"nolint internal/config/testing/draw.go gosec",
 	}
 }
 

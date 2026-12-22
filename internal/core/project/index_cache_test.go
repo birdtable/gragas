@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/canon"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -225,18 +226,18 @@ func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 	t.Parallel()
 	for seed := range uint64(300) {
-		g := gen{s: seed}
+		g := configtest.NewDraw(seed)
 		c := newCacheWorld(t)
 		version := "1.0.0"
 		builds := 0
 		c.explain(t, version, &builds)
 		for step := range 6 {
 			changed := true
-			switch g.next() % 6 {
+			switch g.Uint64() % 6 {
 			case 0:
 				c.change(".gragas/lock.json", fmt.Sprintf("lock: %d-%d\n", seed, step))
 			case 1:
-				m := []string{"a", "b"}[g.next()%2] + "/.gragas/manifest.json"
+				m := []string{"a", "b"}[g.Uint64()%2] + "/.gragas/manifest.json"
 				c.change(m, fmt.Sprintf("m: %d-%d\n", seed, step))
 			case 2:
 				version = fmt.Sprintf("1.0.%d", step+1)
@@ -260,17 +261,6 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 			}
 		}
 	}
-}
-
-// gen is splitmix64, so each seed makes the same run.
-type gen struct{ s uint64 }
-
-func (g *gen) next() uint64 {
-	g.s += 0x9e3779b97f4a7c15
-	z := g.s
-	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
-	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
-	return z ^ (z >> 31)
 }
 
 // TestACacheFileThatCannotBeTrustedIsRebuilt plants a kept index cut short,

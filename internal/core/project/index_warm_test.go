@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -24,7 +25,7 @@ import (
 func TestTheConfigCacheIsWarmExactlyWhenItsSetDigestIsUnchanged(t *testing.T) {
 	t.Parallel()
 	for seed := range uint64(300) {
-		g := gen{s: seed}
+		g := configtest.NewDraw(seed)
 		c := newCacheWorld(t)
 		tool, toolVersion, version := "vet", "1", "1.0.0"
 		path := "a/.gragas/manifest.json"
@@ -32,15 +33,15 @@ func TestTheConfigCacheIsWarmExactlyWhenItsSetDigestIsUnchanged(t *testing.T) {
 		// read by another version finds none, and its write starts the file over.
 		fileVersion, kept := "", map[string]bool{}
 		for step := range 8 {
-			switch g.next() % 5 {
+			switch g.Uint64() % 5 {
 			case 0:
-				c.change(path, fmt.Sprintf("cfg: %d-%d\n", seed, g.next()%3))
+				c.change(path, fmt.Sprintf("cfg: %d-%d\n", seed, g.Uint64()%3))
 			case 1:
-				tool = []string{"vet", "lint"}[g.next()%2]
+				tool = []string{"vet", "lint"}[g.Uint64()%2]
 			case 2:
-				toolVersion = strconv.FormatUint(g.next()%3, 10)
+				toolVersion = strconv.FormatUint(g.Uint64()%3, 10)
 			case 3:
-				version = fmt.Sprintf("1.0.%d", g.next()%3)
+				version = fmt.Sprintf("1.0.%d", g.Uint64()%3)
 			}
 			set, err := project.ConfigSetDigest(c.tree, c.l, tool, toolVersion, []project.ConfigFile{{Tool: tool, Path: path}})
 			if err != nil {
