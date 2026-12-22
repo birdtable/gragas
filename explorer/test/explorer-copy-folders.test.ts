@@ -20,8 +20,17 @@ import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { program } from "../scripts/program.ts";
 
 const run = promisify(execFile);
+
+// pnpm runs the pnpm this run was started with, as the gate scripts do.
+function pnpm(
+  args: string[],
+  options: { cwd: string; env?: NodeJS.ProcessEnv; maxBuffer?: number },
+): Promise<{ stdout: string; stderr: string }> {
+  return run(...program("pnpm", args), { ...options, encoding: "utf8" });
+}
 const workspace = fileURLToPath(new URL("..", import.meta.url));
 
 // What an install or a build leaves behind, which is no source.
@@ -81,10 +90,9 @@ async function copyFrom(dir: string): Promise<Map<string, Buffer>> {
   // The folders may be on another file system than the workspace, where pnpm
   // would take a store of its own: an empty one, with no network to fill it.
   const store = (
-    await run("pnpm", ["store", "path"], { cwd: workspace })
+    await pnpm(["store", "path"], { cwd: workspace })
   ).stdout.trim();
-  await run(
-    "pnpm",
+  await pnpm(
     [
       "install",
       "--frozen-lockfile",
@@ -96,7 +104,7 @@ async function copyFrom(dir: string): Promise<Map<string, Buffer>> {
     ],
     options,
   );
-  await run("pnpm", ["--filter", "@gragas/contract", "run", "build"], options);
+  await pnpm(["--filter", "@gragas/contract", "run", "build"], options);
   const out = join(dir, "copy");
   await run(
     process.execPath,
