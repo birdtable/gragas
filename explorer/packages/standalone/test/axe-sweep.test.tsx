@@ -10,13 +10,21 @@ import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import {
+  onTestFinished,
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+} from "vitest";
 import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
 import { findings, type Settled } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { viewIds } from "../src/views.ts";
-import { measured } from "../../core/test/contrast.ts";
+import { measured, weighed } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
 import { HereUnavailablePage } from "../src/here-absent.tsx";
 import {
@@ -465,6 +473,109 @@ describe("plants", () => {
       );
     },
   );
+
+  test("an undecided pair is measured only for a reason on the list", () => {
+    const at = document.createElement("div");
+    // A good pair, a bad pair, and a pair on no one ground.
+    const nodes = [
+      ["black", "white"],
+      ["darkgray", "silver"],
+      ["gray", "linear-gradient(black, white)"],
+    ].map(([ink = "", ground = ""]) => {
+      const p = document.createElement("p");
+      p.style.color = ink;
+      p.style.background = ground;
+      p.textContent = "words";
+      at.append(p);
+      return p;
+    });
+    document.body.append(at);
+    onTestFinished(() => {
+      at.remove();
+    });
+    expect(nodes.map((el) => weighed(el, "layout", ["layout"]))).toEqual([
+      "met",
+      "broken",
+      "open",
+    ]);
+    expect(nodes.map((el) => weighed(el, "other", ["layout"]))).toEqual([
+      "open",
+      "open",
+      "open",
+    ]);
+  });
+
+  test("a pair is measured only where nothing lies over its text", () => {
+    const at = document.createElement("div");
+    at.style.cssText =
+      "position: fixed; inset: 0 auto auto 0; z-index: 9999; inline-size: 300px";
+    document.body.append(at);
+    onTestFinished(() => {
+      at.remove();
+    });
+    const pair = (into: ParentNode, css: string): HTMLElement => {
+      const box = document.createElement("div");
+      const p = document.createElement("p");
+      box.style.cssText =
+        "position: relative; background: #fff; padding-block: 2em";
+      p.style.cssText = `margin: 0; color: #000; ${css}`;
+      p.textContent = "good words";
+      box.append(p);
+      into.append(box);
+      return p;
+    };
+    const covered = pair(at, "background: #fff");
+    const over = document.createElement("div");
+    over.style.cssText = "position: absolute; inset: 0; background: #000";
+    covered.after(over);
+    // Taller than its own box, and on its ancestor's ground.
+    const tall = pair(at, "font-size: 20px; line-height: 0.8");
+    const words = document.createRange();
+    words.selectNodeContents(tall);
+    expect(words.getBoundingClientRect().height).toBeGreaterThan(
+      tall.getBoundingClientRect().height,
+    );
+    const host = document.createElement("div");
+    at.append(host);
+    const shadowed = pair(host.attachShadow({ mode: "open" }), "");
+    expect(
+      [covered, tall, shadowed].map((el) => weighed(el, "layout", ["layout"])),
+    ).toEqual(["open", "met", "met"]);
+    over.remove();
+    expect(weighed(covered, "layout", ["layout"])).toBe("met");
+  });
+
+  test("a pair below the window is measured where it is, and put back", () => {
+    const below = document.createElement("div");
+    below.style.cssText = "margin-block-start: 5000px; background: #fff";
+    const pane = document.createElement("div");
+    pane.style.cssText = "block-size: 80px; overflow: auto";
+    const box = document.createElement("div");
+    box.style.cssText = "position: relative; margin-block: 200px";
+    const p = document.createElement("p");
+    p.style.cssText = "margin: 0; color: #000; background: #fff";
+    p.textContent = "good words";
+    box.append(p);
+    pane.append(box);
+    below.append(pane);
+    document.body.append(below);
+    onTestFinished(() => {
+      below.remove();
+    });
+    expect(p.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    const where = (): number[] => [window.scrollY, pane.scrollTop];
+    const before = where();
+    expect(weighed(p, "layout", ["layout"])).toBe("met");
+    expect(where()).toEqual(before);
+    const over = document.createElement("div");
+    over.style.cssText = "position: absolute; inset: 0; background: #000";
+    box.append(over);
+    expect(weighed(p, "layout", ["layout"])).toBe("open");
+    over.remove();
+    p.style.color = "lightgray";
+    expect(weighed(p, "layout", ["layout"])).toBe("broken");
+    expect(where()).toEqual(before);
+  });
 
   test.each(["owner", "ticket", "end"])(
     "a row with no %s is refused",

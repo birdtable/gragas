@@ -79,6 +79,11 @@ type Host struct {
 	rt   wazero.Runtime
 	wasi map[string]api.FunctionDefinition
 	err  error
+
+	mu sync.Mutex
+	// held is the modules, by the manifest's digest of their bytes, whose first compiled
+	// copy stays open until Close (hold).
+	held map[string]struct{}
 }
 
 var _ port.Plugins = (*Host)(nil)
@@ -136,7 +141,26 @@ func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port
 	if err != nil {
 		return nil, err
 	}
+	h.hold(o, m.Wasm)
 	return o, nil
+}
+
+// hold leaves o's compiled copy open until the host's Close, when it is the
+// first Open compiled of the bytes d is the digest of: the manifest's, which
+// the bundle judge holds to the module as read. wazero counts the holders of a
+// module's compiled code by its bytes, so while this copy is open a later
+// Open, which compiles and closes its own, does not build the code again.
+func (h *Host) hold(o *opened, d string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.held[d]; ok {
+		return
+	}
+	if h.held == nil {
+		h.held = map[string]struct{}{}
+	}
+	h.held[d] = struct{}{}
+	o.held = true
 }
 
 // judge holds m to the engine's features, then to its judgement, then each
