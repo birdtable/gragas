@@ -1,0 +1,9 @@
+$ gragas query SELECT rule_id FROM package_rules ORDER BY rule_id
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    which rules apply is not known: this project declares no kind
+  (kind:cli, kind:library): add one to tags in .gragas/pin.json
+    gragas query --help
+--- stderr

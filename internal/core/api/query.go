@@ -181,9 +181,9 @@ func (e *queryNotReady) Unwrap() error        { return e.err }
 // QueryInforms says whether err, of Query or QueryProject, says only that the
 // question has no answer yet: no project or rulebook, a release not fetched, a
 // rulebook not all there as tables, or a manifest that names what its pin does
-// not. A hook goes on after such an end. All else
-// is a mistake in the line or a fault, a pin or a store that is broken among
-// them, and so is an error not known here.
+// not. A hook goes on after such an end. All else is a mistake in the line or a
+// fault, a pin or a store that is broken among them, and so is an error not
+// known here.
 func QueryInforms(err error) bool {
 	if errors.Is(err, errNotClosed) || errors.Is(err, port.ErrUnavailable) {
 		return false

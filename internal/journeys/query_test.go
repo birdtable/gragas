@@ -3,6 +3,7 @@ package journeys
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -13,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // queryBook is a rulebook kept as tables that holds two rules, in a folder of
@@ -33,6 +36,44 @@ func queryBook(t *testing.T) string {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	return dir
+}
+
+// kindlessProject is a project that pins queryBook's rulebook beside it, with a
+// rule scoped by kind, a kind asked for as when says, and none in the pin; more
+// are files beside those.
+func kindlessProject(t *testing.T, when string, more map[string]string) string {
+	t.Helper()
+	dir := newFolder(t)
+	files := map[string]string{
+		"book/tags.jsonl": `{"tag_id":"go","dimension_id":"part","description":"Go code."}` + "\n" +
+			`{"tag_id":"kind.cli","dimension_id":"kind","description":"A command."}` + "\n" +
+			`{"tag_id":"kind.library","dimension_id":"kind","description":"A library."}` + "\n",
+		"book/tag_relations.jsonl": `{"tag_id":"go","relation":"implies","related_tag_id":"core"}` + "\n",
+		"book/scopes.jsonl":        `{"scope_id":"command","description":"A command."}` + "\n",
+		"book/scope_tags.jsonl":    `{"scope_id":"command","tag_id":"kind.cli","is_excluded":false}` + "\n",
+		"book/rule_scopes.jsonl":   `{"rule_id":"go.errors.1","scope_id":"command"}` + "\n",
+		".gragas/pin.json":         `{"format":1,"rulebook":"demo","source":"book","tags":["part:go"]}` + "\n",
+		"main.go":                  "package main\n",
+	}
+	maps.Copy(files, more)
+	for name, was := range readTree(t, queryBook(t)) {
+		files["book/"+name] = was + files["book/"+name]
+	}
+	const kind = `"dimension_id":"kind","when_missing":"`
+	files["book/dimensions.jsonl"] = strings.Replace(files["book/dimensions.jsonl"], kind+"nothing", kind+when, 1)
+	for name, body := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", "a project"}} {
+		configtest.MustGit(t, dir, configtest.Inherited(), args...)
 	}
 	return dir
 }
@@ -215,14 +256,20 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 // the rows as a table, an answer of no row, a write refused with what to type
 // next, a table that is not there, a name no value was given for, a value typed
 // wrong, paths given by --file and by --files-from, and, in a project whose
-// pin names a rulebook kept as YAML, not ready with the reason. Each golden is new and is read by a person in the diff
-// before it lands (tests.generated.5).
+// pin names a rulebook kept as YAML, not ready with the reason. In a project
+// that declares no kind, a question about its rules is refused, and with --hook
+// it says the same and exits 0; where the rulebook only warns, it is answered
+// with the number of rules not decided; and with a manifest that names more
+// than its pin no question is. Each golden is new and is read by a person in
+// the diff before it lands (tests.generated.5).
 // Risk: a query that answers from no rules, or from a part of them, and looks
 // answered.
 func TestTheQueryGoldens(t *testing.T) {
 	t.Parallel()
 	book, env := queryBook(t), ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
+	const holds = "SELECT rule_id FROM package_rules ORDER BY rule_id"
+	refusing := kindlessProject(t, "refuse", nil)
 	for _, c := range []struct {
 		golden, dir string
 		code        int
@@ -238,6 +285,12 @@ func TestTheQueryGoldens(t *testing.T) {
 		{"query-file-80", book, 0, []string{"SELECT unnest($files) AS path", "--file", "a.go", "--file", "b.go"}, ""},
 		{"query-files-from-80", book, 0, []string{"SELECT unnest($files) AS path", "--files-from", "-"}, "a.go\nb.go\n"},
 		{"query-not-ready-80", projectRepo(t, "gate"), 4, []string{"SELECT rule_id FROM rules"}, ""},
+		{"query-undeclared-80", refusing, 5, []string{holds}, ""},
+		{"query-hook-80", refusing, 0, []string{holds, "--hook"}, ""},
+		{"query-undecided-80", kindlessProject(t, "warn", nil), 0, []string{holds}, ""},
+		{"query-past-pin-80", kindlessProject(t, "refuse", map[string]string{
+			"lib/.gragas/manifest.json": `{"format":1,"kinds":["library"],"parts":["go"]}` + "\n", "lib/lib.go": "package lib\n",
+		}), 4, []string{"SELECT rule_id FROM rules"}, ""},
 	} {
 		r := queryRun(t, c.dir, env, c.stdin, c.args...)
 		if r.code != c.code {
