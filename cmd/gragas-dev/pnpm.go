@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
 	"os"
@@ -105,7 +106,7 @@ func pnpmEnv(environ []string, bin string, extra []string) ([]string, error) {
 func browsersHost(path, platform string) (string, error) {
 	yaml, err := os.ReadFile(path)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("the browsers rows: %w", err)
 	}
 	_, host, err := readBrowsersRow(yaml, platform)
 	return host, err
