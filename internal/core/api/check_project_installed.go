@@ -22,6 +22,9 @@ import (
 // installedFix is what mends an installed file that is not the lock's.
 const installedFix = "install the release the lock holds again, and change no installed file by hand"
 
+// theLock is who holds the digests of the files check reads.
+const theLock = "the lock"
+
 // installedChecks holds the files the project has installed to its lock, one
 // file at a time (spec S14): the tool files the lock lists, from the pin's
 // folder, and each file of the release in each installed build of it. A build
@@ -46,7 +49,7 @@ func installedChecks(ctx context.Context, tree port.Tree, l project.Loaded, unit
 	if version == "" {
 		return nil, nil
 	}
-	out := heldInstalled(tree, l.Root, l.Folder, held.Tools)
+	out := heldInstalled(tree, l.Root, l.Folder, held.Tools, theLock)
 	locates, err := installLocates(ctx, tree, l.Rulebook, ask.Plugins, tested)
 	if err != nil {
 		return out, []model.NotChecked{{Msg: "the installed build was not held to the lock: " + err.Error()}}
@@ -58,7 +61,7 @@ func installedChecks(ctx context.Context, tree port.Tree, l project.Loaded, unit
 			out = append(out, f)
 			continue
 		}
-		out = append(out, heldInstalled(tree, l.Root, c.at, held.Files)...)
+		out = append(out, heldInstalled(tree, l.Root, c.at, held.Files, theLock)...)
 	}
 	if len(copies) == 0 && len(refused) == 0 {
 		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, path.Join(l.Folder, ask.Files.Lock), 0,
@@ -69,10 +72,11 @@ func installedChecks(ctx context.Context, tree port.Tree, l project.Loaded, unit
 }
 
 // heldInstalled is a finding for each file that is not, below the folder dir of
-// root, the file its digest names, in the order given. Each is read by any of
+// root, the file its digest names, in the order given, by naming who holds the
+// digests: the lock, or the release an upgrade moves to. Each is read by any of
 // its names, and through a link that stays inside root, as a package manager
 // lays files out: how a file came to its place decides nothing, its bytes do.
-func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.LockFile) []model.GateFinding {
+func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.LockFile, by string) []model.GateFinding {
 	var out []model.GateFinding
 	for _, f := range files {
 		at := path.Join(dir, f.Path)
@@ -80,7 +84,7 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 		data, err := tree.ReadWithin(root, at, release.MaxFile, port.LinkedName)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			why = "is gone, and the lock holds " + f.Digest + " for it"
+			why = "is gone, and " + by + " holds " + f.Digest + " for it"
 		case errors.Is(err, port.ErrOutside):
 			why = "is reached by a link that leads out of the project, so it was not read"
 		case errors.Is(err, pluginbundle.ErrOverBound):
@@ -89,7 +93,7 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 			why = "could not be read"
 		default:
 			if got := digest.Prefixed(data); got != f.Digest {
-				why = "has the digest " + got + ", and the lock holds " + f.Digest
+				why = "has the digest " + got + ", and " + by + " holds " + f.Digest
 			}
 		}
 		if why != "" {

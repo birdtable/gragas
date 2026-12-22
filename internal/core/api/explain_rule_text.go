@@ -114,7 +114,7 @@ func (r *projectRead) pairPlace(ctx context.Context, tested *model.Tested) pairP
 		if err != nil {
 			continue
 		}
-		if len(heldInstalled(r.p.Tree, r.l.Root, c.at, r.l.Records.Lock.Files)) > 0 {
+		if len(heldInstalled(r.p.Tree, r.l.Root, c.at, r.l.Records.Lock.Files, theLock)) > 0 {
 			continue
 		}
 		return pairPlace{root: r.l.Root, dir: c.at, names: port.LinkedName, installed: c.at}
