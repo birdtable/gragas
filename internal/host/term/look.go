@@ -359,12 +359,13 @@ func displayWord(w model.Word) model.Word {
 	return model.Failed
 }
 
-// Problem is a message with the line to type in it, as it reaches stderr: the
-// message wrapped to the width, and each line in backticks shown in the action
-// colour.
-func (l Look) Problem(msg string) string {
+// Problem is a message with the line to type in it, as it reaches stderr: each
+// of lines wrapped to the width, and what is in backticks shown in the action
+// colour. No line is split: a newline in one is an outside value's, and Strip
+// escapes it.
+func (l Look) Problem(lines ...string) string {
 	return l.draw(func(s *ui.Session) {
-		for line := range strings.SplitSeq(msg, "\n") {
+		for _, line := range lines {
 			s.Log("%s", Strip(line))
 		}
 	})

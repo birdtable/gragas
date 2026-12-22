@@ -18,7 +18,6 @@ package root
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/birdtable/gragas/internal/config"
@@ -43,6 +42,8 @@ type recorder struct {
 	runs    port.Runs
 	argv    []string
 	build   string
+	// again is argv as the run prints it to type again (session.again).
+	again func(argv []string) string
 	// ctx is the run's, from claim, with its cancel cut away: a run stopped
 	// with Ctrl+C still closes its record.
 	ctx  context.Context
@@ -78,20 +79,19 @@ func (r *recorder) claim(ctx context.Context) *ending {
 	case err != nil && ctx.Err() != nil:
 		// Stopped before the lock was taken: nothing was taken, begun or
 		// written.
-		again := joinArgv(r.argv)
-		return &ending{word: model.Failed, what: "stopped by a signal before the run lock was taken; nothing was written. Run it again: `" + again + "`", next: again}
+		return &ending{word: model.Failed, what: "stopped by a signal before the run lock was taken; nothing was written. Run it again", next: r.again(r.argv)}
 	case errors.Is(err, port.ErrCarried):
 		// The state folder lies in a folder another person may have
 		// written: nothing was taken or begun, and the run is refused, not
 		// failed, as a lock another account owns is. The refusal names the
 		// folder and the fix.
-		return &ending{word: model.Refused, what: err.Error(), next: carriedFix + joinArgv(r.argv)}
+		return &ending{word: model.Refused, what: err.Error(), next: carriedFix + r.again(r.argv)}
 	case errors.Is(err, port.ErrHeld):
-		return &ending{word: model.Busy, what: "another gragas run is writing in " + string(root) + " (" + err.Error() + ")", next: "let it finish, then run this again: " + joinArgv(r.argv)}
+		return &ending{word: model.Busy, what: "another gragas run is writing in " + string(root) + " (" + err.Error() + ")", next: "let it finish, then run this again: " + r.again(r.argv)}
 	case errors.Is(err, port.ErrNotOwner):
 		// The lock is in a folder another account owns: nothing was taken,
 		// and nothing is recorded, as busy.
-		return &ending{word: model.Refused, what: err.Error(), next: "run this again as the account that owns that folder: " + joinArgv(r.argv)}
+		return &ending{word: model.Refused, what: err.Error(), next: "run this again as the account that owns that folder: " + r.again(r.argv)}
 	case err != nil:
 		return &ending{word: model.Failed, what: "the run lock of " + string(root) + " could not be taken: " + err.Error(), steps: model.StepsOf(err)}
 	}
@@ -200,6 +200,3 @@ func (r *recorder) finish(ctx context.Context, code int, ended *ending, died str
 // carriedFix is the start of the line a run refused on port.ErrCarried ends
 // on, the recorder's and cache list's alike; the run's own argv follows it.
 const carriedFix = "point the state folder at a folder outside every project and outside gragas's cache, then run this again: "
-
-// joinArgv is argv as a person types it again.
-func joinArgv(argv []string) string { return strings.Join(argv, " ") }

@@ -228,6 +228,17 @@ func (s *session) line(argv []string) (string, error) {
 	return inWords(argv), nil
 }
 
+// again is argv, this run's own command, as an ending says to run it again:
+// the line to paste (line), or words where no line can carry one of its
+// arguments, naming that argument and why.
+func (s *session) again(argv []string) string {
+	line, err := s.line(argv)
+	if err != nil {
+		return "the same command (" + err.Error() + ")"
+	}
+	return line
+}
+
 // noQuotingWhy is the reason a run whose shell has no safe quoting gives no
 // line (Process.NoQuoting). The kit's text names the shell, a name that comes
 // from the system, so it is shown only as %q, and not at all when it holds a

@@ -74,7 +74,7 @@ func TestACancelledRunSaysItWasStoppedAndWritesNothing(t *testing.T) {
 	cancel()
 	code, sc, _ := cacheRun(ctx, t, f, nil, "--apply")
 	said := sc.output()
-	if code != exit.Failed || !strings.Contains(said, "stopped by a signal") || !strings.Contains(said, "`gragas cache clear --apply`") {
+	if code != exit.Failed || !strings.Contains(said, "stopped by a signal") || !holdsLine(strings.Split(said, "\n"), "gragas cache clear --apply") {
 		t.Fatalf("exit %d, said:\n%s", code, said)
 	}
 	if got := changed(f); len(got) != 0 {

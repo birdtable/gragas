@@ -5,7 +5,10 @@ package root
 // Nothing here draws; the adapter behind the port does.
 
 import (
+	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -84,34 +87,41 @@ func (s *session) person() port.Terminal {
 	return s.p.World.Terminal
 }
 
-// warn reports something true that did not stop the run, on standard error.
-func (s *session) warn(format string, a ...any) { s.diag("warning: ", fmt.Sprintf(format, a...)) }
+// warn reports something true that did not stop the run, on standard error. An
+// error is the last value, so errors our code joined are a line each (messageLines).
+func (s *session) warn(format string, a ...any) {
+	s.diag("warning: ", messageLines(format, a)...)
+}
 
 // die reports a failure that has no screen, on standard error, and returns the
-// code. Under --json the answer says it, and nothing is written here.
+// code. Under --json the answer says it, and nothing is written here. An error
+// is the last value, as warn takes it.
 func (s *session) die(format string, a ...any) int {
-	return s.dieSaying("", format, a...)
+	return s.dieSaying("", messageLines(format, a)...)
 }
 
 // dieSaying is die for a failure whose message says the line to type in
-// backticks: next is that line, the answer's next under --json.
-func (s *session) dieSaying(next, format string, a ...any) int {
-	msg := fmt.Sprintf(format, a...)
+// backticks: next is that line, the answer's next under --json. Each of lines
+// is one line on the screen (diag).
+func (s *session) dieSaying(next string, lines ...string) int {
+	msg := strings.Join(lines, "\n")
 	s.died, s.fault, s.faultNext = msg, msg, next
 	if !s.json {
-		s.diag("error: ", msg)
+		s.diag("error: ", lines...)
 	}
 	return exit.Failed
 }
 
-// diag writes msg after label on standard error, a continuation line indented
-// under the first.
-func (s *session) diag(label, msg string) {
+// diag writes lines after label on standard error, each after the first
+// indented under it. The caller says where a line ends, and no text is split
+// here: an outside value in a line may hold a newline, which the terminal
+// escapes, so it starts no line of its own.
+func (s *session) diag(label string, lines ...string) {
 	if s.p.Diagnostics == nil {
 		return
 	}
 	indent := strings.Repeat(" ", len(label))
-	for i, line := range strings.Split(msg, "\n") {
+	for i, line := range lines {
 		if i == 0 {
 			line = label + line
 		} else {
@@ -121,6 +131,37 @@ func (s *session) diag(label, msg string) {
 			return // standard error is gone; there is nowhere to say so
 		}
 	}
+}
+
+// messageLines is format and its values as the lines a person reads: one, and
+// where the last value is an error, one for each more error our code joined
+// in it (errorLines).
+func messageLines(format string, a []any) []string {
+	if len(a) > 0 {
+		if err, ok := a[len(a)-1].(error); ok {
+			lines := errorLines(err)
+			said := append(slices.Clone(a[:len(a)-1]), lines[0])
+			return append([]string{fmt.Sprintf(format, said...)}, lines[1:]...)
+		}
+	}
+	return []string{fmt.Sprintf(format, a...)}
+}
+
+// errorLines is err as the lines a person reads: one for each error
+// errors.Join holds, and one for any other error, whatever its text holds. A
+// join is known by its type and never by the newlines in its text, which may
+// be an outside value's. A join inside another error's text stays in that
+// error's one line, since no error's text is cut here (go.errors.8).
+func errorLines(err error) []string {
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok || reflect.TypeOf(err) != reflect.TypeOf(errors.Join(err)) {
+		return []string{err.Error()}
+	}
+	var lines []string
+	for _, inner := range joined.Unwrap() {
+		lines = append(lines, errorLines(inner)...)
+	}
+	return lines
 }
 
 // change records one line of what the run writes, or would write, and gives

@@ -131,7 +131,7 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), steps: out.Refusal.Steps()}, false
 	}
 	if out.Cause != nil {
-		s.diag("error: ", out.Cause.Error())
+		s.diag("error: ", errorLines(out.Cause)...)
 	}
 	return ending{word: model.Failed, what: "the folder is written and the records are not: run " + out.Run + " failed", steps: model.StepsOf(out.Cause)}, false
 }

@@ -77,6 +77,9 @@ type Host interface {
 	Say(line string)
 	// Diag writes a labelled line to the diagnostics.
 	Diag(label, msg string)
+	// Fault writes why a run failed to the diagnostics, a line for each error
+	// our code joined.
+	Fault(err error)
 	// Die ends a run that cannot go on, and returns its exit code.
 	Die(msg string) int
 	// End draws the lead blocks and the closing word, and returns the exit code.
@@ -372,7 +375,7 @@ func endOutcome(h Host, out coreapi.Outcome) int {
 		}
 	}
 	if out.Cause != nil {
-		h.Diag("error: ", out.Cause.Error())
+		h.Fault(out.Cause)
 	}
 	return h.End(Ending{Word: model.Failed, What: what, Steps: model.StepsOf(out.Cause)})
 }

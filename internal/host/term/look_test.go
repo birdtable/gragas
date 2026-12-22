@@ -76,7 +76,7 @@ func TestTheGoldensHoldTheLook(t *testing.T) {
 				for _, e := range everyWord(t) {
 					section(&b, "closing "+string(e.Word), look.Closing(e))
 				}
-				section(&b, "error with a pasted hint", look.Problem("unknown flag: --aply\ndid you mean `gragas gen --apply`?"))
+				section(&b, "error with a pasted hint", look.Problem("unknown flag: --aply", "did you mean `gragas gen --apply`?"))
 				uitest.Golden(t, "look-"+name+"-"+strconv.Itoa(width), b.String())
 				n++
 			})
@@ -282,5 +282,17 @@ func TestAHeadingAfterATableStandsApartFromIt(t *testing.T) {
 	}
 	if !strings.Contains(got, "a.b.1\n\nNotices\n") || strings.HasPrefix(got, "\n") || strings.Contains(got, "\n\n\nNotices") {
 		t.Errorf("Notices does not stand one blank line after the table:\n%q", got)
+	}
+}
+
+// TestAnOutsideValueStartsNoLineOfAProblem: a line of a problem that holds an
+// outside value with a newline in it is drawn as one line, the newline as its
+// escape. Risk: a value that writes a line of its own under gragas's error.
+func TestAnOutsideValueStartsNoLineOfAProblem(t *testing.T) {
+	t.Parallel()
+	for name, look := range looks() {
+		if got := strings.TrimSpace(look.Problem("not read: a\nerror: b")); got != `not read: a\nerror: b` {
+			t.Errorf("%s: drawn as %q, want one line with the newline escaped", name, got)
+		}
 	}
 }
