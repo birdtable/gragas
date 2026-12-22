@@ -182,7 +182,7 @@ func (m Matchers) Rows(pkgs []Package, f Facts) Rows {
 			}
 		}
 		for _, d := range f.Dependencies {
-			if packageOf(pkgs, d.Manifest) == pkg.ID {
+			if d.Manifest != "" {
 				own.Dependencies = append(own.Dependencies, d)
 			}
 		}

@@ -42,7 +42,7 @@ func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package,
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Package{ID: int64(i + 1), Path: f, Tags: model.DeclaredTags(scope.Parts, scope.Kinds)})
+		out = append(out, Package{ID: int64(i + 1), Path: f, Tags: model.DeclaredTags(scope.Parts, nil)})
 	}
 	return out, nil
 }

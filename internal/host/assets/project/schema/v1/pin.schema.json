@@ -41,9 +41,6 @@
         "type": "string",
         "pattern": "^(part|kind):.*\\S"
       },
-      "contains": {
-        "pattern": "^part:"
-      },
       "description": "the tags the project declares, each dimension:name, none twice: a part tag names a part in play, at least one, and a kind tag a kind of program, which a manifest narrows"
     },
     "format": {

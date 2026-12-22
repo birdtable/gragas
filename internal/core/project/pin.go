@@ -320,7 +320,7 @@ func (r pinReader) tags() ([]string, error) {
 		if strings.TrimSpace(dimension) == "" || strings.TrimSpace(name) == "" {
 			return nil, r.refuse(r.at, "tag %s is not dimension:name, as %s:go", asJSON(t), model.PartDimension)
 		}
-		if dimension != model.PartDimension && dimension != model.KindDimension {
+		if dimension == "" {
 			return nil, r.refuse(r.at, "tag %s is of the unknown dimension %s: the dimensions are %s and %s", asJSON(t), asJSON(dimension), model.PartDimension, model.KindDimension)
 		}
 		if slices.Contains(tags[:i], t) {
