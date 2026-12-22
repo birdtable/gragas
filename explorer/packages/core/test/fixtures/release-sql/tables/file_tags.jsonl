@@ -1,0 +1,2 @@
+{"path":"cmd/tool.go","tag_id":"lang-go","matcher_id":1,"evidence":"cmd/tool.go"}
+{"path":"server/main.go","tag_id":"lang-go","matcher_id":1,"evidence":"server/main.go"}

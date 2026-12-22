@@ -35,8 +35,24 @@ func sharedTestFolder() string {
 	return filepath.Join("..", "..", "explorer", "packages", "core", "test")
 }
 
-func sharedSQLFolder() string {
-	return filepath.Join(sharedTestFolder(), "fixtures", "shared-sql")
+// A sharedSet is one set of table files and the rows its queries must give: the
+// hand-made tables, which also hold a proposed rule, and the release fixture
+// under hand-made project facts.
+type sharedSet struct {
+	name, fixture string
+	folders       []string
+}
+
+func sharedFixture(name string) string {
+	return filepath.Join(sharedTestFolder(), "fixtures", name)
+}
+
+func sharedSets() []sharedSet {
+	release := filepath.Join("..", "..", "internal", "core", "release", "testdata", "folder", "1.0.0")
+	return []sharedSet{
+		{"the hand-made tables", "shared-sql", []string{filepath.Join(sharedFixture("shared-sql"), "tables")}},
+		{"the release folder", "release-sql", []string{release, filepath.Join(sharedFixture("release-sql"), "tables")}},
+	}
 }
 
 // sharedViews are the views of the generated module, whose array is plain JSON.
@@ -66,9 +82,9 @@ func sharedViews(t *testing.T) []port.Definition {
 	return out
 }
 
-func sharedCases(t *testing.T) []sharedCase {
+func sharedCases(t *testing.T, fixture string) []sharedCase {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(sharedSQLFolder(), "expected.json"))
+	raw, err := os.ReadFile(filepath.Join(sharedFixture(fixture), "expected.json"))
 	if err != nil {
 		t.Fatalf("read the expected rows: %v", err)
 	}
@@ -79,19 +95,21 @@ func sharedCases(t *testing.T) []sharedCase {
 	return out
 }
 
-func sharedTableFiles(t *testing.T) []model.StoreFile {
+func sharedTableFiles(t *testing.T, folders []string) []model.StoreFile {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(sharedSQLFolder(), "tables", "*.jsonl"))
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("list the table files = %v, %v; want some", paths, err)
-	}
 	var out []model.StoreFile
-	for _, path := range paths {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read a table file: %v", err)
+	for _, folder := range folders {
+		paths, err := filepath.Glob(filepath.Join(folder, "*.jsonl"))
+		if err != nil || len(paths) == 0 {
+			t.Fatalf("list the table files of %s = %v, %v; want some", folder, paths, err)
 		}
-		out = append(out, model.StoreFile{Name: filepath.Base(path), Data: data})
+		for _, path := range paths {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("read a table file: %v", err)
+			}
+			out = append(out, model.StoreFile{Name: filepath.Base(path), Data: data})
+		}
 	}
 	return out
 }
@@ -102,7 +120,17 @@ func sharedTableFiles(t *testing.T) []model.StoreFile {
 // browser's, and the explorer shows rules the command line does not.
 func TestTheSharedQueriesGiveTheExplorersRowsOnTheEnginesStore(t *testing.T) {
 	t.Parallel()
-	cases := sharedCases(t)
+	for _, set := range sharedSets() {
+		t.Run(set.name, func(t *testing.T) {
+			t.Parallel()
+			runSharedSet(t, set)
+		})
+	}
+}
+
+func runSharedSet(t *testing.T, set sharedSet) {
+	t.Helper()
+	cases := sharedCases(t, set.fixture)
 	shipped, _, err := coreapi.SavedQueries(assets.New(), nil)
 	if err != nil {
 		t.Fatalf("the shipped queries: %v", err)
@@ -120,7 +148,7 @@ func TestTheSharedQueriesGiveTheExplorersRowsOnTheEnginesStore(t *testing.T) {
 	}
 	named := contract.TableFiles()
 	maps.Copy(named, contract.ProjectTableFiles())
-	files := sharedTableFiles(t)
+	files := sharedTableFiles(t, set.folders)
 	rb, err := hoststore.New(named).Load(t.Context(), append(contract.Tables(), contract.ProjectTables()...),
 		contract.TableChecks(), sharedViews(t), files)
 	if err != nil {

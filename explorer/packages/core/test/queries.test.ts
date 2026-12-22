@@ -11,24 +11,49 @@ import { makeStore, runSavedQuery, type QueryConnection } from "./queries.ts";
 import { savedQueries } from "./shared-sql.gen.ts";
 import { openDuckDB, type OpenDuckDB } from "./duckdb.ts";
 
-const folder = fileURLToPath(
-  new URL("./fixtures/shared-sql/", import.meta.url),
+const at = (path: string): string =>
+  fileURLToPath(new URL(path, import.meta.url));
+
+const CasesSchema = z.array(
+  z.object({
+    query: z.string(),
+    params: z.array(z.string()),
+    rows: z.array(z.record(z.string(), z.unknown())),
+  }),
 );
 
-const cases = z
-  .array(
-    z.object({
-      query: z.string(),
-      params: z.array(z.string()),
-      rows: z.array(z.record(z.string(), z.unknown())),
-    }),
-  )
-  .parse(JSON.parse(readFileSync(join(folder, "expected.json"), "utf8")));
+function tableFiles(folder: string): RuleFile[] {
+  return readdirSync(folder).map((path) => ({
+    path,
+    bytes: readFileSync(join(folder, path)),
+  }));
+}
 
-const files: RuleFile[] = readdirSync(join(folder, "tables")).map((path) => ({
-  path,
-  bytes: readFileSync(join(folder, "tables", path)),
-}));
+function expected(fixture: string): z.infer<typeof CasesSchema> {
+  const path = at(`./fixtures/${fixture}/expected.json`);
+  return CasesSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+}
+
+// The hand-made tables, which also hold a proposed rule, and the engine's
+// release fixture under hand-made project facts.
+const sets = [
+  {
+    set: "the hand-made tables",
+    cases: expected("shared-sql"),
+    files: tableFiles(at("./fixtures/shared-sql/tables")),
+  },
+  {
+    set: "the release folder",
+    cases: expected("release-sql"),
+    files: [
+      ...tableFiles(
+        at("../../../../internal/core/release/testdata/folder/1.0.0"),
+      ),
+      ...tableFiles(at("./fixtures/release-sql/tables")),
+    ],
+  },
+];
+const files = sets[0]?.files ?? [];
 
 let db: OpenDuckDB;
 let connection: QueryConnection;
@@ -54,15 +79,17 @@ function make(given: readonly RuleFile[] = files): Promise<void> {
 }
 
 describe("the shared SQL on 1.4.3", () => {
-  it("has the rows of every shipped query", () => {
-    expect(cases.map((c) => c.query).sort()).toEqual(
-      savedQueries.map((q) => q.name).sort(),
-    );
-  });
+  describe.each(sets)("over $set", ({ cases, files: given }) => {
+    it("has the rows of every shipped query", () => {
+      expect(cases.map((c) => c.query).sort()).toEqual(
+        savedQueries.map((q) => q.name).sort(),
+      );
+    });
 
-  it.each(cases)("$query gives its rows", async ({ query, params, rows }) => {
-    await make();
-    expect(await runSavedQuery(connection, query, params)).toEqual(rows);
+    it.each(cases)("$query gives its rows", async ({ query, params, rows }) => {
+      await make(given);
+      expect(await runSavedQuery(connection, query, params)).toEqual(rows);
+    });
   });
 
   it("numbers the columns no line holds, from 1 in line order", async () => {

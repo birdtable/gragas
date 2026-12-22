@@ -1,0 +1,44 @@
+[
+  {
+    "query": "rules-for-files",
+    "params": ["cmd/tool.go\nnotes.md\nserver/README.md\nserver/main.go"],
+    "rows": [
+      {
+        "path": "cmd/tool.go",
+        "rule_id": "go.errors.1",
+        "statement": "A returned error is handled or passed on.",
+        "scope_id": "go-files",
+        "level": "file",
+        "description": "Go files",
+        "tags": "lang-go"
+      },
+      {
+        "path": "server/README.md",
+        "rule_id": "go.server.1",
+        "statement": "A server sets a timeout for reading a request.",
+        "scope_id": "http-servers",
+        "level": "package",
+        "description": "packages that serve HTTP",
+        "tags": "http-server"
+      },
+      {
+        "path": "server/main.go",
+        "rule_id": "go.errors.1",
+        "statement": "A returned error is handled or passed on.",
+        "scope_id": "go-files",
+        "level": "file",
+        "description": "Go files",
+        "tags": "lang-go"
+      },
+      {
+        "path": "server/main.go",
+        "rule_id": "go.server.1",
+        "statement": "A server sets a timeout for reading a request.",
+        "scope_id": "http-servers",
+        "level": "package",
+        "description": "packages that serve HTTP",
+        "tags": "http-server"
+      }
+    ]
+  }
+]
