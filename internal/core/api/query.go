@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 
+	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -52,8 +54,13 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
-	rows, err := selected(ctx, rb, q, files)
-	return model.QueryAnswer{Dir: dir, Rows: rows}, err
+	repo, err := p.Tree.FS(root)
+	if err != nil {
+		return model.QueryAnswer{}, errors.Join(err, rb.Close())
+	}
+	a, err := guarded(ctx, rb, repo, q, files)
+	a.Dir = dir
+	return a, err
 }
 
 // QueryProject answers q from the rulebook the pin of the project at start
@@ -97,8 +104,48 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err := wholeBook(ctx, rb); err != nil {
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
 	}
+	own, err := projectFS(p.Tree, l.Root, l.Folder)
+	if err != nil {
+		return model.QueryAnswer{}, errors.Join(err, rb.Close())
+	}
+	a, err := guarded(ctx, rb, own, q, files)
+	a.Dir, a.Release, a.Missing = dir, l.Pin.Version, missing
+	return a, err
+}
+
+// projectFS reads the files of the project in folder below root.
+func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
+	repo, err := tree.FS(root)
+	if err != nil || folder == "" || folder == "." {
+		return repo, err
+	}
+	sub, err := fs.Sub(repo, folder)
+	if err != nil {
+		return nil, fmt.Errorf("read the project's folder %s: %w", folder, err)
+	}
+	return sub, nil
+}
+
+// guarded resolves the settings of the call, runs q on rb, closes rb, and
+// holds the answer to the size guard.
+func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, q model.QueryAsk, files []string) (model.QueryAnswer, error) {
+	settings, findings, err := SettingsInForce(ctx, rb, own, q.Flags)
+	if err != nil {
+		if refused, ok := errors.AsType[*SettingRefused](err); ok {
+			err = &QueryRefused{Err: err, Msg: refused.Msg}
+		}
+		return model.QueryAnswer{}, errors.Join(err, rb.Close())
+	}
 	rows, err := selected(ctx, rb, q, files)
-	return model.QueryAnswer{Dir: dir, Release: l.Pin.Version, Rows: rows, Missing: missing}, err
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	if q.Offset > len(rows.Rows) {
+		return model.QueryAnswer{}, &QueryUsage{Msg: fmt.Sprintf("--offset %d is past the answer, which has %s", q.Offset, model.Plural(len(rows.Rows), "row"))}
+	}
+	a := model.QueryAnswer{Findings: findings}
+	a.Rows, a.Cut = asking.Guard(rows, q.Offset, settings.SizeGuard.Value)
+	return a, nil
 }
 
 // maskQueryErr is err with each name of the list hidden, also in the words of a

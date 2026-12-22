@@ -609,3 +609,5 @@ changes:
     reason: "ProveLink says whether an earlier result stands, experimental"
   - step: "8256e4e1ee8edab26b0b6ff20eaabc117559fd8c6d8fca7c7638502d672b783d"
     reason: "the model gains QueryStopped, why a statement the store ran did not answer, in words for a person. Experimental."
+  - step: "26e1eba6143eca7ad2d3c7acd05ea9391722da3b3ed7f5bcc744696b24da3eba"
+    reason: "gragas query is held to the size guard: the query takes settings given by flag and a number of rows to leave out, and the answer carries the settings file's findings and what the guard cut; a refused setting value has its own error. Experimental."

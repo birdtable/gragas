@@ -1301,10 +1301,22 @@
           "usage": "Read more paths for $files from standard input, one to a line: -"
         },
         {
+          "name": "offset",
+          "type": "int",
+          "default": "0",
+          "usage": "Leave out this many rows of the answer, from the top"
+        },
+        {
           "name": "param",
           "type": "stringArray",
           "default": "[]",
           "usage": "A value the query reads by name, as name=value (repeatable)"
+        },
+        {
+          "name": "size-guard",
+          "type": "int",
+          "default": "0",
+          "usage": "The size guard of this answer, in tokens"
         }
       ],
       "exits": [

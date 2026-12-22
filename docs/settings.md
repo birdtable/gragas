@@ -208,6 +208,11 @@ such a name is a finding with the file, the name and the known names, printed by
 reads the file, and the rest of the file counts. A value of another kind or below 1 is refused, and
 so is a file that is not one object on one line: gragas's own value does not stand in for it.
 
+`gragas query` reads both settings and prints the file's findings. It holds its answer to the size
+guard, counted as the rows' values at four characters to a token, and `--size-guard <tokens>` sets
+the guard for one call. A cut answer says how many rows are left out and the command that gives the
+next ones with `--offset`.
+
 ## Known limits
 
 - A refusal that a run ends on prints before the command runs, so `gragas --help` still prints

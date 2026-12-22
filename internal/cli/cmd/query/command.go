@@ -24,12 +24,17 @@ const (
 	fileFlag  = "file"
 	filesFlag = "files-from"
 	paramFlag = "param"
+	guardFlag = "size-guard"
+	fromFlag  = "offset"
 )
 
 // typed are the flags as they were typed. They are bound and not asked for by
 // name: cobra answers a list it is asked for by reading its own print of it,
 // where one empty value is none, and an empty path has to be refused.
-type typed struct{ files, params []string }
+type typed struct {
+	files, params []string
+	guard, offset int
+}
 
 // stdin is the one value --files-from takes: the paths come from there.
 const stdin = "-"
@@ -61,7 +66,14 @@ one to a line, are the list $files, typed from the working folder. Each
 
 It runs one SELECT and nothing else: a query that writes, reads a file or
 the network, loads an extension or changes a setting is refused, and so
-is one that takes too long or answers too much. The rulebook has to be
+is one that takes too long or answers too much.
+
+An answer over the size guard is cut at a row: the run says how many rows
+are left out and the command that gives the next ones. The guard is the
+setting size_guard_tokens, or --size-guard for one call. The next command
+runs the query again, so give it an ORDER BY for pages that meet.
+
+The rulebook has to be
 kept as tables: a pinned release that holds its rules only as a built
 bundle is not ready. It reads and changes nothing.
 
@@ -79,6 +91,8 @@ func New(s kit.Session) *cobra.Command {
 	c.Flags().StringArrayVar(&in.files, fileFlag, nil, "A path the query reads in $files (repeatable)")
 	c.Flags().String(filesFlag, "", "Read more paths for $files from standard input, one to a line: -")
 	c.Flags().StringArrayVar(&in.params, paramFlag, nil, "A value the query reads by name, as name=value (repeatable)")
+	c.Flags().IntVar(&in.guard, guardFlag, 0, "The size guard of this answer, in tokens")
+	c.Flags().IntVar(&in.offset, fromFlag, 0, "Leave out this many rows of the answer, from the top")
 	return c
 }
 
@@ -108,13 +122,73 @@ func run(c *cobra.Command, s kit.Session, sql string, in typed) int {
 	if err != nil {
 		return notAnswered(s, err, pinned)
 	}
-	return kit.EndListing(s, coreapi.QueryDocument(a), model.Plural(len(a.Rows.Rows), "row"), lead(a))
+	return answered(c, s, sql, in, a)
+}
+
+// answered ends the run on an answer. A cut one says which rows are here, how
+// many are left out, and the command that gives the next ones.
+func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.QueryAnswer) int {
+	doc, n := coreapi.QueryDocument(a), len(a.Rows.Rows)
+	cut := a.Cut
+	if cut == nil {
+		return kit.EndListing(s, doc, model.Plural(n, "row"), lead(a))
+	}
+	left := cut.Total - cut.From - n
+	what := fmt.Sprintf("rows %d to %d of %s", cut.From+1, cut.From+n, model.Plural(cut.Total, "row"))
+	if n == 0 {
+		what = fmt.Sprintf("no row past %d of %s", cut.From, model.Plural(cut.Total, "row"))
+	}
+	end := kit.Ending{Word: model.Done, What: what, Lead: lead(a)}
+	if left > 0 {
+		end.What += fmt.Sprintf("; %d left out: the answer is about %d tokens, over the %d-token guard", left, cut.Tokens, cut.Limit)
+		next, err := s.Line(again(c, s, sql, in, cut.From+n))
+		if err != nil {
+			next = fmt.Sprintf("the same command with --%s %d (%s)", fromFlag, cut.From+n, err)
+		}
+		end.Next, doc.Cut.Next = next, next
+	}
+	if s.JSON() {
+		s.Document(doc)
+		end.Lead = nil
+	}
+	return s.End(end)
+}
+
+// again is this run's command, from offset on.
+func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []string {
+	argv := []string{"gragas", "query", sql}
+	for _, f := range in.files {
+		argv = append(argv, "--"+fileFlag, f)
+	}
+	if c.Flags().Changed(filesFlag) {
+		argv = append(argv, "--"+filesFlag, stdin)
+	}
+	for _, p := range in.params {
+		argv = append(argv, "--"+paramFlag, p)
+	}
+	if c.Flags().Changed(guardFlag) {
+		argv = append(argv, "--"+guardFlag, strconv.Itoa(in.guard))
+	}
+	argv = append(argv, "--"+fromFlag, strconv.Itoa(offset))
+	if s.JSON() {
+		argv = append(argv, "--json")
+	}
+	return argv
 }
 
 // asked is the query as the arguments give it. Standard input is read last,
 // once nothing else of the line is wrong.
 func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAsk, error) {
-	q := model.QueryAsk{SQL: sql, Files: in.files}
+	q := model.QueryAsk{SQL: sql, Files: in.files, Offset: in.offset}
+	if in.offset < 0 {
+		return q, &coreapi.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of rows, 0 or more, and not %d", fromFlag, in.offset)}
+	}
+	if c.Flags().Changed(guardFlag) {
+		if in.guard < 1 {
+			return q, &coreapi.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of tokens, 1 or more, and not %d", guardFlag, in.guard)}
+		}
+		q.Flags = map[string]int{model.SettingSizeGuard: in.guard}
+	}
 	var err error
 	if q.Params, err = coreapi.QueryParams(in.params); err != nil {
 		return q, fmt.Errorf("read --%s: %w", paramFlag, err)
@@ -176,6 +250,9 @@ func lead(a model.QueryAnswer) []model.Block {
 			t.Rows = append(t.Rows, row)
 		}
 		out = append(out, t)
+	}
+	for _, f := range a.Findings {
+		out = append(out, model.Note{Text: fmt.Sprintf("%s:%d: %s", f.File, f.Line, f.Msg)})
 	}
 	for _, m := range a.Missing {
 		out = append(out, model.Note{Text: fmt.Sprintf("the package %s declares no tag of %s, so which rules apply to it is not known in full", m.Package, m.Dimension)})
