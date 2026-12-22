@@ -26,7 +26,8 @@ const (
 
 // heldBesideTheFixture names the files whose goldens stand beside the fixture,
 // where the test of DocsPages reads them too: they are compared, never written.
-func heldBesideTheFixture() []string { return []string{"rows.json", "sidebar.json"} }
+// The navigation is not one: the command's lists the handbook, DocsPages' no chapter.
+func heldBesideTheFixture() []string { return []string{"rows.json"} }
 
 func committedExport(name string) string {
 	dir := exportGoldens
