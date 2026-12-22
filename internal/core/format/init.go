@@ -46,7 +46,7 @@ func InitProblem(f model.InitForm) string {
 	case f.Extends != nil && !semverRE.MatchString(f.Extends.Version):
 		return "the parent's version " + fmt.Sprintf("%q", f.Extends.Version) + " is not MAJOR.MINOR.PATCH (--parent-version)"
 	case f.Extends != nil && !digestRE.MatchString(string(f.Extends.ContentHash)):
-		return "the parent's content hash " + fmt.Sprintf("%q", string(f.Extends.ContentHash)) + " is not sha256: and 64 lowercase hex digits (--parent-hash)"
+		return "the parent's content hash " + fmt.Sprintf("%q", string(f.Extends.ContentHash)) + " is not t2: and 64 lowercase hex digits (--parent-hash)"
 	case importProblem(f.Imports) != "":
 		return importProblem(f.Imports)
 	case !slugRE.MatchString(f.Layer.Slug) || !partRE.MatchString(f.Part.Slug):
@@ -105,7 +105,7 @@ func importProblem(imports []model.Import) string {
 		case i.ContentHash == "":
 			return "the import of " + fmt.Sprintf("%q", i.Rulebook) + " names no content hash (--import)"
 		case !digestRE.MatchString(string(i.ContentHash)):
-			return "the content hash " + fmt.Sprintf("%q", string(i.ContentHash)) + " of the import of " + fmt.Sprintf("%q", i.Rulebook) + " is not sha256: and 64 lowercase hex digits (--import)"
+			return "the content hash " + fmt.Sprintf("%q", string(i.ContentHash)) + " of the import of " + fmt.Sprintf("%q", i.Rulebook) + " is not t2: and 64 lowercase hex digits (--import)"
 		}
 	}
 	return ""
@@ -136,7 +136,7 @@ func hasControl(s string) bool {
 var (
 	slugRE   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	partRE   = regexp.MustCompile(`^[a-z]+$`)
-	digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	digestRE = regexp.MustCompile(`^t2:[0-9a-f]{64}$`)
 	semverRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 	langRE   = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]+)*$`)
 )

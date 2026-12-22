@@ -137,12 +137,12 @@ func TestInitDryRunWritesNothing(t *testing.T) {
 }
 
 // TestInitRefusesAContentHashThatIsEmptyOrMalformed (S67): an overlay
-// without its parent's hash, a hash that is no sha256 digest, and an import
+// without its parent's hash, a hash that is no content hash, and an import
 // without one or with a bad one are each refused, naming the flag.
 func TestInitRefusesAContentHashThatIsEmptyOrMalformed(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
-	good := model.Digest("sha256:" + strings.Repeat("a", 64))
+	good := model.Digest("t2:" + strings.Repeat("a", 64))
 	overlay := func(h model.Digest) model.InitForm {
 		f := initForm()
 		f.Kind = model.KindOverlay
@@ -161,12 +161,13 @@ func TestInitRefusesAContentHashThatIsEmptyOrMalformed(t *testing.T) {
 	}{
 		{"an overlay with its hash", overlay(good), ""},
 		{"an overlay with no hash", overlay(""), "--parent-hash"},
-		{"a hash with no sha256 prefix", overlay(model.Digest(strings.Repeat("a", 64))), "--parent-hash"},
-		{"a hash too short", overlay("sha256:abc"), "--parent-hash"},
-		{"a hash in capitals", overlay(model.Digest("sha256:" + strings.Repeat("A", 64))), "--parent-hash"},
+		{"a hash with no t2 prefix", overlay(model.Digest(strings.Repeat("a", 64))), "--parent-hash"},
+		{"a hash too short", overlay("t2:abc"), "--parent-hash"},
+		{"a digest for a content hash", overlay(model.Digest("sha256:" + strings.Repeat("a", 64))), "--parent-hash"},
+		{"a hash in capitals", overlay(model.Digest("t2:" + strings.Repeat("A", 64))), "--parent-hash"},
 		{"an import with its hash", imported(good), ""},
 		{"an import with no hash", imported(""), "--import"},
-		{"an import with a bad hash", imported("sha256:zz"), "--import"},
+		{"an import with a bad hash", imported("t2:zz"), "--import"},
 	} {
 		_, err := coreapi.InitRulebook(w.Ports(), root, tc.form, coreapi.Lines{Command: "c", Applies: "c --apply", Who: "c"}, "r", "e")
 		switch {
@@ -203,7 +204,7 @@ func TestInitRefusesAFormWithAFlagToChange(t *testing.T) {
 // journeys of init read the applied ones back through the store.
 func TestEveryFormInitAcceptsIsWritten(t *testing.T) {
 	t.Parallel()
-	hash := model.Digest("sha256:" + strings.Repeat("c", 64))
+	hash := model.Digest("t2:" + strings.Repeat("c", 64))
 	overlay := func(edit func(*model.Extends)) model.InitForm {
 		f := initForm()
 		f.Kind = model.KindOverlay

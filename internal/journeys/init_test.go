@@ -230,8 +230,8 @@ func TestInitTheApplyLineItPrintsWritesThePlanItWasMadeFor(t *testing.T) {
 
 // The two content hashes the overlay and import journeys name.
 const (
-	hashA = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	hashB = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	hashA = "t2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	hashB = "t2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
 // TestInitAnOverlayNeedsTheHashOfItsParentsRelease (S67): an overlay
@@ -272,7 +272,8 @@ func TestInitAnOverlayNeedsTheHashOfItsParentsRelease(t *testing.T) {
 		extra      []string
 	}{
 		{"no hash", "--parent-hash", nil},
-		{"a malformed hash", "--parent-hash", []string{"--parent-hash", "sha256:xyz"}},
+		{"a malformed hash", "--parent-hash", []string{"--parent-hash", "t2:xyz"}},
+		{"a digest that is no content hash", "--parent-hash", []string{"--parent-hash", "sha256:" + strings.Repeat("a", 64)}},
 		{"an import with a bad hash", "--import", []string{"--parent-hash", hashA, "--import", "other@2.0.0=go=nothex"}},
 		{"an import with no hash", "--import", []string{"--parent-hash", hashA, "--import", "other@2.0.0=go="}},
 		{"an import that is no pin", "--import", []string{"--parent-hash", hashA, "--import", "other"}},

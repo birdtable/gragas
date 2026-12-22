@@ -79,7 +79,7 @@ discarded.
 	fl.StringArrayVar(&f.owners, "owner", nil, "Who owns the rulebook, shown in its views; it grants nothing (repeat for more)")
 	fl.StringVar(&f.parent, "parent", "", "An overlay's parent rulebook")
 	fl.StringVar(&f.parentVersion, "parent-version", "", "The parent's version the overlay pins")
-	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, sha256:<64 hex digits>")
+	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, t2:<64 hex digits>")
 	fl.StringArrayVar(&f.imports, "import", nil, "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=sha256:<hash> (repeat for more)")
 	fl.StringVar(&f.layer, "layer", "core", "The slug of the first layer")
 	fl.StringVar(&f.part, "part", "base", "The slug of the first part")
