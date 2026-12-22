@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -40,7 +41,7 @@ func TestEachPackageDeclaresItsOwnTags(t *testing.T) {
 	rows := project.Undeclared([]project.Dimension{
 		{ID: "kind", WhenMissing: "warn"}, {ID: "language", WhenMissing: "refuse"}, {ID: "part", WhenMissing: "refuse"},
 	}, got)
-	refused := []project.Missing{
+	refused := []model.MissingTag{
 		{Package: ".", Dimension: "language"}, {Package: "packages/api", Dimension: "language"}, {Package: "packages/web", Dimension: "language"},
 	}
 	if !reflect.DeepEqual(rows, refused) {

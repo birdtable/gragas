@@ -99,7 +99,7 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		"b/.gragas/manifest.yaml": "format: 1\nparts: [web]\nkinds: [library]\n",
 	})
 	p := world(nil, config.Config{})
-	load := func() (port.Rulebook, []coreapi.MissingTag) {
+	load := func() (port.Rulebook, []model.MissingTag) {
 		t.Helper()
 		before := projectPaths(t, dir)
 		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook())
@@ -132,7 +132,7 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		"b kind:library 4 kind:library",
 	})
 	equal(rb, fileTags, []string{"a/main.go a language:go 1 a/main.go"})
-	want := []coreapi.MissingTag{{Package: ".", Dimension: "language"}, {Package: "a", Dimension: "language"}, {Package: "b", Dimension: "language"}}
+	want := []model.MissingTag{{Package: ".", Dimension: "language"}, {Package: "a", Dimension: "language"}, {Package: "b", Dimension: "language"}}
 	if !slices.Equal(missing, want) {
 		t.Errorf("refusal rows = %+v, want %+v", missing, want)
 	}

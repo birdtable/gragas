@@ -69,25 +69,18 @@ type Dimension struct {
 	WhenMissing string
 }
 
-// A Missing is a refusal row: a package that declares no tag of a dimension
-// that refuses that.
-type Missing struct {
-	Package   string
-	Dimension string
-}
-
 // Undeclared are the refusal rows of pkgs over dims: for each dimension whose
 // when_missing is refuse, each package that declares no tag of it, by
 // dimension and then package.
-func Undeclared(dims []Dimension, pkgs []Package) []Missing {
-	var out []Missing
+func Undeclared(dims []Dimension, pkgs []Package) []model.MissingTag {
+	var out []model.MissingTag
 	for _, d := range dims {
 		if d.WhenMissing != "refuse" {
 			continue
 		}
 		for _, p := range pkgs {
 			if !slices.ContainsFunc(p.Tags, func(t string) bool { return strings.HasPrefix(t, d.ID+":") }) {
-				out = append(out, Missing{Package: p.Path, Dimension: d.ID})
+				out = append(out, model.MissingTag{Package: p.Path, Dimension: d.ID})
 			}
 		}
 	}
