@@ -69,7 +69,6 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 // is left out naming why.
 func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*format.Foreign, left, error) {
 	r, err := readPinned(ctx, p, rs, pin)
-	doc := r.doc
 	// A pin with no content hash is a form the identity schema allows, and
 	// is refused only where it has to be fetched. A run that fetches nothing
 	// leaves it out with the plain notice, which names no fetch, when the
@@ -98,19 +97,19 @@ func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*for
 		return nil, left{}, err
 	}
 	f := &format.Foreign{Rulebook: pin.rulebook, Version: pin.version}
-	for _, part := range doc.Structure.Parts {
-		f.Parts = append(f.Parts, string(part.Slug))
+	for _, layer := range r.book.Structure.Layers {
+		for _, part := range layer.Parts {
+			f.Parts = append(f.Parts, part.Slug)
+		}
 	}
 	// The rules as resolve reads them, status, strength and bindings, which
 	// a tightening of one is weighed against, with the aliases the contract
 	// checks read.
-	f.Rules = parentLayer(pin.rulebook, &doc).Book.Rules
-	for i, r := range doc.Rules {
-		for _, a := range r.Aliases {
-			f.Rules[i].Aliases = append(f.Rules[i].Aliases, model.RuleID(a))
-		}
+	f.Rules = parentLayer(pin.rulebook, r.book.Rules).Book.Rules
+	for i, rule := range r.book.Rules {
+		f.Rules[i].Aliases = append(f.Rules[i].Aliases, rule.Aliases...)
 	}
-	for _, c := range doc.CheckerCode {
+	for _, c := range r.code {
 		f.CheckerCode = append(f.CheckerCode, model.CheckerArtifact{Name: string(c.Name), Publisher: string(c.Publisher), Tool: string(c.Tool)})
 	}
 	return f, left{}, nil

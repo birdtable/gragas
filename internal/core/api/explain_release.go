@@ -36,7 +36,7 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		}
 		return model.Book{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
 	}
-	book := bundleBook(got.doc)
+	book := got.book
 	return book, bundleReady(book, l)
 }
 

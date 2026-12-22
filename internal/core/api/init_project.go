@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -189,15 +188,7 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 
 // releaseBook is the release's rules, with their scope and the bindings the
 // release gives them, and its structure.
-func releaseBook(r pinnedRelease) model.Book {
-	book := contract.BookOf(r.doc)
-	at := make(map[model.RuleID]int, len(book.Rules))
-	for i, rule := range book.Rules {
-		at[rule.ID] = i
-	}
-	attach(book.Rules, at, r.doc.Bindings)
-	return book
-}
+func releaseBook(r pinnedRelease) model.Book { return r.book }
 
 // projectInitInputs reads the files init would write, for the plan's input
 // set: the digest of each, the empty digest for one that is not there.

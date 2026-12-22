@@ -174,8 +174,8 @@ func (r upgradeRead) input(ctx context.Context) (project.UpgradeInput, error) {
 	}
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
-		Old: bundleBook(from.doc).Rules, New: bundleBook(to.doc).Rules,
-		OldCode: codeOf(from.doc), NewCode: codeOf(to.doc),
+		Old: from.book.Rules, New: to.book.Rules,
+		OldCode: codeOf(from.code), NewCode: codeOf(to.code),
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
 		Chosen:    t.how, Newer: newer,
 	}
@@ -185,10 +185,10 @@ func (r upgradeRead) input(ctx context.Context) (project.UpgradeInput, error) {
 	return in, nil
 }
 
-// codeOf is the checker code doc ships, by name, publisher and digest.
-func codeOf(doc mc.BundleDocument) []project.CheckerCode {
-	out := make([]project.CheckerCode, 0, len(doc.CheckerCode))
-	for _, c := range doc.CheckerCode {
+// codeOf is the checker code a release ships, by name, publisher and digest.
+func codeOf(code []mc.CheckerCode) []project.CheckerCode {
+	out := make([]project.CheckerCode, 0, len(code))
+	for _, c := range code {
 		out = append(out, project.CheckerCode{Name: string(c.Name), Publisher: string(c.Publisher), Digest: string(c.Digest)})
 	}
 	return out

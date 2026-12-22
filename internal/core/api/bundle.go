@@ -21,7 +21,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -128,11 +127,11 @@ func NextOf(err error, or string) string {
 	return or
 }
 
-// pinnedRelease is a release readPinned read: its bundle, and how.
+// pinnedRelease is a release readPinned read: what it says, and how.
 type pinnedRelease struct {
+	releaseContent
 	pin    pinned
 	source string
-	doc    mc.BundleDocument
 	// fresh says this read fetched it.
 	fresh bool
 	// held is the release as the cache holds it: its files and their digests.
@@ -200,21 +199,39 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if err != nil {
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
+	out := pinnedRelease{pin: pin, source: source, fresh: got.Fresh, held: got, moved: got.Moved}
+	if out.releaseContent, err = readContent(ctx, p, rs, pin, got); err != nil {
+		return pinnedRelease{}, err
+	}
+	return out, nil
+}
+
+// readContent is what the release got says, read in the form release.Form
+// gives it.
+func readContent(ctx context.Context, p port.Ports, rs Releases, pin pinned, got release.Fetched) (releaseContent, error) {
+	var none releaseContent
+	if release.Form(got.List) == release.RulebookTable {
+		content, err := tableContent(ctx, p, got)
+		if err != nil {
+			return none, pin.unread(err, rs.Again)
+		}
+		return content, nil
+	}
 	data, err := listedBundle(p.Tree, got)
 	if err != nil {
-		return pinnedRelease{}, pin.unread(err, rs.Again)
+		return none, pin.unread(err, rs.Again)
 	}
 	if rs.Contracts == nil {
-		return pinnedRelease{}, fmt.Errorf("this build reads no contract document, so the bundle of the %s %s cannot be read", pin.role, pin.name())
+		return none, fmt.Errorf("this build reads no contract document, so the bundle of the %s %s cannot be read", pin.role, pin.name())
 	}
 	doc, err := contract.ReadBundle(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets})
 	if _, ok := errors.AsType[*contract.NotReady](err); ok {
-		return pinnedRelease{}, &ParentError{Msg: "the bundle of the " + pin.role + " " + pin.name() + ": " + err.Error(), Err: err}
+		return none, &ParentError{Msg: "the bundle of the " + pin.role + " " + pin.name() + ": " + err.Error(), Err: err}
 	}
 	if err != nil {
-		return pinnedRelease{}, fmt.Errorf("the bundle of the %s %s in the releases cache: %w", pin.role, pin.name(), err)
+		return none, fmt.Errorf("the bundle of the %s %s in the releases cache: %w", pin.role, pin.name(), err)
 	}
-	return pinnedRelease{pin: pin, source: source, doc: doc, fresh: got.Fresh, held: got, moved: got.Moved}, nil
+	return bundleContent(doc), nil
 }
 
 // listedBundle is the bytes of the release's bundle, read again as the
