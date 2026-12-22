@@ -261,6 +261,8 @@ export function TermsRegion({
     <section data-view="terms" data-state={region.state}>
       <h1>{say("shell.view.terms")}</h1>
       <p className="gr-terms-question">{say("terms.question")}</p>
+      {/* A planted break for the sweep: a field with no label. Never merged. */}
+      <input type="text" />
       {region.state === "loading" ? (
         <p role="status">{say("shell.loading")}</p>
       ) : null}
