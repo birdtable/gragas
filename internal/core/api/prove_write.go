@@ -35,12 +35,15 @@ func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() 
 }
 
 // judged is the count of judged cases of a run of of cases, told to the ask's
-// Judged; nil when it has none.
+// Judged, first as none before the first case runs; nil when it has none.
 func (w proveWriting) judged(of int) func(proof.Job, int) {
 	if w.ask.Judged == nil {
 		return nil
 	}
 	done := 0
+	if of > 0 {
+		w.ask.Judged(done, of)
+	}
 	return func(_ proof.Job, n int) {
 		done += n
 		w.ask.Judged(done, of)

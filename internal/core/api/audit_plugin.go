@@ -64,6 +64,16 @@ func (a AuditPlugins) entries(tested *model.Tested) audit.Entries {
 	}
 }
 
+// configTarget is the target a tool's config is read at where the caller names
+// none: the one the plugin's manifest names first, and source where it names
+// none. The entries come from the config, so the first is enough.
+func configTarget(m plugin.Tool) plugin.Target {
+	if len(m.Targets) > 0 {
+		return m.Targets[0]
+	}
+	return plugin.TargetSource
+}
+
 // read is the plugin's entries over the request's config, in a read run of its
 // own whose close is written whatever ends the read. The plugin is closed after.
 func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in plugin.PlanRequest) (out plugin.EntriesResponse, err error) {
@@ -72,6 +82,9 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in p
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the plugin of %s could not be closed: %w", tool, cerr)
 		}
 	}()
+	if in.Target == "" {
+		in.Target = configTarget(p.Manifest())
+	}
 	name, data := "", []byte(nil)
 	if len(in.Config) > 0 {
 		c := in.Config[0]

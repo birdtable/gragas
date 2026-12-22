@@ -84,6 +84,17 @@ func releaseRefused(observed string) error {
 	return &Refused{r}
 }
 
+// placeFiles is unpack's write of a fetch: archiveFiles writes commit's files,
+// and holdPlaced holds each once it is placed.
+func (g *Git) placeFiles(ctx context.Context, w work, repo string, commit value, files []entry) func(*os.Root, string) error {
+	return func(made *os.Root, dir string) error {
+		if err := g.archiveFiles(ctx, w, repo, commit, made, files); err != nil {
+			return err
+		}
+		return g.holdPlaced(ctx, w, repo, dir, files)
+	}
+}
+
 // archiveFiles writes commit's regular files into root, the fresh folder
 // unpack made, from one tar gitrun's Archive makes in a place: a repository
 // with a work tree in w, whose alternates name repo's objects, so the
@@ -135,6 +146,36 @@ func (g *Git) placeTar(root *os.Root, r io.Reader, files []entry) error {
 	}
 	if left := slices.Sorted(maps.Keys(listed)); len(left) > 0 {
 		return releaseRefused(fmt.Sprintf("the release's tar leaves out %q, which the tag's tree lists", left[0]))
+	}
+	return nil
+}
+
+// holdPlaced holds the files placed in the folder dir to files, the listing
+// they were placed by: git names the object of each file's bytes, in repo and
+// so by its hash, and a file whose object is not the listed one is refused.
+func (g *Git) holdPlaced(ctx context.Context, w work, repo, dir string, files []entry) error {
+	if len(files) == 0 {
+		return nil
+	}
+	if strings.ContainsAny(dir, "\r\n") {
+		return g.failed("the placed files could not be read", fmt.Errorf("%q holds a line end", dir))
+	}
+	var paths strings.Builder
+	for _, f := range files {
+		paths.WriteString(filepath.Join(dir, filepath.FromSlash(f.path)) + "\n")
+	}
+	out, err := g.run(ctx, repo, verbPlaced(), input{stdin: []byte(paths.String()), hooks: w.hooks})
+	if err != nil {
+		return g.answer("git hash-object of the placed files failed", err)
+	}
+	names := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(names) != len(files) {
+		return g.failed("git hash-object printed what it does not print", fmt.Errorf("%d names for %d files", len(names), len(files)))
+	}
+	for i, f := range files {
+		if names[i] != f.oid.text {
+			return releaseRefused(fmt.Sprintf("the release's tar holds %q with other bytes than the tag's tree lists", f.path))
+		}
 	}
 	return nil
 }

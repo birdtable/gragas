@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/plugintest"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -22,7 +23,9 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 func wasm() []byte { return []byte("\x00asm\x01\x00\x00\x00") }
 
 // engine is the engine this test holds a bundle to: contract 3, no features.
-func engine() plugintest.Engine { return plugintest.Engine{Contract: 3, Features: []string{}} }
+func engine() plugintest.Engine {
+	return plugintest.Engine{Contract: 3, Features: []string{}, Opener: func(plugin.Tool) error { return nil }}
+}
 
 // manifest is a manifest.json that passes C1 to C4 for the bundle lint-a 2.0.0.
 // It is written here as YAML lines, for the test to replace one to plant one
@@ -230,6 +233,15 @@ func TestNoCasesLeavesTheRequestCheckNotRun(t *testing.T) {
 	}
 }
 
+// number is the check number of the i-th row of a run: C24 is the host's, so
+// the last row is the opener's, C25.
+func number(i int) int {
+	if i+1 == model.PluginChecks {
+		return model.PluginOpenerCheck
+	}
+	return i + 1
+}
+
 // TestTheClosingWord: a failure is findings, a check not run is not ready, and
 // only a run in which every check passed is done.
 func TestTheClosingWord(t *testing.T) {
@@ -237,7 +249,7 @@ func TestTheClosingWord(t *testing.T) {
 	pass, fail, skip := model.PluginCheck{Status: model.CheckPassed}, model.PluginCheck{Status: model.CheckFailed}, model.PluginCheck{Status: model.CheckNotRun}
 	thirteen := make([]model.PluginCheck, model.PluginChecks)
 	for i := range thirteen {
-		thirteen[i] = model.PluginCheck{N: i + 1, Status: model.CheckPassed}
+		thirteen[i] = model.PluginCheck{N: number(i), Status: model.CheckPassed}
 	}
 	twice := slices.Clone(thirteen)
 	twice[len(twice)-1].N = 1

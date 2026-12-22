@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as z from "zod";
 import type { RuleFile } from "./loader.ts";
-import { makeStore, runSavedQuery, type QueryConnection } from "./queries.ts";
+import type { LoaderConnection } from "./loader.ts";
+import { makeStore, runSavedQuery } from "./queries.ts";
 import { savedQueries } from "./shared-sql.gen.ts";
 import { openDuckDB, type OpenDuckDB } from "./duckdb.ts";
 
@@ -19,7 +20,12 @@ const cases = z
   .array(
     z.object({
       query: z.string(),
-      params: z.array(z.string()),
+      params: z.record(
+        z.string(),
+        z.union([z.string(), z.boolean(), z.array(z.string())]),
+      ),
+      // The query says no order, so its rows are read by their first cell.
+      unordered: z.boolean().optional(),
       rows: z.array(z.record(z.string(), z.unknown())),
     }),
   )
@@ -31,14 +37,11 @@ const files: RuleFile[] = readdirSync(join(folder, "tables")).map((path) => ({
 }));
 
 let db: OpenDuckDB;
-let connection: QueryConnection;
+let connection: LoaderConnection;
 
 beforeEach(async () => {
   db = await openDuckDB();
-  connection = {
-    query: (sql) => db.exec(sql),
-    prepare: (sql) => db.prepare(sql),
-  };
+  connection = { query: (sql) => db.exec(sql) };
 });
 
 afterEach(() => {
@@ -60,9 +63,15 @@ describe("the shared SQL on 1.4.3", () => {
     );
   });
 
-  it.each(cases)("$query gives its rows", async ({ query, params, rows }) => {
+  it.each(cases)("$query gives its rows", async (c) => {
     await make();
-    expect(await runSavedQuery(connection, query, params)).toEqual(rows);
+    const got = [...(await runSavedQuery(connection, c.query, c.params))];
+    if (c.unordered === true) {
+      got.sort((a, b) =>
+        String(Object.values(a)[0]).localeCompare(String(Object.values(b)[0])),
+      );
+    }
+    expect(got).toEqual(c.rows);
   });
 
   it("numbers the columns no line holds, from 1 in line order", async () => {
@@ -88,17 +97,14 @@ describe("the shared SQL on 1.4.3", () => {
   it("says the query's name and the engine's error when it fails", async () => {
     await make();
     await expect(
-      runSavedQuery(
-        connection,
-        "broken",
-        [],
-        [{ name: "broken", sql: "SELECT nothing_here FROM rules" }],
-      ),
+      runSavedQuery(connection, "broken", {}, [
+        { name: "broken", sql: "SELECT nothing_here FROM rules" },
+      ]),
     ).rejects.toThrow(/^saved query broken: .*nothing_here/s);
   });
 
   it("refuses a name no query has", async () => {
-    await expect(runSavedQuery(connection, "no-such", [])).rejects.toThrow(
+    await expect(runSavedQuery(connection, "no-such", {})).rejects.toThrow(
       "saved query no-such: no saved query has this name",
     );
   });

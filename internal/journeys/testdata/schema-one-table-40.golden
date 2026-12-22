@@ -1,0 +1,26 @@
+$ gragas schema tags
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+tags are the values of a dimension a
+package or a file can hold.
+Column        Type     What it holds
+tag_id        text     the tag's own
+                       name
+dimension_id  text     the dimension the
+                       tag is a value of
+description   text     what holding the
+                       tag says
+position      integer  where the tag
+                       stands among its
+                       siblings, from 1;
+                       none comes last
+name          text     what the tag is
+                       called, when not
+                       by its
+                       description
+2 columns not shown: Key, Null
+
+  done       tags, 5 columns
+--- stderr

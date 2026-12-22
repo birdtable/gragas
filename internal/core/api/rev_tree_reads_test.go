@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -136,6 +137,14 @@ func TestARevTreeReadsWithTheDisksBoundsAndRefusals(t *testing.T) {
 	}
 	if _, err := rt.Stat(root, "../a.go"); !errors.Is(err, port.ErrOutside) {
 		t.Errorf("Stat of a path that leaves the root = %v, want port.ErrOutside", err)
+	}
+	for _, dir := range []string{"a.go", "a.go/x", "d/b.go/x/y"} {
+		for _, scope := range []model.Scope{model.Every, model.Tracked, model.Untracked} {
+			got, err := rt.List(root, dir, scope)
+			if err == nil || errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "not a folder") {
+				t.Errorf("List(%q, %s) = %+v, %v, want an error that says it is not a folder", dir, scope, got, err)
+			}
+		}
 	}
 	for _, dir := range []string{"", "."} {
 		if got, err := rt.OpenIn(root, dir); err != nil || got != root {

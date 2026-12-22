@@ -51,7 +51,7 @@ func pluginChecks(t *testing.T, r result) map[int]string {
 			Status string
 		}
 	}
-	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil || len(d.Checks) != 23 {
+	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil || len(d.Checks) != 24 {
 		t.Fatalf("--json: exit %d, %v\n%s%s", r.code, err, r.stdout, r.stderr)
 	}
 	out := map[int]string{}
@@ -63,7 +63,7 @@ func pluginChecks(t *testing.T, r result) map[int]string {
 
 // TestThePluginTestGoldens: standin.wasm, built from
 // the tree, is opened by the binary's own host and run on its cases, and its
-// board shows all 23 checks passed on a real module through the sandbox: its
+// board shows every check passed on a real module through the sandbox: its
 // manifest provides all five operations, and its cases hold one or more of each
 // (entries, plan, findings, rank and preset), the plan case that refuses a
 // config with a path (C20) and the preset case that refuses options. A bundle
@@ -95,7 +95,7 @@ func TestThePluginTestGoldens(t *testing.T) {
 		code         int
 		wants        []string
 	}{
-		{"plugin-test-standin", "plugins/standin/1.0.0", 0, []string{"23", "passed"}},
+		{"plugin-test-standin", "plugins/standin/1.0.0", 0, []string{"24", "passed"}},
 		{"plugin-test-findings", "plugins/lint-b/2.0.0", 1, []string{"colour", "C3", "C5", "see C5"}},
 	} {
 		for _, cols := range []string{"80", "40"} {
@@ -116,7 +116,8 @@ func TestThePluginTestGoldens(t *testing.T) {
 
 	r := pluginRun(t, dir, "80", "plugins/standin/1.0.0", "--json")
 	got := pluginChecks(t, r)
-	for n := 1; n <= 23; n++ {
+	// C24 is the host's; the last row is the opener's, C25.
+	for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25} {
 		if got[n] != "passed" {
 			t.Errorf("the stand-in's C%d: %s, want passed\n%s", n, got[n], r.stdout)
 		}

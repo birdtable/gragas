@@ -798,7 +798,7 @@ func fileSet(t *testing.T, root string) map[string]string {
 // every object checked: the configuration's leave never, and file alone
 // in GIT_ALLOW_PROTOCOL, which git reads over every protocol key. Planted
 // failures: the mode dropped; a pin taken out of the
-// fetch's row; the fetch's transport not file.
+// fetch's row; the fetch's transport not file; holdPlaced taken out of placeFiles.
 func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
@@ -855,6 +855,15 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 		t.Fatal(err)
 	}
 	noMark(t, mark)
+	held := 0
+	for _, r := range g.Ran() {
+		if r.Verb == "placed-files" {
+			held++
+		}
+	}
+	if held != 3 {
+		t.Errorf("the placed files were held to the tag's objects %d times in three fetches: %q", held, ran(g))
+	}
 	pins := []string{"protocol.allow=never", "credential.helper=", "core.askPass=", "transfer.fsckObjects=true", "gc.auto=0"}
 	for _, r := range g.Ran() {
 		if r.Verb != "fetch-tag" {

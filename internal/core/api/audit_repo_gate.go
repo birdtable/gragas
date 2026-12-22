@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
@@ -91,6 +92,9 @@ func (r repoRun) masked(l NameList) RepoFindings {
 		out.Findings = append(out.Findings, c)
 		g := model.GateFinding{Kind: repoKind(f.Key), Entity: c.where(),
 			Msg: c.Rule + " (" + c.Tool + " " + c.Key + "): " + c.Missing, Fix: repoFix(f.Key)}
+		if strings.HasPrefix(f.Missing, audit.NoBaseSays) {
+			g.Fix = "fetch the history, or set base-ref to a ref this clone has"
+		}
 		if r.tracked[f.File] {
 			g.File, g.Line = f.File, f.Line
 		}

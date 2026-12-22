@@ -123,7 +123,7 @@ func TestTabsAndLineEndsAreHandedOver(t *testing.T) {
 		t.Fatalf("the plugin was asked %v", calls)
 	}
 	raw := "AA=="
-	in.Config = []plugin.Config{{Path: "standin.conf"}, {Path: "b.bin", Data: &plugin.Bytes{Base64: &raw}}}
+	in.Config = []plugin.Config{{Path: "standin.conf"}, {Path: "standin.json", Data: &plugin.Bytes{Base64: &raw}}}
 	calls = map[string]int{}
 	// The stand-in reads no bytes that are not text, so its reading call
 	// fails; what counts here is that the plan was asked.

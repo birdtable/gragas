@@ -16,5 +16,11 @@
   {"source": "CD:/work/book.git", "slash": false, "drive": false, "schema": false},
   {"source": "\\\\server\\share/r.git", "slash": false, "drive": false, "schema": false},
   {"source": "C:\\work\\..\\x/r.git", "slash": false, "drive": false, "schema": true},
-  {"source": "\\\\?\\C:\\x/r.git", "slash": false, "drive": false, "schema": false}
+  {"source": "\\\\?\\C:\\x/r.git", "slash": false, "drive": false, "schema": false},
+  {"source": "C:/src/a@b%20c/r.git", "slash": false, "drive": true, "schema": true},
+  {"source": "C:\\src\\a@b%20c\\r.git", "slash": false, "drive": false, "schema": false, "write": "C:/src/a@b%20c/r.git"},
+  {"source": "c://kumquat@example.com/r.git", "slash": false, "drive": false, "schema": false, "hidden": "kumquat"},
+  {"source": "c:/u:kumquat@example.com/r.git", "slash": false, "drive": false, "schema": false, "hidden": "kumquat"},
+  {"source": "x://someone:pars/nip@host.example/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"},
+  {"source": "x:/someone:pars/nip@host.example/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"}
 ]

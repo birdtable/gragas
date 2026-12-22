@@ -103,4 +103,4 @@ func TestUnpackRefusesAFolderGoneByTheMove(t *testing.T) {
 }
 
 // writeNothing is an unpack's write that writes no file.
-func writeNothing(*os.Root) error { return nil }
+func writeNothing(*os.Root, string) error { return nil }

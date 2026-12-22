@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitrun"
@@ -106,6 +108,95 @@ func TestPlaceTarRefusesWhatIsNotTheTree(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestThePlacedFilesAreTheListedObjects: once a release's files are placed,
+// each must be the object the listing names, in the listing's order and
+// whatever the name's case or spaces; another object is refused by its
+// name. A list past the 4 MiB a run of git may print is handed to git whole,
+// so its last file is held too. An answer past the verb's cap is gitrun's
+// error for it, and one git ends early is an error, never a part taken for the
+// whole. Planted failure: the comparison of the names taken out of holdPlaced.
+func TestThePlacedFilesAreTheListedObjects(t *testing.T) {
+	path, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := New(Config{Git: path, Home: t.TempDir(), Run: "run-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := newWork(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { g.done(w, &err) })
+	repo := t.TempDir()
+	if err := g.cache(t.Context(), repo, w); err != nil {
+		t.Fatal(err)
+	}
+	// git's names for the blobs "one\n" and "two\n"
+	one, two := value{text: "5626abf0f72e58d7a153368ba57db4c673c0e171"}, value{text: "f719efd430d52bcfc8566a43b2eb655688d38871"}
+	files := []entry{{path: "B b.yaml", size: 4, oid: one}, {path: "a.yaml", size: 4, oid: two}, {path: "d/c.yaml", size: 4, oid: one, exec: true}}
+	placed := func(t *testing.T, last string) string {
+		t.Helper()
+		_, root, dir := placing(t)
+		for i, content := range []string{"one\n", "two\n", last} {
+			if err := g.writeEntry(root, filepath.FromSlash(files[i].path), files[i].exec, strings.NewReader(content), files[i].size); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+	t.Run("the listed objects are held", func(t *testing.T) {
+		if err := g.holdPlaced(t.Context(), w, repo, placed(t, "one\n"), files); err != nil {
+			t.Errorf("holdPlaced = %v", err)
+		}
+	})
+	t.Run("another object is refused by its name", func(t *testing.T) {
+		err := g.holdPlaced(t.Context(), w, repo, placed(t, "six\n"), files)
+		if _, ok := errors.AsType[*Refused](err); !ok || !strings.Contains(err.Error(), "d/c.yaml") {
+			t.Errorf("holdPlaced = %v; want a *Refused that names d/c.yaml", err)
+		}
+	})
+	t.Run("a long list is held to its last file", func(t *testing.T) {
+		_, root, dir := placing(t)
+		// a path of 240 bytes, which every system's git opens, so few files fill the list
+		long := entry{path: strings.Repeat("a", max(1, 240-len(dir)-1)), size: 4, oid: one}
+		last := entry{path: "last.yaml", size: 4, oid: one}
+		for path, content := range map[string]string{long.path: "one\n", last.path: "two\n"} {
+			if err := g.writeEntry(root, path, false, strings.NewReader(content), 4); err != nil {
+				t.Fatal(err)
+			}
+		}
+		many := slices.Repeat([]entry{long}, maxListing/len(filepath.Join(dir, long.path))+1)
+		err := g.holdPlaced(t.Context(), w, repo, dir, append(many, last))
+		if _, ok := errors.AsType[*Refused](err); !ok || !strings.Contains(err.Error(), last.path) {
+			t.Errorf("holdPlaced of %d files = %v; want a *Refused that names %s", len(many)+1, err, last.path)
+		}
+	})
+	t.Run("an answer past the cap is gitrun's error", func(t *testing.T) {
+		v := verbPlaced()
+		v.v.Max = len(one.text + "\n")
+		path := filepath.Join(placed(t, "one\n"), files[0].path) + "\n"
+		if out, err := g.run(t.Context(), repo, v, input{stdin: []byte(path), hooks: w.hooks}); err != nil || string(out) != one.text+"\n" {
+			t.Errorf("an answer at the cap = %q, %v", out, err)
+		}
+		if out, err := g.run(t.Context(), repo, v, input{stdin: []byte(path + path), hooks: w.hooks}); !errors.Is(err, gitrun.ErrPastCap) || out != nil {
+			t.Errorf("an answer past the cap = %q, %v; want gitrun.ErrPastCap alone", out, err)
+		}
+	})
+	t.Run("an answer git ends early is an error", func(t *testing.T) {
+		err := g.holdPlaced(t.Context(), w, repo, placed(t, "one\n"), append(slices.Clone(files), entry{path: "gone.yaml", size: 4, oid: one}))
+		if _, ok := errors.AsType[*Failed](err); !ok {
+			t.Errorf("holdPlaced with a file gone = %v; want a *Failed", err)
+		}
+	})
+	t.Run("no file is held and nothing runs", func(t *testing.T) {
+		if err := g.holdPlaced(t.Context(), w, filepath.Join(repo, "none"), "", nil); err != nil {
+			t.Errorf("holdPlaced = %v", err)
+		}
+	})
 }
 
 // boundary: maxArchive

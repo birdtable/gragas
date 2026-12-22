@@ -1,3 +1,0 @@
-kind: Fixed
-body: '`gragas explain` for a file matches an exemption''s paths against the folder of the package that holds it, as `gragas check` does, so it no longer says exempt where `check` reports.'
-time: 2026-12-22T09:50:01.000000000+01:00

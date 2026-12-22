@@ -18,6 +18,7 @@ The tar is held fail-closed before and while it is read:
 - Each entry must be a folder or a regular file. A link of either kind, a device or a fifo is refused. git's pax header of the commit is read past.
 - Each name goes through go-files' `confine.Local`, so an absolute name or a `..` is refused. Each file is written by `confine.Open`, which follows no link.
 - Each file must be in the tag's listing, at the listed size and mode, once. A listed file the tar leaves out is refused.
+- Once the files are placed, git names the object of each from its bytes on disk. A file whose object is not the listed one is refused, and nothing is put in the cache.
 
 After the unpacking, the release's tree must sum to the pin's content hash, which was written from a plain clone summed by the same hasher, so a fault in the archive path cannot also write the hash it is held to.
 

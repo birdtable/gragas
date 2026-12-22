@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +109,49 @@ func TestCheckRecordsTheToolsItFoundInTheStateFile(t *testing.T) {
 			}
 			if again, _ := w.File(l.Root, stateFile); again != now || len(w.Writes) != writes {
 				t.Errorf("a second run that found the same: %d writes after %d, the file %q, want it kept as %q", len(w.Writes), writes, again, now)
+			}
+		})
+	}
+}
+
+// TestCheckReadsAToolsConfigAtThePluginsFirstTarget: a plugin that serves prose
+// and no source is asked for its config's entries at prose, so a config that is
+// right holds and one that lacks an entry is a finding. Risk: every rule of a
+// prose or SQL tool comes out as not checked, whatever its config says.
+func TestCheckReadsAToolsConfigAtThePluginsFirstTarget(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		targets []plugin.Target
+		key     string
+		finding string
+	}{
+		"prose only, the entry there":       {targets: []plugin.Target{plugin.TargetProse}, key: "k"},
+		"prose only, the entry missing":     {targets: []plugin.Target{plugin.TargetProse}, key: "other", finding: "go.errors.1"},
+		"prose before source, the first is": {targets: []plugin.Target{plugin.TargetProse, plugin.TargetSource}, key: "k"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := stateRecordWorld(t, "", map[string]string{})
+			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
+			p.Facts.Targets, p.Facts.ToolVersions = c.targets, ">=2.0.0 <3.0.0"
+			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+			p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+				if in.Target != plugin.TargetProse {
+					return plugin.EntriesResponse{}, &plugin.CallError{Code: plugin.CodeUnsupported, Path: "/target", Message: "this plugin serves prose only"}
+				}
+				return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: c.key, On: true}}}, nil
+			}
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n, ok := rowOf(got, "lint-a"); ok {
+				t.Errorf("the tool is not checked: %q", n.Msg)
+			}
+			f := ofKind(got, model.GateToolConfig)
+			if (len(f) == 1) != (c.finding != "") || len(f) > 1 || len(f) == 1 && !strings.Contains(f[0].Msg, c.finding) {
+				t.Errorf("the findings are %+v, want %q", f, c.finding)
 			}
 		})
 	}

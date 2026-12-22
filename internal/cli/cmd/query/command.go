@@ -1,0 +1,410 @@
+// Package query is the query command: it answers one SELECT from the tables of
+// a rulebook, or, in a project, from those of the rulebook its pin names and
+// from the project's own packages and files. It reads nothing itself: it asks
+// the session, which asks the core, and draws what comes back.
+package query
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/cli/kit"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Order is the row's place in the table of spec 15.1.
+const Order = 232
+
+// The flags of query.
+const (
+	fileFlag  = "file"
+	filesFlag = "files-from"
+	paramFlag = "param"
+	hookFlag  = "hook"
+	guardFlag = "size-guard"
+	fromFlag  = "offset"
+	allFlag   = "all"
+)
+
+// typed are the flags as they were typed. They are bound and not asked for by
+// name: cobra answers a list it is asked for by reading its own print of it,
+// where one empty value is none, and an empty path has to be refused.
+type typed struct {
+	files, params []string
+	hook          bool
+	guard, offset int
+	all           bool
+}
+
+// stdin is the one value --files-from takes: the paths come from there.
+const stdin = "-"
+
+// Row is the one declaration of query (cli.commands.20, .26).
+func Row() kit.Command {
+	return kit.Command{
+		Name: "query", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsListing, State: kit.Built,
+		Summary: "Answer one question about the rules, asked in SQL",
+		Examples: [2]kit.Example{
+			{Line: `gragas query "SELECT rule_id FROM rules"`, Does: "list the rules"},
+			{Line: `gragas query --file main.go`, Does: "list the rules for a file"},
+		},
+		Exits:    []model.Word{model.Done, model.Refused, model.NotReady},
+		JSONKind: "query",
+	}
+}
+
+// long is the help text of the command.
+const long = `Answers one SELECT from the rules, each table of the rulebook a table
+of the query. With --file or --files-from and no SELECT it answers the
+rules in force for those files of a project, under each scope that held;
+--all adds the proposed rules. In a project, where a pin and no rulebook is, it reads the
+rulebook the pin names, as the lock holds it, and the project's own
+packages, files and their tags beside it.
+
+A value from outside goes in by name and is never part of the query's
+text. The paths of --file, and of standard input with --files-from -,
+one to a line, are the list $files, typed from the working folder. Each
+--param name=value is $name, as text.
+
+It runs one SELECT and nothing else: a query that writes, reads a file or
+the network, loads an extension or changes a setting is refused, and so
+is one that takes too long or answers too much.
+
+An answer over the size guard is cut at a row: the run says how many rows
+are left out and the command that gives the next ones. The guard is the
+setting size_guard_tokens, or --size-guard for one call. The next command
+runs the query again, so give it an ORDER BY for pages that meet.
+
+The rulebook has to be
+kept as tables: a pinned release that holds its rules only as a built
+bundle is not ready. It reads and changes nothing.
+
+In place of a SELECT, a saved query is run by its name: one gragas
+ships, or one of the rulebook's. --param gives the values it reads. The
+query find takes words and answers the five rules that apply here and
+match them best.
+
+Where the rulebook asks for a tag that the project does not declare, such
+as its kind, which rules apply is not known: a query that reads the tags
+of packages or files is refused, or answered with the number of rules
+that could not be decided, as the rulebook says. A saved query is judged
+by its SQL in the same way. The rules for files ask it of the packages
+that hold those files, and no other.
+
+  gragas query "SELECT rule_id, statement FROM rules"
+  gragas query --file a/x.go --file a/y.go
+  gragas query "SELECT path FROM files WHERE list_contains($files, path)" --file a/x.go
+  gragas query "SELECT rule_id FROM rules WHERE strength = $s" --param s=must
+  gragas query find --param words="auth integration"`
+
+// New is the cobra command, drawn through the session of the run.
+func New(s kit.Session) *cobra.Command {
+	var in typed
+	c := &cobra.Command{
+		Use: "query [select or name]", Short: Row().Summary, Long: long, Args: cobra.MaximumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args, in)) },
+	}
+	c.Flags().StringArrayVar(&in.files, fileFlag, nil, "A path the query reads in $files (repeatable)")
+	c.Flags().String(filesFlag, "", "Read more paths for $files from standard input, one to a line: -")
+	c.Flags().StringArrayVar(&in.params, paramFlag, nil, "A value the query reads by name, as name=value (repeatable)")
+	c.Flags().BoolVar(&in.hook, hookFlag, false, "In a hook: print the same, and exit 0 when the question could be read but not answered in full")
+	c.Flags().IntVar(&in.guard, guardFlag, 0, "The size guard of this answer, in tokens")
+	c.Flags().IntVar(&in.offset, fromFlag, 0, "Leave out this many rows of the answer, from the top")
+	c.Flags().BoolVar(&in.all, allFlag, false, "With no SELECT, the proposed rules too")
+	return c
+}
+
+// run answers the query and is the code the run ends with. In a hook that is
+// 0 when the end only informs: the code End answers is compared first, so a
+// run that could not say how it ended keeps its own.
+func run(c *cobra.Command, s kit.Session, args []string, in typed) int {
+	ctx, pinned := c.Context(), false
+	stopped := func(err error) int {
+		code := notAnswered(s, err, pinned)
+		if in.hook && code == exit.NotReady && coreapi.QueryInforms(err) {
+			return exit.Done
+		}
+		return code
+	}
+	rules := len(args) == 0
+	sql := ""
+	if !rules {
+		sql = args[0]
+	}
+	if err := form(c, rules, in); err != nil {
+		return stopped(err)
+	}
+	q, err := asked(c, s, sql, in)
+	if err != nil {
+		return stopped(err)
+	}
+	if rules {
+		q.Rules, q.All, q.JSON = true, in.all, s.JSON()
+		q.Next = func(offset int) string { return nextLine(c, s, sql, in, offset) }
+	}
+	book, err := s.HoldsRulebook(ctx)
+	if err != nil {
+		return stopped(err)
+	}
+	if !book {
+		if pinned, err = s.HoldsPin(ctx); err != nil {
+			return stopped(err)
+		}
+	}
+	// a folder with neither is asked in the rulebook form, which says so
+	var a model.QueryAnswer
+	if pinned {
+		a, err = s.QueryProject(ctx, q)
+	} else {
+		a, err = s.Query(ctx, q)
+	}
+	if err != nil {
+		return stopped(err)
+	}
+	if a.Refused != "" {
+		return refused(s, in, a)
+	}
+	return answered(c, s, sql, in, a)
+}
+
+// refused ends the run on a query that is not answered, which in a hook only
+// informs.
+func refused(s kit.Session, in typed, a model.QueryAnswer) int {
+	if s.JSON() {
+		s.Document(coreapi.QueryDocument(a))
+	}
+	end := kit.Ending{Word: model.Refused, What: a.Refused, Next: coreapi.QueryHelp}
+	if !s.JSON() {
+		end.Lead = found(a)
+	}
+	code := s.End(end)
+	if in.hook && code == exit.Refused {
+		return exit.Done
+	}
+	return code
+}
+
+// answered ends the run on an answer. A cut one says which rows are here, how
+// many are left out, and the command that gives the next ones.
+func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.QueryAnswer) int {
+	doc, n := coreapi.QueryDocument(a), len(a.Rows.Rows)
+	if a.Rules != nil {
+		return grouped(s, doc, a)
+	}
+	cut := a.Cut
+	if cut == nil {
+		return kit.EndListing(s, doc, model.Plural(n, "row"), lead(a))
+	}
+	left := cut.Total - cut.From - n
+	what := fmt.Sprintf("rows %d to %d of %s", cut.From+1, cut.From+n, model.Plural(cut.Total, "row"))
+	if n == 0 {
+		what = fmt.Sprintf("no row past %d of %s", cut.From, model.Plural(cut.Total, "row"))
+	}
+	end := kit.Ending{Word: model.Done, What: what, Lead: lead(a)}
+	if left > 0 {
+		end.What += fmt.Sprintf("; %d left out: the answer is about %d tokens, over the %d-token guard", left, cut.Tokens, cut.Limit)
+		next := sameFrom(cut.From + n)
+		if !cut.NextHidden {
+			next = nextLine(c, s, sql, in, cut.From+n)
+		}
+		end.Next, doc.Cut.Next = next, next
+	}
+	if s.JSON() {
+		s.Document(doc)
+		end.Lead = nil
+	}
+	return s.End(end)
+}
+
+// grouped ends the run on the rules for some files. The answer says itself
+// where it is cut and what gives the next rows.
+func grouped(s kit.Session, doc model.QueryDoc, a model.QueryAnswer) int {
+	what := fmt.Sprintf("%s in %s", model.Plural(a.Rules.Rows, "rule"), model.Plural(a.Rules.Groups, "group"))
+	end := kit.Ending{Word: model.Done, What: what, Lead: notes(a)}
+	if s.JSON() {
+		s.Document(doc)
+		end.Lead = nil
+		return s.End(end)
+	}
+	for line := range strings.Lines(string(a.Rules.Text)) {
+		s.Say(strings.TrimSuffix(line, "\n"))
+	}
+	return s.End(end)
+}
+
+// nextLine is the command that gives the rows from offset on, or words for it
+// where no line can be written.
+func nextLine(c *cobra.Command, s kit.Session, sql string, in typed, offset int) string {
+	line, err := s.Line(again(c, s, sql, in, offset))
+	if err != nil {
+		return fmt.Sprintf("%s (%s)", sameFrom(offset), err)
+	}
+	return line
+}
+
+func sameFrom(offset int) string {
+	return fmt.Sprintf("the same command with --%s %d", fromFlag, offset)
+}
+
+// form refuses the flags of one form of the command given with the other.
+func form(c *cobra.Command, rules bool, in typed) error {
+	switch {
+	case !rules && in.all:
+		return &model.QueryUsage{Msg: "--all goes with no SELECT: a SELECT says itself which rules it reads"}
+	case !rules:
+		return nil
+	case len(in.files) == 0 && !c.Flags().Changed(filesFlag):
+		return &model.QueryUsage{Msg: "give a SELECT, or the files to list the rules of with --file or --files-from"}
+	case len(in.params) != 0:
+		return &model.QueryUsage{Msg: "--param names a value of a SELECT, and none is given"}
+	}
+	return nil
+}
+
+// again is this run's command, from offset on.
+func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []string {
+	argv := []string{"gragas", "query"}
+	if sql != "" {
+		argv = append(argv, sql)
+	}
+	if in.all {
+		argv = append(argv, "--"+allFlag)
+	}
+	for _, f := range in.files {
+		argv = append(argv, "--"+fileFlag, f)
+	}
+	if c.Flags().Changed(filesFlag) {
+		argv = append(argv, "--"+filesFlag, stdin)
+	}
+	for _, p := range in.params {
+		argv = append(argv, "--"+paramFlag, p)
+	}
+	if c.Flags().Changed(guardFlag) {
+		argv = append(argv, "--"+guardFlag, strconv.Itoa(in.guard))
+	}
+	argv = append(argv, "--"+fromFlag, strconv.Itoa(offset))
+	if in.hook {
+		argv = append(argv, "--"+hookFlag)
+	}
+	if s.JSON() {
+		argv = append(argv, "--json")
+	}
+	return argv
+}
+
+// asked is the query as the arguments give it. Standard input is read last,
+// once nothing else of the line is wrong.
+func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAsk, error) {
+	q := model.QueryAsk{SQL: sql, Files: in.files, Offset: in.offset}
+	if in.offset < 0 {
+		return q, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of rows, 0 or more, and not %d", fromFlag, in.offset)}
+	}
+	if c.Flags().Changed(guardFlag) {
+		if in.guard < 1 {
+			return q, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of tokens, 1 or more, and not %d", guardFlag, in.guard)}
+		}
+		q.Flags = map[string]int{model.SettingSizeGuard: in.guard}
+	}
+	var err error
+	if q.Params, err = coreapi.QueryParams(in.params); err != nil {
+		return q, fmt.Errorf("read --%s: %w", paramFlag, err)
+	}
+	if !c.Flags().Changed(filesFlag) {
+		return q, nil
+	}
+	from, err := c.Flags().GetString(filesFlag)
+	if err != nil {
+		return q, fmt.Errorf("read --%s: %w", filesFlag, err)
+	}
+	if from != stdin {
+		return q, &model.QueryUsage{Msg: fmt.Sprintf("--files-from takes - alone, for standard input, and not %q", from)}
+	}
+	more, err := s.QueryPaths(c.Context())
+	if err != nil {
+		return q, fmt.Errorf("read --%s: %w", filesFlag, err)
+	}
+	q.Files = append(append([]string{}, q.Files...), more...)
+	return q, nil
+}
+
+// notAnswered ends the run on a query that has no answer: one typed wrong, one
+// that is refused, or a folder whose rules cannot be read.
+func notAnswered(s kit.Session, err error, pinned bool) int {
+	var usage *model.QueryUsage
+	var refused *model.QueryRefused
+	switch {
+	case errors.As(err, &usage):
+		return s.End(kit.Ending{Word: model.Usage, What: usage.Msg, Next: coreapi.QueryHelp})
+	case errors.As(err, &refused):
+		return s.End(kit.Ending{Word: model.Refused, What: refused.Msg, Next: coreapi.QueryHelp})
+	case coreapi.IsOpenRecord(err):
+		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
+	case errors.Is(err, coreapi.ErrNotReady):
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.QueryNext(err, pinned, s.Line)})
+	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error() + ". query reads a rulebook's tables", Next: "gragas init"})
+	}
+	return s.End(kit.Ending{Word: model.Failed, What: "the query could not be run: " + err.Error(), Steps: model.StepsOf(err)})
+}
+
+// lead is the answer above the closing word: the rows, and what they leave
+// open. A short width drops the columns from the right.
+func lead(a model.QueryAnswer) []model.Block {
+	var out []model.Block
+	if len(a.Rows.Rows) == 0 {
+		out = append(out, model.Note{Text: "no row answers the query"})
+	} else {
+		var t model.Table
+		for i, name := range a.Rows.Columns {
+			t.Columns = append(t.Columns, model.Column{Title: name, Priority: len(a.Rows.Columns) - i})
+		}
+		for _, r := range a.Rows.Rows {
+			row := make([]string, len(r))
+			for i, c := range r {
+				row[i] = text(c)
+			}
+			t.Rows = append(t.Rows, row)
+		}
+		out = append(out, t)
+	}
+	return append(out, notes(a)...)
+}
+
+// notes are what is said beside an answer: what the settings file holds that
+// no setting reads, and the rules that could not be decided.
+func notes(a model.QueryAnswer) []model.Block {
+	out := found(a)
+	for _, n := range coreapi.QueryNotes(a) {
+		out = append(out, model.Note{Text: n})
+	}
+	return out
+}
+
+// found are the lines of what the project's settings file holds that no
+// setting reads.
+func found(a model.QueryAnswer) []model.Block {
+	var out []model.Block
+	for _, f := range a.Findings {
+		out = append(out, model.Note{Text: fmt.Sprintf("%s:%d: %s", f.File, f.Line, f.Msg)})
+	}
+	return out
+}
+
+// text is a cell as the screen shows it.
+func text(c any) string {
+	switch c := c.(type) {
+	case nil:
+		return "null"
+	case string:
+		return c
+	case float64:
+		return strconv.FormatFloat(c, 'g', -1, 64)
+	}
+	return fmt.Sprint(c)
+}

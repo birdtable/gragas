@@ -23,7 +23,8 @@ type Package struct {
 
 // Packages are the packages of the project, by path: its own folder, and every
 // folder below it that holds a manifest among paths, the project's files from
-// its root. Each declares what ScopeOf says applies to its folder.
+// its root. Each declares what ScopeOf says applies to its folder. A manifest
+// that names what the pin does not is a *Widened, with the first such finding.
 func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package, error) {
 	folders := []string{"."}
 	for _, p := range paths {
@@ -42,10 +43,19 @@ func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package,
 		if err != nil {
 			return nil, err
 		}
+		if len(scope.Widened) > 0 {
+			return nil, &Widened{FileError{scope.Widened[0]}}
+		}
 		out = append(out, Package{ID: int64(i + 1), Path: f, Tags: model.DeclaredTags(scope.Parts, scope.Kinds)})
 	}
 	return out, nil
 }
+
+// Widened is a manifest that names a part or a kind the pin does not, so which
+// rules apply below it is not said. It is the manifest's FileError too.
+type Widened struct{ FileError }
+
+func (e *Widened) Unwrap() error { return &e.FileError }
 
 // packageIDs are the numbers of pkgs by their folders.
 func packageIDs(pkgs []Package) map[string]int64 {
@@ -73,18 +83,35 @@ type Dimension struct {
 	WhenMissing string
 }
 
-// Undeclared are the refusal rows of pkgs over dims: for each dimension whose
-// when_missing is refuse, each package that declares no tag of it, by
+// Holding are the folders of the packages of pkgs that hold paths, in the order
+// of pkgs, each once: of a file the package it is in, and of a package's own
+// folder that package. pkgs holds the root.
+func Holding(pkgs []Package, paths []string) []string {
+	ids, held := packageIDs(pkgs), map[int64]bool{}
+	for _, p := range paths {
+		held[packageOf(ids, path.Join(p, "x"))] = true
+	}
+	var out []string
+	for _, pkg := range pkgs {
+		if held[pkg.ID] {
+			out = append(out, pkg.Path)
+		}
+	}
+	return out
+}
+
+// Undeclared are the rows of pkgs over dims: for each dimension whose
+// when_missing is refuse or warn, each package that declares no tag of it, by
 // dimension and then package.
 func Undeclared(dims []Dimension, pkgs []Package) []model.MissingTag {
 	var out []model.MissingTag
 	for _, d := range dims {
-		if d.WhenMissing != "refuse" {
+		if d.WhenMissing != "refuse" && d.WhenMissing != "warn" {
 			continue
 		}
 		for _, p := range pkgs {
 			if !slices.ContainsFunc(p.Tags, func(t string) bool { return strings.HasPrefix(t, d.ID+":") }) {
-				out = append(out, model.MissingTag{Package: p.Path, Dimension: d.ID})
+				out = append(out, model.MissingTag{Package: p.Path, Dimension: d.ID, Warns: d.WhenMissing == "warn"})
 			}
 		}
 	}

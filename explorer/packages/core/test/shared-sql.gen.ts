@@ -1,6 +1,6 @@
 // Written by gragas-generate from internal/core/contract, internal/core/link and internal/host/assets/queries/saved_queries.jsonl; edits are lost, so edit the source and run task gen.
 
-/** Each table's columns and their DuckDB types, the published tables and the project's. */
+/** Each table's columns and their DuckDB types, those of a load with a project's facts. */
 export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   binding_options: {
     rule_id: "VARCHAR",
@@ -10,6 +10,10 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     is_required: "BOOLEAN",
     config_key: "VARCHAR",
     stricter: "VARCHAR",
+  },
+  binding_proofs: {
+    rule_id: "VARCHAR",
+    n: "BIGINT",
   },
   bindings: {
     rule_id: "VARCHAR",
@@ -28,6 +32,10 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     pair_path: "VARCHAR",
     tightens: "VARCHAR",
     checker: "VARCHAR",
+  },
+  blocked_bindings: {
+    rule_id: "VARCHAR",
+    n: "BIGINT",
   },
   decisions: {
     decision_id: "VARCHAR",
@@ -66,6 +74,16 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     document_id: "VARCHAR",
     source_id: "VARCHAR",
     title: "VARCHAR",
+  },
+  entry_conflicts: {
+    n: "BIGINT",
+    rule_id: "VARCHAR",
+    tool: "VARCHAR",
+    target: "VARCHAR",
+    key: "VARCHAR",
+    differs: "VARCHAR[]",
+    message: "VARCHAR",
+    fix: "VARCHAR",
   },
   example_pairs: {
     rule_id: "VARCHAR",
@@ -130,6 +148,16 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     project: "VARCHAR",
     body: "JSON",
   },
+  rule_history: {
+    rule_id: "VARCHAR",
+    number: "BIGINT",
+    kind: "VARCHAR",
+    at: "VARCHAR",
+    who: "VARCHAR",
+    plan: "VARCHAR",
+    decision: "VARCHAR",
+    status_after: "VARCHAR",
+  },
   rule_reasoning: {
     rule_id: "VARCHAR",
     definition: "VARCHAR",
@@ -177,6 +205,8 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     decision_required: "BOOLEAN",
     trial_releases: "BIGINT",
     review_days: "BIGINT",
+    size_guard_tokens: "BIGINT",
+    copy_threshold_rows: "BIGINT",
     licence_rules: "VARCHAR",
     licence_checker_code: "VARCHAR",
     licence_presets: "VARCHAR",
@@ -276,6 +306,11 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     description: "VARCHAR",
     hand_written_presets: "BOOLEAN",
   },
+  words: {
+    item_id: "VARCHAR",
+    word: "VARCHAR",
+    occurrences: "BIGINT",
+  },
 };
 
 /** The column of a table that the database numbers, in line order, so no file holds it. */
@@ -288,11 +323,11 @@ export const numbered: Readonly<Record<string, string>> = {
 export const views: readonly { readonly name: string; readonly sql: string }[] = [
   {
     "name": "rule_standing",
-    "sql": "SELECT r.rule_id, r.status, r.strength,\n  CASE WHEN count(b.n) = 0 THEN 'unenforced'\n       WHEN count(b.n) FILTER (WHERE b.severity <> 'off') > 0 THEN 'enforced'\n       ELSE 'off' END AS standing\nFROM rules r LEFT JOIN bindings b USING (rule_id)\nGROUP BY r.rule_id, r.status, r.strength"
+    "sql": "SELECT r.rule_id, r.status, r.strength,\n  CASE WHEN r.status IN ('proposed', 'retired') THEN r.status\n       WHEN count(*) FILTER (WHERE h.is_proven) > 0 THEN 'enforced'\n       WHEN count(*) FILTER (WHERE h.is_reviewed) > 0 THEN 'reviewed'\n       WHEN r.strength = 'may' THEN 'advisory'\n       ELSE 'planned' END AS standing,\n  r.status = 'trial' AS is_trial,\n  r.status IN ('active', 'trial') AND count(*) FILTER (WHERE h.is_blocked) > 0 AS is_blocked,\n  r.status IN ('active', 'trial') AND count(*) FILTER (WHERE h.is_unproven) > 0 AS is_unproven\nFROM rules r LEFT JOIN (\n  SELECT b.rule_id,\n    b.severity <> 'off' AND b.rung < 6 AND k.n IS NOT NULL AS is_blocked,\n    b.severity <> 'off' AND b.rung < 6 AND k.n IS NULL AND p.n IS NOT NULL AS is_proven,\n    b.severity <> 'off' AND b.rung = 6 AND e.number IS NOT NULL AS is_reviewed,\n    b.severity <> 'off' AND CASE WHEN b.rung = 6 THEN e.number IS NULL ELSE k.n IS NULL AND p.n IS NULL END AS is_unproven\n  FROM bindings b\n  LEFT JOIN blocked_bindings k ON k.rule_id = b.rule_id AND k.n = b.n\n  LEFT JOIN binding_proofs p ON p.rule_id = b.rule_id AND p.n = b.n\n  LEFT JOIN example_pairs e ON e.rule_id = b.rule_id AND e.number = b.pair\n) h USING (rule_id)\nGROUP BY r.rule_id, r.status, r.strength"
   },
   {
     "name": "rules_in_force",
-    "sql": "SELECT rule_id, strength, standing FROM rule_standing WHERE status IN ('active', 'trial')"
+    "sql": "SELECT rule_id, strength FROM rules WHERE status IN ('active', 'trial')"
   },
   {
     "name": "tag_levels",
@@ -328,7 +363,7 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   },
   {
     "name": "rule_packages",
-    "sql": "SELECT p.package_id, r.rule_id\nFROM rules r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
+    "sql": "SELECT p.package_id, r.rule_id\nFROM rules_in_force r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
   },
   {
     "name": "file_rules",
@@ -337,6 +372,18 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   {
     "name": "package_rules",
     "sql": "SELECT ps.package_id, rs.rule_id, ps.scope_id\nFROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id\nWHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)"
+  },
+  {
+    "name": "proposed_rule_packages",
+    "sql": "SELECT p.package_id, r.rule_id\nFROM (SELECT rule_id FROM rules WHERE status = 'proposed') r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
+  },
+  {
+    "name": "proposed_file_rules",
+    "sql": "SELECT w.path, w.rule_id, w.scope_id\nFROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (\n  SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)\n  UNION ALL SELECT f.path, o.rule_id, CAST(NULL AS VARCHAR), false FROM files f JOIN proposed_rule_packages o USING (package_id)\n    WHERE o.rule_id NOT IN (SELECT rule_id FROM rule_scopes)\n  UNION ALL SELECT f.path, e.rule_id, x.scope_id, true FROM exemption_scopes x JOIN exemptions e USING (scope_id) JOIN files f USING (package_id))) w\nJOIN files f ON f.path = w.path JOIN proposed_rule_packages o ON o.package_id = f.package_id AND o.rule_id = w.rule_id\nWHERE NOT w.is_exempt"
+  },
+  {
+    "name": "proposed_package_rules",
+    "sql": "SELECT ps.package_id, rs.rule_id, ps.scope_id\nFROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN proposed_rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id\nWHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)"
   }
 ]
 ;
@@ -344,9 +391,14 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
 /** The saved queries gragas ships. */
 export const savedQueries: readonly { readonly name: string; readonly description: string; readonly sql: string }[] = [
   {
+    "name": "find",
+    "description": "the five rules that apply here and match some words best",
+    "sql": "SELECT w.item_id AS rule_id, w.length, w.held, w.items, w.total, r.statement FROM (SELECT item_id, CAST(sum(occurrences) AS BIGINT) AS length, string_agg(word || ' ' || occurrences, ' ') FILTER (WHERE list_contains(regexp_extract_all(lower($words), '[\\p{L}\\p{N}]+'), word)) AS held, count(*) OVER () AS items, CAST(sum(sum(occurrences)) OVER () AS BIGINT) AS total FROM words GROUP BY item_id QUALIFY held IS NOT NULL) w JOIN rules r ON r.rule_id = w.item_id WHERE w.item_id IN (SELECT rule_id FROM rules_in_force) AND w.item_id IN (SELECT rule_id FROM file_rules UNION SELECT rule_id FROM package_rules)"
+  },
+  {
     "name": "rules-for-files",
-    "description": "the rules in force for some files, each under every scope that held",
-    "sql": "WITH asked AS (SELECT DISTINCT unnest(string_split(?, chr(10))) AS path), held AS (SELECT a.path, r.rule_id, r.scope_id, 'file' AS level FROM asked a JOIN file_rules r USING (path) UNION ALL SELECT a.path, r.rule_id, r.scope_id, 'package' AS level FROM asked a JOIN files f USING (path) JOIN package_rules r USING (package_id)) SELECT h.path, h.rule_id, u.statement, h.scope_id, h.level, s.description, coalesce((SELECT string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FROM scope_tags t WHERE t.scope_id = h.scope_id AND NOT t.is_excluded), '') AS tags FROM held h JOIN rules_in_force i USING (rule_id) JOIN rules u USING (rule_id) JOIN scopes s USING (scope_id) ORDER BY h.path, h.level, h.scope_id, h.rule_id"
+    "description": "the rules in force for some files, each under every scope that held; with all, the proposed rules too",
+    "sql": "WITH asked AS (SELECT DISTINCT unnest($files) AS path), held AS (SELECT a.path, r.rule_id, r.scope_id, 'file' AS level FROM asked a JOIN file_rules r USING (path) UNION ALL SELECT a.path, r.rule_id, r.scope_id, 'package' AS level FROM asked a JOIN files f USING (path) JOIN package_rules r USING (package_id) UNION ALL SELECT a.path, r.rule_id, r.scope_id, 'file' AS level FROM asked a JOIN proposed_file_rules r USING (path) WHERE CAST($all AS BOOLEAN) UNION ALL SELECT a.path, r.rule_id, r.scope_id, 'package' AS level FROM asked a JOIN files f USING (path) JOIN proposed_package_rules r USING (package_id) WHERE CAST($all AS BOOLEAN)), exempted AS (SELECT h.path, h.rule_id, e.scope_id, regexp_replace(e.reason, '\\s+', ' ', 'g') AS reason, string_agg(m.pattern, ', ' ORDER BY m.pattern) AS paths FROM (SELECT DISTINCT path, rule_id FROM held) h JOIN exemptions e USING (rule_id) JOIN scope_tags t ON t.scope_id = e.scope_id AND NOT t.is_excluded JOIN tag_matchers m ON m.tag_id = t.tag_id AND m.matcher_kind = 'path' GROUP BY h.path, h.rule_id, e.scope_id, e.reason), excepted AS (SELECT path, rule_id, string_agg(paths, chr(10) ORDER BY scope_id, reason, paths) AS except_in, string_agg(reason, chr(10) ORDER BY scope_id, reason, paths) AS because FROM exempted GROUP BY path, rule_id) SELECT h.path, h.rule_id, u.statement, coalesce(h.scope_id, '(no scope)') AS scope_id, h.level, coalesce(s.description, 'rules with no scope, which apply wherever their part is') AS description, coalesce((SELECT string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FROM scope_tags t WHERE t.scope_id = h.scope_id AND NOT t.is_excluded), '') AS tags, CASE WHEN u.status = 'proposed' THEN 'proposed' ELSE '' END AS proposed, coalesce(x.except_in, '') AS except_in, coalesce(x.because, '') AS because FROM held h JOIN rules u USING (rule_id) LEFT JOIN scopes s USING (scope_id) LEFT JOIN excepted x ON x.path = h.path AND x.rule_id = h.rule_id ORDER BY h.path, h.level, scope_id, h.rule_id"
   }
 ]
 ;

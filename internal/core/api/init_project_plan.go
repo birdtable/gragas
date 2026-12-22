@@ -54,19 +54,22 @@ func projectSummary(f ProjectInit, file string) string {
 }
 
 // projectOwn is the pin and the state file init writes, over what inputs read
-// of them. A pin the form replaces is written only over the bytes read, and a
-// state file beside it stays as it is.
+// of them. A pin the form replaces is written only over the bytes read, one it
+// keeps is not written, and a state file beside either stays as it is.
 func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
-	pin, err := project.RenderPin(f.pin())
-	if err != nil {
-		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+	var own []model.Target
+	if !f.kept {
+		pin, err := project.RenderPin(f.pin())
+		if err != nil {
+			return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+		}
+		own = []model.Target{{Path: projectPinPath, Data: pin}}
 	}
-	own := []model.Target{{Path: projectPinPath, Data: pin}}
 	if f.replaced != nil {
 		own[0].Before = digestIn(inputs, projectPinPath)
-		if digestIn(inputs, projectStatePath) != "" {
-			return own, nil
-		}
+	}
+	if (f.kept || f.replaced != nil) && digestIn(inputs, projectStatePath) != "" {
+		return own, nil
 	}
 	state, err := project.RenderState(model.ProjectState{Format: project.StateFormat})
 	if err != nil {
@@ -111,6 +114,13 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}}}
 	if f.replaced != nil {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedLines(f.replaced)...)
+	}
+	if f.kept {
+		made := lockPath()
+		if len(own) > 0 {
+			made = own[0].Path + " and " + made
+		}
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, projectPinPath+" says so already and stays as it is: it has no lock, and this makes "+made+" beside it")
 	}
 	pl.Sections = append(pl.Sections, placedSection(placed)...)
 	if len(plugins) > 0 {

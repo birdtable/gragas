@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas release` now puts a `LICENSE` file at the rulebook's root into the release as it is, and it counts in the release's fingerprint. A rulebook without one releases as before."
+time: 2026-12-22T16:45:00.000000000+01:00

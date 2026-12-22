@@ -520,6 +520,22 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			dir := t.TempDir()
 			outside := contracttest.Outside{File: filepath.Join(dir, "outside.txt")}
 			w.SeedOutside(outside.File, "outside\n")
+			outside.Reach = w.OnList
+			outside.Remove = func(p string) {
+				for f := range files {
+					if p != "." && f != p && !strings.HasPrefix(f, p+"/") {
+						continue
+					}
+					if err := w.Ports().Writer.Remove("/work/tree", f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+						t.Error(err)
+					}
+				}
+			}
+			outside.Put = func(p, content string) {
+				if err := w.Ports().Writer.Replace("/work/tree", p, []byte(content)); err != nil {
+					t.Error(err)
+				}
+			}
 			return w.Ports().Tree, "/work/tree", outside
 		})
 	})

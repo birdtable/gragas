@@ -136,6 +136,13 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 		t.Fatalf("after the plan alone, %s holds %d entries (%v); want nothing written", out, len(left), err)
 	}
 
+	// A plan for a releases folder that is not there says what --apply would.
+	nowhere := slices.Clone(plan)
+	nowhere[2] = filepath.Join(dir, "nowhere")
+	if r = run(t, book, env, nowhere...); r.code != 5 || !strings.Contains(r.stdout+r.stderr, "does not exist") {
+		t.Errorf("a plan for a folder that is not there: exit %d, want it refused\n%s%s", r.code, r.stdout, r.stderr)
+	}
+
 	apply := slices.Concat(plan, []string{"--apply"})
 	r = run(t, book, env, apply...)
 	uitest.Golden(t, "release-apply-80", releaseShown(apply, r, dir))

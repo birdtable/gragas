@@ -37,12 +37,13 @@ func oldRecord(tree port.Tree, l project.Loaded, name string) (string, bool) {
 
 // oldManifestChecks adds a finding for each old manifest of the project l, the
 // root's and each package's, found as the manifests that are read are.
-func oldManifestChecks(ctx context.Context, tree port.Tree, repo fs.FS, l project.Loaded, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, error) {
+func oldManifestChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, error) {
 	name := ask.Files.Manifest
 	if name == "" {
 		return out, nil
 	}
-	dirs, _, err := manifestDirs(ctx, repo, l, yamlName(name), ask.OpenHistory)
+	tree := p.Tree
+	dirs, _, _, err := manifestDirs(ctx, p, repo, l, yamlName(name), ask.OpenHistory)
 	if err != nil {
 		return out, err
 	}
