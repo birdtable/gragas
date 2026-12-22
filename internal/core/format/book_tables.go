@@ -55,7 +55,7 @@ type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook
 // LoadTables builds the format context's view of the rulebook at root from its
 // tables. It lists the files under root through the Tree, reads each once,
 // judged, and hands their bytes to the Store by load. The book holds its
-// identity, its terms, sources and decisions, and each rule with its tag rows
+// identity, its vocabulary, terms, sources and decisions, and each rule with its tag rows
 // and its standing. It holds no layer, part or concern, and
 // reads nothing from a path or from the spelling of an id.
 //
@@ -91,6 +91,9 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, load Store
 	}
 	out := model.Book{Identity: id, Rules: rules.list}
 	if err := readEntities(ctx, rb, &out); err != nil {
+		return model.Book{}, err
+	}
+	if out.Vocabulary, err = readVocabulary(ctx, rb); err != nil {
 		return model.Book{}, err
 	}
 	return out, nil

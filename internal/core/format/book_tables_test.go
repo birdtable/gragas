@@ -31,6 +31,7 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 	}
 	maps.Copy(rows, identityRows())
 	maps.Copy(rows, entityRows())
+	maps.Copy(rows, vocabularyRows())
 	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
 	for _, r := range book.Rules {
 		id := string(r.ID)
@@ -161,7 +162,7 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 			t.Errorf("rule %d:\n got %+v\nwant %+v", i, got.Rules[i], want[i])
 		}
 	}
-	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions}) {
+	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary}) {
 		t.Errorf("the book holds more than its identity, rules, terms, sources and decisions: %+v", got)
 	}
 }
@@ -508,6 +509,48 @@ func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
 	}{{"a list of no decision", 0, "gone"}, {"a list of no name", 1, "else"}, {"an item that is no text", 3, int64(1)}} {
 		rows := tablesOf(model.Book{}, "", nil)
 		rows[decisionListsQuery].Rows[0][c.cell] = c.to
+		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
+			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
+		}
+	}
+}
+
+// vocabularyRows is the rows the tables hold of two dimensions, two tags of
+// which one implies the other, and the dimensions of a rule's file.
+func vocabularyRows() map[string]model.StoreRows {
+	return map[string]model.StoreRows{
+		dimensionsQuery: {Columns: []string{"dimension_id", "description", "when_missing"}, Rows: [][]any{{"alpha", "a", "refuse"}, {"beta", "b", "nothing"}}},
+		valuesQuery:     {Columns: []string{"tag_id", "dimension_id", "description"}, Rows: [][]any{{"one", "alpha", "first"}, {"two", "beta", "second"}}},
+		impliesQuery:    {Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"one", "two"}}},
+		ruleFileQuery:   {Columns: []string{"n", "dimension_id"}, Rows: [][]any{{int64(1), "beta"}, {int64(2), "alpha"}}},
+	}
+}
+
+// TestLoadTablesReadsTheVocabulary: the dimensions, the tags with what each
+// implies and the dimensions of a rule's file are the tables' rows, whatever
+// the dimensions are called.
+func TestLoadTablesReadsTheVocabulary(t *testing.T) {
+	t.Parallel()
+	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.Vocabulary{
+		Dimensions: []model.Dimension{{ID: "alpha", Description: "a", WhenMissing: "refuse"}, {ID: "beta", Description: "b", WhenMissing: "nothing"}},
+		Tags: []model.VocabularyTag{{ID: "one", Dimension: "alpha", Description: "first", Implies: []string{"two"}},
+			{ID: "two", Dimension: "beta", Description: "second"}},
+		RuleFileDimensions: []string{"beta", "alpha"},
+	}
+	if !reflect.DeepEqual(got.Vocabulary, want) {
+		t.Errorf("vocabulary:\n got %+v\nwant %+v", got.Vocabulary, want)
+	}
+	for _, c := range []struct {
+		name, query string
+		cell        int
+		to          any
+	}{{"a tag implying none that is there", impliesQuery, 1, "three"}, {"a file dimension that is no text", ruleFileQuery, 1, int64(1)}} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[c.query].Rows[0][c.cell] = c.to
 		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
 			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
 		}
