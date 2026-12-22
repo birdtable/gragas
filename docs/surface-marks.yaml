@@ -659,3 +659,5 @@ changes:
     reason: "the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental."
   - step: "2fcde5f2af895fbcfd989bb390e92816e7aea75bdacc4906a1733256e28ce8e3"
     reason: "model.ProjectCheck gains Nested, the folders check left out as projects of their own, for its closing line; not in the JSON. Experimental."
+  - step: "16a5555426de5ae615adcdeb195f8620fcc909ac5fb84618417bdc75388f6857"
+    reason: "model.ProjectExplained gains NoProject, why a folder above an explained path is no project of its own; not in the JSON. Experimental."

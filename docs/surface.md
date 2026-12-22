@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:2caaec199bfe10621dc00f3bdae05c81ec7b662ba390752658ac60ef31badc06`
+Listing digest: `sha256:77fb14cc5c7b1fee1c2395d43b3f1a33df59f8ef4e3f311df79c8d0373a8e4c9`
 
-Listing sum: `50771823912b21da72967867095061a3ed4692a2f731b92c234a0368ac5661f9`
+Listing sum: `671c6d77b8097cc08844465222afe7c4ea0f9c4f56e9ff4464c5dfdde4e5ca50`
 
 ## internal/port
 
@@ -716,7 +716,7 @@ Listing sum: `50771823912b21da72967867095061a3ed4692a2f731b92c234a0368ac5661f9`
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectCheckID` (func) **experimental**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Says *RuleText `json:"says,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; NoProject string `json:"-"`; Says *RuleText `json:"says,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectState` (type) **experimental**: `` struct{Format int `json:"format"`; Tools []StateTool `json:"tools,omitempty"`; LastFetch string `json:"-"`; Withdrawn []WithdrawnList `json:"withdrawn,omitempty"`} `` - ProjectState is a project's state file on one machine (.gragas/state.json, spec 16.4), kept out of version control.
 - `ProjectState.For` (method) **experimental**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
@@ -2083,3 +2083,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0a0179d00ec6290c5c1d93d6c5497c39483b9fbd8ea4fc72e9605e9f33c4f347` model.PresetStop gains Cause and Unwrap: a preset run that stops over a release names the error it stopped on, so its caller can tell a release refused from another stop. Experimental.
 - step `adcaefb97fdce7426689d9d4c5c73a13b0ebac7bae0920f43b25be461400a80d` the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental.
 - step `2fcde5f2af895fbcfd989bb390e92816e7aea75bdacc4906a1733256e28ce8e3` model.ProjectCheck gains Nested, the folders check left out as projects of their own, for its closing line; not in the JSON. Experimental.
+- step `16a5555426de5ae615adcdeb195f8620fcc909ac5fb84618417bdc75388f6857` model.ProjectExplained gains NoProject, why a folder above an explained path is no project of its own; not in the JSON. Experimental.

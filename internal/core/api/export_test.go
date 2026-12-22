@@ -72,9 +72,17 @@ func ReadRevTree(ctx context.Context, tree port.Tree, h port.History, root model
 // RowsAt is the rows an explain of a path asks, from the working folder here
 // below root, over rows, for the tests of the path's reading.
 func RowsAt(p port.Ports, root model.Root, here string, parts []string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
-	r := &projectRead{p: p, l: project.Loaded{Root: root, Pin: model.Pin{Tags: model.DeclaredTags(parts, nil)}}, here: here, idx: project.Index{Rows: rows},
+	r := &projectRead{p: p, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: model.DeclaredTags(parts, nil)}}, here: here, idx: project.Index{Rows: rows},
 		ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}}}
 	return r.rowsAt(asked)
+}
+
+// NoProjectAt is what an explain of the path asked, from the root, says of a
+// folder above it whose pin makes no project.
+func NoProjectAt(p port.Ports, root model.Root, asked string) (string, error) {
+	r := &projectRead{p: p, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json"}, ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}}}
+	_, _, err := r.rowsAt(asked)
+	return r.noProject, err
 }
 
 // PluginsInstalled is the key part a config set takes from the plugins

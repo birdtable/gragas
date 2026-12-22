@@ -73,6 +73,33 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 	return out
 }
 
+// NestedAbove is NestedOf over dir and the folders above it, so what it finds
+// holds dir, or is dir: the nested project of a path, and the folders above it
+// whose pin makes none. dir is slash-separated and relative to the repository's
+// root.
+func NestedAbove(tree port.Tree, names port.FileNames, l Loaded, dir string) Nested {
+	own := path.Base(path.Dir(l.PinPath))
+	var paths []string
+	for ; dir != "." && dir != ""; dir = path.Dir(dir) {
+		paths = append(paths, path.Join(dir, own))
+	}
+	return NestedOf(tree, names, l, paths)
+}
+
+// InNested is a path of a nested project asked for from the outer one, which
+// does not answer for it.
+type InNested struct {
+	// Path is the path, and Folder the nested project's, both from the
+	// repository's root.
+	Path, Folder string
+	// Line are the words of the command that answers, typed in Folder.
+	Line []string
+}
+
+func (e *InNested) Error() string {
+	return fmt.Sprintf("%s is in %s, a project of its own: run the next line from %s", e.Path, e.Folder, e.Folder)
+}
+
 // refusedPin says why the pin at file, refused with err, makes no project.
 func refusedPin(file string, err error) string {
 	if e, ok := errors.AsType[*PinError](err); ok {

@@ -39,7 +39,7 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err != nil {
 		return model.ProjectExplained{}, err
 	}
-	out.Subject, out.Rule = subject, rule
+	out.Subject, out.Rule, out.NoProject = subject, rule, r.noProject
 	if subject == model.SubjectPath {
 		out.Rules = pathRules(rows)
 	}
@@ -149,6 +149,9 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	if rel == "." {
 		rel = ""
 	}
+	if err := r.nestedAt(rel, isDir); err != nil {
+		return nil, false, err
+	}
 	sc, err := project.ScopeOf(r.p.Tree, r.l, project.Names(r.ask.Files), rel)
 	switch {
 	case errors.Is(err, port.ErrOutside):
@@ -172,6 +175,33 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 		}
 	}
 	return rows, true, nil
+}
+
+// nestedAt refuses a path of a nested project, as check leaves one out, with
+// the line that answers it from there. A folder above the path whose pin makes
+// no project is noted in r.noProject: the path is answered here.
+func (r *projectRead) nestedAt(rel string, isDir bool) error {
+	dir := rel
+	if e, err := r.p.Tree.Stat(r.l.Root, rel); rel != "" && err == nil && !e.Dir {
+		dir = path.Dir(rel)
+	}
+	n := project.NestedAbove(r.p.Tree, r.p.FileNames, r.l, dir)
+	if len(n.Projects) == 0 {
+		if len(n.Refused) > 0 {
+			last := n.Refused[len(n.Refused)-1]
+			r.noProject = last.Path + ": " + last.Msg + "; it is no project of its own, so this project's pin answers"
+		}
+		return nil
+	}
+	folder := n.Projects[len(n.Projects)-1]
+	inner := "."
+	if below, ok := strings.CutPrefix(rel, folder+"/"); ok {
+		inner = below
+		if isDir {
+			inner += "/"
+		}
+	}
+	return &loadNotReady{&project.InNested{Path: rel, Folder: folder, Line: []string{"gragas", "explain", inner}}}
 }
 
 // appliesTo is whether the rule of row applies to a path, whose candidates are

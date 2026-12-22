@@ -64,6 +64,11 @@ func ProjectNext(err error, again string, line func([]string) (string, error)) s
 			return typed
 		}
 	}
+	if in, ok := errors.AsType[*project.InNested](err); ok {
+		if typed, lerr := line(in.Line); lerr == nil {
+			return typed
+		}
+	}
 	if next, ok := copyHint(err); ok {
 		return next
 	}
