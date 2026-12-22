@@ -134,9 +134,10 @@ func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string
 }
 
 // fileRule is one row of the rules-for-files query: path, rule, statement,
-// scope, level, description and the scope's required tags, one a line.
+// scope, level, description, the scope's required tags, one a line, and the
+// paths and reason of each exemption by path that left the rule in force.
 func fileRule(r []any) (answer.FileRule, error) {
-	var text [7]string
+	var text [9]string
 	if len(r) != len(text) {
 		return answer.FileRule{}, fmt.Errorf("asking: a row of %s holds %d cells, not %d", RulesForFiles, len(r), len(text))
 	}
