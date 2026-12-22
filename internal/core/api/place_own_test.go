@@ -1,0 +1,407 @@
+package coreapi_test
+
+import (
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+const (
+	ownAt   = ".gragas/presets/standin/project.json"
+	ownText = "{\"mine\": 1}\n"
+	// joined is what the stand-in plugin merges ownText into placedText as.
+	joined = placedText + ownText
+	// mergeSaid is what it says of the merge, with a control character.
+	mergeSaid = "mine is weaker\x1b[2J"
+)
+
+// mergesOwn is the change of the release's manifest that says its plugin
+// merges project.json into the file it places.
+func mergesOwn() []string {
+	return []string{`"provides": ["entries"]`, `"provides": ["entries", "merge"], "merge": {"project": "project.json", "file": "standin.conf"}`}
+}
+
+// joins installs in root the plugin of the tool standin that merges as
+// mergesOwn says: it answers the file placed with the project's after it.
+func joins(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+	p := servedBy(w, root, "standin", "1.0.0", "standin")
+	p.Facts.Merge = &plugin.Merge{Project: "project.json", File: "standin.conf"}
+	p.OnMerge = func(in plugin.MergeRequest) (plugin.MergeResponse, error) {
+		text := *in.Preset[0].Data.Text
+		for _, f := range in.Project {
+			text += *f.Data.Text
+		}
+		return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: text}}, Notes: []string{mergeSaid}}, nil
+	}
+	return p
+}
+
+// placed is one run of a command that places files, as the tests of a
+// project's own settings read it.
+type placed struct {
+	w      *porttest.World
+	root   model.Root
+	plan   model.Plan
+	word   model.Word
+	why    string
+	hint   string
+	plugin *porttest.StandinPlugin
+}
+
+// ended fills in the word a change that was made ended on.
+func (r *placed) ended(out coreapi.Outcome) {
+	r.plan, r.word = out.Plan, out.Word
+	if out.Refusal != nil {
+		r.why, r.hint = out.Refusal.Observed(), out.Refusal.Hint()
+	}
+}
+
+// placers are the three commands that place the release's files, each run over
+// a project that holds files, with the plugin install puts in it, nil for
+// none. upgrade plans alone.
+func placers() map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+	type installer = func(*porttest.World, model.Root) *porttest.StandinPlugin
+	return map[string]func(*testing.T, map[string]string, installer) placed{
+		"init": func(t *testing.T, files map[string]string, install installer) placed {
+			t.Helper()
+			tree := placingRelease(t)
+			shipsPlugin(t, tree, "standin", places, mergesOwn()...)
+			w, _, f := projectInitWorldOf(t, tree, "")
+			r := placed{w: w, root: w.Seed("own", files)}
+			if install != nil {
+				r.plugin = install(w, r.root)
+			}
+			r.ended(newProjectInit(t, w, r.root, f, true).Apply(t.Context(), ""))
+			return r
+		},
+		"preset": func(t *testing.T, files map[string]string, install installer) placed {
+			t.Helper()
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn()}
+			u.files = map[string]string{upLock: presetHolds(t, u, "")}
+			maps.Copy(u.files, files)
+			var r placed
+			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				if install != nil {
+					r.plugin = install(w, rootOf(t, w))
+				}
+			}
+			w, root, _, change := presetIn(t, u)
+			r.w, r.root = w, root
+			ch, err := change()
+			if err != nil {
+				r.stopped(t, err)
+				return r
+			}
+			r.ended(ch.Apply(t.Context(), ""))
+			return r
+		},
+		"upgrade": func(t *testing.T, files map[string]string, install installer) placed {
+			t.Helper()
+			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: mergesOwn(), files: files}
+			var r placed
+			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				if install != nil {
+					r.plugin = install(w, rootOf(t, w))
+				}
+			}
+			w, plan, refusal, err := upgraded(t, u)
+			r.w, r.root, r.plan, r.word = w, rootOf(t, w), plan, model.Done
+			if err != nil {
+				next, byPlugin := coreapi.PluginNext(err)
+				if !byPlugin {
+					t.Fatal(err)
+				}
+				r.word, r.why, r.hint = model.NotReady, err.Error(), next
+			}
+			if refusal != nil {
+				r.word, r.why, r.hint = refusal.Word(), refusal.Observed(), refusal.Hint()
+			}
+			return r
+		},
+	}
+}
+
+// rootOf is the project's folder upProject.world seeds.
+func rootOf(t *testing.T, w *porttest.World) model.Root {
+	t.Helper()
+	root, err := w.Ports().Tree.Open(upRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// stopped is a preset that ended before there was a change.
+func (r *placed) stopped(t *testing.T, err error) {
+	t.Helper()
+	stop, ok := errors.AsType[*model.PresetStop](err)
+	if !ok {
+		t.Fatalf("preset ends on %T: %v, want a stop in its own words", err, err)
+	}
+	r.word, r.why, r.hint = stop.Word, stop.Why, stop.Next
+}
+
+// allLines is every line of the plan's sections.
+func allLines(p model.Plan) string {
+	var out []string
+	for _, s := range p.Sections {
+		out = append(out, s.Lines...)
+	}
+	return strings.Join(out, "\n")
+}
+
+// TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced: over a project that keeps
+// project.json, init and preset write what its plugin merged and hold that
+// digest in the lock, upgrade plans it, and each names the project's file, says
+// what the plugin said of it with its control characters escaped, holds the
+// file as an input at its digest, leaves it as it is, and closes the plugin.
+// Risk: settings a team wrote that its tool never reads, or a file changed
+// between the plan and the write.
+func TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced(t *testing.T) {
+	t.Parallel()
+	for command, run := range placers() {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			r := run(t, map[string]string{ownAt: ownText}, joins)
+			if r.word != model.Done {
+				t.Fatalf("ends %q: %s", r.word, r.why)
+			}
+			says := allLines(r.plan)
+			for _, want := range []string{placedAt + ": placed, for standin, with " + ownAt + " merged in", ownAt + `: standin says: mine is weaker\x1b[2J`} {
+				if !strings.Contains(says, want) {
+					t.Errorf("the plan does not say %q:\n%s", want, says)
+				}
+			}
+			if !slices.Contains(r.plan.Inputs, model.Input{Path: ownAt, Digest: model.Digest(digest.Prefixed([]byte(ownText)))}) {
+				t.Errorf("the plan's inputs are %+v, want %s at its digest", r.plan.Inputs, ownAt)
+			}
+			if got, _ := r.w.File(r.root, ownAt); got != ownText {
+				t.Errorf("%s holds %q, want it as the project wrote it", ownAt, got)
+			}
+			if opened, closed := r.plugin.Opened(); opened == 0 || opened != closed {
+				t.Errorf("the plugin was opened %d times and closed %d", opened, closed)
+			}
+			if command == "upgrade" {
+				return
+			}
+			if got, _ := r.w.File(r.root, placedAt); got != joined {
+				t.Errorf("%s holds %q, want %q", placedAt, got, joined)
+			}
+			if held := lockTools(t, r.w, r.root); len(held) != 1 || held[placedAt] != digest.Prefixed([]byte(joined)) {
+				t.Errorf("the lock holds %v, want %s alone at the merged file's digest", held, placedAt)
+			}
+		})
+	}
+}
+
+// TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace: with no project.json
+// the release's bytes are placed, no plugin is asked to merge, one is not
+// needed, and the plan holds the absent file as an input, so one written
+// before the yes refuses the write. Risk: a project that needs a plugin for
+// nothing, or a project.json written meanwhile and left out in silence.
+func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
+	t.Parallel()
+	for command, run := range placers() {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			r := run(t, map[string]string{}, nil)
+			if r.word != model.Done {
+				t.Fatalf("ends %q: %s", r.word, r.why)
+			}
+			if says := allLines(r.plan); !strings.Contains(says, placedAt+": placed, for standin") || strings.Contains(says, "merged in") {
+				t.Errorf("the plan says:\n%s", says)
+			}
+			if !slices.Contains(r.plan.Inputs, model.Input{Path: ownAt}) {
+				t.Errorf("the plan's inputs are %+v, want %s as absent", r.plan.Inputs, ownAt)
+			}
+			if got, _ := r.w.File(r.root, placedAt); command != "upgrade" && got != placedText {
+				t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
+			}
+		})
+	}
+}
+
+// TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun: with no plugin of the
+// tool, one not approved, one that merges otherwise than the release's, one
+// that refuses a setting or merges nothing, and a project.json that is no plain
+// file, each command ends on its word, names the project's file or the plugin,
+// says what to do, writes nothing and leaves no plugin open. Risk: the
+// release's file placed without the team's settings and without a word, or a
+// rule of the rulebook lost to them.
+func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
+	t.Parallel()
+	own := map[string]string{ownAt: ownText}
+	with := func(change func(p *porttest.StandinPlugin)) func(*porttest.World, model.Root) *porttest.StandinPlugin {
+		return func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			p := joins(w, root)
+			change(p)
+			return p
+		}
+	}
+	answers := func(out plugin.MergeResponse, err error) func(p *porttest.StandinPlugin) {
+		return func(p *porttest.StandinPlugin) {
+			p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) { return out, err }
+		}
+	}
+	for name, c := range map[string]struct {
+		files   map[string]string
+		install func(*porttest.World, model.Root) *porttest.StandinPlugin
+		word    model.Word
+		why     []string
+		hint    string
+	}{
+		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin", ownAt}, "gragas plugin add <folder>"},
+		"a plugin not approved": {own, with(func(p *porttest.StandinPlugin) { p.OpenErr = port.ErrNotApproved }), model.NotReady,
+			[]string{"standin 1.0.0"}, "gragas plugin approve standin@1.0.0"},
+		"a plugin that merges another file": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge.Project = "project.yml" }), model.NotReady,
+			[]string{"standin 1.0.0", "project.yml into standin.conf", ownAt}, "gragas plugin add <folder>"},
+		"a plugin that merges none": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge = nil }), model.NotReady,
+			[]string{"standin 1.0.0", "merges no file", ownAt}, "gragas plugin add <folder>"},
+		"a setting that would lose a rule": {own, with(answers(plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns errcheck off"})), model.Refused,
+			[]string{ownAt, "it turns errcheck off"}, "mend " + ownAt},
+		"an answer of nothing to merge": {own, with(answers(plugin.MergeResponse{}, nil)), model.Refused, []string{ownAt, "nothing to merge"}, "mend " + ownAt},
+		"a folder in its place":         {map[string]string{ownAt + "/mine": "mine\n"}, joins, model.Refused, []string{ownAt, "is a folder"}, "mend " + ownAt},
+	} {
+		for command, run := range placers() {
+			t.Run(name+", "+command, func(t *testing.T) {
+				t.Parallel()
+				r := run(t, c.files, c.install)
+				if r.word != c.word || !strings.HasPrefix(r.hint, c.hint) {
+					t.Fatalf("ends %q (%s), then %q; want %q, then %q", r.word, r.why, r.hint, c.word, c.hint)
+				}
+				for _, want := range c.why {
+					if !strings.Contains(r.why, want) {
+						t.Errorf("it says %q, want %q in it", r.why, want)
+					}
+				}
+				if _, there := r.w.File(r.root, placedAt); there {
+					t.Errorf("%s was written", placedAt)
+				}
+				if r.plugin == nil {
+					return
+				}
+				if opened, closed := r.plugin.Opened(); opened != closed {
+					t.Errorf("the plugin was opened %d times and closed %d", opened, closed)
+				}
+			})
+		}
+	}
+}
+
+// TestAProjectsOwnSettingsThatAreNoPlainFileAreNotRead: a project.json that is
+// a link, has a second name, or is over the bound is refused by name and no
+// plugin sees it. Risk: a file from outside the project read into its tool's
+// settings, or one that takes the memory of the run.
+func TestAProjectsOwnSettingsThatAreNoPlainFileAreNotRead(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		plant func(w *porttest.World, root model.Root)
+		why   string
+	}{
+		"a link":        {func(w *porttest.World, root model.Root) { w.Link(root, ownAt, "../../../mine.json") }, "is a link"},
+		"a second name": {func(w *porttest.World, root model.Root) { w.Name(root, ownAt, "mine.json") }, "has a second name"},
+		"over the bound": {func(w *porttest.World, root model.Root) {
+			if err := w.Ports().Writer.Replace(root, ownAt, make([]byte, project.MaxToolFile+1)); err != nil {
+				t.Error(err)
+			}
+		}, "is larger than"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"mine.json": ownText}
+			if name == "a second name" {
+				files = map[string]string{ownAt: ownText}
+			}
+			r := placers()["init"](t, files, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				c.plant(w, root)
+				return joins(w, root)
+			})
+			if r.word != model.Refused || !strings.Contains(r.why, ownAt+" "+c.why) {
+				t.Fatalf("ends %q: %s; want %s refused as %q", r.word, r.why, ownAt, c.why)
+			}
+			if opened, _ := r.plugin.Opened(); opened != 0 {
+				t.Errorf("the plugin was opened %d times", opened)
+			}
+		})
+	}
+}
+
+// TestAFileTheLockHoldsAsPlacedIsNotTheProjectsOwn: a lock that holds
+// project.json as a file gragas placed, under a release that merges the
+// project's own at that path, is refused by name, for the run would take away
+// what it had just merged. Risk: a setting that holds for one run alone.
+func TestAFileTheLockHoldsAsPlacedIsNotTheProjectsOwn(t *testing.T) {
+	t.Parallel()
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn()}
+	lock := strings.Replace(presetHolds(t, u, ""), `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(ownText))+`","path":"`+ownAt+`"}]`, 1)
+	u.files = map[string]string{upLock: lock, ownAt: ownText}
+	u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { joins(w, rootOf(t, w)) }
+	w, root, _, change := presetIn(t, u)
+	_, err := change()
+	var r placed
+	r.stopped(t, err)
+	if r.word != model.Refused || !strings.Contains(r.why, ownAt) || !strings.Contains(r.why, "the lock holds") {
+		t.Fatalf("ends %q: %s", r.word, r.why)
+	}
+	if got, _ := w.File(root, ownAt); got != ownText {
+		t.Errorf("%s holds %q", ownAt, got)
+	}
+}
+
+// TestPresetFollowsTheProjectsOwnSettings: once merged, preset --check finds
+// nothing; after project.json changes it names the merged file, and --apply
+// writes the new merge over it, for the file is as it was placed; after
+// project.json is gone the release's bytes come back. Risk: a changed setting
+// that is never placed, or gragas's own file taken for one a person changed.
+func TestPresetFollowsTheProjectsOwnSettings(t *testing.T) {
+	t.Parallel()
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn()}
+	u.files = map[string]string{upLock: presetHolds(t, u, joined), placedAt: joined, ownAt: ownText}
+	u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { joins(w, rootOf(t, w)) }
+	w, root, check, change := presetIn(t, u)
+	holds := func(when string, want coreapi.PresetState) {
+		t.Helper()
+		if rep, err := check(); err != nil || len(rep.Files) != 1 || rep.Files[0].State != want {
+			t.Fatalf("%s the check answers %+v, %v; want %s", when, rep, err, want)
+		}
+	}
+	holds("as placed", coreapi.PresetSame)
+	const later = "{\"mine\": 2}\n"
+	for _, step := range []struct{ when, own, want, line string }{
+		{"changed", later, placedText + later, "replaced by the release's, for standin, with " + ownAt + " merged in"},
+		{"gone", "", placedText, "replaced by the release's, for standin"},
+	} {
+		var err error
+		if step.own == "" {
+			err = w.Ports().Writer.Remove(root, ownAt)
+		} else {
+			err = w.Ports().Writer.Replace(root, ownAt, []byte(step.own))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		holds(step.when, coreapi.PresetDiffers)
+		ch, err := change()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ch.Apply(t.Context(), "")
+		if out.Word != model.Done || !slices.Contains(strings.Split(allLines(out.Plan), "\n"), placedAt+": "+step.line) {
+			t.Fatalf("%s: outcome = %+v, want the line %q", step.when, out, step.line)
+		}
+		if got, _ := w.File(root, placedAt); got != step.want {
+			t.Errorf("%s: %s holds %q, want %q", step.when, placedAt, got, step.want)
+		}
+		holds("after the apply,", coreapi.PresetSame)
+	}
+}

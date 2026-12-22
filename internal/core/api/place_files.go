@@ -35,8 +35,10 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // them at presets/<tool>/<name>. A tool that extends an installed build has
 // none. The manifest is read from the release, held to its list, and judged as
 // a plugin opened here is; no module is opened, so nothing of the release runs.
-func placesOf(tree port.Tree, got release.Fetched) ([]project.PlaceFile, error) {
-	var out []project.PlaceFile
+// Which settings of the project's own merge into one is the manifest's too.
+func placesOf(tree port.Tree, from pinnedRelease) (toPlace, error) {
+	got := from.held
+	out := toPlace{merges: map[string]plugin.Merge{}, tested: bundleBook(from.doc).Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -44,17 +46,20 @@ func placesOf(tree port.Tree, got release.Fetched) ([]project.PlaceFile, error) 
 		}
 		m, err := releasedTool(tree, got, steps[1], steps[2])
 		if err != nil {
-			return nil, err
+			return toPlace{}, err
 		}
 		if m == nil || m.Extends {
 			continue
 		}
+		if m.Merge != nil {
+			out.merges[m.Tool] = *m.Merge
+		}
 		for _, name := range m.Place {
 			data, err := listedFile(tree, got, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")
 			if err != nil {
-				return nil, err
+				return toPlace{}, err
 			}
-			out = append(out, project.PlaceFile{Tool: m.Tool, Name: name, Data: data})
+			out.files = append(out.files, project.PlaceFile{Tool: m.Tool, Name: name, Data: data})
 		}
 	}
 	return out, nil
@@ -97,18 +102,28 @@ func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*p
 // file is or was placed at, with what is there. A file that was changed, that
 // nobody placed, or that is no plain file is refused by name, all of them in
 // one refusal, with the lines that would go; again is the line to type after.
-func placing(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile, again string) (project.Placing, []model.Input, error) {
-	have, inputs, inWay, err := placedNow(tree, root, folder, files, held)
+// The project's own settings from was made with are inputs too, and what was
+// said of them is told when something becomes of a file.
+func placing(tree port.Tree, root model.Root, folder string, from toPlace, held []model.LockFile, again string) (project.Placing, []model.Input, error) {
+	have, inputs, inWay, err := placedNow(tree, root, folder, from.files, held)
 	if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
-	out, err := project.PlaceFiles(folder, files, held, have)
+	out, err := project.PlaceFiles(folder, from.files, held, have)
 	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
 		inWay = append(inWay, refused.Files...)
 	} else if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
 	if len(inWay) == 0 {
+		if len(out.Lines) > 0 {
+			out.Lines = append(out.Lines, from.notes...)
+		}
+		for _, in := range from.inputs {
+			if !slices.Contains(inputs, in) {
+				inputs = append(inputs, in)
+			}
+		}
 		return out, inputs, nil
 	}
 	slices.SortFunc(inWay, func(a, b project.PlaceRefusal) int { return strings.Compare(a.Path, b.Path) })

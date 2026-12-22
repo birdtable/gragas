@@ -2,8 +2,9 @@ package coreapi
 
 // gragas preset in a project: the files the release its lock names places
 // there (spec S42), as the releases cache holds that release, written again
-// where one is gone or is not the release's. Nothing is fetched, no plugin is
-// opened, and the pin stays as it is.
+// where one is gone or is not the release's. The settings a project keeps of its
+// own are merged in by the tool's plugin, and with none no plugin is opened.
+// Nothing is fetched, and the pin stays as it is.
 
 import (
 	"bytes"
@@ -26,7 +27,7 @@ import (
 type projectPlaces struct {
 	l     project.Loaded
 	lock  string // the lock's path, from the root
-	files []project.PlaceFile
+	files toPlace
 	// inputs are the pin and the lock, digested before anything was read by
 	// them, so a change to either after that refuses the write.
 	inputs []model.Input
@@ -65,14 +66,32 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 		return projectPlaces{}, err
 	}
 	pin := out.l.Pin
-	if out.files, err = placesOf(p.Tree, got.held); err != nil {
+	if out.files, err = placesOf(p.Tree, got); err != nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}
 	}
-	if len(out.files) == 0 && !held {
+	if len(out.files.files) == 0 && !held {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
+	if out.files, err = ask.own(p.Tree, out.l.Root, out.l.Folder, presetLine).into(ctx, out.files, out.l.Records.Lock.Tools); err != nil {
+		return projectPlaces{}, err
+	}
 	return out, nil
+}
+
+// presetLine is the line a refusal of preset in a project says to type after.
+const presetLine = "gragas preset"
+
+// presetStop is err as a run that has no plan yet ends on it: what a plan
+// ends refused or not ready on is a stop with that word.
+func presetStop(err error) error {
+	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
+		return &model.PresetStop{Word: model.Refused, Why: r.Reason, Next: r.Hint}
+	}
+	if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
+		return &model.PresetStop{Word: model.NotReady, Why: r.Reason, Next: r.Hint}
+	}
+	return err
 }
 
 // heldPlaces reports whether lock, read from file, holds a placed file, and
@@ -104,11 +123,11 @@ func inputOf(tree port.Tree, root model.Root, name string) (model.Input, error) 
 func ProjectPresetCheck(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (PresetReport, string, error) {
 	r, err := readProjectPlaces(ctx, p, start, pinFile, ask)
 	if err != nil {
-		return PresetReport{}, "", err
+		return PresetReport{}, "", presetStop(err)
 	}
 	version := r.l.Pin.Version
-	rep := PresetReport{Compared: len(r.files), Files: []PresetFileState{}}
-	for _, f := range r.files {
+	rep := PresetReport{Compared: len(r.files.files), Files: []PresetFileState{}}
+	for _, f := range r.files.files {
 		shown := path.Join(r.l.Folder, f.Path())
 		one := PresetFileState{Path: shown, Tool: f.Tool, State: PresetSame}
 		have, there, why, err := readPlaced(p.Tree, r.l.Root, shown)
@@ -137,7 +156,7 @@ func ProjectPresetCheck(ctx context.Context, p port.Ports, start, pinFile string
 func (r projectPlaces) dropped(tree port.Tree) ([]PresetFileState, error) {
 	var out []PresetFileState
 	for _, h := range r.l.Records.Lock.Tools {
-		if !project.Placed(h.Path) || slices.ContainsFunc(r.files, func(f project.PlaceFile) bool { return f.Path() == h.Path }) {
+		if !project.Placed(h.Path) || slices.ContainsFunc(r.files.files, func(f project.PlaceFile) bool { return f.Path() == h.Path }) {
 			continue
 		}
 		shown := path.Join(r.l.Folder, h.Path)
@@ -168,7 +187,7 @@ func (r projectPlaces) dropped(tree port.Tree) ([]PresetFileState, error) {
 func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFile string, pask ProjectAsk) (*Change, *model.Refusal, error) {
 	first, err := readProjectPlaces(ctx, p, start, pinFile, pask)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, presetStop(err)
 	}
 	who, err := recorded(ask.Who)
 	if err != nil {
@@ -199,7 +218,7 @@ func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start
 // what it holds of them changes.
 func (r projectPlaces) plan(tree port.Tree) ([]model.Target, model.Plan, error) {
 	lock := *r.l.Records.Lock
-	placed, inputs, err := placing(tree, r.l.Root, r.l.Folder, r.files, lock.Tools, "gragas preset")
+	placed, inputs, err := placing(tree, r.l.Root, r.l.Folder, r.files, lock.Tools, presetLine)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}

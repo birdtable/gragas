@@ -93,6 +93,9 @@ func upgradeEnding(err error) (*model.Refusal, bool, error) {
 	if ref, refused := errors.AsType[*apply.RefusedError](err); refused {
 		stop, ok = &upgradeStop{word: model.Refused, msg: ref.Reason, hint: ref.Hint}, true
 	}
+	if nr, notReady := errors.AsType[*apply.NotReadyError](err); notReady {
+		stop, ok = &upgradeStop{word: model.NotReady, msg: nr.Reason, hint: nr.Hint}, true
+	}
 	if !ok {
 		return nil, false, err
 	}
@@ -132,12 +135,16 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 		return upgrading{}, err
 	}
 	in.Waivers = rec.Waivers.Waivers
-	files, err := placesOf(p.Tree, to.held)
+	files, err := placesOf(p.Tree, to)
 	if err != nil {
 		return upgrading{}, refusedUpgrade(r.maintainer("to mend release "+in.To), "release %s of %s: %v", in.To, in.Rulebook, err)
 	}
+	const again = "gragas upgrade"
+	if files, err = pask.own(p.Tree, l.Root, l.Folder, again).into(ctx, files, rec.Lock.Tools); err != nil {
+		return upgrading{}, err
+	}
 	var placed []model.Input
-	if in.Placed, placed, err = placing(p.Tree, l.Root, l.Folder, files, rec.Lock.Tools, "gragas upgrade"); err != nil {
+	if in.Placed, placed, err = placing(p.Tree, l.Root, l.Folder, files, rec.Lock.Tools, again); err != nil {
 		return upgrading{}, err
 	}
 	u := upgrading{root: l.Root, lock: lockFile, in: in, inputs: placed}

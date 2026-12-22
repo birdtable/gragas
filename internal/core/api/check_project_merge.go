@@ -11,10 +11,10 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// unusedProjectFiles adds a finding for each file of a project's own settings
-// that an installed plugin merges, since no run of this version places the
-// merged file. A later version that places it replaces this with the real check.
-func unusedProjectFiles(ctx context.Context, repo fs.FS, l project.Loaded, plugins AuditPlugins, tested *model.Tested, out model.ProjectCheck) model.ProjectCheck {
+// unmergedProjectFiles says of each file of a project's own settings that an
+// installed plugin merges that check does not merge it again: whether the
+// placed file still holds it is what preset --check compares.
+func unmergedProjectFiles(ctx context.Context, repo fs.FS, l project.Loaded, plugins AuditPlugins, tested *model.Tested, out model.ProjectCheck) model.ProjectCheck {
 	if plugins.Root == "" {
 		return out
 	}
@@ -42,9 +42,7 @@ func unusedProjectFiles(ctx context.Context, repo fs.FS, l project.Loaded, plugi
 		case err != nil:
 			unchecked(err.Error())
 		default:
-			out.Findings = append(out.Findings, gateFinding(model.GateToolConfig, "tool "+tool, name, 0,
-				name+" is not used by this version of gragas: "+tool+" runs without the settings in it",
-				"remove "+name+", or move its settings to where "+tool+" reads them today"))
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether " + path.Join(dir, tool, merge.File) + " holds " + name + " as it is now was not checked: gragas preset --check compares them"})
 		}
 	}
 	if err := closePresetPlugins(chosen); err != nil {

@@ -20,6 +20,9 @@ const presetsFolder = ".gragas/presets"
 type PlaceFile struct {
 	Tool, Name string
 	Data       []byte
+	// Own is the project's own settings file that is merged into Data, by its
+	// path from the root, "" for the release's bytes alone.
+	Own string
 }
 
 // Path is where the file is placed, relative to the folder that holds
@@ -135,7 +138,7 @@ func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have ma
 	for _, at := range slices.Compact(paths) {
 		f, placed := want[at]
 		data, there := have[at]
-		one := placeOne{at: at, shown: path.Join(folder, at), tool: f.Tool, placed: placed, there: there, locked: locked[at], want: f.Data, have: data}
+		one := placeOne{at: at, shown: path.Join(folder, at), tool: f.Tool, own: f.Own, placed: placed, there: there, locked: locked[at], want: f.Data, have: data}
 		if why := one.refused(); why != "" {
 			refused.Files = append(refused.Files, PlaceRefusal{Path: one.shown, Why: why, Have: data, Want: f.Data})
 			continue
@@ -154,7 +157,7 @@ func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have ma
 // project has.
 type placeOne struct {
 	at, shown     string
-	tool          string
+	tool, own     string
 	placed, there bool
 	locked        string
 	want, have    []byte
@@ -182,7 +185,10 @@ func (o placeOne) into(out *Placing) {
 	if o.placed {
 		out.Tools = append(out.Tools, model.LockFile{Path: o.at, Digest: digest.Prefixed(o.want)})
 	}
-	line, writes := "", true
+	line, writes, whose := "", true, "for "+o.tool
+	if o.own != "" {
+		whose += ", with " + o.own + " merged in"
+	}
 	switch {
 	case !o.placed && o.there:
 		line = "taken away: the release places it no more"
@@ -195,11 +201,11 @@ func (o placeOne) into(out *Placing) {
 	case o.same():
 		line, writes = "already there with the same bytes, so it is taken over", false
 	case o.there:
-		line = "replaced by the release's, for " + o.tool
+		line = "replaced by the release's, " + whose
 	case o.locked != "":
-		line = "gone, so it is written again, for " + o.tool
+		line = "gone, so it is written again, " + whose
 	default:
-		line = "placed, for " + o.tool
+		line = "placed, " + whose
 	}
 	out.Lines = append(out.Lines, o.shown+": "+line)
 	if !writes {

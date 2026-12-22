@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -9,19 +10,21 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// TestAProjectFileNothingMergesIsAFinding: a project's own settings file of a
-// tool whose installed plugin merges one is one finding of check, by its path,
-// since no run places the merged file; a project without the file, a plugin
-// that merges none and a tool no plugin serves add none.
-// Risk: a project writes a setting and the tool runs without it in silence.
-func TestAProjectFileNothingMergesIsAFinding(t *testing.T) {
+// TestCheckSaysItDoesNotMergeAProjectsOwnFile: a project's own settings file
+// of a tool whose installed plugin merges one is one row of what check did not
+// check, by its path and with the command that compares it, and no finding; a
+// project without the file, a plugin that merges none and a tool no plugin
+// serves add no row.
+// Risk: a changed setting that was never placed, and a check that reads as if
+// it had looked.
+func TestCheckSaysItDoesNotMergeAProjectsOwnFile(t *testing.T) {
 	t.Parallel()
 	const own = ".gragas/presets/golangci-lint/project.json"
 	for name, row := range map[string]struct {
 		served, merges, written bool
-		want                    []string
+		want                    int
 	}{
-		"the file of a plugin that merges it": {served: true, merges: true, written: true, want: []string{own}},
+		"the file of a plugin that merges it": {served: true, merges: true, written: true, want: 1},
 		"no file":                             {served: true, merges: true},
 		"a plugin that merges none":           {served: true, written: true},
 		"no plugin of the tool":               {written: true},
@@ -47,17 +50,20 @@ func TestAProjectFileNothingMergesIsAFinding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var at []string
-			for _, f := range got.Findings {
-				if f.File == own {
-					if f.Kind != model.GateToolConfig {
-						t.Errorf("the finding is a %q, want %q", f.Kind, model.GateToolConfig)
+			if slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return f.File == own }) {
+				t.Errorf("the findings %+v name %s, want none", got.Findings, own)
+			}
+			rows := 0
+			for _, n := range got.NotChecked {
+				if strings.Contains(n.Msg, own) {
+					rows++
+					if n.Tool != "" || !strings.Contains(n.Msg, "gragas preset --check") {
+						t.Errorf("the row is %+v, want one that ends no run and names the command", n)
 					}
-					at = append(at, f.File)
 				}
 			}
-			if !slices.Equal(at, row.want) {
-				t.Errorf("findings at %q, want %q", at, row.want)
+			if rows != row.want {
+				t.Errorf("%d rows name %s in %+v, want %d", rows, own, got.NotChecked, row.want)
 			}
 		})
 	}

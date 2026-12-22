@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"context"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -9,12 +10,13 @@ import (
 )
 
 // initPlan is what a project init writes for the release got, and its plan:
-// the files the release places, the pin and the state file, and the lock last,
-// which holds each placed file by its digest. own is what is at the files init
+// the files the release places, with the project's own settings merged in, the
+// pin and the state file, and the lock last, which holds each placed file by
+// its digest. own is what is at the files init
 // writes itself. A project init already set up is planned only for a placed
-// file that is gone, and otherwise for nothing. again is the line a refusal of
-// a placed file says to type after.
-func initPlan(tree port.Tree, root model.Root, f ProjectInit, got pinnedRelease, own []model.Input, again string) ([]model.Target, model.Plan, error) {
+// file that is gone, and otherwise for nothing. o says where the project is and
+// what a refusal of a placed file says to type after.
+func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input) ([]model.Target, model.Plan, error) {
 	made, err := projectOwn(f)
 	if err != nil {
 		return nil, model.Plan{}, err
@@ -24,11 +26,15 @@ func initPlan(tree port.Tree, root model.Root, f ProjectInit, got pinnedRelease,
 	if _, err := heldAlready(own, made); err != nil {
 		return nil, model.Plan{}, err
 	}
-	files, err := placesOf(tree, got.held)
+	files, err := placesOf(o.tree, got)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
-	placed, inputs, err := placing(tree, root, "", files, lockedTools(tree, root), again)
+	locked := lockedTools(o.tree, o.root)
+	if files, err = o.into(ctx, files, locked); err != nil {
+		return nil, model.Plan{}, err
+	}
+	placed, inputs, err := placing(o.tree, o.root, "", files, locked, o.again)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}

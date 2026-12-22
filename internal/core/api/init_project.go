@@ -155,7 +155,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			f.ContentHash = got.held.Hash
 		}
 		var pl model.Plan
-		targets, pl, err = initPlan(p.Tree, root, f, got, inputs, l.Command)
+		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: l.Command}, f, got, inputs)
 		if err != nil {
 			return model.Plan{}, err
 		}
