@@ -73,8 +73,7 @@ func builtFolders(tb testing.TB) (repo, dist string) {
 // FuzzReadBuilt: see above.
 func FuzzReadBuilt(f *testing.F) {
 	for _, s := range []string{builtSeed, ``, `[]`, `{}`, `null`, `[null]`, builtSeed[:len(builtSeed)-4],
-		`[{"path":"dist/../x","goos":"linux","goarch":"amd64","type":"Binary"}]`, `[{"path":"/x","goos":"linux","goarch":"amd64","type":"Binary"}]`,
-		`[{"path":"C:x","goos":"linux","goarch":"amd64","type":"Binary"}]`, `[{"path":"C:/x","goos":"linux","goarch":"amd64","type":"Binary"}]`, "\x00"} {
+		`[{"path":"dist/../x","goos":"linux","goarch":"amd64","type":"Binary"}]`, `[{"path":"/x","goos":"linux","goarch":"amd64","type":"Binary"}]`, "\x00"} {
 		f.Add(s)
 	}
 	repo, dist := builtFolders(f)

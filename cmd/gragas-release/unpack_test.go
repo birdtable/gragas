@@ -383,9 +383,20 @@ func TestEachArchiveCarriesTheEnginesBuildOfItsTarget(t *testing.T) {
 func TestABuiltPathThatIsNotPlainIsRefused(t *testing.T) {
 	t.Parallel()
 	repo, dist := builtFolders(t)
-	for _, rel := range []string{
-		"", "/x", "../x", "dist/../x", "C:x", "C:/x", `\\host\share\x`, `dist\x`, "dist/C:x",
-	} {
+	raw, err := os.ReadFile(filepath.Join("testdata", "builtpaths.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	planted := []string{""}
+	for line := range strings.Lines(string(raw)) {
+		if line = strings.TrimRight(line, "\r\n"); line != "" && !strings.HasPrefix(line, "#") {
+			planted = append(planted, line)
+		}
+	}
+	if len(planted) < 2 {
+		t.Fatal("testdata/builtpaths.txt plants no path")
+	}
+	for _, rel := range planted {
 		says := fmt.Sprintf("the path %q is not a relative path", rel)
 		if p, err := inside(dist, repo, rel); err == nil || err.Error() != says {
 			t.Errorf("inside(%q) = %q, %v; want %q", rel, p, err, says)
