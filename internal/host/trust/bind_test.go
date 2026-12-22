@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed(t *testing.T) {
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
 		git := Subject{Name: "git", File: "the settings file", Last: Folder}
 		_, err := Walk(git, dir, Who{})
-		if u, ok := errors.AsType[*Unsafe](err); !ok || u.Fix != MountFix || !u.Unjudged {
+		if u, ok := errors.AsType[*Unsafe](err); !ok || !slices.Equal(u.Fix, []string{MountFix}) || !u.Unjudged {
 			t.Errorf("a walk to %s on a nosuid disk, no mounts named = %#v; want the disk's refusal, with MountFix", dir, err)
 		}
 		if got, err := Walk(git, dir, Who{Mounts: []string{entry}}); err != nil || got != dir {
@@ -78,10 +79,10 @@ func TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable(t *testing.T) {
 		}
 		_, err := ReadOwned(file, nil)
 		o, ok := errors.AsType[*Owned](err)
-		if !ok || o.Fix != readMountFix || !errors.Is(err, gotrust.ErrMount) || errors.Is(err, gotrust.ErrMountEntry) {
+		if !ok || !slices.Equal(o.Fix, []string{readMountFix}) || !errors.Is(err, gotrust.ErrMount) || errors.Is(err, gotrust.ErrMountEntry) {
 			t.Fatalf("a settings file on a nosuid disk, no mounts named = %#v; want the disk's refusal, with readMountFix", err)
 		}
-		if !strings.Contains(o.Fix, MountsVar) || strings.Contains(o.Fix, "chown") {
+		if fix := strings.Join(o.Fix, "\n"); !strings.Contains(fix, MountsVar) || strings.Contains(fix, "chown") {
 			t.Errorf("the refusal's fix %q; want it to name %s, with no chown", o.Fix, MountsVar)
 		}
 		if got, err := ReadOwned(file, []string{entry}); err != nil || string(got) != want {

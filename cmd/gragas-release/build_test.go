@@ -328,3 +328,22 @@ func TestThePinIsTheHostsSumOfOneReleaseRow(t *testing.T) {
 		}
 	}
 }
+
+// TestRemoveFolder holds what os.RemoveAll gave the clone folder: a tree goes
+// whole, and a folder that is not there, or whose parent is not, is no error.
+// Planted failure: the folder of clones, which must be gone afterwards.
+func TestRemoveFolder(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "clones")
+	if err := os.MkdirAll(filepath.Join(dir, "a"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{dir, dir, filepath.Join(dir, "under", "nothing")} {
+		if err := removeFolder(gone); err != nil {
+			t.Errorf("remove %s: %v", gone, err)
+		}
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("the folder is still there: %v", err)
+	}
+}

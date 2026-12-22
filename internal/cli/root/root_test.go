@@ -74,7 +74,7 @@ func TestACancelledRunSaysItWasStoppedAndWritesNothing(t *testing.T) {
 	cancel()
 	code, sc, _ := cacheRun(ctx, t, f, nil, "--apply")
 	said := sc.output()
-	if code != exit.Failed || !strings.Contains(said, "stopped by a signal") || !strings.Contains(said, "`gragas cache clear --apply`") {
+	if code != exit.Failed || !strings.Contains(said, "stopped by a signal") || !holdsLine(strings.Split(said, "\n"), "gragas cache clear --apply") {
 		t.Fatalf("exit %d, said:\n%s", code, said)
 	}
 	if got := changed(f); len(got) != 0 {
@@ -284,7 +284,7 @@ func TestADryRunShowsThePlanAndEndsDeclinedOnTheApplyLine(t *testing.T) {
 		t.Errorf("the block before the closing word is %T, want the dry-run footer", bl[len(bl)-2])
 	}
 	c, ok := bl[len(bl)-1].(model.Closing)
-	if !ok || c.Word() != model.Declined || c.Next() != initApply {
+	if !ok || c.Word() != model.Declined || !slices.Equal(c.Next(), []string{initApply}) {
 		t.Errorf("closing = %+v, want declined with the apply line", bl[len(bl)-1])
 	}
 }

@@ -139,7 +139,7 @@ project="$work/project"
 mkdir "$project"
 git init -q "$project"
 mkdir -p "$project/.gragas" "$project/book/language/go/rules"
-printf '%s\n' '{"format":1,"parts":["go"],"rulebook":"example","source":"book"}' > "$project/.gragas/pin.json"
+printf '%s\n' '{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}' > "$project/.gragas/pin.json"
 cat > "$project/book/rulebook.yaml" <<'EOF'
 format: 3
 name: example

@@ -228,7 +228,7 @@ func browsersEnvProblems(name string, env any) []string {
 		} else if s, ok := m.Val(k).(string); !ok {
 			problems = append(problems, fmt.Sprintf("task %s runs a browser and sets %s in its env to no plain string: a sh: value runs a program before the pin check", name, k))
 		} else if s != browsersPathValue {
-			problems = append(problems, fmt.Sprintf("task %s runs a browser and sets %s in its env to %q, not %s: the pin check reads that folder alone (gragas#2107)", name, k, s, browsersPathValue))
+			problems = append(problems, fmt.Sprintf("task %s runs a browser and sets %s in its env to %q, not %s: the pin check reads that folder alone", name, k, s, browsersPathValue))
 		}
 	}
 	return problems

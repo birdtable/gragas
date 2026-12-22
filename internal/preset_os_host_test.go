@@ -72,6 +72,7 @@ func osHostPlants(preset string) map[string]string {
 // Planted failure: the preset drops the os-host row or the forbidigo pattern,
 // or its files line spares the plants outside the layer.
 func TestThePresetShowsAnOperatingSystemPackageOutsideTheHostLayerRed(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)

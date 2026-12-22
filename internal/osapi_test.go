@@ -233,7 +233,7 @@ path/filepath.ToSlash path/filepath.VolumeName runtime.GOOS
 	}
 	for _, name := range floor {
 		if !found[name] {
-			t.Errorf("the census does not find %s to differ by system, and a row of gragas#1750 names it", name)
+			t.Errorf("the census does not find %s to differ by system, and a ban names it", name)
 		}
 	}
 	lint, err := lintRows(lintDoc(t, ".golangci.yml"))

@@ -25,10 +25,10 @@ func walkFix(t *testing.T, at string) string {
 	t.Helper()
 	_, err := hosttrust.Walk(hosttrust.Subject{Name: "the tool", File: "the tool", Last: hosttrust.Program}, filepath.FromSlash(at), hosttrust.Who{})
 	u, ok := errors.AsType[*hosttrust.Unsafe](err)
-	if !ok || u.Fix == "" {
+	if !ok || len(u.Fix) == 0 {
 		t.Fatalf("the trust walk of %s = %v: want a refusal with its fix", at, err)
 	}
-	return u.Fix
+	return strings.Join(u.Fix, "\n")
 }
 
 func TestMain(m *testing.M) {

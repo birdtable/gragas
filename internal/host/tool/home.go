@@ -123,10 +123,10 @@ func home(h string, apart, mounts []string) error {
 			return refused("the home "+hosttrust.Quote(h)+" is, or is inside, the project folder "+hosttrust.Quote(u.Inside), "give the home a folder outside the project")
 		}
 		fix := u.Fix
-		if fix == "" {
-			fix = "give the home a folder this account made, with no link on its way"
+		if len(fix) == 0 {
+			fix = []string{"give the home a folder this account made, with no link on its way"}
 		}
-		return refused("the home "+hosttrust.Quote(h)+": "+u.Observed, fix)
+		return refused("the home "+hosttrust.Quote(h)+": "+u.Observed, fix...)
 	}
 	if pe, ok := errors.AsType[*fs.PathError](err); ok && slices.Contains(folders, pe.Path) {
 		return refused("the project folder "+hosttrust.Quote(pe.Path)+" cannot be checked: "+pe.Error(), "run in a folder that exists")

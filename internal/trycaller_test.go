@@ -229,12 +229,12 @@ func outside(r reaches) []string {
 	var out []string
 	for _, at := range r.try {
 		if !inFunc(tryCaller)(at) {
-			out = append(out, fmt.Sprintf("%s reaches Plugins.Try, which runs a module no person approved: only %s may (gragas#2039)", at, tryCaller))
+			out = append(out, fmt.Sprintf("%s reaches Plugins.Try, which runs a module no person approved: only %s may", at, tryCaller))
 		}
 	}
 	for _, at := range r.viaCaller {
 		if !inFunc(tryOperation)(at) {
-			out = append(out, fmt.Sprintf("%s uses %s, which runs a module no person approved: only %s may (gragas#2039)", at, tryCaller, tryOperation))
+			out = append(out, fmt.Sprintf("%s uses %s, which runs a module no person approved: only %s may", at, tryCaller, tryOperation))
 		}
 	}
 	return out
