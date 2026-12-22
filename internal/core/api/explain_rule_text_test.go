@@ -270,7 +270,7 @@ func TestExplainFetchesThePinnedReleaseForARuleAloneAndOnlyOnce(t *testing.T) {
 			e := explainWorld(t, nil)
 			_, err := e.explain(t, "", asked...)
 			notFetched(t, err)
-			if next := coreapi.ProjectNext(err, ""); next != project.FetchLine {
+			if next := coreapi.ProjectNext(err, "", nil); next != project.FetchLine {
 				t.Errorf("next = %q, want %q", next, project.FetchLine)
 			}
 			if e.fetched != 0 {
@@ -286,7 +286,7 @@ func TestExplainFetchesThePinnedReleaseForARuleAloneAndOnlyOnce(t *testing.T) {
 		e.SeedRelease(explainSource, parentTag, moved)
 		_, err := e.explain(t, "", untooled)
 		notFetched(t, err, porttest.TreeSum(moved), porttest.TreeSum(e.release))
-		if next := coreapi.ProjectNext(err, "gragas version"); !strings.Contains(next, ".gragas/pin.json") {
+		if next := coreapi.ProjectNext(err, "gragas version", nil); !strings.Contains(next, ".gragas/pin.json") {
 			t.Errorf("next = %q, want the pin's line", next)
 		}
 		if _, err := e.Ports().Medium.Held(t.Context(), explainSource, "0.9.0"); !errors.Is(err, port.ErrNotFetched) {
@@ -300,7 +300,7 @@ func TestExplainFetchesThePinnedReleaseForARuleAloneAndOnlyOnce(t *testing.T) {
 		p.Medium = brokenMedium{p.Medium}
 		_, err := coreapi.ExplainProject(t.Context(), p, string(e.root), ".gragas/pin.json", []string{untooled}, e.ask)
 		notFetched(t, err, "could not be fetched", "the host is away")
-		if next := coreapi.ProjectNext(err, ""); next != project.FetchLine {
+		if next := coreapi.ProjectNext(err, "", nil); next != project.FetchLine {
 			t.Errorf("next = %q, want %q", next, project.FetchLine)
 		}
 	})

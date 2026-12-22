@@ -23,6 +23,9 @@ import (
 // againLine is what an upgrade that could not read says to do once it can.
 const againLine = "and run gragas upgrade again"
 
+// contentHashFlag is the flag a person gives a release's content hash by.
+const contentHashFlag = "--content-hash"
+
 // upgradeRead reads what an upgrade chooses and holds its target by: the
 // project l, whose lock is not nil, the lock's file, and what the run was
 // asked.
@@ -32,7 +35,9 @@ type upgradeRead struct {
 	lock     *model.LockRecord
 	lockFile string
 	ask      ProjectAsk
-	given    string
+	// given is the release the command gives, and givenHash the hash of its
+	// tree, each "" for none.
+	given, givenHash string
 }
 
 // upgradeSource is what the pin's source says now: the versions it lists, and
@@ -82,6 +87,10 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 	}
 	what := "release " + pin.version + " of " + pin.rulebook
 	if RefusedRelease(err) {
+		if ref, ok := errors.AsType[*release.Refused](err); ok && pin.hash == "" && (ref.Cause == release.HashEmpty || ref.Cause == release.TagNotAnnotated) {
+			// the source states no hash, so the person gives it
+			hint = r.maintainer("for the content hash of release "+pin.version) + ", and give it with " + contentHashFlag
+		}
 		return pinnedRelease{}, refusedUpgrade(hint, "%s: %s", what, why)
 	}
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {

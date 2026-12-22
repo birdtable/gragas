@@ -13,8 +13,16 @@ import (
 // run to type once the pin is mended; for a pin newer than this gragas reads
 // (*project.PinNotReady), the gragas to install; for a project not there to
 // load (*project.NotReady), the line that cures it, init or fetch, when one
-// does. The caller keeps its own line for "".
-func ProjectNext(err error, again string) string {
+// does. A pin left in YAML (*project.OldPin) gets the init line filled from
+// it, written by line, the caller's line maker, when it holds enough for one.
+// The caller keeps its own line for "".
+func ProjectNext(err error, again string, line func([]string) (string, error)) string {
+	if old, ok := errors.AsType[*project.OldPin](err); ok && old.Init != nil {
+		// a value no line of this shell carries leaves the edit below
+		if typed, lerr := line(old.Init); lerr == nil {
+			return typed
+		}
+	}
 	if pe, ok := errors.AsType[*project.PinError](err); ok {
 		at := pe.Path
 		if pe.Line > 0 {

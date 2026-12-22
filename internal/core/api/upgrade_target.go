@@ -84,6 +84,9 @@ func (r upgradeRead) choose(builds []installedBuild, src upgradeSource) (upgrade
 	}
 	newest := src.newest()
 	if newest == "" || model.CompareVersions(newest, from) <= 0 {
+		if err := r.givenHeld(from, r.lock.Fingerprint, r.lockFile); err != nil {
+			return upgradeTarget{}, err
+		}
 		msg := fmt.Sprintf("%s holds release %s of %s, and its source lists none newer that is not withdrawn: nothing to upgrade", r.lockFile, from, r.l.Pin.Rulebook)
 		if w, out := release.Listed(src.list, from); out {
 			msg += "; release " + from + " is withdrawn, " + release.Shown(w.Reason)
@@ -127,6 +130,9 @@ func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer stri
 	if err := r.heldBuilds(builds, t.version, r.lock.Files, theLock); err != nil {
 		return err
 	}
+	if err := r.givenHeld(t.version, r.lock.Fingerprint, r.lockFile); err != nil {
+		return err
+	}
 	msg := fmt.Sprintf("%s holds release %s of %s, %s: nothing to upgrade", r.lockFile, t.version, r.l.Pin.Rulebook, t.how)
 	if newer != "" {
 		msg += "; " + project.NewerLine(newer, t.version)
@@ -150,14 +156,31 @@ func (r upgradeRead) heldBuilds(builds []installedBuild, version string, files [
 	return refusedUpgrade("install release "+version+" again with the project's package manager, and change no installed file by hand", "%s", strings.Join(wrong, "; "))
 }
 
+// givenHeld refuses a content hash given on the command that is not the one
+// file holds release version to already: the command replaces no record.
+func (r upgradeRead) givenHeld(version, hash, file string) error {
+	if r.givenHash == "" || r.givenHash == hash {
+		return nil
+	}
+	return refusedUpgrade("leave "+contentHashFlag+" out: "+file+" holds the release already",
+		"the command gives the content hash %s, and %s holds release %s to %s: one release has one fingerprint", release.Shown(r.givenHash), file, version, hash)
+}
+
 // target is the release chosen, read and held: to the pin's content hash when
-// the pin names it, and to what its source states of it when the project holds
-// no record. Every installed build is held to its files.
+// the pin names it, and when the project holds no record, to the hash given on
+// the command and to what its source states of it. Every installed build is
+// held to its files.
 func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []installedBuild) (pinnedRelease, error) {
 	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source}
 	hint := r.maintainer("for release " + t.version + " as its tag's message states it")
 	if r.l.Pin.Version == t.version {
 		pin.role, pin.hash, pin.field = "release", r.l.Pin.ContentHash, r.l.PinPath+": content_hash"
+		hint = holdHint(pin)
+		if err := r.givenHeld(t.version, pin.hash, r.l.PinPath); err != nil {
+			return pinnedRelease{}, err
+		}
+	} else if r.givenHash != "" {
+		pin.hash, pin.field = r.givenHash, contentHashFlag
 		hint = holdHint(pin)
 	}
 	got, err := r.fetched(ctx, pin, hint)
