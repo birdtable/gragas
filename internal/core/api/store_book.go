@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -49,6 +50,14 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	case err != nil:
 		return BookReport{}, maskErr(names, err)
 	}
+	history, bad, err := format.ReadHistory(p.Tree, p.Schema, root, dir)
+	if nr, ok := errors.AsType[*format.NotReady](err); ok {
+		return BookReport{Dir: dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, nr))
+	}
+	if err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	l.Book.History = history
 	r.Book, r.Resolve = l.Book, format.NewTable(l.Book.Rules).Resolve
 	if r.sites, err = ruleSites(dir, files); err != nil {
 		return BookReport{}, maskErr(names, err)
@@ -60,7 +69,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		}
 	}
 	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, contract.TableFiles()["rulebook"]))
-	for _, f := range append(listed, namesInTables(names, l, files)...) {
+	for _, f := range slices.Concat(bad, listed, namesInTables(names, l, files)) {
 		r.add(f)
 	}
 	if names == nil {
