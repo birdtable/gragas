@@ -84,7 +84,7 @@ func workTrees(apart []string) ([]string, error) {
 			return nil, fmt.Errorf("abs: %w", err)
 		}
 		if _, err := os.Stat(abs); err != nil {
-			return nil, &Unsafe{Observed: "the work tree " + Quote(abs) + " cannot be checked: " + err.Error(), Fix: "run in a folder that exists"}
+			return nil, &Unsafe{Observed: "the work tree " + Quote(abs) + " cannot be checked: " + err.Error(), Fix: []string{"run in a folder that exists"}}
 		}
 		out = append(out, abs)
 	}
@@ -105,7 +105,7 @@ func temp() Subject {
 func refusal(err error) error {
 	if errors.Is(err, gotrust.ErrInside) {
 		return &Unsafe{Observed: "the temp folder is, or is inside, or holds, the work tree, where a head can commit a file the tools read: " + err.Error(),
-			Fix: "give the temp folder a folder outside the work tree"}
+			Fix: []string{"give the temp folder a folder outside the work tree"}}
 	}
 	if u, ok := errors.AsType[*gotrust.Unsafe](err); ok {
 		return temp().unsafe("", u, err)

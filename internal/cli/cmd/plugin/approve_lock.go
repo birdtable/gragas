@@ -64,7 +64,7 @@ func applyLock(c *cobra.Command, s kit.Session) int {
 		if s.JSON() {
 			s.Document(got)
 		}
-		return s.End(kit.Ending{Word: model.Failed, What: "the lock was approved only in part, " + strconv.Itoa(len(got)) + " written before: " + err.Error(),
+		return s.End(kit.Ending{Word: model.Failed, What: "the lock was approved only in part, " + strconv.Itoa(len(got)) + " written before: " + err.Error(), Steps: model.StepsOf(err),
 			Lead: []model.Block{model.List{Items: approvedLines(got)}}})
 	}
 	if s.JSON() {

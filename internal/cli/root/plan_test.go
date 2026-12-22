@@ -202,7 +202,7 @@ func TestEveryFormOfThePlanEndsOnItsWord(t *testing.T) {
 			if f, ok := bl[len(bl)-2].(model.DryRunFooter); !ok || f.Flag != "--apply" {
 				t.Errorf("the block before the word is %+v, want the footer naming --apply", bl[len(bl)-2])
 			}
-			if c.Word() != model.Declined || c.Next() != "gragas test --apply" {
+			if c.Word() != model.Declined || !slices.Equal(c.Next(), []string{"gragas test --apply"}) {
 				t.Errorf("closing %q next %q, want declined on the apply line", c.Word(), c.Next())
 			}
 			if len(pw.runs()) != 0 {

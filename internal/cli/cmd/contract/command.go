@@ -90,7 +90,7 @@ nothing. --sarif writes the findings as one SARIF document.
 func runValidate(c *cobra.Command, s kit.Session, file, kind string) int {
 	got, err := s.ContractValidate(c.Context(), file, kind)
 	if err != nil {
-		return s.End(kit.Ending{Word: model.Failed, What: err.Error()})
+		return s.End(kit.Ending{Word: model.Failed, What: err.Error(), Steps: model.StepsOf(err)})
 	}
 	word := got.Word()
 	switch {
@@ -116,7 +116,7 @@ func runValidate(c *cobra.Command, s kit.Session, file, kind string) int {
 	if s.SARIF() {
 		doc, err := coreapi.ValidationSARIF(model.Validation{Findings: got.Findings}, s.Build().Version)
 		if err != nil {
-			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error()})
+			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		s.Encoded(doc)
 		return s.End(kit.Ending{Word: word, What: what})
@@ -164,7 +164,7 @@ ones it has. It reads and changes nothing.
 func runFields(c *cobra.Command, s kit.Session, entity string) int {
 	got, err := s.ContractFields(c.Context(), entity)
 	if err != nil {
-		return s.End(kit.Ending{Word: model.Failed, What: "the fields could not be listed: " + err.Error()})
+		return s.End(kit.Ending{Word: model.Failed, What: "the fields could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
 	}
 	if got.Usage != "" {
 		if s.JSON() {

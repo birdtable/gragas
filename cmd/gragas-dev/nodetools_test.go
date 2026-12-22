@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -32,7 +33,11 @@ func TestANodeToolsPackageIsHeldToItsPin(t *testing.T) {
 	held("a command under node_modules", true)
 	put(t, tree, "node_modules/p/added.js", "two\n")
 	held("a file added", false)
-	put(t, tree, "node_modules/p/added.js", "")
+	// The added file goes first, so the change alone is what the next case sees.
+	if err := os.Remove(filepath.Join(tree, "node_modules", "p", "added.js")); err != nil {
+		t.Fatal(err)
+	}
+	held("the added file taken away", true)
 	put(t, tree, "node_modules/p/bin/p.js", "changed\n")
 	held("a file changed", false)
 	if got := nodeToolProblems(rows, tree, "planted/two"); len(got) != 1 || !strings.Contains(got[0], "pins no sha256 for planted/two") {

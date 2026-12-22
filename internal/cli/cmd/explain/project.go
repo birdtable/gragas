@@ -55,7 +55,7 @@ func projectRefused(s kit.Session, err error) int {
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.ProjectNext(err, "gragas version")})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the explanation could not be made: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the explanation could not be made: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // projectSaid is the sentence beside the closing word: what was asked, how many

@@ -244,6 +244,7 @@ function Ready({
       {chain}
       <div
         data-region="groups"
+        role="group"
         aria-label={say("standing.bars", {
           by: say(`standing.group.${view.by}`),
         })}

@@ -121,7 +121,7 @@ func TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	dst := t.TempDir()
-	if err := check(t.Context(), theRepository, dst, &say.Speaker{W: discard{}}); err != nil {
+	if err := check(t.Context(), os.Environ(), theRepository, dst, &say.Speaker{W: discard{}}); err != nil {
 		t.Fatal(err)
 	}
 	taken, err := declared(os.DirFS(theRepository))
@@ -316,7 +316,7 @@ func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	ctx := t.Context()
 	dst := t.TempDir()
 	snap := snapshotOf(t, theRepository)
-	if err := check(t.Context(), snap, dst, &say.Speaker{W: discard{}}); err != nil {
+	if err := check(t.Context(), os.Environ(), snap, dst, &say.Speaker{W: discard{}}); err != nil {
 		t.Fatal(err)
 	}
 	taken, err := declared(os.DirFS(theRepository))
@@ -366,7 +366,9 @@ func gitIn(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	stdout, stderr, code, err := configtest.GitRun(t, dir, gittest.Git(dir), args...)
 	if err != nil || code != 0 {
-		t.Fatalf("git %s in %s:\n%s", strings.Join(args, " "), dir, configtest.GoSaid(string(append(stdout, stderr...))))
+		// err is why a run was ended or never started, and git may then have
+		// written nothing.
+		t.Fatalf("git %s in %s: exit %d, %v:\n%s", strings.Join(args, " "), dir, code, err, configtest.GoSaid(string(append(stdout, stderr...))))
 	}
 }
 
@@ -377,9 +379,12 @@ func gitIn(t *testing.T, dir string, args ...string) {
 func snapshotOf(t *testing.T, repo string) string {
 	t.Helper()
 	snap := t.TempDir()
-	if err := copyTree(t.Context(), repo, snap); err != nil {
+	// The log lines carry the run's own time stamps, so the copy and git are read apart.
+	t.Log("copying the tree")
+	if err := copyTree(t.Context(), os.Environ(), repo, snap); err != nil {
 		t.Fatal(err)
 	}
+	t.Log("the tree is copied, git starts")
 	gitIn(t, snap, "init", "--quiet")
 	gittest.SetConfig(t, snap, "gc.auto", "0")
 	gittest.SetConfig(t, snap, "maintenance.auto", "false")
@@ -419,7 +424,7 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	put(".plant-1/f", "x\n")
 
 	snap, dst := snapshotOf(t, repo), t.TempDir()
-	if err := copyTree(t.Context(), snap, dst); err != nil {
+	if err := copyTree(t.Context(), os.Environ(), snap, dst); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{"explorer", "dist", ".plant-1"} {

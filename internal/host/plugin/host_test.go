@@ -117,6 +117,10 @@ func (c *codec) DecodePreset(data []byte, _ string) (plugin.PresetResponse, erro
 	return plugin.PresetResponse{}, c.decoded(data)
 }
 
+func (c *codec) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
+	return plugin.MergeResponse{}, c.decoded(data)
+}
+
 // rig is one host of the rows with what it was made with.
 type rig struct {
 	host    *Host

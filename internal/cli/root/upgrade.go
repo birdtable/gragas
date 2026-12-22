@@ -33,7 +33,7 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	}
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
-		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	pask := k.projectAsk(string(here))
 	pask.Releases = s.releases(true, "")

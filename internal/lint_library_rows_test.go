@@ -61,6 +61,7 @@ func libraryRowModule(config string) map[string]string {
 // Planted failure: lint/project.yml drops one deny entry of either row, or the
 // row's desc stops naming its library.
 func TestEachAtomicWriteAndLandlockImportIsRefusedWithItsLibrary(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=depguard",
 		"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./...")
