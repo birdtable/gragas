@@ -402,7 +402,7 @@ func wantsHelp(tree *cobra.Command, args []string) bool {
 // wantsField is whether the arguments ask for one value alone with --field,
 // before any --.
 func wantsField(args []string) bool {
-	return slices.ContainsFunc(beforeDashes(args), func(a string) bool { return a == "--field" || strings.HasPrefix(a, "--field=") })
+	return slices.ContainsFunc(beforeDashes(args), func(a string) bool { return a == "--field-off" })
 }
 
 // wantsBanner is false where the output is for a program (--json, --field,
@@ -412,7 +412,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
 		return false
 	}
-	if wantsJSON(args) || wantsSARIF(args) {
+	if wantsJSON(args) || wantsSARIF(args) || wantsField(args) {
 		return false
 	}
 	if wantsHelp(tree, args) {

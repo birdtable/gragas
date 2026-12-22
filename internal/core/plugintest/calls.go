@@ -78,6 +78,9 @@ func calls(ctx context.Context, e Engine, b Bundle, o canon.Object) []model.Plug
 		}
 		j.run(ctx, e, raw, c, g)
 	}
+	if o == nil {
+		j.mergePaths(ctx, e, raw, b.Cases, o)
+	}
 
 	out := make([]model.PluginCheck, 0, 7)
 	for n := 7; n <= 13; n++ {
