@@ -169,3 +169,32 @@ func TestProveNamesTheToolWhoseFolderNothingKeys(t *testing.T) {
 		}
 	}
 }
+
+// TestProveKeepsTheCellsOfAToolItDoesNotRun: an apply with no level given
+// leaves the cell an earlier sandboxed run proved for the linked tool as it
+// was, says that it stands, and does not end done.
+func TestProveKeepsTheCellsOfAToolItDoesNotRun(t *testing.T) {
+	t.Parallel()
+	pw := linkedWorld(t, map[string]string{"lint-a": "2.5.0", "typescript": "6.0.3"}, true)
+	ask := named(pw.root, true)
+	ask.Level = model.Sandboxed
+	first, err := coreapi.Prove(t.Context(), pw.ports, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, ran := cellOf(first.Cells, "go.errors.1")
+	if !ran || before == model.TruthNotRun {
+		t.Fatalf("the sandboxed run left go.errors.1 as %q, %v: %+v", before, ran, first)
+	}
+	bare := proveAsk(pw.root, true)
+	bare.Run, bare.Force = "prove-bare", true
+	got, err := coreapi.Prove(t.Context(), pw.ports, bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []coreapi.ProveLink{{Tool: "lint-a", Folder: "node_modules", Unnamed: true, Stands: true}}
+	after, kept := cellOf(got.Cells, "go.errors.1")
+	if !kept || after != before || got.Word != model.Findings || !slices.Equal(got.Linked, want) {
+		t.Errorf("got %q, %v of %+v, want the cell as it was, lint-a named as standing and findings", after, kept, got)
+	}
+}
