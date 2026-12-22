@@ -15,7 +15,7 @@ import (
 func gateListsProblems(checks, member, taskfile, tests string) []string {
 	var bad []string
 	if !strings.Contains(checks, "\n      - task: gate-lists\n") {
-		bad = append(bad, "gate-lists is not a call of push-checks, so the list tests do not run at push")
+		bad = append(bad, "gate-lists is not a call of push-checks, so the list tests run in neither full nor the release")
 	}
 	if !strings.Contains(member, "-run '{{.LISTS_RUN}}'") || !strings.Contains(member, "./internal") {
 		bad = append(bad, "gate-lists does not run LISTS_RUN over ./internal")

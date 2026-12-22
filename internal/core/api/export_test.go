@@ -18,6 +18,9 @@ import (
 // tests of the capped read.
 const MaxRead = maxRead
 
+// MaxPackageFile is the longest package.json prove reads.
+const MaxPackageFile = maxPackageFile
+
 // RuleMapCompare is ruleMapCompare for the golden of the fixture's map; no
 // operation publishes a map yet, and none carries a domain's type.
 func RuleMapCompare(rank func(tool string) link.Rank) release.Compare {
