@@ -1,3 +1,0 @@
-kind: Fixed
-body: "The lines `gragas plugin record` and `gragas plugin test` print to paste now quote a folder or file name that holds a space, a `;` or another character the shell reads, and the line that records says the `--case` you gave."
-time: 2026-12-22T14:50:00Z
