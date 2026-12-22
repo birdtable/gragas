@@ -1,5 +1,5 @@
-// What this view's stories and browser tests draw: the page's rows made from
-// the fixture bundle, and the failure of a load.
+// The page's rows made from the fixture bundle, for this view's stories and
+// browser tests, and the failure they show.
 import type { LoadFailure } from "../../data/index.ts";
 
 export { bundleOf, rowsOf } from "../../test/rows.ts";

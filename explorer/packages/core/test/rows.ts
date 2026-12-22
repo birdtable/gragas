@@ -1,5 +1,5 @@
-// The fixture bundle the Go side ships, parsed, and the page's rows made from
-// it, for stories and browser tests; no hand-written document.
+// The fixture bundle the Go side ships, parsed, the page's rows made from it,
+// and the two as the documents a test host serves; no hand-written document.
 import { BundleDocument, parse } from "@gragas/contract";
 import type * as z from "zod";
 import { unstampedProgram, type RowsDocumentValue } from "../data/index.ts";
@@ -42,4 +42,21 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       kinds: bundle.structure.kinds.map((k) => ({ slug: k.slug })),
     },
   };
+}
+
+/**
+ * The documents a test host serves or inlines beside its report: the bundle,
+ * and the page's rows. A test takes both from here, so a view that moves to
+ * rows finds them in every host. A `bundle` the reader refuses goes out as it
+ * is, with the fixture's rows.
+ */
+export function fixtureDocuments(
+  bundle: string = bundleText,
+): readonly Readonly<{ file: string; text: string }>[] {
+  const parsed = parse(BundleDocument, JSON.parse(bundle));
+  const rows = rowsOf(parsed.status === "ok" ? parsed.value : bundleOf());
+  return [
+    { file: "bundle.json", text: bundle },
+    { file: "rows.json", text: JSON.stringify(rows) },
+  ];
 }

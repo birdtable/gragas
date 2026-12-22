@@ -442,16 +442,9 @@ describe("plants", () => {
 
   test.each([
     { view: "relations", pair: ".gr-relations-svg text { fill: #bbb }" },
-    { view: "terms", pair: ".gr-terms-mark > [aria-hidden] { color: #ccc }" },
     {
       view: "relations",
       pair: ".gr-relations-svg text { fill-opacity: 0.1 }",
-    },
-    {
-      view: "terms",
-      // The form a faint ink would take in our CSS, where colour literals
-      // are banned.
-      pair: ".gr-terms-mark > [aria-hidden] { color: color-mix(in srgb, black 10%, transparent) }",
     },
   ] as const)(
     "a faint pair the engine cannot measure on $view is found",

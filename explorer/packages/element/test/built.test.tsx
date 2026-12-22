@@ -4,7 +4,7 @@
 // document, starts no timer and defines nothing. Once defined and drawn, none
 // of its styles reach the host page: no stylesheet, no rule a host's own markup
 // takes, no token on the page's root.
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
@@ -15,10 +15,12 @@ const src = `${location.origin}/hosted-built/bundle.json`;
 // for this, made after the import, is reported after any the import made.
 const sentinel = `${location.origin}/hosted-built/sentinel`;
 const worker = setupWorker(
-  http.get(src, () =>
-    HttpResponse.text(bundleText, {
-      headers: { "Content-Type": "application/json" },
-    }),
+  ...fixtureDocuments().map(({ file, text }) =>
+    http.get(`${new URL(".", src).href}${file}`, () =>
+      HttpResponse.text(text, {
+        headers: { "Content-Type": "application/json" },
+      }),
+    ),
   ),
   http.get(sentinel, () => new HttpResponse(null, { status: 204 })),
 );
