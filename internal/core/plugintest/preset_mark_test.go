@@ -1,6 +1,8 @@
 package plugintest_test
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -94,22 +96,37 @@ func TestAMergeCaseIsReadAgainstTheMergeRequest(t *testing.T) {
 // each say which it was.
 func TestC16NamesWhatItRead(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ name, said string }{
-		{"unsupported", "the plugin answered unsupported"},
-	} {
-		b := withPlugin(t)
-		p := standin()
-		on := p.OnEntries
-		p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-			if in.ToolVersion == "10.13.0" && len(in.Config) == 0 {
-				return plugin.EntriesResponse{}, unsupported()
-			}
-			return on(in)
-		}
-		b.Plugin = answer(b.Cases, opened(t, p))
-		got := run(t, resave(b))
-		if got[16].Status != model.CheckFailed || !strings.Contains(strings.Join(got[16].What, "\n"), c.said) {
-			t.Errorf("C16 for %s: %s %v, want failed saying %q", c.name, got[16].Status, got[16].What, c.said)
+	c16 := func(name, said string, b plugintest.Bundle) {
+		got := run(t, b)
+		if got[16].Status != model.CheckFailed || !strings.Contains(strings.Join(got[16].What, "\n"), said) {
+			t.Errorf("C16 for %s: %s %v, want failed saying %q", name, got[16].Status, got[16].What, said)
 		}
 	}
+	b := withPlugin(t)
+	p := standin()
+	on := p.OnEntries
+	p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		if in.ToolVersion == "10.13.0" && len(in.Config) == 0 {
+			return plugin.EntriesResponse{}, unsupported()
+		}
+		return on(in)
+	}
+	b.Plugin = answer(b.Cases, opened(t, p))
+	c16("unsupported", "does not serve it: the plugin answered unsupported: no", resave(b))
+
+	b = withPlugin(t)
+	a := answer(b.Cases, opened(t, standin()))
+	b.Plugin = crashing{a}
+	c16("a crash", "the call ended in a crash, not an answer: the module trapped", b)
+}
+
+// crashing answers every call as the plugin it wraps does, except the probe of
+// one tool version, which ends in something that is no answer.
+type crashing struct{ *answering }
+
+func (c crashing) Entries(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+	if in.ToolVersion == "10.13.0" && len(in.Config) == 0 {
+		return plugin.EntriesResponse{}, errors.New("the module trapped")
+	}
+	return c.answering.Entries(ctx, in)
 }

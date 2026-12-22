@@ -233,7 +233,8 @@ func checkRange(ctx context.Context, e Engine, c Caller, o canon.Object) model.P
 		case crashed:
 			what = append(what, fmt.Sprintf("tool version %s is in the range and %s does not serve it: the call ended in a crash, not an answer: %v", v, op, err))
 		case cd == plugin.CodeUnsupported:
-			what = append(what, fmt.Sprintf("tool version %s is in the range and %s does not serve it: the plugin answered unsupported: %v", v, op, err))
+			// err says "the plugin answered unsupported" itself.
+			what = append(what, fmt.Sprintf("tool version %s is in the range and %s does not serve it: %v", v, op, err))
 		}
 	}
 	for _, v := range outside {
