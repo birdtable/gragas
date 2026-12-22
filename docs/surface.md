@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:1149e7b60650189a967e581e504e5eedc6ce106ac258246f8ac22f2b7641ac63`
+Listing digest: `sha256:6dcf38bd7f2c47cc4da02490396e9d1b01df40590bbee19a0a1b119a836280a5`
 
-Listing sum: `e301318417f54cd405fac1e88cdc90af335c62177288b9c30d46666f20192997`
+Listing sum: `a8fdfab1e5994d4df5cfa86b0068b0f7e9755a3a78a7f55c0ddaa7044cfc9fd9`
 
 ## internal/port
 
@@ -861,7 +861,7 @@ Listing sum: `e301318417f54cd405fac1e88cdc90af335c62177288b9c30d46666f20192997`
 - `SchemaSchema` (const) **experimental**: `= 1` - SchemaSchema is the schema number of SchemaTables.
 - `SchemaTable` (type) **experimental**: `` struct{Name string `json:"name"`; From string `json:"from"`; Comment string `json:"comment"`; Columns []SchemaColumn `json:"columns"`} `` - SchemaTable is one table: where its rows come from, what it holds, and its columns in their order.
 - `SchemaTables` (type) **experimental**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Command string `json:"command"`; Tables []SchemaTable `json:"tables"`; Views []SchemaView `json:"views,omitempty"`; Usage string `json:"usage,omitempty"`; Known []string `json:"known,omitempty"`} `` - SchemaTables is what `schema` answers: the tables a query can name, or the one it was asked for, by name.
-- `SchemaView` (type) **experimental**: `` struct{Name string `json:"name"`; From string `json:"from"`} `` - SchemaView is what a query can name and the store makes from the tables.
+- `SchemaView` (type) **experimental**: `` struct{Name string `json:"name"`; Comment string `json:"comment"`; From string `json:"from"`} `` - SchemaView is what a query can name and the store makes from the tables.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
 - `Scratch` (type) **experimental**: `struct{Dir string; Root Root; Level Level; Seconds int; MemoryMiB int; Linked string}` - Scratch is a prepared folder and the level it reached.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
@@ -2141,3 +2141,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `acc386a847b5d109fd93186aca7114d907052b8aa089c1d4127cb7d689ec41d0` the joined surface of the rules for a file with refuse or warn: the answer for files carries the rules not decided, and no longer the packages that lack a tag. Experimental.
 - step `b96e702981faae50a937fb56fb119b1ca281e435a6587a8f415ec581d774bd83` model.Binding.Place, the n of a binding's row where a table leaves a gap in it, which the standing rows name the binding by. Experimental.
 - step `0d21853c8a79a7b3011fb00d8421b97bee2182c5fe9c8c52ea47aedb43c52481` the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental.
+- step `c5fcc92dcda40079efd4e682738c2048b618f823061f3b99009440952ce37642` model.SchemaView gains Comment, one sentence of what a view holds, so gragas schema says it beside each view, experimental

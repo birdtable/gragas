@@ -49,8 +49,9 @@ func SchemaTables(name string) model.SchemaTables {
 		out.Known = append(out.Known, t.Name)
 	}
 	out.Usage = fmt.Sprintf("there is no table %q", name)
-	if slices.ContainsFunc(schemaViews(), func(v model.SchemaView) bool { return v.Name == name }) {
-		out.Usage = fmt.Sprintf("a query can read %s, which is made from the tables, and its columns are not listed", name)
+	views := schemaViews()
+	if i := slices.IndexFunc(views, func(v model.SchemaView) bool { return v.Name == name }); i >= 0 {
+		out.Usage = fmt.Sprintf("a query can read %s, which is made from the tables, and its columns are not listed. It holds: %s", name, strings.TrimSuffix(views[i].Comment, "."))
 	}
 	return out
 }
@@ -61,12 +62,12 @@ func SchemaTables(name string) model.SchemaTables {
 func schemaViews() []model.SchemaView {
 	var out []model.SchemaView
 	for _, t := range contract.CopyTables() {
-		out = append(out, model.SchemaView{Name: t.Name, From: model.SchemaOfRulebook})
+		out = append(out, model.SchemaView{Name: t.Name, From: model.SchemaOfRulebook, Comment: t.Comment})
 	}
 	ofRulebook := link.StandingDefinitions()
-	for _, name := range link.OfferedViews() {
-		v := model.SchemaView{Name: name, From: model.SchemaOfProject}
-		if slices.ContainsFunc(ofRulebook, func(d port.Definition) bool { return d.Name == name }) {
+	for _, o := range link.Offered() {
+		v := model.SchemaView{Name: o.Name, From: model.SchemaOfProject, Comment: o.Holds}
+		if slices.ContainsFunc(ofRulebook, func(d port.Definition) bool { return d.Name == o.Name }) {
 			v.From = model.SchemaOfRulebook
 		}
 		out = append(out, v)

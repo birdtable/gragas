@@ -24,10 +24,11 @@ type SchemaTables struct {
 	Known []string `json:"known,omitempty"`
 }
 
-// SchemaView is what a query can name and the store makes from the tables. It
-// has no words of its own.
+// SchemaView is what a query can name and the store makes from the tables.
 type SchemaView struct {
 	Name string `json:"name"`
+	// Comment is one sentence of what it holds.
+	Comment string `json:"comment"`
 	// From is as a table's: SchemaOfProject for one that only a project has.
 	From string `json:"from"`
 }

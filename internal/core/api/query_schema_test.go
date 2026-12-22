@@ -65,11 +65,14 @@ func TestTheSchemaNamesTheViewsAQueryIsOffered(t *testing.T) {
 	views := SchemaTables("").Views
 	for _, v := range views {
 		got[v.Name] = v.From
+		if v.Comment == "" {
+			t.Errorf("the view %s has no sentence", v.Name)
+		}
 	}
 	if !maps.Equal(got, want) || len(views) != len(want) || !slices.IsSortedFunc(views, func(a, b model.SchemaView) int { return strings.Compare(a.Name, b.Name) }) {
 		t.Errorf("the views are %+v, want these by name: %v", views, want)
 	}
-	if got := SchemaTables("rule_standing"); !strings.Contains(got.Usage, "a query can read rule_standing") {
+	if got := SchemaTables("rule_standing"); !strings.Contains(got.Usage, "a query can read rule_standing") || !strings.Contains(got.Usage, "each rule with its status") {
 		t.Errorf("rule_standing = %q, want it said to be read by a query", got.Usage)
 	}
 }

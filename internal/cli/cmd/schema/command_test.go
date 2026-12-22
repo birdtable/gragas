@@ -62,13 +62,13 @@ func TestTheSchemaIsDrawnAsTablesOrAsOneTablesColumns(t *testing.T) {
 		first       []string
 		rows        [][]string
 	}{
-		"every table": {nil, []string{""}, "1 table", []string{"A query can also read what is made from them: words. In a project also: file_rules, file_scopes."}, [][]string{{"files", "project", "files are files."}}},
+		"every table": {nil, []string{""}, "1 table", nil, [][]string{{"files", "project", "files are files."}, {"words", "rulebook", "words are words."}}},
 		"one table": {[]string{"files"}, []string{"files"}, "files, 2 columns", []string{"files are files."},
 			[][]string{{"path", "text", "yes", "", "where it is"}, {"size", "integer", "", "yes", "how big"}}},
 	} {
 		s := &session{got: one()}
 		if len(c.args) == 0 {
-			s.got.Views = []model.SchemaView{{Name: "file_rules", From: model.SchemaOfProject}, {Name: "file_scopes", From: model.SchemaOfProject}, {Name: "words", From: model.SchemaOfRulebook}}
+			s.got.Views = []model.SchemaView{{Name: "words", From: model.SchemaOfRulebook, Comment: "words are words."}}
 		}
 		exec(t, s, c.args...)
 		var notes []string
@@ -78,7 +78,7 @@ func TestTheSchemaIsDrawnAsTablesOrAsOneTablesColumns(t *testing.T) {
 			case model.Note:
 				notes = append(notes, b.Text)
 			case model.Table:
-				rows = b.Rows
+				rows = append(rows, b.Rows...)
 			}
 		}
 		if s.end.Word != model.Done || s.end.What != c.what || !slices.Equal(s.asked, c.asked) || !slices.Equal(notes, c.first) || !reflect.DeepEqual(rows, c.rows) {

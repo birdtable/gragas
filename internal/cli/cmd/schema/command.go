@@ -4,8 +4,6 @@
 package schema
 
 import (
-	"strings"
-
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -79,24 +77,28 @@ func run(c *cobra.Command, s kit.Session, name string, one bool) int {
 	return kit.EndListing(s, got, model.Plural(len(got.Tables), "table"), []model.Block{tables(got.Tables), views(got.Views)})
 }
 
-// views is the line that names what a query reads beside the tables, those a
-// project alone has apart.
-func views(all []model.SchemaView) model.Note {
-	names := map[string][]string{}
-	for _, v := range all {
-		names[v.From] = append(names[v.From], v.Name)
+// views is a row for each thing a query reads beside the tables.
+func views(all []model.SchemaView) model.Table {
+	rows := make([][]string, len(all))
+	for i, v := range all {
+		rows[i] = []string{v.Name, v.From, v.Comment}
 	}
-	return model.Note{Text: "A query can also read what is made from them: " + strings.Join(names[model.SchemaOfRulebook], ", ") +
-		". In a project also: " + strings.Join(names[model.SchemaOfProject], ", ") + "."}
+	return listing("View", rows)
 }
 
-// tables is a row for each table. A short width drops where it is from first.
+// tables is a row for each table.
 func tables(all []model.SchemaTable) model.Table {
-	t := model.Table{Columns: []model.Column{{Title: "Table", Priority: 9}, {Title: "From", Priority: 3}, {Title: "What it holds", Priority: 8}}}
-	for _, one := range all {
-		t.Rows = append(t.Rows, []string{one.Name, one.From, one.Comment})
+	rows := make([][]string, len(all))
+	for i, one := range all {
+		rows[i] = []string{one.Name, one.From, one.Comment}
 	}
-	return t
+	return listing("Table", rows)
+}
+
+// listing is rows of a name, where it is from and what it holds. A short width
+// drops where it is from first.
+func listing(name string, rows [][]string) model.Table {
+	return model.Table{Columns: []model.Column{{Title: name, Priority: 9}, {Title: "From", Priority: 3}, {Title: "What it holds", Priority: 8}}, Rows: rows}
 }
 
 // columns is what t holds, and a row for each of its columns.

@@ -691,3 +691,5 @@ changes:
     reason: "model.Binding.Place, the n of a binding's row where a table leaves a gap in it, which the standing rows name the binding by. Experimental."
   - step: "0d21853c8a79a7b3011fb00d8421b97bee2182c5fe9c8c52ea47aedb43c52481"
     reason: "the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental."
+  - step: "c5fcc92dcda40079efd4e682738c2048b618f823061f3b99009440952ce37642"
+    reason: "model.SchemaView gains Comment, one sentence of what a view holds, so gragas schema says it beside each view, experimental"
