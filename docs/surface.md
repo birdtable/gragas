@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8e3873438fdad7bf429b030368793c214661cda9eed296d921e12f4bcde9df3f`
+Listing digest: `sha256:88ab165f751f318a1957f283d3f60a7c593b189dce3d2df7f68e9c685bb5c51c`
 
-Listing sum: `0cb2e1ea0e894926a44dc6727d8f9db5233cc4b0623d577d70cc02c50104d7be`
+Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `0cb2e1ea0e894926a44dc6727d8f9db5233cc4b0623d577d70cc02c50104d7be`
 
 ## internal/model
 
-740 exported names.
+741 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -584,6 +584,7 @@ Listing sum: `0cb2e1ea0e894926a44dc6727d8f9db5233cc4b0623d577d70cc02c50104d7be`
 - `May` (const) **experimental**: `Strength = "may"` - The three strengths.
 - `Message` (type) **experimental**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
 - `Migrated` (const) **experimental**: `Origin = "migrated"` - The three origins.
+- `MissingTag` (type) **experimental**: `struct{Package string; Dimension string}` - A MissingTag is a refusal row: a package that declares no tag of a dimension that refuses that.
 - `Moved` (type) **experimental**: `` struct{Path string `json:"path"`; Now string `json:"now"`; Expected string `json:"expected"`; By []string `json:"by"`} `` - Moved is a file that does not hold what the run left, so putting its copy back would undo something else.
 - `Must` (const) **experimental**: `Strength = "must"` - The three strengths.
 - `Named` (type) **experimental**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
@@ -1946,3 +1947,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
 - step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.
+- step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.

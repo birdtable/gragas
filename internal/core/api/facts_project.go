@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -17,13 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// A MissingTag is a refusal row: a package that declares no tag of a dimension
-// that refuses that.
-type MissingTag struct {
-	Package   string
-	Dimension string
-}
-
 // LoadFacts loads the store with the rulebook's files and the project's facts:
 // its packages, its files and the tags of each, read from the project's files
 // now and written nowhere in the project. The project is the one the pin at
@@ -31,7 +23,7 @@ type MissingTag struct {
 // facts' files alone, so the store's copy is named anew and built once, under
 // its lock. The answer is the store, which the caller closes, and the refusal
 // rows of the packages that declare no tag of a dimension that refuses that.
-func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names ProjectNames, book []model.StoreFile) (port.Rulebook, []MissingTag, error) {
+func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names ProjectNames, book []model.StoreFile) (port.Rulebook, []model.MissingTag, error) {
 	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
 	if err != nil {
 		return nil, nil, projectNotReady(err)
@@ -57,11 +49,7 @@ func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names P
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: load: %w", err)
 	}
-	var missing []MissingTag
-	for _, m := range project.Undeclared(dims, pkgs) {
-		missing = append(missing, MissingTag(m))
-	}
-	return rb, missing, nil
+	return rb, project.Undeclared(dims, pkgs), nil
 }
 
 // belowFolder is f held to the project's folder, its paths from there.
@@ -77,7 +65,7 @@ func belowFolder(f project.Facts, folder string) project.Facts {
 	}
 	for _, d := range f.Dependencies {
 		if rel, ok := strings.CutPrefix(d.Manifest, folder+"/"); ok {
-			d.Manifest = path.Clean(rel)
+			d.Manifest = rel
 			out.Dependencies = append(out.Dependencies, d)
 		}
 	}

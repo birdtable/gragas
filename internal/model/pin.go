@@ -50,6 +50,13 @@ const (
 	KindDimension = "kind"
 )
 
+// A MissingTag is a refusal row: a package that declares no tag of a dimension
+// that refuses that.
+type MissingTag struct {
+	Package   string
+	Dimension string
+}
+
 // DeclaredTags are parts and kinds as a pin declares them.
 func DeclaredTags(parts, kinds []string) []string {
 	var tags []string
