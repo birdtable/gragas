@@ -18,7 +18,7 @@ func TestExplorerWritesEachPackagingAndNoPlugin(t *testing.T) {
 	} {
 		ends(t, packaging, fixedClockRun(t, dir, "200", "explorer", "--packaging", packaging, "--out", packaging), 0, "done")
 		got := tree(t, filepath.Join(dir, packaging))
-		for _, name := range strings.Fields(want[0]) {
+		for name := range strings.FieldsSeq(want[0]) {
 			if _, ok := got[name]; !ok {
 				t.Errorf("%s writes no %s: %v", packaging, name, got)
 			}
