@@ -137,7 +137,7 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 		if err != nil {
 			return audit.Result{NotChecked: []audit.NotChecked{{Tool: src.Tool, Why: "the folder " + g.dir + " could not be read: " + err.Error()}}}
 		}
-		one.Repo = sub
+		one.Repo, one.Dir = sub, g.dir
 		dir := g.dir
 		if at := in.ExemptAt; at != nil {
 			one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }
