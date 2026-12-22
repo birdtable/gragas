@@ -28,7 +28,8 @@ func TestAGeneratedBookAnswersWhichRulesApply(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = rb.Close() })
 		// The generated file is exempt from the first rule of each of the three
-		// areas, one of them its own area's, so it has 19 of the 23.
+		// areas, one of them its own area's, so it has 19 of the 23. No file has
+		// the rule that is exempt in the whole package.
 		for path, want := range map[string]int{b.Written(): b.Applying(), b.Generated(): 19, "src/none.ts": 0} {
 			got, err := scaletest.FileRules(t.Context(), rb, path)
 			if err != nil || len(got.Rows) != want {

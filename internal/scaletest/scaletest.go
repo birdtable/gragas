@@ -49,7 +49,8 @@ type Book struct {
 	files []model.StoreFile
 }
 
-// Rules makes the book of n rules. The same n makes the same bytes.
+// Rules makes the book of n rules, and one more every file of the project is
+// exempt from, by its package. The same n makes the same bytes.
 func Rules(n int) (Book, error) {
 	if n < 1 {
 		return Book{}, fmt.Errorf("scaletest: a book of %d rules", n)
