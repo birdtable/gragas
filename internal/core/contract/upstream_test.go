@@ -2,12 +2,14 @@ package contract_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 const flat = `{"version":1,"tool":"lint","sets":[{"preset":"recommended","entries":["a","b"]}],"observed":["a","b","c"]}`
@@ -64,6 +66,27 @@ func TestANewerVersionIsNotReadyWhateverElseTheFileHolds(t *testing.T) {
 		if !errors.As(err, &newer) || newer.Reads != 1 || newer.Found < 2 {
 			t.Errorf("%s: got %v", doc, err)
 		}
+	}
+}
+
+// TestAWrittenUpstreamListIsReadBack: the writer's bytes are read back as what
+// was written, the observed entries sorted, and a list with an entry twice is
+// not written.
+func TestAWrittenUpstreamListIsReadBack(t *testing.T) {
+	t.Parallel()
+	in := model.Upstream{Tool: "lint", Observed: []string{"b", "a"},
+		Sets: []model.UpstreamSet{{Preset: "p", Entries: []string{"a"}}}}
+	data, err := contract.EncodeUpstream(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := contract.ReadUpstream("lint", data)
+	in.Observed = []string{"a", "b"}
+	if err != nil || !reflect.DeepEqual(got, in) {
+		t.Fatalf("got %+v, %v, want %+v", got, err, in)
+	}
+	if _, err := contract.EncodeUpstream(model.Upstream{Tool: "lint", Observed: []string{"a", "a"}}); err == nil {
+		t.Error("an entry twice is written")
 	}
 }
 

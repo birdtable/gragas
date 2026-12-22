@@ -1189,6 +1189,12 @@
           "type": "bool",
           "default": "false",
           "usage": "Fail when a file would change"
+        },
+        {
+          "name": "start-upstream",
+          "type": "string",
+          "default": "",
+          "usage": "Start the list of one tool's own entries"
         }
       ],
       "exits": [
