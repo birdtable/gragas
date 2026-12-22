@@ -41,6 +41,10 @@ type place struct {
 	// script is the script grant of a place that is one, and
 	// path is then its manifest; nil for any other place.
 	script *plugin.ProgramScript
+	// runs is the interpreter a script grant names, on a place that is a path
+	// alone: a script there whose first line names it is run by it
+	// (runsAs); "" for a grant with no script form.
+	runs string
 	// want is the version a grant's place must print, the tools file's key
 	// it was chosen by; "" for a place held to the grant's range alone.
 	want string
@@ -68,6 +72,14 @@ func (t *Tool) reach(root model.Root, p place, in within, pinned bool, nf *NotFo
 	if over {
 		nf.Tried = append(nf.Tried, string(p.step)+" "+p.path+" (it is at or below the root, so a pinned find passes it over)")
 		return model.Found{}, false, nil
+	}
+	// the file the place names is the one passed over above: only then is a
+	// script's program the interpreter, which is never below the root.
+	if script == "" && runsAs(target, p.runs) {
+		script = target
+		if target, err = t.program(p.runs, string(p.step)+"'s "+hosttrust.Quote(script), in); err != nil {
+			return model.Found{}, false, err
+		}
 	}
 	if err := t.judged(target, script, in); err != nil {
 		return model.Found{}, false, err
@@ -229,6 +241,8 @@ type versionAsk struct {
 func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q versionAsk) (got string, err error) {
 	name, want, argv, pattern, env := q.name, q.want, q.argv, q.pattern, q.env
 	path, script := at.Path, at.Script
+	// what a refusal names is the tool: the script, never the program that runs it
+	named := cmp.Or(script, path)
 	if script != "" {
 		argv = append([]string{script}, argv...)
 	}
@@ -260,18 +274,18 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		return "", err
 	}
 	if out.Code != 0 {
-		return "", refused(name+" at "+path+" exits "+itoa(out.Code)+" when asked its version", runFix(t.cfg.Dialect, path, argv))
+		return "", refused(name+" at "+named+" exits "+itoa(out.Code)+" when asked its version", runFix(t.cfg.Dialect, path, argv))
 	}
 	if pattern != nil {
-		return patternVersion(pattern, out.Stdout, name, path, want)
+		return patternVersion(pattern, out.Stdout, name, named, want)
 	}
 	first, _, _ := strings.Cut(string(out.Stdout), "\n")
 	v, more, found := readVersion(first)
 	switch {
 	case !found:
-		return "", refused(name+" at "+path+" prints no version major.minor.patch on its first line", "check that "+hosttrust.Quote(path)+" is "+name)
+		return "", refused(name+" at "+named+" prints no version major.minor.patch on its first line", "check that "+hosttrust.Quote(named)+" is "+name)
 	case more != "":
-		return "", refused(name+" at "+path+" prints the version "+hosttrust.Quote(more)+", which holds more after the patch (a prerelease, a local build or a fourth part), so it is not the release "+want+" that is asked for",
+		return "", refused(name+" at "+named+" prints the version "+hosttrust.Quote(more)+", which holds more after the patch (a prerelease, a local build or a fourth part), so it is not the release "+want+" that is asked for",
 			"install the release of "+name+" the tested set pins, not a prerelease or a build of your own")
 	}
 	return v, nil

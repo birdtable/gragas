@@ -36,6 +36,8 @@ const fixtureToday = "2026-11-22"
 // suite holds no plugin), so the tool rows say so, and the build is the
 // engine the contract fixture's bundle names, as a build records it, which
 // meets the release's engine minimum.
+// A file is kept below .gragas/presets and no cache folder is set, so the row
+// of the placed files says so.
 func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	t.Helper()
 	w := porttest.NewWorld(t)

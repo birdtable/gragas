@@ -9,7 +9,7 @@ $ gragas plugin list --json
       "tool": "lint-a",
       "digest": "<lint-a@1.0.0>",
       "approved": true,
-      "note": ""
+      "note": "not used: lint-a 1.1.0 is installed, and the newest version is the one every command uses"
     },
     {
       "name": "lint-a",

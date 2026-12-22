@@ -38,6 +38,9 @@ const (
 	// FileNotPlain is an entry of the tag that is no plain file: a link, a
 	// device, a pipe, or one past the bound a release file is read to.
 	FileNotPlain Cause = "file-not-plain"
+	// PluginBad is a plugin in the release whose manifest is not one this
+	// engine takes, or not of the tool, version and module it lies with.
+	PluginBad Cause = "plugin-bad"
 	// Outside is a fetched folder that is not below the releases cache.
 	Outside Cause = "outside"
 	// WithdrawnMalformed is a withdrawn list that breaks its format.

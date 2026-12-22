@@ -1,23 +1,133 @@
 package journeys
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
-// TestPresetInAProjectWhoseReleaseMakesNoLintPresetEndsNotReady: a release
-// that makes no golangci-lint preset (no plugin writes one) ends 4 and writes
-// nothing.
-// Risk: a project file written from nothing.
-func TestPresetInAProjectWhoseReleaseMakesNoLintPresetEndsNotReady(t *testing.T) {
+// initArgs sets a new project up on release r.
+func (s builtSource) initArgs(r builtRelease) []string {
+	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--parts", "base"}
+}
+
+// TestInitPlacesAPresetThatPresetKeepsInAProject: the built binary over a
+// project set up on a release gragas built, whose tool can't extend an
+// installed build. init shows the file and writes nothing before the yes, and
+// with it places the release's bytes and holds them in the lock. preset
+// --check is done, a file that is gone is written again, one a person changed
+// is a finding of --check and refused by --apply, and one behind a link is
+// refused with what it leads to left as it was. Other line ends are no change,
+// a file the release dropped is named and taken away, and each apply that wrote
+// is a line of the history.
+// Risk: a project whose linter runs without the rulebook's settings, or a
+// person's lines overwritten.
+func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	t.Parallel()
-	env, _ := folders(t)
-	dir := projectRepo(t, "gate")
-	if r := run(t, dir, env, "preset", "--apply"); r.code != 4 {
-		t.Errorf("exit %d, want 4\n%s%s", r.code, r.stdout, r.stderr)
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	built := source.release(t, "")
+	want := built.files[releasedPreset]
+	if want == "" {
+		t.Fatalf("release %s ships no %s", built.version, releasedPreset)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".golangci.yml")); err == nil {
-		t.Error("a file was written")
+	dir := newFolder(t)
+	ends(t, "init with no yes", run(t, dir, env, source.initArgs(built)...), 6, placedPreset, "nothing was changed")
+	if _, err := os.Lstat(filepath.Join(dir, ".gragas")); err == nil {
+		t.Fatal("a plan wrote the project's folder")
+	}
+	ends(t, "init --apply", run(t, dir, env, append(source.initArgs(built), "--apply")...), 0, "done")
+	if got := read(t, dir, placedPreset); got != want {
+		t.Fatalf("init placed\n%s\nwant the release's\n%s", got, want)
+	}
+	held := projectLockOf(t, dir).Tools
+	if len(held) != 1 || held[0].Path != placedPreset || held[0].Digest != sha256Of([]byte(want)) {
+		t.Errorf("the lock holds the tool files %+v, want %s at its digest", held, placedPreset)
+	}
+	ends(t, "preset --check", run(t, dir, env, "preset", "--check"), 0, "none differs")
+
+	file := filepath.Join(dir, filepath.FromSlash(placedPreset))
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "preset with no yes", run(t, dir, env, "preset"), 6, placedPreset, "gone")
+	if _, err := os.Lstat(file); err == nil {
+		t.Fatal("a dry run wrote the file")
+	}
+	ends(t, "preset --apply", run(t, dir, env, "preset", "--apply"), 0, "written")
+	if got := read(t, dir, placedPreset); got != want {
+		t.Errorf("preset wrote\n%s\nwant the release's\n%s", got, want)
+	}
+	ends(t, "a second apply", run(t, dir, env, "preset", "--apply"), 0, "nothing to do")
+
+	write(t, dir, placedPreset, strings.ReplaceAll(want, "\n", "\r\n"))
+	ends(t, "preset --check of other line ends", run(t, dir, env, "preset", "--check"), 0, "none differs")
+	ends(t, "preset --apply over other line ends", run(t, dir, env, "preset", "--apply"), 0, "nothing to do")
+
+	const dropped = ".gragas/presets/another/old.conf"
+	if err := os.MkdirAll(filepath.Join(dir, ".gragas", "presets", "another"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, dropped, "old\n")
+	lock := read(t, dir, ".gragas/lock.json")
+	write(t, dir, ".gragas/lock.json", strings.Replace(lock, `"tools":[`, `"tools":[{"digest":"`+sha256Of([]byte("old\n"))+`","path":"`+dropped+`"},`, 1))
+	ends(t, "preset --check of a file the release dropped", run(t, dir, env, "preset", "--check"), 1, dropped, "places it no more, so gragas preset --apply takes it away")
+	ends(t, "preset --apply of a file the release dropped", run(t, dir, env, "preset", "--apply"), 0, "1 removed")
+	if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(dropped))); err == nil {
+		t.Error("the file the release dropped is still there")
+	}
+	if got := read(t, dir, ".gragas/lock.json"); got != lock {
+		t.Errorf("the lock is\n%s\nwant it as before the file was held\n%s", got, lock)
+	}
+	if got := read(t, dir, ".gragas/history.jsonl"); strings.Count(got, "\n") != 3 || strings.Count(got, `"kind":"preset"`) != 2 {
+		t.Errorf("the history holds\n%s\nwant init's line and one for each preset that wrote", got)
+	}
+
+	write(t, dir, placedPreset, want+"a line of the team's own\n")
+	before := filesBelow(t, dir)
+	ends(t, "preset --check of a changed file", run(t, dir, env, "preset", "--check"), 1, placedPreset, "differs")
+	ends(t, "preset --apply over a changed file", run(t, dir, env, "preset", "--apply"), 5, "refused", placedPreset, "was changed")
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Error("a refused apply changed the project's files")
+	}
+
+	outside := filepath.Join(t.TempDir(), "outside.conf")
+	filestest.WriteFile(t, outside, []byte("outside\n"))
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Link(t, outside, file)
+	ends(t, "preset --apply over a link", run(t, dir, env, "preset", "--apply"), 5, "refused", placedPreset, "is a link")
+	if to, err := os.Readlink(file); err != nil || to != outside {
+		t.Errorf("the link leads to %q, %v after the apply; want it as it was", to, err)
+	}
+	if got, err := os.ReadFile(outside); err != nil || string(got) != "outside\n" {
+		t.Errorf("what the link leads to is %q, %v; want it unchanged", got, err)
+	}
+}
+
+// TestPresetInAProjectWhoseReleasePlacesNothingEndsNotReady: a release none of
+// whose tools needs a file in the project ends 4 with and without --check, and
+// nothing is written. Risk: a check that compared nothing and ended green.
+func TestPresetInAProjectWhoseReleasePlacesNothingEndsNotReady(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newBuiltSource(t, env)
+	built := source.release(t, "")
+	dir := newFolder(t)
+	ends(t, "init --apply", run(t, dir, env, append(source.initArgs(built), "--apply")...), 0, "done")
+	before := filesBelow(t, dir)
+	for _, flag := range []string{"--check", "--apply"} {
+		ends(t, "preset "+flag, run(t, dir, env, "preset", flag), 4, "not ready", "places no file in a project")
+	}
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Error("a preset with nothing to place changed the project's files")
 	}
 }
