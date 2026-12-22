@@ -289,6 +289,8 @@ func installLegProblems(leg string) []string {
 		"  version=${TAG#v}\n", `archive="gragas_${version}_${os}_${arch}.tar.gz"`, "version=${VERSION:-0.0.0-snapshot}",
 		`if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`,
 		`if [ "$got" != "$want" ]; then`, `printf '%s\n' "$digest" > "$DIGEST_FILE"`,
+		// The tool installed is the one the bundle's manifest of contract 3 names.
+		`done < <(jq -r '.wiring.install[]?' "$bundle/manifest.json" | tr -d '\r')`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -440,10 +442,11 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		leg, says string
 	}{
-		"the snapshot on a tag": {plant(leg, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
-		"any runner taken":      {plant(leg, `if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`, `if false; then`), "lacks if [ -n \"$ARCHIVE\" ]"},
-		"the sum unchecked":     {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
-		"the digest unwritten":  {plant(leg, `printf '%s\n' "$digest" > "$DIGEST_FILE"`, `true`), "lacks printf"},
+		"the snapshot on a tag":            {plant(leg, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
+		"any runner taken":                 {plant(leg, `if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`, `if false; then`), "lacks if [ -n \"$ARCHIVE\" ]"},
+		"the sum unchecked":                {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
+		"the digest unwritten":             {plant(leg, `printf '%s\n' "$digest" > "$DIGEST_FILE"`, `true`), "lacks printf"},
+		"the install line of another file": {plant(leg, `"$bundle/manifest.json"`, `"$bundle/plugin.yaml"`), "lacks done < <(jq"},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {
