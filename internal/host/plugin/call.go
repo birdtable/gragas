@@ -17,14 +17,13 @@ import (
 )
 
 // opened is one plugin the host opened: its manifest, as judged, and its
-// module, compiled once. Each call is a fresh instance of the module. A
-// kept module is the host's, which other plugins hold too.
+// module, compiled once. Each call is a fresh instance of the module.
 type opened struct {
 	host     *Host
 	rt       wazero.Runtime
 	cm       wazero.CompiledModule
 	least    int
-	kept     bool
+	held     bool
 	opened   context.Context
 	manifest plugin.Tool
 	closed   atomic.Bool
@@ -83,9 +82,9 @@ func answer[T any](ctx context.Context, o *opened, op plugin.Op, body canon.Valu
 }
 
 // Close frees the compiled module, under the context it was opened in, with
-// its end cut off, unless the host keeps it. A call after it is an error.
+// its end cut off, unless the host holds it (hold). A call after it is an error.
 func (o *opened) Close() error {
-	if o.closed.Swap(true) || o.kept {
+	if o.closed.Swap(true) || o.held {
 		return nil
 	}
 	if err := o.cm.Close(o.opened); err != nil {

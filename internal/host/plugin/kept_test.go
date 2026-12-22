@@ -9,19 +9,32 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// TestAModuleIsCompiledOnceAndItsCallsShareNothing: two Opens of one bundle
-// hold one compiled module, which the first plugin's Close leaves in place, and
-// the second's call sees nothing of the first's. The approval is asked at each
-// Open, and Close of the host drops what it kept.
-func TestAModuleIsCompiledOnceAndItsCallsShareNothing(t *testing.T) {
+// TestAModuleStaysCompiledUntilTheHostCloses: of two Opens of one bundle the
+// first's compiled copy is held past its Close, so the code is not built
+// again, and the second compiles and closes a copy of its own, whose call sees
+// nothing of the first's. A refused Open holds nothing, the approval is asked
+// at each Open, and none is answered after the host's Close.
+func TestAModuleStaysCompiledUntilTheHostCloses(t *testing.T) {
 	t.Parallel()
 	module := stateful().bytes()
 	r := newRig(t, manifestOf(t, module), module)
-	var held [2]*opened
-	for i := range held {
+	r.trust.no = true
+	if _, err := r.open(t); !errors.Is(err, port.ErrNotApproved) || len(r.host.held) != 0 {
+		t.Fatalf("an Open with no approval = %v, holding %d modules; want port.ErrNotApproved and none", err, len(r.host.held))
+	}
+	r.trust.no = false
+	var first *opened
+	for i := range 2 {
 		p, err := r.open(t)
 		if err != nil {
 			t.Fatal(err)
+		}
+		o, ok := p.(*opened)
+		if !ok || o.held != (i == 0) || len(r.host.held) != 1 {
+			t.Fatalf("Open %d answered %T, the host holding %d modules; want the first's copy held and no other", i+1, p, len(r.host.held))
+		}
+		if first == nil {
+			first = o
 		}
 		if _, err := p.Entries(t.Context(), plugin.EntriesRequest{}); err != nil {
 			t.Fatal(err)
@@ -29,14 +42,10 @@ func TestAModuleIsCompiledOnceAndItsCallsShareNothing(t *testing.T) {
 		if err := p.Close(); err != nil {
 			t.Fatal(err)
 		}
-		o, ok := p.(*opened)
-		if !ok {
-			t.Fatalf("Open answered %T", p)
-		}
-		held[i] = o
 	}
-	if held[0].cm != held[1].cm {
-		t.Error("two Opens of one bundle compiled its module twice")
+	// wazero instantiates a module only while some copy of its code is open.
+	if _, err := run(t.Context(), callsWithin(0), first.rt, first.cm, first.least, nil); err != nil {
+		t.Errorf("the held copy after every Close = %v; want it to run", err)
 	}
 	if err := fresh(r.codec.answers[0], r.codec.answers[1]); err != nil {
 		t.Error(err)
@@ -50,6 +59,6 @@ func TestAModuleIsCompiledOnceAndItsCallsShareNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := r.open(t); err == nil {
-		t.Error("an Open after the host's Close handed out a module")
+		t.Error("an Open after the host's Close was answered")
 	}
 }
