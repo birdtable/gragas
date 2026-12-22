@@ -18,14 +18,14 @@ func TestExplainSendsAPathOfANestedProjectToIt(t *testing.T) {
 	root := w.Seed("/repo", map[string]string{
 		".gragas/pin.json": nestedPin, "x/.gragas/pin.json": nestedPin, "x/a/y.go": "package a\n",
 	})
-	for _, tc := range []struct{ here, asked, folder, typed string }{
-		{"", "x/a/y.go", "x", "gragas explain ./a/y.go"},
-		{"", "x/a/new.go", "x", "gragas explain ./a/new.go"},
-		{"", "x/a/", "x", "gragas explain ./a/"},
-		{"", "x", "x", "gragas explain ."},
-		{"other", "../x/a/y.go", "x", "gragas explain ./a/y.go"},
-		{"", "x/--json", "x", "gragas explain ./--json"},
-		{"", "x/GO-1", "x", "gragas explain ./GO-1"},
+	for _, tc := range []struct{ says, here, asked, folder, typed string }{
+		{"a file", "", "x/a/y.go", "x", "gragas explain ./a/y.go"},
+		{"a file not there yet", "", "x/a/new.go", "x", "gragas explain ./a/new.go"},
+		{"a folder", "", "x/a/", "x", "gragas explain ./a/"},
+		{"the project's folder", "", "x", "x", "gragas explain ."},
+		{"asked from another folder", "other", "../x/a/y.go", "x", "gragas explain ./a/y.go"},
+		{"a name like a flag", "", "x/--json", "x", "gragas explain ./--json"},
+		{"a name like a rule id", "", "x/GO-1", "x", "gragas explain ./GO-1"},
 	} {
 		_, _, err := coreapi.RowsAt(w.Ports(), root, tc.here, []string{"go"}, nil, tc.asked)
 		if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "in "+tc.folder+", a project of its own") {
