@@ -1,7 +1,9 @@
 package contract
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
@@ -36,6 +38,12 @@ func Encode(k Kind, v any) ([]byte, error) {
 		return nil, fmt.Errorf("encode the %s: it names contract %q, and this engine writes contract %s", k, clip(string(named)), cur)
 	}
 	b, err := canon.Encode(obj, canon.Document)
+	// Every other string had its bytes replaced on the way to the tree, so a
+	// string that is not UTF-8 here is a path. Its detail names it escaped.
+	if bad, ok := errors.AsType[*canon.Error](err); ok && bad.Kind == canon.BadUTF8 {
+		name := strings.TrimPrefix(bad.Detail, "a string ")
+		return nil, fmt.Errorf("the %s would name the file %s, which is not UTF-8; rename the file or leave it out: %w", k, name, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("encode the document: %w", err)
 	}
