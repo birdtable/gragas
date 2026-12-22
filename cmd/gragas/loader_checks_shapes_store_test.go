@@ -1,0 +1,76 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+const heldRulebook = `{"only_row":1,"rule_file_dimensions":["part"],"contract":3,"kind":"base","name":"book","version":"1.0.0",` +
+	`"min_engine":"1.0.0","docs_url":"https://example.com/d","explorer_url":"https://example.com/e",` +
+	`"statement_words":0,"reasoning_words":0,"contribution":"open","checker_second_reviewer":false,"checker_proof":"isolated",` +
+	`"decision_required":false,"trial_releases":1,"review_days":1,"licence_rules":"MIT","licence_checker_code":"MIT","licence_presets":"MIT"}`
+
+const heldHash = "t2:0000000000000000000000000000000000000000000000000000000000000000"
+
+// spoiled is a case whose held row is row and whose broken one has old
+// replaced by bad in it.
+func spoiled(check, table, row, old, bad string) brokenRows {
+	if !strings.Contains(row, old) {
+		panic("the row of " + check + " does not hold " + old)
+	}
+	return brokenRows{
+		check:  check,
+		held:   storeRows{table: {row}},
+		broken: storeRows{table: {strings.Replace(row, old, bad, 1)}},
+	}
+}
+
+func tagCase(check, dimension, id, bad string) brokenRows {
+	return spoiled(check, "tags", `{"tag_id":"`+id+`","dimension_id":"`+dimension+`","description":"x"}`, `"`+id+`"`, `"`+bad+`"`)
+}
+
+func shapeCases() []brokenRows {
+	const (
+		source   = `{"source_id":"s1","kind":"guide","title":"t","locator":"x","verified":"2026-01-02"}`
+		term     = `{"term_id":"a-term","definition":"x"}`
+		tool     = `{"tool_id":"a-tool","description":"x","hand_written_presets":false}`
+		cite     = `{"rule_id":"go.errors.1","n":1,"source_id":"s1","backs":"statement","says":"wrap them"}`
+		relation = `{"rule_id":"go.errors.1","related_rule_id":"go.errors.2","relation":"relates"}`
+		pair     = `{"rule_id":"go.errors.1","number":1,"target":"source"}`
+		binding  = heldBinding + `"severity":"off","reason":"x","checker":"a-check"}`
+		extends  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `"}`
+		imports  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `","takes":["go"]}`
+	)
+	dated := strings.Replace(heldRule, `}`, `,"review_by":"2026-01-02"}`, 1)
+	return []brokenRows{
+		tagCase("no part is named "+model.EnginePart, "part", "go", model.EnginePart),
+		tagCase("a layer's id is a slug", "layer", "code", "Code"),
+		tagCase("a part's id is lower-case letters", "part", "go", "go-1"),
+		tagCase("a concern's id is its part, a full stop and a slug", "concern", "go.errors", "errors"),
+		tagCase("a kind's id is kind, a full stop and a slug", "kind", "kind.service", "service"),
+		spoiled("a rule's id is part, concern and number", "rules", heldRule, "go.errors.1", "go.errors.01"),
+		spoiled("a source's id is a slug", "sources", source, `"s1"`, `"S 1"`),
+		spoiled("a decision's id is a slug", "decisions", heldDecision, `"d1"`, `"d_1"`),
+		spoiled("a term's id is a slug", "terms", term, "a-term", "a term"),
+		spoiled("a tool's id is a slug", "tools", tool, "a-tool", "a--tool"),
+		spoiled("a binding's checker is a slug", "bindings", binding, "a-check", "../check"),
+		spoiled("a rule's review date is a date", "rules", dated, "2026-01-02", "soon"),
+		spoiled("a source's verified date is a date", "sources", source, "2026-01-02", "2026-1-2"),
+		spoiled("a decision's date is a date", "decisions", heldDecision, "2026-01-02", "2 Jan 2026"),
+		spoiled("what a source says is at most 40 words", "rule_sources", cite, "wrap them", strings.Repeat("w ", 41)),
+		spoiled("what a source says is at least 3 characters", "rule_sources", cite, "wrap them", "ok"),
+		spoiled("a relation is one the rulebook knows", "rule_relations", relation, "relates", "likes"),
+		spoiled("a pair's target is one the rulebook knows", "example_pairs", pair, "source", "sources"),
+		spoiled("a binding's target is one the rulebook knows", "bindings", binding, "source", "sources"),
+		spoiled("a rulebook's name is a slug", "rulebook", heldRulebook, `"book"`, `"A Book"`),
+		spoiled("a rulebook's version is three numbers", "rulebook", heldRulebook, `"version":"1.0.0"`, `"version":"1.0"`),
+		spoiled("the least engine version is three numbers", "rulebook", heldRulebook, `"min_engine":"1.0.0"`, `"min_engine":"v1.0.0"`),
+		spoiled("the address of the rulebook's pages is an https address", "rulebook", heldRulebook, "https://example.com/d", "http://example.com/d"),
+		spoiled("the address of the rulebook's explorer is an https address", "rulebook", heldRulebook, "https://example.com/e", "example.com/e"),
+		spoiled("the version a rulebook extends is three numbers", "rulebook_extends", extends, "1.0.0", "01.0.0"),
+		spoiled("the version a rulebook imports is three numbers", "rulebook_imports", imports, "1.0.0", "1"),
+		spoiled("the hash of an extended release is a content hash", "rulebook_extends", extends, heldHash, "sha256:0"),
+		spoiled("the hash of an imported release is a content hash", "rulebook_imports", imports, heldHash, "t2:0"),
+	}
+}

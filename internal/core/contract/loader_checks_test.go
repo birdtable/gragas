@@ -4,7 +4,19 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/port"
 )
+
+// loaderChecks is the list, or a failed test.
+func loaderChecks(t *testing.T) []port.TableCheck {
+	t.Helper()
+	checks, err := LoaderChecks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return checks
+}
 
 // TestEachLoaderCheckIsDeclaredOverTheTables: each has a name of its own, a
 // comment and a SELECT ending in ;, over declared tables only. Its rows are
@@ -17,7 +29,7 @@ func TestEachLoaderCheckIsDeclaredOverTheTables(t *testing.T) {
 	for _, c := range TableChecks() {
 		seen[c.Name] = true
 	}
-	for _, c := range LoaderChecks() {
+	for _, c := range loaderChecks(t) {
 		if seen[c.Name] {
 			t.Errorf("check %q is named twice", c.Name)
 		}
@@ -30,5 +42,26 @@ func TestEachLoaderCheckIsDeclaredOverTheTables(t *testing.T) {
 				t.Errorf("check %q reads %s, which no table declares", c.Name, name)
 			}
 		}
+	}
+}
+
+// TestEveryForeignKeyHasALoaderCheck: the list holds a check of each foreign
+// key of the tables, answering rows and not their count.
+// Risk: a key is declared and no load holds a row to it.
+func TestEveryForeignKeyHasALoaderCheck(t *testing.T) {
+	t.Parallel()
+	refs, err := References()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range refs {
+		if !slices.ContainsFunc(loaderChecks(t), func(c port.TableCheck) bool {
+			return strings.Contains(c.Name, r.Name) && strings.HasPrefix(c.Query, `SELECT c."`)
+		}) {
+			t.Errorf("the key %s has no check that answers rows", r.Name)
+		}
+	}
+	if len(refs) == 0 {
+		t.Error("the tables declare no key")
 	}
 }
