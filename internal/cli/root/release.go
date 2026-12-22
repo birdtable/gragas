@@ -189,7 +189,7 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 		model.Heading{Text: "owner inputs"}, model.List{Items: inputs},
 		model.Heading{Text: "folder"}, model.List{Items: []string{fmt.Sprintf("%s, %s", folder, model.Plural(len(plan.Files), "file"))}},
 		model.Heading{Text: "records"}, model.List{Items: []string{
-			"rulebook.yaml: version " + plan.Version + " and the tested set",
+			plan.Identity + ": version " + plan.Version + " and the tested set",
 			"history.jsonl: appends one entry (release)",
 			"written as files: gragas makes no commit",
 		}},

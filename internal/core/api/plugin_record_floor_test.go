@@ -10,6 +10,11 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
+// listsT is a plan of one step, which runs t.
+func listsT(plugin.PlanRequest) (plugin.PlanResponse, error) {
+	return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "t", Argv: []string{"--list"}}}}}, nil
+}
+
 // TestARecordRunsAtTheFloorItsConfigsGive: a record prepares its
 // scratch folder at the floor configFloor gives its configs, as the entries
 // call does, and holds its steps to it: a config that loads code
@@ -49,9 +54,7 @@ func TestARecordRunsAtTheFloorItsConfigsGive(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) {
-				return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "t", Argv: []string{"--list"}}}}}, nil
-			}, func(m *plugin.Tool) {
+			w, root := recordWorld(t, listsT, func(m *plugin.Tool) {
 				m.ConfigLoadsCode = &tc.loads
 				if tc.link {
 					m.ResolveFrom = new("node_modules")

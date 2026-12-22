@@ -32,7 +32,7 @@
    "sources": [
     "TARGET-STATE.md#2 swoop/version",
     "recut/final.json#swoop-3",
-    "fleet-libraries.md 2.2 (05b: version holds)"
+    "libraries.md 2.2 (05b: version holds)"
    ],
    "pattern": "\"describe\"|git describe|\\.git/HEAD|\\.git/refs"
   },

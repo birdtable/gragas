@@ -40,7 +40,7 @@ type ProjectInit struct {
 const (
 	projectPinPath   = ".gragas/pin.json"
 	projectLockPath  = ".gragas/lock.json"
-	projectStatePath = ".gragas/state.yaml"
+	projectStatePath = ".gragas/state.json"
 )
 
 // pin is the pin this form writes.
@@ -233,9 +233,13 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 	if err != nil {
 		return nil, model.Plan{}, fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
+	state, err := project.RenderState(model.ProjectState{Format: project.StateFormat})
+	if err != nil {
+		return nil, model.Plan{}, fmt.Errorf("init: the state file: %w", err)
+	}
 	targets := []model.Target{
 		{Path: projectPinPath, Data: pin},
-		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
+		{Path: projectStatePath, Data: state},
 	}
 	pl := model.Plan{Inputs: inputs}
 	for _, t := range targets {

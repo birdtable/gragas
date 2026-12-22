@@ -2,3 +2,4 @@
 {"scope_id":"generated","description":"Every file a tool writes."}
 {"scope_id":"app","description":"Every package that is an app."}
 {"scope_id":"library","description":"Every package that is a library."}
+{"scope_id":"in-library","description":"The library folder."}

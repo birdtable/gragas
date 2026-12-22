@@ -45,8 +45,11 @@ func TestAProjectWithAYAMLPinIsSetUpAgainByTheLineItIsGiven(t *testing.T) {
 		"lock.yaml":  "rulebook: example\n",
 		"state.yaml": "{}\n",
 	}
-	if err := os.Remove(filepath.Join(dir, ".gragas", "pin.json")); err != nil {
-		t.Fatal(err)
+	// state.json goes too: preset --apply wrote it, and no old project has one
+	for _, name := range []string{"pin.json", "state.json"} {
+		if err := os.Remove(filepath.Join(dir, ".gragas", name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for name, body := range old {
 		write(t, dir, filepath.Join(".gragas", name), body)

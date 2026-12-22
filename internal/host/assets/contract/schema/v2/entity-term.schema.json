@@ -22,6 +22,17 @@
       "x-introduced": "1.0",
       "default": ""
     },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "description": "written only for a term that is not active. A retired term stays listed and no statement uses it",
+      "x-introduced": "2.0",
+      "x-decides": "whether the names check allows the term's literal and reference",
+      "default": "active"
+    },
     "translations": {
       "type": "array",
       "items": {

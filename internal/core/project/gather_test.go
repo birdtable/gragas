@@ -18,7 +18,7 @@ func TestGatherGivesTheFilesAndTheDependenciesOfEachManifest(t *testing.T) {
 	w.SeedDependencies(root, "web/package.json", []model.Dependency{{Name: "react", Version: "^18", Ecosystem: model.EcosystemNode}})
 	p := w.Ports()
 
-	got, err := project.Gather(p.Tree, p.Dependencies, root, model.Every, []string{"app"})
+	got, err := project.Gather(p.Dependencies, root, []string{"go.mod", "main.go", "web/package.json"}, []string{"app"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,14 +43,14 @@ func TestGatherWithNoReaderHasNoDependenciesAndAManifestThatCannotBeReadIsAnErro
 	root := w.Seed("proj", map[string]string{"go.mod": "x"})
 	p := w.Ports()
 
-	got, err := project.Gather(p.Tree, nil, root, model.Every, nil)
+	got, err := project.Gather(nil, root, []string{"go.mod"}, nil)
 	if err != nil || len(got.Dependencies) != 0 || len(got.Paths) != 1 {
 		t.Errorf("no reader: %+v, %v; want the path and no dependencies", got, err)
 	}
 
 	bad := errors.New("go.mod is not a go.mod")
 	w.SeedDependenciesRefused(root, "go.mod", bad)
-	if _, err := project.Gather(p.Tree, p.Dependencies, root, model.Every, nil); !errors.Is(err, bad) {
+	if _, err := project.Gather(p.Dependencies, root, []string{"go.mod"}, nil); !errors.Is(err, bad) {
 		t.Errorf("a manifest that cannot be read: err = %v, want it to wrap %v", err, bad)
 	}
 }

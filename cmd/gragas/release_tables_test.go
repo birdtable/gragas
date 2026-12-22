@@ -14,10 +14,7 @@ import (
 // rules differ have one fingerprint.
 func TestAReleaseOfARulebookKeptAsTablesHoldsItsTableFiles(t *testing.T) {
 	t.Parallel()
-	_, dir, run, commit := tablesProject(t)
-	// no proof runs here, so the oldest engine is the one the rulebook claims
-	writeIn(t, dir, "rulebook.jsonl", strings.Replace(readIn(t, dir, "rulebook.jsonl"), "{", `{"min_engine":"1.0.0",`, 1))
-	commit()
+	_, dir, run, _ := tablesProject(t)
 	release := func(args ...string) (string, string) {
 		t.Helper()
 		out := t.TempDir()

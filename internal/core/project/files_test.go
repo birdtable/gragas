@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"bytes"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -22,7 +24,7 @@ type kind struct {
 	name   string
 	file   string
 	parse  func(file string, data []byte) (any, error)
-	render func(v any) []byte
+	render func(v any) ([]byte, error)
 	full   any
 	zero   any
 	// reads is the format the file's reader reads; 0 is 1, the first
@@ -32,15 +34,25 @@ type kind struct {
 // n is the format k's reader reads.
 func (k kind) n() int { return max(k.reads, 1) }
 
-// head is the line a file of k's newest format begins with.
-func (k kind) head() string { return fmt.Sprintf("format: %d\n", k.n()) }
+// head is the member a file of k's newest format holds.
+func (k kind) head() string { return fmt.Sprintf(`"format":%d`, k.n()) }
+
+// must is k's render of v, or a failed test.
+func (k kind) must(t testing.TB, v any) []byte {
+	t.Helper()
+	out, err := k.render(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
 
 func kinds() []kind {
 	return []kind{
 		{
-			name: "state", file: "proj/.gragas/state.yaml",
+			name: "state", file: "proj/.gragas/state.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseState(f, d) },
-			render: func(v any) []byte { return project.RenderState(v.(model.ProjectState)) },
+			render: func(v any) ([]byte, error) { return project.RenderState(v.(model.ProjectState)) },
 			full: model.ProjectState{
 				Format: 2,
 				Tools:  []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true, Step: "tools-file"}, {Name: "eslint", Version: "9.30.0"}},
@@ -53,22 +65,22 @@ func kinds() []kind {
 			zero: model.ProjectState{}, reads: 2,
 		},
 		{
-			name: "manifest", file: "proj/web/.gragas/manifest.yaml",
+			name: "manifest", file: "proj/web/.gragas/manifest.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseManifest(f, d) },
-			render: func(v any) []byte { return project.RenderManifest(v.(model.PackageManifest)) },
+			render: func(v any) ([]byte, error) { return project.RenderManifest(v.(model.PackageManifest)) },
 			full:   model.PackageManifest{Format: 1, Parts: []string{"base", "web"}, Kinds: []string{"service"}, Name: "storefront"},
 			zero:   model.PackageManifest{},
 		},
 		{
-			name: "waivers", file: "proj/.gragas/waivers.yaml",
+			name: "waivers", file: "proj/.gragas/waivers.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseWaivers(f, d) },
-			render: func(v any) []byte { return project.RenderWaivers(v.(model.Waivers)) },
+			render: func(v any) ([]byte, error) { return project.RenderWaivers(v.(model.Waivers)) },
 			full:   fullWaivers(), zero: model.Waivers{},
 		},
 		{
-			name: "baselines", file: "proj/.gragas/baselines.yaml",
+			name: "baselines", file: "proj/.gragas/baselines.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseBaselines(f, d) },
-			render: func(v any) []byte { return project.RenderBaselines(v.(model.Baselines)) },
+			render: func(v any) ([]byte, error) { return project.RenderBaselines(v.(model.Baselines)) },
 			full:   fullBaselines(), zero: model.Baselines{},
 		},
 	}
@@ -122,7 +134,7 @@ func TestEachFileParsesRendersAndRoundTrips(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			data := golden(t, k, "full.yaml")
+			data := golden(t, k, "full.json")
 			got, err := k.parse(k.file, data)
 			if err != nil {
 				t.Fatalf("parse of the golden: %v", err)
@@ -130,10 +142,10 @@ func TestEachFileParsesRendersAndRoundTrips(t *testing.T) {
 			if !reflect.DeepEqual(got, k.full) {
 				t.Errorf("parse of the golden = %+v\nwant %+v", got, k.full)
 			}
-			if out := k.render(k.full); !bytes.Equal(out, data) {
+			if out := k.must(t, k.full); !bytes.Equal(out, data) {
 				t.Errorf("render of the model =\n%s\nwant the golden:\n%s", out, data)
 			}
-			if out := k.render(got); !bytes.Equal(out, data) {
+			if out := k.must(t, got); !bytes.Equal(out, data) {
 				t.Errorf("render of the parse =\n%s\nwant the golden:\n%s", out, data)
 			}
 		})
@@ -147,12 +159,12 @@ func TestEachFileReadsItsLeast(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			data := golden(t, k, "least.yaml")
+			data := golden(t, k, "least.json")
 			got, err := k.parse(k.file, data)
 			if err != nil {
 				t.Fatalf("parse of the least golden: %v", err)
 			}
-			if out := k.render(got); !bytes.Equal(out, data) {
+			if out := k.must(t, got); !bytes.Equal(out, data) {
 				t.Errorf("render of the parse =\n%s\nwant the golden:\n%s", out, data)
 			}
 		})
@@ -163,7 +175,7 @@ func TestEachFileReadsItsLeast(t *testing.T) {
 // keeps under a .gragas folder there is one these readers take.
 const fixtureProjects = "../../host/assets/fixture/projects"
 
-// TestTheFixtureProjectsAreRead: each YAML file under a .gragas folder of the
+// TestTheFixtureProjectsAreRead: each JSON file under a .gragas folder of the
 // clean and weakened fixture projects is read by the reader of its name, and
 // what it reads renders, reads back and renders the same bytes. A file no reader is named
 // for is red, so the suite holds no file in a form nothing reads.
@@ -177,7 +189,7 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 		read := 0
 		root := filepath.Join(fixtureProjects, p)
 		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if ext := filepath.Ext(path); err != nil || d.IsDir() || ext != ".yaml" && ext != ".json" || filepath.Base(filepath.Dir(path)) != ".gragas" {
+			if ext := filepath.Ext(path); err != nil || d.IsDir() || ext != ".json" || filepath.Base(filepath.Dir(path)) != ".gragas" {
 				return err
 			}
 			rel, err := filepath.Rel(root, path)
@@ -217,9 +229,9 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 				t.Errorf("%s: %v", p, err)
 				return nil
 			}
-			out := k.render(got)
+			out := k.must(t, got)
 			back, err := k.parse(rel, out)
-			if err != nil || !bytes.Equal(k.render(back), out) {
+			if err != nil || !bytes.Equal(k.must(t, back), out) {
 				t.Errorf("%s: %s does not read back as it renders: %v", p, rel, err)
 			}
 			return nil
@@ -252,92 +264,103 @@ func TestEachFileRefusesAnUnknownKeyByFileAndLine(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			data := string(golden(t, k, "full.yaml"))
-			lines := strings.Count(data, "\n")
-			keys := map[string]string{
-				"state":     "format, tools, last_fetch and withdrawn",
-				"manifest":  "format, parts, kinds and name",
-				"waivers":   "format and waivers",
-				"baselines": "format and baselines",
-			}
-			what := map[string]string{"state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}
-			refusedAt(t, k, data+"colour: blue\n", lines+1, "colour is not a key of "+what[k.name]+": it holds "+keys[k.name])
+			doc := withMember(t, string(golden(t, k, "full.json")), func(m map[string]any) { m["colour"] = "blue" })
+			refusedUnknown(t, k, doc, "colour")
 		})
 	}
 	t.Run("waiver", func(t *testing.T) {
 		t.Parallel()
-		k := kinds()[2]
-		doc := "format: 1\nwaivers:\n  - id: w-1\n    rule: r\n    path: a.go\n    reason: Why.\n    kind: legacy\n    owner: o\n    expiry: 2027-01-01\n    created: {who: o, when: 2026-01-01}\n    state: active\n    severity: low\n"
-		refusedAt(t, k, doc, 12, "waiver w-1: severity is not a key of waiver w-1: it holds id, rule, path, reason, kind, owner, expiry, ticket, created, suppression, state and closed")
+		refusedUnknown(t, kinds()[2], editRow(t, waiverDoc, "severity", "low"), "severity")
 	})
 }
 
-// waiverDoc is a waiver with nothing wrong, a key a line from line 3:
-// id 3, rule 4, path 5, reason 6, kind 7, owner 8, expiry 9, created 10,
-// state 11.
-const waiverDoc = "format: 1\nwaivers:\n  - id: w-1\n    rule: r\n    path: a.go\n    reason: Why.\n    kind: legacy\n    owner: o\n    expiry: 2027-01-01\n    created: {who: o, when: 2026-01-01}\n    state: active\n"
+// refusedUnknown holds k's parse of doc to one refusal at line 1 that names key.
+func refusedUnknown(t *testing.T, k kind, doc, key string) {
+	t.Helper()
+	got, err := k.parse(k.file, []byte(doc))
+	var fe *project.FileError
+	if !errors.As(err, &fe) || !strings.HasPrefix(err.Error(), k.file+":1: is not ") || !strings.Contains(err.Error(), key) || !reflect.DeepEqual(got, k.zero) {
+		t.Errorf("parse of\n%s= %+v, %v\nwant a refusal naming %s", doc, got, err, key)
+	}
+}
 
-// baselineDoc is a baseline with nothing wrong, a key a line from line 3:
-// id 3, rule 4, tool 5, count 6, owner 7, zero_by 8, created 9,
-// last_counted 10.
-const baselineDoc = "format: 1\nbaselines:\n  - id: b-1\n    rule: r\n    tool: eslint\n    count: 3\n    owner: o\n    zero_by: 2027-01-01\n    created: {who: o, when: 2026-01-01}\n    last_counted: {who: ci, when: 2026-02-01}\n"
+// waiverDoc is a waiver with nothing wrong.
+const waiverDoc = `{"format":1,"waivers":[{"created":{"when":"2026-01-01","who":"o"},"expiry":"2027-01-01","id":"w-1","kind":"legacy","owner":"o","path":"a.go","reason":"Why.","rule":"r","state":"active"}]}` + "\n"
 
-func edit(doc, key, value string) string {
-	lines := strings.SplitAfter(doc, "\n")
-	for i, l := range lines {
-		if strings.HasPrefix(strings.TrimLeft(l, " -"), key+":") {
-			lead := l[:len(l)-len(strings.TrimLeft(l, " -"))]
-			lines[i] = ""
-			if value != "" {
-				lines[i] = lead + key + ": " + value + "\n"
-			} else if strings.HasSuffix(lead, "- ") {
-				lines[i] = lead[:len(lead)-2] + "  "
+// baselineDoc is a baseline with nothing wrong.
+const baselineDoc = `{"baselines":[{"count":3,"created":{"when":"2026-01-01","who":"o"},"id":"b-1","last_counted":{"when":"2026-02-01","who":"ci"},"owner":"o","rule":"r","tool":"eslint","zero_by":"2027-01-01"}],"format":1}` + "\n"
+
+// withMember is doc after change, as one canonical line.
+func withMember(t testing.TB, doc string, change func(map[string]any)) string {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(doc), &m); err != nil {
+		t.Fatal(err)
+	}
+	change(m)
+	line, err := jsonl.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(line)
+}
+
+// editRow is doc with key of its first row set to value, or taken out for nil.
+func editRow(t testing.TB, doc, key string, value any) string {
+	t.Helper()
+	return withMember(t, doc, func(m map[string]any) {
+		for _, list := range []string{"waivers", "baselines"} {
+			if rows, ok := m[list].([]any); ok {
+				row := rows[0].(map[string]any)
+				row[key] = value
+				if value == nil {
+					delete(row, key)
+				}
 			}
 		}
-	}
-	return strings.Join(lines, "")
+	})
 }
 
 func TestWaiversAndBaselinesRefuseABadDateByFileAndLine(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[2], edit(waiverDoc, "expiry", "2027-02-30"), 9, `waiver w-1: expiry "2027-02-30" is not a date: write it YYYY-MM-DD, a real day`)
-	refusedAt(t, kinds()[2], edit(waiverDoc, "expiry", "soon"), 9, `waiver w-1: expiry "soon" is not a date: write it YYYY-MM-DD, a real day`)
-	refusedAt(t, kinds()[3], edit(baselineDoc, "zero_by", "2027-1-1"), 8, `baseline b-1: zero_by "2027-1-1" is not a date: write it YYYY-MM-DD, a real day`)
+	refusedAt(t, kinds()[2], editRow(t, waiverDoc, "expiry", "2027-02-30"), 1, `waiver w-1: expiry "2027-02-30" is not a date: write it YYYY-MM-DD, a real day`)
+	refusedAt(t, kinds()[2], editRow(t, waiverDoc, "expiry", "soon"), 1, `waiver w-1: expiry "soon" is not a date: write it YYYY-MM-DD, a real day`)
+	refusedAt(t, kinds()[3], editRow(t, baselineDoc, "zero_by", "2027-1-1"), 1, `baseline b-1: zero_by "2027-1-1" is not a date: write it YYYY-MM-DD, a real day`)
 }
 
 func TestWaiversAndBaselinesRefuseAMissingOwnerByFileAndLine(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[2], edit(waiverDoc, "owner", ""), 3, "waiver w-1: has no owner: write it")
-	refusedAt(t, kinds()[3], edit(baselineDoc, "owner", ""), 3, "baseline b-1: has no owner: write it")
+	refusedAt(t, kinds()[2], editRow(t, waiverDoc, "owner", nil), 1, "waiver w-1: has no owner: write it")
+	refusedAt(t, kinds()[3], editRow(t, baselineDoc, "owner", nil), 1, "baseline b-1: has no owner: write it")
 }
 
 func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 	t.Parallel()
 	k := kinds()[2]
-	refusedAt(t, k, edit(waiverDoc, "kind", "nuisance"), 7, `waiver w-1: kind "nuisance" is not one of false-positive, planned-fix, accepted-risk and legacy`)
-	refusedAt(t, k, edit(waiverDoc, "state", "closed"), 11, "waiver w-1: is closed and has no closed: write who closed it, on which day, and why")
-	refusedAt(t, k, waiverDoc+strings.TrimPrefix(waiverDoc, "format: 1\nwaivers:\n"), 12, "waiver w-1: id w-1 is written twice: an id is a waiver's alone")
-	refusedAt(t, k, edit(waiverDoc, "path", "../elsewhere.go"), 5, `waiver w-1: path "../elsewhere.go" is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step`)
+	refusedAt(t, k, editRow(t, waiverDoc, "kind", "nuisance"), 1, `waiver w-1: kind "nuisance" is not one of false-positive, planned-fix, accepted-risk and legacy`)
+	refusedAt(t, k, editRow(t, waiverDoc, "state", "closed"), 1, "waiver w-1: is closed and has no closed: write who closed it, on which day, and why")
+	refusedAt(t, k, withMember(t, waiverDoc, func(m map[string]any) { m["waivers"] = append(m["waivers"].([]any), m["waivers"].([]any)[0]) }), 1, "waiver w-1: id w-1 is written twice: an id is a waiver's alone")
+	refusedAt(t, k, editRow(t, waiverDoc, "path", "../elsewhere.go"), 1, `waiver w-1: path "../elsewhere.go" is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step`)
 }
 
 // TestWaiversAndBaselinesRefuseAMissingList: the list is the file, and its
 // schema requires it, so a file with none is refused and not read as empty.
 func TestWaiversAndBaselinesRefuseAMissingList(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kindNamed(t, "waivers"), "format: 1\n", 1, "has no waivers: write it")
-	refusedAt(t, kindNamed(t, "baselines"), "format: 1\n", 1, "has no baselines: write it")
+	refusedAt(t, kindNamed(t, "waivers"), "{\"format\":1}\n", 1, "has no waivers: write it")
+	refusedAt(t, kindNamed(t, "baselines"), "{\"format\":1}\n", 1, "has no baselines: write it")
 }
 
 func TestBaselinesRefuseANegativeCount(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[3], edit(baselineDoc, "count", "-1"), 6, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
+	refusedAt(t, kinds()[3], editRow(t, baselineDoc, "count", -1), 1, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
 }
 
 func TestTheManifestNeedsAPart(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kinds()[1], "format: 1\nparts: []\n", 2, "parts is empty: name at least one")
-	refusedAt(t, kinds()[1], "format: 1\nkinds: [service]\n", 1, "has no parts: write it")
-	refusedAt(t, kinds()[1], "format: 1\nparts: [base, base]\n", 2, "parts names base twice")
+	refusedAt(t, kinds()[1], `{"format":1,"parts":[]}`+"\n", 1, "parts is empty: name at least one")
+	refusedAt(t, kinds()[1], `{"format":1,"kinds":["service"]}`+"\n", 1, "has no parts: write it")
+	refusedAt(t, kinds()[1], `{"format":1,"parts":["base","base"]}`+"\n", 1, "parts names base twice")
 }
 
 // TestANewerFileIsNotReadyNamingBoth holds every file to a
@@ -348,7 +371,7 @@ func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			doc := strings.Replace(string(golden(t, k, "full.yaml")), k.head(), "format: 7\n", 1)
+			doc := strings.Replace(string(golden(t, k, "full.json")), k.head(), `"format":7`, 1)
 			got, err := k.parse(k.file, []byte(doc))
 			nf, ok := errors.AsType[*project.NewerFile](err)
 			want := k.file + ":1: " + what[k.name] + " is format 7, and this gragas reads " + what[k.name] + " format " + fmt.Sprint(k.n()) + ": install a gragas that reads " + what[k.name] + " format 7"
@@ -364,15 +387,15 @@ func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 func TestAnEmptyListReadsAsNone(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ k, doc string }{
-		{"state", "format: 2\nwithdrawn: []\n"},
-		{"manifest", "format: 1\nparts: [base]\nkinds: []\n"},
+		{"state", `{"format":2,"withdrawn":[]}` + "\n"},
+		{"manifest", `{"format":1,"kinds":[],"parts":["base"]}` + "\n"},
 	} {
 		k := kindNamed(t, c.k)
 		got, err := k.parse(k.file, []byte(c.doc))
 		if err != nil {
 			t.Fatalf("%s: %v", c.k, err)
 		}
-		again, err := k.parse(k.file, k.render(got))
+		again, err := k.parse(k.file, k.must(t, got))
 		if err != nil || !reflect.DeepEqual(again, got) {
 			t.Errorf("%s: %+v reads back as %+v, %v", c.k, got, again, err)
 		}
@@ -396,11 +419,11 @@ func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			doc := string(golden(t, k, "full.yaml"))
+			doc := string(golden(t, k, "full.json"))
 			what := map[string]string{"state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}[k.name]
-			refusedAt(t, k, strings.Replace(doc, k.head(), "format: 0\n", 1), 1, "format 0 is not a format of "+what+", whose first is 1: write format: "+fmt.Sprint(k.n()))
-			refusedAt(t, k, strings.Replace(doc, k.head(), "format: one\n", 1), 1, "format must be a whole number, "+fmt.Sprint(k.n())+", and it is 'one'")
-			refusedAt(t, k, strings.Replace(doc, k.head(), "", 1), 1, "has no format key: write format: "+fmt.Sprint(k.n()))
+			refusedAt(t, k, strings.Replace(doc, k.head(), `"format":0`, 1), 1, "format 0 is not a format of "+what+", whose first is 1: write "+k.head())
+			refusedAt(t, k, strings.Replace(doc, k.head(), `"format":"one"`, 1), 1, "format must be a whole number, "+fmt.Sprint(k.n()))
+			refusedAt(t, k, withMember(t, doc, func(m map[string]any) { delete(m, "format") }), 1, "has no format key: write "+k.head())
 		})
 	}
 }
@@ -410,10 +433,10 @@ func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {
 // the parser reads back the same.
 func fuzzFile(f *testing.F, k kind) {
 	f.Helper()
-	for _, name := range []string{"full.yaml", "least.yaml"} {
+	for _, name := range []string{"full.json", "least.json"} {
 		f.Add(golden(f, k, name))
 	}
-	for _, doc := range []string{"", "- a\n", "format: 1\n", "format: 2\n", "format: 0\n", "format: 1\nformat: 1\n"} {
+	for _, doc := range []string{"", "[1]\n", `{"format":1}` + "\n", `{"format":2}` + "\n", `{"format":0}` + "\n", `{"format":1,"format":1}` + "\n"} {
 		f.Add([]byte(doc))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -429,7 +452,7 @@ func fuzzFile(f *testing.F, k kind) {
 			}
 			return
 		}
-		out := k.render(got)
+		out := k.must(t, got)
 		again, err := k.parse(k.file, out)
 		if err != nil || !reflect.DeepEqual(again, got) {
 			t.Fatalf("parse of %q = %+v; its render\n%s\nreads back as %+v, %v", data, got, out, again, err)
@@ -442,23 +465,21 @@ func FuzzManifest(f *testing.F)  { fuzzFile(f, kinds()[1]) }
 func FuzzWaivers(f *testing.F)   { fuzzFile(f, kinds()[2]) }
 func FuzzBaselines(f *testing.F) { fuzzFile(f, kinds()[3]) }
 
-// TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource: format 1 kept
-// one withdrawn list and one last fetch for the whole file, with no word of
-// the rulebook either came from, so it reads as no list and no fetch (its tools
-// stay); format 2 keeps a list for each source, and a source twice is refused.
+// TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource: a format 1
+// file reads as its tools, with no list and no fetch; format 2 keeps a list for each source, and a source twice is refused.
 func TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "state")
-	one := "format: 1\ntools:\n  - {name: eslint, version: 9.30.0}\nlast_fetch: \"2026-12-01\"\nwithdrawn: [1.0.1]\n"
+	one := `{"format":1,"tools":[{"name":"eslint","tested":false,"version":"9.30.0"}]}` + "\n"
 	got, err := k.parse(k.file, []byte(one))
 	want := model.ProjectState{Format: 1, Tools: []model.StateTool{{Name: "eslint", Version: "9.30.0"}}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("parse of a format 1 file = %+v, %v; want %+v with no list and no fetch", got, err, want)
 	}
-	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a, read: \"2026-12-01\"}\n  - {source: a, read: \"2026-12-02\"}\n"); err != "proj/.gragas/state.yaml:2: withdrawn: the source a is listed twice: keep one list for it" {
+	if err := stateRefusal(k, `{"format":2,"withdrawn":[{"read":"2026-12-01","source":"a"},{"read":"2026-12-02","source":"a"}]}`+"\n"); err != "proj/.gragas/state.json:1: withdrawn: the source a is listed twice: keep one list for it" {
 		t.Errorf("a source listed twice = %q", err)
 	}
-	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a}\n"); err != "proj/.gragas/state.yaml:3: withdrawn list a: has no read: write it" {
+	if err := stateRefusal(k, `{"format":2,"withdrawn":[{"source":"a"}]}`+"\n"); err != "proj/.gragas/state.json:1: withdrawn list a: has no read: write it" {
 		t.Errorf("a list with no day = %q", err)
 	}
 }
@@ -471,9 +492,9 @@ func TestFormatTwoStateRefusesTheFormatOneLastFetch(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "state")
 	const why = "last_fetch is not a key of the state file in format 2: each withdrawn list holds the day it was read, under read. Take last_fetch out"
-	refusedAt(t, k, "format: 2\nlast_fetch: \"2026-12-01\"\n", 2, why)
-	refusedAt(t, k, "format: 2\nwithdrawn:\n  - {source: a, read: \"2026-12-01\"}\nlast_fetch: \"2026-12-02\"\n", 4, why)
-	refusedAt(t, k, "format: 2\nlast_fetch:\n", 2, why)
+	refusedAt(t, k, `{"format":2,"last_fetch":"2026-12-01"}`+"\n", 1, why)
+	refusedAt(t, k, `{"format":2,"last_fetch":"2026-12-02","withdrawn":[{"read":"2026-12-01","source":"a"}]}`+"\n", 1, why)
+	refusedAt(t, k, `{"format":2,"last_fetch":null}`+"\n", 1, why)
 }
 
 func stateRefusal(k kind, doc string) string {
@@ -492,7 +513,7 @@ func stateRefusal(k kind, doc string) string {
 func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "state")
-	doc := "format: 2\nwithdrawn:\n  - source: a\n    read: \"2026-12-01\"\n    releases: [1.0.1]\n    archived: {successor: \"https://example.com/next.git\", date: \"2026-11-10\"}\n  - {source: b, read: \"2026-12-01\"}\n"
+	doc := `{"format":2,"withdrawn":[{"archived":{"date":"2026-11-10","successor":"https://example.com/next.git"},"read":"2026-12-01","releases":["1.0.1"],"source":"a"},{"read":"2026-12-01","source":"b"}]}` + "\n"
 	got, err := k.parse(k.file, []byte(doc))
 	if err != nil {
 		t.Fatalf("parse of a kept archive = %v", err)
@@ -502,18 +523,60 @@ func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 	if a := st.List("a").Archived; a == nil || *a != *want || st.List("b").Archived != nil {
 		t.Errorf("archives read = %+v and %+v; want %+v for a and none for b", st.List("a").Archived, st.List("b").Archived, want)
 	}
-	again, err := k.parse(k.file, k.render(got))
+	again, err := k.parse(k.file, k.must(t, got))
 	if err != nil || !reflect.DeepEqual(again, got) {
 		t.Errorf("render of %+v reads back as %+v, %v", got, again, err)
 	}
+	line := func(archived string) string {
+		return `{"format":2,"withdrawn":[{"archived":` + archived + `,"read":"2026-12-01","source":"a"}]}` + "\n"
+	}
+	refusedUnknown(t, k, line(`{"date":"2026-11-10","successor":"s","why":"w"}`), "why")
 	for archived, want := range map[string]string{
-		"{successor: s, date: \"2026-11-10\", why: w}": "why is not a key of the archive: it holds successor and date",
-		"{date: \"2026-11-10\"}":                       "has no successor: write it",
-		"{successor: s}":                               "has no date: write it",
+		`{"date":"2026-11-10"}`: "has no successor: write it",
+		`{"successor":"s"}`:     "has no date: write it",
 	} {
-		err := stateRefusal(k, "format: 2\nwithdrawn:\n  - source: a\n    read: \"2026-12-01\"\n    archived: "+archived+"\n")
-		if want = "proj/.gragas/state.yaml:5: the archive: " + want; err != want {
+		err := stateRefusal(k, line(archived))
+		if want = "proj/.gragas/state.json:1: the archive: " + want; err != want {
 			t.Errorf("archived: %s = %q; want %q", archived, err, want)
 		}
+	}
+}
+
+// TestAProjectFileOfSixteenMiBIsReadAndOneByteMoreRefused holds the longest
+// line read of a project's file. Planted failure: no bound, the longer line
+// read.
+// boundary: maxFileLine (16 MiB is read, 16 MiB and a byte is refused)
+func TestAProjectFileOfSixteenMiBIsReadAndOneByteMoreRefused(t *testing.T) {
+	t.Parallel()
+	const head, tail = `{"format":2,"tools":[{"name":"`, `","tested":false,"version":"1"}]}`
+	for _, c := range []struct {
+		line int
+		read bool
+	}{{16 << 20, true}, {16<<20 + 1, false}} {
+		doc := head + strings.Repeat("x", c.line-len(head)-len(tail)) + tail + "\n"
+		_, err := project.ParseState("state.json", []byte(doc))
+		if (err == nil) != c.read {
+			t.Errorf("a line of %d bytes: error %.200v, want read %v", c.line, err, c.read)
+		}
+	}
+}
+
+// TestAProjectFileLaidOutByHandIsRefused: a project's file is one canonical
+// line, so a space, or members out of byte order, is refused. Planted failure:
+// the reader taking any JSON, and the next write moving bytes the run did not
+// change.
+func TestAProjectFileLaidOutByHandIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, doc := range map[string]string{
+		"a space":              "{\"format\": 1,\"waivers\":[]}\n",
+		"members out of order": "{\"waivers\":[],\"format\":1}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := project.ParseWaivers("waivers.json", []byte(doc))
+			if err == nil || !strings.Contains(err.Error(), "is not one canonical line of JSON") {
+				t.Errorf("parse of %q: error %v, want it refused as not canonical", doc, err)
+			}
+		})
 	}
 }

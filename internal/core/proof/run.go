@@ -33,7 +33,7 @@ var ErrOutput = errors.New("the tool's output is refused")
 // over the fixtures placed in sc (their paths relative to sc.Dir), with the
 // job's config set, and answers what the read came to. A context imports no
 // other (arch.ports.8), so the operation hands it core/plugins' Findings read
-// over the Steps port, bound to sc at the request's level, as plugin record
+// over the Steps port, bound to sc at the job's level, as plugin record
 // binds it. An error matching port.ErrStepNotReady says the
 // tool is not on this machine: the job's cells are not run, tool missing.
 type Findings func(ctx context.Context, j Job, sc model.Scratch, fixtures []string) (Side, error)
@@ -83,9 +83,9 @@ type Job struct {
 	// release and commit, not the toolchain it was built with. Level is the
 	// proof level it is run at, isolated or sandboxed. Both are of the run,
 	// not of the tool: Inputs holds them, so a cell is stale under another
-	// engine or another level. The caller plans and runs with one Engine;
-	// RunHeld sets Level from its Request, so no cell is keyed by a level its
-	// run was not asked for.
+	// engine or another level. The caller plans and runs with one Engine. A job
+	// at Sandboxed is run there under a Request of a lower level; any other is
+	// run at the Request's, so no cell is keyed by a level it was not run at.
 	Engine string
 	Level  model.Level
 	// Checkers is the digest of the checker code each case's binding names,
@@ -191,7 +191,9 @@ func runJobs(ctx context.Context, ports port.Ports, req Request) (cells []model.
 	}
 	req.Hint = once(req.Hint)
 	for _, j := range req.Jobs {
-		j.Level = req.Level
+		if j.Level != model.Sandboxed {
+			j.Level = req.Level
+		}
 		got, jerr := runJob(ctx, ports, req, j)
 		if jerr != nil {
 			return nil, fmt.Errorf("%s %s: %w", j.Tool, j.Version, jerr)
@@ -274,7 +276,7 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 	}
 	for k, i := range at {
 		cells[i].Result, cells[i].Reason = results[k].truth, results[k].reason
-		cells[i].Reached = reached(req, results[k].truth)
+		cells[i].Reached = reached(j, results[k].truth)
 	}
 	return cells, nil
 }
@@ -295,12 +297,12 @@ func cellOf(j Job, c Case, r model.Truth, why model.Reason) model.Cell {
 	}
 }
 
-// reached is the proof level a case's run reached: the level asked, for a
+// reached is the proof level a case's run reached: the level of its job, for a
 // case that ran to a pass or a fail, since prepare refuses a scratch that
 // reached any other; and none for a case not run, which reached no level.
-func reached(req Request, r model.Truth) model.ProofLevel {
+func reached(j Job, r model.Truth) model.ProofLevel {
 	if r == model.TruthPass || r == model.TruthFail {
-		return model.ProofLevel(req.Level)
+		return model.ProofLevel(j.Level)
 	}
 	return ""
 }
@@ -672,11 +674,11 @@ func fixturesOf(j Job, batch []placed, files func(placed) []model.File) []model.
 	return fixtures
 }
 
-// prepare makes the folder of one side and refuses a level lower than asked.
+// prepare makes the folder of one side and refuses a level lower than the job's.
 func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures []model.File) (model.Scratch, error) {
-	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB, Resolve: cmp.Or(j.Resolve, req.Resolve)})
+	sc, err := sb.Prepare(ctx, model.Prepare{Level: j.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB, Resolve: cmp.Or(j.Resolve, req.Resolve)})
 	if errors.Is(err, port.ErrUnavailable) {
-		if req.Level == model.Sandboxed {
+		if j.Level == model.Sandboxed {
 			return model.Scratch{}, &sandboxGone{err}
 		}
 		return model.Scratch{}, fmt.Errorf("%w: %w", ErrLevel, err)
@@ -684,9 +686,9 @@ func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures 
 	if err != nil {
 		return model.Scratch{}, err
 	}
-	if sc.Level != req.Level {
+	if sc.Level != j.Level {
 		rerr := sb.Release(sc)
-		return model.Scratch{}, errors.Join(fmt.Errorf("%w: %s was asked and %s was reached", ErrLevel, req.Level, sc.Level), rerr)
+		return model.Scratch{}, errors.Join(fmt.Errorf("%w: %s was asked and %s was reached", ErrLevel, j.Level, sc.Level), rerr)
 	}
 	return sc, nil
 }
