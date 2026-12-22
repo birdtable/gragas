@@ -30,7 +30,9 @@ const LockFormat = 1
 // for the refusals, and data its bytes. The lock is one line of canonical
 // JSON (RFC 8785, written by WriteLockRecord), so a line written another way
 // is refused, as is a member the record does not name, a member written
-// twice, and a second line. A refusal is a *FileError naming the file.
+// twice, one missing or null, and a second line. A lock read is one that
+// WriteLockRecord writes back to the same bytes. A refusal is a *FileError
+// naming the file.
 func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 	refuse := func(line int, format string, a ...any) (model.LockRecord, error) {
 		return model.LockRecord{}, &FileError{Finding{Path: file, Line: line, Msg: fmt.Sprintf(format, a...)}}
@@ -56,6 +58,11 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 	}
 	if msg := lockFault(out); msg != "" {
 		return refuse(1, "%s", msg)
+	}
+	// A missing or null member decodes to its zero value, which lockFault
+	// lets by where that is a value the lock may hold, as an empty commit is.
+	if back, err := WriteLockRecord(out); err != nil || !bytes.Equal(back, data) {
+		return refuse(1, "a member is missing or null: write every member of the lock, commit as \"\" for a release read from a folder")
 	}
 	return out, nil
 }
