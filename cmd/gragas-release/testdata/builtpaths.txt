@@ -1,0 +1,9 @@
+# Built paths that are not plain, one per line, each refused on every system.
+/x
+../x
+dist/../x
+C:x
+C:/x
+\\host\share\x
+dist\x
+dist/C:x
