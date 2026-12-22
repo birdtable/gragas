@@ -129,8 +129,8 @@ func TestAQueryEndsOnTheWordOfItsError(t *testing.T) {
 }
 
 // TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame: with --hook a query
-// that could be read exits 0 when it is answered, when a package declares no
-// tag, and when no rules are there yet; every other end keeps its own code, and
+// that could be read exits 0 when it is answered, when a tag is not declared,
+// and when no rules are there yet; every other end keeps its own code, and
 // each end is said as it is without the flag. The table has a row that ends on
 // each word of query's own and of a run's faults, so a new word needs a row.
 // Risk: a hook that stops the work for a question nobody could answer, or one
@@ -138,7 +138,7 @@ func TestAQueryEndsOnTheWordOfItsError(t *testing.T) {
 func TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame(t *testing.T) {
 	t.Parallel()
 	const sql = "SELECT 1"
-	undeclared := []model.Undeclared{{Dimension: "kind", Warns: true, Packages: []string{"b"}}}
+	undeclared := []model.Undeclared{{Dimension: "kind", Warns: true}}
 	words := map[model.Word]bool{}
 	for name, c := range map[string]struct {
 		s      session
@@ -148,7 +148,7 @@ func TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame(t *testing.T) {
 	}{
 		"an answer":                              {session{}, nil, model.Done, 0},
 		"rules it could not decide":              {session{answer: model.QueryAnswer{Undeclared: undeclared, Undecided: 3}}, nil, model.Done, 0},
-		"a package that declares no tag":         {session{answer: model.QueryAnswer{Refused: "b declares no kind"}}, nil, model.Refused, 0},
+		"a tag that is not declared":             {session{answer: model.QueryAnswer{Refused: "no kind is declared"}}, nil, model.Refused, 0},
 		"no rulebook":                            {session{err: coreapi.ErrNoBook}, nil, model.NotReady, 0},
 		"two rulebooks":                          {session{err: coreapi.ErrTwoBooks}, nil, model.NotReady, exit.NotReady},
 		"not ready, and no cause is known":       {session{err: coreapi.ErrNotReady}, nil, model.NotReady, exit.NotReady},
@@ -157,7 +157,7 @@ func TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame(t *testing.T) {
 		"a query not in the tables' language":    {session{err: &coreapi.QueryRefused{Msg: "no"}}, nil, model.Refused, exit.Refused},
 		"a param typed wrong":                    {session{}, []string{"--param", "=1"}, model.Usage, exit.Usage},
 		"a disk that fails":                      {session{err: errors.New("read")}, nil, model.Failed, exit.Failed},
-		"a refusal that could not be said":       {session{mute: true, answer: model.QueryAnswer{Refused: "b declares no kind"}}, nil, model.Refused, exit.Failed},
+		"a refusal that could not be said":       {session{mute: true, answer: model.QueryAnswer{Refused: "no kind is declared"}}, nil, model.Refused, exit.Failed},
 		"a not-ready end that could not be said": {session{mute: true, err: coreapi.ErrNoBook}, nil, model.NotReady, exit.Failed},
 	} {
 		plain, hook := c.s, c.s
@@ -183,22 +183,22 @@ func TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame(t *testing.T) {
 	}
 }
 
-// TestTheLeadShowsEachCellAndEachPackageNotKnownInFull: a missing value is
-// told from an empty text, a number is not cut, and what the packages leave open
-// is said also when no row answers.
+// TestTheLeadShowsEachCellAndWhatIsNotDecidedInFull: a missing value is told
+// from an empty text, a number is not cut, and the rules that could not be
+// decided are said also when no row answers.
 // Risk: an answer read as whole that is not.
-func TestTheLeadShowsEachCellAndEachPackageNotKnownInFull(t *testing.T) {
+func TestTheLeadShowsEachCellAndWhatIsNotDecidedInFull(t *testing.T) {
 	t.Parallel()
-	missing := []model.Undeclared{{Dimension: "kind", Warns: true, Tags: []string{"kind:cli"}, Packages: []string{"a/b"}, DeclaredIn: "pin.json"}}
+	missing := []model.Undeclared{{Dimension: "kind", Warns: true, Tags: []string{"kind:cli"}, DeclaredIn: "pin.json"}}
 	got := lead(model.QueryAnswer{Rows: model.StoreRows{Columns: []string{"a", "b"}, Rows: [][]any{{nil, ""}, {0.1, int64(7)}, {math.Inf(1), true}}}, Undeclared: missing, Undecided: 2})
 	want := []model.Block{
 		model.Table{Columns: []model.Column{{Title: "a", Priority: 2}, {Title: "b", Priority: 1}}, Rows: [][]string{{"null", ""}, {"0.1", "7"}, {"+Inf", "true"}}},
-		model.Note{Text: "2 rules could not be decided: the package a/b declares no kind (kind:cli): add one to tags in pin.json, which a package's own manifest narrows"},
+		model.Note{Text: "2 rules could not be decided: this project declares no kind (kind:cli): add one to tags in pin.json"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("lead = %#v, want %#v", got, want)
 	}
 	if got := lead(model.QueryAnswer{Undeclared: missing, Undecided: 2}); len(got) != 2 || !reflect.DeepEqual(got[0], model.Note{Text: "no row answers the query"}) {
-		t.Errorf("no row: lead = %#v, want its note and the package's", got)
+		t.Errorf("no row: lead = %#v, want its note and the rules not decided", got)
 	}
 }

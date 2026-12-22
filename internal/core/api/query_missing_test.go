@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -115,50 +114,34 @@ func TestAQueryStoppedWithoutTheTagsCountsAsReadingThem(t *testing.T) {
 	}
 }
 
-// TestWhatAPackageLeavesOpenIsSaidInWords: the refusal and the lines beside an
-// answer name the dimension, its tags, the first packages and how many more, and
-// the file that takes a tag; a dimension no pin takes a tag of says so. A
-// dimension that warns never refuses, and one that refuses is no line.
-// Risk: a person is told to declare a tag where none is taken, or is not told
-// which package.
-func TestWhatAPackageLeavesOpenIsSaidInWords(t *testing.T) {
+// TestAnUndeclaredTagIsSaidInWords: the refusal and the line beside an answer
+// name the dimension, its tags and the file that takes one; a dimension no pin
+// takes a tag of says so. A dimension that warns never refuses, and one that
+// refuses is in no line beside rows.
+// Risk: a person is told to declare a tag where none is taken.
+func TestAnUndeclaredTagIsSaidInWords(t *testing.T) {
 	t.Parallel()
-	kind := model.Undeclared{Dimension: "kind", Tags: []string{"kind:cli", "kind:library"}, Packages: []string{"a", "b", "c", "d", "e"}, DeclaredIn: ".gragas/pin.json"}
-	language := model.Undeclared{Dimension: "language", Tags: []string{"language:go"}, Packages: []string{"a"}}
+	kind := model.Undeclared{Dimension: "kind", Tags: []string{"kind:cli", "kind:library"}, DeclaredIn: ".gragas/pin.json"}
+	language := model.Undeclared{Dimension: "language", Tags: []string{"language:go"}}
 	warns := func(u model.Undeclared) model.Undeclared { u.Warns = true; return u }
-	const kinds = "the packages a, b, c and 2 more declare no kind (kind:cli, kind:library): add one to tags in .gragas/pin.json, which a package's own manifest narrows"
-	const languages = "the package a declares no language (language:go), and a pin takes no tag of it, so the rulebook has to ask for none"
+	const kinds = "this project declares no kind (kind:cli, kind:library): add one to tags in .gragas/pin.json"
+	const languages = "this project declares no language (language:go), and a pin takes no tag of it, so the rulebook has to ask for none"
 	for name, c := range map[string]struct {
-		dims  []model.Undeclared
-		every bool
-		want  string
+		a       model.QueryAnswer
+		refusal string
+		notes   []string
 	}{
-		"both":                 {[]model.Undeclared{kind, language}, false, "which rules apply is not known: " + kinds + "; " + languages},
-		"one that warns":       {[]model.Undeclared{warns(kind), language}, false, "which rules apply is not known: " + languages},
-		"none that refuses":    {[]model.Undeclared{warns(kind)}, true, ""},
-		"no package asked for": {[]model.Undeclared{{Dimension: "kind", Others: []string{"a"}}}, false, ""},
+		"nothing open":      {model.QueryAnswer{}, "", nil},
+		"both refuse":       {model.QueryAnswer{Undeclared: []model.Undeclared{kind, language}}, "which rules apply is not known: " + kinds + "; " + languages, nil},
+		"one of two warns":  {model.QueryAnswer{Undeclared: []model.Undeclared{warns(kind), language}}, "which rules apply is not known: " + languages, nil},
+		"rules not decided": {model.QueryAnswer{Undecided: 1, Undeclared: []model.Undeclared{warns(kind), warns(language)}}, "", []string{"1 rule could not be decided: " + kinds + "; " + languages}},
+		"all decided":       {model.QueryAnswer{Undeclared: []model.Undeclared{warns(kind)}}, "", nil},
 	} {
-		if got := undeclaredRefusal(c.dims, c.every); got != c.want {
-			t.Errorf("%s: the refusal is %q, want %q", name, got, c.want)
+		if got := undeclaredRefusal(c.a.Undeclared); got != c.refusal {
+			t.Errorf("%s: the refusal is %q, want %q", name, got, c.refusal)
 		}
-	}
-	if got := undeclaredRefusal([]model.Undeclared{language}, true); !strings.Contains(got, "--file narrows it") {
-		t.Errorf("with no path the refusal is %q, want it to name --file", got)
-	}
-	for name, c := range map[string]struct {
-		a    model.QueryAnswer
-		want []string
-	}{
-		"nothing open": {model.QueryAnswer{}, nil},
-		"rules not decided": {model.QueryAnswer{Undecided: 1, Undeclared: []model.Undeclared{warns(kind), warns(language)}},
-			[]string{"1 rule could not be decided: " + kinds + "; " + languages}},
-		"others alone": {model.QueryAnswer{Undeclared: []model.Undeclared{{Dimension: "kind", Others: []string{"b", "c"}}}},
-			[]string{"complete for the packages asked about; 2 other packages declare no kind: b, c"}},
-		"both": {model.QueryAnswer{Undecided: 2, Undeclared: []model.Undeclared{{Dimension: "language", Warns: true, Packages: []string{"a"}, Others: []string{"b"}}}},
-			[]string{"2 rules could not be decided: the package a declares no language, and a pin takes no tag of it, so the rulebook has to ask for none", "1 other package declares no language: b"}},
-	} {
-		if got := QueryNotes(c.a); !slices.Equal(got, c.want) {
-			t.Errorf("%s: the lines are %q, want %q", name, got, c.want)
+		if got := QueryNotes(c.a); !slices.Equal(got, c.notes) {
+			t.Errorf("%s: the lines are %q, want %q", name, got, c.notes)
 		}
 	}
 }

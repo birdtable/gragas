@@ -14,16 +14,12 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// judged is out, the answer of q over f, with what the packages asked about
-// leave open. Where a package declares no tag of a dimension that asks for one,
-// which rules apply to it is not known: a query about it is refused, with no
+// judged is out, the answer of q over f, with what the project's tags leave
+// open. Where a project declares no tag of a dimension that asks for one, which
+// rules apply is not known: a query that reads the tags is refused, with no
 // rows, or answered with the number of rules that could not be decided, as the
-// rulebook says of the dimension.
-//
-// Which packages a query asks about: none when it runs without the tags of
-// packages and files; else the packages that hold its paths; else, with no
-// path, every package. A WHERE that names a package is not read, so such a
-// query is refused too often and never too seldom.
+// rulebook says of the dimension. One that runs without the tags of packages
+// and files is answered as it is.
 func judged(ctx context.Context, s port.Store, f loadedFacts, q model.QueryAsk, files []string, out model.QueryAnswer) (model.QueryAnswer, error) {
 	if len(f.missing) == 0 {
 		return out, nil
@@ -32,14 +28,14 @@ func judged(ctx context.Context, s port.Store, f loadedFacts, q model.QueryAsk, 
 	if err != nil || !reads {
 		return out, err
 	}
-	if out.Undeclared, err = undeclared(ctx, f, files); err != nil {
+	if out.Undeclared, err = undeclared(ctx, f); err != nil {
 		return out, err
 	}
-	if out.Refused = undeclaredRefusal(out.Undeclared, files == nil); out.Refused != "" {
+	if out.Refused = undeclaredRefusal(out.Undeclared); out.Refused != "" {
 		out.Rows = model.StoreRows{}
 		return out, nil
 	}
-	out.Undecided, err = undecided(ctx, f.rb, out.Undeclared)
+	out.Undecided, err = undecided(ctx, f, out.Undeclared, files)
 	return out, err
 }
 
@@ -63,10 +59,10 @@ func readsTags(ctx context.Context, s port.Store, q model.QueryAsk, files []stri
 	return stopped != nil, nil
 }
 
-// undeclared are the rows of f by dimension: its tags, and the packages that
-// declare none, those asked about apart from the others. nil files ask about
-// every package.
-func undeclared(ctx context.Context, f loadedFacts, files []string) ([]model.Undeclared, error) {
+// undeclared are the dimensions of f.missing, each once, with its tags. A pin's
+// tags are narrowed by a manifest and never taken away, so a dimension one
+// package lacks, every package lacks.
+func undeclared(ctx context.Context, f loadedFacts) ([]model.Undeclared, error) {
 	got, err := f.rb.Select(ctx, "SELECT dimension_id, tag_id FROM tags ORDER BY dimension_id, tag_id")
 	if err != nil {
 		return nil, fmt.Errorf("read the tags of the dimensions: %w", err)
@@ -79,22 +75,16 @@ func undeclared(ctx context.Context, f loadedFacts, files []string) ([]model.Und
 		}
 		tags[dimension] = append(tags[dimension], tag)
 	}
-	asked := project.Holding(f.pkgs, files)
 	var out []model.Undeclared
 	for _, m := range f.missing {
-		if len(out) == 0 || out[len(out)-1].Dimension != m.Dimension {
-			u := model.Undeclared{Dimension: m.Dimension, Warns: m.Warns, Tags: tags[m.Dimension]}
-			if declares(m.Dimension) {
-				u.DeclaredIn = f.pinPath
-			}
-			out = append(out, u)
+		if len(out) > 0 && out[len(out)-1].Dimension == m.Dimension {
+			continue
 		}
-		u := &out[len(out)-1]
-		if files == nil || slices.Contains(asked, m.Package) {
-			u.Packages = append(u.Packages, m.Package)
-		} else {
-			u.Others = append(u.Others, m.Package)
+		u := model.Undeclared{Dimension: m.Dimension, Warns: m.Warns, Tags: tags[m.Dimension]}
+		if declares(m.Dimension) {
+			u.DeclaredIn = f.pinPath
 		}
+		out = append(out, u)
 	}
 	return out, nil
 }
@@ -108,20 +98,26 @@ func declares(dimension string) bool {
 // of $packages: the rule's own part, the first word of its id, is a tag of the
 // package, and its scope or an exemption names a tag of the dimension. With no
 // part a package has no rule of its own, so there every rule is undecided.
-const undecidedQuery = `SELECT r.rule_id FROM rules r WHERE r.status IN ('active', 'trial') AND ($dimension = 'part' OR (
+const undecidedQuery = `SELECT r.rule_id FROM rules_in_force r WHERE ($dimension = 'part' OR (
   split_part(r.rule_id, '.', 1) IN (SELECT t.tag_id FROM package_tags t JOIN packages p USING (package_id) WHERE list_contains($packages, p.path))
   AND r.rule_id IN (SELECT n.rule_id FROM (SELECT rule_id, scope_id FROM rule_scopes UNION ALL SELECT rule_id, scope_id FROM exemptions) n
     JOIN scope_tags s USING (scope_id) JOIN tags g USING (tag_id) WHERE g.dimension_id = $dimension)))`
 
-// undecided is how many rules the dimensions that warn leave open in the
-// packages asked about, a rule once.
-func undecided(ctx context.Context, rb port.Rulebook, dims []model.Undeclared) (int, error) {
+// undecided is how many rules the dimensions that warn leave open, a rule once:
+// in the packages that hold files, or with nil files in every package.
+func undecided(ctx context.Context, f loadedFacts, dims []model.Undeclared, files []string) (int, error) {
+	asked := project.Holding(f.pkgs, files)
+	if files == nil {
+		for _, p := range f.pkgs {
+			asked = append(asked, p.Path)
+		}
+	}
 	rules := map[string]bool{}
 	for _, u := range dims {
-		if !u.Warns || len(u.Packages) == 0 {
+		if !u.Warns || len(asked) == 0 {
 			continue
 		}
-		got, err := rb.Select(ctx, undecidedQuery, port.Named{Name: "dimension", Value: u.Dimension}, port.Named{Name: "packages", Value: u.Packages})
+		got, err := f.rb.Select(ctx, undecidedQuery, port.Named{Name: "dimension", Value: u.Dimension}, port.Named{Name: "packages", Value: asked})
 		if err != nil {
 			return 0, fmt.Errorf("count the rules that could not be decided: %w", err)
 		}
@@ -132,81 +128,42 @@ func undecided(ctx context.Context, rb port.Rulebook, dims []model.Undeclared) (
 	return len(rules), nil
 }
 
-// undeclaredRefusal is why a query about the packages of dims is refused, "" when no
-// dimension that refuses leaves one of them open; every says that no path was
-// given.
-func undeclaredRefusal(dims []model.Undeclared, every bool) string {
-	var why []string
-	for _, u := range dims {
-		if !u.Warns && len(u.Packages) > 0 {
-			why = append(why, lacking(u))
-		}
+// undeclaredRefusal is why a query that reads the tags is refused, "" when no
+// dimension of dims refuses.
+func undeclaredRefusal(dims []model.Undeclared) string {
+	if why := lacking(dims, false); why != "" {
+		return "which rules apply is not known: " + why
 	}
-	if len(why) == 0 {
-		return ""
-	}
-	out := "which rules apply is not known: " + strings.Join(why, "; ")
-	if every {
-		out += ". A query with no path is about every package: --file narrows it to the packages of its paths"
-	}
-	return out
+	return ""
 }
 
 // QueryNotes are the lines beside the rows of an answer: the rules that could
-// not be decided, with what to declare, and the packages not asked about that
-// declare no tag either, so that a query that reads them all the same does not
-// pass in silence.
+// not be decided, with what to declare.
 func QueryNotes(a model.QueryAnswer) []string {
-	var why, out []string
-	for _, u := range a.Undeclared {
-		if u.Warns && len(u.Packages) > 0 {
-			why = append(why, lacking(u))
-		}
+	if a.Undecided == 0 {
+		return nil
 	}
-	if a.Undecided > 0 {
-		out = append(out, model.Plural(a.Undecided, "rule")+" could not be decided: "+strings.Join(why, "; "))
-	}
-	for _, u := range a.Undeclared {
-		if len(u.Others) == 0 {
+	return []string{model.Plural(a.Undecided, "rule") + " could not be decided: " + lacking(a.Undeclared, true)}
+}
+
+// lacking says which dimensions of dims, those that warn or those that refuse,
+// the project declares no tag of, and what to do.
+func lacking(dims []model.Undeclared, warns bool) string {
+	var why []string
+	for _, u := range dims {
+		if u.Warns != warns {
 			continue
 		}
-		line := fmt.Sprintf("%s %s no %s: %s", model.Plural(len(u.Others), "other package"), verb(u.Others), u.Dimension, few(u.Others))
-		if a.Undecided == 0 {
-			line = "complete for the packages asked about; " + line
+		line := "this project declares no " + u.Dimension
+		if len(u.Tags) > 0 {
+			line += " (" + strings.Join(u.Tags, ", ") + ")"
 		}
-		out = append(out, line)
+		if u.DeclaredIn == "" {
+			line += ", and a pin takes no tag of it, so the rulebook has to ask for none"
+		} else {
+			line += ": add one to tags in " + u.DeclaredIn
+		}
+		why = append(why, line)
 	}
-	return out
-}
-
-// lacking says which packages asked about declare no tag of u, and what to do.
-func lacking(u model.Undeclared) string {
-	noun := "the package "
-	if len(u.Packages) > 1 {
-		noun = "the packages "
-	}
-	out := noun + few(u.Packages) + " " + verb(u.Packages) + " no " + u.Dimension
-	if len(u.Tags) > 0 {
-		out += " (" + strings.Join(u.Tags, ", ") + ")"
-	}
-	if u.DeclaredIn == "" {
-		return out + ", and a pin takes no tag of it, so the rulebook has to ask for none"
-	}
-	return out + ": add one to tags in " + u.DeclaredIn + ", which a package's own manifest narrows"
-}
-
-func verb(packages []string) string {
-	if len(packages) == 1 {
-		return "declares"
-	}
-	return "declare"
-}
-
-// few are the first three of names, and how many more there are.
-func few(names []string) string {
-	const most = 3
-	if len(names) <= most {
-		return strings.Join(names, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(names[:most], ", "), len(names)-most)
+	return strings.Join(why, "; ")
 }

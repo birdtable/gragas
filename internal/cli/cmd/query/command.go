@@ -70,12 +70,10 @@ is one that takes too long or answers too much. The rulebook has to be
 kept as tables: a pinned release that holds its rules only as a built
 bundle is not ready. It reads and changes nothing.
 
-Where the rulebook asks for a tag that a package does not declare, such
-as its kind, which rules apply to it is not known: a query about that
-package is refused, or answered with the number of rules that could not
-be decided, as the rulebook says. A query is about the packages of its
---file paths, also when its text reads others. With no path, one that
-reads the tags is about every package, also when its WHERE names one.
+Where the rulebook asks for a tag that the project does not declare, such
+as its kind, which rules apply is not known: a query that reads the tags
+of packages or files is refused, or answered with the number of rules
+that could not be decided, as the rulebook says.
 
   gragas query "SELECT rule_id, statement FROM rules"
   gragas query "SELECT path FROM files WHERE list_contains($files, path)" --file a/x.go

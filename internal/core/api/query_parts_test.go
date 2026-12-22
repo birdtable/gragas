@@ -187,7 +187,7 @@ func TestAnAnswerHidesAListedName(t *testing.T) {
 	const said = "of zorbquux"
 	of := func(text string) model.QueryAnswer {
 		return model.QueryAnswer{Dir: text, Release: text, Refused: text,
-			Undeclared: []model.Undeclared{{Dimension: text, DeclaredIn: text, Tags: []string{text}, Packages: []string{text}, Others: []string{text}}},
+			Undeclared: []model.Undeclared{{Dimension: text, DeclaredIn: text, Tags: []string{text}}},
 			Rows:       model.StoreRows{Columns: []string{text}, Rows: [][]any{{text, int64(1), nil}}}}
 	}
 	got, want := maskAnswer(names, of(said)), of("of <name>")

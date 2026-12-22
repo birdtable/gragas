@@ -38,8 +38,6 @@ func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
 		u := &a.Undeclared[i]
 		u.Dimension, u.DeclaredIn = names.Mask(u.Dimension), names.Mask(u.DeclaredIn)
 		all(u.Tags)
-		all(u.Packages)
-		all(u.Others)
 	}
 	a.Refused = names.Mask(a.Refused)
 	return a
@@ -51,8 +49,8 @@ type QueryDoc struct {
 	Schema   int    `json:"schema"`
 	Contract string `json:"contract"`
 	Command  string `json:"command"`
-	// Word is the closing word: done, also for no rows, or refused, for a
-	// package asked about that declares no tag the rulebook asks for.
+	// Word is the closing word: done, also for no rows, or refused, for a tag
+	// the rulebook asks for and the project does not declare.
 	Word string `json:"word"`
 	// Dir is the folder of the rulebook below its root, "" for the root.
 	Dir string `json:"dir"`
@@ -63,23 +61,20 @@ type QueryDoc struct {
 	// UndecidedRules is how many rules in force could not be decided for the
 	// packages asked about.
 	UndecidedRules int `json:"undecided_rules"`
-	// Undeclared are the dimensions whose tags the query reads and packages of
-	// the project declare none of.
+	// Undeclared are the dimensions the project declares no tag of, where the
+	// query reads the tags.
 	Undeclared []queryUndeclared `json:"undeclared"`
 	// Error is why a query that is refused has no rows; an answer has none.
 	Error *Error `json:"error,omitempty"`
 }
 
 // queryUndeclared is a dimension the rulebook asks for a tag of, and the
-// packages that declare none.
+// project declares none.
 type queryUndeclared struct {
 	Dimension string `json:"dimension"`
 	// WhenMissing is what the rulebook does then: refuse or warn.
 	WhenMissing string   `json:"when_missing"`
 	Tags        []string `json:"tags"`
-	// Packages are the ones the query asks about, OtherPackages the rest.
-	Packages      []string `json:"packages"`
-	OtherPackages []string `json:"other_packages"`
 	// DeclaredIn is the file that takes the tags, "" when no file does.
 	DeclaredIn string `json:"declared_in"`
 }
@@ -111,7 +106,7 @@ func QueryDocument(a model.QueryAnswer) QueryDoc {
 			when = "warn"
 		}
 		doc.Undeclared = append(doc.Undeclared, queryUndeclared{Dimension: u.Dimension, WhenMissing: when, DeclaredIn: u.DeclaredIn,
-			Tags: append([]string{}, u.Tags...), Packages: append([]string{}, u.Packages...), OtherPackages: append([]string{}, u.Others...)})
+			Tags: append([]string{}, u.Tags...)})
 	}
 	return doc
 }

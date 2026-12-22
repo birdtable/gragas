@@ -12,11 +12,10 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// The pin's tags with which every package of queryProject declares a kind, all
-// but b do, and none does: a manifest narrows the pin's kinds and adds none.
+// The pin's tags with which every package of queryProject declares a kind, and
+// no package declares any.
 const (
 	everyKind = `"kind:cli","kind:library","kind:server",`
-	noLibrary = `"kind:cli","kind:server",`
 	noKind    = ``
 )
 
@@ -58,7 +57,7 @@ func undeclaredProject(t *testing.T, when, kinds string) func(folder string, arg
 	return run
 }
 
-// undeclaredDoc is what a query's document says of the packages that lack a tag.
+// undeclaredDoc is what a query's document says of the tags a project lacks.
 type undeclaredDoc struct {
 	Word       string
 	Rows       [][]any
@@ -67,9 +66,7 @@ type undeclaredDoc struct {
 		Dimension   string
 		WhenMissing string `json:"when_missing"`
 		Tags        []string
-		Packages    []string
-		Others      []string `json:"other_packages"`
-		DeclaredIn  string   `json:"declared_in"`
+		DeclaredIn  string `json:"declared_in"`
 	}
 	Error *struct{ Kind, Msg string }
 }
@@ -79,50 +76,37 @@ const (
 	bookRules = "SELECT rule_id FROM rules ORDER BY rule_id"
 )
 
-// TestAQueryIsJudgedByThePackagesItAsksAbout: where packages lack a tag the
-// rulebook asks for, a query that reads no package's tags is answered; one with
-// paths is judged by the packages of those paths, and says how many others lack
-// it; one with no path is judged by every package, whatever its WHERE says.
-// With refuse it is refused with no row, and with warn it is answered with the
-// number of rules that could not be decided. The document says all of it.
-// Risk: a package of no kind is told that no rule holds it, or a question of
-// the rulebook alone is refused for a package it never asked about.
-func TestAQueryIsJudgedByThePackagesItAsksAbout(t *testing.T) {
+// TestAQueryIsJudgedByWhetherItReadsTheTags: where the project declares no tag
+// the rulebook asks for, a query that reads no package's or file's tags is
+// answered, and one that reads them is refused with no row, or answered with
+// the number of rules that could not be decided, whatever its paths and its
+// WHERE. The document says all of it.
+// Risk: a project of no kind is told that no rule holds it, or a question of
+// the rulebook alone is refused for a tag it never asked about.
+func TestAQueryIsJudgedByWhetherItReadsTheTags(t *testing.T) {
 	t.Parallel()
-	refusing, warning := undeclaredProject(t, "refuse", noLibrary), undeclaredProject(t, "warn", noLibrary)
-	noneRefusing, declared := undeclaredProject(t, "refuse", noKind), undeclaredProject(t, "refuse", everyKind)
+	refusing, warning, declared := undeclaredProject(t, "refuse", noKind), undeclaredProject(t, "warn", noKind), undeclaredProject(t, "refuse", everyKind)
+	lacks := []string{"this project declares no kind (kind:cli, kind:library, kind:server): add one to tags in .gragas/pin.json"}
+	undecided := append([]string{"3 rules could not be decided"}, lacks...)
 	for _, c := range []struct {
 		name     string
 		run      func(string, ...string) (int, string)
 		args     []string
 		code     int
-		rows     bool
-		packages []string // that lack a kind and are asked about; nil when nothing is said
-		others   []string
 		undecide int
-		says     []string
+		says     []string // nil when nothing is said of a tag
 	}{
-		{"rules alone, no package with a kind", noneRefusing, []string{bookRules}, 0, true, nil, nil, 0, nil},
-		{"rules alone with a path", noneRefusing, []string{bookRules, "--file", "b/lib.go"}, 0, true, nil, nil, 0, nil},
-		{"files and packages without their tags", noneRefusing, []string{"SELECT f.path FROM files f JOIN packages p USING (package_id)"}, 0, true, nil, nil, 0, nil},
-		{"every package has a kind", declared, []string{fileRules}, 0, true, nil, nil, 0, nil},
-		{"refuse, no path", refusing, []string{fileRules}, 5, false, []string{"b"}, nil, 0,
-			[]string{"b declares no kind", "kind:cli, kind:library, kind:server", ".gragas/pin.json", "--file"}},
-		{"refuse, a WHERE on another package", refusing, []string{"SELECT r.rule_id FROM package_rules r JOIN packages p USING (package_id) WHERE p.path = 'a'"}, 5, false, []string{"b"}, nil, 0,
-			[]string{"b declares no kind", "--file"}},
-		{"refuse, the tags read by themselves", refusing, []string{"SELECT tag_id FROM package_tags"}, 5, false, []string{"b"}, nil, 0, nil},
-		{"refuse, a path in the package", refusing, []string{fileRules, "--file", "b/lib.go"}, 5, false, []string{"b"}, nil, 0,
-			[]string{"b declares no kind", "kind:cli, kind:library, kind:server", ".gragas/pin.json"}},
-		{"refuse, the package's own folder", refusing, []string{fileRules, "--file", "b"}, 5, false, []string{"b"}, nil, 0, nil},
-		{"refuse, one path of two", refusing, []string{fileRules, "--file", "a/main.go", "--file", "b/lib.go"}, 5, false, []string{"b"}, nil, 0, nil},
-		{"refuse, a path in another package", refusing, []string{fileRules, "--file", "a/main.go"}, 0, true, []string{}, []string{"b"}, 0,
-			[]string{"complete for the packages asked about; 1 other package declares no kind: b"}},
-		{"refuse, no package with a kind", noneRefusing, []string{fileRules, "--file", "a/main.go"}, 5, false, []string{"a"}, []string{".", "b", "c"}, 0, nil},
-		{"warn, no path", warning, []string{fileRules}, 0, true, []string{"b"}, nil, 3,
-			[]string{"3 rules could not be decided", "b declares no kind", "kind:cli, kind:library, kind:server", ".gragas/pin.json"}},
-		{"warn, a path in the package", warning, []string{fileRules, "--file", "b/lib.go"}, 0, true, []string{"b"}, nil, 3, []string{"3 rules could not be decided"}},
-		{"warn, a path in another package", warning, []string{fileRules, "--file", "a/main.go"}, 0, true, []string{}, []string{"b"}, 0,
-			[]string{"complete for the packages asked about; 1 other package declares no kind: b"}},
+		{"rules alone", refusing, []string{bookRules}, 0, 0, nil},
+		{"rules alone with a path", refusing, []string{bookRules, "--file", "b/lib.go"}, 0, 0, nil},
+		{"files and packages without their tags", refusing, []string{"SELECT f.path FROM files f JOIN packages p USING (package_id)"}, 0, 0, nil},
+		{"every package has a kind", declared, []string{fileRules}, 0, 0, nil},
+		{"refuse, no path", refusing, []string{fileRules}, 5, 0, lacks},
+		{"refuse, a WHERE on one package", refusing, []string{"SELECT r.rule_id FROM package_rules r JOIN packages p USING (package_id) WHERE p.path = 'a'"}, 5, 0, lacks},
+		{"refuse, the tags read by themselves", refusing, []string{"SELECT tag_id FROM package_tags"}, 5, 0, lacks},
+		{"refuse, a path", refusing, []string{fileRules, "--file", "b/lib.go"}, 5, 0, lacks},
+		{"warn, rules alone", warning, []string{bookRules}, 0, 0, nil},
+		{"warn, no path", warning, []string{fileRules}, 0, 3, undecided},
+		{"warn, a path", warning, []string{fileRules, "--file", "b/lib.go"}, 0, 3, undecided},
 	} {
 		code, said := c.run(".", append([]string{"query", "--json"}, c.args...)...)
 		var doc undeclaredDoc
@@ -130,28 +114,23 @@ func TestAQueryIsJudgedByThePackagesItAsksAbout(t *testing.T) {
 			t.Errorf("%s: exit %d, %v, want %d and one document\n%s", c.name, code, err, c.code, said)
 			continue
 		}
-		word := map[int]string{0: "done", 5: "refused"}[c.code]
-		if doc.Word != word || len(doc.Rows) > 0 != c.rows || doc.Undecided != c.undecide || (doc.Error != nil) != (c.code != 0) {
-			t.Errorf("%s: the document ends %q with %d rows, %d undecided rules and the error %v, want %q, rows %t, %d and an error only when refused",
-				c.name, doc.Word, len(doc.Rows), doc.Undecided, doc.Error, word, c.rows, c.undecide)
+		word, refused := "done", c.code != 0
+		if refused {
+			word = "refused"
 		}
-		if c.packages == nil {
+		if doc.Word != word || len(doc.Rows) > 0 == refused || doc.Undecided != c.undecide || (doc.Error != nil) != refused {
+			t.Errorf("%s: the document ends %q with %d rows, %d undecided rules and the error %v, want %q, %d undecided, and rows or an error",
+				c.name, doc.Word, len(doc.Rows), doc.Undecided, doc.Error, word, c.undecide)
+		}
+		if c.says == nil {
 			if len(doc.Undeclared) != 0 {
 				t.Errorf("%s: undeclared = %+v, want none", c.name, doc.Undeclared)
 			}
 			continue
 		}
-		if len(doc.Undeclared) != 1 {
-			t.Errorf("%s: undeclared = %+v, want one dimension", c.name, doc.Undeclared)
-			continue
-		}
-		u := doc.Undeclared[0]
-		if u.Dimension != "kind" || !slices.Equal(u.Tags, []string{"kind:cli", "kind:library", "kind:server"}) || u.DeclaredIn != ".gragas/pin.json" ||
-			!slices.Equal(u.Packages, c.packages) || !slices.Equal(u.Others, c.others) {
-			t.Errorf("%s: undeclared = %+v, want kind with its three tags, in the pin, of the packages %q, and %q beside", c.name, u, c.packages, c.others)
-		}
-		if len(c.says) == 0 {
-			continue
+		if len(doc.Undeclared) != 1 || doc.Undeclared[0].Dimension != "kind" || doc.Undeclared[0].DeclaredIn != ".gragas/pin.json" ||
+			!slices.Equal(doc.Undeclared[0].Tags, []string{"kind:cli", "kind:library", "kind:server"}) {
+			t.Errorf("%s: undeclared = %+v, want kind with its three tags, in the pin", c.name, doc.Undeclared)
 		}
 		// The same to a person, whose terminal breaks a line at any space.
 		code, said = c.run(".", append([]string{"query"}, c.args...)...)
@@ -165,12 +144,12 @@ func TestAQueryIsJudgedByThePackagesItAsksAbout(t *testing.T) {
 }
 
 // TestAQueryThatCannotRunKeepsItsOwnRefusal: a query that names a column that
-// is not there, or that writes, is refused for that, and not for a package that
-// lacks a tag.
+// is not there, or that writes, is refused for that, and not for a tag that
+// the project lacks.
 // Risk: a person mends the pin, and the query was wrong all along.
 func TestAQueryThatCannotRunKeepsItsOwnRefusal(t *testing.T) {
 	t.Parallel()
-	run := undeclaredProject(t, "refuse", noLibrary)
+	run := undeclaredProject(t, "refuse", noKind)
 	for sql, want := range map[string]string{"SELECT nosuch FROM file_rules": "nosuch", "DELETE FROM package_tags": "one SELECT"} {
 		if code, said := run(".", "query", sql); code != 5 || !strings.Contains(said, want) || strings.Contains(said, "declares no") {
 			t.Errorf("%q: exit %d, want 5 and its own refusal, %q\n%s", sql, code, want, said)
@@ -199,14 +178,14 @@ func TestAQueryCountsTheUndecidedRulesAsCheckDoes(t *testing.T) {
 }
 
 // TestAQueryInAHookPrintsTheSame: with --hook, a whole run prints byte for
-// byte what it prints without, as text and as a document, and exits 0 where a
-// package declares no tag or no rules are there; a query that is wrong keeps
+// byte what it prints without, as text and as a document, and exits 0 where
+// the project declares no tag or no rules are there; a query that is wrong keeps
 // its code.
 // Risk: the agent a hook speaks to is told that all is done, or a line that
 // never works passes at every edit.
 func TestAQueryInAHookPrintsTheSame(t *testing.T) {
 	t.Parallel()
-	refusing, warning := undeclaredProject(t, "refuse", noLibrary), undeclaredProject(t, "warn", noLibrary)
+	refusing, warning := undeclaredProject(t, "refuse", noKind), undeclaredProject(t, "warn", noKind)
 	dir, bare := queryProject(t)
 	for _, p := range []string{".gragas", "book"} {
 		if err := os.RemoveAll(filepath.Join(dir, p)); err != nil {
