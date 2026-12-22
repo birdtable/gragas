@@ -85,7 +85,7 @@ discarded.
 	fl.StringVar(&f.part, "part", "base", "The slug of the first part")
 	fl.StringVar(&f.rulebook, "rulebook", "", "A project: the short name of the rulebook it follows")
 	fl.StringVar(&f.source, "from", "", "A project: where the release is fetched from")
-	fl.StringVar(&f.contentHash, "content-hash", "", "A project: the hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none (init shows the one it computes)")
+	fl.StringVar(&f.contentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none")
 	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the parts of the rulebook it follows (comma separated)")
 	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: the tools whose config the printed wiring is made for (comma separated)")

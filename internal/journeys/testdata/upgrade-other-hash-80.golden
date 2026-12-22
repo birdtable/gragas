@@ -1,0 +1,12 @@
+$ gragas upgrade --content-hash t2:0000000000000000000000000000000000000000000000000000000000000000
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    the command gives the content hash
+  "t2:0000000000000000000000000000000000000000000000000000000000000000", and
+  .gragas/pin.json holds release 1.0.0 to
+  t2:3aa03faa93f545c8769875fb4c2fc6f5650f271f848d5c8d9c478d3c6b8f9ce7: one
+  release has one fingerprint
+    leave --content-hash out: .gragas/pin.json holds the release already
+--- stderr
