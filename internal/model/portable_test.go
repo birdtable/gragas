@@ -11,6 +11,9 @@ import (
 // somebody's folder or token.
 func TestOnlyAPortableSourceIsOne(t *testing.T) {
 	t.Parallel()
+	if model.PortableSource("") {
+		t.Error("PortableSource of no source = true, want false")
+	}
 	for source, want := range map[string]bool{
 		"https://example.com/book.git":      true,
 		"ssh://git@example.com/book.git":    true,
@@ -21,7 +24,6 @@ func TestOnlyAPortableSourceIsOne(t *testing.T) {
 		"ssh://git:pw@example.com/b.git":    false,
 		"https://example.com/b.git?token=1": false,
 		"https:///b.git":                    false,
-		"":                                  false,
 	} {
 		if got := model.PortableSource(source); got != want {
 			t.Errorf("PortableSource(%q) = %v, want %v", source, got, want)
