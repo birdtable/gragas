@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  A step at the sandboxed level whose linked dependency folder no longer has
-  the real path it had when the step runner was bound is refused, naming the
-  folder.
-time: 2026-12-22T20:25:00Z
