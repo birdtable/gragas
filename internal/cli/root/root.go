@@ -192,6 +192,11 @@ func exitFor(err error) int {
 	return exit.Usage
 }
 
+// addressLeftOut stands for the run's own command in an ending, where its
+// --from address is left out: no line to paste, since a mark in the address's
+// place would be read as one.
+const addressLeftOut = "the same command (its --from address is left out here: write it without a password or token)"
+
 // Execute runs the tree once and returns the process exit code. main is the
 // only caller that exits.
 //
@@ -218,7 +223,11 @@ func Execute(ctx context.Context, p Process) (code int) {
 	if s.p.ReadStore != nil {
 		s.p.ReadStore = coreapi.MaskedStore(s.p.ReadStore, s.p.World.Owned, s.p.Config.NamesFile)
 	}
-	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String(), again: s.again}
+	shown, left := coreapi.ShownArgs(args)
+	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, shown...), build: s.build.String(), again: s.again}
+	if left {
+		s.rec.again = func([]string) string { return addressLeftOut }
+	}
 	// The commands hold ctx, and the kit's Execute cancels the context it
 	// hands the tree on Ctrl+C and SIGTERM: the tree's first
 	// hook ties the two (newRoot), so a run reads the stop through the ctx

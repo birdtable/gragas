@@ -160,3 +160,106 @@ func TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed(t *testing.T) {
 		})
 	}
 }
+
+// TestInitOfAProjectJudgesItsAddressFirst: an address with an @ that is not
+// the plain user's of an ssh:// URL is refused before its source is asked for
+// anything, with a version and without one, planned, applied and as JSON, and
+// the refusal names the fault alone. Planted failure: the address not judged.
+func TestInitOfAProjectJudgesItsAddressFirst(t *testing.T) {
+	t.Parallel()
+	const one, two = "kumquat", "parsnip"
+	for name, from := range map[string]string{
+		"https":                          "https://someone:" + one + "-" + two + "@host.example/r",
+		"https, a slash in it":           "https://someone:" + one + "/" + two + "@host.example/r",
+		"https, a slash and no user":     "https://" + one + "/" + two + "@host.example/r",
+		"ssh":                            "ssh://someone:" + one + "-" + two + "@host.example/r",
+		"ssh, a slash in it":             "ssh://someone:" + one + "/" + two + "@host.example/r",
+		"one slash":                      "https:/someone:" + one + "-" + two + "@host.example/r",
+		"one slash, a slash in it":       "https:/someone:" + one + "/" + two + "@host.example/r",
+		"backslashes":                    `https:\\someone:` + one + "-" + two + `@host.example\r`,
+		"backslashes, a slash in it":     `https:\\someone:` + one + "/" + two + `@host.example\r`,
+		"no slash":                       "https:someone:" + one + "-" + two + "@host.example/r",
+		"no scheme":                      "someone:" + one + "/" + two + "@host.example/r",
+		"no colon after the scheme":      "https//someone:" + one + "-" + two + "@host.example/r",
+		"one slash, a query":             "https:/host.example/r?token=" + one + "-" + two,
+		"a user of another scheme's":     "http://" + one + "-" + two + "@host.example/r",
+		"a second @ after an ssh user's": "ssh://git@" + one + "/" + two + "@host.example/r",
+	} {
+		for how, more := range map[string][]string{
+			"no version":       nil,
+			"no version, json": {"--json"},
+			"a version":        {"--version", "1.0.0"},
+			"applied":          {"--version", "1.0.0", "--content-hash", "t2:" + strings.Repeat("ab", 32), "--apply"},
+			"applied, json":    {"--version", "1.0.0", "--apply", "--json"},
+		} {
+			t.Run(name+"/"+how, func(t *testing.T) {
+				t.Parallel()
+				j := initProcess(t, nil, append([]string{"--kind", "project", "--rulebook", "demo", "--from", from, "--parts", "core"}, more...)...)
+				var asked atomic.Int32
+				j.p.Config.CacheDir = fakeCache()
+				j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
+				j.p.Medium = func(string) (port.Medium, error) { return askCounter{Medium: NoMedium{}, n: &asked}, nil }
+				var out strings.Builder
+				j.p.Stdout = &out
+				code := j.run()
+				all := j.told() + sayOf(j) + out.String()
+				if code != exit.Usage || !strings.Contains(all, "source holds") && !strings.Contains(all, "source names a user") {
+					t.Errorf("exit %d, want %d and the source refused\n%s", code, exit.Usage, all)
+				}
+				if asked.Load() != 0 {
+					t.Errorf("the source was asked %d times, want never", asked.Load())
+				}
+				if strings.Contains(all, one) || strings.Contains(all, two) {
+					t.Errorf("the run says a part of it:\n%s", all)
+				}
+			})
+		}
+	}
+}
+
+// TestInitOfARulebookReadsNoFrom: --from is a project's, so the rulebook
+// form's lines and files hold none, planned, applied, as JSON or refused.
+// Planted failure: from not in the list of flags the form has no use for.
+func TestInitOfARulebookReadsNoFrom(t *testing.T) {
+	t.Parallel()
+	const one, two = "kumquat", "parsnip"
+	for form, from := range map[string]string{
+		"no slash in it": "https://someone:" + one + "-" + two + "@host.example/r",
+		"a slash in it":  "https://someone:" + one + "/" + two + "@host.example/r",
+	} {
+		for how, c := range map[string]struct {
+			more []string
+			code int
+		}{
+			"planned":        {[]string{"--name", "demo", "--owner", "team-a"}, exit.Declined},
+			"planned, json":  {[]string{"--name", "demo", "--owner", "team-a", "--json"}, exit.Declined},
+			"applied":        {[]string{"--name", "demo", "--owner", "team-a", "--apply"}, exit.Done},
+			"applied, json":  {[]string{"--name", "demo", "--owner", "team-a", "--apply", "--json"}, exit.Done},
+			"no name":        {nil, exit.Usage},
+			"no owner":       {[]string{"--name", "demo"}, exit.Usage},
+			"a bad import":   {[]string{"--name", "demo", "--owner", "team-a", "--import", "x"}, exit.Usage},
+			"a refused form": {[]string{"--name", "Not A Slug", "--owner", "team-a", "--json"}, exit.Usage},
+		} {
+			t.Run(form+"/"+how, func(t *testing.T) {
+				t.Parallel()
+				j := initProcess(t, nil, append([]string{"--kind", "rulebook", "--from", from}, c.more...)...)
+				var out strings.Builder
+				j.p.Stdout = &out
+				if code := j.run(); code != c.code {
+					t.Errorf("exit %d, want %d\n%s", code, c.code, j.told())
+				}
+				all := j.told() + sayOf(j) + out.String()
+				files, err := j.p.World.Tree.List(j.root, "", model.Every)
+				if err != nil || j.has("history.jsonl") != (c.code == exit.Done) {
+					t.Errorf("the folder holds %v, %v; want a history only once applied", files, err)
+				}
+				for _, f := range files {
+					all += "\n" + f.Path + ": " + j.file(f.Path)
+				}
+				if strings.Contains(all, one) || strings.Contains(all, two) {
+					t.Errorf("the run says or writes a part of it:\n%s", all)
+				}
+			})
+		}
+	}
+}

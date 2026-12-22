@@ -297,7 +297,7 @@ func ReadRulebookIndex(ctx context.Context, remote port.Remote, source string) (
 // query or fragment in a URL. The answer names the fault, never the text, so
 // no line shows a secret.
 func indexSourceFault(source string) string {
-	if fault := secretFault(source); fault != "" {
+	if fault := SecretFault(source); fault != "" {
 		return "holds what only a secret would: it " + fault
 	}
 	if strings.IndexFunc(source, unicode.IsControl) >= 0 || strings.Contains(source, "::") {
