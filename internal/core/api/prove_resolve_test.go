@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -11,12 +12,15 @@ import (
 
 // resolvingWorld is the prove world whose stand-in names resolve_from and pins
 // two packages in its install line, with the package.json files of installed
-// below the root.
-func resolvingWorld(t *testing.T, installed map[string]string) proveWorld {
+// below the root, and the files of raw as they are.
+func resolvingWorld(t *testing.T, installed map[string]string, raw ...map[string]string) proveWorld {
 	t.Helper()
 	more := map[string]string{}
 	for name, version := range installed {
 		more["node_modules/"+name+"/package.json"] = `{"name": "` + name + `", "version": "` + version + `"}`
+	}
+	for _, files := range raw {
+		maps.Copy(more, files)
 	}
 	pw := newProveWorld(t, proveRules(), more)
 	p := pw.plugin
@@ -79,6 +83,22 @@ func TestProveRefusesAPinnedPackageThatIsNotAsPinned(t *testing.T) {
 		}
 		if pw.steps.bound != 0 {
 			t.Errorf("%s: %d step runners bound, want none", name, pw.steps.bound)
+		}
+	}
+}
+
+// TestProveReadsAPackageFileUpToItsBound: a package.json of the bound is read
+// for its version, and one byte more refuses the package by name.
+// boundary: maxPackageFile
+func TestProveReadsAPackageFileUpToItsBound(t *testing.T) {
+	t.Parallel()
+	const head, tail = `{"version": "2.5.0", "pad": "`, `"}`
+	for size, ok := range map[int]bool{coreapi.MaxPackageFile: true, coreapi.MaxPackageFile + 1: false} {
+		pw := resolvingWorld(t, map[string]string{"typescript": "6.0.3"},
+			map[string]string{"node_modules/lint-a/package.json": head + strings.Repeat("a", size-len(head)-len(tail)) + tail})
+		_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+		if ok != (err == nil) || err != nil && !strings.Contains(err.Error(), "lint-a") {
+			t.Errorf("%d bytes: %v", size, err)
 		}
 	}
 }
