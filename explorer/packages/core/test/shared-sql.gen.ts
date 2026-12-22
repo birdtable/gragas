@@ -11,6 +11,10 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     config_key: "VARCHAR",
     stricter: "VARCHAR",
   },
+  binding_proofs: {
+    rule_id: "VARCHAR",
+    n: "BIGINT",
+  },
   bindings: {
     rule_id: "VARCHAR",
     n: "BIGINT",
@@ -28,6 +32,10 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     pair_path: "VARCHAR",
     tightens: "VARCHAR",
     checker: "VARCHAR",
+  },
+  blocked_bindings: {
+    rule_id: "VARCHAR",
+    n: "BIGINT",
   },
   decisions: {
     decision_id: "VARCHAR",
@@ -283,7 +291,7 @@ export const numbered: Readonly<Record<string, string>> = {
 export const views: readonly { readonly name: string; readonly sql: string }[] = [
   {
     "name": "rule_standing",
-    "sql": "SELECT r.rule_id, r.status, r.strength,\n  CASE WHEN count(b.n) = 0 THEN 'unenforced'\n       WHEN count(b.n) FILTER (WHERE b.severity <> 'off') > 0 THEN 'enforced'\n       ELSE 'off' END AS standing\nFROM rules r LEFT JOIN bindings b USING (rule_id)\nGROUP BY r.rule_id, r.status, r.strength"
+    "sql": "SELECT r.rule_id, r.status, r.strength,\n  CASE WHEN r.status IN ('proposed', 'retired') THEN r.status\n       WHEN count(*) FILTER (WHERE h.is_proven) > 0 THEN 'enforced'\n       WHEN count(*) FILTER (WHERE h.is_reviewed) > 0 THEN 'reviewed'\n       WHEN r.strength = 'may' THEN 'advisory'\n       ELSE 'planned' END AS standing,\n  r.status = 'trial' AS is_trial,\n  r.status IN ('active', 'trial') AND count(*) FILTER (WHERE h.is_blocked) > 0 AS is_blocked,\n  r.status IN ('active', 'trial') AND count(*) FILTER (WHERE h.is_unproven) > 0 AS is_unproven\nFROM rules r LEFT JOIN (\n  SELECT b.rule_id,\n    b.severity <> 'off' AND b.rung < 6 AND k.n IS NOT NULL AS is_blocked,\n    b.severity <> 'off' AND b.rung < 6 AND k.n IS NULL AND p.n IS NOT NULL AS is_proven,\n    b.severity <> 'off' AND b.rung = 6 AND e.number IS NOT NULL AS is_reviewed,\n    b.severity <> 'off' AND CASE WHEN b.rung = 6 THEN e.number IS NULL ELSE k.n IS NULL AND p.n IS NULL END AS is_unproven\n  FROM bindings b\n  LEFT JOIN blocked_bindings k ON k.rule_id = b.rule_id AND k.n = b.n\n  LEFT JOIN binding_proofs p ON p.rule_id = b.rule_id AND p.n = b.n\n  LEFT JOIN example_pairs e ON e.rule_id = b.rule_id AND e.number = b.pair\n) h USING (rule_id)\nGROUP BY r.rule_id, r.status, r.strength"
   },
   {
     "name": "rules_in_force",

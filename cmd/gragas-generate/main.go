@@ -315,7 +315,7 @@ func readSharedSQL(root *os.Root) (generate.SharedSQL, error) {
 		return generate.SharedSQL{}, fmt.Errorf("root read file: %w", err)
 	}
 	s := generate.SharedSQL{SavedQueries: queries}
-	tables := append(contract.Tables(), contract.ProjectTables()...)
+	tables := append(append(contract.Tables(), contract.ProjectTables()...), contract.StandingTables()...)
 	slices.SortFunc(tables, func(a, b contract.Table) int { return strings.Compare(a.Name, b.Name) })
 	for _, t := range tables {
 		out := generate.SharedTable{Name: t.Name}
@@ -345,7 +345,8 @@ func readPageQueries(ctx context.Context, root *os.Root) (queries []generate.Pag
 	if err != nil {
 		return nil, fmt.Errorf("the page queries: %w", err)
 	}
-	rb, err := hoststore.New(contract.TableFiles()).Load(ctx, contract.Tables(), nil, link.StandingDefinitions(), nil)
+	tables := append(contract.Tables(), contract.StandingTables()...)
+	rb, err := hoststore.New(contract.TableFiles()).Load(ctx, tables, nil, link.StandingDefinitions(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("load the empty tables: %w", err)
 	}
@@ -364,15 +365,25 @@ func readPageQueries(ctx context.Context, root *os.Root) (queries []generate.Pag
 			queries[i].Columns = append(queries[i].Columns, generate.SharedColumn{Name: name, Type: typ})
 		}
 	}
-	for _, set := range link.PageSets(nil) {
-		q := generate.PageQuery{Name: set.Name, Words: map[string][]string{}}
-		for _, c := range set.Columns {
-			q.Columns = append(q.Columns, generate.SharedColumn{Name: c.Name, Type: "VARCHAR"})
-			q.Words[c.Name] = c.Values
-		}
-		queries = append(queries, q)
+	if err := pageWords(queries, link.PageWords()); err != nil {
+		return nil, err
 	}
 	return queries, nil
+}
+
+// pageWords gives each query of queries the closed sets of words of its
+// columns. A query that has lost such a column is refused, as the page's types
+// would hold any text in it.
+func pageWords(queries []generate.PageQuery, words map[string]map[string][]string) error {
+	for i, q := range queries {
+		for column := range words[q.Name] {
+			if !slices.ContainsFunc(q.Columns, func(c generate.SharedColumn) bool { return c.Name == column }) {
+				return fmt.Errorf("the page query %q gives no column %q, which holds a closed set of words", q.Name, column)
+			}
+		}
+		queries[i].Words = words[q.Name]
+	}
+	return nil
 }
 
 // readTree reads every file below folder, by its path below it.

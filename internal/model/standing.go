@@ -73,6 +73,13 @@ func (b Binding) Ref(rule RuleID) BindingRef {
 		b.Tool, b.Target, b.Key, b.Value, b.Options, b.Severity, b.Rung, b.RunPoint, b.Pair, b.PairPath, b.Tightens, b.Checker)}
 }
 
+// BindingPlace names one binding of a rule by its place in the rule's list,
+// from 1: what a row of the standing tables holds.
+type BindingPlace struct {
+	Rule RuleID `json:"rule_id"`
+	N    int    `json:"n"`
+}
+
 // Grid is the proof grid as a value: the truth of each binding it names. A
 // binding it does not name is not run. Reading a grid from disk is the
 // proof's, not this package's.

@@ -74,12 +74,13 @@ func Rules(n int) (Book, error) {
 func TableFiles() map[string]string {
 	out := contract.TableFiles()
 	maps.Copy(out, contract.ProjectTableFiles())
+	maps.Copy(out, contract.StandingTableFiles())
 	return out
 }
 
 // Load loads the book into s with every table, check and view of the product.
 func (b Book) Load(ctx context.Context, s port.Store) (port.Rulebook, error) {
-	tables := append(contract.Tables(), contract.ProjectTables()...)
+	tables := append(append(contract.Tables(), contract.ProjectTables()...), contract.StandingTables()...)
 	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.Definitions(), b.files)
 	if err != nil {
 		return nil, fmt.Errorf("scaletest: load %d rules: %w", b.rules, err)

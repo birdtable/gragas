@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/asking"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -24,17 +25,28 @@ var ErrPageBlock = errors.New("the page has no single empty data block for " + R
 // pageDocument is the page's rows as it reads them. The page and the program
 // ship together, so it is no part of the published contract: program is the
 // version of the program that wrote it, and a page of another version does not
-// read it. Rows holds each set of rows by its name: a page query's, or one the
-// engine computes.
+// read it. Rows holds each page query's rows by its name.
 type pageDocument struct {
 	Program string                      `json:"program"`
 	Rows    map[string][]map[string]any `json:"rows"`
 }
 
+// PageRulebook loads files as PageRows reads them: the rulebook's tables and
+// the standing tables, with the views of standing. Empty standing tables say
+// nothing is proven and nothing blocked. The caller closes the answer.
+func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
+	tables := append(contract.Tables(), contract.StandingTables()...)
+	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.StandingDefinitions(), files)
+	if err != nil {
+		return nil, fmt.Errorf("the page's rulebook: %w", err)
+	}
+	return rb, nil
+}
+
 // PageRows is the explorer page's rows.json: the page queries run on rb, which
-// holds the rulebook's tables, and the sets the engine computes from held,
-// written by the program of version program.
-func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program string, held []model.Held) ([]byte, error) {
+// holds the rulebook's tables, the standing tables and the link context's
+// views, written by the program of version program.
+func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program string) ([]byte, error) {
 	queries, err := assets.Read(asking.PageQueriesFile)
 	if err != nil {
 		return nil, fmt.Errorf("the page queries: %w", err)
@@ -42,12 +54,6 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program
 	rows, err := asking.PageRows(ctx, rb, queries)
 	if err != nil {
 		return nil, fmt.Errorf("page rows: %w", err)
-	}
-	for _, set := range link.PageSets(held) {
-		if _, taken := rows[set.Name]; taken {
-			return nil, fmt.Errorf("page rows: the page query %q has the name of a computed set", set.Name)
-		}
-		rows[set.Name] = set.Rows
 	}
 	out, err := json.Marshal(pageDocument{Program: program, Rows: rows})
 	if err != nil {

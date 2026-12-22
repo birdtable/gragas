@@ -2,8 +2,10 @@ package main
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,8 +40,18 @@ func pageRulebook(t *testing.T, literal string, more ...model.StoreFile) port.Ru
 		{Name: "terms.jsonl", Data: []byte(terms)},
 		{Name: "rules.jsonl", Data: []byte(`{"rule_id":"go.errors.1","statement":"Say what is hostile.","strength":"must","status":"active","origin":"authored"}` + "\n")},
 	}
-	files = append(files, more...)
-	rb, err := hoststore.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), nil, nil, files)
+	// A file named above takes its further rows: the store takes each once.
+	for _, m := range more {
+		i := slices.IndexFunc(files, func(f model.StoreFile) bool { return f.Name == m.Name })
+		if i < 0 {
+			files = append(files, m)
+			continue
+		}
+		files[i].Data = append(files[i].Data, m.Data...)
+	}
+	names := contract.TableFiles()
+	maps.Copy(names, contract.StandingTableFiles())
+	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names), files)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -51,7 +63,7 @@ func pageRulebook(t *testing.T, literal string, more ...model.StoreFile) port.Ru
 // script into the page its reader opens.
 func TestThePageRowsCannotLeaveTheirBlock(t *testing.T) {
 	t.Parallel()
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), pageRulebook(t, ""), "v0.0.0-dev", nil)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), pageRulebook(t, ""), "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}
@@ -96,34 +108,48 @@ func (f oneFile) Read(string) ([]byte, error) { return f.data, nil }
 func TestAPageQueryThatGivesNoValueIsRefused(t *testing.T) {
 	t.Parallel()
 	queries := []byte(`{"description":"d","name":"literals","sql":"SELECT literal FROM terms"}` + "\n")
-	_, err := coreapi.PageRows(t.Context(), oneFile{data: queries}, pageRulebook(t, ""), "v0.0.0-dev", nil)
+	_, err := coreapi.PageRows(t.Context(), oneFile{data: queries}, pageRulebook(t, ""), "v0.0.0-dev")
 	if err == nil || !strings.Contains(err.Error(), `"literals"`) || !strings.Contains(err.Error(), `"literal"`) {
 		t.Errorf("err = %v, want one naming the query and the column", err)
 	}
 }
 
 // TestThePageReadsWhatTheEngineDerived: the page computes no standing or mark,
-// so its rows carry what link.Derive found, and a kind is the scope's.
+// so its rows carry what rule_standing says of a proven, a blocked and an
+// unproven binding.
 func TestThePageReadsWhatTheEngineDerived(t *testing.T) {
 	t.Parallel()
-	held := []model.Held{{Rule: "go.errors.1", Standing: model.StandingPlanned, Marks: []model.Mark{model.MarkTrial, model.MarkUnproven}}}
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), pageRulebook(t, ""), "v0.0.0-dev", held)
+	lines := func(name string, rows ...string) model.StoreFile {
+		return model.StoreFile{Name: name, Data: []byte(strings.Join(rows, "\n") + "\n")}
+	}
+	binding := func(rule string) string {
+		return `{"rule_id":"` + rule + `","n":1,"tool_id":"t","target":"go","entry":"e","severity":"error","rung":3,"run_point":"commit"}`
+	}
+	rule := func(id, status string) string {
+		return `{"rule_id":"` + id + `","statement":"A rule.","strength":"must","status":"` + status + `","origin":"authored"}`
+	}
+	rb := pageRulebook(t, "",
+		lines("rules.jsonl",
+			rule("go.errors.2", "trial"), rule("go.errors.3", "active"), rule("go.errors.4", "active")),
+		lines("tools.jsonl", `{"tool_id":"t","description":"d","hand_written_presets":false}`),
+		lines("bindings.jsonl", binding("go.errors.2"), binding("go.errors.3"), binding("go.errors.4")),
+		lines("binding_proofs.jsonl", `{"rule_id":"go.errors.2","n":1}`),
+		lines("blocked_bindings.jsonl", `{"rule_id":"go.errors.3","n":1}`),
+	)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}
 	for _, want := range []string{
-		`"standing":[{"id":"go.errors.1","standing":"planned"}]`,
-		`"marks":[{"id":"go.errors.1","mark":"trial"},{"id":"go.errors.1","mark":"unproven"}]`,
-		`"rule-kinds":[]`,
-		`"kinds":[]`,
+		`"rules":[{"id":"go.errors.1","standing":"planned","status":"active","strength":"must"},` +
+			`{"id":"go.errors.2","standing":"enforced","status":"trial","strength":"must"},` +
+			`{"id":"go.errors.3","standing":"planned","status":"active","strength":"must"},` +
+			`{"id":"go.errors.4","standing":"planned","status":"active","strength":"must"}]`,
+		`"marks":[{"id":"go.errors.2","mark":"trial"},{"id":"go.errors.3","mark":"blocked"},{"id":"go.errors.4","mark":"unproven"}]`,
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("the rows hold no %s:\n%s", want, doc)
 		}
-	}
-	taken := []byte(`{"description":"d","name":"marks","sql":"SELECT rule_id AS id FROM rules"}` + "\n")
-	if _, err := coreapi.PageRows(t.Context(), oneFile{data: taken}, pageRulebook(t, ""), "v0.0.0-dev", held); err == nil {
-		t.Error("a page query took the name of a computed set")
 	}
 }
 
@@ -148,7 +174,7 @@ func TestThePageReadsTheKindsOfAScope(t *testing.T) {
 			`{"scope_id":"s2","tag_id":"kind.cli","is_excluded":false}`),
 		lines("rule_scopes.jsonl", `{"rule_id":"go.errors.1","scope_id":"s"}`, `{"rule_id":"go.errors.1","scope_id":"s2"}`),
 	)
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev", nil)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}
@@ -189,13 +215,13 @@ func TestThePageReadsWhatARuleIsFiledUnder(t *testing.T) {
 		lines("bindings.jsonl", entry("1", "vet", "a", "3", ""), entry("2", "lint", "b", "1", `,"remedy":"lint --fix"`),
 			entry("3", "lint", "c", "4", "")),
 	)
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev", nil)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}
 	for _, want := range []string{
-		`"rules":[{"id":"go.errors.1","status":"active","strength":"must"}]`,
-		`"parts":[{"layer":"Language","name":"SQL","place":1,"slug":"sql"},{"layer":"Language","name":"Go","place":2,"slug":"go"}]`,
+		`"rules":[{"id":"go.errors.1","standing":"planned","status":"active","strength":"must"}]`,
+		`"parts":[{"layer":"Language","name":"SQL","slug":"sql"},{"layer":"Language","name":"Go","slug":"go"}]`,
 		`"rule-tools":[{"fix":false,"id":"go.errors.1","rung":3,"tool":"vet"},{"fix":true,"id":"go.errors.1","rung":4,"tool":"lint"}]`,
 		`"rule-owners":[{"id":"go.errors.1","owner":"core"}]`,
 	} {
@@ -218,7 +244,7 @@ func TestThePageReadsWhatARulebookIsBuiltOn(t *testing.T) {
 		model.StoreFile{Name: "rulebook_extends.jsonl", Data: []byte(`{"other_rulebook":"parent","version":"0.9.0","content_hash":"` + hash + `"}` + "\n")},
 		model.StoreFile{Name: "rulebook_imports.jsonl", Data: []byte(imported("z", `"part:sql","part:go"`) + "\n" + imported("a", "") + "\n")},
 	)
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev", nil)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}

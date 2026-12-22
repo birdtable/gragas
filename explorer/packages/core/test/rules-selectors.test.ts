@@ -154,14 +154,30 @@ describe("rulesOf, groupByPart and layerOf", () => {
   it("groups in the structure's order and loses no rule", () => {
     const groups = groupByPart(rules, rows.parts);
     expect(groups.flatMap((g) => g.rules)).toHaveLength(bundle().rules.length);
-    const order = [...rows.parts]
-      .sort((a, b) => a.place - b.place)
-      .map((p) => p.slug);
+    const order = rows.parts.map((p) => p.slug);
     const seen = groups.map((g) => g.slug).filter((s) => order.includes(s));
     expect(seen).toEqual(order.filter((s) => seen.includes(s)));
     for (const g of groups) {
       for (const r of g.rules) expect(partOf(r, rows.parts)).toBe(g.slug);
     }
+  });
+
+  it("keeps the parts of one layer together", () => {
+    const parts = [
+      { slug: "base/one", name: "one", layer: "base" },
+      { slug: "base/two", name: "two", layer: "base" },
+      { slug: "web/one", name: "one", layer: "web" },
+      { slug: "web/two", name: "two", layer: "web" },
+    ];
+    const [first] = rules;
+    if (first === undefined) throw new Error("the fixture holds no rule");
+    const spread = ["web.two", "base.two", "web.one", "base.one"].map((p) => ({
+      ...first,
+      id: `${p}.1`,
+    }));
+    expect(groupByPart(spread, parts).map((g) => g.slug)).toEqual(
+      parts.map((p) => p.slug),
+    );
   });
 
   it("joins a rule's tools by id and takes the strongest rung", () => {
