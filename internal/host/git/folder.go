@@ -142,7 +142,8 @@ func (g *Git) fetchFolder(_ context.Context, from string, src value, tag value) 
 }
 
 // fetchedFolder answers the folder fetchFolder placed for the tag of src, from
-// the releases cache alone, and port.ErrNotFetched when it placed none.
+// the releases cache alone, and port.ErrNotFetched when it placed none or the
+// folder is empty.
 func (g *Git) fetchedFolder(from string, src value, tag value) (model.Root, error) {
 	version, err := versionOf(tag)
 	if err != nil {
@@ -152,13 +153,10 @@ func (g *Git) fetchedFolder(from string, src value, tag value) (model.Root, erro
 	if err != nil {
 		return "", err
 	}
-	switch info, err := os.Lstat(folder); {
-	case errors.Is(err, fs.ErrNotExist):
+	if there, err := g.filled(folder); err != nil {
+		return "", err
+	} else if !there {
 		return "", fmt.Errorf("%w: the release %s of %s has no folder in the cache", port.ErrNotFetched, version, clip([]byte(from)))
-	case err != nil:
-		return "", g.failed("the releases cache could not be read", err)
-	case !info.IsDir():
-		return "", g.failed("the releases cache holds what it does not hold", fmt.Errorf("%s is not a folder", folder))
 	}
 	return model.Root(folder), nil
 }

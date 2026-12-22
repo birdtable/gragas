@@ -46,14 +46,20 @@ func open(ctx context.Context, dsn string) (*sql.DB, error) {
 
 // apply renders tables for DuckDB and makes them in one transaction, so a
 // table go-sql refuses leaves no table behind.
-func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
+func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) error {
 	stmts, err := ddl.Render(ddl.DuckDB, tables)
 	if err != nil {
 		return fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
 	}
+	return runAll(ctx, db, "the tables", stmts)
+}
+
+// runAll runs stmts in order in one transaction, so a statement that fails
+// leaves nothing of the ones before it. what names them in an error.
+func runAll(ctx context.Context, db *sql.DB, what string, stmts []string) (err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("store: the tables: %w", err)
+		return fmt.Errorf("store: %s: %w", what, err)
 	}
 	defer func() {
 		if err != nil {
@@ -62,11 +68,11 @@ func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) (err error) {
 	}()
 	for _, s := range stmts {
 		if _, err := tx.ExecContext(ctx, s); err != nil {
-			return fmt.Errorf("store: the tables: %w", err)
+			return fmt.Errorf("store: %s: %w", what, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: the tables: %w", err)
+		return fmt.Errorf("store: %s: %w", what, err)
 	}
 	return nil
 }

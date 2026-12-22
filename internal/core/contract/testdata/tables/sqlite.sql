@@ -136,6 +136,11 @@ CREATE TABLE IF NOT EXISTS lock_tools (
   digest TEXT NOT NULL CHECK (digest <> ''),
   PRIMARY KEY (path)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS reports (
+  project TEXT NOT NULL CHECK (project <> ''),
+  body TEXT NOT NULL,
+  PRIMARY KEY (project)
+) STRICT;
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT CHECK (definition <> ''),

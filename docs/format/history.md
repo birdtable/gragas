@@ -53,9 +53,10 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 
 ## Rules the fields come with
 
-- The lifecycle fields are the ones a history entry guards: `status`, `owner`, `review_by`, `zero_by` and `replaced_by` of a rule, and `status` and `literal` of a term. A change to one of them is made only with its entry, and the object holds at least one.
+- The lifecycle fields are `status`, `owner`, `review_by`, `zero_by` and `replaced_by` of a rule, and `status` and `literal` of a term. A `before` or `after` object holds at least one of them.
+- `gragas check` holds a rulebook kept as tables to these entries against the merge base: a rule added or gone, and of each rule its `statement`, `strength`, `status`, `owner` (its tag of dimension `owner`), `review_by`, `zero_by` and `replaced_by`. A difference that no entry since the merge base accounts for is a finding, and so is a release on the withdrawn list with no `withdraw` entry, or a `withdraw` entry whose release the list no longer names. It compares the two ends and reads no commit between them. Terms, bindings, example pairs, tags other than the owner, scopes, sources and decisions are not held: they are edited by hand, and `gragas validate` reads them.
 - The lines form a chain. Each line after the first names the canon digest of the line before it in `previous`, so a line that is edited or removed breaks every line after it.
-- `gragas history restart` replaces the whole file with one line of kind `restart`, number 1, from a rulebook `gragas check` ends done on, so a history can go public with none of its old lines. It is the one change that does not append, and it is made in a commit of its own: a branch made before it is refused by check, and made again from the restart.
+- A file that begins with a line of kind `restart`, number 1, began again from that line and holds none of its old ones. No command writes such a line. A branch made before a restart is refused by check, and is made again from the restart.
 - The first line of a file has number 1 and no `previous`. The number of a new line is the highest number in the file plus one.
 - The same file, entry and yes give the same bytes.
 
