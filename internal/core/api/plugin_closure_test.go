@@ -189,7 +189,7 @@ func TestAnEntriesReadOfASilentManifestNamesTheFieldOnlyBelowSandboxed(t *testin
 		w, a, p, sb := closureWorld(t, map[string]string{"c.json": "{}"}, nil, "*.json", c.level)
 		p.Facts.ConfigLoadsCode = nil
 		if c.found != "" {
-			w.SeedTool("ast-grep", model.Found{Path: "/bin/ast-grep", Version: c.found})
+			w.SeedTool("ast-grep", model.Found{Path: "/tools/ast-grep", Version: c.found})
 		}
 		a.Writer = nil // no mirror here: only the level is under test
 		err := readConfig(t, a, "c.json")
