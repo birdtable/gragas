@@ -134,7 +134,7 @@ func TestAReleaseWithAConflictItsBundleLeavesOpenMakesNoProjectPreset(t *testing
 				}
 				return
 			}
-			if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "lint-a source: wrap is set differently by go.errors.1 and go.layout.2 (severity), and the bundle of release 0.9.0 does not say which of them ships") {
+			if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "lint-a source: wrap is set differently by go.errors.1 and go.layout.2 (severity)"+unsaid("0.9.0")) {
 				t.Errorf("the render gave %q, %v, want it not ready naming both rules and the release", made, err)
 			}
 		})

@@ -268,7 +268,7 @@ func lintRender(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 func settledIn(version string, chain model.Chain, served map[string]port.Plugin) error {
 	for _, c := range chain.Conflicts {
 		if _, ok := served[c.Entry.Tool]; ok && version != "" && c.Open() {
-			return fmt.Errorf("%w: %s, and the bundle of release %s does not say which of them ships, so no preset is made from it", ErrNotReady, link.ConflictLine(c), version)
+			return fmt.Errorf("%w: %s, so no preset is made from it", ErrNotReady, link.UnsaidLine(c, version))
 		}
 	}
 	return nil

@@ -120,6 +120,42 @@ func TestThePresetHoldsTheWinnerADecisionNames(t *testing.T) {
 	}
 }
 
+// TestADecisionLetsNoTrialRuleTakeAnActiveChecksPlace: of an active rule and a
+// trial one that state one entry differently, a decision that names the trial
+// settles nothing: the preset holds the active statement and check is red,
+// saying what to do. One that names the active rule settles it, and so does the
+// first decision once its rule is promoted. Risk: a level that falls while check
+// stays green.
+func TestADecisionLetsNoTrialRuleTakeAnActiveChecksPlace(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, second, names, holds, says string
+	}{
+		{"names the trial", "trial", "go.errors.2", "go.errors.1 source error", "promote go.errors.2, give the rules the same severity, or retire the active binding"},
+		{"names the active", "trial", "go.errors.1", "go.errors.1 source error", ""},
+		{"names one promoted since", "active", "go.errors.2", "go.errors.2 source warning", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			rules := judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("source", "error", "")),
+				judgedBound("go.errors.2", c.second, relatedTo1, judgedKey("source", "warning", "")))
+			got, out := judgedShipped(t, rules, judgedDecision(c.names), plugin.TargetSource)
+			if es := judgedEntries(got); !slices.Equal(es, []string{c.holds}) {
+				t.Errorf("the preset holds %q, want %q alone", es, c.holds)
+			}
+			if c.says == "" {
+				if len(out.Gate) != 0 || out.Word() != model.Done {
+					t.Errorf("check ended %q: %+v, want done", out.Word(), out.Gate)
+				}
+				return
+			}
+			if len(out.Gate) != 1 || out.Gate[0].Kind != model.GateConflict || !strings.Contains(out.Gate[0].Msg, c.says) || out.Word() != model.Findings {
+				t.Errorf("check ended %q: %+v, want findings, the one conflict saying %q", out.Word(), out.Gate, c.says)
+			}
+		})
+	}
+}
+
 // TestThePresetHoldsTheTighterBindingOfTheImporter: a binding of the book's
 // own that tightens an imported rule's is the one the preset holds, and check
 // is green on it. Risk: a green check over a preset that still holds the

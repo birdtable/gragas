@@ -39,7 +39,8 @@ import (
 // A conflict is resolved, and has a Winner, when a rule that is one of its
 // sides declares a conflicts relation with another side (or is named by one)
 // and a decision not since superseded cites the winning rule's binding on the
-// entry. gragas never picks a winner itself: with no such decision the
+// entry. A trial rule wins over no active rule: a decision that names one leaves
+// the conflict open. gragas never picks a winner itself: with no such decision the
 // conflict is open and blocks each of its bindings. Which of them the presets
 // hold is each side's Ships.
 //
@@ -149,7 +150,7 @@ func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 	if len(c.Differs) == 0 {
 		return model.Conflict{}, false
 	}
-	c.Winner = winner(book, c.Entry, hs, r)
+	c.Winner, c.TrialNamed = winner(book, c.Entry, hs, r)
 	stands := standing(hs, c.Winner, r)
 	for _, h := range hs {
 		s := model.ConflictSide{
@@ -234,20 +235,29 @@ func tightensBinding(r Rank, child, parent model.Binding) bool {
 // a rule of the conflict declares a conflicts relation with another rule of it,
 // and a decision not superseded cites the winner's binding on the entry as
 // "<rule id> <tool> <key>". One winner only; two named is no decision, and nor
-// is one whose own bindings state the entry two ways.
-func winner(book model.Book, ref model.EntryRef, hs []held, r Rank) model.RuleID {
+// is one whose own bindings state the entry two ways. A trial rule named while
+// an active rule holds the entry is no winner either, and is the trial answered:
+// a trial takes no active check away (S8).
+func winner(book model.Book, ref model.EntryRef, hs []held, r Rank) (won, trial model.RuleID) {
 	ids := make([]model.RuleID, len(hs))
 	for i, h := range hs {
 		ids[i] = h.rule.ID
 	}
 	if !declaresConflict(book, ids) {
-		return ""
+		return "", ""
 	}
 	named := namedWinners(book, ref, ids)
-	if len(named) != 1 || !agree(r, having(hs, func(h held) bool { return h.rule.ID == named[0] })) {
-		return ""
+	if len(named) != 1 {
+		return "", ""
 	}
-	return named[0]
+	its := having(hs, func(h held) bool { return h.rule.ID == named[0] })
+	if !agree(r, its) {
+		return "", ""
+	}
+	if its[0].trial() && slices.ContainsFunc(hs, func(h held) bool { return !h.trial() }) {
+		return "", named[0]
+	}
+	return named[0], ""
 }
 
 // declaresConflict is whether one of the rules declares a conflicts relation

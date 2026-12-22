@@ -77,10 +77,53 @@ func conflictFindings(cs []model.Conflict) []model.GateFinding {
 			continue
 		}
 		first, e := c.Sides[0].Rule, c.Entry
-		out = append(out, gateFinding(model.GateConflict, first, "entry:"+e.Tool+" "+string(e.Target)+": "+e.Key, "",
-			ConflictLine(c)+", so "+whatShips(c), "gragas rebind "+string(first)))
+		out = append(out, gateFinding(model.GateConflict, first, entityOf(e), "",
+			openLine(c), "gragas rebind "+string(first)))
 	}
 	return out
+}
+
+// entityOf names an entry as a finding and a refusal do.
+func entityOf(e model.EntryRef) string {
+	return "entry:" + e.Tool + " " + string(e.Target) + ": " + e.Key
+}
+
+// ConflictRefusal is what a release of version is refused over for one conflict
+// of its book, open or settled: a bundle keeps the rules' statements and not
+// which one a decision chose, so a project could make no preset of either.
+func ConflictRefusal(c model.Conflict, version string) model.BundleRefusal {
+	why := "a blocked entry: " + openLine(c)
+	if !c.Open() {
+		why = "a settled conflict: " + UnsaidLine(c, version)
+	}
+	if c.TrialNamed == "" {
+		why += "; " + stateAlike(c) + ", or retire one binding"
+	}
+	return model.BundleRefusal{Subject: entityOf(c.Entry), Why: why}
+}
+
+// openLine is an open conflict as its finding and the release's refusal say it:
+// what ships of it and, where a decision names a trial rule over an active one,
+// what the owner can do.
+func openLine(c model.Conflict) string {
+	line := ConflictLine(c) + ", so " + whatShips(c)
+	if c.TrialNamed != "" {
+		id := string(c.TrialNamed)
+		line += "; a decision names " + id + ", but a trial rule wins over no active rule: promote " + id + ", " + stateAlike(c) + ", or retire the active binding"
+	}
+	return line
+}
+
+// stateAlike is the way out of a conflict that leaves each binding: the rules
+// state the entry alike.
+func stateAlike(c model.Conflict) string {
+	return "give the rules the same " + strings.Join(c.Differs, " and ")
+}
+
+// UnsaidLine is a conflict the bundle of release version holds, as the release
+// and a project's preset are each refused over it.
+func UnsaidLine(c model.Conflict, version string) string {
+	return ConflictLine(c) + ", and the bundle of release " + version + " does not say which of them ships"
 }
 
 // ConflictLine is one conflict as a sentence: the entry, the rules that hold

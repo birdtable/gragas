@@ -74,6 +74,14 @@ func TestTheChainSaysWhichBindingsThePresetsHold(t *testing.T) {
 			[]bool{false}, "a.b.2", []string{"a.b.1 source"}},
 		{"a decision names one that states the entry two ways", chNames("a.b.2", cfRule("a.b.1", chAt(src, errs)), cfRule("a.b.2", chAt(src, errs), chAt(conf, warns))),
 			[]bool{true}, "", []string{"a.b.1 source", "a.b.2 source", "a.b.2 config"}},
+		{"a decision names a trial over an active rule", chNames("a.b.2", cfRule("a.b.1", chAt(src, errs)), chOn(model.Trial, cfRule("a.b.2", chAt(src, warns)))),
+			[]bool{true}, "", []string{"a.b.2 source"}},
+		{"a decision names a trial over an active and a trial", chNames("a.b.1", chOn(model.Trial, cfRule("a.b.1", chAt(src, warns))), chOn(model.Trial, cfRule("a.b.2", chAt(src, errs))), cfRule("a.b.3", chAt(src, errs))),
+			[]bool{true}, "", []string{"a.b.1 source"}},
+		{"a decision names an active rule over a trial", chNames("a.b.1", cfRule("a.b.1", chAt(src, errs)), chOn(model.Trial, cfRule("a.b.2", chAt(src, warns)))),
+			[]bool{false}, "a.b.1", []string{"a.b.2 source"}},
+		{"a decision names one of two trials", chNames("a.b.2", chOn(model.Trial, cfRule("a.b.1", chAt(src, errs))), chOn(model.Trial, cfRule("a.b.2", chAt(src, warns)))),
+			[]bool{false}, "a.b.2", []string{"a.b.1 source"}},
 		{"a child that tightens", model.Book{Rules: []model.Rule{cfRule("a.b.1", chAt(src, warns)), cfRule("a.b.2", chTightens("a.b.1", chAt(src, errs)))}},
 			nil, "", []string{"a.b.1 source"}},
 		{"a child that tightens at another target", model.Book{Rules: []model.Rule{cfRule("a.b.1", chAt(src, warns)), cfRule("a.b.2", chTightens("a.b.1", chAt(conf, errs)))}},
@@ -152,28 +160,31 @@ func TestUnservedTargetsAreEachOnceAndOfTheRulesThatHold(t *testing.T) {
 }
 
 // TestAnOpenConflictSaysWhatShipsOfIt: neither binding, or the active rules'
-// one statement, each rule named once. Risk: a finding that says neither ships
-// where one does.
+// one statement, each rule named once; and what the owner can do where a
+// decision names a trial rule. Risk: a finding that says neither ships where one
+// does, or that leaves the owner of such a decision with no way on.
 func TestAnOpenConflictSaysWhatShipsOfIt(t *testing.T) {
 	t.Parallel()
 	const src, conf = model.TargetSource, model.TargetConfig
 	const errs, warns = model.SeverityError, model.SeverityWarning
 	trial := chOn(model.Trial, cfRule("a.b.3", chAt(src, warns)))
 	for _, c := range []struct {
-		name  string
-		rules []model.Rule
-		want  string
+		name string
+		book model.Book
+		want string
 	}{
-		{"two active rules", []model.Rule{cfRule("a.b.1", chAt(src, errs)), cfRule("a.b.2", chAt(conf, warns))},
+		{"a decision that names the trial rule", chNames("a.b.3", cfRule("a.b.1", chAt(src, errs)), trial),
+			"lint source: k is set differently by a.b.1 and a.b.3 (severity), so only the statement of a.b.1 ships; a decision names a.b.3, but a trial rule wins over no active rule: promote a.b.3, give the rules the same severity, or retire the active binding"},
+		{"two active rules", model.Book{Rules: []model.Rule{cfRule("a.b.1", chAt(src, errs)), cfRule("a.b.2", chAt(conf, warns))}},
 			"lint: k is set differently by a.b.1 at source and a.b.2 at config (severity), so neither binding ships"},
-		{"a trial rule and an active one", []model.Rule{cfRule("a.b.1", chAt(src, errs)), trial},
+		{"a trial rule and an active one", model.Book{Rules: []model.Rule{cfRule("a.b.1", chAt(src, errs)), trial}},
 			"lint source: k is set differently by a.b.1 and a.b.3 (severity), so only the statement of a.b.1 ships"},
-		{"a trial rule and two active ones", []model.Rule{cfRule("a.b.1", chAt(src, errs)), cfRule("a.b.2", chAt(src, errs)), trial},
+		{"a trial rule and two active ones", model.Book{Rules: []model.Rule{cfRule("a.b.1", chAt(src, errs)), cfRule("a.b.2", chAt(src, errs)), trial}},
 			"lint source: k is set differently by a.b.1 and a.b.2 and a.b.3 (severity), so only the statement of a.b.1 and a.b.2 ships"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got := link.Findings(link.Facts{Conflicts: link.Conflicts(model.Book{Rules: c.rules}, nil)})
+			got := link.Findings(link.Facts{Conflicts: link.Conflicts(c.book, nil)})
 			if len(got) != 1 || got[0].Msg != c.want {
 				t.Errorf("the findings are %+v, want one: %s", got, c.want)
 			}

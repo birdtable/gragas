@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:6e8f08a331c8f14ca99f6eb47457415647637d77be8d095d6a5ff685ae1f2565`
+Listing digest: `sha256:fc2f7e78f380be15aeb1b778229c3eb467098e1d9e62cf9d57c9f85235c88e1a`
 
-Listing sum: `6350bba449929ebdca780ef2bac6f373f1dfe3a23a6f32adff362c59cb2fa8c4`
+Listing sum: `bf023f8d33fa47acc7bf55d7287bfc160360b56d1121bc11c1188c42163361e5`
 
 ## internal/port
 
@@ -314,7 +314,7 @@ Listing sum: `6350bba449929ebdca780ef2bac6f373f1dfe3a23a6f32adff362c59cb2fa8c4`
 - `ConfigRead` (type) **experimental**: `` struct{Target TargetType `json:"target"`; Argv []string `json:"argv,omitempty"`; Files *FileRead `json:"files,omitempty"`; Format ConfigFormat `json:"format"`; Entries EntryMap `json:"entries"`} `` - ConfigRead is how one target type's effective config is read.
 - `ConfigYAML` (const) **experimental**: `ConfigFormat = "yaml"` - The two config forms.
 - `ConfirmRule` (type) **experimental**: `struct{ID string; Files PlanFiles}` - ConfirmRule is the request of rule confirm: an active rule is read again by whoever runs the command, and its review-by date moves a review cadence on.
-- `Conflict` (type) **experimental**: `` struct{Entry EntryRef `json:"entry"`; Differs []string `json:"differs"`; Sides []ConflictSide `json:"sides"`; Winner RuleID `json:"winner,omitempty"`} `` - Conflict is one entry two or more bindings of the resolved rulebook set differently.
+- `Conflict` (type) **experimental**: `` struct{Entry EntryRef `json:"entry"`; Differs []string `json:"differs"`; Sides []ConflictSide `json:"sides"`; Winner RuleID `json:"winner,omitempty"`; TrialNamed RuleID `json:"-"`} `` - Conflict is one entry two or more bindings of the resolved rulebook set differently.
 - `Conflict.Open` (method) **experimental**: `func() bool` - Open says whether the conflict blocks its bindings.
 - `ConflictSide` (type) **experimental**: `` struct{Ref BindingRef `json:"-"`; Ships bool `json:"-"`; Rule RuleID `json:"rule"`; Target TargetType `json:"target,omitempty"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`} `` - ConflictSide is one binding of a conflicting entry, with the rule that holds it.
 - `ConflictsCheck` (const) **experimental**: `= EnginePart + ".conflicts.1"` - ConflictsCheck is the id every result of conflicts carries in SARIF, listed in the tool's checks.
@@ -1956,3 +1956,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e` port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental.
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
 - step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
+- step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.

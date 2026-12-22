@@ -63,6 +63,9 @@ type Conflict struct {
 	// while the conflict is open. Decides: a conflict with a winner is
 	// resolved and blocks nothing.
 	Winner RuleID `json:"winner,omitempty"`
+	// TrialNamed is the trial rule a decision names over an active rule of the
+	// conflict, which settles nothing; "" where none does. Display only.
+	TrialNamed RuleID `json:"-"`
 }
 
 // Open says whether the conflict blocks its bindings.

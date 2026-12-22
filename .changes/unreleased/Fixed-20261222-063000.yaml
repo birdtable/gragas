@@ -6,8 +6,12 @@ body: >-
   targets, all with a green check. They now read the same resolved rulebook as the check: the winner a
   decision names ships, and so does the tighter binding of a child. One key stated differently at two
   targets is an entry conflict that names both rules, and a binding at a target its plugin does not serve
-  is a finding. `gragas preset`, `gragas prove` and `gragas explain` now ask the plugins to rank the
-  values, so a plugin that cannot ends them. Consumer action: run `gragas check`, settle each new
-  conflict with a rebind or a decision, then run `gragas preset --apply`. A project's preset is not made
-  from a release whose bundle leaves a conflict open on a tool the preset is for.
+  is a finding. A decision that names a trial rule over an active one settles nothing: the active rule's
+  statement ships and the check stays red until the trial is promoted, the two agree or the active binding
+  is retired. `gragas preset`, `gragas prove` and `gragas explain` now ask the plugins to rank the
+  values, so a plugin that cannot ends them. Consumer action: run `gragas check` and, for each new
+  conflict, give the rules the same value or retire one binding, then run `gragas preset --apply`. A
+  decision that names the winner settles the check, but `gragas release` refuses that rulebook too,
+  because the bundle does not say which rule won. A project's preset is not made from an older release
+  whose bundle holds such a conflict on a tool the preset is for.
 time: 2026-12-22T06:30:00.00000Z
