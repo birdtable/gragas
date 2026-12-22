@@ -1283,6 +1283,55 @@
       "json_kind": "report"
     },
     {
+      "path": "gragas query",
+      "state": "built",
+      "positionals": "\u003cselect\u003e",
+      "context": "both",
+      "flags": [
+        {
+          "name": "file",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A path the query reads in $files (repeatable)"
+        },
+        {
+          "name": "files-from",
+          "type": "string",
+          "default": "",
+          "usage": "Read more paths for $files from standard input, one to a line: -"
+        },
+        {
+          "name": "param",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value the query reads by name, as name=value (repeatable)"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        }
+      ],
+      "json_kind": "query"
+    },
+    {
       "path": "gragas release",
       "state": "built",
       "positionals": "",

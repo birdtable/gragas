@@ -52,6 +52,7 @@ TestTheOwnersGateTranscripts
 TestThePluginTestGoldens
 TestThePopulatedCacheListGoldens
 TestTheProjectCoverageGolden
+TestTheQueryGoldens
 TestThePtyFirstRun
 TestThePtyHappyPath
 TestThePtyHelp
