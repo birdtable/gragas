@@ -578,34 +578,9 @@ func TestTheReleaseBuildHoldsTheTreeToItsCommit(t *testing.T) {
 func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 	t.Parallel()
 	script := read(t, releaseBuildScript)
-	stubs := map[string]string{
-		"ldd": "#!/bin/sh\necho ldd\n",
-		"go": `#!/usr/bin/env bash
-case "$1 $2" in
-  "env GOOS") echo linux ;;
-  "env GOARCH") echo amd64 ;;
-  "env GOEXE") echo ;;
-  "mod verify") [ -z "$CHANGED_MODULE" ] || { echo "a module has been modified"; exit 1; } ;;
-  "build -C") mkdir -p .tools/bin && cp "$STUBS/task" .tools/bin/task ;;
-  "build -trimpath")
-    while [ "$1" != -o ]; do shift; done
-    mkdir -p "$(dirname "$2")"
-    case "$3 $2" in *gragas-dev*) cp "$STUBS/true" "$2" ;; *) echo "go builds the binary"; cp "$STUBS/binary" "$2" ;; esac ;;
-esac
-`,
-		"true": "#!/bin/sh\n",
-		"task": `#!/usr/bin/env bash
-[ "$1" = explorer-copy ] && [ "$GOPROXY" = off ] || exit 1
-mkdir -p internal/host/assets/explorer-copy
-printf '{\n  "version": "%s",\n  "digest": "x"\n}\n' "${COPY_VERSION:-${2#*=}}" > internal/host/assets/explorer-copy/manifest.json
-[ -z "$LEAVES" ] || echo x > "$LEAVES"
-`,
-		"binary": `#!/usr/bin/env bash
-if [ "${2:-}" = --json ]; then printf '{\n  "explorer": "%s"\n}\n' "$SAYS"; fi
-`,
-	}
 	bin := t.TempDir()
-	for name, text := range stubs {
+	for _, name := range []string{"ldd", "go", "true", "task", "binary"} {
+		text := read(t, "internal/testdata/release-stubs/"+name)
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(text), 0o700); err != nil {
 			t.Fatal(err)
 		}

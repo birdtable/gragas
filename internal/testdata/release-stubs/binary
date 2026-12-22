@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+if [ "${2:-}" = --json ]; then printf '{\n  "explorer": "%s"\n}\n' "$SAYS"; fi
