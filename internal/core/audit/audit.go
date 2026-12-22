@@ -100,7 +100,9 @@ type Result struct {
 // rounds and the one entries call, in the shape of link's
 // EntriesCall, which this context does not import (arch.ports.8). An error
 // means the answer could not be had, and the tool's rules are then not
-// checked, unless it matches port.ErrNotHeld: that is the check's Halt.
+// checked, unless it matches port.ErrNotHeld: that is the check's Halt. A
+// request that names no target is asked at the one the plugin serves first:
+// whoever opens the plugin knows it, and the audit reads no manifest.
 type EntriesCall func(ctx context.Context, in plugin.PlanRequest) (plugin.EntriesResponse, error)
 
 // Entries is the seam to a tool's plugin: the entries call of the tool, the

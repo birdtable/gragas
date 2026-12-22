@@ -55,7 +55,9 @@ func (s *seam) entries(tool string) (audit.EntriesCall, string, string) {
 		if s.err != nil {
 			return plugin.EntriesResponse{}, s.err
 		}
-		got, err := p.OnEntries(plugin.EntriesRequest{ToolVersion: in.ToolVersion, Config: in.Config, Have: []plugin.Result{}, Target: in.Target})
+		// The audit names no target; the opener gives the plugin's, and the
+		// stand-in serves source.
+		got, err := p.OnEntries(plugin.EntriesRequest{ToolVersion: in.ToolVersion, Config: in.Config, Have: []plugin.Result{}, Target: plugin.TargetSource})
 		if err != nil {
 			return got, err
 		}
@@ -213,8 +215,8 @@ func TestThePluginIsAskedWithTheFileTheToolTakesAsText(t *testing.T) {
 		if c := in.Config[0]; c.Path != tc.want || c.Data == nil || c.Data.Text == nil || *c.Data.Text != string(repo[tc.want].Data) {
 			t.Errorf("%s: sent %+v, want %s as its text", tc.name, c, tc.want)
 		}
-		if in.ToolVersion != "1.0.0" || in.Target != plugin.TargetSource || in.For != plugin.ForConfig {
-			t.Errorf("%s: request %+v, want version 1.0.0, target source, for config", tc.name, in)
+		if in.ToolVersion != "1.0.0" || in.Target != "" || in.For != plugin.ForConfig {
+			t.Errorf("%s: request %+v, want version 1.0.0, no target named, for config", tc.name, in)
 		}
 	}
 	s := &seam{}

@@ -32,7 +32,7 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 	}
 	req := plugin.PlanRequest{
 		ToolVersion: version, Config: []plugin.Config{}, Have: []plugin.Result{},
-		For: plugin.ForConfig, Target: plugin.TargetSource,
+		For: plugin.ForConfig,
 	}
 	if c.Present {
 		text := string(c.Data)
