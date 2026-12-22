@@ -12,10 +12,11 @@ import (
 )
 
 // Upgrade shows the plan of moving the project around the working folder
-// from the release its lock holds to the one its pin names, both read from
-// the releases cache. This build shows the plan and applies nothing, so the
-// form asks nothing (run.Plan's Shown), and the declined run names gragas
-// status, since there is no --apply to type. The words live in
+// from the release its lock holds to a newer one: the installed build's, the
+// one --version gives, a moved pin's or the newest its source lists. Both are
+// fetched into the releases cache. This build shows the plan and applies
+// nothing, so the form asks nothing (run.Plan's Shown), and the declined run
+// names gragas status, since there is no --apply to type. The words live in
 // internal/cli/cmd/upgrade.
 func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	s := k.s
@@ -23,16 +24,24 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	if !ok {
 		return s.die("the upgrade command was run with %T, not a cobra command", cmd)
 	}
+	version, err := c.Flags().GetString("version")
+	if err != nil {
+		return s.die("the upgrade command has no --version: %v", err)
+	}
+	if c.Flags().Changed("version") && version == "" {
+		return s.end(ending{word: model.Usage, what: "--version is empty: it names the release to upgrade to", next: helpLine(c)})
+	}
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
 	}
 	pask := k.projectAsk(string(here))
+	pask.Releases = s.releases(true, "")
 	return s.changeRun(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, "upgrade")
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, Project: pask})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, Version: version, Project: pask})
 	}, planRun{shown: true, next: "gragas status"})
 }

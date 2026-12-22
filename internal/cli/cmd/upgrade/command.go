@@ -1,8 +1,8 @@
 // Package upgrade is the upgrade command: it shows the plan of moving a
-// project's lock from the release it holds to the release its pin names,
-// both read from the releases cache, and writes nothing in this build. It
-// lives in a package of its own below internal/cli/cmd; the root joins it
-// from the generated join_gen.go.
+// project from the release its lock holds to a newer one, both fetched into
+// the releases cache from the source its pin names, and writes nothing in the
+// project in this build. It lives in a package of its own below
+// internal/cli/cmd; the root joins it from the generated join_gen.go.
 package upgrade
 
 import (
@@ -16,15 +16,16 @@ import (
 const Order = 440
 
 // Row is the one declaration of upgrade (cli.commands.20, .26). It writes
-// nothing yet: the plan is shown and the run ends declined.
+// nothing in the project yet: the plan is shown and the run ends declined.
 func Row() kit.Command {
 	return kit.Command{
 		Name: "upgrade", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsPlan, State: kit.Built,
-		Summary: "Show the plan of moving a project's lock to the release its pin names",
+		Summary: "Show the plan of moving a project to a newer release of its rulebook",
 		Examples: [2]kit.Example{
 			{Line: "gragas upgrade", Does: "show the plan"},
-			{Line: "gragas upgrade --json", Does: "the plan as JSON"},
+			{Line: "gragas upgrade --version 1.2.0", Does: "plan the move to that release"},
 		},
+		Writes:   []string{"the releases cache"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -32,28 +33,46 @@ func Row() kit.Command {
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "upgrade",
-		Short: "Show the plan of moving a project's lock to the release its pin names",
-		Long: `Show the plan of moving the project's lock, .gragas/lock.json, from
-the release it holds to the release its pin, .gragas/pin.json, names:
-the rules that change, the waivers the move re-keys or leaves without
-a rule, and the checker code that changes; the changelog's consumer
-actions are not shown yet. Both releases are read from the releases
-cache, each held to the pin's content_hash or the lock's file digests
-as every reading command holds it; nothing is fetched, so run gragas fetch
---apply first to bring the pin's release.
+		Short: "Show the plan of moving a project to a newer release of its rulebook",
+		Long: `Show the plan of moving a project from the release its lock,
+.gragas/lock.json, holds to a newer one of the same rulebook.
 
-This build shows the plan and writes nothing: the run ends declined.
-A lock that already holds the pin's release ends done. A lock that
-holds a newer release than the pin names, or another rulebook, is
-refused; a project with no lock is not ready.
+The release it moves to is the first of these:
+  1. the one installed in the project, as its package manager placed it
+  2. the one --version gives
+  3. the one the pin, .gragas/pin.json, names, when it is ahead of
+     the lock
+  4. the newest the pin's source lists and has not withdrawn
+
+An installed build at another release than the one given, or than a
+pin that was moved, is refused: gragas installs nothing. A withdrawn
+release is refused whichever way it was chosen.
+
+Both releases are fetched from the pin's source into the releases
+cache. The one the lock holds is held to the lock, the one the pin
+names to its content_hash, and one the project holds no record of to
+what its source states of it. The files of an installed build are held
+to the release they are of. A source out of reach is not ready.
+
+The plan names the rules that change, the waivers the move re-keys or
+leaves without a rule, the checker code that changes and the pin's own
+move. The changelog's consumer actions are not shown yet.
+
+This build shows the plan and writes nothing in the project: the run
+ends declined. With no newer release it ends done. A release older
+than the lock's, or another rulebook, is refused; a project with no
+lock is not ready.
 
   gragas upgrade
+  gragas upgrade --version 1.2.0
   gragas upgrade --json`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return s.Exit(s.Upgrade(cmd.Context(), cmd))
 		},
 	}
+	c.Flags().String("version", "", "The release to upgrade to, when no build of the rulebook is installed")
+	return c
 }

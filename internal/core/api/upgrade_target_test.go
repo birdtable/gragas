@@ -284,7 +284,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 			word: model.Refused, says: []string{"hash-mismatch", other, pinFile}, hint: "content hash the maintainer"},
 		"a hash that differs from the lock's": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.0.0",
 			files: map[string]string{upLock: upLockOf("1.0.0", other, upRelease(t, "1.0.0"))}},
-			word: model.Refused, says: []string{"hash-mismatch", other, upLock}, hint: "content hash the maintainer"},
+			word: model.Refused, says: []string{"hash-mismatch", other, upLock}, hint: "put " + upLock + " back"},
 		"a pin and a lock of one release, two hashes": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
 			word: model.Refused, says: []string{other, pinFile, upLock}, hint: "gragas status"},
 		"a file digest that differs from the lock's": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",

@@ -1637,7 +1637,14 @@
       "state": "built",
       "positionals": "",
       "context": "both",
-      "flags": null,
+      "flags": [
+        {
+          "name": "version",
+          "type": "string",
+          "default": "",
+          "usage": "The release to upgrade to, when no build of the rulebook is installed"
+        }
+      ],
       "exits": [
         {
           "word": "done",

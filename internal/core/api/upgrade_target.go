@@ -151,7 +151,7 @@ func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	version := r.lock.ReleaseVersion()
 	pin := pinned{role: "release", rulebook: r.l.Pin.Rulebook, version: version, source: r.l.Pin.Source,
 		hash: r.lock.Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.Commit}
-	got, err := r.fetched(ctx, pin, holdHint(pin))
+	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"))
 	if err != nil {
 		return pinnedRelease{}, err
 	}
