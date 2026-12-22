@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bdc4905bcd0781c606a120479d6b55454cf512b20817585d86b96557e96adf99`
+Listing digest: `sha256:654cf6fa1a8ec8c1c46e2093a0e79a81b3457635f39e188c04f995af11d43511`
 
-Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
+Listing sum: `d494349051186b5472aaf32851e76546693a3c1b01074c9edab7d719dde4ea64`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## internal/model
 
-772 exported names.
+784 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -360,6 +360,8 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
 - `DeclaredTags` (func) **experimental**: `func(parts, kinds []string) []string` - DeclaredTags are parts and kinds as a pin declares them.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
+- `DefaultCopyThreshold` (const) **experimental**: `= 5000` - gragas's own values, which hold where nothing else sets one.
+- `DefaultSizeGuard` (const) **experimental**: `= 4000` - gragas's own values, which hold where nothing else sets one.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
 - `Dependency` (type) **experimental**: `struct{Name string; Version string; Ecosystem Ecosystem; Replaced bool}` - Dependency is one dependency a project's manifest names: the name and the version as the manifest writes them, and the ecosystem whose manifest it is.
@@ -457,6 +459,10 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `Format3Words` (func) **experimental**: `func() []string` - Format3Words is every backs word format 3 takes, in its schema's order: the table's words, with threshold read only.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
+- `FromDefault` (const) **experimental**: `SettingSource = "default"` - The sources of a setting, each over the ones before it.
+- `FromFlag` (const) **experimental**: `SettingSource = "flag"` - The sources of a setting, each over the ones before it.
+- `FromProject` (const) **experimental**: `SettingSource = "project"` - The sources of a setting, each over the ones before it.
+- `FromRulebook` (const) **experimental**: `SettingSource = "rulebook"` - The sources of a setting, each over the ones before it.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
 - `GateBaselineGrown` (const) **experimental**: `GateKind = "baseline-grown"` - GateBaselineGrown is a baseline whose count is above the one it holds at the merge base: a count may only shrink (spec 16.7).
 - `GateBaselinePastZeroBy` (const) **experimental**: `GateKind = "baseline-past-zero-by"` - GateBaselinePastZeroBy is a baseline of the project's that still counts something past its zero-by (spec 16.7).
@@ -816,6 +822,12 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
+- `Setting` (type) **experimental**: `struct{Value int; From SettingSource}` - Setting is one setting in force.
+- `SettingCopyThreshold` (const) **experimental**: `= "copy_threshold_rows"` - SettingCopyThreshold is the number of rows of a rulebook at which the store starts to keep a copy of it.
+- `SettingNames` (func) **experimental**: `func() []string` - SettingNames are every setting there is, in name order.
+- `SettingSizeGuard` (const) **experimental**: `= "size_guard_tokens"` - SettingSizeGuard is the size guard of an answer, in tokens.
+- `SettingSource` (type) **experimental**: `string` - SettingSource is where the value of a setting in force came from.
+- `Settings` (type) **experimental**: `struct{SizeGuard Setting; CopyThreshold Setting}` - Settings are the settings in force for one run.
 - `Severities` (func) **experimental**: `func() []Severity` - Severities is the closed set a tool reports at, the strongest first.
 - `Severity` (type) **experimental**: `string` - Severity is how loudly a tool reports a binding's entry.
 - `SeverityError` (const) **experimental**: `Severity = "error"` - The three severities a tool reports at, and off.
@@ -2019,3 +2031,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
 - step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `8f0204e77d51a83f181c6040b9d8fe9bd406c31970dab24b05f5203263ba9fb6` model gains Settings, Setting, SettingSource, SettingNames, the two setting names, their two defaults and the four sources a value may come from: one resolver reads a rulebook's and a project's settings. Experimental.
