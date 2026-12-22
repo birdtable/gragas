@@ -39,6 +39,9 @@ type Settings struct {
 	// Sandbox is the adapter of the sandboxed level: none, or netblock,
 	// go-proc's block. Its options are a table named after it.
 	Sandbox string
+	// SandboxSet is whether the file has the key sandbox, with none too: a
+	// person who wrote it has answered.
+	SandboxSet bool
 	// Tools is the per-machine tools file, "" for <config>/gragas/tools.yaml.
 	Tools string
 	// ToolPaths is a tool's location on this machine, per project root:
@@ -192,6 +195,7 @@ func Parse(file string, data []byte) (Settings, error) {
 			return Defaults(), prob
 		}
 	}
+	_, s.SandboxSet = doc.Get("sandbox")
 	for _, name := range sandboxes() {
 		if _, ok := doc.Get(name); ok && s.Sandbox != name {
 			return Defaults(), at(file, doc.KeyLine(name), "%s is the options of sandbox: %s, and sandbox is %s", name, name, s.Sandbox)

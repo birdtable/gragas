@@ -115,3 +115,61 @@ func typedFile(name string) (called string, cause func(error) error) {
 	}
 	return "(not shown: it " + fault + "; name a file here, never an address)", project.CauseOf
 }
+
+// FolderTyped is a word a command knows to be a folder, as a person typed it:
+// what an answer calls it, and whether that is the word itself (shownFolder).
+// A line to type holds no word that is not: AddressTyped reads a word of any
+// kind, and finds a login only in one that begins as a URL does.
+func FolderTyped(dir string) (name string, typed bool) {
+	name = shownFolder(dir)
+	return name, name == dir
+}
+
+// FolderUnkept is why the folder dir, as a person typed it, goes in no plan, no
+// record and no history, "" when it may. It is judged as a file's name is, so a
+// folder below one that starts with an @ is kept (fileFault).
+func FolderUnkept(dir string) string {
+	if fault := fileFault(dir); fault != "" {
+		return "the folder " + fault + ", so it is not shown: name a folder here, never an address" + byFullPath("folder", dir)
+	}
+	return ""
+}
+
+// FileUnkept is the same of the file name given to flag, which it names.
+func FileUnkept(flag, name string) string {
+	if fault := fileFault(name); fault != "" {
+		return "the file of " + flag + " " + fault + ", so it is not shown: name a file here, never an address" + byFullPath("file", name)
+	}
+	return ""
+}
+
+// byFullPath is the way out for a folder or a file, what, that is refused for a
+// mark in its own name, as ../c# is: its full path is judged as a path. It is
+// "" for a name that starts as a full path does, which has none.
+func byFullPath(what, name string) string {
+	if strings.HasPrefix(name, "/") || strings.HasPrefix(name, `\\`) {
+		return ""
+	}
+	return "; for a " + what + " with such a name, give its full path"
+}
+
+// KeptArgs is argv as a record holds it, and whether a folder is left out: the
+// value of each of flags, and each word that is one of folders, is left out
+// where FolderUnkept refuses it. argv is not changed.
+func KeptArgs(argv, flags, folders []string) (kept []string, left bool) {
+	kept = slices.Clone(argv)
+	for i, word := range argv {
+		at := -1
+		name, _, given := strings.Cut(word, "=")
+		switch {
+		case i > 0 && slices.Contains(flags, argv[i-1]), slices.Contains(folders, word):
+			at = 0
+		case given && slices.Contains(flags, name):
+			at = len(name) + 1
+		}
+		if at >= 0 && FolderUnkept(word[at:]) != "" {
+			kept[i], left = word[:at]+notShown, true
+		}
+	}
+	return kept, left
+}

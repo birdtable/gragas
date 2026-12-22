@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+  **`gragas init` reads the rulebook's withdrawn list.** The state file it writes holds the list, a release the list
+  withdraws is refused, and a source that cannot be reached is a warning. An archived rulebook is warned of.
+time: 2026-12-22T21:05:00Z

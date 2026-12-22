@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -75,6 +76,12 @@ func tierRows(data []byte) (audit.Tiers, error) {
 	}
 	if h := doc.Sub("hook"); h != nil {
 		t.Hook, t.HookCalls = ordered.Strings(h.List("files")), ordered.Strings(h.List("calls"))
+	}
+	if w := doc.Sub("wired"); w != nil {
+		t.Wired = map[string][]string{}
+		for _, key := range append(model.WiringTiers(), string(model.WiringCI)) {
+			t.Wired[key] = ordered.Strings(w.List(key))
+		}
 	}
 	t.Empty = ordered.Strings(doc.List("empty"))
 	t.PlatformOnly = doc.Str("platform_only")

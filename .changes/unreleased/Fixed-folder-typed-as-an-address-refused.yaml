@@ -1,0 +1,3 @@
+kind: Fixed
+body: "gragas plugin add, plugin upgrade and plugin record refuse a folder, and plugin record a file given to --config or --fixture, that reads as an address that may hold a login, with or without https://, before a plan is made. For a release folder whose name is not shown, gragas release tag now says when a file of it is a link or has more than one name."
+time: 2026-12-22T20:42:00Z

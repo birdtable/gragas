@@ -9,8 +9,11 @@ import (
 const (
 	letters = "abcdefghijklmnopqrstuvwxyz"
 	digits  = "0123456789"
-	// word are the letters a parameter's name is made of.
+	// word are the ASCII letters a parameter's name is made of.
 	word = letters + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + digits + "_"
+	// blanks are what the store reads as a space outside ASCII, with U+2000 to
+	// U+200B.
+	blanks = "\u00a0\u202f\u205f\u2060\u3000\ufeff"
 )
 
 // IsName reports whether typed names a saved query: a-z first, then a-z, 0-9
@@ -21,7 +24,8 @@ func IsName(typed string) bool {
 
 // Params are the names sql reads by $name, each once, in the order they first
 // stand. A quoted text, one between $$ or $tag$ among them, a quoted name and a
-// comment hold none, and neither does a $ inside a name.
+// comment, with the comments inside it, hold none, and neither does a $ inside
+// a name. A letter outside ASCII is a letter of a name, as it is in the store.
 func Params(sql string) []string {
 	var out []string
 	for i := 0; i < len(sql); i++ {
@@ -33,11 +37,11 @@ func Params(sql string) []string {
 		case strings.HasPrefix(rest, "--"):
 			i += past(rest[1:], "\n")
 		case strings.HasPrefix(rest, "/*"):
-			i += 1 + past(rest[2:], "*/")
-		case rest[0] == '$' && i > 0 && strings.IndexByte(word, sql[i-1]) >= 0:
-			i += len(rest) - len(strings.TrimLeft(rest, word+"$")) - 1
+			i += 1 + pastComment(rest[2:])
+		case rest[0] == '$' && strings.TrimRightFunc(sql[:i], inName) != sql[:i]:
+			i += len(rest) - len(strings.TrimLeftFunc(rest, func(r rune) bool { return r == '$' || inName(r) })) - 1
 		case rest[0] == '$':
-			name := rest[1 : len(rest)-len(strings.TrimLeft(rest[1:], word))]
+			name := rest[1 : len(rest)-len(strings.TrimLeftFunc(rest[1:], inName))]
 			if strings.HasPrefix(rest[1+len(name):], "$") {
 				quote := rest[:len(name)+2]
 				i += len(quote) - 1 + past(rest[len(quote):], quote)
@@ -59,6 +63,35 @@ func past(s, end string) int {
 		return at + len(end)
 	}
 	return len(s)
+}
+
+// pastComment is how many bytes of s, which starts inside a comment, run to the
+// comment's end, all of them where it has none. A comment may hold others.
+func pastComment(s string) int {
+	open := 1
+	for i := 0; i < len(s); i++ {
+		switch {
+		case strings.HasPrefix(s[i:], "/*"):
+			open++
+			i++
+		case strings.HasPrefix(s[i:], "*/"):
+			open--
+			i++
+		}
+		if open == 0 {
+			return i + 1
+		}
+	}
+	return len(s)
+}
+
+// inName reports whether r can stand in a name: a letter of word, or anything
+// outside ASCII that the store does not read as a space.
+func inName(r rune) bool {
+	if r <= '\u007f' {
+		return strings.ContainsRune(word, r)
+	}
+	return (r < '\u2000' || r > '\u200b') && !strings.ContainsRune(blanks, r)
 }
 
 // near is how many letters a typed name may differ by and still be taken for

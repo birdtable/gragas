@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -51,7 +52,7 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 	book := in.rep.Book
 	for _, tool := range tools {
 		file := path.Join(in.rep.Dir, contract.UpstreamFile(tool))
-		list, full, err := reads.upstreamList(ctx, book, tool)
+		list, full, err := reads.upstreamList(ctx, book, tool, sourcesOf(LoadReaders(p.Assets).Rows))
 		switch {
 		case err != nil && tool == start:
 			return err
@@ -103,7 +104,7 @@ func startLine(book model.Book, file string, list model.Upstream) (string, error
 // upstreamList is the list of tool as its plugin reads it with no config, at
 // each target the book binds it at. full is whether the answer names an entry
 // that is off: only such an answer can be every entry the tool has.
-func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool string) (list model.Upstream, full bool, err error) {
+func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool string, sources []audit.Source) (list model.Upstream, full bool, err error) {
 	var targets []plugin.Target
 	for _, r := range book.Rules {
 		for _, b := range r.Bindings {
@@ -118,7 +119,7 @@ func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool st
 	slices.Sort(targets)
 	found := &FoundTools{}
 	a.Found = found
-	call, _, why := a.entries(book.Identity.Tested)(tool)
+	call, _, why := a.entries(book.Identity.Tested, sources)(tool)
 	if why != "" {
 		return list, false, errors.New(why)
 	}

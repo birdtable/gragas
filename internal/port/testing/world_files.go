@@ -620,8 +620,14 @@ type HeldError struct {
 }
 
 func (e *HeldError) Error() string {
+	if e.Root == "" {
+		return fmt.Sprintf("the %s lock is held by another run since %d", e.Which, e.Since)
+	}
 	return fmt.Sprintf("the %s lock of %q is held by another run since %d", e.Which, e.Root, e.Since)
 }
+
+// WithoutFolder is e for an answer that may not name the folder.
+func (e *HeldError) WithoutFolder() error { return &HeldError{Which: e.Which, Since: e.Since} }
 
 // Is makes a HeldError match port.ErrHeld.
 func (e *HeldError) Is(target error) bool { return target == port.ErrHeld }

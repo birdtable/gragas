@@ -126,9 +126,21 @@ func TestAMisnamedChangeFileIsOneFinding(t *testing.T) {
 		".changes/unreleased/Added-20260101.yaml": {},
 	}
 	got := checkRelease(t, repo)
-	want := ".changie.yaml: supply.release.5 (changie unreleasedDir): the change file .changes/unreleased/Added-20260101.yaml is not named <issue>-<kind>"
+	want := ".changie.yaml: supply.release.5 (changie unreleasedDir): the change file .changes/unreleased/Added-20260101.yaml is not named <issue>-<kind> or <Kind>-<timestamp>"
 	if len(got.Findings) != 1 || got.Findings[0].String() != want {
 		t.Fatalf("findings = %v, want %q", got.Findings, want)
+	}
+}
+
+// A project whose issues are not public keeps the name changie gives a change.
+func TestChangiesOwnNameOfAChangeFileIsNoFinding(t *testing.T) {
+	t.Parallel()
+	repo := fstest.MapFS{
+		".changie.yaml": {Data: []byte("changesDir: .changes\n")},
+		".changes/unreleased/Changed-20261209-090100.yaml": {},
+	}
+	if got := checkRelease(t, repo); len(got.Findings) != 0 {
+		t.Errorf("findings = %v, want none", got.Findings)
 	}
 }
 

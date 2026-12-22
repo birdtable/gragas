@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -42,6 +43,15 @@ func pinLine(sum, rest string) string {
 	return `{"content_hash":"` + sum + `",` + rest + "}\n"
 }
 
+// followedWiring are files that hold the hook and CI lines init prints, as a
+// project that added them has, so that check says none of them is missing.
+func followedWiring() map[string]string {
+	return map[string]string{
+		"lefthook.yml":             "pre-push:\n  commands:\n    gragas: {run: gragas check}\n",
+		".github/workflows/ci.yml": "- run: gragas check --fail-on upgrade-owed --fail-on installed-file-differs\n",
+	}
+}
+
 // projectRepoOf is projectRepo with the book and the pin given.
 func projectRepoOf(t *testing.T, book map[string]string, pin, tasks string) string {
 	t.Helper()
@@ -54,6 +64,7 @@ func projectRepoOf(t *testing.T, book map[string]string, pin, tasks string) stri
 	for name, body := range book {
 		files["book/"+name] = body
 	}
+	maps.Copy(files, followedWiring())
 	for name, body := range files {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -170,4 +181,37 @@ func TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns(t *testing.T) {
 			uitest.Golden(t, tc.name+"-80", scrub(got, dir))
 		})
 	}
+}
+
+// TestTheProjectCheckOfTheWiringIsAGoldenAt80Columns: the built binary below a
+// pin whose pre-commit hook holds its line, whose pre-push hook cannot be read
+// and whose CI runs check without its kinds says the CI line is missing, with
+// the line to paste, and that the pre-push line is not known, ending done. The
+// screen is a golden at 80 columns. Risk: a skipped wiring line passes in
+// silence, or the line to paste wraps out of reading.
+func TestTheProjectCheckOfTheWiringIsAGoldenAt80Columns(t *testing.T) {
+	t.Parallel()
+	dir := projectRepo(t, "gate")
+	if err := os.Remove(filepath.Join(dir, "lefthook.yml")); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		".githooks/pre-commit":     "gragas check\n",
+		".githooks/pre-push/notes": "",
+		".github/workflows/ci.yml": "- run: gragas check\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		filestest.WriteFile(t, p, []byte(body))
+	}
+	env := ruleEnv(t)
+	env["COLUMNS"] = "80"
+	r := run(t, dir, env, "check")
+	if r.code != 0 {
+		t.Errorf("exit %d, want 0: a missing line ends no run without --fail-on\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	got := fmt.Sprintf("$ gragas check\n--- stdout\n%s--- stderr\n%s", r.stdout, r.stderr)
+	uitest.Golden(t, "project-wiring-80", scrub(got, dir))
 }

@@ -121,7 +121,7 @@ func TestATrackedNameNoSystemCanHoldIsNotCheckedAndNeverAFinding(t *testing.T) {
 }
 
 // TestATwinBelowAFolderThePortRefusesIsStillOneFinding: aux
-// is a name the port refuses, and aux/Readme.md and aux/README.md are one finding on release-1; they stay one, the
+// is a name the port refuses, and aux/Readme.md and aux/README.md are one finding, and stay one, the
 // refused folder being the same name on both sides and the names below it compared. The refused name is still a
 // not-checked row, never a clean answer for it.
 // Risk: this change turns a finding into not-checked rows, and a case pair below a refused folder goes unseen.
@@ -338,7 +338,7 @@ func directives(a coreapi.RepoAudit) []coreapi.ConfigFinding {
 // TestADirectiveAddedAtTheSameSizeIsAFinding: a staged
 // directive that keeps the file's byte count to the byte is a finding,
 // since the file's object id at the merge base is not the id of its bytes
-// now. This was release 1's named limit, which took equal byte counts as
+// now. Equal byte counts do not say a file is
 // unchanged. Planted failure: the base and work ids compared by length.
 func TestADirectiveAddedAtTheSameSizeIsAFinding(t *testing.T) {
 	t.Parallel()

@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestCheckReadsAPackagesConfigFromItsOwnFolder: a package's config imports
@@ -44,6 +45,8 @@ func TestCheckReadsAPackagesConfigFromItsOwnFolder(t *testing.T) {
 		return plugin.PlanResponse{Steps: []plugin.Step{{Read: &plugin.Read{Glob: "*.txt"}}}}, nil
 	}
 	w.Track(l.Root, "pkg/only.txt")
+	w.SeedRepo(l.Root, porttest.Repo{Index: map[string]string{"pkg/only.txt": files["pkg/only.txt"]}})
+	a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
 	w.SeedRead("*.txt", nil)
 	// The package's read runs in the package's folder of its scratch folder.
 	w.Seed(scratchDir+"/pkg", nil)

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -58,12 +57,11 @@ func releaseChecks(l project.Loaded, b model.Book, lockName string, found []mode
 	switch {
 	case b.Identity.Kind == model.KindArchived:
 		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
-			"warning: the rulebook "+pin.Rulebook+" is archived: it takes no further changes",
+			archivedRelease(pin.Rulebook),
 			"pin a rulebook that is kept; the switch plan carries the project over"))
 	case pin.Version != "" && taken.taken && taken.archived != nil:
-		a := taken.archived
 		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
-			"warning: the rulebook "+pin.Rulebook+" is archived, "+taken.asOf+": it takes no further changes; the list names the successor "+release.Shown(a.Successor)+", archived on "+a.Date,
+			archivedByList(pin.Rulebook, taken.asOf, *taken.archived),
 			"pin a rulebook that is kept; the switch plan carries the project over"))
 	case pin.Version != "" && !taken.taken:
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedArchived + ": no later release of the rulebook is read here"})

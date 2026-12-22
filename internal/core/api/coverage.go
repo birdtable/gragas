@@ -164,7 +164,7 @@ func CoverageSARIF(c model.Coverage, tag string) ([]byte, error) {
 	results := make([]contract.Result, 0, len(c.Unmapped))
 	for _, u := range c.Unmapped {
 		results = append(results, contract.Result{Check: model.CoverageCheck, File: path.Join(c.Dir, contract.UpstreamFile(u.Tool)),
-			Msg: u.Tool + ": the entry " + u.Entry + " is held by the upstream config and no rule explains it", Fix: "bind a rule to it with gragas bind"})
+			Msg: u.Tool + ": the entry " + u.Entry + " is held by the upstream config and no rule explains it", Fix: "add a binding to it under bindings in the rule that explains it"})
 	}
 	b, err := contract.EncodeFindings(tool, results)
 	if err != nil {

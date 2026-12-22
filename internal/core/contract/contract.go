@@ -8,7 +8,6 @@ package contract
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -73,26 +72,19 @@ func Current() Version {
 
 func (v Version) String() string { return fmt.Sprintf("%d.%d", v.Major, v.Minor) }
 
-var versionText = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$`)
+// maxVersionNumber is the largest of a contract version's two numbers: nine
+// digits.
+const maxVersionNumber = 999_999_999
 
 // ParseVersion reads a contract version, two whole numbers with no sign and
-// no leading zero, each of at most nine digits, joined by a dot.
+// no leading zero, each of at most nine digits, joined by a dot: what a
+// release's version is, without its patch.
 func ParseVersion(s string) (Version, error) {
-	m := versionText.FindStringSubmatch(s)
-	if m == nil {
+	v, err := model.ParseReleaseVersion(s + ".0")
+	if err != nil || v.Major > maxVersionNumber || v.Minor > maxVersionNumber {
 		return Version{}, fmt.Errorf("%q is no contract version, which is major.minor", clip(s))
 	}
-	return Version{Major: digits(m[1]), Minor: digits(m[2])}, nil
-}
-
-// digits is the whole number of at most nine decimal digits d, which the
-// pattern has already held to that.
-func digits(d string) int {
-	n := 0
-	for _, c := range d {
-		n = n*10 + int(c-'0')
-	}
-	return n
+	return Version{Major: int(v.Major), Minor: int(v.Minor)}, nil
 }
 
 // NotReady is a document written in a contract major newer than this engine

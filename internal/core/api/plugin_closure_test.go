@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -41,6 +42,12 @@ func closureWorld(t *testing.T, files map[string]string, untracked []string, glo
 		}
 	}
 	w.Track(root, tracked...)
+	index := map[string]string{}
+	for _, f := range tracked {
+		index[f] = files[f]
+	}
+	w.SeedRepo(root, porttest.Repo{Index: index})
+	a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
 	w.Seed(scratchDir, nil)
 	w.SeedRead(glob, nil)
 	sb := &scriptedSandbox{level: level}
@@ -57,6 +64,55 @@ func readConfig(t *testing.T, a coreapi.AuditPlugins, name string) error {
 	text := "{}\n"
 	_, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: name, Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig, Target: plugin.TargetSource})
 	return err
+}
+
+// TestAReadStepNeedsAListOfTheTrackedFiles: where none can be had, or the
+// config's folder is a repository of its own, the read is refused and says
+// why, and no file is left out without a word.
+// Planted: no .git climb (the submodule row red); a history that cannot be
+// opened passed over (the two other rows red).
+func TestAReadStepNeedsAListOfTheTrackedFiles(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		extra   string // a file beside the config
+		history func() (port.History, error)
+		want    string
+	}{
+		{name: "a submodule", extra: "pkg/.git", want: "the folder pkg is a submodule or a repository of its own"},
+		{name: "no history", history: func() (port.History, error) { return nil, errors.New("no git") }, want: "the tracked files could not be listed: no git"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"pkg/tsconfig.json": "{}"}
+			if c.extra != "" {
+				files[c.extra] = "gitdir: elsewhere\n"
+			}
+			w, a, _, _ := closureWorld(t, files, nil, "*.json", model.Isolated)
+			if c.history != nil {
+				a.OpenHistory = c.history
+			}
+			err := readConfig(t, a, "pkg/tsconfig.json")
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err = %v, want it to say %q", err, c.want)
+			}
+			if _, err := w.Ports().Tree.Read(model.Root(scratchDir), "tsconfig.json"); err == nil {
+				t.Error("a file was mirrored by a refused read")
+			}
+		})
+	}
+}
+
+// TestATrackedFileThatWasDeletedIsNotMirrored: the index still lists it, and
+// the read goes on without it, as the tool would.
+// Planted: its missing file answered as an error (red).
+func TestATrackedFileThatWasDeletedIsNotMirrored(t *testing.T) {
+	t.Parallel()
+	w, a, _, _ := closureWorld(t, map[string]string{"tsconfig.json": "{}"}, nil, "*.json", model.Isolated)
+	w.SeedRepo("/repo", porttest.Repo{Index: map[string]string{"gone.json": "{}", "tsconfig.json": "{}"}})
+	if err := readConfig(t, a, "tsconfig.json"); err != nil {
+		t.Fatalf("read: %v", err)
+	}
 }
 
 // TestOnlyTheFilesAReadGlobMatchesAreMirrored: a tsconfig that extends a
@@ -202,5 +258,103 @@ func TestAnEntriesReadOfASilentManifestNamesTheFieldOnlyBelowSandboxed(t *testin
 		if len(sb.prepared) != 1 || sb.prepared[0].Level != model.Sandboxed {
 			t.Errorf("%s: prepared %+v, want one folder at sandboxed", c.name, sb.prepared)
 		}
+	}
+}
+
+// TestASubmoduleTheIndexMarksIsRefusedWhereItsFilesMatch: the index lists none
+// of a submodule's files, so a read that would need one is refused by name, and
+// one that would not goes on. No .git and no .gitmodules tells: the mark does.
+// Planted: c.submodules left out (the three refusal rows red); every submodule
+// refused (the other three rows red).
+func TestASubmoduleTheIndexMarksIsRefusedWhereItsFilesMatch(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, config, sub, file, want string
+	}{
+		{name: "the config's folder is one", config: "pkg/tsconfig.json", sub: "pkg", want: "the folder pkg is a submodule"},
+		{name: "the config's folder is in one", config: "pkg/in/tsconfig.json", sub: "pkg", want: "the folder pkg is a submodule"},
+		{name: "one below holds a match", config: "pkg/tsconfig.json", sub: "pkg/dep", file: "pkg/dep/base.json", want: "the file pkg/dep/base.json the read matches is in the submodule pkg/dep"},
+		{name: "one below holds no match", config: "pkg/tsconfig.json", sub: "pkg/dep", file: "pkg/dep/base.txt"},
+		{name: "one below is not checked out", config: "pkg/tsconfig.json", sub: "pkg/dep"},
+		{name: "one outside the config's folder", config: "pkg/tsconfig.json", sub: "other", file: "other/base.json"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{c.config: "{}"}
+			var untracked []string
+			if c.file != "" {
+				files[c.file] = "{}"
+				untracked = []string{c.file}
+			}
+			w, a, _, _ := closureWorld(t, files, untracked, "**/*.json", model.Isolated)
+			w.SeedRepo("/repo", porttest.Repo{
+				Index:           map[string]string{c.config: "{}"},
+				IndexSubmodules: map[string]string{c.sub: strings.Repeat("1", 40)},
+			})
+			err := readConfig(t, a, c.config)
+			switch {
+			case c.want == "" && err != nil:
+				t.Fatalf("read: %v", err)
+			case c.want != "" && (!errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), c.want)):
+				t.Fatalf("err = %v, want a refusal that says %q", err, c.want)
+			}
+		})
+	}
+}
+
+// TestAReadStepMirrorsNoTrackedLinkAndNothingOutsideItsFolder: the scratch
+// folder holds the config's folder's matching regular files and no more.
+// Planted: the e.Link skip taken out, and under answering true (both red).
+func TestAReadStepMirrorsNoTrackedLinkAndNothingOutsideItsFolder(t *testing.T) {
+	t.Parallel()
+	w, a, _, _ := closureWorld(t, map[string]string{"pkg/tsconfig.json": "{}", "other.json": "{}"}, nil, "**/*.json", model.Isolated)
+	w.SeedRepo("/repo", porttest.Repo{
+		Index:      map[string]string{"pkg/tsconfig.json": "{}", "other.json": "{}"},
+		IndexLinks: map[string]string{"pkg/link.json": "../other.json"},
+	})
+	w.Link("/repo", "pkg/link.json", "../other.json")
+	if err := readConfig(t, a, "pkg/tsconfig.json"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.Ports().Tree.List(model.Root(scratchDir), "", model.Every)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range got {
+		names = append(names, e.Path)
+	}
+	if !slices.Equal(names, []string{"tsconfig.json"}) {
+		t.Errorf("the scratch folder holds %v, want tsconfig.json alone", names)
+	}
+}
+
+// TestATrackedFileThatIsALinkOnDiskIsRefused: the index lists a regular file
+// and the disk holds what is none, so the read says so and leaves nothing out.
+// Planted: a failed read passed over (red).
+func TestATrackedFileThatIsALinkOnDiskIsRefused(t *testing.T) {
+	t.Parallel()
+	w, a, _, _ := closureWorld(t, map[string]string{"tsconfig.json": "{}"}, nil, "*.json", model.Isolated)
+	w.SeedRepo("/repo", porttest.Repo{Index: map[string]string{"tsconfig.json": "{}", "swapped.json": "{}"}})
+	w.Link("/repo", "swapped.json", "tsconfig.json")
+	err := readConfig(t, a, "tsconfig.json")
+	if err == nil || !strings.Contains(err.Error(), "the file swapped.json could not be read to mirror") {
+		t.Fatalf("err = %v, want swapped.json refused by name", err)
+	}
+}
+
+// TestMatchesPastTheTotalCapAreRefused: files that each fit and together hold
+// more than plugin.MaxFiles are refused.
+// Planted: the total not counted (red).
+func TestMatchesPastTheTotalCapAreRefused(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"c.json": "{}"}
+	full := strings.Repeat("a", plugin.MaxFile)
+	for i := range plugin.MaxFiles/plugin.MaxFile + 1 {
+		files[fmt.Sprintf("%d.yml", i)] = full
+	}
+	_, a, _, _ := closureWorld(t, files, nil, "*.yml", model.Isolated)
+	if err := readConfig(t, a, "c.json"); !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "bytes a read gives") {
+		t.Fatalf("err = %v, want the total cap", err)
 	}
 }

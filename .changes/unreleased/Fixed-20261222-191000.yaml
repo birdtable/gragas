@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+  **A plugin that reads a file beside a config works.** Where a plugin's plan asked for a read step, `gragas check`
+  left that tool's rules as not checked, saying the disk lists only every files, not tracked ones. The files git
+  tracks are now read. A config's folder that is a repository of its own, and a submodule below it that holds a
+  file the plugin asks for, leave the rules not checked and are named.
+time: 2026-12-22T19:10:00Z

@@ -123,9 +123,9 @@ func planWaive(w ledgerRead[project.Waived], suppression []string, command strin
 // waiver's id filled in. The comment is a plugin's answer, so it is printed
 // through plugin.Shown and never written or run: gragas edits no file of the
 // project but the waivers file. A tool whose plugin gives no comment, or with
-// no plugin on this host, is a line that says to write the suppression by
-// hand. A plugin that cannot be opened ends the plan, as for every command
-// that reads one.
+// no plugin on this host, or a key that would end the comment, is a line that
+// says to write the suppression by hand. A plugin that cannot be opened ends
+// the plan, as for every command that reads one.
 func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived) ([]string, error) {
 	x := g.Waiver
 	if len(g.Bindings) == 0 {
@@ -174,6 +174,12 @@ func suppressionLine(by map[string]port.Plugin, b model.Binding, id string) (str
 	text, err := modelplugin.Fill(w.Comment, map[string]string{modelplugin.HoleEntry: b.Key, modelplugin.HoleRule: rule, modelplugin.HoleWaiver: id})
 	if err != nil {
 		return "", fmt.Errorf("the suppression comment of %s: %w", tool, err)
+	}
+	// the marks that close a comment in some language before its line does
+	for _, end := range []string{"*/", "-->", "-}", "*)", "#}"} {
+		if n := strings.Count(w.Comment, end); n > 0 && strings.Count(text, end) > n {
+			return byHand + " (its key holds the end of the tool's comment)", nil
+		}
 	}
 	return tool + ": " + modelplugin.Shown(text), nil
 }

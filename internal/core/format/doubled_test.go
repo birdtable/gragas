@@ -34,7 +34,7 @@ func TestASlugWrittenTwiceIsAFinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := texts(l)
-	for _, want := range []string{"decisions.yaml:8: the decision decide-go-errors-4 is written twice (first on line 3)", "gragas rule renumber"} {
+	for _, want := range []string{"decisions.yaml:8: the decision decide-go-errors-4 is written twice (first on line 3)", "an id no other rule has"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("findings do not say %q:\n%s", want, got)
 		}

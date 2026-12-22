@@ -44,6 +44,38 @@ func upSource(w *porttest.World, at string, versions map[string]string) {
 	w.Seed(at, files)
 }
 
+// TestAnUpgradesLockRecordsNoAddress: an upgrade from a folder in the project
+// records its path, and local where the path is an address's text. Planted
+// failure: the path recorded as it is.
+func TestAnUpgradesLockRecordsNoAddress(t *testing.T) {
+	t.Parallel()
+	for dir, want := range map[string]string{
+		"/work/repo/vendor/@team":                        "file:vendor/@team/standin/1.1.0",
+		"/work/repo/https:/someone:made-up@host.example": coreapi.LocalSource,
+		"/work/repo/someone@host.example":                coreapi.LocalSource,
+	} {
+		w := porttest.NewWorld(t)
+		w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
+		upSource(w, "/work/src", map[string]string{"1.0.0": grantsNew})
+		root := w.Seed("/work/repo", nil)
+		installUp(t, w, root, "/work/src", "1.0.0")
+		upSource(w, dir, map[string]string{"1.1.0": grantsNew})
+		p := w.Ports()
+		p.Tree = colonsWithin{p.Tree}
+		c, ref, err := coreapi.PluginUpgradeFrom(t.Context(), p, dir, "standin@1.1.0", upAsk(root, "gragas plugin upgrade", "up-1"))
+		if err != nil || ref != nil {
+			t.Fatal(ref, err)
+		}
+		if out := c.Apply(t.Context(), ""); out.Word != model.Done {
+			t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
+		}
+		entries, err := pluginbundle.DecodePluginLock([]byte(read(t, w, root, pluginbundle.PluginLockPath)))
+		if err != nil || len(entries) != 1 || entries[0].Source != want {
+			t.Errorf("an upgrade from %s: the lock = %v, %v; want the source %s", dir, entries, err, want)
+		}
+	}
+}
+
 // upAsk is the ask of a plan command run under run.
 func upAsk(root model.Root, cmd, run string) model.ChangeAsk {
 	a := changeAsk(root, cmd)

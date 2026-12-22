@@ -49,20 +49,34 @@ type HeldRow struct {
 	Why     string    `json:"why,omitempty"`
 }
 
+// HeldByOwnCheck is HeldByOwnCheck of the check's rows.
+func (p ProjectCheck) HeldByOwnCheck() []string { return HeldByOwnCheck(p.ProjectChecks) }
+
 // HeldByOwnCheck is the rules the project's own checks hold and no tool does:
 // those with every entry wired, each once, in the file's order.
-func (p ProjectCheck) HeldByOwnCheck() []string {
+func HeldByOwnCheck(rows []HeldRow) []string {
 	not := map[string]bool{}
-	for _, r := range p.ProjectChecks {
+	for _, r := range rows {
 		not[r.Rule] = not[r.Rule] || r.State != HeldIsWired
 	}
 	var out []string
-	for _, r := range p.ProjectChecks {
+	for _, r := range rows {
 		if not[r.Rule] {
 			continue
 		}
 		not[r.Rule] = true
 		out = append(out, r.Rule)
+	}
+	return out
+}
+
+// ChecksOf are the rows of one rule.
+func ChecksOf(rows []HeldRow, rule string) []HeldRow {
+	var out []HeldRow
+	for _, r := range rows {
+		if r.Rule == rule {
+			out = append(out, r)
+		}
 	}
 	return out
 }

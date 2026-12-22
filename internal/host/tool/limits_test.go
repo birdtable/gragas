@@ -66,7 +66,7 @@ func TestARunThatGivesNoReadingOfItsPeakIsOverItsLimit(t *testing.T) {
 func TestARunThatLeftAProcessIsNotCounted(t *testing.T) {
 	t.Parallel()
 	e := tool.LeftUnread("lint-a", 512)
-	if e == nil || e.Why != tool.EndedMemory || !strings.Contains(e.Error(), "left a process of its tree running when it exited, whose peak memory was never read") {
+	if e == nil || e.Why != tool.EndedMemory || e.Error() != "lint-a may have left a process of its tree running when it exited, whose peak memory was never read, so the memory limit of 512 MiB was not seen to hold, so its result is not counted" {
 		t.Fatalf("a run that left a process: %+v, want ended on memory, saying its peak was never read", e)
 	}
 	if cell, ok := e.NotRun(); !ok || cell != "not run: the memory limit of 512 MiB was hit" {

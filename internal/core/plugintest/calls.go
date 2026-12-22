@@ -173,7 +173,8 @@ func (j *judged) run(ctx context.Context, e Engine, raw Raw, c Case, grants []st
 // rules holds an answer that passed its schema to the codec's rules past it:
 // a refusal of a plan's step, its program a grant and its paths the
 // contract's, is C13's; any other is C9's. A plugin's own error is an answer
-// the codec reads, no refusal.
+// the codec reads, no refusal, except one that lists its refusals to a request
+// that did not say refusal-list, which the engine refuses: that is C9's.
 func (j *judged) rules(e Engine, r plugin.Request, c Case, out []byte, grants []string) {
 	j.reached[9]++
 	if r.Op == plugin.OpPlan {
@@ -183,7 +184,10 @@ func (j *judged) rules(e Engine, r plugin.Request, c Case, out []byte, grants []
 	if err == nil {
 		return
 	}
-	if _, own := errors.AsType[*plugin.CallError](err); own {
+	if own, ok := errors.AsType[*plugin.CallError](err); ok {
+		if fault, untold := own.Untold(r.Features); untold {
+			j.fail(9, c, "%v", &fault)
+		}
 		return
 	}
 	if ae, ok := errors.AsType[*plugin.AnswerError](err); ok && r.Op == plugin.OpPlan && strings.HasPrefix(ae.Path, "/ok/steps/") {

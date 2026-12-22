@@ -251,13 +251,23 @@ func TestAFolderThatOpensAndCannotBeReadIsNamedAsTyped(t *testing.T) {
 func TestARecordingsFolderThatCannotBeReadIsNamedAsTyped(t *testing.T) {
 	t.Parallel()
 	for typed, shown := range map[string]bool{"https://someone:made-up@host.example/r": false, "someone:made-up@host.example/r": false, "/none/made-up": true} {
-		for _, step := range []string{"within", "read", "list 1"} {
+		for _, step := range []string{"within", "read", "list 1", "list 2"} {
 			w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil })
 			p := w.Ports()
 			p.Tree = &failsBelow{Tree: p.Tree, typed: typed, step: step, at: "/repo/author/p/1.0.0"}
 			ask := coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record"), Dir: typed, Op: "entries", Apply: true}
-			_, r, err := coreapi.PluginRecord(t.Context(), p, ask)
-			if said := refusedWith(r, err); !strings.Contains(said, fs.ErrPermission.Error()) || strings.Contains(said, "made-up") != shown {
+			ch, r, err := coreapi.PluginRecord(t.Context(), p, ask)
+			said := refusedWith(r, err)
+			// The second list is made under the plan, so its error is in the
+			// preview's answer.
+			if step == "list 2" && said == "" {
+				out, _ := ch.Preview(t.Context())
+				said = fmt.Sprintf("%+v", out)
+				if out.Refusal != nil {
+					said += refusedWith(out.Refusal, nil)
+				}
+			}
+			if !strings.Contains(said, fs.ErrPermission.Error()) || strings.Contains(said, "made-up") != shown {
 				t.Errorf("%s fails below %s: %q, want the cause, and the folder named: %t", step, typed, said, shown)
 			}
 		}
@@ -293,15 +303,31 @@ func TestAPluginIsNotNamedByAnAddress(t *testing.T) {
 		p.Tree = typedAs{Tree: p.Tree, typed: typed, at: at}
 		_, r, err := coreapi.PluginAddFrom(t.Context(), p, typed, addAsk(root, "run-x").Ask)
 		_, rec, rerr := coreapi.PluginRecord(t.Context(), p, coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record"), Dir: typed, Op: "entries"})
-		for name, said := range map[string]string{"add": refusedWith(r, err), "record": refusedWith(rec, rerr)} {
+		_, terr := coreapi.PluginTest(t.Context(), p, typed)
+		for name, said := range map[string]string{"plugin add": refusedWith(r, err), "plugin record": refusedWith(rec, rerr), "plugin test": refusedWith(nil, terr)} {
 			if !strings.Contains(said, "is not <name>/<version>") || strings.Contains(said, "made") || strings.Contains(said, "up@") {
-				t.Errorf("plugin %s of %s says %q, want that it is no plugin's folder, without a piece of it", name, typed, said)
+				t.Errorf("%s of %s says %q, want that it is no plugin's folder, without a piece of it", name, typed, said)
 			}
 		}
 	}
 }
 
-// TestARecordingsFilesNameNoAddress: a config or a fixture typed as an address
+// TestAPluginTestShowsNoLoginOfItsFolder: where the login is above the two
+// names that name the plugin, plugin test reads it and its answer does not
+// show the folder as typed. Planted failure: the folder shown as typed.
+func TestAPluginTestShowsNoLoginOfItsFolder(t *testing.T) {
+	t.Parallel()
+	typed := "https://someone:made-up@host.example/lint-a/1.0.0"
+	w, _ := recordWorld(t, nil)
+	p := w.Ports()
+	p.Tree = typedAs{Tree: p.Tree, typed: typed, at: w.Seed(path.Join("/work", typed), bundleSeed())}
+	got, err := coreapi.PluginTest(t.Context(), p, typed)
+	if err != nil || strings.Contains(fmt.Sprintf("%+v", got), "made-up") {
+		t.Errorf("plugin test answers %+v, %v, want no piece of the login", got, err)
+	}
+}
+
+// TestARecordingsFilesNameNoAddress:a config or a fixture typed as an address
 // with a login, one with no scheme too, is in no error and in no line to paste
 // of a recording, and a path in a folder that starts with an @ is in both.
 // Planted failures: the value printed as typed, and pasted as typed.

@@ -23,9 +23,18 @@ func (k kitSession) PluginRecord(ctx context.Context, cmd kit.Cmd, dir string) i
 		return s.die("the plugin record command was run with %T, not a cobra command", cmd)
 	}
 	s.applied = applyGiven(c)
+	if code, ok := s.noFolderUnkept(c, dir); !ok {
+		return code
+	}
 	f, err := recordFlagsOf(c)
 	if err != nil {
 		return s.die("the plugin record command's flags could not be read: %v", err)
+	}
+	if code, ok := s.noFileUnkept(c, "--config", f.config); !ok {
+		return code
+	}
+	if code, ok := s.noFileUnkept(c, "--fixture", f.fixtures); !ok {
+		return code
 	}
 	apply := applyGiven(c)
 	return s.changeWith(ctx, c, []string{dir}, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {

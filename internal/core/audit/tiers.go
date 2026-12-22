@@ -55,6 +55,10 @@ type Tiers struct {
 	// is read; HookCalls is the words its text must carry.
 	Hook      []string
 	HookCalls []string
+	// Wired is where the check of a project looks for each hook and CI line
+	// init prints, by the hook's tier or "ci": a file, or a folder and a name
+	// pattern.
+	Wired map[string][]string
 	// Empty is the words of a member that makes a run with no tests red.
 	Empty []string
 	// PlatformOnly is the system a task declared for one system by design names in its platforms:; empty

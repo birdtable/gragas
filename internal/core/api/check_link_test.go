@@ -129,7 +129,7 @@ func TestAPluginRefusedEndsCheckOnTheError(t *testing.T) {
 }
 
 // TestAMustRulePlannedPastItsZeroByIsAFinding: an active must rule with no
-// binding and a zero-by before the clock's date is listed with gragas bind;
+// binding and a zero-by before the clock's date is listed with the binding to add;
 // the same rule due after it is not. Risk: a rule promised and never bound.
 func TestAMustRulePlannedPastItsZeroByIsAFinding(t *testing.T) {
 	t.Parallel()
@@ -142,7 +142,7 @@ func TestAMustRulePlannedPastItsZeroByIsAFinding(t *testing.T) {
 	}
 	w, root = linkCheckWorld(t, planned("2026-01-01"), true)
 	out, _ := check(t, w, root, "origin/main")
-	if len(out.Gate) != 1 || out.Gate[0].Kind != model.GateZeroBy || out.Gate[0].Rule != "go.errors.2" || out.Gate[0].Fix != "gragas bind go.errors.2" {
+	if len(out.Gate) != 1 || out.Gate[0].Kind != model.GateZeroBy || out.Gate[0].Rule != "go.errors.2" || out.Gate[0].Fix != "add a binding under bindings in the rule go.errors.2" {
 		t.Errorf("the plant: %+v", out.Gate)
 	}
 }
@@ -185,7 +185,7 @@ func TestALinkFindingIsASARIFResultUnderItsKindsCheck(t *testing.T) {
 // the plugin is asked to rank them, by check and by preset alike; a rank that
 // errors ends either run on the plugin's error, naming it, where a rank of the
 // same lists no finding. Risk: a broken plugin read as an entry conflict, with
-// the fix gragas rebind, or a preset written with the entry left out.
+// the fix at the binding, or a preset written with the entry left out.
 func TestAPluginWhoseRankFailsEndsCheckAndPresetOnTheError(t *testing.T) {
 	t.Parallel()
 	rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1) +
@@ -261,7 +261,7 @@ func TestAnEntryAPluginRefusesIsAFindingAndTheOtherToolsAreStillRead(t *testing.
 				t.Errorf("the finding %q does not say %q", f.Msg, want)
 			}
 		}
-		if f.Rule != "go.errors.1" || f.Fix != "gragas rebind go.errors.1" || out.Presets != 1 {
+		if f.Rule != "go.errors.1" || f.Fix != "mend that binding under bindings in the rule go.errors.1" || out.Presets != 1 {
 			t.Errorf("finding = %+v, %d presets compared", f, out.Presets)
 		}
 		if !slices.ContainsFunc(out.Unavailable, func(u model.Unavailable) bool { return u.Name == "the preset of lint-a" }) {

@@ -1,0 +1,142 @@
+package coreapi_test
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+const (
+	wiredPreCommit = ".githooks/pre-commit"
+	wiredPrePush   = ".githooks/pre-push"
+	wiredCI        = ".github/workflows/ci.yml"
+	wiredCILine    = "gragas check --fail-on upgrade-owed --fail-on installed-file-differs"
+)
+
+// wired is a project whose two hooks and whose CI hold init's lines, among
+// words the check must never say.
+func wired() map[string]string {
+	return map[string]string{
+		wiredPreCommit: "export TOKEN=s3cret-in-hook\ngragas check\n",
+		wiredPrePush:   "gragas check --fail-on counts",
+		wiredCI:        "jobs:\n  a:\n    steps:\n      - run: " + wiredCILine + "\n",
+	}
+}
+
+// wiringOf checks a project whose files are files, with the embedded tier
+// table.
+func wiringOf(t *testing.T, files map[string]string) model.ProjectCheck {
+	t.Helper()
+	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), files, "go")
+	a := asked()
+	a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Writes) != 0 {
+		t.Errorf("the check wrote %d files", len(w.Writes))
+	}
+	return got
+}
+
+// notKnown are the rows of got that say a wiring line is not known.
+func notKnown(got model.ProjectCheck) []string {
+	var out []string
+	for _, n := range got.NotChecked {
+		if strings.Contains(n.Msg, "is not known") {
+			out = append(out, n.Msg)
+		}
+	}
+	return out
+}
+
+// TestCheckSaysWhichHookAndCILinesAreMissing: each case changes one thing of
+// a wired project, the clean control. A line no file holds is one
+// wiring-missing finding whose fix carries the line to paste; a file that
+// cannot be read is a row that says why, and no finding.
+// Risk: a skipped wiring line passes in silence, or a file gragas could not
+// read is called a missing line. Planted failure: the finding dropped, a
+// comment taken for the line, or an unread file taken as an empty one.
+func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		change  func(map[string]string)
+		missing []string // the entities of the findings
+		unknown string   // a file the one not-known row names
+	}{
+		{"wired", func(map[string]string) {}, nil, ""},
+		{"the pre-commit line taken out", func(f map[string]string) { f[wiredPreCommit] = "true\n" }, []string{"the pre-commit hook"}, ""},
+		{"the line only in a comment", func(f map[string]string) { f[wiredPrePush] = "  # gragas check\n" }, []string{"the pre-push hook"}, ""},
+		{"CI runs check without its kinds", func(f map[string]string) { f[wiredCI] = "- run: gragas check\n" }, []string{"the CI line"}, ""},
+		{"no file at all", func(f map[string]string) { clear(f) }, []string{"the pre-commit hook", "the pre-push hook", "the CI line"}, ""},
+		{"a hook manager holds both", func(f map[string]string) {
+			delete(f, wiredPreCommit)
+			delete(f, wiredPrePush)
+			f["lefthook.yml"] = "pre-push:\n  commands:\n    a: {run: gragas check}\n"
+		}, nil, ""},
+		{"a hook that is a folder", func(f map[string]string) {
+			delete(f, wiredPreCommit)
+			f[wiredPreCommit+"/x"] = ""
+		}, nil, wiredPreCommit},
+		{"a file too large to read", func(f map[string]string) { f[wiredCI] = strings.Repeat("a\n", 5<<20) }, nil, wiredCI},
+		{"unread beside the line elsewhere", func(f map[string]string) { f["hooks/pre-commit/x"] = "" }, nil, ""},
+		{".git is a file, as in a linked worktree", func(f map[string]string) {
+			f[".git"] = "gitdir: elsewhere\n"
+			f[wiredPreCommit] = ""
+		}, []string{"the pre-commit hook"}, ""},
+	} {
+		files := wired()
+		c.change(files)
+		got := wiringOf(t, files)
+		var missing []string
+		for _, f := range ofKind(got, model.GateWiringMissing) {
+			missing = append(missing, f.Entity)
+			line := "gragas check"
+			if f.Entity == "the CI line" {
+				line = wiredCILine
+			}
+			if !strings.HasPrefix(f.Fix, "add to ") || !strings.HasSuffix(f.Fix, ": "+line) {
+				t.Errorf("%s: the fix %q does not carry the line %q", c.name, f.Fix, line)
+			}
+			if strings.Contains(f.Msg+f.Fix, "s3cret") {
+				t.Errorf("%s: the finding says a word of the file: %+v", c.name, f)
+			}
+		}
+		if !reflect.DeepEqual(missing, c.missing) {
+			t.Errorf("%s: missing %v, want %v", c.name, missing, c.missing)
+		}
+		rows := notKnown(got)
+		switch {
+		case c.unknown == "" && len(rows) != 0:
+			t.Errorf("%s: not known %v, want none", c.name, rows)
+		case c.unknown != "" && (len(rows) != 1 || !strings.Contains(rows[0], c.unknown)):
+			t.Errorf("%s: not known %v, want one row naming %s", c.name, rows, c.unknown)
+		}
+	}
+}
+
+// TestCheckReadsTheWiringBelowTheFolderOfThePinToo: a project below the
+// repository's root has its files looked for in both places.
+func TestCheckReadsTheWiringBelowTheFolderOfThePinToo(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{}
+	for name, text := range wired() {
+		files["sub/"+name] = text
+	}
+	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), files, "go")
+	l.Folder = "sub"
+	a := asked()
+	a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := ofKind(got, model.GateWiringMissing); len(f) != 0 {
+		t.Errorf("wiring-missing %+v of files below the pin's folder", f)
+	}
+}

@@ -1,0 +1,4 @@
+component: check
+kind: Added
+body: "In a project, check says which of the hook and CI lines init prints are missing. Each is a wiring-missing finding that carries the line to paste, and it ends no run unless --fail-on names it. The name wiring-missing, which the notes of 0.2.0 took out, is back. A line is looked for as init prints it, in the usual hook and CI files: a hook folder set by core.hooksPath is not asked for."
+time: 2026-12-22T20:45:00Z

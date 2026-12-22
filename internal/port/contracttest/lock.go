@@ -77,6 +77,17 @@ func lockTaking(t *testing.T, build LockMaker) {
 		if since, named := s.Since(err); !errors.Is(err, port.ErrHeld) || !named || since != h.Since {
 			t.Errorf("a held lock = %v, want ErrHeld naming since %d", err, h.Since)
 		}
+		short, ok := errors.AsType[interface {
+			error
+			WithoutFolder() error
+		}](err)
+		if !ok {
+			t.Fatalf("a held lock = %v, want one that can be said without its folder", err)
+		}
+		bare := short.WithoutFolder()
+		if since, named := s.Since(bare); !errors.Is(bare, port.ErrHeld) || !named || since != h.Since {
+			t.Errorf("a held lock without its folder = %v, want ErrHeld naming since %d", bare, h.Since)
+		}
 		if got != (model.Hold{}) {
 			t.Errorf("a held lock answered the hold %+v, want the zero hold", got)
 		}

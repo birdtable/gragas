@@ -85,6 +85,15 @@ shared:
     export: Version
     status: local
     since: 0.1.0
+  # A version's numbers, major.minor.patch: a release's, a tool range's bound
+  # and a contract's major.minor are read by one strict reading, so one text
+  # gives one answer. The row states no primitive: the library that reads it
+  # is held to the owner by layers.yaml.
+  - capability: version-number
+    owner: internal/model
+    export: ParseReleaseVersion
+    status: local
+    since: 0.1.0
   # Reading a tar, zip or gzip archive. The release
   # reads the archive it verifies, and the git adapter unpacks a rulebook
   # release from git archive's tar, the one package allowed beside it. Each import is denied

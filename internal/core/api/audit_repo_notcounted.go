@@ -5,11 +5,15 @@ package coreapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // leaveOut takes each counted file of lost out of object and names it in a
@@ -30,6 +34,31 @@ func (r *repoRun) leaveOut(ctx context.Context, a RepoAudit, lost, object map[st
 	}
 }
 
+// passedNamed is how many of the files a secret scanner passes over their row
+// names.
+const passedNamed = 3
+
+// passedOver says in one row, with the first names, which files the counts
+// read for no secret scanner's ignore comments: a repository may track
+// hundreds of archives and fonts.
+func (r *repoRun) passedOver(takes []take) {
+	var paths []string
+	for _, t := range takes {
+		if t.Passed {
+			paths = append(paths, t.Path)
+		}
+	}
+	if len(paths) == 0 {
+		return
+	}
+	slices.Sort(paths)
+	named := strings.Join(paths[:min(len(paths), passedNamed)], ", ")
+	if len(paths) > passedNamed {
+		named += " and more"
+	}
+	r.part(audit.KeyCounts, fmt.Sprint(len(paths))+" files begin as ones a secret scanner does not read, so its ignore comments were not counted in them: "+named)
+}
+
 // baseCounts is the counted lines of each file of object at the merge base,
 // and the paths it left out: one that could not be read or is past maxRead,
 // each named in a row. ran is the switches of the files it read. holds is the paths whose work-tree text has a counted
@@ -43,17 +72,17 @@ func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, obje
 		case ctx.Err() != nil:
 			r.cannot(audit.KeyCounts, model.CauseHistory, "the files at the merge base could not be read: "+ctx.Err().Error())
 			return nil, nil, nil, false
-		case err != nil:
+		case errors.Is(err, port.ErrPastCap), err == nil && len(b) > maxRead:
 			left[p] = true
-			r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
-		case len(b) > maxRead:
-			left[p] = true
-			why := p + " " + pastCap() + " at the merge base and was not counted"
+			why := p + " is too large to be read at the merge base and was not counted"
 			if holds[p] {
 				r.gap(audit.KeyCounts, model.CauseBaseCopy, why+", so the counted lines it holds now cannot be told from old ones")
 			} else {
 				r.part(audit.KeyCounts, why)
 			}
+		case err != nil:
+			left[p] = true
+			r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
 		default:
 			doc := audit.Doc{Path: p, Text: string(b)}
 			was = append(was, count(doc)...)

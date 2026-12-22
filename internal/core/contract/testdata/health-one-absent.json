@@ -1,0 +1,32 @@
+{
+  "numbers": [
+    {
+      "name": "rules-held",
+      "value": 0.8462
+    },
+    {
+      "name": "entries-explained",
+      "value": 1
+    },
+    {
+      "name": "proof-pass-rate",
+      "value": 0.75
+    },
+    {
+      "name": "completeness",
+      "value": 0.2727
+    },
+    {
+      "name": "review-currency",
+      "reason": "no live rule has a review-by"
+    },
+    {
+      "name": "attention-size",
+      "value": 11
+    },
+    {
+      "name": "days-to-active-median",
+      "value": 1
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,7 @@ func TestEachAnswerOfGoProcIsTheAdaptersOwnOutcomeOnEverySystem(t *testing.T) {
 	t.Parallel()
 	const wait = 3 * time.Second
 	escapedSays := ", and a process outside its tree still holds its output"
+	leftSays := "lint-a may have left a process of its tree running when it exited"
 	read := func(mib int64) proc.Result {
 		return proc.Result{Code: 0, Peak: mib << 20, PeakRead: true, PeakKind: proc.PeakTreeCharged}
 	}
@@ -43,6 +45,8 @@ func TestEachAnswerOfGoProcIsTheAdaptersOwnOutcomeOnEverySystem(t *testing.T) {
 		is        error
 		recEnded  string
 		recPeak   int
+		// told is what Config.Report is told, "" for nothing.
+		told string
 	}{
 		"an exit of its own is counted with its code": {res: proc.Result{Code: 3}, code: 3, recPeak: -1},
 		"the cap ends it": {res: proc.Result{Code: -1}, err: proc.Ended{Why: proc.WhyCap}, code: -1, cut: true,
@@ -63,12 +67,17 @@ func TestEachAnswerOfGoProcIsTheAdaptersOwnOutcomeOnEverySystem(t *testing.T) {
 			why: tool.EndedMemory, says: tool.LeftUnread("lint-a", 512).Says, recEnded: tool.EndedMemory, recPeak: 100},
 		"an unkillable tree whose peak was never read says so, not that a process was left unread": {mib: 512, res: proc.Result{Code: -1, Left: true}, code: -1,
 			why: tool.EndedMemory, says: "gave no reading of its peak memory against ", recEnded: tool.EndedMemory, recPeak: -1},
-		"a process left in the tree, held to none, is counted": {res: proc.Result{Code: 0, Left: true}, recPeak: -1},
+		"a process left in the tree, held to none, is counted and told": {res: proc.Result{Code: 0, Left: true}, recPeak: -1, told: leftSays},
+		"a process left in the tree by a tool that found something, held to none, is counted with its code and told": {res: proc.Result{Code: 1, Left: true},
+			code: 1, recPeak: -1, told: leftSays},
+		"a process left in the tree of a run its deadline ended is the deadline's to tell": {res: proc.Result{Code: -1, Left: true}, err: proc.Ended{Why: proc.WhyDeadline}, code: -1,
+			why: tool.EndedDeadline, says: "ran past its deadline of 3s", recEnded: tool.EndedDeadline, recPeak: -1},
 		"a file that cannot be exec'd is a start that failed, no memory verdict": {mib: 512, res: proc.Result{Code: -1}, err: notExec,
 			says: "fork/exec /tools/lint-a", is: fs.ErrPermission, recPeak: -1},
 	} {
 		// No subtest: t.Run reads as the adapter's Run, which signals.
-		tl := tool.New(tool.Config{})
+		var told []string
+		tl := tool.New(tool.Config{Report: func(msg string) { told = append(told, msg) }})
 		tl.Bound(wait, 64)
 		out, err := tool.Outcome(tl, t.Context(), c.mib, c.res, c.err)
 		var e *tool.Ended
@@ -86,6 +95,9 @@ func TestEachAnswerOfGoProcIsTheAdaptersOwnOutcomeOnEverySystem(t *testing.T) {
 		if (c.why == "" && err == nil || ended) && (out.Code != c.code || out.Cut != c.cut) {
 			t.Errorf("%s: code %d, cut %v; want %d, %v", name, out.Code, out.Cut, c.code, c.cut)
 		}
+		if got := strings.Join(told, "\n"); got != c.told {
+			t.Errorf("%s: told %q, want %q", name, got, c.told)
+		}
 		ran := tl.Ran()
 		if len(ran) != 1 {
 			t.Errorf("%s: %d records, want one", name, len(ran))
@@ -94,6 +106,33 @@ func TestEachAnswerOfGoProcIsTheAdaptersOwnOutcomeOnEverySystem(t *testing.T) {
 		if r := ran[0]; r.Tool != "lint-a" || r.Shape != "step" || r.Code != c.res.Code || r.Ended != c.recEnded || r.PeakMiB != c.recPeak || r.Left != c.res.Left {
 			t.Errorf("%s: recorded %+v, want code %d, ended %q, peak %d, left %v", name, r, c.res.Code, c.recEnded, c.recPeak, c.res.Left)
 		}
+	}
+}
+
+// TestAToolThatMayHaveLeftAProcessIsToldOnce: with no memory limit, the runs
+// of one tool that may have left a process are told in one line, a second
+// tool's in a line of its own, and each run is counted and recorded.
+// Risk: a tool run on every file repeats one line for each, or the line of
+// the first tool hides the second's.
+func TestAToolThatMayHaveLeftAProcessIsToldOnce(t *testing.T) {
+	t.Parallel()
+	var told []string
+	tl := tool.New(tool.Config{Report: func(msg string) { told = append(told, msg) }})
+	runs := []string{"lint-a", "lint-a", "lint-b", "lint-a", "lint-b"}
+	for i, name := range runs {
+		if _, err := tool.OutcomeOf(tl, t.Context(), name, 0, proc.Result{Left: true}, nil); err != nil {
+			t.Errorf("run %d, of %s: %v, want it counted", i, name, err)
+		}
+	}
+	want := []string{
+		"lint-a may have left a process of its tree running when it exited",
+		"lint-b may have left a process of its tree running when it exited",
+	}
+	if !slices.Equal(told, want) {
+		t.Errorf("told %q, want %q", told, want)
+	}
+	if got := len(tl.Ran()); got != len(runs) {
+		t.Errorf("%d records, want %d", got, len(runs))
 	}
 }
 

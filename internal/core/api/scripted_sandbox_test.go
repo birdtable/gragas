@@ -35,6 +35,8 @@ func (s *scriptedSandbox) Release(sc model.Scratch) error {
 	return nil
 }
 
+func (s *scriptedSandbox) Works(context.Context) error { return nil }
+
 func (s *scriptedSandbox) Sweep() (int, []string, error) { return 0, nil, nil }
 
 func (s *scriptedSandbox) Left() (int, error) { return 0, nil }

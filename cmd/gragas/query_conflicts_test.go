@@ -40,7 +40,7 @@ func TestAQuerysEntryConflictsAreTheOpenConflicts(t *testing.T) {
 		return got
 	}
 	line := func(n int, rule, entry, others string) string {
-		return fmt.Sprintf("%d %s linter source %s [severity] linter source: %s is set differently by %s (severity), so neither binding ships gragas rebind go.a.1",
+		return fmt.Sprintf("%d %s linter source %s [severity] linter source: %s is set differently by %s (severity), so neither binding ships change the bindings list of go.a.1, or record a decision in decisions.yaml",
 			n, rule, entry, entry, others)
 	}
 	want := []string{

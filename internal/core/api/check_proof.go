@@ -28,6 +28,10 @@ func proofFindings(ctx context.Context, p port.Ports, ask CheckAsk, rep BookRepo
 		return err
 	}
 	out.Unavailable = append(out.Unavailable, aged.unavailable()...)
-	out.Proof = append(out.Proof, proofJudged(rep, g.Cells, aged.stale)...)
+	noPreset, err := toolsWithNoPreset(ctx, p, ask.Root, rep.Book.Identity.Tested)
+	if err != nil {
+		return err
+	}
+	out.Proof = append(out.Proof, proofJudged(rep, g.Cells, aged.stale, noPreset)...)
 	return nil
 }

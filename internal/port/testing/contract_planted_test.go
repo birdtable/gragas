@@ -38,7 +38,7 @@ func wants() map[string]string {
 		"the index as the branch's tree":                      "Files(index)",
 		"an empty file as nil":                                "want an empty slice",
 		"a missing path as another error":                     "no such path; want fs.ErrNotExist",
-		"a link as a file":                                    "{Path:ln Size:6 Dir:false Exec:false Link:false Special:false Object:}",
+		"a link as a file":                                    "{Path:ln Size:6 Dir:false Exec:false Link:false Special:false Object: Submodule:false}",
 		"one object id for every content":                     "want three object ids for its three contents",
 		"an entry with no object id":                          "README has no object id; want the name of its content",
 		"the index's object ids as the work tree's":           "rules/a.yaml edited at the index's size and not staged",

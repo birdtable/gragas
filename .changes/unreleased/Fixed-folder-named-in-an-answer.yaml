@@ -1,0 +1,3 @@
+kind: Fixed
+body: "gragas release tag, release, contract fixture, plugin record and plugin test no longer repeat the name of a folder typed as an address that may hold a login, in an answer or in an error, once that folder has opened. For a plugin added or upgraded from a folder in the project whose path may hold a login, the plugin lock now records the source as local, not the path."
+time: 2026-12-22T20:20:00Z

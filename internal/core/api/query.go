@@ -262,27 +262,35 @@ func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, name stri
 	}
 	rows, err := rb.Select(ctx, q.SQL, params...)
 	if err != nil {
-		return model.StoreRows{}, notAnswered(ctx, err)
+		q.Files = files
+		return model.StoreRows{}, notAnswered(ctx, q, err)
 	}
 	return ranked(name, rows)
 }
 
-// notAnswered is err, which the store answered a query with, as the query's
-// refusal: the query was typed by the caller, so what stops it is theirs to
-// mend. A caller that stopped, or a store that is closed, is the run's failure.
-func notAnswered(ctx context.Context, err error) error {
+// notAnswered is err, which the store answered q with, as the query's refusal:
+// the query was typed by the caller, so what stops it is theirs to mend. A
+// caller that stopped, or a store that is closed, is the run's failure. err is
+// judged by its kind and its text is never read: the store's words may hold a
+// login in a form no check knows. So what goes out wraps the kind alone, and an
+// error of no known kind is answered without its words: with the names that have
+// no match (unmatched), or the general advice.
+func notAnswered(ctx context.Context, q model.QueryAsk, err error) error {
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, port.ErrClosed):
-		return fmt.Errorf("run the query: %w", err)
+		return fmt.Errorf("run the query: %w", port.ErrClosed)
 	case errors.Is(err, port.ErrNotSelect):
-		return &model.QueryRefused{Err: err, Msg: "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"}
+		return &model.QueryRefused{Err: port.ErrNotSelect, Msg: "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"}
 	case errors.Is(err, context.DeadlineExceeded):
-		return &model.QueryRefused{Err: err, Msg: "the query ran longer than a query may"}
+		return &model.QueryRefused{Err: context.DeadlineExceeded, Msg: "the query ran longer than a query may"}
 	}
 	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
-		return &model.QueryRefused{Err: err, Msg: stop.Why}
+		return &model.QueryRefused{Msg: shownWhy(q, stop.Why)}
 	}
-	return &model.QueryRefused{Err: err, Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + err.Error()}
+	if names := unmatched(q); names != "" {
+		return &model.QueryRefused{Msg: "the query was not run; " + names}
+	}
+	return &model.QueryRefused{Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + wordsHidden}
 }

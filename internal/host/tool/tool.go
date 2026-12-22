@@ -20,9 +20,10 @@
 // of the plan's step held as step_words.go holds them; no shell is ever
 // started. Each run goes through go-proc's proc.Run:
 // the environment is PATH and LANG and nothing else, what it
-// prints is capped, and a run past its cap or its deadline has its whole
-// tree ended (cli.process.2, cli.process.3). The tree ends with every run in
-// any case. This is a guard against accidents, not a jail: a tool runs as
+// prints is capped, and a run past its cap or its deadline is ended
+// (cli.process.2, cli.process.3). go-proc kills the tree at the end of every
+// run, and a process the kill did not end can run on: a run that may have left
+// one says so (leftRunning). This is a guard against accidents, not a jail: a tool runs as
 // this account, and only the sandboxed level confines it. A run held to a
 // scratch folder's limits is also held to its memory limit (run.go,
 // memoryHold): where go-proc holds the whole tree to a memory
@@ -30,7 +31,7 @@
 // held to one and the kernel ends it past it; where the system only reads a
 // peak (macOS) it runs unheld and is judged after, and says so; where it does
 // neither it is refused before it starts, with the fix. Either way its peak
-// is judged against the limit after the run (overMemory), and a run that left
+// is judged against the limit after the run (overMemory), and a run that may have left
 // a process of its tree running is not counted, since that process's peak
 // was never read (leftUnread, go-proc's Result.Left). A grandchild that leaves the tree
 // (setsid), and one whose parent did not wait for it and that ended before
@@ -78,8 +79,8 @@ type Config struct {
 	Path, Lang string
 	// Home is a folder the caller made and owns, for a program that keeps a
 	// cache: a run then also gets HOME and TMPDIR set to it, XDG_CACHE_HOME
-	// below it, and GOENV=off and GOTOOLCHAIN=local so the go command reads no env file
-	// and fetches no toolchain, and no other variable. It is empty by default.
+	// below it, and GOENV=off, GOTOOLCHAIN=local and GOWORK=off so the go command reads no env file
+	// and no go.work and fetches no toolchain, and GOFLAGS=-modcacherw, and no other variable. It is empty by default.
 	// Every start, a find's version check included, is refused unless Home is
 	// an absolute, clean folder other than the root with no control
 	// character, outside the project root and the folder of the call (by
@@ -102,7 +103,9 @@ type Config struct {
 	// step.
 	Cache string
 	// Report is told of a fault that fails no run: a step's Home that could not be
-	// removed or swept. Nil is not told.
+	// removed or swept, a held run's folder that was left, and, once for each
+	// tool, a process a counted run may have left running. It may be called
+	// from more than one run at a time. Nil is not told.
 	Report func(msg string)
 	// Mounts are config.Config's Mounts: folders on whose disks a name
 	// mounted nosuid, or noexec without nosuid, is judged by its owners in
@@ -146,6 +149,8 @@ type Tool struct {
 
 	mu  sync.Mutex
 	ran []Ran
+	// left names each tool leftRunning has told of.
+	left map[string]bool
 }
 
 // New makes the adapter. It reads no file and runs nothing.
@@ -162,8 +167,8 @@ func New(cfg Config) *Tool {
 // ended itself, the peak memory in MiB of a run held to a memory limit
 // (peakMiB), -1 when none was read, what that peak counts (go-proc's
 // PeakKind, "" when none was read), whether the limit was judged after the
-// run alone (memoryHold), and whether its tree held a process when the tool
-// exited (go-proc's Result.Left).
+// run alone (memoryHold), and whether its tree may have held a process when
+// the tool exited (go-proc's Result.Left).
 type Ran struct {
 	Tool, Shape string
 	Argv        []string

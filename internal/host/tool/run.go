@@ -55,15 +55,16 @@ type launch struct {
 func (t *Tool) capOf(l launch) int { return cmp.Or(l.max, t.max) }
 
 // drain is how long a run reads an output pipe a process that left its tree
-// still holds once the tree is killed (go-proc's Cmd.Drain): the 10 s go-proc
+// still holds once the kill is sent (go-proc's Cmd.Drain): the 10 s go-proc
 // gave a zero Drain before v0.4.0, which honours a zero as none.
 const drain = 10 * time.Second
 
 // start is the one place a tool is started, through go-proc's proc.Run:
 // path with argv, in dir, with the environment env answers, in a tree of
-// its own that is killed whole when the run ends, at the cap, at the
-// deadline, and when the tool exits, so a grandchild it left running ends
-// with it. A run held to a memory limit is held as memoryHold says, and is
+// its own that go-proc kills when the run ends, at the cap, at the
+// deadline, and when the tool exits. A process of the tree the kill did not
+// end can run on, and go-proc's Result.Left says when one may (leftRunning,
+// leftUnread). A run held to a memory limit is held as memoryHold says, and is
 // not counted past its limit. Every start is recorded. A
 // tool that exits non-zero is not an error; one the adapter ended or did
 // not count is an *Ended with what it printed up to the cap.
@@ -180,10 +181,34 @@ func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter b
 		return model.Output{}, fmt.Errorf("%s ended, and a process outside its tree still holds its output: %w", l.name, err)
 	}
 	if _, ok := errors.AsType[*exec.ExitError](err); ok || err == nil {
+		if res.Left {
+			t.leftRunning(l.name)
+		}
 		return out, nil
 	}
 	return model.Output{}, err
 }
+
+// leftRunning reports, once for each tool, that a counted run of the tool
+// named name may have left a process of its tree running when it exited: may,
+// since go-proc's Result.Left is also true when it could not list the tree. A
+// run held to a memory limit is not counted then, and says so itself
+// (leftUnread).
+func (t *Tool) leftRunning(name string) {
+	t.mu.Lock()
+	told := t.left[name]
+	if t.left == nil {
+		t.left = map[string]bool{}
+	}
+	t.left[name] = true
+	t.mu.Unlock()
+	if !told {
+		t.report(name + " " + mayHaveLeft)
+	}
+}
+
+// mayHaveLeft is what is said of a tool by go-proc's Result.Left.
+const mayHaveLeft = "may have left a process of its tree running when it exited"
 
 // startRefused is the refusal of a run go-proc refused before it started.
 // A path go-proc starts no program at is said in this
@@ -348,16 +373,16 @@ func (t *Tool) endOf(l launch, cut, deadline, limit, judgedAfter bool, res proc.
 }
 
 // leftUnread is the *Ended of a run held to a memory limit of mib whose tree
-// held a process when the tool exited, by go-proc's Result.Left.
+// may have held a process when the tool exited, by go-proc's Result.Left.
 // The peak go-proc reads is the tool's and that of each descendant it waited
 // for, so that process's peak was never read: the limit was not seen to
-// hold, and the result is not counted. proc.Run kills the tree all the same.
-// Left is true when go-proc could not list the tree, so the run fails
-// closed.
+// hold, and the result is not counted. proc.Run kills the tree, and a process
+// the kill did not end can run on. Left is also true when go-proc could not
+// list the tree, so the run fails closed.
 func leftUnread(name string, mib int) *Ended {
 	limit := "the memory limit of " + itoa(mib) + " MiB"
 	return &Ended{Tool: name, Why: EndedMemory, Limit: limit,
-		Says: "left a process of its tree running when it exited, whose peak memory was never read, so " + limit + " was not seen to hold; the tree was ended"}
+		Says: mayHaveLeft + ", whose peak memory was never read, so " + limit + " was not seen to hold"}
 }
 
 // overMemory is the *Ended of a run whose peak memory, peak MiB of kind when
@@ -450,7 +475,10 @@ func (t *Tool) env(pathEnv, home string, cache []string, homeCache string) ([]st
 		// into the Home writable, as it always was; the Home's removal gives
 		// a folder left read-only its write bit all the same (go-files'
 		// confine.RemoveAllOwned), so this is kept, not relied on.
-		env = append(env, envGoEnv+"=off", envGoToolchain+"=local", envGoFlags+"=-modcacherw")
+		// GOWORK=off keeps the go command from taking a go.work of a folder
+		// above the one it runs in, the scratch folder's parents among them;
+		// a go.work placed with the fixtures isn't read either.
+		env = append(env, envGoEnv+"=off", envGoToolchain+"=local", envGoFlags+"=-modcacherw", envGoWork+"=off")
 	}
 	return env, nil
 }

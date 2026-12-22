@@ -118,6 +118,12 @@ func (r upgradeRead) choose(builds []installedBuild, src upgradeSource) (upgrade
 	return upgradeTarget{version: newest, how: "the newest the source lists, with no installed build found"}, nil
 }
 
+// withdrawnTarget is why a release the list withdraws is no target, for
+// upgrade and for init: how says where the release was chosen.
+func withdrawnTarget(version, date, how, reason string) string {
+	return fmt.Sprintf("release %s is withdrawn, %s, and is %s: %s", version, date, how, release.Shown(reason))
+}
+
 // open is nil when the source lists t and does not withdraw it, and it is no
 // older than the lock's release: a stop otherwise, whichever way t was chosen.
 func (r upgradeRead) open(t upgradeTarget, src upgradeSource) error {
@@ -129,7 +135,7 @@ func (r upgradeRead) open(t upgradeTarget, src upgradeSource) error {
 		other += ", as " + n
 	}
 	if w, out := release.Listed(src.list, t.version); out {
-		return refusedUpgrade(other, "release %s is withdrawn, %s, and is %s: %s", t.version, w.Date, t.how, release.Shown(w.Reason))
+		return refusedUpgrade(other, "%s", withdrawnTarget(t.version, w.Date, t.how, w.Reason))
 	}
 	if !slices.Contains(src.versions, t.version) {
 		return refusedUpgrade(other, "the source of %s lists no release %s, %s", r.l.Pin.Rulebook, t.version, t.how)

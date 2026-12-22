@@ -38,6 +38,14 @@ rules:
 hook:
   files: [hooks/pre-push, .githooks/pre-push, .husky/pre-push]
   calls: ["task pre-push"]
+# Where gragas check looks for the hook and CI lines the project form of init
+# prints, under the repository's root and under the folder that holds .gragas/.
+# Each is a file, or a folder and a name pattern. A file is read for the line
+# alone. A hook manager's config stands for both hooks.
+wired:
+  pre-commit: [hooks/pre-commit, .githooks/pre-commit, .husky/pre-commit, .git/hooks/pre-commit, .pre-commit-config.yaml, lefthook.yml, lefthook.yaml, .lefthook.yml, .lefthook.yaml]
+  pre-push: [hooks/pre-push, .githooks/pre-push, .husky/pre-push, .git/hooks/pre-push, .pre-commit-config.yaml, lefthook.yml, lefthook.yaml, .lefthook.yml, .lefthook.yaml]
+  ci: [".github/workflows/*.yml", ".github/workflows/*.yaml", .gitlab-ci.yml]
 # The land job: the task the lander runs on the merged tree before main. It calls pre-push and
 # then full, each as one of its cmds with no key beyond task, silent and timeout (no vars, which reach every
 # member and can turn a member's skip on), so the hook's list is a declared subset

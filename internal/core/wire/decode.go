@@ -137,6 +137,11 @@ func (c *Codec) DecodeFindings(data []byte) (plugin.FindingsResponse, error) {
 	if err != nil {
 		return out, err
 	}
+	for i, p := range out.Read {
+		if why := c.rules.pathFault(p); why != "" {
+			return out, &plugin.AnswerError{Path: "/ok/read/" + strconv.Itoa(i), Why: why}
+		}
+	}
 	for i, f := range out.Findings {
 		at := "/ok/findings/" + strconv.Itoa(i)
 		if f.Path != nil {

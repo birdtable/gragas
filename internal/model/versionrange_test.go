@@ -1,6 +1,8 @@
 package model_test
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -24,5 +26,32 @@ func TestEngineReleaseIsTheBuildsSemverWithoutItsV(t *testing.T) {
 		if got := model.EngineRelease(c.in); got != c.want {
 			t.Errorf("%s: EngineRelease(%q) = %q, want %q", c.name, c.in, got, c.want)
 		}
+	}
+}
+
+// TestARangeTakesAReleasesFormAndNoMore: a bound and a version are
+// major.minor.patch, though semver's constraints take more. Risk: a bound such
+// as 1.x is read by the constraint and holds versions no range names. The
+// whole range is the in-test control.
+func TestARangeTakesAReleasesFormAndNoMore(t *testing.T) {
+	t.Parallel()
+	from := func(v string) model.VersionRange {
+		return model.VersionRange{Lower: model.VersionBound{Version: v, Included: true}}
+	}
+	if in, err := model.InRange(from("1.0.0"), "1.2.3"); err != nil || !in {
+		t.Fatalf("InRange(>=1.0.0, 1.2.3) = %t, %v; want true", in, err)
+	}
+	for _, form := range []string{"1.x", "1.2", "v1.0.0", "1.0.0-rc.1", "1.0.0+b"} {
+		if in, err := model.InRange(from(form), "1.2.3"); !errors.Is(err, model.ErrRange) {
+			t.Errorf("InRange(>=%s, 1.2.3) = %t, %v; want ErrRange", form, in, err)
+		}
+		if in, err := model.InRange(from("1.0.0"), form); !errors.Is(err, model.ErrRange) {
+			t.Errorf("InRange(>=1.0.0, %s) = %t, %v; want ErrRange", form, in, err)
+		}
+	}
+	const past = "18446744073709551616.0.0"
+	_, err := model.ParseRange("<" + past)
+	if !errors.Is(err, model.ErrRange) || !strings.Contains(err.Error(), `the bound "`+past+`" is too large`) {
+		t.Errorf("ParseRange(<%s) = %v; want ErrRange naming the bound as too large", past, err)
 	}
 }

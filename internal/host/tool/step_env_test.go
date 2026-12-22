@@ -3,10 +3,12 @@ package tool_test
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-proc/proc"
@@ -43,7 +45,7 @@ func stepEnvNames(out string, system map[string]bool) []string {
 // secret, USER, LD_PRELOAD, GOFLAGS and a home variable planted in this
 // process's environment never reach a step's program. It has PATH and LANG
 // alone, but for what the system's table gives it, and the step's Home with
-// the variables that name it and GOENV, GOTOOLCHAIN and GOFLAGS held. A
+// the variables that name it and GOENV, GOTOOLCHAIN, GOFLAGS and GOWORK held. A
 // Tool with no PATH and no LANG gives the program none, and this process's own
 // never stand in for them.
 // Planted: env() adding proc.Bare() beside the system's part (PATH from this
@@ -76,7 +78,7 @@ func TestAStepsEnvironmentIsPathLangAndTheHomeAlone(t *testing.T) {
 		name, _, _ := strings.Cut(kv, "=")
 		system[strings.ToUpper(name)] = true
 	}
-	want := []string{"GOENV", "GOFLAGS", "GOTOOLCHAIN", "LANG", "PATH"}
+	want := []string{"GOENV", "GOFLAGS", "GOTOOLCHAIN", "GOWORK", "LANG", "PATH"}
 	for _, kv := range proc.HomeEnv(filepath.FromSlash("/")) {
 		if name, _, _ := strings.Cut(kv, "="); !system[strings.ToUpper(name)] {
 			want = append(want, name)
@@ -88,7 +90,7 @@ func TestAStepsEnvironmentIsPathLangAndTheHomeAlone(t *testing.T) {
 		t.Errorf("the variables = %v; want %v", names, want)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	for _, w := range []string{"GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-modcacherw", "LANG=C"} {
+	for _, w := range []string{"GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-modcacherw", "GOWORK=off", "LANG=C"} {
 		if !slices.Contains(lines, w) {
 			t.Errorf("the environment lacks %q:\n%s", w, out)
 		}
@@ -111,6 +113,38 @@ func TestAStepsEnvironmentIsPathLangAndTheHomeAlone(t *testing.T) {
 	// and the rest it never makes up.
 	if got := strings.Split(text(t, res.Stdout), "|"); err != nil || len(got) != 4 || strings.Join(got[1:], "|") != "unset|unset|unset" {
 		t.Errorf("the bare environment = %q, %v; want no LANG, no secret, no USER", text(t, res.Stdout), err)
+	}
+}
+
+// TestARunWithAHomeTakesNoGoWorkFromAboveItsFolder: the go command, given a
+// run's environment in a scratch folder with a go.work above it, finds no
+// go.work, nor the one placed in the folder itself. Planted failure: env()
+// without GOWORK=off (the go command names the go.work above). Risk: a step's
+// go tool reads the modules of a file no grant and no fixture gave it.
+func TestARunWithAHomeTakesNoGoWorkFromAboveItsFolder(t *testing.T) {
+	t.Parallel()
+	gobin, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	above := private(t)
+	placed := above + "/placed"
+	for _, d := range []string{above + "/scratch", placed} {
+		if err := os.MkdirAll(filepath.FromSlash(d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, at := range []string{above, placed} {
+		if err := os.WriteFile(filepath.FromSlash(at+"/go.work"), []byte("go 1.24\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := tool.Env(stepHomed(private(t), nil), pathFolder())
+	for _, dir := range []string{above + "/scratch", placed} {
+		res, err := proc.Run(t.Context(), proc.Cmd{Path: gobin, Args: []string{"env", "GOWORK"}, Dir: filepath.FromSlash(dir), Env: env, Timeout: time.Minute, MaxOutput: 1 << 16, Drain: 10 * time.Second})
+		if got := strings.TrimSpace(string(res.Stdout)); err != nil || res.Code != 0 || got != "off" {
+			t.Errorf("go env GOWORK in %s = %q, exit %d, %v; want off\n%s", dir, got, res.Code, err, res.Stderr)
+		}
 	}
 }
 

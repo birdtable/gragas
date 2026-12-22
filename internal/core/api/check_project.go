@@ -139,7 +139,7 @@ func dateOf(today func() string) string {
 // the exemptions, the waivers (waiverChecks), the baselines (baselineChecks),
 // the installed files (installedChecks), then the names, the tracked files and the counts
 // (repoChecks), the state, the release and the project's own checks
-// (heldChecks). The one file it writes is the explain index, when the ask
+// (heldChecks), then the hook and CI lines init prints (wiringChecks). The one file it writes is the explain index, when the ask
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
 // not vouch for ends the run in the error it is (the run's Halt).
@@ -197,8 +197,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		var rows []model.NotChecked
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
-			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested), TOML: audit.TOML(ask.TOML),
+			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, sources), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
+			Weigh: weigh(rep.Book),
 		}, units, sc)
 		halt = tool.Halt
 		out.NotChecked = append(out.NotChecked, rows...)
@@ -268,6 +269,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, rep.Book, units, out)
+	out = wiringChecks(repo, l.Folder, ask.Tiers, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

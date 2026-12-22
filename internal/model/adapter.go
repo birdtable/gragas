@@ -2,9 +2,9 @@ package model
 
 // The adapter's types: one enforcer adapter as the link context reads it
 // from adapters/<tool>/<adapter-version>.yaml (docs/architecture.md section
-// 4.1, A6). An adapter is data the engine interprets and never runs. Each
-// field's JSON name is its name in the adapter's file; the schema that held
-// the two to each other left with the four tools.
+// 4.1, A6). An adapter is data the engine interprets and never runs, and the
+// tree ships none: these types are what a rulebook's or a project's file is
+// read into. Each field's JSON name is its name in that file.
 //
 // An adapter may come from a rulebook or a project, so it is data from
 // elsewhere (section 4.3): every field says "decides" and the one decision it

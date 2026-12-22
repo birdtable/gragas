@@ -50,7 +50,7 @@ func projectSummary(f ProjectInit, file string) string {
 	if file == projectPinPath {
 		return "the rulebook followed: " + f.Rulebook + " " + f.Version
 	}
-	return "what gragas found of this machine's tools, none yet"
+	return f.stateHolds()
 }
 
 // projectOwn is the pin and the state file init writes, over what inputs read
@@ -71,7 +71,12 @@ func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 	if (f.kept || f.replaced != nil) && digestIn(inputs, projectStatePath) != "" {
 		return own, nil
 	}
-	state, err := project.RenderState(model.ProjectState{Format: project.StateFormat})
+	var held model.ProjectState
+	if f.list.next != nil {
+		held = *f.list.next
+	}
+	held.Format = project.StateFormat
+	state, err := project.RenderState(held)
 	if err != nil {
 		return nil, fmt.Errorf("init: the state file: %w", err)
 	}
@@ -126,9 +131,12 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	if len(plugins) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
 	}
+	warnings := slices.Clone(f.list.rows)
 	if m := got.Moved; m != nil {
-		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: []string{
-			fmt.Sprintf("the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", f.Version, m.Locked, m.Now)}})
+		warnings = append(warnings, fmt.Sprintf("the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", f.Version, m.Locked, m.Now))
+	}
+	if len(warnings) > 0 {
+		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: warnings})
 	}
 	if row := WithoutAdapter(f.Wiring); row != "" {
 		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})

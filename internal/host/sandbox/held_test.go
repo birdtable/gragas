@@ -330,6 +330,74 @@ func TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatClosesTheNetwork(t *t
 	}
 }
 
+// TestWorksAsksTheStartCheckWhateverTheSettingSays: with the block not turned
+// on, Works runs the start check in a folder of its own and answers what it
+// answers, no folder is left after a pass, a miss or a cancelled run, and a
+// sandboxed Prepare is refused after a pass as before it. A system with no
+// block, or one that leaves the network open, is unavailable with the check
+// never asked. Risk: init names a block that does not work here, or asking
+// turns it on.
+func TestWorksAsksTheStartCheckWhateverTheSettingSays(t *testing.T) {
+	t.Parallel()
+	pass := func(context.Context, string) error { return nil }
+	for name, row := range map[string]struct {
+		gives func() (gosandbox.Block, error)
+		check func(context.Context, string) error
+		works bool
+		asked int
+	}{
+		"the check passes on Linux": {linuxBlock, pass, true, 1},
+		"the check passes on macOS": {macBlock, pass, true, 1},
+		"the check fails":           {linuxBlock, func(context.Context, string) error { return errors.New("landlock ABI 3") }, false, 1},
+		"no check":                  {linuxBlock, nil, false, 0},
+		"no block": {func() (gosandbox.Block, error) {
+			return gosandbox.Block{}, fmt.Errorf("landlock ABI 4: %w", gosandbox.ErrNoBlock)
+		}, pass, false, 0},
+		"the network open": {func() (gosandbox.Block, error) { return gosandbox.Block{Daemons: true, Terminal: true}, nil }, pass, false, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, asked := cache(t), 0
+			cfg := sandbox.Config{Dir: dir, Gives: row.gives}
+			if row.check != nil {
+				cfg.StartCheck = func(ctx context.Context, d string) error {
+					asked++
+					if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
+						t.Errorf("the check was handed %q, which is no folder: %v", d, err)
+					}
+					return row.check(ctx, d)
+				}
+			}
+			s := sandbox.New(cfg)
+			err := s.Works(t.Context())
+			if (err == nil) != row.works || !row.works && !errors.Is(err, port.ErrUnavailable) || asked != row.asked {
+				t.Errorf("Works = %v, the check asked %d times; want works %v, asked %d", err, asked, row.works, row.asked)
+			}
+			if left := runs(t, dir); len(left) != 0 {
+				t.Errorf("Works left %v", left)
+			}
+			if sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed}); !errors.Is(err, port.ErrUnavailable) || !reflect.DeepEqual(sc, model.Scratch{}) {
+				t.Errorf("a sandboxed Prepare after Works = %+v, %v; want it refused, the setting is off", sc, err)
+			}
+		})
+	}
+}
+
+// TestWorksEndsWithACancelledRun: a run cancelled during the check is an
+// error, and its folder is gone.
+func TestWorksEndsWithACancelledRun(t *testing.T) {
+	t.Parallel()
+	dir := cache(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	s := sandbox.New(sandbox.Config{Dir: dir, Gives: linuxBlock, StartCheck: func(ctx context.Context, _ string) error { cancel(); return ctx.Err() }})
+	if err := s.Works(ctx); err == nil {
+		t.Error("Works = nil for a cancelled run")
+	}
+	if left := runs(t, dir); len(left) != 0 {
+		t.Errorf("Works left %v", left)
+	}
+}
+
 // TestASecondFolderThatIsALinkIsRefused: a folder above the first is held to
 // what the first is held to.
 // Planted: the first link checked alone (red: the second is linked).

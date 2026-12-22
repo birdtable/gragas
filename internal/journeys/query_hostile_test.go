@@ -224,3 +224,34 @@ func TestATagNamedInSQLIsOnlyARow(t *testing.T) {
 		t.Errorf("the project changed: %v", changed)
 	}
 }
+
+// TestAQueryGivenMorePathsThanItTakesIsRefusedByTheBinary: --files-from - with
+// as many lines as a query takes is answered, and one line more is refused
+// before anything is asked, leaving the rulebook as it was.
+func TestAQueryGivenMorePathsThanItTakesIsRefusedByTheBinary(t *testing.T) {
+	t.Parallel()
+	const most = 100_000
+	dir, env := queryBook(t), ruleEnv(t)
+	before := readTree(t, dir)
+	for _, tc := range []struct {
+		name  string
+		lines int
+		code  int
+		says  string
+	}{
+		{"at the limit", most, 0, "100000"},
+		{"one past it", most + 1, 5, "standard input holds more than 100000 paths"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := queryRun(t, dir, env, strings.Repeat("a\n", tc.lines), "SELECT len($files) AS n", "--files-from", "-", "--json")
+			said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
+			if r.code != tc.code || !strings.Contains(said, tc.says) {
+				t.Errorf("exit %d, want %d saying %q\n%.4000s", r.code, tc.code, tc.says, said)
+			}
+		})
+	}
+	if changed := changedFiles(before, readTree(t, dir)); len(changed) != 0 {
+		t.Errorf("the rulebook changed under the queries: %v", changed)
+	}
+}

@@ -2,4 +2,5 @@
 {"rule_id":"ts.errors.2","scope_id":"ts-files"}
 {"rule_id":"ts.errors.2","scope_id":"web-packages"}
 {"rule_id":"ts.naming.1","scope_id":"ts-files"}
+{"rule_id":"ts.naming.2","scope_id":"ts-files"}
 {"rule_id":"ui.structure.1","scope_id":"web-packages"}

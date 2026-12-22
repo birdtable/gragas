@@ -59,8 +59,8 @@ func nonNilConflicts(c []model.Conflict) []model.Conflict {
 func ResolutionLines() []string {
 	return []string{
 		"split the entry: give each rule an entry of its own, since different options are usually different entries",
-		"rebind one rule to another entry or value: gragas rebind",
-		"declare a conflicts relation on both rules and record a decision that names the winning binding: gragas decision new",
+		"rebind one rule to another entry or value, in that rule's bindings list",
+		"declare a conflicts relation on both rules and record a decision that names the winning binding, in decisions.yaml",
 	}
 }
 

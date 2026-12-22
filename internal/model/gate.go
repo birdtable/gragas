@@ -250,6 +250,13 @@ const (
 	GateRenderingEdited GateKind = "rendering-edited"
 	// GateRenderingMissing is a file a manifest lists that is gone.
 	GateRenderingMissing GateKind = "rendering-missing"
+	// GateWiringMissing is a hook or CI line init prints that no file the
+	// check looks for it in holds.
+	GateWiringMissing GateKind = "wiring-missing"
+	// GatePlacedOutOfDate is a placed file that is as the lock holds it, where
+	// the lock's release with the project's own settings would now write
+	// another. --fail-on installed-file-differs takes it in.
+	GatePlacedOutOfDate GateKind = "placed-file-out-of-date"
 )
 
 // Rendering is whether k is a kind of an exported file: check says one in a
@@ -266,7 +273,8 @@ func ProjectKinds() []GateKind {
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
 		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
-		GateRenderingStale, GateRenderingEdited, GateRenderingMissing}
+		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
+		GatePlacedOutOfDate}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -399,6 +407,9 @@ const (
 	// OwnDiffers is one the release has with another severity, value or
 	// options.
 	OwnDiffers OwnWord = "differs"
+	// OwnWeaker is one the release has on that the project has with a lower
+	// severity, or with a value the tool's plugin ranks weaker.
+	OwnWeaker OwnWord = "weaker"
 )
 
 // OwnEntry is one entry of a tool that a project's own settings add or change.
@@ -448,10 +459,12 @@ func (c RulebookCheck) FailOn(kinds []GateKind) bool {
 	return slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return slices.Contains(kinds, f.Kind) })
 }
 
-// FailOn is whether a finding of one of the kinds listed is in the check.
+// FailOn is whether a finding of one of the kinds listed is in the check. A
+// placed file out of date was an installed file that differs, so that kind
+// still takes it in.
 func (p ProjectCheck) FailOn(kinds []GateKind) bool {
 	for _, f := range p.Findings {
-		if slices.Contains(kinds, f.Kind) {
+		if slices.Contains(kinds, f.Kind) || f.Kind == GatePlacedOutOfDate && slices.Contains(kinds, GateInstalledFileDiffers) {
 			return true
 		}
 	}

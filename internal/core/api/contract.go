@@ -121,10 +121,10 @@ func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
 // must exist, under the root lock and each by the Writer's replace, and
 // nothing outside out. It is a report write: no plan, no journal and no
 // history line. Without apply it lists what it would write and writes nothing,
-// and opens out only when it is typed as an address that may not be shown: such
-// a folder is named only when it is there.
+// and opens out only when it is typed as an address that may not be shown, which
+// no answer repeats.
 func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) (model.ContractFixture, error) {
-	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: out, Files: []string{}}
+	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: shownFolder(out), Files: []string{}}
 	files, err := contract.Fixture(p.Assets)
 	if err != nil {
 		return res, fmt.Errorf("read the fixture: %w", err)
@@ -136,8 +136,9 @@ func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) 
 		return res, nil
 	}
 	root, name, err := typedFolder(p.Tree, out)
+	p = typedPorts(p, out)
+	res.Out, out = name, name
 	if err != nil {
-		res.Out, out = name, name
 		if errors.Is(err, fs.ErrNotExist) {
 			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", out, err)
 		}

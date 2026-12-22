@@ -219,7 +219,7 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	if err != nil {
 		return model.ProjectStatus{}, err
 	}
-	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract,
+	ask := coreapi.StatusAsk{Files: projectFiles(), Readers: k.s.p.Readers, WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract,
 		OpenHistory: func() (port.History, error) { return k.s.p.History("status") }, Releases: k.s.releases(false, "")}
 	got, err := coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
 	if err != nil {
@@ -349,7 +349,8 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 	if err != nil {
 		return coreapi.AuditPlugins{}
 	}
-	return coreapi.AuditPlugins{Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
+	history := func() (port.History, error) { return s.p.History("check") }
+	return coreapi.AuditPlugins{OpenHistory: history, Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
 }
 
 // today is the date by the world's clock, YYYY-MM-DD in UTC, asked when a

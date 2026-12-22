@@ -7,14 +7,15 @@ import (
 )
 
 // The names env sets itself, beyond go-proc's: the search path and the
-// language, and the three that keep the go command to the run's Home; and the
-// one heldEnv sets for a run behind the block.
+// language, and the four that keep the go command to the run's Home and
+// folder; and the one heldEnv sets for a run behind the block.
 const (
 	envPath        = "PATH"
 	envLang        = "LANG"
 	envGoEnv       = "GOENV"
 	envGoToolchain = "GOTOOLCHAIN"
 	envGoFlags     = "GOFLAGS"
+	envGoWork      = "GOWORK"
 	envOpenSSLConf = "OPENSSL_CONF"
 )
 
@@ -27,7 +28,7 @@ const (
 // regard to case on every system, as Windows reads a name. It is a new list
 // at each call.
 func Reserved() []string {
-	names := []string{envPath, envLang, envGoEnv, envGoToolchain, envGoFlags, envOpenSSLConf}
+	names := []string{envPath, envLang, envGoEnv, envGoToolchain, envGoFlags, envGoWork, envOpenSSLConf}
 	names = append(names, proc.Needed()...)
 	for _, kv := range append(proc.HomeEnv(proc.NeutralDir()), proc.SystemEnv()...) {
 		name, _, _ := strings.Cut(kv, "=")

@@ -152,8 +152,9 @@ func TestTheReadStoreMainWiresKeepsACopy(t *testing.T) {
 // TestACacheMovedIntoWhatACloneCarriesKeepsNoCopy: a cache folder a variable
 // moved into the working folder, or into the repository around it, is made
 // nowhere and keeps no copy, which is said, and the load answers from the
-// files. Not parallel: it changes the working folder. Risk: a rulebook read
-// from a copy that came with a clone. Planted: copyFolder judging the folder
+// files. The control row moves it outside both, where the copy is made. Not
+// parallel: it changes the working folder. Risk: a rulebook read from a copy
+// that came with a clone. Planted: copyFolder judging the folder
 // against no root (both red), or against the working folder alone (the second
 // red).
 func TestACacheMovedIntoWhatACloneCarriesKeepsNoCopy(t *testing.T) {
@@ -166,9 +167,11 @@ func TestACacheMovedIntoWhatACloneCarriesKeepsNoCopy(t *testing.T) {
 		// made is the folders made in an empty one; work and cache are the
 		// working folder and the cache folder in it.
 		made, work, cache string
+		kept              bool
 	}{
-		{"in the working folder", "work", "work", "work/cache"},
-		{"in the repository around the working folder", "clone/.git", "clone/sub", "clone/cache"},
+		{"in the working folder", "work", "work", "work/cache", false},
+		{"in the repository around the working folder", "clone/.git", "clone/sub", "clone/cache", false},
+		{"outside both", "clone/.git", "clone/sub", "moved", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cfg := lockConfig(t)
@@ -199,6 +202,13 @@ func TestACacheMovedIntoWhatACloneCarriesKeepsNoCopy(t *testing.T) {
 			}
 			if err := s.Close(); err != nil {
 				t.Error(err)
+			}
+			if c.kept {
+				found, err := filepath.Glob(filepath.Join(cfg.CacheDir, config.CopyFolder, "*", "*.duckdb"))
+				if err != nil || len(found) != 1 || len(said) != 0 {
+					t.Errorf("copies %v, %v, said %q; want one and nothing", found, err, said)
+				}
+				return
 			}
 			if _, err := os.Lstat(cfg.CacheDir); !errors.Is(err, fs.ErrNotExist) {
 				t.Errorf("the cache folder is there: %v", err)

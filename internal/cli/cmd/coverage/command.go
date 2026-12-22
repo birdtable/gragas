@@ -91,7 +91,7 @@ func run(c *cobra.Command, s kit.Session) int {
 		s.Document(coreapi.CoverageDocument(cov))
 		return s.End(kit.Ending{Word: model.Done, What: what}) // draws nothing under --json
 	}
-	return s.End(kit.Ending{Word: model.Done, What: what, Next: next(cov), Lead: lead(cov)})
+	return s.End(kit.Ending{Word: model.Done, What: what, Lead: lead(cov)})
 }
 
 // notReady ends the run on a folder whose coverage cannot be listed.
@@ -125,20 +125,12 @@ func said(c model.Coverage) string {
 	return s
 }
 
-// next is the line to type after the word: with nothing bound, offers bind.
-func next(c model.Coverage) string {
-	if len(c.Entries) == 0 {
-		return "gragas bind"
-	}
-	return ""
-}
-
 // lead is the listing above the closing word: the rules, the entries, and the
 // unmapped upstream entries apart.
 func lead(c model.Coverage) []model.Block {
 	var out []model.Block
 	if len(c.Entries) == 0 {
-		out = append(out, model.Note{Text: "nothing is bound: 0 rules held, 0 entries explained. Bind a rule to a tool entry with `gragas bind`."})
+		out = append(out, model.Note{Text: "nothing is bound: 0 rules held, 0 entries explained. Add a binding under bindings in a rule to bind it to a tool entry."})
 	}
 	if len(c.Rules) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "standing", Priority: 8}, {Title: "entries", Priority: 7}}}

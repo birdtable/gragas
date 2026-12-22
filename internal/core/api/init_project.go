@@ -39,6 +39,8 @@ type ProjectInit struct {
 	kept bool
 	// unread is why AtItsHash could not read the release, nil when it could.
 	unread error
+	// list is what the plan read of the withdrawn list.
+	list initList
 }
 
 const (
@@ -155,7 +157,9 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 // any of the three is not this command's to change, but for a pin with no lock
 // (UnlockedPin): one written by hand to the rulebook's source, which the plan
 // names and replaces, and one of a built release, which stays as it is and gets
-// the lock it lacks. A state file that is there stays too. A
+// the lock it lacks. A state file that is there stays too. The state file it
+// writes holds the source's withdrawn list, read as fetch reads it
+// (readingList). A
 // release the cache does not hold is fetched only when rs.Fetch says so,
 // which the command sets for a dry run too, the fetch going to the releases
 // cache and not into the project; the refusal of
@@ -186,6 +190,9 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash
+		}
+		if f, err = f.readingList(ctx, p, root, got.book.Identity.Kind); err != nil {
+			return model.Plan{}, err
 		}
 		var pl model.Plan
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: l.Command}, f, got, inputs)

@@ -374,6 +374,8 @@ func TestAQuerySaysNoListedName(t *testing.T) {
 		"a cell of a list": {0, []string{"SELECT [$who] AS said", "--param", "who=" + listed}},
 		"a column":         {0, []string{"SELECT 1 AS " + listed}},
 		"a refusal":        {5, []string{"SELECT rule_id FROM " + listed}},
+		"no value for it":  {5, []string{"SELECT $" + listed}},
+		"a value unread":   {5, []string{"SELECT ?", "--param", listed + "=1"}},
 		"a path":           {5, []string{"SELECT $files", "--file", "../" + listed}},
 	} {
 		for _, args := range [][]string{c.args, append(slices.Clone(c.args), "--json")} {

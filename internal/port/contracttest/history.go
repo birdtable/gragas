@@ -70,7 +70,10 @@ type HistoryFixture struct {
 	// branch Branch checked out. IndexLinks are its symbolic links, staged
 	// with them, as a commit's Links are.
 	Index, IndexLinks map[string]string
-	Branch            string
+	// IndexSubmodules are the index's submodules, by path, each with the
+	// Name of the commit it names; none is on disk.
+	IndexSubmodules map[string]string
+	Branch          string
 	// Work is the whole work tree, made after the index is staged: its
 	// files, one changed on disk and not staged, and WorkLinks its symbolic
 	// links, none of them staged. A builder writes it over the index's.
@@ -99,6 +102,7 @@ const (
 	commitLatin  = "21b53bacf81d52aa106c5cb1f32105b709e3b89f"
 	commitRaw    = "e169fc9b73a9b36a7ce23f60a94c31b941629b2f"
 	commitHidden = "86e5827dd06849a84609b682e4ed09d28ca8cc62"
+	commitBig    = "3b36ac60cffd04ccb9da067935f8697562ff9645"
 )
 
 // joined is the tree of join, side merged with two, and of odd.
@@ -143,7 +147,9 @@ func TheHistory() HistoryFixture {
 		Tags:       []FixtureTag{{Name: "v1", Commit: "one"}, {Name: "v2", Commit: "two", Annotated: true}, {Name: "MERGE_HEAD", Commit: "side"}},
 		Index:      map[string]string{"rules/a.yaml": "three\n", "README": "read me\n", "empty": "", "new.txt": "new\n"},
 		IndexLinks: map[string]string{"ln": "README"},
-		Branch:     "main",
+		// a gitlink, with no .gitmodules
+		IndexSubmodules: map[string]string{"sub": "one"},
+		Branch:          "main",
 		// rules/a.yaml edited on disk at the index's size, and not staged;
 		// ln is staged and not on disk; wl, a link to a file, and dl, a
 		// link to a folder, are on disk and not staged
@@ -170,10 +176,32 @@ func History(t *testing.T, build HistoryMaker) {
 	historyCommits(t, h, root)
 	historyLinks(t, h, root)
 	historyMessages(t, h, root)
+	historyPastCap(t, build)
 	t.Run("the tags are every tag by name with its commit", func(t *testing.T) {
 		want := []model.Tag{{Name: "MERGE_HEAD", Commit: commitSide}, {Name: "v1", Commit: commitOne}, {Name: "v2", Commit: commitTwo}}
 		if got, err := h.Tags(t.Context(), root); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("Tags = %+v, %v; want %+v", got, err, want)
+		}
+	})
+}
+
+// historyPastCap holds Blob and Blobs to ErrPastCap for a file between what
+// one read hands back and what the audit keeps of a file.
+func historyPastCap(t *testing.T, build HistoryMaker) {
+	t.Helper()
+	t.Run("a blob past what one read hands back matches ErrPastCap, with no content", func(t *testing.T) {
+		files := map[string]string{"big.bin": strings.Repeat("a", 5<<20)}
+		h, root := build(t, HistoryFixture{
+			Commits: []FixtureCommit{{Name: "big", Branch: "main", Files: files, ID: commitBig}},
+			Tags:    []FixtureTag{{Name: "v1", Commit: "big"}},
+			Index:   files,
+			Branch:  "main",
+		})
+		if got, err := h.Blob(t.Context(), root, "v1", "big.bin"); !errors.Is(err, port.ErrPastCap) || got != nil {
+			t.Errorf("Blob(v1, big.bin) = %d bytes, %v; want port.ErrPastCap and no content", len(got), err)
+		}
+		if got, err := h.Blobs(t.Context(), root, "v1", []string{"big.bin"}); !errors.Is(err, port.ErrPastCap) || got != nil {
+			t.Errorf("Blobs(v1, big.bin) = %d files, %v; want port.ErrPastCap and no content", len(got), err)
 		}
 	})
 }
@@ -286,9 +314,14 @@ func historyFiles(t *testing.T, h port.History, root model.Root) {
 		}
 	})
 	t.Run("the files of the index are its own, not the tree's", func(t *testing.T) {
-		want := []model.Entry{{Path: "README", Size: 8}, {Path: "empty"}, {Path: "ln", Size: 6, Link: true}, {Path: "new.txt", Size: 4}, {Path: "rules/a.yaml", Size: 6}}
+		want := []model.Entry{{Path: "README", Size: 8}, {Path: "empty"}, {Path: "ln", Size: 6, Link: true}, {Path: "new.txt", Size: 4}, {Path: "rules/a.yaml", Size: 6}, {Path: "sub", Submodule: true}}
 		if got, err := h.Files(t.Context(), root, ""); err != nil || !reflect.DeepEqual(unnamed(got), want) {
 			t.Errorf("Files(index) = %+v, %v; want %+v", unnamed(got), err, want)
+		} else if last := got[len(got)-1]; last.Object != commitOne {
+			t.Errorf("the submodule's Object = %q; want the commit it names, %s", last.Object, commitOne)
+		}
+		if got, err := h.Blob(t.Context(), root, "", "sub"); !errors.Is(err, fs.ErrNotExist) || got != nil {
+			t.Errorf("Blob(index, sub) = %q, %v; want fs.ErrNotExist", got, err)
 		}
 	})
 	t.Run("a rev that does not exist is an error matching ErrNoRev", func(t *testing.T) {

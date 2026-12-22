@@ -103,8 +103,14 @@ type pluginRead struct {
 	// folder; a read with neither mirrors nothing.
 	tree   port.Tree
 	writer port.Writer
+	// history opens what lists the tracked files a mirror takes.
+	history func() (port.History, error)
 	// found, when set, is told the tool the read's steps bound to.
 	found func(model.Found)
+	// project says the read is of the project's files too, not of the config
+	// alone: they are mirrored with or without a config, the read runs at the
+	// sandboxed level, and a link among them is not passed over.
+	project bool
 }
 
 // entries is the entries call over the config named name, whose content is
@@ -136,6 +142,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 			floor, level = plugin.LevelSandboxed, model.Sandboxed
 		}
 	}
+	floor, level = r.atLeast(floor, level)
 	var files []model.File
 	cfg := []plugin.Config{}
 	if name != "" {
@@ -165,11 +172,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if r.found != nil {
 		r.found(steps.Tool())
 	}
-	var run plugins.Runner = steps
-	if name != "" {
-		run = closing{StepRunner: steps, tree: r.tree, writer: r.writer, root: r.root, dir: dir, scratch: model.Root(sc.Dir)}
-	}
-	got, err := plugins.Entries(ctx, p, run, plugin.PlanRequest{
+	got, err := plugins.Entries(ctx, p, r.mirrored(steps, name, dir, model.Root(sc.Dir)), plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
 		Config:      cfg,
@@ -181,7 +184,29 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	return got, nil
 }
 
+// mirrored is steps with the files a read names copied into the scratch folder
+// first: a read of a config, or of the project's own files.
+func (r pluginRead) mirrored(steps port.StepRunner, name, dir string, scratch model.Root) plugins.Runner {
+	if name == "" && !r.project {
+		return steps
+	}
+	return closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project}
+}
+
+// atLeast raises a read of the project's files to the sandboxed level.
+func (r pluginRead) atLeast(floor plugin.Level, level model.Level) (plugin.Level, model.Level) {
+	if r.project {
+		return plugin.LevelSandboxed, model.Sandboxed
+	}
+	return floor, level
+}
+
 // lintersSeconds is the deadline of a plugin's config read. It sets no memory
 // limit: gragas sets none of its own, so a host that holds no run's memory runs
 // it.
 const lintersSeconds = 60
+
+// onlyBehind is whether every read of a config of m's tool is at the sandboxed
+// level, as configFloor and linksFor hold it: the config may load code, or
+// the project's dependency folder is read with it.
+func onlyBehind(m plugin.Tool) bool { return loadsCode(m) || m.ResolveFrom != nil }

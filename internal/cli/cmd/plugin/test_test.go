@@ -186,3 +186,24 @@ func TestPluginTestsNextLineKeepsTheFolderOneWord(t *testing.T) {
 		}
 	}
 }
+
+// TestPluginTestTypesNoLoginTypedAsAFolder: a run that is not ready ends on the
+// line to type again, and on the command's help for a folder typed as an address
+// that may hold a login. Planted failure: the folder in the line all the same.
+func TestPluginTestTypesNoLoginTypedAsAFolder(t *testing.T) {
+	t.Parallel()
+	for typed, want := range map[string]string{
+		"plugins/lint-a/2.0.0":                      "<gragas><plugin><test><plugins/lint-a/2.0.0><--json>",
+		"someone:made-up@host.example/p/1.0.0":      "gragas plugin test --help",
+		"https://some:made-up@host.example/p/1.0.0": "gragas plugin test --help",
+		"made-up/@host.example/p/1.0.0":             "gragas plugin test --help",
+	} {
+		for _, json := range []bool{false, true} {
+			s := &session{answer: answer(model.CheckNotRun), json: json}
+			run(t, s, "test", typed)
+			if s.ending == nil || s.ending.Word != model.NotReady || s.ending.Next != want {
+				t.Errorf("%s, json %t: ending %+v, want not ready and %q", typed, json, s.ending, want)
+			}
+		}
+	}
+}

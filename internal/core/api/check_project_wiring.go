@@ -1,0 +1,163 @@
+package coreapi
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
+)
+
+// wiringChecks adds to out which of the hook and CI lines init prints the
+// project's files hold. The lines are init's own (ownLines), in plain words as
+// a hook or a CI file holds them, and the files they are looked for in are the
+// tier table's (wired), under the repository's root and under folder, which
+// holds .gragas/. A file is read for the line alone: it is never parsed or
+// run, and nothing else of it is said. A line a file holds, outside a line
+// that is a comment from its first character, is present. A line no file holds
+// is a wiring-missing finding whose fix is the line to paste. When none holds
+// it and one could not be read, whether it is there is not known: a row says
+// why, and there is no finding. A table with no row for a line reads none.
+func wiringChecks(repo fs.FS, folder string, t TierTable, out model.ProjectCheck) model.ProjectCheck {
+	lines, err := ownLines(ProjectWiringAsk{Line: plainWords}, false)
+	if err != nil {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the wiring was not checked: " + err.Error()})
+		return out
+	}
+	for _, wl := range lines {
+		key, what := wiredAs(wl)
+		if places := t.table.Wired[key]; len(places) > 0 {
+			out = wiringLine(repo, folder, places, wl, what, out)
+		}
+	}
+	return out
+}
+
+// plainWords is argv as a hook or a CI file holds it: gragas's own words,
+// which need no quoting, whatever shell the run is in.
+func plainWords(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+
+// wiredAs is the tier table's key for wl and the name its rows call it by; a
+// line that is no hook's and not the CI's has neither.
+func wiredAs(wl model.WiringLine) (key, what string) {
+	switch wl.Kind {
+	case model.WiringHook:
+		return wl.Tier, "the " + wl.Tier + " hook"
+	case model.WiringCI:
+		return string(wl.Kind), "the CI line"
+	default:
+		return "", ""
+	}
+}
+
+// wiringLine looks for wl in the files places name and adds what it saw.
+func wiringLine(repo fs.FS, folder string, places []string, wl model.WiringLine, what string, out model.ProjectCheck) model.ProjectCheck {
+	files, unread := wiredFiles(repo, folder, places)
+	var read []string
+	for _, file := range files {
+		text, err := readCapped(repo, file)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, file):
+		case errors.Is(err, errPastCap):
+			unread = append(unread, file+" is larger than the read cap")
+		case err != nil:
+			unread = append(unread, err.Error())
+		case holdsLine(text, wl.Text):
+			out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: file, Present: true})
+			return out
+		default:
+			read = append(read, file)
+		}
+	}
+	if len(unread) > 0 {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{
+			Msg: "whether the line of " + what + " is there is not known: " + strings.Join(unread, "; ")})
+		return out
+	}
+	first, msg := "", "no file it is looked for in is there"
+	if len(read) > 0 {
+		first, msg = read[0], "not in "+strings.Join(read, ", ")
+	}
+	out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: first})
+	out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, first, 0,
+		"the line "+strconv.Quote(wl.Text)+" is missing: "+msg,
+		"add to "+wl.Where+": "+wl.Text))
+	return out
+}
+
+// wiredFiles are the files places name under the repository's root and under
+// folder, which is a clean slash path. A place is a file, or a folder and a
+// name pattern, whose matches are the folder's. unread says why a folder could
+// not be listed.
+func wiredFiles(repo fs.FS, folder string, places []string) (files, unread []string) {
+	roots := []string{"."}
+	if folder != "" && folder != "." {
+		roots = append(roots, folder)
+	}
+	for _, root := range roots {
+		for _, place := range places {
+			at := path.Join(root, place)
+			if !strings.Contains(path.Base(at), "*") {
+				files = append(files, at)
+				continue
+			}
+			found, err := matching(repo, path.Dir(at), path.Base(at))
+			if err != nil {
+				unread = append(unread, err.Error())
+			}
+			files = append(files, found...)
+		}
+	}
+	return slices.Compact(files), unread
+}
+
+// matching are the files of dir whose names the pattern holds, none when dir
+// is not there.
+func matching(repo fs.FS, dir, pattern string) ([]string, error) {
+	entries, err := fs.ReadDir(repo, dir)
+	if errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, path.Join(dir, pattern)) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list %s: %w", dir, err)
+	}
+	var out []string
+	for _, e := range entries {
+		ok, err := pathglob.Matches(pattern, e.Name())
+		if err != nil {
+			return nil, fmt.Errorf("the pattern %s: %w", pattern, err)
+		}
+		if ok {
+			out = append(out, path.Join(dir, e.Name()))
+		}
+	}
+	return out, nil
+}
+
+// underAFile says whether a part of name's path above it is a regular file, so
+// that nothing is at name: .git is a file in a linked worktree.
+func underAFile(repo fs.FS, name string) bool {
+	for dir := name; dir != "."; dir = path.Dir(dir) {
+		info, err := fs.Stat(repo, path.Dir(dir))
+		if err == nil && info.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsLine says whether a line of text holds want as written, a line that
+// starts with # aside: a hook's or a CI file's comment runs nothing.
+func holdsLine(text, want string) bool {
+	for l := range strings.SplitSeq(text, "\n") {
+		if strings.Contains(l, want) && !strings.HasPrefix(strings.TrimSpace(l), "#") {
+			return true
+		}
+	}
+	return false
+}

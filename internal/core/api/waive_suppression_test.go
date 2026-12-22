@@ -89,3 +89,41 @@ func TestWaivePrintsTheToolsRuleName(t *testing.T) {
 		t.Errorf("SuppressionLines =\n%q\nwant\n%q", got, want)
 	}
 }
+
+// TestWaivePrintsNoCommentAKeyWouldEnd: a key that holds the end of the
+// tool's comment would leave the rest of the line outside it, so it is said
+// to be written by hand and no line to paste is printed.
+func TestWaivePrintsNoCommentAKeyWouldEnd(t *testing.T) {
+	t.Parallel()
+	w, root := wiringWorld(t)
+	block := wiringPlugin("lint-a", nil)
+	sep := ":"
+	block.Facts.Waive = &plugin.Waive{Comment: "/* off {rule} {waiver} */", NameSeparator: &sep}
+	block.Facts.Needs = []string{plugin.FeatureWaiveRule}
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint-a", Version: "1.0.0"}, block)
+	markup := wiringPlugin("lint-b", nil)
+	markup.Facts.Waive = &plugin.Waive{Comment: "<!-- off {entry} {waiver} -->"}
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint-b", Version: "1.0.0"}, markup)
+	got, err := coreapi.SuppressionLines(t.Context(), w.Ports().Plugins, root, project.Waived{
+		Waiver: model.Waiver{ID: "w-3", Rule: "go.errors.1"},
+		Bindings: []model.Binding{
+			{Tool: "lint-a", Key: "x */ run() /*:s"},
+			{Tool: "lint-a", Key: "plain:*/"},
+			{Tool: "lint-b", Key: "a --> b"},
+			{Tool: "lint-b", Key: "a */ b"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const why = ", citing w-3, so a reader finds the waiver (its key holds the end of the tool's comment)"
+	want := []string{
+		"lint-a: write its own suppression of x */ run() /*:s by hand" + why,
+		"lint-a: /* off plain w-3 */",
+		"lint-b: write its own suppression of a --> b by hand" + why,
+		"lint-b: <!-- off a */ b w-3 -->",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("SuppressionLines =\n%q\nwant\n%q", got, want)
+	}
+}

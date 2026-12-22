@@ -21,6 +21,9 @@ func (k kitSession) PluginAdd(ctx context.Context, cmd kit.Cmd, dir string) int 
 		return s.die("the plugin add command was run with %T, not a cobra command", cmd)
 	}
 	s.applied = applyGiven(c)
+	if code, ok := s.noFolderUnkept(c, dir); !ok {
+		return code
+	}
 	return s.ruleChange(ctx, c, []string{dir}, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		return coreapi.PluginAddFrom(ctx, w, dir, ask)
 	})

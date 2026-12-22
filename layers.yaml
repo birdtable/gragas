@@ -203,12 +203,14 @@ layers:
       - io/fs
       - maps
       - path
+      - runtime
       - slices
       - strconv
       - strings
+      - sync
       - time
       - unicode/utf8
-    why: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the bundle a parent's rules are read from, turned into the context's argument here; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows"
+    why: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the bundle a parent's rules are read from, turned into the context's argument here; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows; runtime and sync are for sideBySide alone, which asks the installed plugins side by side"
 
   - layer: core
     kind: pure

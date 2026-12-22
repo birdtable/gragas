@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -42,6 +43,15 @@ func (e *CallError) Error() string {
 		return fmt.Sprintf("the plugin answered %s at %s: %s", Shown(string(e.Code)), Shown(e.Path), Shown(e.Message))
 	}
 	return fmt.Sprintf("the plugin answered %s: %s", Shown(string(e.Code)), Shown(e.Message))
+}
+
+// Untold is the fault of an answer that lists its refusals to a request whose
+// features do not say refusal-list; ok is false for any other.
+func (e *CallError) Untold(features []string) (fault AnswerError, ok bool) {
+	if e.Refusals == nil || slices.Contains(features, FeatureRefusalList) {
+		return AnswerError{}, false
+	}
+	return AnswerError{Path: "/error/refusals", Why: "is a list, and the request did not say " + FeatureRefusalList}, true
 }
 
 // Listed is each refusal of the list on a line of its own, its path and

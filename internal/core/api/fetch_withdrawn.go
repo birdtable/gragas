@@ -44,21 +44,38 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 	if err != nil {
 		return nil, err
 	}
+	ask.State = file
+	w, kept, err := readList(ctx, p, ask, got, held, present)
+	if err != nil || kept.next == nil {
+		return w, err
+	}
+	if _, err := WriteState(p.Tree, p.Writer, root, file, *kept.next); err != nil {
+		return w, projectNotReady(err)
+	}
+	return w, nil
+}
+
+// readList is keepWithdrawn's read, over the state file at ask.State in its
+// root as held holds it, which writes nothing: what the list says of the
+// release got, and what it leaves to keep. Fetch and init read the list by
+// it.
+func readList(ctx context.Context, p port.Ports, ask FetchAsk, got model.Fetch, held model.ProjectState, present bool) (*model.FetchWithdrawn, keptList, error) {
 	// the list of this rulebook alone: a file that is also another's holds
 	// one list for each source, and neither speaks for the other
 	own := held.For(got.Source)
 	w := &model.FetchWithdrawn{LastFetch: own.LastFetch}
 	read, err := release.ReadWithdrawn(ctx, p.Medium, got.Source, held.List(got.Source))
 	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return w, withdrawnRefused{r}
+		return w, keptList{}, withdrawnRefused{r}
 	}
 	if errors.Is(err, port.ErrNotFetched) {
 		w.NotChecked = project.NotCheckedWithdrawn + ": " + err.Error()
-		return w, nil
+		return w, keptList{}, nil
 	}
 	if err != nil {
-		return w, fmt.Errorf("read the withdrawn list: %w", err)
+		return w, keptList{}, fmt.Errorf("read the withdrawn list: %w", err)
 	}
+	kept := keptList{archived: release.StateArchive(read.List)}
 	w.Commit, w.Cached = read.Commit, read.Cached
 	if e, ok := release.Listed(read.List, got.Version); ok {
 		w.Release = &model.FetchWithdrawal{Reason: e.Reason, Date: e.Date}
@@ -70,7 +87,7 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 	day := own.LastFetch
 	if read.Cached {
 		w.Days = daysSince(own.LastFetch, today)
-		if why := project.Stale(file, own, present, today, ask.WithdrawnDays); why != "" {
+		if why := project.Stale(ask.State, own, present, today, ask.WithdrawnDays); why != "" {
 			w.NotChecked = project.NotCheckedWithdrawn + ": " + why
 		}
 	} else {
@@ -78,13 +95,19 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 	}
 	if day == "" {
 		// a list with no day to say it was read on is not kept
-		return w, nil
+		return w, kept, nil
 	}
-	next := held.Read(got.Source, day, release.Releases(read.List), release.StateArchive(read.List))
-	if _, err := WriteState(p.Tree, p.Writer, root, file, next); err != nil {
-		return w, projectNotReady(err)
-	}
-	return w, nil
+	next := held.Read(got.Source, day, release.Releases(read.List), kept.archived)
+	kept.next = &next
+	return w, kept, nil
+}
+
+// keptList is what a read of the withdrawn list leaves to keep: the state
+// file as the read leaves it, nil where it keeps none, and the archive the
+// list names, nil when none.
+type keptList struct {
+	next     *model.ProjectState
+	archived *model.StateArchive
 }
 
 // heldState is the state file at file as it is, and whether it is there. A

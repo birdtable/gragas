@@ -156,7 +156,42 @@ func Entries(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest
 // plan's request, as Entries takes it.
 func Findings(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.FindingsResponse, error) {
 	in.For = plugin.ForRun
-	return read(ctx, p, r, in, p.Findings, findingsRequest)
+	call := func(ctx context.Context, q plugin.FindingsRequest) (plugin.FindingsResponse, error) {
+		got, err := p.Findings(ctx, q)
+		if err == nil {
+			err = readAsAsked(p.Manifest(), q, got)
+		}
+		return got, err
+	}
+	return read(ctx, p, r, in, call, findingsRequest)
+}
+
+// readAsAsked holds the read member of a findings answer to the request and
+// the manifest: a plugin that needs files-read sends it with ran true and
+// only then, any other plugin never, and it names only fixtures that were
+// asked.
+func readAsAsked(m plugin.Tool, q plugin.FindingsRequest, got plugin.FindingsResponse) error {
+	says := slices.Contains(m.Needs, plugin.FeatureFilesRead)
+	switch {
+	case got.Read == nil && says && got.Ran:
+		return &plugin.AnswerError{Path: "/ok", Why: "ran is true and read is absent: a plugin that needs files-read says which fixtures the tool read, an empty list for none"}
+	case got.Read == nil:
+		return nil
+	case !says:
+		return &plugin.AnswerError{Path: "/ok/read", Why: "the manifest's needs does not name files-read: only a plugin that needs it sends read"}
+	case !got.Ran:
+		return &plugin.AnswerError{Path: "/ok/read", Why: "ran is false: an answer of a tool that did not run holds no read"}
+	}
+	asked := make(map[string]bool, len(q.Fixtures))
+	for _, f := range q.Fixtures {
+		asked[f] = true
+	}
+	for i, f := range got.Read {
+		if !asked[f] {
+			return &plugin.AnswerError{Path: fmt.Sprintf("/ok/read/%d", i), Why: "is no fixture of the request"}
+		}
+	}
+	return nil
 }
 
 // FindingsRun is Findings and every step the read ran, in order, each with its

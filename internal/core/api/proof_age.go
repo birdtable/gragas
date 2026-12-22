@@ -7,6 +7,7 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -63,7 +64,7 @@ func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 
 // inputsNow is the inputs each case of the tools of versions would be keyed
 // by if prove ran now, built as Prove builds them: the pairs, the preset the
-// tool's plugin writes, the bundle the lock names, the checkers' code, the
+// tool's plugin writes, if it writes one, the bundle the lock names, the checkers' code, the
 // linked packages and the way the engine judges. The versions are the cells'
 // own and the level either of the two, so no tool is found or run. uncompared
 // is why a tool of versions has none.
@@ -77,7 +78,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return nil, nil, fmt.Errorf("load the proof pairs: %w", err)
 	}
-	served, refOf, err := presetChoice(ctx, p, root, book.Identity.Tested)
+	served, refOf, noPreset, err := proveChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -90,12 +91,15 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return nil, nil, err
 	}
-	gen, err := generatePresets(ctx, p, root, book, chain, served)
+	presets := maps.Clone(served)
+	maps.DeleteFunc(presets, func(tool string, _ port.Plugin) bool { return noPreset[tool] })
+	gen, err := generatePresets(ctx, p, root, book, chain, presets)
 	if err != nil {
 		return nil, nil, err
 	}
 	tools, unserved := proveTools(book, served, gen, versions)
-	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
+	runnable, _ := withoutUnconfigurable(book, noPreset, nil)
+	jobs, err := proof.Jobs(runnable.Rules, pairs.Pairs, tools)
 	if err != nil {
 		return nil, nil, fmt.Errorf("plan the jobs: %w", err)
 	}
@@ -106,7 +110,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	}
 	for _, t := range unserved {
 		if len(versions[t]) > 0 {
-			w.stuck[t] = "no plugin here writes a preset for it"
+			w.stuck[t] = "no plugin here serves it"
 		}
 	}
 	return inputsOf(jobs), w.stuck, nil

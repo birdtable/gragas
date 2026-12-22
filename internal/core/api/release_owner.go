@@ -119,7 +119,7 @@ func packageFile(p port.Ports, pkg OwnerFile) (model.File, ReleaseInput, error) 
 	if err != nil {
 		return model.File{}, ReleaseInput{}, fmt.Errorf("read the package file %s: %w", called, cause(err))
 	}
-	input := ReleaseInput{At: pkg.Name, From: ShownWord(whole), Digest: digest.Prefixed(data)}
+	input := ReleaseInput{At: pkg.Name, From: ShownFile(whole), Digest: digest.Prefixed(data)}
 	return model.File{Path: pkg.Name, Data: data}, input, nil
 }
 
@@ -167,7 +167,7 @@ func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File
 			}
 		}
 		files = append(files, got...)
-		inputs = append(inputs, ReleaseInput{At: at + "/", From: ShownWord(c.Dir), Digest: sum.Fingerprint})
+		inputs = append(inputs, ReleaseInput{At: at + "/", From: name, Digest: sum.Fingerprint})
 	}
 	return files, inputs, nil
 }

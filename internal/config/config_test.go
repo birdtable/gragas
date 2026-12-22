@@ -275,7 +275,7 @@ mounts: [%s]
 	want := config.Settings{Version: 1, Language: "en", Colour: "never", Shell: "powershell",
 		Programs: config.Programs{Git: filepath.Join(dir, "opt", "git", "bin", "git"),
 			SSH: filepath.Join(dir, "usr", "bin", "ssh"), Credential: filepath.Join(dir, "usr", "libexec", "git-core", "git-credential-store")},
-		Sandbox: "netblock", Tools: filepath.Join(dir, "home", "alex", "tools.yaml"),
+		Sandbox: "netblock", SandboxSet: true, Tools: filepath.Join(dir, "home", "alex", "tools.yaml"),
 		// A tool's root and path are held in the slash form.
 		ToolPaths: map[string]map[string]string{filepath.ToSlash(filepath.Join(dir, "src", "app")): {"golangci-lint@2.1.6": filepath.ToSlash(filepath.Join(dir, "opt", "golangci", "bin", "golangci-lint"))}},
 		Mirrors:   map[string]string{"https://example.com/rulebook": filepath.Join(dir, "srv", "mirror", "rulebook"), "ssh://git@example.com/rulebook": "file:///srv/mirror/rulebook"},
@@ -1130,5 +1130,25 @@ func TestAFixOfTwoStepsIsNotInTheSentence(t *testing.T) {
 				t.Errorf("%s, a fix of %d: what %q, steps %q", name, len(fix), p.What, p.Steps)
 			}
 		}
+	}
+}
+
+// TestASandboxKeyInTheFileIsSetWhateverItSays: sandbox: none is a person's
+// answer as netblock is, and a file without the key has none.
+// Risk: init offers the block again to a person who said no.
+func TestASandboxKeyInTheFileIsSetWhateverItSays(t *testing.T) {
+	t.Parallel()
+	for data, want := range map[string]bool{
+		"version: 1\nsandbox: none\n":     true,
+		"version: 1\nsandbox: netblock\n": true,
+		"version: 1\n":                    false,
+	} {
+		s, err := config.Parse(filepath.Join(t.TempDir(), "settings.yaml"), []byte(data))
+		if err != nil || s.SandboxSet != want {
+			t.Errorf("%q: SandboxSet = %v, %v; want %v", data, s.SandboxSet, err, want)
+		}
+	}
+	if config.Defaults().SandboxSet {
+		t.Error("the defaults say the key is set")
 	}
 }

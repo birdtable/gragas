@@ -34,11 +34,22 @@
 # a string as it is, true or false, an integer in decimal, or a list as
 # [a, b]; a null or an absent key counts nothing and is no error. directive is
 # the word of a Go comment, // then the word, that silences it at its line.
+# directives are a tool's ignore comments in other files, each counted by its
+# kind wherever its words stand in the text after one of after (line is the
+# start of a line, any is anything), in a file whose name matches files. A
+# row of the kind count-only holds them alone: no config of its tool is read.
 # fold_keys says the tool reads a config's keys without their case: each step
 # of a path then matches a key in any case, and two keys of one mapping that
 # differ only in case are a loosening row. The row holds them
 # until the plugin is read, in the manifest's shape and
 # limits.
+#
+# A row may hold rule_files: the files are then a project config that names
+# the folders of the tool's rule files (dirs), each file read on its own by
+# the plugin under the name `as`, and each rule compared with its binding, not
+# only looked for. ext is the file name endings the tool reads; utils the key
+# of the folders of rules a rule may refer to; unsure the keys that change what
+# a rule is run on, with which no rule is said to be held.
 #
 # The order is the order the tools are reported in. The core names no tool;
 # this is the one place that does.
@@ -142,19 +153,116 @@ readers:
   - tool: tsc
     files: [tsconfig.json]
     kind: entries
-  # ESLint 10 reads flat config only, in this order, and its plugin refuses a
-  # legacy .eslintrc file by name, so no legacy name is listed: a project that
-  # has only one is not checked, with ESLint's own words. A config that
-  # imports a file beyond itself is not checked either.
+    # TypeScript 6.0.3, src/compiler/scanner.ts: @ts-ignore and
+    # @ts-expect-error after // or ///, or on the last line of a block
+    # comment. parser.ts takes @ts-nocheck as a // pragma of the file's first
+    # comments, in any case. Wider than the tool: no lexer, so one in a string
+    # or inside another comment counts, and four slashes count.
+    counted:
+      directives:
+        - kind: ts-ignore
+          words: ["@ts-ignore", "@ts-expect-error"]
+          after: ["//"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: ts-ignore
+          words: ["@ts-ignore", "@ts-expect-error"]
+          after: ["/*", line]
+          between: stars
+          closed: true
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: ts-nocheck
+          words: ["@ts-nocheck"]
+          after: ["//"]
+          leading: true
+          whole_word: true
+          any_case: true
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: ts-nocheck
+          words: ["@ts-nocheck:"]
+          after: ["//"]
+          leading: true
+          any_case: true
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
   - tool: eslint
     files: [eslint.config.js, eslint.config.mjs, eslint.config.cjs, eslint.config.ts, eslint.config.mts, eslint.config.cts]
     kind: entries
+    # ESLint 10.16.0, lib/shared/directives.js and source-code.js: a comment
+    # whose first word is one of these; a line comment only the two -line
+    # ones. In a .vue or .svelte template <!-- too, by their plugins, whose
+    # own rules are not read here. Wider than the tool: no lexer, so one in a
+    # string or inside another comment counts.
+    counted:
+      directives:
+        - kind: eslint-disable
+          words: [eslint-disable, eslint-disable-line, eslint-disable-next-line]
+          after: ["/*"]
+          whole_word: true
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: eslint-disable
+          words: [eslint-disable-line, eslint-disable-next-line]
+          after: ["//"]
+          whole_word: true
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: eslint-disable
+          words: [eslint-disable, eslint-disable-line, eslint-disable-next-line]
+          after: ["<!--"]
+          whole_word: true
+          files: ["*.vue", "*.svelte"]
+        - kind: eslint rule
+          words: ["eslint "]
+          after: ["/*"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
   # go vet takes no config file, so nothing of a project is read for it.
   - tool: go
     kind: no-config
+  # ast-grep 0.51.0 finds sgconfig.yml, else sgconfig.yaml, and reads every
+  # .yml and .yaml file below each of its ruleDirs, passing over hidden ones
+  # and links and honoring ignore files. The entries do not read a file's
+  # ast-grep-ignore comments: they are only counted.
+  - tool: ast-grep
+    files: [sgconfig.yml, sgconfig.yaml]
+    kind: entries
+    rule_files:
+      dirs: ruleDirs
+      utils: utilDirs
+      ext: [.yml, .yaml]
+      as: rules.yml
+      unsure: [languageGlobs, customLanguages]
+    # ast-grep 0.51.0, crates/config/src/combined.rs: a comment whose first
+    # letters are ast-grep-ignore. Wider than the tool: no lexer.
+    counted:
+      directives:
+        - kind: ast-grep-ignore
+          words: [ast-grep-ignore]
+          after: ["//", "/*", "#", "<!--"]
+          between: non-letters
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro", "*.go", "*.html", "*.htm", "*.css", "*.sh", "*.bash", "*.yml", "*.yaml"]
+  # Conftest reads its config through viper, as a file named conftest with any
+  # of viper's extensions in the folder it runs in, and only conftest.toml is
+  # read here: with any other there, its rules are not checked, since viper
+  # takes conftest.json before conftest.toml (viper v1.21.0, which conftest
+  # v0.71.1 requires: searchInPath in file.go, over SupportedExts). Its rules are
+  # the deny, violation and warn rules of the policy folders the config names,
+  # policy when there is none, so they are read with or without a config.
+  - tool: conftest
+    files: [conftest.toml]
+    beside: [conftest.json, conftest.yaml, conftest.yml, conftest.properties, conftest.props, conftest.prop, conftest.hcl, conftest.tfvars, conftest.dotenv, conftest.env, conftest.ini]
+    kind: entries
+    project: true
+    target: config
   - tool: gitleaks
     files: [.gitleaks.toml]
     kind: toml-keys
+    # gitleaks 8.30.1, detect/detect.go: a finding whose line holds the words
+    # is skipped, in any file. A form that reads any file passes over a file
+    # with a NUL byte, which is binary.
+    counted:
+      directives:
+        # \x3a is a colon: written plain, these two lines would count.
+        - kind: "gitleaks\x3aallow"
+          words: ["gitleaks\x3aallow"]
+          after: [any]
+          files: ["*"]
   - tool: task
     files: [Taskfile.yml, taskfile.yml, Taskfile.yaml, taskfile.yaml, Taskfile.dist.yml, taskfile.dist.yml, Taskfile.dist.yaml, taskfile.dist.yaml]
     kind: task-names

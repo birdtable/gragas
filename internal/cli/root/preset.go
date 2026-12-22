@@ -131,7 +131,7 @@ func (s *session) presetNotReady(err error) int {
 	case errors.As(err, &findings):
 		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas validate"})
 	case errors.Is(err, coreapi.ErrNoPresets):
-		return s.end(ending{word: model.NotReady, what: "the rulebook makes no preset file, so there is nothing to compare", next: "gragas bind"})
+		return s.end(ending{word: model.NotReady, what: "the rulebook makes no preset file, so there is nothing to compare: no rule has a binding", next: "gragas validate"})
 	case coreapi.IsOpenRecord(err):
 		return s.end(ending{word: coreapi.OpenWord(err), what: coreapi.Reason(err), next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrSettingsInputMissing), errors.Is(err, coreapi.ErrNotReady):

@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,7 @@ type panicRun struct {
 	code       int
 	word       string
 	finishedAt int
+	what       string
 }
 
 func (r *panicRun) Change(string) { panic(boom) }
@@ -48,7 +50,7 @@ type sweepPanics struct{ port.FileJournal }
 func (sweepPanics) Forget(model.Root, string) error { panic(boom) }
 
 func (r *panicRun) Finish(code int, word, what string) {
-	r.finished, r.code, r.word = true, code, word
+	r.finished, r.code, r.word, r.what = true, code, word, what
 	r.finishedAt++
 	r.Run.Finish(code, word, what)
 }
@@ -124,13 +126,49 @@ func TestAPanicUnderJSONIsOneDocument(t *testing.T) {
 	}
 }
 
+// stacked is a panic value whose text holds a stack of its own, as coreapi's
+// jobPanic does.
+type stacked struct{}
+
+func (stacked) String() string { return boom + "\n\ngoroutine 7 [running]:\njob.go:1" }
+
+// sweepStacked is a file journal whose forget panics with stacked.
+type sweepStacked struct{ port.FileJournal }
+
+func (sweepStacked) Forget(model.Root, string) error { panic(stacked{}) }
+
+// TestAPanicThatCarriesItsStackIsSaidLineByLine: under --json a panic whose
+// text is many lines is said on standard error one line at a time, and the
+// document keeps the first alone.
+// Risk: a job's stack folded into one escaped line that nobody can read.
+func TestAPanicThatCarriesItsStackIsSaidLineByLine(t *testing.T) {
+	t.Parallel()
+	runs, l := &panicRuns{}, &countingLock{}
+	code, sc, out := cacheRun(t.Context(), t, world(t), func(p *Process) {
+		runs.inner, p.Runs, p.World.Lock, p.World.FileJournal = p.Runs, runs, l, sweepStacked{p.World.FileJournal}
+	}, "--apply", "--json")
+	if code != exit.Failed {
+		t.Fatalf("exit %d, want %d; answered:\n%s", code, exit.Failed, out)
+	}
+	for _, line := range []string{"panic: " + boom, "goroutine 7 [running]:", "job.go:1"} {
+		if !slices.Contains(sc.diag.Said, line) {
+			t.Errorf("stderr has no line %q:\n%q", line, sc.diag.Said)
+		}
+	}
+	if strings.Contains(out.String(), "goroutine 7") || !strings.Contains(out.String(), boom) {
+		t.Errorf("the document takes the first line alone:\n%s", out)
+	}
+}
+
 // crashingTree is a tree whose opening panics: a fault that no error says.
 type crashingTree struct{ port.Tree }
 
 func (crashingTree) Open(string) (model.Root, error) { panic(boom) }
 
-// TestNoCommandRecoversBesideTheRoot: the tree has one recover, in this
-// package's Execute; a command never recovers on its own.
+// TestNoCommandRecoversBesideTheRoot: the tree has one recover that handles a
+// panic, in this package's Execute; a command never recovers on its own. The
+// one other is coreapi's sideBySide, which handles nothing: it carries a job's
+// panic from its goroutine to the caller.
 func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 	t.Parallel()
 	top := filepath.Join("..", "..", "..")
@@ -144,23 +182,31 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 			if perr != nil {
 				return fmt.Errorf("parse %s: %w", p, perr)
 			}
-			ast.Inspect(src, func(n ast.Node) bool {
-				if c, ok := n.(*ast.CallExpr); ok {
-					if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "recover" {
-						rel, _ := filepath.Rel(top, p)
-						sites = append(sites, filepath.ToSlash(rel))
-					}
+			rel, _ := filepath.Rel(top, p)
+			for _, d := range src.Decls {
+				in := ""
+				if fn, ok := d.(*ast.FuncDecl); ok {
+					in = fn.Name.Name
 				}
-				return true
-			})
+				ast.Inspect(d, func(n ast.Node) bool {
+					if c, ok := n.(*ast.CallExpr); ok {
+						if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "recover" {
+							sites = append(sites, filepath.ToSlash(rel)+" "+in)
+						}
+					}
+					return true
+				})
+			}
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(sites) != 1 || sites[0] != "internal/cli/root/root.go" {
-		t.Errorf("recover() is called in %v, want only internal/cli/root/root.go", sites)
+	want := []string{"internal/cli/root/root.go caught", "internal/core/api/side_by_side.go sideBySide"}
+	slices.Sort(sites)
+	if !slices.Equal(sites, want) {
+		t.Errorf("recover() is called in %v, want only %v", sites, want)
 	}
 }
 

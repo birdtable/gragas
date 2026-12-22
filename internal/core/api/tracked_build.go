@@ -13,11 +13,18 @@ import (
 // rulesJSON is the generated file a rulebook may keep out of its tree.
 const rulesJSON = "rules.json"
 
+// indexFiles is the files of the index, its links too: the submodules its
+// listing marks are no files.
+func indexFiles(ctx context.Context, h port.History, root model.Root) ([]model.Entry, error) {
+	entries, err := h.Files(ctx, root, "")
+	return slices.DeleteFunc(entries, func(e model.Entry) bool { return e.Submodule }), err
+}
+
 // rulesTracking says whether the repository tracks the book's rules.json, read
 // through the History port. An error is "cannot say": no git (the port then
 // answers port.ErrUnavailable) or a history whose files could not be read.
 func rulesTracking(ctx context.Context, p port.Ports, root model.Root, dir string) (bool, error) {
-	files, err := p.History.Files(ctx, root, "")
+	files, err := indexFiles(ctx, p.History, root)
 	if err != nil {
 		return false, err
 	}

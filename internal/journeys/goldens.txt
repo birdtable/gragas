@@ -1,4 +1,4 @@
-# The push's golden tests (gragas#1175): every test of internal/journeys that compares a command's output with a golden,
+# The push's golden tests: every test of internal/journeys that compares a command's output with a golden,
 # one name to a line. The push member journeys-goldens runs these and no other journey; the release tier runs them all.
 # TestTheGoldensListNamesEveryTestThatReadsAGolden builds the list from the sources: a test that reads a golden and is not here,
 # or a line that is no such test, is red.
@@ -59,6 +59,7 @@ TestTheOwnersGateTranscripts
 TestThePluginTestGoldens
 TestThePopulatedCacheListGoldens
 TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns
+TestTheProjectCheckOfTheWiringIsAGoldenAt80Columns
 TestTheProjectCheckScreensAreGoldensAtThreeWidths
 TestTheProjectCoverageGolden
 TestTheQueryGoldens

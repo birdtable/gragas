@@ -3,9 +3,11 @@ package coreapi
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -34,6 +36,7 @@ type Reader struct {
 	// the row holds them until the plugin is read.
 	Exclusions [][]string
 	Directive  string
+	Forms      []model.CommentForm
 	// Loosening is the row's counted scalars: each a key path
 	// and the values at it that exclude more than the tool's default.
 	Loosening []Loosening
@@ -43,6 +46,13 @@ type Reader struct {
 	// sets is the row's sets: how the tool's config switches its linters on
 	// and off, nil for none.
 	sets *audit.Sets
+	// RuleFiles is the row's rule_files: the files are a project config that
+	// names the folders of the tool's rule files.
+	RuleFiles *model.RuleFiles
+	// Project, Beside and Target are the row's, as audit.Source states them.
+	Project bool
+	Beside  []string
+	Target  string
 }
 
 // Readers is the table of tool configs the check reads, loaded once by the
@@ -117,6 +127,14 @@ func readerRow(m *ordered.Map) (Reader, error) {
 		}
 		r.Slots = append(r.Slots, key)
 	}
+	if err := projectOf(&r, m); err != nil {
+		return Reader{}, err
+	}
+	if f := m.Sub("rule_files"); f != nil {
+		r.RuleFiles = &model.RuleFiles{Dirs: f.Str("dirs"), Utils: f.Str("utils"), As: f.Str("as")}
+		r.RuleFiles.Ext = texts(f.List("ext"))
+		r.RuleFiles.Unsure = texts(f.List("unsure"))
+	}
 	if err := countedOf(&r, m); err != nil {
 		return Reader{}, err
 	}
@@ -126,15 +144,51 @@ func readerRow(m *ordered.Map) (Reader, error) {
 	return r, checkReader(r)
 }
 
+// projectOf reads a row's project, beside and target. A project that is no
+// true or false, or a beside that is no name, is refused: read as absent, it
+// would leave the weaker read in its place.
+func projectOf(r *Reader, m *ordered.Map) error {
+	if v, given := m.Get("project"); given {
+		yes, isBool := v.(bool)
+		if !isBool {
+			return errors.New("project is true or false")
+		}
+		r.Project = yes
+	}
+	for _, v := range m.List("beside") {
+		name, isName := v.(string)
+		if !isName {
+			return errors.New("a file beside is not a name")
+		}
+		r.Beside = append(r.Beside, name)
+	}
+	r.Target = m.Str("target")
+	return nil
+}
+
+// texts is the strings of a list, anything else left out.
+func texts(list []any) []string {
+	var out []string
+	for _, v := range list {
+		if s, ok := v.(string); ok && s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // checkReader holds a row to its shape: a tool, a kind, and file names that
 // are names at the root, never paths; slots and a slot kind together or not
 // at all, and only on a kind that reads the whole repository.
 func checkReader(r Reader) error {
 	if r.Kind == audit.KindNoConfig {
-		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || r.sets != nil {
+		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || len(r.Forms) > 0 || r.sets != nil {
 			return fmt.Errorf("a row of the kind %s names a tool and names no file, key or count", r.Kind)
 		}
 		return nil
+	}
+	if r.Kind == kindCountOnly {
+		return countOnly(r)
 	}
 	if r.Tool == "" || r.Kind == "" || len(r.Files) == 0 {
 		return errors.New("it needs a tool, a kind and a list of files")
@@ -145,10 +199,24 @@ func checkReader(r Reader) error {
 	if len(r.Slots) > 0 && !(audit.Source{Kind: r.Kind}).WholeRepo() {
 		return fmt.Errorf("the kind %s has no slots", r.Kind)
 	}
-	for _, f := range r.Files {
+	if err := checkEntriesKeys(r); err != nil {
+		return err
+	}
+	for _, f := range slices.Concat(r.Files, r.Beside) {
 		if f == "" || f == "." || f == ".." || strings.ContainsAny(f, `/\`) {
 			return fmt.Errorf("the file %q is not a name at the root", f)
 		}
+	}
+	return nil
+}
+
+// checkEntriesKeys holds the row's keys that only the kind entries takes.
+func checkEntriesKeys(r Reader) error {
+	if f := r.RuleFiles; f != nil && (r.Kind != audit.KindEntries || f.Dirs == "" || f.As == "" || len(f.Ext) == 0) {
+		return errors.New("rule_files needs dirs, as and ext, on the kind entries")
+	}
+	if r.Project && r.Kind != audit.KindEntries {
+		return errors.New("project is for the kind entries")
 	}
 	return nil
 }

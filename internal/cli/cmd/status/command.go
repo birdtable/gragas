@@ -144,6 +144,7 @@ func lead(p model.ProjectStatus) []model.Block {
 		}
 		out = append(out, model.Heading{Text: fmt.Sprintf("%s (%d)", g.Standing, len(g.Rules))}, t)
 	}
+	out = append(out, kit.HeldBlocks(p.ProjectChecks)...)
 	if len(p.Tools) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "tool", Priority: 9}, {Title: "tested", Priority: 5}, {Title: "found here", Priority: 7}}}
 		for _, r := range p.Tools {

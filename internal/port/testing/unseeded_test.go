@@ -191,6 +191,13 @@ func unseededTable() []unseededCase {
 			}
 			return errAnswered
 		}},
+		{method: "Sandbox.Works", answers: errAnswered, call: func(ctx context.Context, p port.Ports) error {
+			// The world has every level until a test takes one away.
+			if err := p.Sandbox.Works(ctx); err != nil {
+				return err
+			}
+			return errAnswered
+		}},
 		{method: "Schema.Check", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
 			// An unknown name is one problem, a finding and no failure.
 			got, err := p.Schema.Check("none.json", []byte(`{}`))

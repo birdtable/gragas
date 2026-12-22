@@ -196,7 +196,7 @@ func lead(v model.Validation, next string) []model.Block {
 	}
 	out = append(out, model.Note{Text: heldLine(v.Held)})
 	if len(v.Findings) == 0 && v.Rules == 0 && next != applyLine {
-		out = append(out, model.Note{Text: "The rulebook holds no rule yet. Write one with `" + next + "`, or bring some in with `gragas import`."})
+		out = append(out, model.Note{Text: "The rulebook holds no rule yet. Write one with `" + next + "`."})
 	}
 	return out
 }

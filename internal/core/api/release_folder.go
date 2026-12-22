@@ -222,6 +222,8 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 	if err != nil {
 		return err
 	}
+	typed := out
+	out, p = shownFolder(typed), typedPorts(p, typed)
 	hold, err := p.Lock.Take(ctx, root, model.RootLock)
 	if err != nil {
 		return fmt.Errorf("the folder %s is busy (%w): %w", out, ErrFolderBusy, err)
@@ -239,10 +241,10 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 	}
 	got, err := p.Remote.Sum(ctx, written)
 	if err != nil {
-		return fmt.Errorf("sum the release folder written: %w", err)
+		return fmt.Errorf("sum the release folder written: %w", folderCause(typed, err))
 	}
 	if got != want {
-		return fmt.Errorf("the release folder written at %s sums to %s, not the %s planned", path.Join(out, version), got, want)
+		return fmt.Errorf("the release folder %s written in %s sums to %s, not the %s planned", version, out, got, want)
 	}
 	return nil
 }
@@ -260,11 +262,12 @@ func ReleasesFolder(p port.Ports, out string) (model.Root, error) {
 	return root, nil
 }
 
-// writeLocked is writeFolder's writes, under the lock of root.
+// writeLocked is writeFolder's writes, under the lock of root, which a refusal
+// calls out.
 func writeLocked(p port.Ports, root model.Root, out, version string, files []model.File) error {
 	if _, err := p.Tree.Stat(root, version); err == nil {
 		return &release.Refusal{
-			Msg:  fmt.Sprintf("the release %s is written already at %s", version, path.Join(out, version)),
+			Msg:  fmt.Sprintf("the release %s is written already in %s", version, out),
 			Hint: "a release folder is written once; make the next release, or write this one to another folder",
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {

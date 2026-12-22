@@ -200,11 +200,18 @@ const addressLeftOut = "the same command (an address in it is left out here: wri
 // Execute runs the tree once and returns the process exit code. main is the
 // only caller that exits.
 //
-// Execute holds the program's one recover: a panic anywhere in
-// the run ends it on the closing word "failed", with the trace on standard
-// error alone, and a run that held the lock or a record closes it on the same
-// path as on an error. A command never recovers on its own.
+// A panic in the run ends it on the closing word "failed", with the trace on
+// standard error alone, and a run that held the lock or a record closes it on
+// the same path as on an error. The one recover is caught's, which Execute
+// defers for the run and for each command's own (guard). A command never
+// recovers on its own.
 func Execute(ctx context.Context, p Process) (code int) {
+	return executeBuilt(ctx, p, func(*cobra.Command) {})
+}
+
+// executeBuilt is Execute, with built given the tree before it is guarded, where a
+// test plants a fault.
+func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (code int) {
 	args := p.Args
 	// The run's arguments are p.Args and nothing else. cobra reads os.Args
 	// for a nil list, which in a test is the test binary's own flags,
@@ -235,12 +242,9 @@ func Execute(ctx context.Context, p Process) (code int) {
 	ctx, s.stop = context.WithCancel(ctx)
 	defer s.stop()
 	var tree *cobra.Command
-	defer func() {
-		if v := recover(); v != nil {
-			code = s.crashed(ctx, v, debug.Stack(), tree, args)
-		}
-	}()
+	defer s.caught(ctx, &tree, args, func(c int) { code = c })
 	tree = s.newRoot(ctx)
+	built(tree)
 	tree.SetArgs(args)
 	tree.SetOut(p.Stdout)
 	if s.json && s.sarif {
@@ -258,6 +262,9 @@ func Execute(ctx context.Context, p Process) (code int) {
 		s.finish(ctx, code)
 		return code
 	}
+	// Last before the draw: a panic up to here ends the run in the defer above,
+	// and a check run for the banner must not end it and go on.
+	s.guard(ctx, &tree, tree, args)
 	err := draw(p.Draw)(ctx, tree, s.errorHandler(tree, args))
 	if s.unhook != nil && !s.unhook() {
 		<-s.heard // the stop line is said before the run closes, never after
@@ -268,6 +275,39 @@ func Execute(ctx context.Context, p Process) (code int) {
 	}
 	s.finish(ctx, code)
 	return code
+}
+
+// guard defers caught inside the run, the first hook and the argument check of
+// c and of every command under it. The kit that draws the tree has a recover of
+// its own, which prints the panic's value as it is and ends the run as a usage
+// error, so a panic has to be caught before it gets there. Two places stay the
+// kit's: a flag's parsing, which each flag's value type does, and the help
+// command, which the kit adds while it draws, after guard has run.
+func (s *session) guard(ctx context.Context, tree **cobra.Command, c *cobra.Command, args []string) {
+	for _, sub := range c.Commands() {
+		s.guard(ctx, tree, sub, args)
+	}
+	guarded := func(run func(*cobra.Command, []string) error) func(*cobra.Command, []string) error {
+		if run == nil {
+			return nil
+		}
+		return func(c *cobra.Command, a []string) (err error) {
+			defer s.caught(ctx, tree, args, func(code int) { err = exitErr(code) })
+			return run(c, a)
+		}
+	}
+	c.PersistentPreRunE, c.RunE = guarded(c.PersistentPreRunE), guarded(c.RunE)
+	if c.Args != nil {
+		c.Args = cobra.PositionalArgs(guarded(c.Args))
+	}
+}
+
+// caught ends a run on a panic (crashed) and hands end the code. It is to be
+// deferred itself, since recover answers only the deferred function.
+func (s *session) caught(ctx context.Context, tree **cobra.Command, args []string, end func(int)) {
+	if v := recover(); v != nil {
+		end(s.crashed(ctx, v, debug.Stack(), *tree, args))
+	}
 }
 
 // finish closes the run record and releases the lock, once: the recorder's
@@ -287,9 +327,12 @@ func (s *session) finish(ctx context.Context, code int) {
 // recover, and it returns a code that is never 0: that of "failed".
 func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.Command, args []string) int {
 	name, end := crashedIn(tree, args)
-	// The trace names no value; the panic's own line comes first, as Go's does.
-	s.sayAside(append([]string{fmt.Sprintf("panic: %v", v)}, strings.Split(strings.TrimRight(string(trace), "\n"), "\n")...))
-	what := fmt.Sprintf("`%s` hit a bug and stopped: %s", name, strings.TrimSpace(strings.SplitN(fmt.Sprint(v), "\n", 2)[0]))
+	// The trace names no value; the panic's own text comes first, as Go's does, and it is
+	// said line by line: a side-by-side job's panic carries its stack in it.
+	said := panicSaid(v)
+	lines := strings.Split("panic: "+said, "\n")
+	s.sayAside(append(lines, strings.Split(strings.TrimRight(string(trace), "\n"), "\n")...))
+	what := fmt.Sprintf("`%s` hit a bug and stopped: %s", name, strings.TrimSpace(strings.SplitN(said, "\n", 2)[0]))
 	if id := s.rec.id(); id != "" {
 		what += ", run " + id
 	}

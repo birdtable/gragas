@@ -216,6 +216,10 @@ func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectToo
 		row.Unknown = "the tool configs were not read: " + r.ask.Readers.Refused
 		return row
 	}
+	if slices.ContainsFunc(r.ask.Readers.Rows, func(rd Reader) bool { return rd.Tool == tool && rd.RuleFiles != nil }) {
+		row.Unknown = "the tool keeps its rules in files of their own, which explain does not read yet; gragas check does"
+		return row
+	}
 	files, err := r.configOf(tool)
 	if err != nil {
 		row.Unknown = err.Error()

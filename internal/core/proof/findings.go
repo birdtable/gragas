@@ -33,13 +33,15 @@ import (
 // binding runs no tool and has nothing to prove. Each finding's entity is the
 // rule (rule:<id>); its file and line are the caller's to fill.
 func Classify(book model.Book, cells []model.Cell) []model.GateFinding {
-	return ClassifyAged(book, cells, nil)
+	return ClassifyAged(book, cells, nil, nil)
 }
 
 // ClassifyAged is Classify where the cells of stale were proven on inputs that
 // are not today's: each is one not run, whatever its result says, so neither
-// an old pass nor an old fail is read as the book's.
-func ClassifyAged(book model.Book, cells []model.Cell, stale map[model.CellKey]bool) []model.GateFinding {
+// an old pass nor an old fail is read as the book's. noPreset are the tools
+// whose plugin writes no preset: a binding of one that NeedsConfig is not run,
+// whatever cell it has, for NoConfigSays.
+func ClassifyAged(book model.Book, cells []model.Cell, stale map[model.CellKey]bool, noPreset map[string]bool) []model.GateFinding {
 	if len(cells) == 0 && !book.Identity.Tested.NamesTools() {
 		return nil
 	}
@@ -48,7 +50,13 @@ func ClassifyAged(book model.Book, cells []model.Cell, stale map[model.CellKey]b
 	var out []model.GateFinding
 	for _, r := range book.Rules {
 		for _, b := range r.Bindings {
-			if b.Rung < model.MaxRung {
+			switch {
+			case b.Rung >= model.MaxRung:
+			case noPreset[b.Tool] && NeedsConfig(b):
+				held := finder{rule: r.ID, b: b}
+				held.add(model.GateProofNotRun, NoConfigSays(b.Tool), "bind the entry with no value, options or severity off, or use a plugin of "+clip(b.Tool)+" that writes a preset")
+				out = append(out, held.out...)
+			default:
 				out = append(out, ofBinding(book, byText, stale, asked[b.Tool], r, b)...)
 			}
 		}

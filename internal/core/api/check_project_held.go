@@ -1,6 +1,8 @@
 package coreapi
 
 import (
+	"context"
+	"fmt"
 	"path"
 	"slices"
 
@@ -10,19 +12,37 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// heldChecks holds the project's checks file to the tree (project.JudgeHeld)
-// and runs none of the commands it names: a row for each entry, a finding for
-// each that holds nothing, and a row of NotChecked for each rule outside the
-// project's parts. A project with no checks file gets none of them.
+// heldChecks adds to a check the rows of the project's checks file, a finding
+// for each that holds nothing, and a row of NotChecked for each rule outside
+// the project's parts. A project with no checks file gets none of them.
 func heldChecks(tree port.Tree, l project.Loaded, ask ProjectAsk, book model.Book, units []unit, out model.ProjectCheck) model.ProjectCheck {
-	if l.Records.Checks == nil {
-		return out
-	}
+	rows, outside := ownCheckRows(tree, l, ask.Readers, book, units)
+	out.ProjectChecks = rows
 	file := path.Join(l.Folder, ask.Files.Checks)
+	for _, r := range rows {
+		if r.State == model.HeldIsMissing {
+			out.Findings = append(out.Findings, gateFinding(model.GateProjectCheckMissing, r.Rule, file, 0,
+				r.Rule+" is not held by the project's own check: "+r.Why, "write what the entry names, or take the entry out of "+file))
+		}
+	}
+	for _, id := range outside {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: file + " names " + id + ", which is not in play in this project, so its check was not looked for"})
+	}
+	return out
+}
+
+// ownCheckRows holds the project's checks file, as the records hold it, to the
+// tree (project.JudgeHeld) and runs none of the commands it names: the one
+// verdict check, status and explain tell. It answers a row for each entry, nil
+// for a project with no checks file, and the rules named that are not in play.
+func ownCheckRows(tree port.Tree, l project.Loaded, readers Readers, book model.Book, units []unit) ([]model.HeldRow, []string) {
+	if l.Records.Checks == nil {
+		return nil, nil
+	}
 	read := func(name string) ([]byte, error) { return tree.Read(l.Root, name) }
-	seat := heldSeat(book, units, ask.Readers)
-	out.ProjectChecks = []model.HeldRow{}
-	outside := map[string]bool{}
+	seat := heldSeat(book, units, readers)
+	rows := []model.HeldRow{}
+	var outside []string
 	for _, h := range l.Records.Checks.Checks {
 		// one entry at a time, so each row has its own state
 		v := project.JudgeHeld(read, []model.HeldCheck{h}, seat)
@@ -30,20 +50,58 @@ func heldChecks(tree port.Tree, l project.Loaded, ask ProjectAsk, book model.Boo
 		switch {
 		case len(v.Faults) > 0:
 			row.State, row.Why = model.HeldIsMissing, v.Faults[0].Msg
-			out.Findings = append(out.Findings, gateFinding(model.GateProjectCheckMissing, h.Rule, file, 0,
-				h.Rule+" is not held by the project's own check: "+row.Why, "write what the entry names, or take the entry out of "+file))
 		case len(v.Outside) > 0:
 			row.State = model.HeldIsOutside
-			if !outside[h.Rule] {
-				outside[h.Rule] = true
-				out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: file + " names " + h.Rule + ", which is not in play in this project, so its check was not looked for"})
+			if !slices.Contains(outside, h.Rule) {
+				outside = append(outside, h.Rule)
 			}
 		case len(v.NoEffect) > 0:
 			row.State = model.HeldIsNoEffect
 		}
-		out.ProjectChecks = append(out.ProjectChecks, row)
+		rows = append(rows, row)
 	}
-	return out
+	return rows, outside
+}
+
+// heldIn is ownCheckRows for a command that has not walked the project's units.
+func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) ([]model.HeldRow, error) {
+	if l.Records.Checks == nil {
+		return nil, nil
+	}
+	repo, err := p.Tree.FS(l.Root)
+	if err != nil {
+		return nil, fmt.Errorf("open the project to read: %w", err)
+	}
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask)
+	if err != nil {
+		return nil, projectNotReady(err)
+	}
+	rows, _ := ownCheckRows(p.Tree, l, ask.Readers, book, units)
+	return rows, nil
+}
+
+// addHeld says of each rule in out what the project's checks file says of it,
+// in the verdict check tells (ownCheckRows). The book is read only for a project
+// with a checks file.
+func (r *projectRead) addHeld(ctx context.Context, out *model.ProjectExplained) error {
+	if r.l.Records.Checks == nil || out.Subject == model.SubjectEntry {
+		return nil
+	}
+	book, err := r.book()
+	if err != nil {
+		return err
+	}
+	rows, err := heldIn(ctx, r.p, r.l, r.ask, book)
+	if err != nil {
+		return err
+	}
+	if out.Says != nil {
+		out.Says.ProjectChecks = model.ChecksOf(rows, string(out.Says.Rule))
+	}
+	for i := range out.Rules {
+		out.Rules[i].ProjectChecks = model.ChecksOf(rows, string(out.Rules[i].Rule))
+	}
+	return nil
 }
 
 // heldSeat says where a rule stands in the project, for the checks file.

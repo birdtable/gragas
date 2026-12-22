@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -300,10 +301,11 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // run's environment. A plugin's step finds its grant's program as a tool is
 // found. It reads no adapter table. Its fix lines
 // to paste are written for d, the run's dialect, and with the zero Dialect
-// are said in words.
-func tools(cfg config.Config, d shell.Dialect) *tool.Tool {
+// are said in words. report is told of a fault that fails no run.
+func tools(cfg config.Config, d shell.Dialect, report func(string)) *tool.Tool {
 	return tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
-		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome()})
+		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome(),
+		Report: report})
 }
 
 // netblock is the sandbox setting's value for go-proc's block.
@@ -409,7 +411,7 @@ func main() {
 		os.Exit(code)
 	}
 	if err := endings(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		aside(os.Stderr, err)
 		os.Exit(exit.Failed)
 	}
 	// Ctrl+C and SIGTERM are the kit's: the tree runs under its Execute, which
@@ -424,8 +426,9 @@ func main() {
 	if noQuoting != nil {
 		steps = 0
 	}
-	w.Steps = tools(cfg, steps)
-	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, func(msg string) { fmt.Fprintln(os.Stderr, "gragas:", msg) }))
+	report := func(msg string) { aside(os.Stderr, "gragas:", msg) }
+	w.Steps = tools(cfg, steps, report)
+	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
 	code := runTree(ctx, root.Process{
 		ReadStore:   read,
 		Args:        os.Args[1:],
@@ -453,6 +456,16 @@ func main() {
 	os.Exit(code)
 }
 
+// aside writes a, spaced as Println spaces it, on w as one line. It is for
+// what main says outside the command tree: every character the screen does not
+// show as written is escaped, as term's Say escapes it, a newline among them,
+// so a folder's name in an error moves no cursor and starts no line.
+func aside(w io.Writer, a ...any) {
+	if _, err := fmt.Fprintln(w, term.Strip(strings.TrimSuffix(fmt.Sprintln(a...), "\n"))); err != nil {
+		return // standard error is gone; there is nowhere to say so
+	}
+}
+
 // runTree is the command tree's run, and then the letting go of the rulebook
 // the store kept: main ends on os.Exit, which runs no deferred call, so this is
 // where the loaded rulebook's folder is removed, however the command ended. A
@@ -462,7 +475,7 @@ func runTree(ctx context.Context, p root.Process) int {
 	for _, s := range []port.Store{p.World.Store, p.ReadStore} {
 		if kept, ok := s.(io.Closer); ok {
 			if err := kept.Close(); err != nil {
-				fmt.Fprintln(os.Stderr, "gragas: the loaded rulebook's folder was not removed:", err)
+				aside(os.Stderr, "gragas: the loaded rulebook's folder was not removed:", err)
 			}
 		}
 	}

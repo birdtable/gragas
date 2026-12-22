@@ -47,6 +47,11 @@ type TagPlan struct {
 	Files  int
 	Root   model.Root
 	Folder string
+	// Named is the folder as an answer names it: Folder, or for one typed as an
+	// address that may not be shown, why it is not (typedFolder).
+	Named string
+	// typed is the folder as the command was given it.
+	typed string
 }
 
 // tagHint is what a person does with a folder that is not a release: make
@@ -68,11 +73,14 @@ func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, err
 	if err != nil {
 		return TagPlan{}, fmt.Errorf("open the release folder: %w", err)
 	}
+	if model.SecretFault(ask.Folder) == "" {
+		name = string(folder)
+	}
 	walked, err := p.Remote.SumFiles(ctx, folder)
 	if err != nil {
-		return TagPlan{}, fmt.Errorf("sum the release folder: %w", err)
+		return TagPlan{}, fmt.Errorf("sum the release folder: %w", folderCause(ask.Folder, err))
 	}
-	plan, err := release.PlanTag(p.Tree, folder, walked)
+	plan, err := release.PlanTag(typedTree{Tree: p.Tree, dir: ask.Folder}, folder, walked)
 	if err != nil {
 		return TagPlan{}, tagRefusal(err)
 	}
@@ -89,7 +97,7 @@ func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, err
 	return TagPlan{
 		Tag: plan.Tag, Rulebook: plan.Stated.Rulebook, Version: plan.Stated.Version,
 		Fingerprint: plan.Stated.Fingerprint, Message: plan.Message, Files: plan.Files,
-		Root: ask.Root, Folder: string(folder),
+		Root: ask.Root, Folder: string(folder), Named: name, typed: ask.Folder,
 	}, nil
 }
 
@@ -104,19 +112,19 @@ func TagRelease(ctx context.Context, p port.Ports, plan TagPlan) (model.FolderTa
 		return model.FolderTag{}, tagThere(plan.Tag)
 	}
 	if err != nil {
-		return model.FolderTag{}, fmt.Errorf("tag the release folder: %w", err)
+		return model.FolderTag{}, fmt.Errorf("tag the release folder: %w", folderCause(plan.typed, err))
 	}
 	folder, err := p.Tree.Open(plan.Folder)
 	if err != nil {
-		return made, fmt.Errorf("open the release folder again: %w", err)
+		return made, fmt.Errorf("open the release folder again: %w", folderCause(plan.typed, err))
 	}
 	sum, err := p.Remote.Sum(ctx, folder)
 	if err != nil {
-		return made, fmt.Errorf("sum the release folder again: %w", err)
+		return made, fmt.Errorf("sum the release folder again: %w", folderCause(plan.typed, err))
 	}
 	if sum != plan.Fingerprint {
 		return made, fmt.Errorf("%w: the folder %s changed while it was tagged (%s, now %s), so the tag %s may not hold what its message states: remove it with git tag -d %s and tag again",
-			ErrTagMoved, plan.Folder, plan.Fingerprint, sum, plan.Tag, plan.Tag)
+			ErrTagMoved, plan.Named, plan.Fingerprint, sum, plan.Tag, plan.Tag)
 	}
 	return made, nil
 }

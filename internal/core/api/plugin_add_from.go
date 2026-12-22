@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
@@ -16,14 +15,14 @@ import (
 
 // LocalSource is what the lock records for a bundle added from a folder
 // outside the project: where it lay on one person's machine is not a thing a
-// project commits.
+// project commits. So it is for one inside whose path may hold a login.
 const LocalSource = "local"
 
 // PluginAddFrom is PluginAdd of the bundle in the folder dir. The plugin is
 // named by the layout of the folder the Tree opened, <name>/<version>, as
 // plugin test reads it, so the host's own spelling of dir is never parsed. The
 // lock records the source as "file:" and the folder's slash path relative to
-// the project (ask.Root), or LocalSource for a folder outside it: never an
+// the project (ask.Root), or LocalSource (bundleSource): never an
 // absolute path, which would put one person's home folder in a file the
 // project commits. The folder is read through the Tree port, each file only
 // after its size is known to be within the bound its name has
@@ -62,27 +61,17 @@ func PluginAddFrom(ctx context.Context, p port.Ports, dir string, ask model.Chan
 // is the tree's, for such an address without its name.
 func typedFolder(tree port.Tree, dir string) (root model.Root, name string, err error) {
 	root, err = tree.Open(dir)
-	fault := model.SecretFault(dir)
-	if fault == "" {
-		return root, dir, err
-	}
-	name = "(not shown: it " + fault + "; name a folder here, never an address)"
-	if err != nil {
-		// the cause as it is: each caller says which folder
-		return root, name, errors.Join(project.CauseOf(err))
-	}
-	return root, name, nil
+	return root, shownFolder(dir), folderCause(dir, err)
 }
 
-// folderCause is what a refusal says of err, met in the folder dir after it
-// opened: err as it is, or for a dir that typedFolder does not show, its cause
-// alone, since a system's error holds the path it was asked for.
-func folderCause(dir string, err error) error {
-	if model.SecretFault(dir) == "" {
-		return err
+// shownFolder is what an answer or a refusal calls the folder typed as dir. A
+// folder below one that starts with an @ is not shown either: vendor/@team/p
+// reads the same as made-up/@host.example/r, an address with a login.
+func shownFolder(dir string) string {
+	if fault := model.SecretFault(dir); fault != "" {
+		return "(not shown: it " + fault + "; name a folder here, never an address)"
 	}
-	// the cause as it is: each caller says which folder
-	return errors.Join(project.CauseOf(err))
+	return dir
 }
 
 // typedTree is a tree for what is read of the folder typed as dir once it is
@@ -92,31 +81,34 @@ type typedTree struct {
 	dir string
 }
 
-func (t typedTree) said(err error) error {
-	if err == nil {
-		return nil
-	}
-	return folderCause(t.dir, err)
-}
-
 func (t typedTree) Read(root model.Root, p string) ([]byte, error) {
 	data, err := t.Tree.Read(root, p)
-	return data, t.said(err)
+	return data, folderCause(t.dir, err)
 }
 
 func (t typedTree) ReadWithin(root model.Root, p string, max int64, names port.Names) ([]byte, error) {
 	data, err := t.Tree.ReadWithin(root, p, max, names)
-	return data, t.said(err)
+	return data, folderCause(t.dir, err)
+}
+
+func (t typedTree) Stat(root model.Root, p string) (model.Entry, error) {
+	e, err := t.Tree.Stat(root, p)
+	return e, folderCause(t.dir, err)
+}
+
+func (t typedTree) OpenIn(root model.Root, dir string) (model.Root, error) {
+	in, err := t.Tree.OpenIn(root, dir)
+	return in, folderCause(t.dir, err)
 }
 
 func (t typedTree) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
 	es, err := t.Tree.List(root, dir, scope)
-	return es, t.said(err)
+	return es, folderCause(t.dir, err)
 }
 
 func (t typedTree) Within(root model.Root, abs string) (string, error) {
 	rel, err := t.Tree.Within(root, abs)
-	return rel, t.said(err)
+	return rel, folderCause(t.dir, err)
 }
 
 // refOfFolder is the plugin that the opened folder is of, by the last two names
@@ -142,17 +134,17 @@ func openTyped(tree port.Tree, what, dir string) (model.Root, string, error) {
 }
 
 // bundleSource is what the lock records of the folder: "file:" and its path
-// relative to the project in slash form, or LocalSource outside it. shown names
-// the folder in a refusal.
+// relative to the project in slash form, or LocalSource outside it and for a
+// path that fileFault refuses. shown names the folder in a refusal.
 func bundleSource(p port.Ports, project model.Root, folder, shown string) (string, error) {
 	if folder == path.Clean(string(project)) {
 		return "file:.", nil
 	}
 	rel, err := p.Tree.Within(project, folder)
 	switch {
-	case err == nil:
+	case err == nil && fileFault(rel) == "":
 		return "file:" + rel, nil
-	case errors.Is(err, port.ErrOutside):
+	case err == nil, errors.Is(err, port.ErrOutside):
 		return LocalSource, nil
 	}
 	return "", fmt.Errorf("where the bundle %s lies in the project could not be told: %w", shown, err)

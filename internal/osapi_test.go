@@ -207,15 +207,12 @@ func TestEveryIdentifierThatDiffersBySystemIsDecided(t *testing.T) {
 // found the census missed. Left out, each with its reason:
 // runtime.GOARCH, since the compared ports share one GOARCH, so it differs by
 // none of them; os.ModePerm, os.ModeSetuid and fs.FileMode.Perm, one
-// declaration on every port, whose use as a mode row L6's forbidigo refuses;
-// and os.File.Chown, which reaches the system only through a method of
-// another package's type, which the census does not follow, so only its
-// forbidigo row bans it.
+// declaration on every port, whose use as a mode row L6's forbidigo refuses.
 func theCensusHoldsItsFloor(t *testing.T, c *census.Census) {
 	t.Helper()
 	floor := strings.Fields(`
 os.Chdir os.Chmod os.Chown os.CreateTemp os.File.Chmod os.FindProcess
-os.Getegid os.Geteuid os.Getgid os.Getgroups os.Getuid os.Getwd os.Hostname
+os.File.Chown os.Getegid os.Geteuid os.Getgid os.Getgroups os.Getuid os.Getwd os.Hostname
 os.IsPathSeparator os.Lchown os.Link os.MkdirTemp os.PathListSeparator
 os.PathSeparator os.ProcAttr os.Process.Kill os.Process.Signal os.Readlink
 os.Remove os.RemoveAll os.Rename os.Root.Chmod os.Root.Chown os.Root.Lchown

@@ -283,8 +283,8 @@ export function board(view, w) {
   return `<div lang="en" class="sheet" data-width="${w}" style="width:${w + 40 + 40 + 360 + 40}px">${rows}</div>`;
 }
 
-// The two families are the copies explorer/packages/tokens/fonts already vendors (gragas#1655,
-// X274), loaded by a path from the page's folder (canvas/), so no page asks a font service. The
+// The two families are the copies explorer/packages/tokens/fonts already vendors,
+// loaded by a path from the page's folder (canvas/), so no page asks a font service. The
 // weights vendored are the ones that exist: Sans 400, 500 and 600, Mono 400 and 500.
 const FONTS = "../../../explorer/packages/tokens/fonts";
 const faces = [

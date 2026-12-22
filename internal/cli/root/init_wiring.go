@@ -19,18 +19,46 @@ import (
 
 // projectWiring is the wiring of the form, made by the session's one line
 // maker. The adapters are read from the plugin host through the world's
-// ports; a tool with none is named in the value, and the plan says so.
-func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (model.ProjectWiring, error) {
+// ports; a tool with none is named in the value, and the plan says so. behind
+// are the tools that run only behind the network block.
+func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
 	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line}
 	if len(tools) > 0 {
 		// no release is read a second time for a form that names no tool
 		ask = form.Releasing(ctx, s.p.World, root, ask)
 	}
-	w, err := coreapi.ProjectWiringOf(ctx, s.p.World, ask)
+	ask.Behind = func(tool string) { behind = append(behind, tool) }
+	w, err = coreapi.ProjectWiringOf(ctx, s.p.World, ask)
 	if err != nil {
-		return w, fmt.Errorf("the wiring of the project could not be made: %w", err)
+		return w, nil, fmt.Errorf("the wiring of the project could not be made: %w", err)
 	}
-	return w, nil
+	return w, behind, nil
+}
+
+// sayBlock says the one line that names the network block's setting, for the
+// tools that run only behind it. It is said only where the settings file has no
+// sandbox key and the block works on this machine, which is asked last, since it
+// starts gragas twice. Any other answer of the check says nothing: a run with no
+// block here is no fault of init. It asks nothing and writes no setting.
+func (s *session) sayBlock(ctx context.Context, behind []string) {
+	c := s.p.Config
+	if s.json || len(behind) == 0 || c.Settings.SandboxSet || c.SettingsFile == "" || s.p.World.Sandbox.Works(ctx) != nil {
+		return
+	}
+	s.say(blockLine(behind, c.SettingsFile))
+}
+
+// blockLine names the setting, the file it goes in and what it allows. It says
+// what the block does, and never that it makes a tool safe to run. The file may
+// not be there yet, so the line says what one starts with too.
+func blockLine(behind []string, file string) string {
+	run := " runs"
+	if len(behind) > 1 {
+		run = " run"
+	}
+	return strings.Join(behind, ", ") + run + " only behind the network block, which is off. To turn it on, write sandbox: netblock in " + file +
+		", which starts with version: 1. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
+		"The setting is your own, and holds for every project where you run it."
 }
 
 // sayProjectWiring holds w as the run's document and says its lines, in the

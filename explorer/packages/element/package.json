@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "The explorer's web component, <gragas-explorer>: any of the eleven rulebook views in a shadow root, defined by define().",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/birdtable/gragas.git",
+    "directory": "explorer/packages/element"
+  },
   "engines": {
     "node": "24.22.3"
   },
@@ -29,6 +35,7 @@
     "typecheck": "tsc --noEmit --composite false --incremental false --listFiles -p tsconfig.json",
     "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "build:folder": "vite build --config vite.folder.config.ts",
+    "prepack": "node ../../scripts/pack-licence.ts",
     "test": "vitest run"
   },
   "dependencies": {
@@ -39,6 +46,14 @@
     "react-dom": "19.3.1",
     "use-sync-external-store": "1.7.0",
     "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@types/react": "^19"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@gragas/core": "workspace:*",

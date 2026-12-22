@@ -49,7 +49,9 @@ func ReadFSOf(src fs.FS) fs.ReadFileFS { return readFS{src} }
 
 // PluginAuditEntries is the check's audit.Entries over a, for the tests of the
 // plugin read.
-func PluginAuditEntries(a AuditPlugins, tested *model.Tested) audit.Entries { return a.entries(tested) }
+func PluginAuditEntries(a AuditPlugins, tested *model.Tested) audit.Entries {
+	return a.entries(tested, nil)
+}
 
 // ReadRevTree reads each of paths, in order, through the Tree of root at rev
 // that the guard judges a commit by, for the test of how it reads the history.
@@ -189,4 +191,9 @@ func StatHeld(tree port.Tree, root model.Root, sum map[string]string, at string)
 func ReadHeld(tree port.Tree, root model.Root, sum map[string]string, at string, limit int64) error {
 	_, err := (&heldTree{Tree: tree, root: root, sum: sum}).ReadWithin(root, at, limit, port.AnyName)
 	return err
+}
+
+// BookTrials is bookTrials, the count a query answers.
+func BookTrials(ctx context.Context, p port.Ports, root model.Root, dir string, book model.Book) (model.Trials, error) {
+	return bookTrials(ctx, p, root, dir, book)
 }

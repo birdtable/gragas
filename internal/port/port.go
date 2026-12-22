@@ -77,6 +77,10 @@ var ErrManyNames = errors.New("the file has more than one name")
 // matches fs.ErrNotExist.
 var ErrNoRev = errors.New("the revision does not exist")
 
+// ErrPastCap is what History.Blob and Blobs answer, matching this, for a file
+// larger than one read hands back.
+var ErrPastCap = errors.New("the file is larger than one read hands back")
+
 // ErrNoBase is what History.Base's error matches when two revisions have no
 // one merge base: none in common, or more than one, as after a criss-cross
 // merge, where none is picked.
@@ -454,7 +458,7 @@ type Lock interface {
 	// records the holder's start time in seconds, UTC. When another process
 	// holds it, the error matches ErrHeld, names the start time, in seconds,
 	// the holder recorded, or says it recorded none, and the hold is the zero value, which no
-	// Release accepts. ctx ending first is its own error. A lock kept in a
+	// Release accepts. The error's WithoutFolder() error is the same without the root's name. ctx ending first is its own error. A lock kept in a
 	// folder another account owns is refused and matches ErrNotOwner. The
 	// log lock is one for the account (model.LogLock): held for any root, a
 	// Take of it for any other matches ErrHeld. The run lock and the root
@@ -508,10 +512,12 @@ type History interface {
 	Base(ctx context.Context, root model.Root, a, b string) (string, error)
 	// Files answers the files of the tree at rev, one entry per file, sorted
 	// by path, none as an empty list. A symbolic link the tree tracks is an
-	// entry with Link set; Blob never reads one. Each entry's Object is the
-	// name git gives its content: a file that differs between two revs has
-	// two, and one that does not has one. A rev that does not
-	// exist is an error matching ErrNoRev.
+	// entry with Link set; Blob never reads one. A listing of the index, the
+	// rev "", also holds each submodule as an entry with Submodule set, which
+	// a caller that wants files drops; a tree's listing leaves them out. Each
+	// entry's Object is the name git gives its content: a file that differs
+	// between two revs has two, and one that does not has one. A rev that does
+	// not exist is an error matching ErrNoRev.
 	Files(ctx context.Context, root model.Root, rev string) ([]model.Entry, error)
 	// WorkObjects answers, for each of paths in the order given, the Object
 	// Files would give the file if the work tree's bytes at that path were
@@ -529,6 +535,7 @@ type History interface {
 	// one at which it has a symbolic link, or below one, ErrLinked and never
 	// fs.ErrNotExist,
 	// a rev that does not exist ErrNoRev, and an empty file is an empty slice.
+	// A file past what one read hands back matches ErrPastCap, with none of it.
 	Blob(ctx context.Context, root model.Root, rev, path string) ([]byte, error)
 	// Blobs answers the whole content of each of paths at rev, in the order
 	// given, as Blob would answer each one alone: one read of the repository
@@ -686,6 +693,12 @@ type Sandbox interface {
 	// it. A folder that is already gone is not an error; one that cannot be
 	// removed is, and the zero model.Scratch is refused.
 	Release(s model.Scratch) error
+	// Works answers nil when this machine can reach the sandboxed level, its
+	// start check passed, whatever the settings say, and otherwise an error,
+	// which matches ErrUnavailable where the platform has no such level. It
+	// turns nothing on: a Prepare is held to the settings after it as before,
+	// and the scratch folder it made, an absolute one like Prepare's, is removed.
+	Works(ctx context.Context) error
 	// Sweep removes every scratch folder Prepare made that no run holds (each
 	// an absolute folder), and every file in it, and answers how many folders it
 	// removed and the folders it left because a run holds them. Each folder

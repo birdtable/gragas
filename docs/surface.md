@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ea057301b46524a5a38f3e3ed7061c0cf9b63fcd729782415ef4d41df7393733`
+Listing digest: `sha256:ef912ad3ebf037f48015345f03a0c9ef34fcbdd8e06417641ac8715fc540d52f`
 
-Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
+Listing sum: `45842a9c1dd07dd4453576637639be26488b0a9a6de029f02ef615e0a13b6925`
 
 ## internal/port
 
-179 exported names.
+181 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -67,6 +67,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `ErrOwnedNotRegular` (var) **experimental** - ErrOwnedNotRegular is a folder, a pipe or a device at the path.
 - `ErrOwnedTooLong` (var) **experimental** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **experimental** - ErrOwnedWritable is a file its group or another account can write.
+- `ErrPastCap` (var) **experimental** - ErrPastCap is what History.Blob and Blobs answer, matching this, for a file larger than one read hands back.
 - `ErrRefused` (var) **experimental** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
 - `ErrRulebookRefused` (var) **experimental** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **experimental** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
@@ -151,6 +152,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `Sandbox.Prepare` (method) **experimental**: `func(ctx context.Context, p model.Prepare) (model.Scratch, error)` - Prepare makes a scratch folder holding the fixtures and the config set of p, with a scrubbed environment and p's limits in seconds and mebibytes, and answers the absolute folder and the level it reached, which may be lower than asked.
 - `Sandbox.Release` (method) **experimental**: `func(s model.Scratch) error` - Release removes a scratch folder Prepare answered, an absolute folder, and every file in it.
 - `Sandbox.Sweep` (method) **experimental**: `func() (removed int, inUse []string, err error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed and the folders it left because a run holds them.
+- `Sandbox.Works` (method) **experimental**: `func(ctx context.Context) error` - Works answers nil when this machine can reach the sandboxed level, its start check passed, whatever the settings say, and otherwise an error, which matches ErrUnavailable where the platform has no such level.
 - `Schema` (type) **experimental**: `interface{}` - Schema checks a document against a JSON Schema.
 - `Schema.Check` (method) **experimental**: `func(name string, doc []byte) ([]model.Problem, error)` - Check validates doc, one JSON document, against the schema named name, such as "rules.schema.json".
 - `Seals` (type) **experimental**: `interface{}` - Seals keeps the digest of each file gragas keeps in its cache folder, in this account's state folder and never beside the file: whoever can write the cache folder can make a file there that fits every line in it, and cannot make the digest kept here fit it.
@@ -206,7 +208,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 
 ## internal/model
 
-924 exported names.
+931 exported names.
 
 - `Acceptance` (type) **experimental**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
@@ -305,6 +307,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `CheckerReviewKind` (const) **experimental**: `= "checker-review"` - CheckerReviewKind is the kind of the history entry that records a review of a checker code artifact: entity checker:<name>, the reviewer in who, and the artifact's digest in reviewed, which it must hold.
 - `CheckerRow` (type) **experimental**: `` struct{Name string `json:"name"`; Tool string `json:"tool"`; Publisher string `json:"publisher"`; Rulebook string `json:"rulebook"`; ByReference bool `json:"by_reference"`} `` - CheckerRow is one artifact of checker code as the tools listing shows it: the rulebook's own under the rulebook's name, an import's by reference under the import's.
 - `CheckersDir` (const) **experimental**: `= "checkers"` - CheckersDir is the folder of a rulebook that holds its checker code, one folder per artifact, each with its declaration (architecture 7.1).
+- `ChecksOf` (func) **experimental**: `func(rows []HeldRow, rule string) []HeldRow` - ChecksOf are the rows of one rule.
 - `Choice` (type) **experimental**: `struct{Label, Blurb, Value string; Gap bool}` - Choice is one row of a menu: what it is called, what it does and the value picking it answers.
 - `Citation` (type) **experimental**: `` struct{Ref string `json:"ref"`; Where string `json:"where,omitempty"`; Says string `json:"says,omitempty"`; Backs Backing `json:"backs"`} `` - Citation is one use of a source by a rule.
 - `Cites` (type) **experimental**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
@@ -319,6 +322,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `Closing.Word` (method) **experimental**: `func() Word` - Word is the closing word.
 - `Column` (type) **experimental**: `struct{Title string; Priority int}` - Column is one column of a Table.
 - `CommentBlock` (const) **experimental**: `CommentSyntax = "block"` - CommentBlock is a text between /* and */.
+- `CommentForm` (type) **experimental**: `struct{Kind string; Words []string; After []string; Files []string; AnyCase bool; Between string; WholeWord bool; Closed bool; Leading bool}` - CommentForm is one way a tool's ignore comment is written: the kind it counts as, its words, what may stand before a word (After), the files it is read in (a glob with no slash is of the base name) and whether the tool reads it in any case.
 - `CommentHash` (const) **experimental**: `CommentSyntax = "hash"` - CommentHash is a line that starts with #.
 - `CommentSlash` (const) **experimental**: `CommentSyntax = "slash"` - CommentSlash is a line that starts with //.
 - `CommentSyntax` (type) **experimental**: `string` - CommentSyntax is how a comment is written in a preset file.
@@ -348,7 +352,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `ContractFixture` (type) **experimental**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **experimental**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **experimental**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **experimental**: `= "2.2"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **experimental**: `= "2.3"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **experimental**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **experimental**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **experimental**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -418,7 +422,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `EditTerm` (type) **experimental**: `struct{Slug string; Literal *string; Files PlanFiles}` - EditTerm is the request of term edit: the lifecycle fields of a term, which is its literal.
 - `EnginePart` (const) **experimental**: `= "gragas"` - EnginePart is the first word of every id the engine's own checks carry, and a word the format reserves: both loaders refuse a part, or a part's alias, spelled so, and a rule's id or alias whose first word it is, for every status, each as a finding at its line.
 - `EngineRelease` (func) **experimental**: `func(version string) string` - EngineRelease is the release a build's version names, as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build.
-- `Entry` (type) **experimental**: `struct{Path string; Size int64; Dir bool; Exec bool; Link bool; Special bool; Object string}` - Entry is one file or folder of a root, as a listing sees it.
+- `Entry` (type) **experimental**: `struct{Path string; Size int64; Dir bool; Exec bool; Link bool; Special bool; Object string; Submodule bool}` - Entry is one file or folder of a root, as a listing sees it.
 - `EntryMap` (type) **experimental**: `` struct{Each string `json:"each"`; Key string `json:"key,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Severity string `json:"severity,omitempty"`; As string `json:"as,omitempty"`; Also []EntrySource `json:"also,omitempty"`} `` - EntryMap is where a tool's entries are in its printed config, each a JSON pointer (RFC 6901).
 - `EntryRef` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`} `` - EntryRef is a tool entry: the tool, the target type and the key.
 - `EntrySource` (type) **experimental**: `` struct{Each string `json:"each"`; Key string `json:"key,omitempty"`; As string `json:"as"`} `` - EntrySource is one more list of entries in a printed config, each taking the value As gives.
@@ -532,6 +536,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `GateOrphanedWaiver` (const) **experimental**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
 - `GateOutOfRange` (const) **experimental**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
 - `GatePin` (const) **experimental**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
+- `GatePlacedOutOfDate` (const) **experimental**: `GateKind = "placed-file-out-of-date"` - GatePlacedOutOfDate is a placed file that is as the lock holds it, where the lock's release with the project's own settings would now write another.
 - `GatePreset` (const) **experimental**: `GateKind = "generated preset differs"` - GatePreset is a committed preset file that is not what the book generates: regenerating it would leave a diff (supply.provenance.4).
 - `GateProjectCheckMissing` (const) **experimental**: `GateKind = "project-check-missing"` - GateProjectCheckMissing is an entry of the checks file that holds nothing: the script or the wiring it names is not there, or the project has no such rule.
 - `GateProofBelow` (const) **experimental**: `GateKind = "proof below governance"` - GateProofBelow is a cell of a binding of checker code whose reached proof level is below the checker_proof the governance requires.
@@ -556,6 +561,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `GateUntestedVersion` (const) **experimental**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
 - `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's, or than an installed build's: the pin or the package moved and no upgrade's yes has moved the lock with it.
 - `GateWaiverSuppression` (const) **experimental**: `GateKind = "waiver-suppression"` - GateWaiverSuppression is a waiver whose suppression text does not carry its id, so the tool's comment or entry cannot be traced to it.
+- `GateWiringMissing` (const) **experimental**: `GateKind = "wiring-missing"` - GateWiringMissing is a hook or CI line init prints that no file the check looks for it in holds.
 - `GateWithdrawn` (const) **experimental**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **experimental**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **experimental**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
@@ -595,6 +601,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `Held.Has` (method) **experimental**: `func(m Mark) bool` - Has says whether the mark is shown beside the standing.
 - `Held.String` (method) **experimental**: `func() string` - String is the words as a person reads them: "enforced, trial".
 - `HeldBy` (type) **experimental**: `` struct{Tool string `json:"tool"`; Keys []string `json:"keys"`} `` - HeldBy is a tool and the entry keys of it that hold a rule.
+- `HeldByOwnCheck` (func) **experimental**: `func(rows []HeldRow) []string` - HeldByOwnCheck is the rules the project's own checks hold and no tool does: those with every entry wired, each once, in the file's order.
 - `HeldCheck` (type) **experimental**: `` struct{Command string `json:"command"`; Rule string `json:"rule"`; Wired HeldWired `json:"wired"`} `` - HeldCheck is one such check of one rule.
 - `HeldChecks` (type) **experimental**: `` struct{Checks []HeldCheck `json:"checks"`; Format int `json:"format"`} `` - HeldChecks are the rules a project says a check of its own holds: .gragas/checks.json.
 - `HeldIsMissing` (const) **experimental**: `HeldState = "missing"` - HeldIsMissing is one that holds nothing: Why says what is not there.
@@ -728,6 +735,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `OwnAdded` (const) **experimental**: `OwnWord = "added"` - OwnAdded is an entry the release does not have, or has off, or one more of an entry it has.
 - `OwnDiffers` (const) **experimental**: `OwnWord = "differs"` - OwnDiffers is one the release has with another severity, value or options.
 - `OwnEntry` (type) **experimental**: `` struct{File string `json:"file"`; Tool string `json:"tool"`; Key string `json:"key"`; On bool `json:"on"`; Word OwnWord `json:"word"`; Severity string `json:"severity,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Msg string `json:"msg"`} `` - OwnEntry is one entry of a tool that a project's own settings add or change.
+- `OwnWeaker` (const) **experimental**: `OwnWord = "weaker"` - OwnWeaker is one the release has on that the project has with a lower severity, or with a value the tool's plugin ranks weaker.
 - `OwnWord` (type) **experimental**: `string` - OwnWord is how an entry of a project's own settings stands to the release's.
 - `PackageManifest` (type) **experimental**: `` struct{Format int `json:"format"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds,omitempty"`; Name string `json:"name,omitzero"`} `` - PackageManifest is a package's manifest (<package>/.gragas/manifest.json, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `PageCell` (type) **experimental**: `` struct{Binding string `json:"binding"`; Result string `json:"result"`} `` - PageCell is one cell of proof.json.
@@ -747,7 +755,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
 - `PartDimension` (const) **experimental**: `= "part"` - The dimensions whose tags choose rules: a rule's scope names parts and kinds.
-- `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
+- `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`} `` - PathRule is a rule that applies to a path, and how it is held.
 - `PathsOverlap` (func) **experimental**: `func(a, b string) bool` - PathsOverlap says whether two slash-separated paths are one file on some file system gragas runs on, or one stands above the other: each step they share is the SameName.
 - `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
 - `Pin.Kinds` (method) **experimental**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
@@ -795,7 +803,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `ProgramKind` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
 - `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Nested []string `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
-- `ProjectCheck.HeldByOwnCheck` (method) **experimental**: `func() []string` - HeldByOwnCheck is the rules the project's own checks hold and no tool does: those with every entry wired, each once, in the file's order.
+- `ProjectCheck.HeldByOwnCheck` (method) **experimental**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectCheckID` (func) **experimental**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
@@ -806,7 +814,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `ProjectState.List` (method) **experimental**: `func(source string) WithdrawnList` - List is the list of source as it was last read, the zero list for a source the file holds no list of.
 - `ProjectState.Read` (method) **experimental**: `func(source, day string, releases []string, archived *StateArchive) ProjectState` - Read is s with the list of source made the releases and the archive read on day: the list of another source stays, the rows are sorted by source, and the last fetch is the latest day any of them was read.
 - `ProjectState.Releases` (method) **experimental**: `func(source string) []string` - Releases are the releases source's list withdrew when it was last read, none for a source the file holds no list of.
-- `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
+- `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **experimental**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **experimental**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
 - `ProjectWiring` (type) **experimental**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
@@ -905,6 +913,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `RootLock` (const) **experimental**: `Lock = "root"` - RootLock keeps two writers off one root.
 - `Rule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Tags []RuleTag `json:"-"`; Standing string `json:"-"`} `` - Rule is one rule, from a YAML file or a Markdown block.
 - `RuleBlock` (type) **experimental**: `` struct{Anchor string `json:"anchor"`; Rules []Rule `json:"rules"`} `` - RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the section's anchor, once, and the rules the section's prose shares.
+- `RuleFiles` (type) **experimental**: `struct{Dirs string; Utils string; Ext []string; As string; Unsure []string}` - RuleFiles is the reading of a tool that keeps each rule in a file of its own, in folders its project config names.
 - `RuleGroup` (type) **experimental**: `struct{Rulebook, Part string; Tags []string; Excluded []string; Patterns []string; Rules []GroupRule}` - RuleGroup is what one rule file of an agent's harness holds: the rules in force that apply to files of the same part and tags and that no tool is proven to check.
 - `RuleID` (type) **experimental**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
 - `RuleMapDecl` (type) **experimental**: `` struct{Format int `json:"format"`; Toward string `json:"toward"`; Rows []RuleMapRow `json:"rows"`} `` - RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward one other rulebook, read in the direction from this one to that one (S28).
@@ -916,7 +925,7 @@ Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
 - `RuleStorePlan` (type) **experimental**: `struct{Argv []string; Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Shown []string; Notice string; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
 - `RuleTag` (type) **experimental**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
-- `RuleText` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; HeldBy []HeldBy `json:"held_by"`; Pair *RulePair `json:"pair,omitempty"`; NoPair string `json:"no_pair,omitempty"`} `` - RuleText is what a release says of one rule.
+- `RuleText` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Pair *RulePair `json:"pair,omitempty"`; NoPair string `json:"no_pair,omitempty"`} `` - RuleText is what a release says of one rule.
 - `RuleWrite` (type) **experimental**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
 - `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
@@ -2287,6 +2296,9 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
 - step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.
 - step `f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068` model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental.
+- step `eaa3736c16a1ea124ef4e2af152abe78c13a48347e81a8055787e2806c1038d9` model gains CommentForm, one way a tool's ignore comment is written, as a readers row gives it to the counts. Experimental.
+- step `f18e69c23ae1fc19f66b06ffc530ee646341e6463b91440372cdfac1ac7e62b8` model's CommentForm gains Between, WholeWord, Closed and Leading, which narrow a form to where its tool reads a word. Experimental.
+- step `6de5777d10cfeaa3c4bd974751f49a2da8294ad7c089506b7f6b8aba4557fe3d` port gains ErrPastCap, which History.Blob matches for a file larger than one read hands back, so the counts tell that file from one that cannot be read. Experimental.
 - step `7ece552dd0fc68fc0ed5ce2e78ffa5988644ecb847349c523f2d65c5f5b360ac` plugin test reports the opener's refusals as C25: port.Plugins gains Judge, the judgement Open makes of a manifest, and model gains PluginOpenerCheck, 25, and PluginChecks is 24, not 23: C1 to C23 and C25, C24 being the host's. Experimental.
 - step `854074e66bdb043d1522bd964a59336008a6f8a53381a850135a0491b1fe4f42` model.GateRefused, a link finding kind added at the end of LinkKinds: an entry the plugin of its tool refused to write. Experimental.
 - step `0a0179d00ec6290c5c1d93d6c5497c39483b9fbd8ea4fc72e9605e9f33c4f347` model.PresetStop gains Cause and Unwrap: a preset run that stops over a release names the error it stopped on, so its caller can tell a release refused from another stop. Experimental.
@@ -2334,6 +2346,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1b8ff58cdf61d71f4fc24cba9b215ed14758a1e9ef621be21e844424473395cb` rule files hold what no tool is proven to check, a file for each part too: model.RuleGroup gains Excluded, and model.RulePage is the one address of a rule's page. Experimental.
 - step `2fcde5f2af895fbcfd989bb390e92816e7aea75bdacc4906a1733256e28ce8e3` model.ProjectCheck gains Nested, the folders check left out as projects of their own, for its closing line; not in the JSON. Experimental.
 - step `16a5555426de5ae615adcdeb195f8620fcc909ac5fb84618417bdc75388f6857` model.ProjectExplained gains NoProject, why a folder above an explained path is no project of its own; not in the JSON. Experimental.
+- step `2b1847e2134bd4a9e6eb9d3d5cee61e9b7d5cfa6223af2ca2a85b741997ef7e5` Sandbox.Works, whether this machine can reach the sandboxed level whatever the settings say, so init names the setting only where it would work; it turns nothing on. Experimental.
 - step `fb666ceb5cb92ef8719f2e595bb95c3b64782119cc66f0d3e7c551b34909757b` model gains CauseFile, listed by GateCauses: a counted file that is new or changed and was not counted ends the run not ready, and the Next line follows the cause. Experimental.
 - step `bbc80464e940f684fbe76df01fe1c684a4694eea020e617aa5c690bf88b45412` model gains CauseBaseCopy, listed by GateCauses: a counted line in a file whose merge-base copy is past the read cap ends the run not ready, and the Next line says that copy could not be counted. Experimental.
 - step `b027ef5ac67d7490560bacfa2b33072abcc97f58b168d6b406b71578df7bdb12` LockRecord.Written and model.WrittenFile, the files a lock of format 2 lists as gragas wrote them: read by this gragas, written by none yet. Experimental.
@@ -2354,3 +2367,10 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `4fd810a539828b6fa9f45305d4ccf8d5433680a74e97294bf948ea87208424ee` Contract 2.1 joins the docs export and the drain it stands on: the listing sum takes both sides' changes. Experimental.
 - step `8159088aef694e49c27fd70c2ced2a29de3ce22831d36512f2d58d557f60c293` the join of contract 2.1 with what the drain holds: each step above says what it changes, and no further name is changed or taken out by the join
 - step `623481fb9fa8ac7b0fc00bd51bc905931ae5254d5584de9e6187dcdfc0856d7a` model.Trials gains Published, why the releases were not counted in the engine's own words, for the explorer's page; not in the JSON. Experimental.
+- step `82c6cd302a00498180f772133829c0d464091ff669685e3a9be5253b5e9e40db` status and explain carry the project checks check already reads: a project_checks field on ProjectStatus, RuleText and PathRule, and ChecksOf and HeldByOwnCheck over the rows. Added only. Experimental.
+- step `a9f04136dd35b74052feb55ff6c8988e03a7e037b5722246f1bda1ba56444824` contract 2.3: ContractVersion moves for the unsaid member of prove's document; the files a tool did not read are named and judging is raised. Experimental.
+- step `a29d937d4affced44a86002ac82fad6f64f9e876fe906c6df56193f1fb0ac033` model.GateWiringMissing, the finding kind of a hook or CI line init prints that the project's files do not hold. Experimental.
+- step `62d8c253d32996c1e01ba7f9a89796a8cb2de3831de7a03760885aa48fa5a898` model.RuleFiles, the reading of a tool that keeps each rule in a file of its own, moved to the model so that a readers row carries it. Experimental.
+- step `dbf1d1dbd4873b87050c9f662e07b8ee0e004cba85c2f0ecd11e8a29cfc83fbf` port gains LinkedError, the ErrLinked that Tree.Within answers, with where the link leads in its field To, so that no caller reads it from the text. Experimental.
+- step `21f1080bad6ee22325cef7ef0dc8f3d55ae3798be2b55114748869f16daf39d2` model gains GatePlacedOutOfDate, the finding of a placed file that is as placed and not what the release and the project's settings make now, which --fail-on installed-file-differs takes in, and OwnWeaker, the word of a project's own entry weaker than the release's; experimental
+- step `240e2e242b78c478faf36099d1f84711f1ffb3457a3d0f132ee175d63037c041` model.RuleFiles, model.GatePlacedOutOfDate and model.OwnWeaker listed together with the rest of this release's changes; each is experimental and said in its step above.

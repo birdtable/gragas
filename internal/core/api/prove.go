@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
@@ -58,6 +58,9 @@ type ProveAsk struct {
 // or busy (another run holds the root lock).
 type Proved struct {
 	Word model.Word
+	// Unsaid is the plugins whose pairs ran and that do not say which files
+	// their tool read.
+	Unsaid []string
 	// Why says what a word other than done is about, in the engine's words.
 	Why string
 	// File is the one file the plan writes, proof.Path in the rulebook's
@@ -77,6 +80,9 @@ type Proved struct {
 	// Unserved are the tools the book binds that no case of the run is for:
 	// no plugin serves the tool, or the tested set names no version of it.
 	Unserved []string
+	// Unconfigured are the bindings not run because their tool's plugin writes
+	// no preset and they need a config, each with why.
+	Unconfigured []string
 	// Missing is why each tool of Unserved that was looked for and is not ready
 	// could not be run, in the words of the find.
 	Missing map[string]string
@@ -168,7 +174,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 			err = fmt.Errorf("the locks could not be put back: %w", rerr)
 		}
 	}()
-	served, refOf, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
+	served, refOf, noPreset, err := proveChoice(ctx, p, ask.Root, book.Identity.Tested)
 	if err != nil {
 		return out, err
 	}
@@ -181,7 +187,9 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	gen, err := generatePresets(ctx, p, ask.Root, book, chain, served)
+	presets := maps.Clone(served)
+	maps.DeleteFunc(presets, func(tool string, _ port.Plugin) bool { return noPreset[tool] })
+	gen, err := generatePresets(ctx, p, ask.Root, book, chain, presets)
 	if err != nil {
 		return out, err
 	}
@@ -192,11 +200,13 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	out.Unversioned, out.Missing = unversioned, missing
 	var tools []proof.Tool
 	tools, out.Unserved = proveTools(book, served, gen, versions)
-	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
+	runnable, unconfigured := withoutUnconfigurable(book, noPreset, chosen)
+	out.Unconfigured = unconfigured
+	jobs, err := proof.Jobs(runnable.Rules, pairs.Pairs, tools)
 	if err != nil {
 		return out, fmt.Errorf("plan the jobs: %w", err)
 	}
-	w := proveWriting{p: p, ask: ask, rep: rep, served: served, stuck: map[string]string{}}
+	w := proveWriting{p: p, ask: ask, rep: rep, runnable: runnable, served: served, noPreset: noPreset, stuck: map[string]string{}}
 	jobs = w.byName(jobs)
 	if err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return out, err
@@ -210,7 +220,9 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[model.RuleID]bool, out Proved) (Proved, error) {
 	jobs, stuck := w.ready(jobs, chosen, &out)
 	held, outside := proveOnly(jobs, chosen)
-	if len(held) == 0 {
+	// a run whose every binding needs a config still writes the grid without
+	// their cells
+	if len(held) == 0 && (len(out.Unconfigured) == 0 || len(out.Unserved) > 0) {
 		out.Word, out.Why = model.NotReady, "no tool the book binds can be run on this machine: "+joinNames(out.Unserved)
 		if len(jobs) > 0 {
 			out.Why = "no tool the named rules bind can be run on this machine"
@@ -250,37 +262,4 @@ func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) 
 		return BookReport{}, "", fmt.Errorf("the rulebook's folder could not be opened: %w", err)
 	}
 	return in.rep, dir, nil
-}
-
-// proofJudged is what is wrong with the proof of rep's bindings in cells, by
-// the one classifier of the grid (proof.ClassifyAged), each finding placed at
-// its rule's line: check in a rulebook lists them, and prove ends on them.
-// stale are the cells whose inputs are not today's (agedCells).
-func proofJudged(rep BookReport, cells []model.Cell, stale map[model.CellKey]bool) []model.GateFinding {
-	found := proof.ClassifyAged(rep.Book, cells, stale)
-	for i, f := range found {
-		if at, ok := rep.sites[f.Entity]; ok {
-			found[i].File, found[i].Line = at.File, at.Line
-		}
-	}
-	return found
-}
-
-// proveWord is the word a grid of cells ends with, what it is about, and the
-// findings behind it: findings when the classifier finds any, done when it
-// finds none (S23).
-func proveWord(rep BookReport, cells []model.Cell) (model.Word, string, []model.GateFinding) {
-	found := proofJudged(rep, cells, nil)
-	if len(found) == 0 {
-		return model.Done, "", nil
-	}
-	return model.Findings, model.Plural(len(found), "proof finding"), found
-}
-
-// joinNames is names, comma-separated, or "none".
-func joinNames(names []string) string {
-	if len(names) == 0 {
-		return "none"
-	}
-	return strings.Join(names, ", ")
 }

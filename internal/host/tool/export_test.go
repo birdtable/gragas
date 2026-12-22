@@ -30,7 +30,12 @@ func FreshIn(t *Tool, fresh func(apart []string, prefix string) (string, func() 
 // answer planted, so the mapping is held on every system with no process
 // started.
 func Outcome(t *Tool, ctx context.Context, mib int, res proc.Result, err error) (model.Output, error) {
-	return t.outcome(ctx, launch{name: "lint-a", shape: shapeStep, path: "/tools/lint-a", wait: t.wait, mib: mib}, "", false, res, err)
+	return OutcomeOf(t, ctx, "lint-a", mib, res, err)
+}
+
+// OutcomeOf is Outcome for a run of the tool named name.
+func OutcomeOf(t *Tool, ctx context.Context, name string, mib int, res proc.Result, err error) (model.Output, error) {
+	return t.outcome(ctx, launch{name: name, shape: shapeStep, path: "/tools/" + name, wait: t.wait, mib: mib}, "", false, res, err)
 }
 
 // OverMemory is the end of a run named name, whose peak was peak MiB of

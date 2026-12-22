@@ -63,7 +63,11 @@ func ProveShow(ctx context.Context, p port.Ports, root model.Root) (ProofShown, 
 	}
 	out.Exists, out.Cells, out.Tested = true, grid.Cells, grid.TestedSet
 	out.Unaged = slices.ContainsFunc(grid.Cells, hasResult)
-	out.Word, out.Why, out.Findings = proveWord(in.rep, grid.Cells)
+	noPreset, err := toolsWithNoPreset(ctx, p, root, in.rep.Book.Identity.Tested)
+	if err != nil {
+		return out, err
+	}
+	out.Word, out.Why, out.Findings = proveWord(in.rep, grid.Cells, noPreset)
 	return out, nil
 }
 
@@ -142,6 +146,9 @@ type ProofReport struct {
 	Cells    []ProofCellRow      `json:"cells"`
 	Findings []model.GateFinding `json:"findings"`
 	Wrote    bool                `json:"wrote"`
+	// Unsaid is the plugins whose pairs ran and that do not say which files
+	// their tool read: their pairs are counted all the same.
+	Unsaid []string `json:"unsaid,omitempty"`
 	// Proposal is the tested set the cells propose, on an apply.
 	Proposal *TestedProposal `json:"proposal,omitempty"`
 }

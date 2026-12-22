@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -56,8 +57,8 @@ func runTest(c *cobra.Command, s kit.Session, dir string) int {
 	if word == model.NotReady {
 		// What did not run is told in full in the document.
 		line, err := s.Line([]string{"gragas", "plugin", "test", dir, "--json"})
-		if err != nil {
-			// no line can carry the folder's name, so the line names none
+		if _, typed := coreapi.FolderTyped(dir); err != nil || !typed {
+			// no line can carry the folder's name, or may, so the line names none
 			line = "gragas plugin test --help"
 		}
 		next = line

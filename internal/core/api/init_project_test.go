@@ -48,6 +48,8 @@ func projectInitWorldOf(t *testing.T, tree map[string]string, commit string) (*p
 	if commit != "" {
 		w.SeedTag(bookFrom, "v0.9.0", commit, porttest.TagMessage("fixture-parent", "0.9.0", hash))
 	}
+	// a source with a default branch, which holds no withdrawn list
+	w.CommitTip(bookFrom, "README.md", "a rulebook\n")
 	root := w.Seed("proj", map[string]string{})
 	return w, root, coreapi.ProjectInit{Rulebook: "fixture-parent", Source: bookFrom, Version: "0.9.0", ContentHash: hash, Parts: []string{"base"}}
 }

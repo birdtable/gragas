@@ -74,6 +74,9 @@ func projectSaid(e model.ProjectExplained) string {
 		}
 		return fmt.Sprintf("%s: %s apply, against release %s", e.Asked, model.Plural(len(e.Rules), "rule"), e.Release)
 	}
+	if e.Says != nil && len(model.HeldByOwnCheck(e.Says.ProjectChecks)) > 0 && len(e.Says.HeldBy) == 0 {
+		return fmt.Sprintf("%s: held by the project's own check, against release %s", e.Asked, e.Release)
+	}
 	if e.Says != nil && len(e.Says.HeldBy) == 0 {
 		return fmt.Sprintf("%s: no tool enforces it, against release %s", e.Asked, e.Release)
 	}
@@ -150,7 +153,8 @@ func ruleBlocks(t *model.RuleText) []model.Block {
 			out = append(out, model.Note{Text: "reasoning"}, model.List{Items: why})
 		}
 	}
-	if len(t.HeldBy) == 0 {
+	out = append(out, ownCheckNotes(t.ProjectChecks)...)
+	if len(t.HeldBy) == 0 && len(model.HeldByOwnCheck(t.ProjectChecks)) == 0 {
 		out = append(out, model.Note{Text: "no tool enforces this rule: it is read and followed"})
 	}
 	if t.Pair == nil {
@@ -163,6 +167,24 @@ func ruleBlocks(t *model.RuleText) []model.Block {
 	return append(out,
 		model.Note{Text: fmt.Sprintf("good, %s of %s", t.Pair.Good.File, from)}, model.List{Items: lines(t.Pair.Good.Text)},
 		model.Note{Text: fmt.Sprintf("bad, %s of %s", t.Pair.Bad.File, from)}, model.List{Items: lines(t.Pair.Bad.Text)})
+}
+
+// ownCheckNotes says what the project's checks file says of a rule: the
+// command that holds it, why an entry holds nothing, or that it has no effect.
+func ownCheckNotes(rows []model.HeldRow) []model.Block {
+	var out []model.Block
+	held := len(model.HeldByOwnCheck(rows)) > 0
+	for _, r := range rows {
+		switch {
+		case held:
+			out = append(out, model.Note{Text: "held by the project's own check: " + r.Command + "; gragas does not run it or prove it"})
+		case r.State == model.HeldIsMissing:
+			out = append(out, model.Note{Text: "not held by the project's own check: " + r.Why})
+		case r.State == model.HeldIsNoEffect:
+			out = append(out, model.Note{Text: "the project's entry for " + kit.WiredAt(r) + " has no effect: a tool holds the rule"})
+		}
+	}
+	return out
 }
 
 // lines are the lines of a text from a release, one item each, for a screen
@@ -178,7 +200,7 @@ func pathBlocks(e model.ProjectExplained) []model.Block {
 	if len(e.Rules) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "status", Priority: 8}, {Title: "held by", Priority: 9}, {Title: "statement", Priority: 3}}}
 		for _, r := range e.Rules {
-			t.Rows = append(t.Rows, []string{string(r.Rule), r.Status, heldBy(r.HeldBy), firstLine(r.Statement)})
+			t.Rows = append(t.Rows, []string{string(r.Rule), r.Status, holders(r), firstLine(r.Statement)})
 		}
 		return []model.Block{t}
 	}
@@ -186,6 +208,18 @@ func pathBlocks(e model.ProjectExplained) []model.Block {
 		return []model.Block{model.Note{Text: "no part of this project's pin covers " + e.Asked}}
 	}
 	return nil
+}
+
+// holders is who holds a rule of a path as a table cell: its tools, and the
+// project's own check where that holds it.
+func holders(r model.PathRule) string {
+	switch {
+	case len(model.HeldByOwnCheck(r.ProjectChecks)) == 0:
+		return heldBy(r.HeldBy)
+	case len(r.HeldBy) == 0:
+		return "the project's own check"
+	}
+	return heldBy(r.HeldBy) + "; the project's own check"
 }
 
 // mostKeys is the keys of one tool a cell names; the JSON document has all.

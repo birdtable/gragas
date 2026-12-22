@@ -72,6 +72,9 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 			}
 		}
 	}
+	if err := r.addHeld(ctx, &out); err != nil {
+		return model.ProjectExplained{}, err
+	}
 	if out.Subject == model.SubjectEntry && len(out.Observations) == 0 && len(out.NotRead) == 0 {
 		// a line neither the release nor the config holds: no rule explains it
 		out.Observations = append(out.Observations, model.ObservedEntry{Tool: asked[0], Key: asked[1], Word: model.ObservedUnmapped, Rules: []model.RuleID{},

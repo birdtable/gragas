@@ -11,3 +11,4 @@ a-b	a\\b
 drive-dir	C:\\dir\\
 drive-dir-line	gragas rule new --name 'C:\\dir\\'
 msys-drive-dir-line	MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' gragas gen -C 'C:\\dir\\'
+drive-marked-dir	C:\\work\\vendor\\@team\\alpha\\1.0.0

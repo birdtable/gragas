@@ -157,6 +157,34 @@ func TestTheCensusFindsEachReason(t *testing.T) {
 	}
 }
 
+// TestOsMethodsAreFollowedThroughAField: a method of os that reaches what
+// differs through a field of another package's type is found, and the same
+// shape in another package is not followed.
+func TestOsMethodsAreFollowedThroughAField(t *testing.T) {
+	t.Parallel()
+	file := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
+	user := func(pkg string) *fstest.MapFile {
+		return file("package " + pkg + "\n\nimport \"internal/poll\"\n\ntype File struct{ pfd *poll.FD }\n\nfunc (f *File) Chown() { func() { f.pfd.Fchown() }() }\n")
+	}
+	src := fstest.MapFS{
+		"src/os/common.go":            user("os"),
+		"src/p/common.go":             user("p"),
+		"src/internal/poll/poll.go":   file("package poll\n\ntype FD struct{}\n"),
+		"src/internal/poll/poll_a.go": file("package poll\n\nfunc (*FD) Fchown() {}\n"),
+		"src/internal/poll/poll_b.go": file("package poll\n\nfunc (*FD) Fchown() {}\n"),
+	}
+	c, err := census.Take(t.Context(), fakeGo(dist, map[string]string{
+		"aos": "os common.go\np common.go\ninternal/poll poll.go poll_a.go\n",
+		"bos": "os common.go\np common.go\ninternal/poll poll.go poll_b.go\n",
+	}), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Differ) != 1 || c.Differ[0].Name != "os.File.Chown" || c.Differ[0].Via != "internal/poll..Fchown" {
+		t.Errorf("the census found %v, want os.File.Chown alone, through internal/poll..Fchown", c.Differ)
+	}
+}
+
 func TestACensusWithNothingToReadIsRefused(t *testing.T) {
 	t.Parallel()
 	noFirst := `[{"GOOS": "aos", "GOARCH": "x", "FirstClass": false}]`

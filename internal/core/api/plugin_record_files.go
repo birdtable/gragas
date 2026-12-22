@@ -171,7 +171,7 @@ func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool st
 			for _, c := range cur {
 				writes = append(writes, c.Path)
 			}
-			stale, err := staleRecordings(p, place.root, tool, name, writes)
+			stale, err := staleRecordings(place.tree, place.root, tool, name, writes)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -193,7 +193,7 @@ func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool st
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur, nil },
 	}
-	return NewChange(p, place.root, spec)
+	return NewChange(typedPorts(p, ask.Dir), place.root, spec)
 }
 
 // recordChange is the change that writes what rec holds: the raw output of the
@@ -258,7 +258,7 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + at, After: "written"})
 				lines = append(lines, at)
 			}
-			stale, err := staleRecordings(p, place.root, tool, name, writes)
+			stale, err := staleRecordings(place.tree, place.root, tool, name, writes)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -276,5 +276,5 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur, nil },
 	}
-	return NewChange(p, place.root, spec), nil, nil
+	return NewChange(typedPorts(p, ask.Dir), place.root, spec), nil, nil
 }
