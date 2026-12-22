@@ -27,7 +27,7 @@ const (
 func rulebookMarks() []string {
 	return []string{"rulebook.jsonl", "rulebook.yaml", "rulebook/parts.yaml"}
 }
-func projectMarks() []string { return []string{".gragas/pin.json"} }
+func projectMarks() []string { return []string{pinPath, oldPinPath} }
 
 // placeOf reads the working folder through the Tree port. A folder that cannot
 // be opened or read is neither: the menu then leads with init.

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-sql/ddl"
 	testenv "github.com/birdtable/go-testkit"
 
@@ -61,13 +62,13 @@ func (l *lock) Release(model.Hold) error {
 // rest is left nil and would panic.
 type writer struct {
 	port.Writer
+	root      model.Root // the one root its Tree opened
 	builds    *atomic.Int32
 	replacing chan struct{}
 	release   chan struct{}
-	streamed  *folders
 }
 
-// folders are the private folders a writer was handed a Load's copy for.
+// folders are the private folders a copy was streamed to (Cache.reading).
 type folders struct {
 	mu   sync.Mutex
 	dirs []string
@@ -85,21 +86,16 @@ func (f *folders) all() []string {
 	return append([]string(nil), f.dirs...)
 }
 
-// ReplaceFrom counts, and holds when asked, a copy put in the cache; a Load's
-// private copy of it, at privateName, is written with neither, and its folder
-// is kept in streamed when that is set.
+// ReplaceFrom counts, and holds when asked, a copy put in the cache. As the
+// disk's Writer does, it replaces a plain file alone, in the root it opened.
 func (w writer) ReplaceFrom(root model.Root, path string, src io.Reader) (err error) {
-	if path != privateName {
-		if w.replacing != nil {
-			w.replacing <- struct{}{}
-			<-w.release
-		}
-		w.builds.Add(1)
-	} else if w.streamed != nil {
-		w.streamed.add(string(root))
+	if w.replacing != nil {
+		w.replacing <- struct{}{}
+		<-w.release
 	}
-	full := filepath.Join(string(root), path)
-	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+	w.builds.Add(1)
+	full, err := w.placeOf(root, path)
+	if err != nil {
 		return err
 	}
 	f, err := os.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
@@ -111,16 +107,36 @@ func (w writer) ReplaceFrom(root model.Root, path string, src io.Reader) (err er
 	return err
 }
 
-// Replace writes the digest of a copy, which is no copy and isn't counted.
-func (writer) Replace(root model.Root, path string, data []byte) error {
+// placeOf is where a file is written, its folder made, or the refusal of a
+// root w did not open, of a link where the folder is, and of a name that
+// something other than a plain file has.
+func (w writer) placeOf(root model.Root, path string) (string, error) {
+	if root != w.root {
+		return "", fmt.Errorf("root %q was not opened, only %q was", root, w.root)
+	}
 	full := filepath.Join(string(root), path)
-	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+	if info, err := os.Lstat(filepath.Dir(full)); err == nil && !info.IsDir() {
+		return "", fmt.Errorf("replace %s: its folder is a link or a file", path)
+	}
+	if info, err := os.Lstat(full); err == nil && !info.Mode().IsRegular() {
+		return "", fmt.Errorf("replace %s: not a plain file", path)
+	}
+	return full, os.MkdirAll(filepath.Dir(full), 0o700)
+}
+
+// Replace writes the digest of a copy, which is no copy and isn't counted.
+func (w writer) Replace(root model.Root, path string, data []byte) error {
+	full, err := w.placeOf(root, path)
+	if err != nil {
 		return err
 	}
 	return os.WriteFile(full, data, 0o600)
 }
 
-func (writer) Remove(root model.Root, path string) error {
+func (w writer) Remove(root model.Root, path string) error {
+	if root != w.root {
+		return fmt.Errorf("root %q was not opened, only %q was", root, w.root)
+	}
 	full := filepath.Join(string(root), path)
 	info, err := os.Lstat(full)
 	switch {
@@ -137,7 +153,8 @@ func (writer) Remove(root model.Root, path string) error {
 // cacheOf is a Cache in a fresh folder whose copies are counted in builds.
 func cacheOf(t *testing.T, threshold int, builds *atomic.Int32) *Cache {
 	t.Helper()
-	return &Cache{Dir: t.TempDir(), Version: "v1", Threshold: threshold, Lock: &lock{}, Writer: writer{builds: builds}}
+	dir := model.Root(t.TempDir())
+	return &Cache{Dir: dir, Version: "v1", Threshold: threshold, Lock: &lock{}, Writer: writer{root: dir, builds: builds}}
 }
 
 // threeRows are the files of three rows; second is the second parent.
@@ -162,7 +179,7 @@ func loadWith(t *testing.T, c *Cache, second string) port.Rulebook {
 // copies are the copies in c's version folder.
 func copies(t *testing.T, c *Cache) []string {
 	t.Helper()
-	found, err := filepath.Glob(filepath.Join(c.Dir, c.Version, "*"+suffix))
+	found, err := filepath.Glob(filepath.Join(string(c.Dir), c.Version, "*"+suffix))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +197,7 @@ func TestBelowTheThresholdTheFilesAreLoadedAndNoCopyIsBuilt(t *testing.T) {
 	if n := builds.Load(); n != 0 {
 		t.Fatalf("below the threshold %d copies were built; want none", n)
 	}
-	if entries, _ := os.ReadDir(c.Dir); len(entries) != 0 {
+	if entries, _ := os.ReadDir(string(c.Dir)); len(entries) != 0 {
 		t.Fatalf("below the threshold the cache holds %d entries; want none", len(entries))
 	}
 }
@@ -306,7 +323,7 @@ func TestASweepLeavesTheNewestCopiesAndNothingButCopiesGo(t *testing.T) {
 	later := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 	var planted []string
 	for i := range keptCopies + 2 {
-		path := filepath.Join(c.Dir, []string{c.Version, "v0"}[i%2], fmt.Sprintf("%02d%s", i, suffix))
+		path := filepath.Join(string(c.Dir), []string{c.Version, "v0"}[i%2], fmt.Sprintf("%02d%s", i, suffix))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -321,7 +338,7 @@ func TestASweepLeavesTheNewestCopiesAndNothingButCopiesGo(t *testing.T) {
 		}
 		planted = append(planted, path)
 	}
-	others := []string{filepath.Join(c.Dir, "v0", "notes.txt"), filepath.Join(c.Dir, "lockfile")}
+	others := []string{filepath.Join(string(c.Dir), "v0", "notes.txt"), filepath.Join(string(c.Dir), "lockfile")}
 	for _, f := range others {
 		if err := os.WriteFile(f, []byte("no copy"), 0o600); err != nil {
 			t.Fatal(err)
@@ -352,7 +369,7 @@ func TestTwoBuildersAtOnceTakeTheLockAndBuildOnce(t *testing.T) {
 	var builds atomic.Int32
 	c := cacheOf(t, 1, &builds)
 	l := &lock{waiting: make(chan struct{}, 2)}
-	w := writer{builds: &builds, replacing: make(chan struct{}, 2), release: make(chan struct{})}
+	w := writer{root: c.Dir, builds: &builds, replacing: make(chan struct{}, 2), release: make(chan struct{})}
 	c.Lock, c.Writer = l, w
 	s := WithCache(fileOf(), c)
 	rbs := make([]port.Rulebook, 2)
@@ -496,7 +513,7 @@ func TestACancelledLoadOfTheCopyStreamsNothingAndLeavesNoFolderBehind(t *testing
 		t.Fatalf("copies %v; want the one copy to open", built)
 	}
 	var streamed folders
-	c.Writer = writer{builds: &builds, streamed: &streamed}
+	c.reading = streamed.add
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, rb, err := c.open(ctx, filepath.Dir(built[0]), filepath.Base(built[0]), limits())
@@ -570,11 +587,11 @@ func TestAFolderOrALinkNamedLikeACopyIsPassedOverAndFailsNoLoad(t *testing.T) {
 	}
 	var planted []string
 	for _, version := range []string{c.Version, "v0"} {
-		folder := filepath.Join(c.Dir, version, "folder"+suffix)
+		folder := filepath.Join(string(c.Dir), version, "folder"+suffix)
 		if err := os.MkdirAll(folder, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		link := filepath.Join(c.Dir, version, "link"+suffix)
+		link := filepath.Join(string(c.Dir), version, "link"+suffix)
 		testenv.Link(t, target, link)
 		planted = append(planted, folder, link)
 	}
@@ -603,10 +620,10 @@ func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
 	c := cacheOf(t, 1, &builds)
-	c.Writer = refusing{writer{builds: &builds}}
+	c.Writer = refusing{writer{root: c.Dir, builds: &builds}}
 	var told []string
 	c.Report = func(msg string) { told = append(told, msg) }
-	stale := filepath.Join(c.Dir, "v0", "x"+suffix)
+	stale := filepath.Join(string(c.Dir), "v0", "x"+suffix)
 	if err := os.MkdirAll(filepath.Dir(stale), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -614,7 +631,7 @@ func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
 	for i := range keptCopies {
 		path := stale
 		if i > 0 {
-			path = filepath.Join(c.Dir, "v0", fmt.Sprintf("newer%d%s", i, suffix))
+			path = filepath.Join(string(c.Dir), "v0", fmt.Sprintf("newer%d%s", i, suffix))
 		}
 		if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 			t.Fatal(err)
@@ -635,5 +652,83 @@ func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
 	}
 	if len(told) != 1 || !strings.Contains(told[0], "x"+suffix) {
 		t.Fatalf("Report was told %q; want the one stale copy named", told)
+	}
+}
+
+// TestAPrivateCopyIsThisAccountsAlone: no other account reads or writes the
+// file a Load opens.
+func TestAPrivateCopyIsThisAccountsAlone(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := private(dir, strings.NewReader("whole")); err != nil {
+		t.Fatal(err)
+	}
+	trusttest.Perm(t, filepath.Join(dir, privateName), 0o600)
+}
+
+// TestAPrivateCopyIsWrittenWhereNothingIs: a file or a link at the private
+// copy's name is refused and nothing is written through it.
+func TestAPrivateCopyIsWrittenWhereNothingIs(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := private(dir, strings.NewReader("whole")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, privateName)); err != nil || string(got) != "whole" {
+		t.Errorf("the private copy holds %q, %v; want it whole", got, err)
+	}
+	if err := private(dir, strings.NewReader("second")); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("a file at the name: %v; want it refused", err)
+	}
+	linked := t.TempDir()
+	for _, target := range []string{"kept", "missing"} {
+		if target == "kept" {
+			if err := os.WriteFile(filepath.Join(linked, target), []byte("kept"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		link := filepath.Join(linked, privateName)
+		testenv.Link(t, target, link)
+		if err := private(linked, strings.NewReader("through")); !errors.Is(err, fs.ErrExist) {
+			t.Errorf("a link to a file %s: %v; want it refused", target, err)
+		}
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := os.ReadFile(filepath.Join(linked, "kept")); err != nil || string(got) != "kept" {
+		t.Errorf("the link's target holds %q, %v; want it untouched", got, err)
+	}
+	if _, err := os.Lstat(filepath.Join(linked, "missing")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a file was made through a link: %v", err)
+	}
+}
+
+// TestALinkAtTheVersionsFolderIsNoCopy: a whole copy behind a link at the
+// version's name is not read, and nothing is written there.
+// Risk: a rulebook is answered from a folder that is not the cache's.
+func TestALinkAtTheVersionsFolderIsNoCopy(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	var streamed folders
+	c := cacheOf(t, 1, &builds)
+	loadWith(t, c, "p2")
+	version, elsewhere := filepath.Join(string(c.Dir), c.Version), filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.Rename(version, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Link(t, elsewhere, version)
+	before, err := os.ReadDir(elsewhere)
+	if err != nil || len(before) != 2 {
+		t.Fatalf("%d entries, %v; want a copy and its digest", len(before), err)
+	}
+	var said []string
+	c.reading, c.Report = streamed.add, func(msg string) { said = append(said, msg) }
+	loadWith(t, c, "p2")
+	if n := len(streamed.all()); n != 0 || len(said) != 1 || !strings.Contains(said[0], "no speed copy is kept") {
+		t.Errorf("%d copies were read behind the link, and the reports are %q; want none read and one that none is kept", n, said)
+	}
+	if after, err := os.ReadDir(elsewhere); err != nil || len(after) != len(before) {
+		t.Errorf("%d entries behind the link, %v; want the %d of before", len(after), err, len(before))
 	}
 }
