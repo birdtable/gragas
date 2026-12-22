@@ -5,7 +5,9 @@ package model
 // slashes.
 type DocsPage struct {
 	Path string
-	Data []byte
+	// Title names the page where a navigation lists it.
+	Title string
+	Data  []byte
 	// Source is the rows the page was made from, in one form, so that the same
 	// rows give the same digest.
 	Source []byte

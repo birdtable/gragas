@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3980f70a9601942f2c5f526e1ebc42da2c36f678fdb6ba7c6cfae6a705145c89`
+Listing digest: `sha256:d92a91dd47400ccaa560119862b0762d247e1b47009dce241d64c4a7792b5eb1`
 
-Listing sum: `908e5db41b2f02747e68551c72f31e14d319d039c80bd00f6ad6b35ed6b3582b`
+Listing sum: `cf9c5220c63960ef5f1d2a39bc9430fe8fe33b0f7b487017a1817ecc4742d653`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `908e5db41b2f02747e68551c72f31e14d319d039c80bd00f6ad6b35ed6b3582b`
 
 ## internal/model
 
-806 exported names.
+809 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -375,11 +375,14 @@ Listing sum: `908e5db41b2f02747e68551c72f31e14d319d039c80bd00f6ad6b35ed6b3582b`
 - `DocsBody` (const) **experimental**: `DocsPlace = "body"` - The places a docs profile may give a field.
 - `DocsField` (type) **experimental**: `struct{Name string; Place DocsPlace; Column string; Value string; Dimension string}` - DocsField is where one exported field goes and what fills it: a column of a published table or view, or a fixed word.
 - `DocsFrontMatter` (const) **experimental**: `DocsPlace = "front matter"` - The places a docs profile may give a field.
+- `DocsNav` (type) **experimental**: `string` - DocsNav is the form a host takes its navigation in.
+- `DocsNavDocusaurus` (const) **experimental**: `DocsNav = "docusaurus"` - The forms of a navigation fragment.
+- `DocsNavMarkdown` (const) **experimental**: `DocsNav = "markdown"` - The forms of a navigation fragment.
 - `DocsOmitted` (const) **experimental**: `DocsPlace = "omitted"` - The places a docs profile may give a field.
 - `DocsOption` (type) **experimental**: `` struct{Option string `json:"option"`} `` - DocsOption is the option of a tool's config that sets a diagnostic's docs URL (S37).
-- `DocsPage` (type) **experimental**: `struct{Path string; Data []byte; Source []byte; Rendering Rendering}` - DocsPage is one page of a docs export, in bytes.
+- `DocsPage` (type) **experimental**: `struct{Path string; Title string; Data []byte; Source []byte; Rendering Rendering}` - DocsPage is one page of a docs export, in bytes.
 - `DocsPlace` (type) **experimental**: `string` - DocsPlace is where a host takes one exported field (docs/spec.md S49).
-- `DocsProfile` (type) **experimental**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string}` - DocsProfile is how a docs host takes the exported pages.
+- `DocsProfile` (type) **experimental**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string; Nav DocsNav}` - DocsProfile is how a docs host takes the exported pages.
 - `DocsTarget` (type) **experimental**: `struct{Rule string; Guide string; Anchor string; URL string; Explorer string}` - DocsTarget is where a rule's page, or a section of a guide, is published.
 - `Done` (const) **experimental**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **experimental**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
@@ -2123,3 +2126,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.
 - step `6185f9788a0adf4d42d5e664d1024db1ea6d30f1f80fea0ffd11514cd315f29a` the docs export manifest lists the anchors of each page
 - step `807739277837053e4982c8fd48c78387e5a297045596b60fdd76845b82ec4039` model.DocsTarget, where a rule's page or a guide's section is published, experimental
+- step `3f0df46cab0a5e7ae0b4d51d49a112e9bcc96ad5b33ca00836aacb6d708f7e28` a docs profile names its navigation and a page its title

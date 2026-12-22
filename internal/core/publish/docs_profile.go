@@ -63,7 +63,8 @@ func ReadDocsProfile(file, name string, data []byte, has func(column string) boo
 		r.refuse(1, "a profile is an object with fields and urls")
 		return out, r.bad
 	}
-	r.keys(top, "fields", "urls")
+	r.keys(top, "fields", "urls", "nav")
+	out.Nav = r.nav(top)
 	if fields, ok := r.object(top, "fields"); ok {
 		for _, k := range fields.Keys() {
 			if !slices.Contains(docsFields(), k) {
@@ -89,6 +90,22 @@ func ReadDocsProfile(file, name string, data []byte, has func(column string) boo
 		return model.DocsProfile{Name: name}, r.bad
 	}
 	return out, nil
+}
+
+// nav is the form the profile takes its navigation in, "" when it names none.
+func (r *docsReader) nav(m *ordered.Map) model.DocsNav {
+	v, present := m.Get("nav")
+	if !present {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		switch nav := model.DocsNav(s); nav {
+		case model.DocsNavMarkdown, model.DocsNavDocusaurus:
+			return nav
+		}
+	}
+	r.refuse(lineOfKey(m, "nav"), "nav is %q or %q", model.DocsNavMarkdown, model.DocsNavDocusaurus)
+	return ""
 }
 
 // keys refuses a key of m that is none of known.

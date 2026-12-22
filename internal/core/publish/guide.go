@@ -240,6 +240,7 @@ func (b *docsBook) guidePage(g guide, read guideBooks) (model.DocsPage, []string
 	slices.Sort(c.credits)
 	listed := model.Rendering{Rules: c.listed}
 	page, err := b.page("guides", g.ID, text, c.source, listed, slices.Compact(c.credits))
+	page.Title = g.Title
 	return page, c.carried, err
 }
 
@@ -315,7 +316,7 @@ FROM document_tags t JOIN documents d USING (document_id) ORDER BY t.tag_id, d.d
 		}
 		text.WriteString("- " + docsInline(tag[0]) + ": " + shown + "\n")
 	}
-	page := model.DocsPage{Path: "guides.md", Data: []byte(text.String()), Source: []byte(ordered.JSON(source, -1))}
+	page := model.DocsPage{Path: "guides.md", Title: "Guides", Data: []byte(text.String()), Source: []byte(ordered.JSON(source, -1))}
 	page.Rendering = b.listing(page.Path, model.Rendering{Rules: []model.RenderingRule{}}, nil)
 	return page, nil
 }

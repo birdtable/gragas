@@ -661,3 +661,5 @@ changes:
     reason: "the docs export manifest lists the anchors of each page"
   - step: "807739277837053e4982c8fd48c78387e5a297045596b60fdd76845b82ec4039"
     reason: "model.DocsTarget, where a rule's page or a guide's section is published, experimental"
+  - step: "3f0df46cab0a5e7ae0b4d51d49a112e9bcc96ad5b33ca00836aacb6d708f7e28"
+    reason: "a docs profile names its navigation and a page its title"

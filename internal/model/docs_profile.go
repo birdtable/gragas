@@ -23,6 +23,15 @@ type DocsField struct {
 	Dimension string
 }
 
+// DocsNav is the form a host takes its navigation in.
+type DocsNav string
+
+// The forms of a navigation fragment.
+const (
+	DocsNavMarkdown   DocsNav = "markdown"
+	DocsNavDocusaurus DocsNav = "docusaurus"
+)
+
 // DocsProfile is how a docs host takes the exported pages. It is data: it
 // holds no expression, condition or reference.
 type DocsProfile struct {
@@ -33,4 +42,6 @@ type DocsProfile struct {
 	// anchor under the docs base URL, with {table.column} holes.
 	RuleURL  string
 	GuideURL string
+	// Nav is the form of the navigation fragment, "" for a host that takes none.
+	Nav DocsNav
 }

@@ -32,7 +32,9 @@ FROM rules r JOIN rule_standing s USING (rule_id) ORDER BY r.rule_id`,
 	}
 	pages := []model.DocsPage{}
 	for _, r := range rows {
-		page, err := b.rulePage(ruleSource{Rule: r[0], ReplacedBy: r[1], Standing: standingOf(r[2:]), Credits: b.credits[r[0]]})
+		src := ruleSource{Rule: r[0], ReplacedBy: r[1], Standing: standingOf(r[2:]), Credits: b.credits[r[0]]}
+		b.ruled = append(b.ruled, src)
+		page, err := b.rulePage(src)
 		if err != nil {
 			return nil, err
 		}
@@ -82,7 +84,11 @@ func (b *docsBook) rulePage(src ruleSource) (model.DocsPage, error) {
 	if list.Len() > 0 {
 		text += "\n" + list.String()
 	}
-	return b.page("rules", src.Rule, text, src.rows(), listed, src.Credits)
+	page, err := b.page("rules", src.Rule, text, src.rows(), listed, src.Credits)
+	if len(title) > 0 {
+		page.Title = strings.Join(title, ", ")
+	}
+	return page, err
 }
 
 // standingColumn is the column a field takes the standing from: its value is

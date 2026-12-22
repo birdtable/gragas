@@ -171,7 +171,9 @@ func (b *docsBook) done(p *refPage, dir, id, title string) (model.DocsPage, erro
 	if p.rules == nil {
 		p.rules = []model.RenderingRule{}
 	}
-	return b.page(dir, id, text+p.text.String(), source, model.Rendering{Rules: p.rules}, nil)
+	page, err := b.page(dir, id, text+p.text.String(), source, model.Rendering{Rules: p.rules}, nil)
+	page.Title = title
+	return page, err
 }
 
 func (b *docsBook) decisionPage(d model.Decision, rules []string) (model.DocsPage, error) {

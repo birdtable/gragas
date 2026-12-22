@@ -15,5 +15,6 @@
   "urls": {
     "rule": "rules/{rules.rule_id}",
     "guide": "guides/{documents.document_id}#{document_sections.heading}"
-  }
+  },
+  "nav": "markdown"
 }

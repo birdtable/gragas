@@ -22,39 +22,48 @@ type docsBook struct {
 	say wording.Formatter
 	// credits are the attributions of each rule's sources.
 	credits map[string][]string
+	// ruled are the rows of each rule's page, by rule.
+	ruled []ruleSource
 }
 
 // DocsPages are the pages of every rule, tag, decision, source, term and guide,
 // the rule blocks of the guides and the list of them, of the store rb, in the form profile gives, in the order of their paths. Every
 // value comes from a SELECT over the published tables and views, standing
-// among them: none is worked out here.
-func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile) ([]model.DocsPage, error) {
+// among them: none is worked out here. With them go the rows of every rule and
+// the profile's navigation, and the findings of the links.
+func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile) ([]model.DocsPage, []Finding, error) {
 	book, err := readDocsBook(ctx, rb, profile)
 	if err != nil {
-		return nil, fmt.Errorf("docs pages: %w", err)
+		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
 	rules, err := book.rulePages(ctx, rb)
 	if err != nil {
-		return nil, fmt.Errorf("docs pages: %w", err)
+		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
 	tags, err := book.tagPages(ctx, rb)
 	if err != nil {
-		return nil, fmt.Errorf("docs pages: %w", err)
+		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
 	references, err := book.referencePages(ctx, rb)
 	if err != nil {
-		return nil, fmt.Errorf("docs pages: %w", err)
+		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
 	guides, err := book.guidePages(ctx, rb)
 	if err != nil {
-		return nil, fmt.Errorf("docs pages: %w", err)
+		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
 	pages := slices.Concat(rules, tags, references, guides)
 	slices.SortFunc(pages, func(a, b model.DocsPage) int { return strings.Compare(a.Path, b.Path) })
 	for i := range pages {
 		pages[i].Rendering.Anchors = anchorsOf(pages[i].Data)
 	}
-	return pages, nil
+	targets, bad, err := DocsTargets(ctx, rb, profile, pages)
+	if err != nil {
+		return nil, nil, fmt.Errorf("docs pages: %w", err)
+	}
+	pages = append(pages, book.indexes(pages, targets)...)
+	slices.SortFunc(pages, func(a, b model.DocsPage) int { return strings.Compare(a.Path, b.Path) })
+	return pages, bad, nil
 }
 
 func readDocsBook(ctx context.Context, rb port.Rulebook, profile model.DocsProfile) (*docsBook, error) {
@@ -165,7 +174,7 @@ func (b *docsBook) listing(path string, listed model.Rendering, credits []string
 	return listed
 }
 
-// page is the page of id in dir, listed for the manifest with what made it. A
+// page is the page of id in dir, named by its id, listed for the manifest with what made it. A
 // page whose rules' sources credit nobody is credited to the rulebook.
 func (b *docsBook) page(dir, id, text string, source []any, listed model.Rendering, credits []string) (model.DocsPage, error) {
 	path, err := docsPath(dir, id)
@@ -173,5 +182,5 @@ func (b *docsBook) page(dir, id, text string, source []any, listed model.Renderi
 		return model.DocsPage{}, err
 	}
 	listed = b.listing(path, listed, credits)
-	return model.DocsPage{Path: path, Data: []byte(text), Source: []byte(ordered.JSON(source, -1)), Rendering: listed}, nil
+	return model.DocsPage{Path: path, Title: id, Data: []byte(text), Source: []byte(ordered.JSON(source, -1)), Rendering: listed}, nil
 }
