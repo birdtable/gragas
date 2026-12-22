@@ -28,7 +28,13 @@ func bookStandingFiles(ctx context.Context, p port.Ports, root model.Root, contr
 	if err != nil {
 		return nil, err
 	}
-	return standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), chain)
+	files, err := standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), chain)
+	if err != nil {
+		return nil, err
+	}
+	// Only here: a project's query reads no chain, and holds no conflict.
+	conflicts, err := conflictFiles(chain)
+	return append(files, conflicts...), err
 }
 
 // standingFiles are the rows of the standing tables (link.StandingFacts) as
