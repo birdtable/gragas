@@ -233,6 +233,10 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	if script != "" {
 		argv = append([]string{script}, argv...)
 	}
+	// the temp folder is judged first, so its refusal names the tool's run
+	if err := t.versionFolder(os.TempDir(), root); err != nil {
+		return "", err
+	}
 	// the folder is one of the account's own temp folder, apart from the root,
 	// which a later run takes away if this one is killed (hosttrust.FreshFolder)
 	dir, remove, err := hosttrust.FreshFolder([]string{filepath.FromSlash(string(root))}, "gragas-version-")
@@ -240,9 +244,6 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		return "", fmt.Errorf("trust fresh folder: %w", err)
 	}
 	defer func() { err = errors.Join(err, remove()) }()
-	if err := t.versionFolder(dir, root); err != nil {
-		return "", err
-	}
 	l := launch{name: name, shape: "version", path: path, argv: argv, dir: filepath.ToSlash(dir), root: string(root), env: env, wait: cmp.Or(t.cfg.VersionWait, versionDeadline)}
 	if t.cfg.Home == "" {
 		// The probe is given a Home of its own, made for this run and removed

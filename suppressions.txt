@@ -30,7 +30,6 @@ exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffold
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
 exec-args internal/commit_network_test.go # test: builds the stand-in go into the test's temp folder
-exec-args internal/config/testing/standin.go # test helper: withArgs, the words of the stand-in's go build (flags, overlay, temp output); its program is the constant go
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags

@@ -771,7 +771,11 @@ func newWork(parent string) (_ work, err error) {
 // workFolder makes the folder of newWork and answers the call that removes it.
 func workFolder(parent string) (dir string, remove func() error, err error) {
 	if parent == "" {
-		return hosttrust.FreshFolder(nil, ".gragas-")
+		dir, remove, err = hosttrust.FreshFolder(nil, ".gragas-")
+		if err != nil {
+			return "", nil, fmt.Errorf("trust fresh folder: %w", err)
+		}
+		return dir, remove, nil
 	}
 	top, err := os.OpenRoot(parent)
 	if err != nil {
