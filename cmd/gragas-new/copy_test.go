@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
@@ -391,8 +392,26 @@ func snapshotOf(t *testing.T, repo string) string {
 	// The pinned tools' link is left out of the index, as the copy leaves it
 	// out: git reads a junction as a folder and would walk the whole of
 	// .tools, past git's longest path.
-	gitIn(t, snap, "add", "--force", "--", ".", ":(exclude).tools")
+	addTree(t, snap)
 	return snap
+}
+
+// addLimit bounds the one git that adds the whole tree. It reads and hashes
+// every file, which on a busy Windows runner takes past the two minutes
+// configtest.GitRun gives a test's git.
+const addLimit = 8 * time.Minute
+
+// addTree stages all of the copy at dir but the tools' link, in the
+// environment gitIn gives git, under addLimit.
+func addTree(t *testing.T, dir string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), addLimit)
+	defer cancel()
+	c := exec.CommandContext(ctx, "git", "add", "--force", "--", ".", ":(exclude).tools")
+	c.Env = gittest.Git(dir)
+	if out, ok := inCopy(dir, c); !ok {
+		t.Fatalf("git add in %s: %v:\n%s", dir, ctx.Err(), out)
+	}
 }
 
 // TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater: planted, a file
