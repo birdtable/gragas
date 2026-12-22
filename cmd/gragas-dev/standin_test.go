@@ -41,7 +41,7 @@ func standInChild() (code int, ok bool) {
 // byte: the tools-check tests plant node's Windows line, a carriage return before its newline.
 const standinNodeFile = "node.out"
 
-// standinNode is the stand-in node of the tools-check tests (X106): it answers
+// standinNode is the stand-in node of the tools-check tests: it answers
 // --version with the bytes of standinNodeFile beside it, and anything else with exit 9.
 func standinNode() int {
 	// tools-check starts node by its path with the bare word as Args[0], so the file is found

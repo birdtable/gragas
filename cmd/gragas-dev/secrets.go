@@ -20,7 +20,7 @@ import (
 )
 
 // runSecrets is `secrets --scan staged|tree|<revisions> --gitleaks file --config file...`: one pass of the
-// secret scan, the Taskfile's secrets-scan, in one process (X171). It was a sh script of
+// secret scan, the Taskfile's secrets-scan, in one process. It was a sh script of
 // mktemp, awk, grep and cat, which Windows ran through go-task's own copies of them; this is the same
 // judgement in Go, and it reads git's log as a stream, so no temp file is made.
 //

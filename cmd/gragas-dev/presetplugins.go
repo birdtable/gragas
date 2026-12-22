@@ -101,7 +101,7 @@ func (p pluginPin) ref() string { return p.name + "@" + p.version }
 
 var (
 	// pluginPinLine's version is the manifest schema's and the lock's: three
-	// whole numbers with no leading zero, so semver orders it (PR 2394).
+	// whole numbers with no leading zero, so semver orders it.
 	pluginPinLine = regexp.MustCompile(`^  ([a-z0-9]+(?:-[a-z0-9]+)*)@((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)): \{(.*)\}$`)
 	hex40         = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	bundleDigest  = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)

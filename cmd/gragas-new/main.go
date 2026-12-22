@@ -4,7 +4,7 @@
 // example to the templates and runs the generator into a copy of the tree.
 // It is built from this repository's Taskfile and is not shipped. It is a
 // command of its own, and not part of gragas-dev, because it links the command
-// tree, which the landing check's closure must not (A60).
+// tree, which the landing check's closure must not.
 //
 // main is the only place that exits (go.errors.4).
 package main

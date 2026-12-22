@@ -13,7 +13,7 @@ import (
 )
 
 // runToolsGo is `tools-go --platform goos/goarch id=package...`: the go tools'
-// part of task tools in one process (X107). Each tool that is
+// part of task tools in one process. Each tool that is
 // missing from .tools/bin, is not built from tools/go.sum or is not the sha256
 // tools.yaml pins (tools-check's own judgement, goToolProblem) is removed and
 // built again with the stated build of tools.yaml's header. The file is
