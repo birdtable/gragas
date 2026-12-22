@@ -39,6 +39,9 @@ const (
 	// folderPlugins holds plugins/<tool>/<version>/, a plugin's manifest
 	// and module.
 	folderPlugins = "plugins"
+	// folderLicense is the rulebook's licence, at the folder's root as at
+	// the rulebook's.
+	folderLicense = "LICENSE"
 	// folderCheckers holds the owner's checker code, by its name.
 	folderCheckers = "checkers"
 	// GoAnalyzers is the name the Go analyzers' source is held under in
@@ -55,6 +58,7 @@ func RefusalOf(err error) (*model.Refusal, bool, error) { return refusalOf(err) 
 type folderAsk struct {
 	ask    ReleaseAsk
 	dir    string
+	tables bool
 	maps   []release.RuleMap
 	before model.Changelog
 }
@@ -77,6 +81,13 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	body, err := EncodeBundle(p, b, f.ask.Releases.Contracts)
 	if err := add(FolderBundle, body, err); err != nil {
 		return nil, nil, err
+	}
+	if f.tables {
+		tables, err := releasedTables(p.Tree, f.ask.Root, f.dir, b.Book, plan.Version)
+		if err != nil {
+			return nil, nil, err
+		}
+		files = append(files, tables...)
 	}
 	log, err := contract.EncodeChangelog(changelog)
 	if err := add(FolderChangelog, log, err); err != nil {
@@ -106,6 +117,11 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		return nil, nil, err
 	}
 	files = append(files, pairs...)
+	license, err := licenseOf(p, f.ask.Root, f.dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	files = append(files, license...)
 	owned, inputs, err := ownerFiles(ctx, p, f.ask.Inputs)
 	if err != nil {
 		return nil, nil, err
@@ -163,6 +179,21 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 	return presets, plugins, nil
 }
 
+// licenseOf is the LICENSE at the root of the rulebook in dir, as it is, or
+// no file where there is none. A link or a folder of that name is the read's
+// error.
+func licenseOf(p port.Ports, root model.Root, dir string) ([]model.File, error) {
+	at := below(dir, folderLicense)
+	data, err := p.Tree.Read(root, at)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("read %s: %w", at, err)
+	}
+	return []model.File{{Path: folderLicense, Data: data}}, nil
+}
+
 // filesBelow is every file below dir in root, each at its path below dir
 // placed under at, as the files they are.
 func filesBelow(p port.Ports, root model.Root, dir, at string) ([]model.File, error) {
@@ -214,12 +245,9 @@ func fingerprintOf(ctx context.Context, p port.Ports, files []model.File) (sum s
 // that exists already is refused, for a release folder is written once and
 // never over another. The lock of out is held while the folder is written.
 func writeFolder(ctx context.Context, p port.Ports, out, version string, files []model.File, want string) error {
-	root, err := p.Tree.Open(out)
-	if errors.Is(err, fs.ErrNotExist) {
-		return &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", out), Hint: "make the folder the releases are written in, then run this again"}
-	}
+	root, err := ReleasesFolder(p, out)
 	if err != nil {
-		return fmt.Errorf("open %s: %w", out, err)
+		return err
 	}
 	hold, err := p.Lock.Take(ctx, root, model.RootLock)
 	if err != nil {
@@ -244,6 +272,19 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 		return fmt.Errorf("the release folder written at %s sums to %s, not the %s planned", path.Join(out, version), got, want)
 	}
 	return nil
+}
+
+// ReleasesFolder opens out, the folder releases are written in; one that is
+// not there is refused, by a plan of a release as by its write.
+func ReleasesFolder(p port.Ports, out string) (model.Root, error) {
+	root, err := p.Tree.Open(out)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", out), Hint: "make the folder the releases are written in, then run this again"}
+	}
+	if err != nil {
+		return "", fmt.Errorf("open %s: %w", out, err)
+	}
+	return root, nil
 }
 
 // writeLocked is writeFolder's writes, under the lock of root.

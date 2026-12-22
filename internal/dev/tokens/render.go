@@ -68,7 +68,7 @@ func (d Document) scaleDecls() []decl {
 	for _, s := range []struct {
 		kind  string
 		scale map[string]string
-	}{{"space", d.Spacing}, {"radius", d.Radius}} {
+	}{{"space", d.Spacing}, {"radius", d.Radius}, {"size", d.Size}} {
 		for _, n := range sortedKeys(s.scale) {
 			out = append(out, decl{property(s.kind, n), s.scale[n]})
 		}
@@ -135,6 +135,9 @@ func (d Document) Theme() []byte {
 	}
 	for _, n := range sortedKeys(d.Radius) {
 		fmt.Fprintf(&b, "  --radius-%s: var(%s);\n", n, property("radius", n))
+	}
+	for _, n := range sortedKeys(d.Size) {
+		fmt.Fprintf(&b, "  --text-%s: var(%s);\n", n, property("size", n))
 	}
 	for _, n := range sortedKeys(d.Shadow) {
 		fmt.Fprintf(&b, "  --shadow-%s: var(%s);\n", n, property("shadow", n))

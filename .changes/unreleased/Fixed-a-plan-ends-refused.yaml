@@ -1,0 +1,8 @@
+kind: Fixed
+body: >-
+  **A run whose plan stops over a release gragas refuses ends refused, with exit code 5.** This holds for every command
+  that plans before it writes, such as `gragas upgrade`, `gragas preset`, `gragas waive` and `gragas baseline`, where the
+  release changes on this machine between the first read and the plan. Such a run ended failed, with exit code 1. The
+  answer names the run and the next step, and says so where files were put back. A run that was not put back whole still
+  ends failed, with exit code 1, and a fault, such as a disk that broke, ends as it did.
+time: 2026-12-22T14:40:00.000000000+01:00

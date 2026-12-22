@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/birdtable/go-shell/shell"
@@ -126,11 +127,61 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Por
 	}
 }
 
+// copyVersion is the format of the speed copy, its folder's name, and
+// copyThreshold the rows from which a rulebook is copied. Measured on
+// 2026-12-22: a load from the files takes about 1.1 s at 387 rows and at
+// 1600, and one from a copy about 0.2 s, so the rows of an example rulebook
+// are under the threshold and every rulebook of some forty rules is over it.
+const (
+	copyVersion   = "v1"
+	copyThreshold = 300
+)
+
+// copiedStore is the Store of the read commands: the plain one's files and
+// fill with the speed copy, kept in a folder of the cache folder that is made
+// and judged at the first load. report is told of a fault of the copy, which
+// fails no load.
+func copiedStore(tree *hostfs.Tree, cfg config.Config, lock port.Lock, report func(string)) port.Store {
+	if cfg.CacheDir == "" {
+		return hoststore.New(storeFiles(), cfg.Mounts, coreapi.StoreFill()...)
+	}
+	return hoststore.WithCache(storeFiles(), &hoststore.Cache{
+		Folder: sync.OnceValues(func() (model.Root, error) { return copyFolder(tree, cfg) }), Version: copyVersion, Threshold: copyThreshold,
+		Lock: lock, Writer: hostfs.Writer{Tree: tree}, Mounts: cfg.Mounts, Report: report,
+	}, coreapi.StoreFill()...)
+}
+
+// copyFolder is the folder of the speed copies under the cache folder, made
+// and judged, as tree opens it.
+func copyFolder(tree *hostfs.Tree, cfg config.Config) (model.Root, error) {
+	dir, err := filepath.Abs(filepath.Join(cfg.CacheDir, config.CopyFolder))
+	if err != nil {
+		return "", fmt.Errorf("the cache folder could not be found: %w", err)
+	}
+	// A cache a variable moved may lie in what a clone carries.
+	var apart []string
+	if !cfg.DefaultCache(config.SystemHome) {
+		if apart, err = carriedRoots(tree, "")(); err != nil {
+			return "", err
+		}
+	}
+	if err := hoststore.CopyFolder(dir, cfg.Mounts, apart); err != nil {
+		return "", fmt.Errorf("copy folder: %w", err)
+	}
+	root, err := tree.Open(dir)
+	if err != nil {
+		return "", fmt.Errorf("the copy folder could not be opened: %w", err)
+	}
+	return root, nil
+}
+
 // storeFiles is the file of every table a load takes: the published ones and
 // the project's.
 func storeFiles() map[string]string {
 	out := contract.TableFiles()
 	maps.Copy(out, contract.ProjectTableFiles())
+	maps.Copy(out, contract.StandingTableFiles())
+	maps.Copy(out, contract.HistoryTableFiles())
 	return out
 }
 
@@ -371,7 +422,9 @@ func main() {
 		steps = 0
 	}
 	w.Steps = tools(cfg, steps)
+	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, func(msg string) { fmt.Fprintln(os.Stderr, "gragas:", msg) }))
 	code := runTree(ctx, root.Process{
+		ReadStore:   read,
 		Args:        os.Args[1:],
 		Stdout:      os.Stdout,
 		Stamped:     version,
@@ -382,6 +435,7 @@ func main() {
 		TOML:        toml.Reader{},
 		World:       w,
 		Contract:    jsonschema.Embedded(w.Assets, contractSchemas),
+		Explorer:    assets.Explorer(w.Assets),
 		Readers:     coreapi.LoadReaders(w.Assets),
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: diag,
@@ -402,9 +456,11 @@ func main() {
 // removal that fails is said on stderr, and the command's ending stands.
 func runTree(ctx context.Context, p root.Process) int {
 	code := root.Execute(ctx, p)
-	if kept, ok := p.World.Store.(io.Closer); ok {
-		if err := kept.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, "gragas: the loaded rulebook's folder was not removed:", err)
+	for _, s := range []port.Store{p.World.Store, p.ReadStore} {
+		if kept, ok := s.(io.Closer); ok {
+			if err := kept.Close(); err != nil {
+				fmt.Fprintln(os.Stderr, "gragas: the loaded rulebook's folder was not removed:", err)
+			}
 		}
 	}
 	return code

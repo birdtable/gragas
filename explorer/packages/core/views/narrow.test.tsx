@@ -23,7 +23,7 @@ import { RulesView } from "./rules/rules-view.tsx";
 import * as rules from "./rules/rules-view.stories.tsx";
 import * as standing from "./standing/standing.stories.tsx";
 import * as terms from "./terms/terms.stories.tsx";
-import { bundleOf, snapshot } from "./terms/fixture.ts";
+import { bundleOf, snapshot, rowsOf } from "./terms/fixture.ts";
 import { toolsView } from "./tools/selectors.ts";
 import { ToolsBody } from "./tools/tools.tsx";
 import * as tools from "./tools/tools.stories.tsx";
@@ -72,9 +72,14 @@ function regions<T>(value: T): readonly (readonly [string, DataState<T>])[] {
 const ruleId = bundleOf().rules[0]?.id ?? "";
 
 function rulePage(bundle: Bundle): Case[] {
-  return regions(bundle).map(([name, region]) => ({
+  return regions(rowsOf(bundle)).map(([name, region]) => ({
     name,
-    ui: () => createElement(RuleRegion, { region, id: ruleId, onRetry: none }),
+    ui: () =>
+      createElement(RuleRegion, {
+        region,
+        id: ruleId,
+        onRetry: none,
+      }),
   }));
 }
 
@@ -126,7 +131,7 @@ const longCases: readonly (readonly [string, Case[]])[] = [
   ["rule", rulePage(long())],
   [
     "rules",
-    regions(long()).map(([name, region]) => ({
+    regions(rowsOf(long()).rows).map(([name, region]) => ({
       name,
       ui: () =>
         createElement(RulesView, {
@@ -139,7 +144,7 @@ const longCases: readonly (readonly [string, Case[]])[] = [
   ],
   [
     "tools",
-    regions(toolsView(long())).map(([name, state]) => ({
+    regions(toolsView(rowsOf(long()))).map(([name, state]) => ({
       name,
       ui: () =>
         createElement(ToolsBody, {

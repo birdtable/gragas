@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
 )
@@ -36,7 +37,7 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 			s.dieSaying("gragas --help", "no command given, and nobody to ask which one", "see `gragas --help`")
 			return exitErr(exit.Usage)
 		}
-		argv, picked := s.menu()
+		argv, picked := s.menu(ctx)
 		if !picked {
 			return nil // backed out of the menu: an answer, and nothing to say
 		}
@@ -87,13 +88,6 @@ Exit codes: 0 done, 1 refused or failed, 2 usage,
 3 busy, 4 not ready.`
 }
 
-// place is what the working folder is: the commands help and the menu offer
-// follow it. The Tree port is required, so it is read as given; a folder it
-// cannot open is neither (placeOf).
-func (s *session) place() Place {
-	return placeOf(s.p.World.Tree)
-}
-
 // stopHeard is the line a run says on standard error when a signal has
 // cancelled it: the run ends at its next step, on failed.
 const stopHeard = "stopping on a signal (%v): the run ends at its next step"
@@ -138,8 +132,12 @@ func (s *session) preRun(c *cobra.Command, _ []string) error {
 // mayWrite is a command that writes on this run: one that carries the
 // writes annotation and was given --apply.
 func mayWrite(c *cobra.Command) bool {
-	if _, ok := c.Annotations[writes]; !ok {
+	how, ok := c.Annotations[writes]
+	if !ok {
 		return false
+	}
+	if how == kit.WritesAlways || how == kit.WritesBoth {
+		return true
 	}
 	if apply, err := c.Flags().GetBool("apply"); err != nil || !apply {
 		return false
@@ -154,8 +152,8 @@ func mayWrite(c *cobra.Command) bool {
 // menu offers the commands that fit the working folder at a terminal and
 // returns the argv picked. It collects and never applies: the command it
 // returns runs with its own form.
-func (s *session) menu() ([]string, bool) {
-	picked, ok := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), s.place()), menuHint)
+func (s *session) menu(ctx context.Context) ([]string, bool) {
+	picked, ok := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), s.place(ctx)), menuHint)
 	if !ok || picked == "" {
 		return nil, false
 	}

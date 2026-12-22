@@ -25,6 +25,7 @@ const embed = embedRequested(window.location.hash);
 const source: DataSource = {
   base: build.dataBase ?? pageBase(document),
   inline: documentBlocks(document),
+  program: build.program,
 };
 const router = createAppRouter({
   client: createExplorerClient(),

@@ -3,15 +3,16 @@
 // It owns no URL. A link inside the element, or a page's new search, becomes a
 // `gragas-navigate` event on the element; a host router that cancels it sets
 // `location` itself, and a host that does not leaves the element to move on
-// its own. The bundle is read from `src` only once the element is on a page.
+// its own. Data is read from where `src` says only once the element is on a page.
 import {
-  bundleQuery,
+  rowsQuery,
   createExplorerClient,
   createMessages,
   documentBase,
   missingFrame,
   viewMarks,
   type DataSource,
+  rowsFile,
 } from "@gragas/core";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -33,6 +34,7 @@ import {
   type Resolved,
 } from "./location.ts";
 import { views, viewStyles, wideViews } from "./compose.ts";
+import { pageSource } from "./env.ts";
 import ground from "./ground.css?inline";
 
 const say = createMessages("en");
@@ -45,7 +47,7 @@ export interface NavigateDetail {
 }
 
 export interface ExplorerProps {
-  /** The bundle's URL (bundle.json), or the folder that holds it. */
+  /** The rulebook's folder, ending in a slash, or its bundle.json. */
   readonly src?: string | undefined;
   readonly view?: string | undefined;
   readonly part?: string | undefined;
@@ -86,8 +88,7 @@ function refusalText(refusal: Refusal): string {
 function Notices({
   source,
 }: Readonly<{ source: DataSource }>): ReactElement | null {
-  const bundle = useQuery(bundleQuery(source));
-  const value = bundle.data?.value ?? null;
+  const value = useQuery(rowsQuery(source)).data?.value ?? null;
   if (value === null || !viewMarks(value).unreleased) return null;
   return <p role="note">{say("shell.unreleased")}</p>;
 }
@@ -139,10 +140,7 @@ export function Explorer(props: ExplorerProps): ReactElement {
     () =>
       src === undefined || src === ""
         ? null
-        : {
-            base: documentBase(src, document.baseURI),
-            inline: { read: () => undefined },
-          },
+        : pageSource(documentBase(src, document.baseURI)),
     [src],
   );
 
@@ -204,7 +202,7 @@ export function Explorer(props: ExplorerProps): ReactElement {
   if (source === null)
     body = (
       <section data-view="data" data-state="missing">
-        <p role="alert">{missingFrame("bundle.json")}</p>
+        <p role="alert">{missingFrame(rowsFile)}</p>
       </section>
     );
   else if (!resolved.ok)

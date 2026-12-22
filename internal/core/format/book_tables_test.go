@@ -1,6 +1,7 @@
 package format
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -69,7 +70,9 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		for _, p := range r.Pairs {
 			add(pairsQuery, id, strconv.Itoa(p.Number), string(p.Target))
 		}
-		for _, b := range r.Bindings {
+		for i, b := range r.Bindings {
+			// b is a copy: its row is at the place its position gives.
+			b.Place = i + 1
 			add(bindingsQuery, bindingCells(id, b)...)
 		}
 		add(standingQuery, id, standing)
@@ -121,7 +124,7 @@ func bindingCells(id string, b model.Binding) []any {
 		pair = strconv.Itoa(b.Pair)
 	}
 	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason),
-		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker)}
+		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), strconv.Itoa(cmp.Or(b.Place, 1))}
 }
 
 func nullable(s string) any {
@@ -352,7 +355,7 @@ func TestBadTablesAreRefused(t *testing.T) {
 			push(m, matchersQuery, "web", "path", "web/**")
 			push(m, matchersQuery, "web", "dependency", nil)
 			push(m, scopesQuery, "a.b.1", "s", "web", "kind", "false")
-		}), `the tag "web" of the scope "s" has a matcher that is no path`},
+		}), `the rule "a.b.1": the tag "web" of the scope "s" has a matcher that is no path`},
 		{"a scope that names a layer", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", "base", "layer", "false") }), `names the layer "base"`},
 		{"a rule with two scopes", edit(func(m map[string]model.StoreRows) {
 			push(m, scopesQuery, "a.b.1", "s", "cli", "kind", "false")

@@ -30,72 +30,85 @@ type unit struct {
 // .git. The count is the packages that walk found, 0 when git's index was
 // read: the caller says so in a row (walkedRow), since a walk counts a
 // manifest git does not track. A walk that finds none found what the index
-// would have, so it is 0 too.
-func projectUnits(ctx context.Context, tree port.Tree, repo fs.FS, l project.Loaded, ask ProjectAsk) ([]unit, int, error) {
+// would have, so it is 0 too. A nested project's folders are no units, and the
+// last answer says which folders those projects are (project.NestedOf).
+func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk) ([]unit, int, project.Nested, error) {
+	tree := p.Tree
 	names := project.Names(ask.Files)
 	if names.Manifest == "" {
-		return []unit{{dir: l.Folder, scope: project.Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}}}, 0, nil
+		return []unit{{dir: l.Folder, scope: project.Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}}}, 0, project.Nested{}, nil
 	}
-	dirs, walked, err := manifestDirs(ctx, repo, l, names.Manifest, ask.OpenHistory)
+	dirs, nested, walked, err := manifestDirs(ctx, p, repo, l, names.Manifest, ask.OpenHistory)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nested, err
 	}
 	out := make([]unit, 0, len(dirs)+1)
 	for _, dir := range append([]string{l.Folder}, dirs...) {
 		s, err := project.ScopeOf(tree, l, names, dir)
 		if err != nil {
-			return nil, 0, fmt.Errorf("the scope of a folder could not be read: %w", err)
+			return nil, 0, nested, fmt.Errorf("the scope of a folder could not be read: %w", err)
 		}
 		if len(s.Widened) > 0 {
-			return nil, 0, &project.FileError{Finding: s.Widened[0]}
+			return nil, 0, nested, &project.FileError{Finding: s.Widened[0]}
 		}
 		out = append(out, unit{dir: dir, scope: s})
 	}
 	if !walked {
-		return out, 0, nil
+		return out, 0, nested, nil
 	}
-	return out, len(dirs), nil
+	return out, len(dirs), nested, nil
 }
 
 // manifestDirs are the folders below the pin's folder, in path order, that
 // hold a manifest named manifest: from the index when the history opens and
 // reads, else from a walk of the work tree, and whether they came from the
-// walk.
-func manifestDirs(ctx context.Context, repo fs.FS, l project.Loaded, manifest string, open func() (port.History, error)) ([]string, bool, error) {
-	var paths []string
-	tracked, ok := trackedPaths(ctx, l.Root, open)
-	if ok {
-		paths = tracked
-	} else {
-		start := l.Folder
-		if start == "" {
-			start = "."
-		}
-		err := fs.WalkDir(repo, start, func(p string, d fs.DirEntry, err error) error {
-			switch {
-			case err != nil:
-				return err
-			case d.IsDir() && d.Name() == ".git":
-				return fs.SkipDir
-			case !d.IsDir():
-				paths = append(paths, p)
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, false, fmt.Errorf("look for the packages' manifests: %w", err)
-		}
+// walk. A folder of a nested project is left out, and the nested projects are
+// answered too.
+func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.Loaded, manifest string, open func() (port.History, error)) ([]string, project.Nested, bool, error) {
+	paths, walked, err := repoPaths(ctx, repo, l.Root, l.Folder, open)
+	if err != nil {
+		return nil, project.Nested{}, false, fmt.Errorf("look for the packages' manifests: %w", err)
 	}
+	nested := project.NestedOf(ports.Tree, ports.FileNames, l, paths)
 	var out []string
 	for _, p := range paths {
 		dir, ok := strings.CutSuffix(p, "/"+manifest)
-		if !ok || dir == l.Folder || l.Folder != "" && !strings.HasPrefix(dir, l.Folder+"/") {
+		if !ok || dir == l.Folder || l.Folder != "" && !strings.HasPrefix(dir, l.Folder+"/") || nested.Holds(dir) {
 			continue
 		}
 		out = append(out, dir)
 	}
 	slices.Sort(out)
-	return slices.Compact(out), !ok, nil
+	return slices.Compact(out), nested, walked, nil
+}
+
+// repoPaths are the files check looks among: those git's index holds when the
+// history opens and reads, else those a walk of the work tree finds below
+// folder, which skips .git, and whether they came from the walk.
+func repoPaths(ctx context.Context, repo fs.FS, root model.Root, folder string, open func() (port.History, error)) ([]string, bool, error) {
+	if tracked, ok := trackedPaths(ctx, root, open); ok {
+		return tracked, false, nil
+	}
+	start := folder
+	if start == "" {
+		start = "."
+	}
+	var paths []string
+	err := fs.WalkDir(repo, start, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && d.Name() == ".git":
+			return fs.SkipDir
+		case !d.IsDir():
+			paths = append(paths, p)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, true, fmt.Errorf("walk the work tree: %w", err)
+	}
+	return paths, true, nil
 }
 
 // unitRows are the not-checked rows of the units: the kinds row when the pin
@@ -110,6 +123,19 @@ func unitRows(sc scoped, pinPath string, walked int) []model.NotChecked {
 	}
 	if walked > 0 {
 		out = append(out, model.NotChecked{Msg: walkedRow(walked)})
+	}
+	return out
+}
+
+// nestedRows name each nested project, which was not checked here, and each
+// folder whose pin makes none, with why.
+func nestedRows(n project.Nested) []model.NotChecked {
+	var out []model.NotChecked
+	for _, dir := range n.Projects {
+		out = append(out, model.NotChecked{Msg: dir + ": a project of its own, not checked here"})
+	}
+	for _, r := range n.Refused {
+		out = append(out, model.NotChecked{Msg: r.Path + ": " + r.Msg + "; it is no project of its own, so it is checked here"})
 	}
 	return out
 }

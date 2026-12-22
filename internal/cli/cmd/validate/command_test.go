@@ -31,6 +31,7 @@ type session struct {
 	kit.Projects  // nor this
 	kit.Releases  // nor this
 	kit.Plugins   // nor this
+	kit.Exports   // nor this
 	json, sarif   bool
 	got           model.Validation
 	err           error

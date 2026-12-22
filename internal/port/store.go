@@ -43,6 +43,15 @@ type Definition struct {
 	Query string // the one SELECT that makes its rows
 }
 
+// A Named is a param of Select bound to the placeholder of its name, $name in
+// the query, where a plain param is bound to a placeholder by its place. Value
+// is a value a plain param may be, or a []string, which is bound as one list. A
+// query is given named params alone or plain ones alone.
+type Named struct {
+	Name  string // the placeholder's name, without its $
+	Value any
+}
+
 // Store makes a store the core asks questions of from table values and the
 // bytes of files, both handed over by the caller: the port reads no folder,
 // takes no path and holds no table, view or rule of the product. The
@@ -65,10 +74,10 @@ type Store interface {
 // releases it, and every method after Close matches ErrClosed.
 type Rulebook interface {
 	// Select runs query, which must be one SELECT statement, with params bound
-	// to its placeholders in order, and answers every row. A value of params is
-	// a value and never part of the text. Anything but one SELECT matches
-	// ErrNotSelect and runs nothing; a statement the store cannot run is an
-	// error that says why, and answers no rows.
+	// to its placeholders in order, or by name for a Named, and answers every
+	// row. A value of params is a value and never part of the text. Anything but one SELECT matches
+	// ErrNotSelect and runs nothing; a statement the store cannot run is a
+	// *model.QueryStopped, and answers no rows.
 	Select(ctx context.Context, query string, params ...any) (model.StoreRows, error)
 	// Close releases the store. A second Close does nothing.
 	Close() error

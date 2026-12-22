@@ -5,6 +5,9 @@ package wording
 // is added here when the engine first says it.
 func Words() map[string]string {
 	return map[string]string{
+		"mark.blocked":      "blocked",
+		"mark.trial":        "trial",
+		"mark.unproven":     "unproven",
 		"standing.advisory": "advisory",
 		"standing.enforced": "enforced",
 		"standing.marked":   "{standing}, {mark}",

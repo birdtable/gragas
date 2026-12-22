@@ -54,6 +54,7 @@
   [data-part] *,
   [data-part] *::before,
   [data-part] *::after {
+    /* The reader asked for no motion: this outweighs every part's own rule. */
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;

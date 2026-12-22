@@ -15,17 +15,17 @@
 
 .gr-tile-label {
   color: var(--gr-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--gr-size-xs);
 }
 
 .gr-tile-value {
   color: var(--gr-text-ink);
-  font-size: 1.5rem;
+  font-size: var(--gr-size-xl);
   font-weight: 600;
   line-height: 2rem;
 }
 
 .gr-tile-note {
   color: var(--gr-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--gr-size-xs);
 }

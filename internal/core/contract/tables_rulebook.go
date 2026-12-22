@@ -47,12 +47,20 @@ func rulebook() ddl.Table {
 			{Name: "decision_required", Type: ddl.Bool, Comment: "true: a change of a rule names a decision"},
 			{Name: "trial_releases", Type: ddl.Integer, Check: "trial_releases >= 1", Comment: "the releases a rule is on trial for"},
 			{Name: "review_days", Type: ddl.Integer, Check: "review_days >= 1", Comment: "the days between reviews of a rule"},
+			setting(model.SettingSizeGuard, "the size guard of an answer, in tokens; left out: gragas's own"),
+			setting(model.SettingCopyThreshold, "the rows of a rulebook from which the store keeps a copy of it; left out: gragas's own"),
 			required("licence_rules", "the licence of the rules"),
 			optional("licence_checker_code", "the licence of the checker code"),
 			optional("licence_presets", "the licence of the presets"),
 		},
 		PrimaryKey: []string{"only_row"},
 	}
+}
+
+// setting is a column by which a rulebook sets one of model.SettingNames for
+// the projects it judges, over gragas's own value.
+func setting(name, comment string) ddl.Column {
+	return ddl.Column{Name: name, Type: ddl.Integer, Nullable: true, Check: name + " >= 1", Comment: comment}
 }
 
 // rulebookOwners are who owns the rulebook.

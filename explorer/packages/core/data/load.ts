@@ -5,15 +5,19 @@
 // carrying one closed `LoadFailure`, so the query client keeps the last good
 // data and the data region reads the failure; nothing here retries or caches.
 import {
-  BundleDocument,
   ProofResult,
   ReportDocument,
   parse,
   type Problem,
 } from "@gragas/contract";
 import * as z from "zod";
+import { RowsDocument, type RowsDocumentValue } from "./rows.gen.ts";
 
-export type DocumentFile = "bundle.json" | "report.json" | "proof.json";
+export type DocumentFile =
+  "bundle.json" | "report.json" | "proof.json" | "rows.json";
+
+/** The program's version a page has when its build was given none. */
+export const unstampedProgram = "v0.0.0-dev";
 
 export type LoadFailure =
   | { readonly kind: "missing"; readonly file: DocumentFile }
@@ -72,6 +76,11 @@ export interface DataSource {
   /** The absolute URL the hosted documents sit beside, ending in a slash. */
   readonly base: string;
   readonly inline: InlineBlocks;
+  /**
+   * The version of the program this page was built with, which rows.json must
+   * carry; unstampedProgram when the build names none.
+   */
+  readonly program?: string | undefined;
 }
 
 async function fetched(
@@ -110,6 +119,13 @@ function json(file: DocumentFile, text: string): unknown {
   }
 }
 
+function problemsOf(error: z.ZodError): Problem[] {
+  return error.issues.map((issue) => ({
+    path: issue.path.map(String).join("."),
+    message: issue.message,
+  }));
+}
+
 async function document<S extends z.ZodType>(
   source: DataSource,
   file: DocumentFile,
@@ -134,15 +150,44 @@ async function document<S extends z.ZodType>(
   }
 }
 
-export type BundleValue = z.output<typeof BundleDocument>;
 export type ReportValue = z.output<typeof ReportDocument>;
-
-export function loadBundle(source: DataSource): Promise<Loaded<BundleValue>> {
-  return document(source, "bundle.json", BundleDocument);
-}
 
 export function loadReport(source: DataSource): Promise<Loaded<ReportValue>> {
   return document(source, "report.json", ReportDocument);
+}
+
+const WrittenSchema = z.looseObject({ program: z.string() });
+
+/**
+ * The page's rows, the program's own document and no part of the published
+ * contract: the page and the program ship together, so rows of another version
+ * are not ready, whatever their shape.
+ */
+export async function loadRows(
+  source: DataSource,
+): Promise<Loaded<RowsDocumentValue>> {
+  const file = "rows.json";
+  const inline = source.inline.read(file);
+  const found = json(file, inline ?? (await fetched(source, file)));
+  const readerVersion = source.program ?? unstampedProgram;
+  const written = WrittenSchema.safeParse(found);
+  if (written.success && written.data.program !== readerVersion) {
+    throw new LoadError({
+      kind: "not-ready",
+      file,
+      documentVersion: written.data.program,
+      readerVersion,
+    });
+  }
+  const rows = RowsDocument.safeParse(found);
+  if (!rows.success) {
+    const problems = problemsOf(rows.error);
+    throw new LoadError({ kind: "invalid", file, problems });
+  }
+  return {
+    value: rows.data,
+    from: inline === undefined ? "network" : "inline",
+  };
 }
 
 const ProofGridSchema = z.array(ProofResult);
@@ -160,10 +205,7 @@ export async function loadProofGrid(
     json(file, await fetched(source, file)),
   );
   if (!found.success) {
-    const problems = found.error.issues.map((issue) => ({
-      path: issue.path.map(String).join("."),
-      message: issue.message,
-    }));
+    const problems = problemsOf(found.error);
     throw new LoadError({ kind: "invalid", file, problems });
   }
   return { value: found.data, from: "network" };
@@ -172,7 +214,7 @@ export async function loadProofGrid(
 /**
  * The base a hosted copy's documents sit beside when the build names none: the
  * folder of the page itself (`https://wiki.example/explorer/`), so the
- * iframe output fetches `bundle.json` from beside its own `index.html`.
+ * iframe output fetches `rows.json` from beside its own `index.html`.
  */
 export function pageBase(page: Document): string {
   return new URL(".", page.baseURI).href;

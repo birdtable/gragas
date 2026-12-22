@@ -28,7 +28,7 @@
 
 .gr-dialog-title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--gr-size-lg);
 }
 
 .gr-dialog-description {

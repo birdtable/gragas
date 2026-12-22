@@ -17,14 +17,17 @@ import {
   onTestFinished,
   test,
 } from "vitest";
+import * as z from "zod";
 import { themes } from "../../core/test/render.tsx";
+import atlas from "../../../conformance/atlas.json";
 import { tab } from "../../core/test/tab.ts";
 import { close, open, views } from "./open-view.tsx";
 
-const widths = [1440, 390] as const;
-const drawings = themes.flatMap((theme) =>
+const widths = atlas.widths;
+const schemes = z.array(z.enum(themes)).parse(atlas.schemes);
+const drawings = schemes.flatMap((theme) =>
   widths
-    .filter((width) => theme !== "dark" || width === 1440)
+    .filter((width) => theme !== "dark" || width === widths[0])
     .map((width) => ({ theme, width })),
 );
 

@@ -8,6 +8,10 @@ export const freshness = {
   retry: false,
 } as const;
 
+/** What a Retry asks with: what the cache holds counts as old, so the file is
+ * read again. */
+export const askedAgain = { staleTime: 0 } as const;
+
 /**
  * The size above which the standalone packaging no longer inlines the bundle
  * and writes the fetched form instead (docs/architecture.md, the data module).

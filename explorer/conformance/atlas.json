@@ -1,0 +1,597 @@
+{
+  "widths": [1440, 390],
+  "schemes": ["light", "dark"],
+  "engines": ["chromium", "webkit"],
+  "readyOnly": ["plugin-docs", "plugin-portal"],
+  "every": {
+    "shows": [
+      {
+        "id": "standing-in-words",
+        "says": "A standing is told by its word, never by colour alone",
+        "spec": "standing is never shown by colour alone"
+      },
+      {
+        "id": "filters-in-address",
+        "says": "Every filter is in the address",
+        "spec": "every filter is in the URL"
+      },
+      {
+        "id": "unreleased-mark",
+        "says": "An unreleased rulebook carries its mark",
+        "spec": "an unreleased bundle shows its mark on every view"
+      },
+      {
+        "id": "says-packaging",
+        "says": "The iframe, the element and the plugins say they show the rulebook's views",
+        "spec": "the iframe, the web component and the plugins show the rulebook views and say so"
+      }
+    ],
+    "cannot": [
+      {
+        "id": "computes-nothing-else",
+        "says": "Show anything computed from more than the rulebook's documents and, for here, the report",
+        "spec": "Nothing in a view is computed from anything but the bundle and, for here, the report"
+      }
+    ]
+  },
+  "views": [
+    {
+      "view": "rules",
+      "route": "/rules/",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "filters",
+          "says": "The rules, filtered, with filters",
+          "spec": "rules (filtered, with filters and live counts)"
+        },
+        {
+          "id": "live-counts",
+          "says": "Live counts",
+          "spec": "rules (filtered, with filters and live counts)"
+        },
+        {
+          "id": "marks",
+          "says": "Each rule's marks beside its standing",
+          "spec": "Three marks sit beside a standing and never replace it"
+        },
+        {
+          "id": "no-rules",
+          "says": "With no rule, the handbook",
+          "spec": "Zero rules: the coverage and health views say \"no rules\" and the rules view offers the handbook",
+          "waits": "the rules view says the rows hold no rules and offers no handbook"
+        }
+      ],
+      "cannot": [
+        {
+          "id": "seventh-standing",
+          "says": "Show a standing outside the six",
+          "spec": "Standing is derived from status, the bindings and their proof, and has six values"
+        }
+      ],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "also": ["/"],
+      "data": {
+        "rules": ["id", "strength", "status", "standing"],
+        "rule-prose": ["id", "statement"],
+        "marks": ["id", "mark"],
+        "rule-kinds": ["id", "kind"],
+        "rule-tools": ["id", "tool", "rung", "fix"],
+        "rule-owners": ["id", "owner"],
+        "parts": ["slug", "name", "layer"]
+      }
+    },
+    {
+      "view": "rule",
+      "route": "/rules/$id",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "anatomy",
+          "says": "A rule's anatomy",
+          "spec": "rule view with anatomy, bindings, proof grid, history, relations, translations"
+        },
+        {
+          "id": "bindings",
+          "says": "A rule's bindings",
+          "spec": "rule view with anatomy, bindings, proof grid, history, relations, translations"
+        },
+        {
+          "id": "proof-grid",
+          "says": "A rule's proof grid",
+          "spec": "rule view with anatomy, bindings, proof grid, history, relations, translations"
+        },
+        {
+          "id": "history",
+          "says": "A rule's history",
+          "spec": "rule view with anatomy, bindings, proof grid, history, relations, translations"
+        },
+        {
+          "id": "relations",
+          "says": "A rule's relations",
+          "spec": "rule view with anatomy, bindings, proof grid, history, relations, translations"
+        },
+        {
+          "id": "review-question",
+          "says": "A review binding's question",
+          "spec": "A rung-6 binding's key is the review question the reviewer must answer, and its value says when it applies"
+        },
+        {
+          "id": "marks",
+          "says": "The rule's marks beside its standing",
+          "spec": "Three marks sit beside a standing and never replace it"
+        },
+        {
+          "id": "translations",
+          "says": "The rule's translations",
+          "spec": "rule view with anatomy, bindings, proof grid, history, relations, translations",
+          "waits": "no view draws a translation yet"
+        }
+      ],
+      "cannot": [
+        {
+          "id": "review-pass-fail",
+          "says": "Show pass or fail in a review binding's proof",
+          "spec": "The proof grid shows \"reviewed\" in every rung-6 cell, which is the standing, never pass or fail"
+        }
+      ],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "rules": ["id", "strength", "status", "standing"],
+        "rule-prose": ["id", "statement", "reasoning"],
+        "marks": ["id", "mark"],
+        "rule-pairs": ["id", "number", "target"],
+        "rule-bindings": [
+          "id",
+          "tool",
+          "key",
+          "rung",
+          "run_point",
+          "remedy",
+          "pair_path",
+          "question",
+          "proven"
+        ],
+        "rule-decisions": ["id", "slug", "title", "who", "date"],
+        "rule-sources": ["id", "slug", "title", "kind", "locator"],
+        "rule-relations": ["id", "kind", "rule"],
+        "rule-replacements": ["id", "replacement"],
+        "rule-history": [
+          "id",
+          "number",
+          "kind",
+          "made_at",
+          "who",
+          "status_after",
+          "decision"
+        ],
+        "terms": ["slug"]
+      }
+    },
+    {
+      "view": "relations",
+      "route": "/relations/$kind/$id",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "any-entity",
+          "says": "The graph around a rule, decision, source, binding, tool entry, part or term",
+          "spec": "relations (the graph around any entity: rule, decision, source, binding, tool entry, part, term)"
+        }
+      ],
+      "cannot": [],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "rule-prose": ["id", "statement", "reasoning"],
+        "decisions": ["slug", "title"],
+        "sources": ["slug", "title"],
+        "parts": ["slug", "name"],
+        "terms": ["slug"],
+        "bindings": ["id", "tool", "entry"],
+        "rule-sources": ["id", "slug"],
+        "rule-parts": ["id", "part"],
+        "decision-cites": ["id", "kind", "ref"],
+        "checker-tools": ["tool"]
+      }
+    },
+    {
+      "view": "rulebooks",
+      "route": "/rulebooks",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "chain",
+          "says": "The chain",
+          "spec": "rulebooks (chain, imports, rule maps, archived successors)"
+        },
+        {
+          "id": "imports",
+          "says": "The imports",
+          "spec": "rulebooks (chain, imports, rule maps, archived successors)"
+        },
+        {
+          "id": "rule-maps",
+          "says": "The rule maps",
+          "spec": "rulebooks (chain, imports, rule maps, archived successors)"
+        },
+        {
+          "id": "archived",
+          "says": "Archived successors",
+          "spec": "rulebooks (chain, imports, rule maps, archived successors)",
+          "waits": "no row names a successor"
+        }
+      ],
+      "cannot": [],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "identity": [
+          "name",
+          "version",
+          "kind",
+          "contribution",
+          "decision_required",
+          "trial_releases",
+          "review_days",
+          "licence_rules",
+          "licence_checker_code",
+          "licence_presets"
+        ],
+        "extends": ["rulebook", "version"],
+        "imports": ["rulebook", "version", "content_hash"],
+        "import-parts": ["rulebook", "part"]
+      }
+    },
+    {
+      "view": "tools",
+      "route": "/tools",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "tools",
+          "says": "The tools",
+          "spec": "tools and unmapped entries"
+        },
+        {
+          "id": "unmapped",
+          "says": "The unmapped entries",
+          "spec": "tools and unmapped entries",
+          "waits": "nothing writes upstream/<tool>.flat.json yet and no release carries it"
+        },
+        {
+          "id": "after-pin",
+          "says": "An upstream entry added after the pin, as unmapped",
+          "spec": "an upstream entry the preset adds after the pin shows as unmapped",
+          "waits": "nothing writes upstream/<tool>.flat.json yet and no release carries it"
+        }
+      ],
+      "cannot": [],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "rules": ["id", "standing"],
+        "rule-bindings": ["id", "tool", "key", "kind", "rung", "value"],
+        "tool-tested": ["tool", "version"],
+        "tool-adapters": ["tool", "version"]
+      }
+    },
+    {
+      "view": "coverage",
+      "route": "/coverage",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "covered-set",
+          "says": "An upstream preset adopted whole, its entries folded under its rule",
+          "spec": "the coverage view folds the upstream entries under that rule, expandable",
+          "waits": "nothing writes upstream/<tool>.flat.json yet and no release carries it"
+        },
+        {
+          "id": "expandable",
+          "says": "The folded entries expandable",
+          "spec": "the coverage view folds the upstream entries under that rule, expandable",
+          "waits": "nothing writes upstream/<tool>.flat.json yet and no release carries it"
+        },
+        {
+          "id": "no-rules",
+          "says": "With no rule, \"no rules\"",
+          "spec": "Zero rules: the coverage and health views say \"no rules\" and the rules view offers the handbook"
+        }
+      ],
+      "cannot": [
+        {
+          "id": "preset-entry-by-entry",
+          "says": "Count such a preset's entries one by one",
+          "spec": "an upstream preset adopted whole at rung 0 as one covered set under its rung-0 rule"
+        }
+      ],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "rules": ["id", "status", "standing"],
+        "rules-held": ["id"],
+        "coverage-entries": ["id", "tool", "entry", "traced"],
+        "parts": ["slug", "name", "layer"],
+        "extends": ["rulebook", "version"],
+        "rules-imported": ["id"],
+        "identity": ["version"]
+      }
+    },
+    {
+      "view": "standing",
+      "route": "/standing",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "bars",
+          "says": "Standing bars, every standing paintable",
+          "spec": "the screens can paint every state"
+        }
+      ],
+      "cannot": [
+        {
+          "id": "seventh-standing",
+          "says": "Give trial a standing of its own",
+          "spec": "a seventh standing for trial (every filter and count would split)"
+        }
+      ],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "rules": ["id", "standing"],
+        "marks": ["id", "mark"],
+        "rule-kinds": ["id", "kind"],
+        "kinds": ["slug"]
+      }
+    },
+    {
+      "view": "health",
+      "route": "/health",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "seven",
+          "says": "Seven numbers",
+          "spec": "Seven numbers."
+        },
+        {
+          "id": "value-or-reason",
+          "says": "Each number with a value or the reason it has none",
+          "spec": "each has a value or the reason it has none"
+        },
+        {
+          "id": "no-rules",
+          "says": "With no rule, \"no rules\"",
+          "spec": "Zero rules: the coverage and health views say \"no rules\" and the rules view offers the handbook"
+        }
+      ],
+      "cannot": [
+        {
+          "id": "zero-for-missing",
+          "says": "Show 0 for a missing number",
+          "spec": "never both and never a 0 for a missing one"
+        },
+        {
+          "id": "names-a-project",
+          "says": "Name a project",
+          "spec": "health names no project even indirectly"
+        }
+      ],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "identity": ["kind"]
+      }
+    },
+    {
+      "view": "changelog",
+      "route": "/changelog",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "per-release",
+          "says": "Changes per release and rule",
+          "spec": "per release and rule, with consumer action and remedy"
+        },
+        {
+          "id": "consumer-action",
+          "says": "Each change's consumer action",
+          "spec": "per release and rule, with consumer action and remedy"
+        },
+        {
+          "id": "remedy",
+          "says": "Each change's remedy",
+          "spec": "per release and rule, with consumer action and remedy"
+        }
+      ],
+      "cannot": [],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "rules": ["id"]
+      }
+    },
+    {
+      "view": "terms",
+      "route": "/terms",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "definition",
+          "says": "Each term with its definition",
+          "spec": "**Term**: a word defined once"
+        },
+        {
+          "id": "literal",
+          "says": "A term's literal, where it has one",
+          "spec": "it may carry a literal (a header name, a package)"
+        }
+      ],
+      "cannot": [],
+      "markdown": {
+        "waits": "no test holds the docs command's page for this view yet"
+      },
+      "data": {
+        "terms": ["slug", "definition", "literal"],
+        "rule-prose": ["id", "statement", "reasoning"],
+        "rulebook": ["language"]
+      }
+    },
+    {
+      "view": "attention",
+      "route": "/attention",
+      "packagings": [
+        "standalone",
+        "iframe",
+        "element",
+        "plugin-docs",
+        "plugin-portal"
+      ],
+      "shows": [
+        {
+          "id": "kinds",
+          "says": "Per rule, why it needs a person, in eight kinds",
+          "spec": "Attention derives per rule, in eight kinds"
+        }
+      ],
+      "cannot": [
+        {
+          "id": "override-rate",
+          "says": "Say \"high override rate\", since the rulebook carries no report batches",
+          "spec": "high override rate, only when two batches are given"
+        }
+      ],
+      "markdown": {
+        "none": "the docs export writes no attention page"
+      },
+      "data": {
+        "rules": ["id", "strength", "status", "standing"],
+        "marks": ["id", "mark"],
+        "rule-owners": ["id", "owner"],
+        "rule-reviews": ["id", "review_by"],
+        "rule-pairs": ["id"],
+        "rule-bindings": ["id"],
+        "rule-sources": ["id"],
+        "rule-settled": ["id"],
+        "rule-zero-by": ["id", "zero_by"],
+        "rule-trials": ["id"],
+        "conflicts": ["n", "id", "message", "fix"],
+        "rulebook": ["decision_required", "trial_releases"],
+        "not-checked": ["what", "why"]
+      }
+    },
+    {
+      "view": "here",
+      "route": "/here",
+      "packagings": ["standalone"],
+      "shows": [
+        {
+          "id": "no-report",
+          "says": "With no report, how to make one and point here at it",
+          "spec": "No report in standalone: the here view says"
+        },
+        {
+          "id": "other-release-banner",
+          "says": "A report from another release, with a banner",
+          "spec": "A report from another release: a banner and a mark per row that differs"
+        },
+        {
+          "id": "other-release-rows",
+          "says": "A mark on each row that differs",
+          "spec": "A report from another release: a banner and a mark per row that differs"
+        },
+        {
+          "id": "excluded",
+          "says": "An excluded rule greyed with its reason",
+          "spec": "the explorer's here view shows it greyed with the reason"
+        }
+      ],
+      "cannot": [
+        {
+          "id": "outside-standalone",
+          "says": "Be reached in the iframe, the element or a plugin",
+          "spec": "the here view exists only in the standalone packaging"
+        }
+      ],
+      "markdown": {
+        "none": "a project's report is no part of the rulebook's pages"
+      },
+      "data": {
+        "rules": ["id"],
+        "identity": ["version"]
+      }
+    }
+  ]
+}

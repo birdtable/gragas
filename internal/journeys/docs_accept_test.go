@@ -1,0 +1,109 @@
+package journeys
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-files/filestest"
+)
+
+// accepted walks the accept form over the export in pages/ of dir, whose
+// history is the file history: asked, said yes to, holding, and gone once the
+// line or the entry is changed by hand.
+func accepted(t *testing.T, dir, history string, do func(args ...string) result) string {
+	t.Helper()
+	export := []string{"docs", "--profile", "markdown", "--out", "pages"}
+	accept := append(slices.Clip(export), "--accept-omissions")
+	ends(t, "docs", do(export...), 1, "leaves out")
+	before := tree(t, dir)
+	shown := do(accept...)
+	if shown.code == 0 || !strings.Contains(shown.stdout+shown.stderr, "left out by the profile markdown") {
+		t.Errorf("without --apply: exit %d\n%s%s", shown.code, shown.stdout, shown.stderr)
+	}
+	if after := tree(t, dir); after[history] != before[history] || after["pages/rendering-manifest.json"] != before["pages/rendering-manifest.json"] {
+		t.Error("a plan nobody said yes to was written")
+	}
+	ends(t, "accept", do(append(accept, "--apply")...), 0, "done")
+	line := tree(t, dir)[history]
+	if !strings.Contains(line, `"entity":"docs:markdown"`) || !strings.Contains(line, `"field":"omissions"`) {
+		t.Fatalf("the history holds no line of the yes:\n%s", line)
+	}
+	ends(t, "docs after the yes", do(export...), 0, "done")
+	ends(t, "a second yes", do(append(accept, "--apply")...), 0, "nothing to accept")
+
+	write(t, dir, history, before[history])
+	ends(t, "docs with the line gone", do(export...), 1, "has no line in the history")
+	write(t, dir, history, line)
+
+	manifest := read(t, dir, "pages/rendering-manifest.json")
+	_, entry, _ := strings.Cut(manifest, `"set": "`)
+	set, _, _ := strings.Cut(entry, `"`)
+	write(t, dir, "pages/rendering-manifest.json", replaced(t, manifest, set, "sha256:"+strings.Repeat("0", 64), 1))
+	ends(t, "docs with the entry edited", do(export...), 1, "has no line in the history")
+	write(t, dir, "pages/rendering-manifest.json", manifest)
+	lines := strings.Split(strings.TrimSpace(line), "\n")
+	return lines[len(lines)-1]
+}
+
+// Risk: a yes the release or check of a rulebook cannot read, or one that
+// holds with no line of the history behind it.
+func TestDocsAcceptsTheOmissionsOfARulebook(t *testing.T) {
+	t.Parallel()
+	dir := docsBook(t)
+	if r := ruleRun(t, dir, "new", "--concern", "go.errors", "--strength", "must", "--statement", "Return errors, do not panic.", "--apply"); r.code != 0 {
+		t.Fatalf("rule new: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	gitIn(t, dir, env, "init", "-q", "-b", "main")
+	commitAll(t, dir, env)
+	gitIn(t, dir, env, "branch", gateBase)
+	env["GRAGAS_BASE_REF"] = gateBase
+	line := accepted(t, dir, "history.jsonl", func(args ...string) result { return run(t, dir, env, args...) })
+	// A rulebook's reader wants a status on every line.
+	if !strings.Contains(line, `"after":{"status":"active"}`) {
+		t.Errorf("the line of a rulebook holds no status:\n%s", line)
+	}
+
+	outside := filepath.Join(t.TempDir(), "pages")
+	ends(t, "docs outside", run(t, dir, env, "docs", "--profile", "markdown", "--out", outside), 1, "leaves out")
+	ends(t, "a yes outside the history", run(t, dir, env, "docs", "--profile", "markdown", "--out", outside, "--accept-omissions", "--apply"), 2, "below the folder that holds the history")
+
+	commitAll(t, dir, env)
+	ends(t, "check after the yes", run(t, dir, env, "check"), 0, "0 gate findings")
+	ends(t, "release after the yes", run(t, dir, env, "release", "--releases", t.TempDir(), "--apply"), 0, "done")
+}
+
+// Risk: a project whose yes is written beside its history, or is lost.
+func TestDocsAcceptsTheOmissionsOfAProject(t *testing.T) {
+	t.Parallel()
+	dir, env := releasedBook(t)
+	line := accepted(t, dir, ".gragas/history.jsonl", func(args ...string) result { return run(t, dir, env, args...) })
+	if strings.Contains(line, `"after":{`) {
+		t.Errorf("a project's line holds no lifecycle field:\n%s", line)
+	}
+}
+
+// Risk: a profile named by a listed word, said by the accept form.
+func TestDocsAcceptSaysNoListedName(t *testing.T) {
+	t.Parallel()
+	dir := docsBook(t)
+	ends(t, "docs", docsRun(t, dir, "200", "--profile", "markdown", "--out", "pages"), 1, "leaves out")
+	list := filepath.Join(filestest.Private(t), "names.txt")
+	filestest.WriteFile(t, list, []byte("markdown\n"))
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	gitIn(t, dir, env, "init", "-q", "-b", "main")
+	commitAll(t, dir, env)
+	env["GRAGAS_NAMES_FILE"] = list
+
+	for _, out := range []string{"pages", "nowhere"} {
+		r := run(t, dir, env, "docs", "--profile", "markdown", "--out", out, "--accept-omissions")
+		said := r.stdout + r.stderr
+		if r.code == 0 || strings.Contains(said, "the profile markdown") || strings.Contains(said, "profile:markdown") || !strings.Contains(said, "the profile ") {
+			t.Errorf("--out %s: exit %d\n%s", out, r.code, said)
+		}
+	}
+}

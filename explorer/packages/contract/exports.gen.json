@@ -240,6 +240,42 @@
     "summary": "A proposal as a document (spec 16.1)"
   },
   {
+    "name": "RenderingManifestDocument",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": "The files a docs export wrote into one folder (document)"
+  },
+  {
+    "name": "RenderingManifestDocumentAccepted",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderingsRules",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderingsAttributionKind",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderingsAttribution",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderings",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "ReportDocument",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

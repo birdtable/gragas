@@ -157,3 +157,26 @@ func TestListConflictsEndsNotReadyWhereNoPluginCanRankAValue(t *testing.T) {
 		}
 	}
 }
+
+// TestAPluginThatProvidesNoRankRanksAPairUnknown: two values of a tool whose
+// plugin has no rank stay a conflict, as with a hand-written tool, and the
+// read does not end over it.
+// Risk: one differing value of such a tool stops every listing.
+func TestAPluginThatProvidesNoRankRanksAPairUnknown(t *testing.T) {
+	t.Parallel()
+	w, root := listWorld(t, valueBook())
+	p, _ := ranking(w, root, plugin.WordSame)
+	p.Facts.Provides = []plugin.Op{plugin.OpPlan, plugin.OpEntries}
+	asked := 0
+	p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
+		asked++
+		return plugin.RankResponse{}, &plugin.CallError{Code: plugin.CodeUnsupported, Message: "no"}
+	}
+	l, err := coreapi.ListConflicts(context.Background(), w.Ports(), root)
+	if err != nil || len(l.Conflicts) != 1 {
+		t.Fatalf("ListConflicts = %+v, %v; want the one conflict", l, err)
+	}
+	if asked != 0 {
+		t.Errorf("the plugin was asked %d times for a rank it does not provide", asked)
+	}
+}

@@ -1,0 +1,12 @@
+$ gragas query SELECT rule_id FROM package_rules ORDER BY rule_id
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rule_id
+go.errors.1
+1 rule could not be decided: this project declares no kind (kind:cli,
+kind:library): add one to tags in .gragas/pin.json
+
+  done       1 row
+--- stderr

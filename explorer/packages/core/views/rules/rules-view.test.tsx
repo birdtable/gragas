@@ -8,9 +8,9 @@ import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, test } from "vitest";
 import { targetFloor, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { filterRules } from "./selectors.ts";
+import { filterRules, rulesOf } from "./selectors.ts";
 import * as stories from "./rules-view.stories.tsx";
-import { fixtureBundle } from "./rules-view.fixture.ts";
+import { fixtureRows } from "./rules-view.fixture.ts";
 import { RulesView, states, type RulesViewProps } from "./rules-view.tsx";
 import type { Filters } from "./filters.ts";
 
@@ -57,7 +57,7 @@ const ready: RulesViewProps = {
   filters: {},
   onFilters: () => undefined,
   onRetry: () => undefined,
-  region: { state: "ready", file: "bundle.json", value: fixtureBundle },
+  region: { state: "ready", file: "rows.json", value: fixtureRows },
 };
 
 describe("the stories", () => {
@@ -99,7 +99,7 @@ describe("the layout", () => {
 
 describe("the controls", () => {
   const count = (filters: Filters): string =>
-    `${String(filterRules(fixtureBundle.rules, filters, fixtureBundle.structure.parts).length)} of ${String(fixtureBundle.rules.length)} rules match`;
+    `${String(filterRules(rulesOf(fixtureRows), filters, fixtureRows.parts).length)} of ${String(fixtureRows.rules.length)} rules match`;
 
   test("the count line is the selector's count, with and without a filter", async () => {
     shown = framed(ready, 1440);
@@ -160,7 +160,7 @@ describe("the controls", () => {
     shown = framed(ready, 1440);
     await shown.settled();
     const rows = shown.container.querySelectorAll("tbody tr");
-    expect(rows).toHaveLength(fixtureBundle.rules.length);
+    expect(rows).toHaveLength(fixtureRows.rules.length);
     for (const row of rows) {
       expect(row.querySelector("[data-part='status-mark']")).not.toBeNull();
       expect(row.querySelector("a[href^='#/rules/']")).not.toBeNull();

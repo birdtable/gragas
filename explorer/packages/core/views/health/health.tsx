@@ -2,18 +2,20 @@
 // rulebook, with how each is derived written out as text (and as the tile's
 // title, for the pointer), the change of the release from the changelog, and,
 // for an overlay, two labelled sets. `HealthRegion` is plain props: it imports
-// no data layer, so the element and the iframe mount it with a bundle in hand
+// no data layer, so the element and the iframe mount it with the rows in hand
 // (react.components.1). `HealthPage` is the one orchestrator that asks the
 // cache. Every word is the message module's, every number the formatter's.
-import type { BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import type * as z from "zod";
 import {
   keys,
   retryLoad,
   type DataState,
   type Loaded,
+  dataRegion,
+  freshness,
+  type RowsDocumentValue,
+  rowsFile,
 } from "../../data/index.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
@@ -29,7 +31,7 @@ import {
   ErrorFrame,
   Tile,
 } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
+import { hasRelease } from "../../selectors/index.ts";
 import {
   healthView,
   type HealthSet,
@@ -38,8 +40,6 @@ import {
 } from "./selectors.ts";
 import "../../parts/base.css";
 import "./health.css";
-
-type Bundle = z.output<typeof BundleDocument>;
 
 const say = createSay("en");
 const format = createFormatter();
@@ -78,11 +78,13 @@ function TileItem({ tile }: Readonly<{ tile: HealthTile }>): ReactElement {
       <Tile label={say(tile.label)} value={shown(tile)} note={derivation} />
       {tile.proof === null ? null : (
         <p className="gr-health-detail">
-          {say("health.proof.counts", {
-            passed: format.number(tile.proof.passed, 0),
-            ran: format.number(tile.proof.ran, 0),
-            notRun: format.number(tile.proof.notRun, 0),
-          })}
+          {tile.proof.kind === "dash"
+            ? say(tile.proof.reason)
+            : say("health.proof.counts", {
+                passed: format.number(tile.proof.value.passed, 0),
+                ran: format.number(tile.proof.value.ran, 0),
+                notRun: format.number(tile.proof.value.notRun, 0),
+              })}
         </p>
       )}
       <p className="gr-health-detail">
@@ -161,12 +163,17 @@ function Changes({ view }: Readonly<{ view: HealthData }>): ReactElement {
 }
 
 export type HealthRegionProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<RowsDocumentValue>;
   onRetry: () => void;
 }>;
 
-function Content({ bundle }: Readonly<{ bundle: Bundle }>): ReactElement {
-  const view = healthView(bundle);
+function Content({
+  page,
+}: Readonly<{ page: RowsDocumentValue }>): ReactElement {
+  if (!hasRelease(page.documents)) {
+    return <EmptyFrame title={say("absent.no-release")} />;
+  }
+  const view = healthView(page);
   return (
     <>
       {view.sets.map((set) => (
@@ -209,24 +216,27 @@ export function HealthRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} />
+        <Content page={region.value} />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle the shell loaded and hands it down. */
+/** The page: reads the one cached rows the shell loaded and hands them down. */
 export function HealthPage(): ReactElement {
   const client = useQueryClient();
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
+    ...freshness,
   });
+  // A rulebook with no rule still has its release, so no rows are "empty".
+  const region = dataRegion(rowsFile, rows, rows.dataUpdatedAt);
   return (
     <HealthRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={region}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, region.file);
       }}
     />
   );

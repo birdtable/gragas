@@ -1,6 +1,7 @@
 $ gragas prove --apply
 --- 80 columns
 --- screen at the end
+  proving: 0 of 1 case judged
   proving: 1 of 1 case judged
 
 rule         entry                   version  result

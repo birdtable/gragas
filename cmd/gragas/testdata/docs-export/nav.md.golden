@@ -1,0 +1,10 @@
+- Rules
+  - [go.errors.1](rules/go.errors.1.md)
+  - [go.errors.2](rules/go.errors.2.md)
+- Tags
+  - [owner:platform](tags/owner~platform.md)
+- Sources
+  - [Working with errors](sources/wrapping.md)
+- Guides
+  - [Guides](guides.md)
+  - [Errors in Go](guides/errors.md)

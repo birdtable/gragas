@@ -1,0 +1,3 @@
+kind: Removed
+body: '**The explorer''s terms view shows no translations.** The language choice, the list of translations and the stale and fallback marks are gone, since no table of the engine holds a translation. An address with `?lang=` is refused.'
+time: 2026-12-22T08:30:00Z

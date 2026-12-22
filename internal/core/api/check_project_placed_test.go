@@ -40,6 +40,8 @@ type placedProject struct {
 	noMerge   bool              // the release's plugin merges nothing
 	twoOf     bool              // the release's plugin serves the target config beside source
 	install   func(w *porttest.World, root model.Root) *porttest.StandinPlugin
+	release   map[string]string // laid over the release's own files
+	wrap      func(p *port.Ports, a *coreapi.ProjectAsk)
 }
 
 // check runs gragas check in the project.
@@ -96,6 +98,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if c.unshipped {
 		delete(tree, "presets/standin/standin.conf")
 	}
+	maps.Copy(tree, c.release)
 	w.SeedRelease(bookFrom, "v1.0.0", tree)
 	sum := porttest.TreeSum(tree)
 	copied, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.0.0")
@@ -119,7 +122,11 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	files[".gragas/lock.json"] = lock
 	files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.0.0"}` + "\n"
 	w.Seed(string(l.Root), files)
-	got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
+	ports := w.Ports()
+	if c.wrap != nil {
+		c.wrap(&ports, &a)
+	}
+	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(l.Root), ".gragas/pin.json", a)
 	return got, pl, err
 }
 

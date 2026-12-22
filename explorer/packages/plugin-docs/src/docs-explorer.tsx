@@ -22,7 +22,7 @@ export interface DocsHistory {
 }
 
 export interface DocsExplorerProps {
-  /** The bundle's URL (bundle.json), or the folder that holds it. */
+  /** The rulebook's folder, ending in a slash, or its bundle.json. */
   readonly src: string;
   readonly history: DocsHistory;
 }
@@ -54,7 +54,7 @@ export function DocsExplorer(props: DocsExplorerProps): ReactElement {
 }
 
 export interface DocsRouteOptions {
-  /** The bundle's URL (bundle.json), or the folder that holds it. */
+  /** The rulebook's folder, ending in a slash, or its bundle.json. */
   readonly src: string;
   /** The route's path in the site; `/standards/explorer` when not given. */
   readonly path?: string | undefined;

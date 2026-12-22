@@ -5,7 +5,7 @@
 // a route change inside it, the eleven rulebook views open in embed mode with
 // no chrome, and #/here says it is not in this packaging. A test server stands
 // in for the host's; the engine serves nothing.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { engines, type Engine } from "../../../test/engines.ts";
 import { buildPage } from "./page-checks.ts";
 import * as z from "zod";
+import { rowsOf } from "../../core/test/rows.ts";
 
 const HeardListSchema = z.array(
   z.object({ origin: z.string(), data: z.unknown() }),
@@ -101,6 +102,8 @@ let explorerOrigin = "";
 const servers: Server[] = [];
 beforeAll(async () => {
   const out = await buildPage(embedConfig);
+  // The page's rows, served beside the page as bundle.json is.
+  writeFileSync(join(out, "rows.json"), JSON.stringify(rowsOf()));
   const explorer = await serve((path) => {
     const name = path.replace(/^\/explorer\//, "");
     if (name === path) return undefined;

@@ -283,15 +283,18 @@ func TestAnEmptyAnswerSaysWhy(t *testing.T) {
 		name         string
 		asked, known []string
 		want, never  string
+		hidden       int
 	}{
-		{"understood, and no scope held", []string{"README"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\n", "not understood"},
-		{"not in the tree", []string{"nope.go"}, nil, "not understood, so not judged (not in the project's tree): nope.go\n", "nothing applies"},
-		{"one of each", []string{"README", "nope.go"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\nnot understood, so not judged (not in the project's tree): nope.go\n", "\x00"},
+		{"understood, and no scope held", []string{"README"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\n", "not understood", 0},
+		{"not in the tree", []string{"nope.go"}, nil, "not understood, so not judged (not in the project's tree): nope.go\n", "nothing applies", 0},
+		{"one of each", []string{"README", "nope.go"}, []string{"README"}, "nothing applies: no scope held for the 1 paths understood\nnot understood, so not judged (not in the project's tree): nope.go\n", "\x00", 0},
+		{"proposed rules alone", []string{"README"}, []string{"README"}, "no rule in force applies to the 1 paths understood\n1 proposed rule not shown: ask with --all\n", "no scope held", 1},
 	} {
 		g, err := answer.ByScope(nil, c.asked, c.known)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
+		g.Hidden = c.hidden
 		text, err := g.Text(answer.Options{})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
@@ -394,6 +397,56 @@ func TestBadRowsAndAsksAreRefused(t *testing.T) {
 		}
 		if _, err := answer.JSON(g, answer.Options{}); !errors.Is(err, answer.ErrBadColumn) {
 			t.Errorf("JSON with a column named %q: %v, want ErrBadColumn", name, err)
+		}
+	}
+}
+
+// TestProposedRulesAreMarkedAndTheHiddenOnesCounted: a proposed rule's row is
+// in a group of its own that says so, beside the scope's group of rules in
+// force; an answer that leaves proposed rules out says how many.
+func TestProposedRulesAreMarkedAndTheHiddenOnesCounted(t *testing.T) {
+	t.Parallel()
+	held := fileRule("a.go", "go.errors.1", "go-source", answer.File, "Go source", "lang:go")
+	held.Text = "wrap once"
+	proposed := fileRule("a.go", "go.errors.2", "go-source", answer.File, "Go source", "lang:go")
+	proposed.Text, proposed.Proposed = "not yet", true
+	all, err := answer.ByScope([]answer.FileRule{proposed, held}, []string{"a.go"}, []string{"a.go"})
+	if err != nil {
+		t.Fatalf("ByScope: %v", err)
+	}
+	var got []string
+	for _, g := range all.Groups {
+		got = append(got, g.ID+"|"+g.Description+"|"+strings.Join(ids(g.Rows), ","))
+	}
+	want := []string{"go-source|Go source|go.errors.1", "proposed:go-source|proposed, not in force: Go source|go.errors.2"}
+	if !slices.Equal(got, want) {
+		t.Errorf("groups = %q, want %q", got, want)
+	}
+
+	for n, line := range map[int]string{0: "", 1: "1 proposed rule not shown: ask with --all\n", 3: "3 proposed rules not shown: ask with --all\n"} {
+		g, err := answer.ByScope([]answer.FileRule{held}, []string{"a.go"}, []string{"a.go"})
+		if err != nil {
+			t.Fatalf("ByScope: %v", err)
+		}
+		g.Hidden = n
+		text, err := g.Text(answer.Options{})
+		if err != nil {
+			t.Fatalf("Text: %v", err)
+		}
+		if line == "" && strings.Contains(text, "proposed") || !strings.HasSuffix(text, line) {
+			t.Errorf("%d hidden: %q, want it to end %q", n, text, line)
+		}
+		doc, err := g.JSON(answer.Options{})
+		if err != nil {
+			t.Fatalf("JSON: %v", err)
+		}
+		var keys map[string]any
+		if err := json.Unmarshal(doc, &keys); err != nil {
+			t.Fatalf("Unmarshal: %v", err)
+		}
+		held, counted := keys["proposed_not_shown"]
+		if counted != (n > 0) || counted && held != float64(n) {
+			t.Errorf("%d hidden: the document holds %v, %v", n, held, counted)
 		}
 	}
 }

@@ -46,6 +46,9 @@ type Input struct {
 	// SharedSQL is the engine's SQL for the explorer (SharedSQLFile). With no
 	// saved queries, the module is not made.
 	SharedSQL SharedSQL
+	// PageQueries are the explorer page's queries with their columns
+	// (PageRowsFile). With none, the module is not made.
+	PageQueries []PageQuery
 }
 
 // Generate makes every generated file from in, by repository-relative path.
@@ -69,12 +72,8 @@ func Generate(in Input) (map[string][]byte, error) {
 		}
 		maps.Copy(out, plugin)
 	}
-	if in.SharedSQL.SavedQueries != nil {
-		module, err := SharedSQLModule(in.SharedSQL)
-		if err != nil {
-			return nil, err
-		}
-		out[SharedSQLFile] = module
+	if err := sqlModules(in, out); err != nil {
+		return nil, err
 	}
 	out[FieldReferenceFile] = []byte(contract.FieldReference(files, SchemaDir))
 	for p, b := range in.Fixture {
@@ -109,6 +108,26 @@ func Generate(in Input) (map[string][]byte, error) {
 	listed, err := exportsFile(exportNames(t, cons))
 	out[ExportsFile] = listed
 	return out, errors.Join(append(errs, err)...)
+}
+
+// sqlModules adds to out the modules written from the engine's SQL: the shared
+// queries' and the page's rows'.
+func sqlModules(in Input, out map[string][]byte) error {
+	if in.SharedSQL.SavedQueries != nil {
+		module, err := SharedSQLModule(in.SharedSQL)
+		if err != nil {
+			return err
+		}
+		out[SharedSQLFile] = module
+	}
+	if len(in.PageQueries) > 0 {
+		module, err := PageRowsModule(in.PageQueries)
+		if err != nil {
+			return err
+		}
+		out[PageRowsFile] = module
+	}
+	return nil
 }
 
 // ContractPackage is the folder of the TypeScript package that is generated.

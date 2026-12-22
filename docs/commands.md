@@ -17,7 +17,10 @@ Every command gragas has, from the one registry the program is built from. Any c
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | explain | B | listing | nothing | done | explain |
+| query | B | listing | nothing | done, refused, not ready | query |
+| schema | A | listing | nothing | done | schema |
 | preset | B | plan | presets/<tool>/ files, .gragas/presets/<tool>/ files and lock.json in a project | done, findings, declined, refused, not ready | plan |
+| docs | B | listing | the files of --out that rendering-manifest.json names, rendering-manifest.json | done, findings, declined, not ready, refused | docs |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | release (tag) | R | plan | <releases>/<version>/, the version and the tested set in the rulebook, and a line of history.jsonl (release), the tag v<version> and its commit (release tag) | done, declined, refused, not ready, busy | plan |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
@@ -32,6 +35,6 @@ Every command gragas has, from the one registry the program is built from. Any c
 | help | A | listing | nothing | done | help |
 | version | A | listing | nothing | done | version |
 | journal (list, recover, restore) | A | listing | the files an open run changed, and its record (recover) | done, refused | journal |
-| cache (list, clear) | A | listing | the closed runs of the journal, the scratch folders a stopped run left and the tools' cache folders (clear) | done, refused | cache |
+| cache (list, clear) | A | listing | the closed runs of the journal, the scratch folders a stopped run left, the tools' cache folders and the copies of a large rulebook's tables (clear) | done, refused | cache |
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.

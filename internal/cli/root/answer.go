@@ -43,6 +43,10 @@ func result(s *session, tree *cobra.Command, args []string, err error, code int)
 	switch e := s.ended; {
 	case e != nil:
 		r.Ended, r.Msg, r.Next = string(e.word), e.what, cmp.Or(strings.Join(e.lines(), "\n"), e.said)
+		if code == exit.Done {
+			// A hook exits 0 after an end that is not done, and is told the same.
+			code = codeOf(e.word)
+		}
 	case code == exit.Usage:
 		r.Ended = string(model.Usage)
 	case code != exit.Done:

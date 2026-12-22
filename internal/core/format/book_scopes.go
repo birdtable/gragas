@@ -34,7 +34,7 @@ type tagGlobs struct {
 }
 
 // scopeTag is one tag of a scope, as a row gives it.
-type scopeTag struct{ scope, tag, dimension, excluded string }
+type scopeTag struct{ rule, scope, tag, dimension, excluded string }
 
 // readScopes gives each rule its scope and its exemptions. A tag with path
 // matchers is its globs, and one with no matcher is a part or a kind. What model.Rule cannot hold is refused by name.
@@ -78,7 +78,7 @@ func readRuleScopes(ctx context.Context, rb port.Rulebook, x *ruleIndex, matcher
 			rule.Scope = &model.RuleScope{}
 		}
 		at := scopeInto{paths: &rule.Scope.Paths, kinds: &rule.Scope.Kinds, parts: &rule.Scope.Parts}
-		if err := at.add(scopeTag{r[1], r[2], r[3], r[4]}, matchers); err != nil {
+		if err := at.add(scopeTag{r[0], r[1], r[2], r[3], r[4]}, matchers); err != nil {
 			return err
 		}
 	}
@@ -104,7 +104,7 @@ func readExemptions(ctx context.Context, rb port.Rulebook, x *ruleIndex, matcher
 		e := &rule.Exemptions[len(rule.Exemptions)-1]
 		var parts []string
 		at := scopeInto{paths: &e.Paths, kinds: &e.Kinds, parts: &parts}
-		if err := at.add(scopeTag{r[1], r[3], r[4], r[5]}, matchers); err != nil {
+		if err := at.add(scopeTag{r[0], r[1], r[3], r[4], r[5]}, matchers); err != nil {
 			return err
 		}
 		if len(parts) > 0 {
@@ -128,7 +128,7 @@ func (s scopeInto) add(t scopeTag, matchers map[string]tagGlobs) error {
 	case t.excluded == "true":
 		return fmt.Errorf("%w: the scope %q excludes the tag %q, and a rule's scope excludes none", ErrBadTables, t.scope, t.tag)
 	case m.other:
-		return fmt.Errorf("%w: the tag %q of the scope %q has a matcher that is no path, and a rule's scope holds paths", ErrBadTables, t.tag, t.scope)
+		return fmt.Errorf("%w: the rule %q: the tag %q of the scope %q has a matcher that is no path, and a rule's scope holds paths", ErrBadTables, t.rule, t.tag, t.scope)
 	case len(m.paths) > 0:
 		*s.paths = append(*s.paths, m.paths...)
 	case t.dimension == partDimension:

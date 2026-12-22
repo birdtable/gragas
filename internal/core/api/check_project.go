@@ -41,7 +41,8 @@ type ProjectAsk struct {
 	Kept Kept
 	// Releases is the releases cache a book's parent is read from, to resolve
 	// the chain the explain index keeps its preset of.
-	Releases Releases
+	Releases       Releases
+	start, pinFile string // where the pin was found from, to make exports again
 	// Engine is this build's version, as the build recorded it; "" when it
 	// recorded none. A pinned release's engine minimum is held to it.
 	Engine string
@@ -72,6 +73,7 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err := heldAtPin(p.Tree, l); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
+	ask.start, ask.pinFile = start, pinFile
 	out, got, err := checkProject(ctx, p, l, ask)
 	if err != nil {
 		return out, err
@@ -132,7 +134,6 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
 // not vouch for ends the run in the error it is (the run's Halt).
-//
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 //
 // The pinned release is read and verified once, by projectBook, and that copy
@@ -155,7 +156,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ask.Today != nil {
 		date = ask.Today()
 	}
-	units, walked, err := projectUnits(ctx, p.Tree, repo, l, ask)
+	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
@@ -166,7 +167,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
-	if out, err = oldManifestChecks(ctx, p.Tree, repo, l, ask, out); err != nil {
+	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested)...), nested.Projects
+	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
 	if engineRow != "" {
@@ -193,7 +195,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, sources, "no reader is held for this tool, so its rules were not checked")...)
 	}
 	if len(bs) == 0 {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "no rule of the pinned parts binds a tool, so no tool config was judged"})
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: noneBinds(l.Pin.Parts()) + " binds a tool, so no tool config was judged"})
 	}
 	for _, f := range tool.Findings {
 		cf := ConfigFinding(f)
@@ -241,12 +243,16 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, l, ask.Files.Baselines, date, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
-	installed, rows := installedChecks(ctx, p.Tree, l, units, ask, rep.Book.Identity.Tested)
+	rulebook := atRelease(p.Tree, l.Rulebook, got)
+	installed, rows := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
 	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got})
 	halt = errors.Join(halt, unheld)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
+	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook}).AddTo(out)
+	if err := addRenderings(ctx, p, l, ask, rep.names, &out); err != nil {
+		return model.ProjectCheck{}, nil, err
+	}
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)

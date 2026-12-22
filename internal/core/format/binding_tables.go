@@ -13,12 +13,12 @@ import (
 // as its text, so each cell is text or NULL whatever the store's own type.
 const (
 	pairsQuery    = `SELECT rule_id, CAST(number AS VARCHAR) AS number, target FROM example_pairs ORDER BY rule_id, example_pairs.number`
-	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker FROM bindings ORDER BY rule_id, bindings.n`
+	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker, CAST(n AS VARCHAR) AS n FROM bindings ORDER BY rule_id, bindings.n`
 )
 
 // bindingColumns are the columns of bindingsQuery, in its order.
 func bindingColumns() []string {
-	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker"}
+	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker", "n"}
 }
 
 func readPairs(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
@@ -53,6 +53,15 @@ func readBindings(ctx context.Context, rb port.Rulebook, x *ruleIndex, decode JS
 		b, err := bindingRow(r, decode)
 		if err != nil {
 			return err
+		}
+		n, err := number("bindings", "n", r[len(r)-1])
+		if err != nil {
+			return err
+		}
+		// A table may leave a gap in n, which the rows of the standing tables
+		// refer to.
+		if n != len(rule.Bindings)+1 {
+			b.Place = n
 		}
 		rule.Bindings = append(rule.Bindings, b)
 	}

@@ -3,28 +3,28 @@
 // consumer action, remedy and diff link, the filters, the counts against the
 // changelog document the Go side writes, and, by absence, no field the list
 // does not name.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import {
-  BundleDocument,
-  ChangelogDocument,
-  FieldListSchema,
-  parse,
-  recordReads,
-  unlisted,
-} from "@gragas/contract";
+import { ChangelogDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
-import { documents, type Bundle } from "../../test/support.ts";
+import { rowsOf } from "../../test/rows.ts";
+import { documents } from "../../test/support.ts";
 import { changelogView, newestFirst } from "./selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
+const page = rowsOf();
+const view = changelogView(page);
+const entries = page.documents.changelog.flatMap((r) => r.entries);
 
-const bundle = fixture();
-const view = changelogView(bundle);
+/** The view of the page with its releases changed. */
+function changed(
+  change: (
+    release: (typeof page.documents.changelog)[number],
+  ) => (typeof page.documents.changelog)[number],
+): ReturnType<typeof changelogView> {
+  const changelog = page.documents.changelog.map(change);
+  return changelogView({
+    ...page,
+    documents: { ...page.documents, changelog },
+  });
+}
 
 describe("the releases", () => {
   it("are the fixture's three, newest first, each with its bump kind and date", () => {
@@ -53,18 +53,11 @@ describe("the releases", () => {
     ]);
   });
 
-  it("show a dash with its reason when the bundle states no bump or date", () => {
-    const bare = changelogView({
-      ...bundle,
-      changelog: bundle.changelog.map((e) => ({
-        ...e,
-        bump: null,
-        date: null,
-      })),
-    });
+  it("show a dash with its reason when the changelog states no bump or date", () => {
+    const bare = changed((r) => ({ ...r, bump: "", date: "" }));
     expect(bare.releases[0]?.bump).toEqual({
       kind: "dash",
-      reason: "absent.not-in-bundle",
+      reason: "absent.none-recorded",
     });
     expect(bare.releases[0]?.date.kind).toBe("dash");
   });
@@ -74,9 +67,9 @@ describe("the changes", () => {
   const rows = view.releases.flatMap((r) => r.rows);
 
   it("are one row per changelog entry, none lost and none made", () => {
-    expect(rows).toHaveLength(bundle.changelog.length);
-    expect(view.changeCount).toBe(bundle.changelog.length);
-    expect(view.shown).toBe(bundle.changelog.length);
+    expect(rows).toHaveLength(entries.length);
+    expect(view.changeCount).toBe(entries.length);
+    expect(view.shown).toBe(entries.length);
   });
 
   it("carry the action and the remedy as the changelog states them", () => {
@@ -108,15 +101,41 @@ describe("the changes", () => {
     ]);
   });
 
+  it("take no kind of change and no bump the contract does not name", () => {
+    const odd = changed((r) => ({
+      ...r,
+      bump: "huge",
+      entries: r.entries.map((e) => ({ ...e, change: "mangled" })),
+    }));
+    expect(odd.releases[0]?.bump.kind).toBe("dash");
+    expect(
+      odd.releases.flatMap((r) => r.rows).every((r) => r.change === undefined),
+    ).toBe(true);
+    expect(odd.kinds).toEqual([]);
+  });
+
+  it("draw no link for a diff that is not an https address", () => {
+    const hostile = changed((r) => ({
+      ...r,
+      entries: r.entries.map((e) => ({ ...e, diff: "javascript:alert(1)" })),
+    }));
+    expect(
+      hostile.releases.flatMap((r) => r.rows).every((r) => r.diff === null),
+    ).toBe(true);
+  });
+
   it("mark a replaced rule as leaving, still linked to its rule view", () => {
     const gone = rows.find((r) => r.entity === "rule:base.naming.2");
     expect(gone?.leaves).toBe(true);
     expect(gone?.ruleView).toBe(true);
   });
 
-  it("link no rule view for a term or for a rule the bundle does not hold", () => {
+  it("link no rule view for a term or for a rule the rulebook does not hold", () => {
     expect(rows.find((r) => r.entity === "term:gate")?.ruleView).toBe(false);
-    const orphan = changelogView({ ...bundle, rules: [] });
+    const orphan = changelogView({
+      ...page,
+      rows: { ...page.rows, rules: [] },
+    });
     expect(orphan.releases.flatMap((r) => r.rows).some((r) => r.ruleView)).toBe(
       false,
     );
@@ -125,16 +144,16 @@ describe("the changes", () => {
 
 describe("the filters", () => {
   it("keep one kind of change, and drop a release left with none", () => {
-    const only = changelogView(bundle, { change: "replaced" });
+    const only = changelogView(page, { change: "replaced" });
     expect(only.releases.map((r) => r.version)).toEqual(["1.1.0"]);
     expect(only.shown).toBe(1);
-    expect(only.changeCount).toBe(bundle.changelog.length);
+    expect(only.changeCount).toBe(entries.length);
   });
 
   it("keep the changes with no action, or those with one", () => {
-    const none = changelogView(bundle, { action: "none" });
-    const some = changelogView(bundle, { action: "some" });
-    expect(none.shown + some.shown).toBe(bundle.changelog.length);
+    const none = changelogView(page, { action: "none" });
+    const some = changelogView(page, { action: "some" });
+    expect(none.shown + some.shown).toBe(entries.length);
     expect(
       none.releases
         .flatMap((r) => r.rows)
@@ -143,13 +162,13 @@ describe("the filters", () => {
   });
 
   it("combine, and can leave nothing", () => {
-    expect(changelogView(bundle, { change: "retired" }).releases).toEqual([]);
-    expect(
-      changelogView(bundle, { change: "added", action: "some" }).shown,
-    ).toBe(1);
+    expect(changelogView(page, { change: "retired" }).releases).toEqual([]);
+    expect(changelogView(page, { change: "added", action: "some" }).shown).toBe(
+      1,
+    );
   });
 
-  it("offer only the kinds the bundle holds", () => {
+  it("offer only the kinds the changelog holds", () => {
     expect(view.kinds).toEqual(["added", "changed", "replaced"]);
   });
 });
@@ -184,25 +203,5 @@ describe("agreement with the changelog document", () => {
         );
       }
     }
-  });
-});
-
-describe("the bundle's own words", () => {
-  it("reads only the bundle, and only fields the list names", () => {
-    const recorder = recordReads(bundle);
-    changelogView(recorder.value, { change: "added", action: "some" });
-    const reads = recorder.reads();
-    expect(reads.length).toBeGreaterThan(3);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "changelog", "bundle", reads)).toEqual([]);
   });
 });

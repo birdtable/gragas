@@ -20,6 +20,9 @@
   overflow-wrap: anywhere;
 }
 
+/* A rule an overlay dropped is greyed, its standing with it (spec S33). */
+[data-part="here-rule"][data-observation="excluded"],
+[data-part="here-rule"][data-observation="excluded"] [data-part="status-mark"],
 .gr-here-from,
 [data-part="here-other-release"] {
   color: var(--gr-text-muted);

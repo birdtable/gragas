@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -43,9 +42,14 @@ func TestInitOverASourceWithNoBuiltReleaseNamesGragasRelease(t *testing.T) {
 			}
 			f.Version, f.ContentHash = newest, ""
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-			ref, ok := errors.AsType[*release.Refused](out.Cause)
-			if out.Word == model.Done || !ok || ref.Cause != c.cause || !strings.Contains(out.Cause.Error(), release.MadeFirst) {
-				t.Errorf("ends %s, %v; want it %s, saying %q", out.Word, out.Cause, c.cause, release.MadeFirst)
+			if out.Word != model.Refused || out.Refusal == nil {
+				t.Fatalf("ends %s, %v; want it refused", out.Word, out.Cause)
+			}
+			if said := out.Refusal.Observed(); !strings.Contains(said, "refused ("+string(c.cause)+")") || !strings.Contains(said, release.MadeFirst) {
+				t.Errorf("the refusal says %q; want it %s, saying %q", said, c.cause, release.MadeFirst)
+			}
+			if next := strings.Join(out.Refusal.Steps(), "\n"); next != "ask the maintainer of fixture-parent for a release made with gragas release" {
+				t.Errorf("the next step is %q", next)
 			}
 			if got := filesOf(t, w, root); len(got) != 0 {
 				t.Errorf("a refused release left %v", got)

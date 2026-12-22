@@ -111,7 +111,8 @@ type Fetched struct {
 //   - the tree's fingerprint, Remote.Sum of it, is not the one the message
 //     states or the hash given (HashMismatch);
 //   - an entry of the tree is no plain file (FileNotPlain);
-//   - the tree, held to those hashes, has no bundle (FileMissing).
+//   - the tree, held to those hashes, has no bundle and no rulebook table
+//     (FileMissing).
 //
 // The fingerprint is always computed from the tree fetched. Each file of it
 // is listed by its digest in the answer, computed here, since no list is
@@ -171,7 +172,7 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 
 // keeps reports whether the copy r refuses stays where it is: one that is not
 // below the cache, which is not this engine's to remove, and one that has the
-// content hash the caller gave and no bundle. That one is the tree meant, so
+// content hash the caller gave and no bundle or rulebook table. That one is the tree meant, so
 // fetching it again gives the same tree, and every read of it is refused.
 func (w Want) keeps(r *Refused) bool {
 	return r.Cause == Outside || r.Cause == FileMissing && w.ContentHash != ""
@@ -245,9 +246,14 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	if err != nil {
 		return Fetched{}, unready(err, want)
 	}
-	for _, expected := range []struct{ by, hash string }{{"the tag's message", stated}, {fieldOf(want), want.ContentHash}} {
+	for _, expected := range []struct {
+		by, hash string
+		given    bool
+	}{{"the tag's message", stated, false}, {fieldOf(want), want.ContentHash, true}} {
 		if expected.hash != "" && got != expected.hash {
-			return Fetched{}, refuse(HashMismatch, "%s gives %s, and release %s of %s has %s: it is not the release that was meant, and it is not used", expected.by, expected.hash, want.Version, clip(want.Source), got)
+			r := refuse(HashMismatch, "%s gives %s, and release %s of %s has %s: it is not the release that was meant, and it is not used", expected.by, expected.hash, want.Version, clip(want.Source), got)
+			r.Given = expected.given
+			return Fetched{}, r
 		}
 	}
 	list, err := listTree(tree, book)
@@ -321,6 +327,8 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 		return List{}, fmt.Errorf("list the release's files: %w", err)
 	}
 	out := List{}
+	// the bytes of the files a release is read by, whichever form wins
+	heads := map[string][]byte{}
 	for _, e := range entries {
 		switch {
 		case e.Special || e.Link:
@@ -337,15 +345,24 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 			return List{}, readFault(e.Path, err, FileNotPlain)
 		}
 		out.Files = append(out.Files, Entry{Path: e.Path, Digest: digest.Hex(data)})
-		if e.Path == BundlePath {
-			if err = contractOf(data, &out); err != nil {
-				return List{}, err
-			}
+		if e.Path == BundlePath || e.Path == RulebookTable {
+			heads[e.Path] = data
 		}
 	}
 	slices.SortFunc(out.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
-	if out.Contract == "" {
-		return List{}, notBuilt(FileMissing, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", BundlePath)
+	switch Form(out) {
+	case BundlePath:
+		if err = contractOf(heads[BundlePath], &out); err != nil {
+			return List{}, err
+		}
+	case RulebookTable:
+		line, err := rulebookOf(heads[RulebookTable])
+		if err != nil {
+			return List{}, err
+		}
+		out.Contract = line.contract
+	default:
+		return List{}, notBuilt(FileMissing, "the release holds no %s and no %s, so no contract it is written to is known and none of its rules can be read", BundlePath, RulebookTable)
 	}
 	return out, contractReads(out.Contract)
 }

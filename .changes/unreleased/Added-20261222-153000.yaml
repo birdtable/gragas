@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas query` has a table `rule_trials`: each release that shipped a rule that is on trial now, numbered in release order. A rulebook's folder counts its release tags; a project reads what the pinned release lists. Where the releases cannot be counted, the answer says why."
+time: 2026-12-22T15:30:00Z

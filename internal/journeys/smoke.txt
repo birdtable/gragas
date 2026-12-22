@@ -8,6 +8,7 @@
 # no line, a line with no command, or a test that is not there is red.
 validate TestTheValidateGoldens
 coverage TestTheCoverageGoldens
+docs TestTheDocsCommandGoldens
 tools TestTheToolsGoldens
 init TestInitThenValidateEndsDoneWithZeroRules
 check TestTheCheckGoldens
@@ -19,6 +20,8 @@ fetch TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain
 status TestStatusSaysWhatAppliesAndEndsDone
 contract TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings
 explain TestTheExplainGoldens
+query TestTheQueryGoldens
+schema TestTheSchemaGoldens
 preset TestPresetJSONSaysWrittenOnlyForARunThatEndedDone
 prove TestProveShowsItsCasesWritesTheGridWithApplyAndShowsItAgain
 release TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease

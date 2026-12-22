@@ -5,6 +5,7 @@ export {
   RulesView,
   countsFor,
   filterRules,
+  rulesOf,
   groupByPart,
   type Filters,
   type RulesViewProps,

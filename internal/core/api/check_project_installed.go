@@ -43,14 +43,15 @@ const theLock = "the lock"
 // cannot be opened, does not know where a build lies, and says so in a row that
 // names no tool: the tools' own rows say what their rules lost by it.
 // Nothing is written and nothing is fetched.
-func installedChecks(ctx context.Context, tree port.Tree, l project.Loaded, units []unit, ask ProjectAsk, tested *model.Tested) ([]model.GateFinding, []model.NotChecked) {
+func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, units []unit, ask ProjectAsk, tested *model.Tested) ([]model.GateFinding, []model.NotChecked) {
+	tree := rulebook.tree
 	held := l.Records.Lock
 	version := held.ReleaseVersion() // "" with no lock
 	if version == "" {
 		return nil, nil
 	}
 	out := heldInstalled(tree, l.Root, l.Folder, held.Tools, theLock)
-	locates, err := installLocates(ctx, tree, l.Rulebook, ask.Plugins, tested)
+	locates, err := installLocates(ctx, rulebook, ask.Plugins, tested)
 	if err != nil {
 		return out, []model.NotChecked{{Msg: "the installed build was not held to the lock: " + err.Error()}}
 	}
@@ -154,8 +155,9 @@ type installedCopy struct {
 // one of a Go tool, names none, and neither does one whose locate finds no
 // package's name in the release: a release that is no package is installed by no
 // package manager. Each plugin is closed once its manifest is read, and no call
-// is made to it.
-func installLocates(ctx context.Context, tree port.Tree, rulebook model.Root, by AuditPlugins, tested *model.Tested) ([]installLocate, error) {
+// is made to it. A release's manifest that is not the one its list holds is an
+// error (releaseAt.read), never a release that is no package.
+func installLocates(ctx context.Context, rulebook releaseAt, by AuditPlugins, tested *model.Tested) ([]installLocate, error) {
 	if by.Root == "" {
 		return nil, errNoPlugins
 	}
@@ -175,7 +177,10 @@ func installLocates(ctx context.Context, tree port.Tree, rulebook model.Root, by
 		if m.Locate == nil || m.Locate.Npm == nil || m.ResolveFrom == nil {
 			continue
 		}
-		name, err := plugins.PackageName(tree, rulebook, *m.Locate.Npm)
+		name, err := rulebook.packageName(*m.Locate.Npm)
+		if _, changed := errors.AsType[*release.Refused](err); changed {
+			return nil, err
+		}
 		if err != nil {
 			continue
 		}

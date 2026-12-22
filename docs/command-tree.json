@@ -230,7 +230,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed, unread-record)"
+          "usage": "end on findings when one is of this kind, below a pin or, for an exported file, in a rulebook (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed, unread-record, rendering-stale, rendering-edited, rendering-missing)"
         },
         {
           "name": "sarif",
@@ -439,6 +439,69 @@
         }
       ],
       "json_kind": "coverage"
+    },
+    {
+      "path": "gragas docs",
+      "state": "built",
+      "positionals": "",
+      "context": "both",
+      "flags": [
+        {
+          "name": "accept-omissions",
+          "type": "bool",
+          "default": "false",
+          "usage": "Show the fields the profile leaves out, and ask to accept that"
+        },
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "out",
+          "type": "string",
+          "default": "",
+          "usage": "The folder to write into"
+        },
+        {
+          "name": "profile",
+          "type": "string",
+          "default": "",
+          "usage": "The docs host: docusaurus, markdown, or your own profiles/\u003cname\u003e.json"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "findings",
+          "code": 1
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "docs"
     },
     {
       "path": "gragas explain",
@@ -1283,6 +1346,79 @@
       "json_kind": "report"
     },
     {
+      "path": "gragas query",
+      "state": "built",
+      "positionals": "[select or name]",
+      "context": "both",
+      "flags": [
+        {
+          "name": "all",
+          "type": "bool",
+          "default": "false",
+          "usage": "With no SELECT, the proposed rules too"
+        },
+        {
+          "name": "file",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A path the query reads in $files (repeatable)"
+        },
+        {
+          "name": "files-from",
+          "type": "string",
+          "default": "",
+          "usage": "Read more paths for $files from standard input, one to a line: -"
+        },
+        {
+          "name": "hook",
+          "type": "bool",
+          "default": "false",
+          "usage": "In a hook: print the same, and exit 0 when the question could be read but not answered in full"
+        },
+        {
+          "name": "offset",
+          "type": "int",
+          "default": "0",
+          "usage": "Leave out this many rows of the answer, from the top"
+        },
+        {
+          "name": "param",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value the query reads by name, as name=value (repeatable)"
+        },
+        {
+          "name": "size-guard",
+          "type": "int",
+          "default": "0",
+          "usage": "The size guard of this answer, in tokens"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        }
+      ],
+      "json_kind": "query"
+    },
+    {
       "path": "gragas release",
       "state": "built",
       "positionals": "",
@@ -1698,6 +1834,32 @@
         }
       ],
       "json_kind": "plan"
+    },
+    {
+      "path": "gragas schema",
+      "state": "built",
+      "positionals": "[table]",
+      "context": "anywhere",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        }
+      ],
+      "json_kind": "schema"
     },
     {
       "path": "gragas status",

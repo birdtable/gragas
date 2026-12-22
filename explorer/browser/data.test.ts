@@ -15,7 +15,6 @@ import {
   test,
 } from "vitest";
 import {
-  bundleRegion,
   createExplorerClient,
   documentBlocks,
   keys,
@@ -24,12 +23,14 @@ import {
   missingFrame,
   notReadyFrame,
   retryLoad,
-  type BundleValue,
+  rowsRegion,
+  unstampedProgram,
   type DataSource,
   type DataState,
   type InlineBlocks,
   type Loaded,
 } from "../packages/core/index.ts";
+import { rowsOf } from "../packages/core/test/rows.ts";
 import type { QueryClient } from "@tanstack/react-query";
 
 type Doc = Record<string, unknown>;
@@ -45,10 +46,8 @@ function fixture(name: string): Doc {
 
 const base = `${location.origin}/hosted/`;
 const bundle = fixture("bundle");
-// The fixture is written at the contract this explorer reads whole, so its
-// version is the reader's, and the majors either side of it are the others.
-const contract = String(bundle.contract);
-const readerMajor = Number(contract.split(".")[0]);
+const rows = rowsOf();
+type Page = typeof rows;
 const worker = setupWorker();
 const requests: string[] = [];
 worker.events.on("request:start", ({ request }) => {
@@ -56,9 +55,9 @@ worker.events.on("request:start", ({ request }) => {
   if (at.pathname.startsWith("/hosted/")) requests.push(at.pathname);
 });
 
-function serve(doc: Doc | number): void {
+function serve(doc: object | number): void {
   worker.use(
-    http.get(`${base}bundle.json`, () =>
+    http.get(`${base}rows.json`, () =>
       typeof doc === "number"
         ? new HttpResponse(null, { status: doc })
         : HttpResponse.json(doc),
@@ -76,7 +75,7 @@ beforeAll(async () => {
 afterAll(() => worker.stop());
 beforeEach(() => {
   requests.length = 0;
-  serve(bundle);
+  serve(rows);
 });
 afterEach(() => {
   worker.resetHandlers();
@@ -98,9 +97,9 @@ function writeBlock(file: string, text: string): void {
 const reader = documentBlocks(document);
 const page: DataSource = { base, inline: reader };
 
-function stateOf(client: QueryClient, now = 0): DataState<BundleValue> {
-  const held = client.getQueryState<Loaded<BundleValue>>(keys.bundle());
-  return bundleRegion(
+function stateOf(client: QueryClient, now = 0): DataState<Page> {
+  const held = client.getQueryState<Loaded<Page>>(keys.rows());
+  return rowsRegion(
     {
       status: held?.status ?? "pending",
       data: held?.data,
@@ -124,7 +123,7 @@ async function settled(): Promise<void> {
 // The cases ---------------------------------------------------------------
 
 async function zeroRequestsWithBlock(inline: InlineBlocks): Promise<void> {
-  writeBlock("bundle.json", JSON.stringify(bundle));
+  writeBlock("rows.json", JSON.stringify(rows));
   const client = createExplorerClient();
   await loadRoot(client, { base, inline }, false);
   expect(stateOf(client).state).toBe("ready");
@@ -141,7 +140,7 @@ async function staleKeepsData(
   if (good.state !== "ready") throw new Error("the first load is ready");
   serve(503);
   await refresh(client);
-  const held = client.getQueryState(keys.bundle());
+  const held = client.getQueryState(keys.rows());
   const state = stateOf(client, (held?.dataUpdatedAt ?? 0) + 90_000);
   expect(state).toMatchObject({
     state: "stale",
@@ -153,11 +152,11 @@ async function staleKeepsData(
 }
 
 async function readyHosted(status: number): Promise<void> {
-  serve(status === 200 ? bundle : status);
+  serve(status === 200 ? rows : status);
   const client = createExplorerClient();
   await loadRoot(client, page, false);
   expect(stateOf(client).state).toBe("ready");
-  expect(requests).toEqual(["/hosted/bundle.json"]);
+  expect(requests).toEqual(["/hosted/rows.json"]);
 }
 
 async function oneFetchWithoutBlock(inline: InlineBlocks): Promise<void> {
@@ -170,7 +169,7 @@ async function oneFetchWithoutBlock(inline: InlineBlocks): Promise<void> {
 async function proofGridNotAtLoad(inline: InlineBlocks): Promise<void> {
   worker.use(http.get(`${base}proof.json`, () => HttpResponse.json([])));
   await loadRoot(createExplorerClient(), { base, inline }, true);
-  writeBlock("bundle.json", JSON.stringify(bundle));
+  writeBlock("rows.json", JSON.stringify(rows));
   await loadRoot(createExplorerClient(), { base, inline }, false);
   await settled();
   expect(requests).not.toContain("/hosted/proof.json");
@@ -183,15 +182,15 @@ async function missingIsEmptyFrame(status: number): Promise<void> {
   const state = stateOf(client);
   expect(state).toEqual({
     state: "empty",
-    file: "bundle.json",
+    file: "rows.json",
     why: "missing",
     retry: true,
   });
-  expect(missingFrame(state.file)).toContain("bundle.json");
+  expect(missingFrame(state.file)).toContain("rows.json");
 }
 
-async function notReadyForMajor(version: string): Promise<void> {
-  serve({ ...bundle, contract: version });
+async function notReadyForProgram(version: string): Promise<void> {
+  serve({ ...rows, program: version });
   const client = createExplorerClient();
   await loadRoot(client, page, false);
   expect(stateOf(client)).toMatchObject({
@@ -200,12 +199,12 @@ async function notReadyForMajor(version: string): Promise<void> {
     cause: {
       kind: "not-ready",
       documentVersion: version,
-      readerVersion: contract,
+      readerVersion: unstampedProgram,
     },
   });
-  const frame = notReadyFrame("bundle.json", version, contract);
+  const frame = notReadyFrame("rows.json", version, unstampedProgram);
   expect(frame).toContain(version);
-  expect(frame).toContain(contract);
+  expect(frame).toContain(unstampedProgram);
 }
 
 // The named cases ---------------------------------------------------------
@@ -217,7 +216,7 @@ describe("ready", () => {
 });
 
 describe("the inline script blocks, read from a real document", () => {
-  test("with the bundle in a block: zero network requests", async () => {
+  test("with the rows in a block: zero network requests", async () => {
     await expect(zeroRequestsWithBlock(reader)).resolves.toBeUndefined();
   });
 
@@ -245,7 +244,7 @@ describe("the inline script blocks, read from a real document", () => {
   });
 
   test("a block that is not JSON is an error and is not fetched around", async () => {
-    writeBlock("bundle.json", "{not json");
+    writeBlock("rows.json", "{not json");
     const client = createExplorerClient();
     await loadRoot(client, page, false);
     expect(stateOf(client)).toMatchObject({
@@ -273,31 +272,28 @@ describe("the proof grid", () => {
   });
 });
 
-describe("a missing bundle", () => {
-  test("is an empty frame naming bundle.json, with Retry", async () => {
+describe("missing rows", () => {
+  test("are an empty frame naming rows.json, with Retry", async () => {
     await expect(missingIsEmptyFrame(404)).resolves.toBeUndefined();
   });
 });
 
-describe("the contract's majors", () => {
-  test.each([
-    ["a previous major", `${String(readerMajor - 1)}.9`],
-    ["a newer major", `${String(readerMajor + 1)}.0`],
-  ])("%s is the not-ready frame naming both versions", async (_, version) => {
-    await expect(notReadyForMajor(version)).resolves.toBeUndefined();
+describe("rows of another version", () => {
+  test("are the not-ready frame naming both versions", async () => {
+    await expect(notReadyForProgram("v9.9.9")).resolves.toBeUndefined();
   });
 });
 
 describe("a failed refresh", () => {
   test("keeps the last good data, stale with its age, and offers Retry", async () => {
-    await staleKeepsData((client) => retryLoad(client, "bundle.json"));
-    serve(bundle);
+    await staleKeepsData((client) => retryLoad(client, "rows.json"));
+    serve(rows);
     const client = createExplorerClient();
     await loadRoot(client, page, false);
     serve(503);
-    await retryLoad(client, "bundle.json");
-    serve(bundle);
-    await retryLoad(client, "bundle.json");
+    await retryLoad(client, "rows.json");
+    serve(rows);
+    await retryLoad(client, "rows.json");
     expect(stateOf(client).state).toBe("ready");
   });
 });
@@ -343,15 +339,15 @@ describe("plants: the cases fail on a fault", () => {
     await expect(missingIsEmptyFrame(500)).rejects.toThrow();
   });
 
-  test("a document of the reader's own major fails the not-ready case", async () => {
-    await expect(notReadyForMajor(contract)).rejects.toThrow();
+  test("rows of the reader's own version fail the not-ready case", async () => {
+    await expect(notReadyForProgram(unstampedProgram)).rejects.toThrow();
   });
 
   test("a refresh that drops the stale data fails the stale case", async () => {
     await expect(
       staleKeepsData(async (client) => {
-        client.removeQueries({ queryKey: keys.bundle(), exact: true });
-        await retryLoad(client, "bundle.json");
+        client.removeQueries({ queryKey: keys.rows(), exact: true });
+        await retryLoad(client, "rows.json");
       }),
     ).rejects.toThrow();
   });

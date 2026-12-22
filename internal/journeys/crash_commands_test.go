@@ -103,7 +103,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	case "tables":
 		// init makes the tables, in the crash child below
 		dir = newFolder(t)
-	case "tables-by-hand":
+	case "tables-by-hand", "exported":
 		dir = newFolder(t)
 	case "tagged":
 		dir = historyRepo(t, "")
@@ -130,6 +130,21 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+	}
+	if w.Seed == "exported" {
+		// a rulebook as tables with its pages in the folder pages, then a
+		// second rule: the next export adds its page and replaces others
+		rule := []string{"rule", "new", "--concern", "go.errors", "--strength", "must", "--apply", "--statement"}
+		for _, line := range [][]string{
+			append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply"),
+			append(slices.Clone(rule), "Return errors, do not panic."),
+			{"docs", "--profile", "docusaurus", "--out", "pages"},
+			append(slices.Clone(rule), "Wrap an error once."),
+		} {
+			if r := root.runTo(t, nil, line...); r.code != 0 {
+				t.Fatalf("%v: exit %d\n%s%s", line, r.code, r.stdout, r.stderr)
+			}
 		}
 	}
 	if w.Seed == "tagged" {

@@ -78,6 +78,10 @@ func answer(statuses ...string) model.PluginTest {
 	a := model.PluginTest{Schema: model.PluginTestSchema, Bundle: "plugins/lint-a/2.0.0"}
 	for i, st := range statuses {
 		c := model.PluginCheck{N: i + 1, Name: "check", Status: st}
+		// C24 is the host's, so the 24th row of a run is C25.
+		if c.N == model.PluginChecks {
+			c.N = model.PluginOpenerCheck
+		}
 		if st != model.CheckPassed {
 			c.What = []string{"because", "and more"}
 		}
@@ -133,8 +137,8 @@ func TestPluginTestTranscript(t *testing.T) {
 		want   model.Word
 		in     string
 	}{
-		{"every check passed", answer(slices.Repeat([]string{model.CheckPassed}, model.PluginChecks)...), model.Done, "23 passed, 0 failed, 0 not run, 0 not asked"},
-		{"passed or not asked", answer(append(slices.Repeat([]string{model.CheckPassed}, 18), slices.Repeat([]string{model.CheckNotAsked}, 5)...)...), model.Done, "18 passed, 0 failed, 0 not run, 5 not asked"},
+		{"every check passed", answer(slices.Repeat([]string{model.CheckPassed}, model.PluginChecks)...), model.Done, "24 passed, 0 failed, 0 not run, 0 not asked"},
+		{"passed or not asked", answer(append(slices.Repeat([]string{model.CheckPassed}, 18), append(slices.Repeat([]string{model.CheckNotAsked}, 5), model.CheckPassed)...)...), model.Done, "19 passed, 0 failed, 0 not run, 5 not asked"},
 		{"too few checks, all passed", answer(model.CheckPassed, model.CheckPassed), model.NotReady, "2 passed, 0 failed, 0 not run, 0 not asked"},
 		{"one not run", answer(model.CheckPassed, model.CheckNotRun), model.NotReady, "1 passed, 0 failed, 1 not run, 0 not asked"},
 		{"one failed", answer(model.CheckFailed, model.CheckNotRun), model.Findings, "0 passed, 1 failed, 1 not run, 0 not asked"},

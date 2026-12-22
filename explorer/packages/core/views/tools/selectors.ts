@@ -1,21 +1,22 @@
-// The tools view's selectors: each tool of the bundle with its
-// tested and adapter versions, its entries and the rules that hold each, the
-// entries nothing holds, and a standing bar per tool. Pure, so a node test judges
-// it; the page draws what comes back and recomputes nothing (web.structure.4).
+// The tools view's selectors: each tool with its tested and adapter versions,
+// its entries and the rules that hold each, and a standing bar per tool. Pure,
+// so a node test judges it; the page draws what comes back and computes no
+// standing (web.structure.4).
 //
-// Tool names come from the bundle (arch.ports.2). An entry is a tool's config
-// line: its tool, its key and the kind of target it sits on. Entries a rule holds
-// at rung 0 are an upstream preset adopted whole: they fold under that rule
-// (spec S47), and the page lets a reader expand each fold.
-import type { BundleDocument } from "@gragas/contract";
+// It reads the page's rows and the tools its preset documents name. An entry is a tool's config line: its tool,
+// its key and the kind of target it sits on. Entries a rule holds at rung 0 are
+// an upstream preset adopted whole: they fold under that rule (spec S47), and
+// the page lets a reader expand each fold.
+import { TargetType, type BundleDocument } from "@gragas/contract";
 import type * as z from "zod";
+import type { RowsDocumentValue } from "../../data/index.ts";
 import { dash, dashable, type Dashable } from "../../messages/index.ts";
 
 type Bundle = z.output<typeof BundleDocument>;
-type Binding = Bundle["bindings"][number];
+type Rows = RowsDocumentValue["rows"];
 
-export type EntryKind = Binding["target_type"];
-export type Standing = Bundle["rules"][number]["standing"];
+export type EntryKind = Bundle["bindings"][number]["target_type"];
+export type Standing = Rows["rules"][number]["standing"];
 
 export type Grouping = "tool" | "kind";
 
@@ -23,7 +24,6 @@ export type Grouping = "tool" | "kind";
 export interface ToolsQuery {
   readonly tool?: string | undefined;
   readonly kind?: EntryKind | undefined;
-  readonly unmapped?: boolean | undefined;
   readonly group?: Grouping | undefined;
   readonly open?: string | undefined;
   /** The filter sheet, open: not a filter, so the view ignores it. */
@@ -38,7 +38,7 @@ export interface Holder {
 }
 
 export interface EntryRow {
-  /** `tool/key`, the entry's id in the bundle's coverage and in a rule's own list. */
+  /** `tool/key`, the entry's id in the coverage and in a rule's own list. */
   readonly id: string;
   readonly tool: string;
   readonly key: string;
@@ -57,8 +57,6 @@ export interface Group {
   readonly key: string;
   readonly entries: readonly EntryRow[];
   readonly folds: readonly Fold[];
-  /** Entries a preset of the tool carries that no rule holds, when the tool has a preset. */
-  readonly unmapped: number;
 }
 
 export interface Segment {
@@ -70,11 +68,10 @@ export interface ToolRow {
   readonly tool: string;
   /** The version the release was proven on. */
   readonly version: Dashable<string>;
-  /** The adapter's version the bundle used. */
+  /** The version of the adapter of the tool's name it was tested with. */
   readonly adapter: Dashable<string>;
   readonly entries: number;
   readonly rules: number;
-  readonly unmapped: number;
   readonly standings: readonly Segment[];
 }
 
@@ -82,7 +79,6 @@ export interface Counts {
   readonly tools: number;
   readonly entries: number;
   readonly rules: number;
-  readonly unmapped: number;
 }
 
 export interface ToolsView {
@@ -97,10 +93,8 @@ export interface ToolsView {
     readonly name: string;
     readonly value: string;
   }[];
-  /** The open tool's row, when the address names one the bundle holds. */
+  /** The open tool's row, when the address names one there is. */
   readonly open: ToolRow | null;
-  /** The names of unmapped entries: contract v1 carries a preset's entry count and no list of them, a gap in the contract, so the view says so. */
-  readonly unmappedNames: Dashable<never>;
 }
 
 const standingOrder = [
@@ -112,10 +106,10 @@ const standingOrder = [
   "retired",
 ] as const satisfies readonly Standing[];
 
-function text(value: unknown): Dashable<string> {
-  if (value === null || value === undefined || value === "") {
-    return dash("absent.none-recorded");
-  }
+// A row holds an entry's value as its JSON, "" when the binding sets none.
+function text(json: string): Dashable<string> {
+  const value: unknown = json === "" ? null : JSON.parse(json);
+  if (value === null || value === "") return dash("absent.none-recorded");
   if (
     typeof value === "string" ||
     typeof value === "number" ||
@@ -127,18 +121,18 @@ function text(value: unknown): Dashable<string> {
   return dash("absent.structured");
 }
 
-function entriesOf(bundle: Bundle): EntryRow[] {
+function entriesOf(bindings: Rows["rule-bindings"]): EntryRow[] {
   const byId = new Map<string, EntryRow & { holders: Holder[] }>();
-  for (const b of bundle.bindings) {
+  for (const b of bindings) {
     const id = `${b.tool}/${b.key}`;
     const held = byId.get(id) ?? {
       id,
       tool: b.tool,
       key: b.key,
-      kind: b.target_type,
+      kind: TargetType.parse(b.kind),
       holders: [],
     };
-    held.holders.push({ rule: b.rule, rung: b.rung, value: text(b.value) });
+    held.holders.push({ rule: b.id, rung: b.rung, value: text(b.value) });
     byId.set(id, held);
   }
   return [...byId.values()];
@@ -147,12 +141,18 @@ function entriesOf(bundle: Bundle): EntryRow[] {
 const kindsOf = (entries: readonly EntryRow[]): EntryKind[] =>
   [...new Set(entries.map((e) => e.kind))].sort();
 
-function toolRows(bundle: Bundle, entries: readonly EntryRow[]): ToolRow[] {
-  const standingOf = new Map(bundle.rules.map((r) => [r.id, r.standing]));
+function toolRows(
+  { rows, documents }: RowsDocumentValue,
+  entries: readonly EntryRow[],
+): ToolRow[] {
+  const standingOf = new Map(rows.rules.map((r) => [r.id, r.standing]));
+  const tested = new Map(rows["tool-tested"].map((t) => [t.tool, t.version]));
+  const adapters = new Map(
+    rows["tool-adapters"].map((a) => [a.tool, a.version]),
+  );
   const names = new Set<string>([
-    ...bundle.tested_set.tools.map((t) => t.tool),
-    ...bundle.presets.map((p) => p.tool),
-    ...bundle.adapters_used.map((a) => a.tool),
+    ...tested.keys(),
+    ...documents.presets.map((p) => p.tool),
     ...entries.map((e) => e.tool),
   ]);
   return [...names].sort().map((tool) => {
@@ -165,22 +165,12 @@ function toolRows(bundle: Bundle, entries: readonly EntryRow[]): ToolRow[] {
         counts.set(standing, (counts.get(standing) ?? 0) + 1);
       }
     }
-    const preset = bundle.presets
-      .filter((p) => p.tool === tool)
-      .reduce((sum, p) => sum + p.entries, 0);
     return {
       tool,
-      version: dashable(
-        bundle.tested_set.tools.find((t) => t.tool === tool)?.version,
-        "absent.not-in-bundle",
-      ),
-      adapter: dashable(
-        bundle.adapters_used.find((a) => a.tool === tool)?.adapter_version,
-        "absent.not-in-bundle",
-      ),
+      version: dashable(tested.get(tool), "absent.none-recorded"),
+      adapter: dashable(adapters.get(tool), "absent.none-recorded"),
       entries: own.length,
       rules: rules.size,
-      unmapped: Math.max(0, preset - own.length),
       standings: standingOrder.flatMap((standing) => {
         const count = counts.get(standing) ?? 0;
         return count === 0 ? [] : [{ standing, count }];
@@ -203,40 +193,33 @@ function foldsOf(entries: readonly EntryRow[]): Fold[] {
   return [...byRule].map(([rule, held]) => ({ rule, entries: held }));
 }
 
-/** The tools view of `bundle` under the filters and grouping the address carries. */
-export function toolsView(bundle: Bundle, query: ToolsQuery = {}): ToolsView {
-  const all = entriesOf(bundle);
-  const tools = toolRows(bundle, all);
+/** The tools view under the filters and grouping the address carries. */
+export function toolsView(
+  page: RowsDocumentValue,
+  query: ToolsQuery = {},
+): ToolsView {
+  const { rows } = page;
+  const all = entriesOf(rows["rule-bindings"]);
+  const tools = toolRows(page, all);
   const grouping = query.group ?? "tool";
-  const only = query.unmapped === true;
   const inTool = (tool: string): boolean =>
     query.tool === undefined || tool === query.tool;
-  // An unmapped entry has no kind the bundle states, so a kind filter leaves none.
-  const unmappedOf = (tool: ToolRow): number =>
-    query.kind === undefined ? tool.unmapped : 0;
-  const shown = only
-    ? []
-    : all.filter(
-        (e) =>
-          inTool(e.tool) && (query.kind === undefined || e.kind === query.kind),
-      );
+  const shown = all.filter(
+    (e) =>
+      inTool(e.tool) && (query.kind === undefined || e.kind === query.kind),
+  );
   const keys =
     grouping === "tool"
-      ? tools
-          .filter((t) => inTool(t.tool) && (!only || unmappedOf(t) > 0))
-          .map((t) => t.tool)
+      ? tools.filter((t) => inTool(t.tool)).map((t) => t.tool)
       : kindsOf(shown);
   const groups = keys.map((key): Group => {
     const own = shown.filter(
       (e) => (grouping === "tool" ? e.tool : e.kind) === key,
     );
-    const tool = tools.find((t) => t.tool === key);
     return {
       key,
       entries: own.filter((e) => !folded(e)),
       folds: foldsOf(own),
-      unmapped:
-        grouping === "tool" && tool !== undefined ? unmappedOf(tool) : 0,
     };
   });
   const rules = new Set(shown.flatMap((e) => e.holders.map((h) => h.rule)));
@@ -247,7 +230,6 @@ export function toolsView(bundle: Bundle, query: ToolsQuery = {}): ToolsView {
   const applied = [
     ...(query.tool === undefined ? [] : [{ name: "tool", value: query.tool }]),
     ...(query.kind === undefined ? [] : [{ name: "kind", value: query.kind }]),
-    ...(only ? [{ name: "unmapped", value: "yes" }] : []),
   ];
   return {
     tools,
@@ -258,10 +240,8 @@ export function toolsView(bundle: Bundle, query: ToolsQuery = {}): ToolsView {
       tools: present.size,
       entries: shown.length,
       rules: rules.size,
-      unmapped: groups.reduce((sum, g) => sum + g.unmapped, 0),
     },
     applied,
     open: tools.find((t) => t.tool === query.open) ?? null,
-    unmappedNames: dash("absent.not-in-bundle"),
   };
 }
