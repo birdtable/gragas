@@ -95,6 +95,12 @@ type Git struct {
 	// gitrun starts git at: every run then answers the check's own not
 	// ready or refused (runner).
 	gitrun *gitrun.Git
+	// archiving is gitrun's runner without the account's home, for Archive
+	// alone, in the place gragas has just made itself: it reads no config of
+	// the account's or the system's, so no filter or line ending of theirs
+	// reaches a release, and one set in the place's own config is refused.
+	// Nil when gitrun is.
+	archiving *gitrun.Git
 	// opening, when a test of this package sets it, runs after the last
 	// Lstat of a named path and before the path is opened, with the name
 	// of the path in the root, so a test can put another file there between
@@ -133,10 +139,11 @@ func New(cfg Config) (*Git, error) {
 	return g, nil
 }
 
-// build makes the gitrun runner of cfg.Git with the adapter's check, its
-// deadline, its record of each run and the account's home. A setting that
-// is no path gitrun starts git at leaves it nil, so each run answers the
-// check's own words for it, as before git ever starts.
+// build makes the two gitrun runners of cfg.Git, each with the adapter's
+// check, its deadline and its record of each run: gitrun, with the account's
+// home, and archiving, without it. A setting that is no path gitrun starts
+// git at leaves both nil, so each run answers the check's own words for it,
+// as before git ever starts.
 func (g *Git) build() error {
 	path := filepath.FromSlash(g.cfg.Git)
 	opts := []gitrun.Option{
@@ -144,16 +151,20 @@ func (g *Git) build() error {
 		gitrun.WithDeadline(g.wait),
 		gitrun.WithOnRun(g.record),
 	}
-	if g.cfg.Home != "" {
-		opts = append(opts, gitrun.WithHome(g.cfg.Home))
+	archiving, err := gitrun.New(path, opts...)
+	var r *gitrun.Git
+	if err == nil {
+		if g.cfg.Home != "" {
+			opts = append(opts, gitrun.WithHome(g.cfg.Home))
+		}
+		r, err = gitrun.New(path, opts...)
 	}
-	r, err := gitrun.New(path, opts...)
 	switch {
 	case err == nil:
-		g.gitrun = r
+		g.gitrun, g.archiving = r, archiving
 	case errors.Is(err, gitrun.ErrProgram):
 		// the setting: the check says what is wrong with it, at each run
-		g.gitrun = nil
+		g.gitrun, g.archiving = nil, nil
 	default:
 		// an option: the home, which HomeOK judged and gitrun judges again
 		return fmt.Errorf("git could not be set up: %w", err)
