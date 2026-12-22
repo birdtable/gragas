@@ -73,6 +73,18 @@
     ]
   },
   {
+    "query": "review-rules",
+    "params": {},
+    "rows": [
+      {
+        "rule_id": "ts.errors.1",
+        "question": "Does the error keep its cause?",
+        "applies": "\"a change that wraps an error\"",
+        "pair": 1
+      }
+    ]
+  },
+  {
     "query": "rules-for-files",
     "params": {
       "files": ["src/app.ts", "src/page.css", "tools/run.ts", "not/here.ts"],

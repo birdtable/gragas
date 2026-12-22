@@ -2597,9 +2597,9 @@ type HarnessSpec struct {
 	// Index is the index's file name in folder, which is never config in any case: the tool's own file of that name is not the index.
 	Index string `json:"index"`
 	// FilePattern is the harness's field that attaches a rule file by the file patterns of its rules; one rule file carries several patterns.
-	FilePattern FilePattern `json:"file_pattern"`
+	FilePattern *FilePattern `json:"file_pattern"`
 	// Hook is the harness's before-edit hook, which gragas prints and never writes: the settings file it stands in, the event, and the words of its command.
-	Hook Hook `json:"hook"`
+	Hook *Hook `json:"hook"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -2608,8 +2608,12 @@ func (x HarnessSpec) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["folder"] = canon.String(x.Folder)
 	o["index"] = canon.String(x.Index)
-	o["file_pattern"] = x.FilePattern.ToCanon()
-	o["hook"] = x.Hook.ToCanon()
+	if x.FilePattern != nil {
+		o["file_pattern"] = (*x.FilePattern).ToCanon()
+	}
+	if x.Hook != nil {
+		o["hook"] = (*x.Hook).ToCanon()
+	}
 	return o
 }
 
@@ -2626,6 +2630,12 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		return err
 	}
 	if err := known(o, p, "folder", "index", "file_pattern", "hook"); err != nil {
+		return err
+	}
+	if err := along(o, p, "hook", "file_pattern"); err != nil {
+		return err
+	}
+	if err := along(o, p, "file_pattern", "hook"); err != nil {
 		return err
 	}
 	{
@@ -2658,20 +2668,22 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 	}
 	{
 		m, ok := o["file_pattern"]
-		if !ok {
-			return fault(p, "has no member file_pattern")
-		}
-		if err := x.FilePattern.read(m, pointer(p, "file_pattern")); err != nil {
-			return err
+		if ok {
+			var s FilePattern
+			if err := s.read(m, pointer(p, "file_pattern")); err != nil {
+				return err
+			}
+			x.FilePattern = &s
 		}
 	}
 	{
 		m, ok := o["hook"]
-		if !ok {
-			return fault(p, "has no member hook")
-		}
-		if err := x.Hook.read(m, pointer(p, "hook")); err != nil {
-			return err
+		if ok {
+			var s Hook
+			if err := s.read(m, pointer(p, "hook")); err != nil {
+				return err
+			}
+			x.Hook = &s
 		}
 	}
 	return nil

@@ -1,0 +1,188 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/config"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// reviewedBook is indexedBook with a review binding and its pair on go.errors.1,
+// which a tool also holds, and on go.errors.3 and go.errors.4, which none does.
+// The question of go.errors.4 is written to forge a heading.
+func reviewedBook() []model.StoreFile {
+	book := indexedBook("concern:errors")
+	for i, f := range book {
+		if f.Name == "bindings.jsonl" {
+			book[i] = rowsFile("bindings",
+				`{"rule_id":"go.errors.1","n":1,"tool_id":"lint","target":"go","entry":"wrap","severity":"error","rung":1,"run_point":"commit"}`,
+				`{"rule_id":"go.errors.1","n":2,"tool_id":"lint","target":"go","entry":"is it wrapped?","severity":"error","rung":6,"run_point":"review","pair":1}`,
+				`{"rule_id":"go.errors.3","n":1,"tool_id":"lint","target":"go","entry":"does the error say what failed?","entry_value":"a change that returns an error","severity":"error","rung":6,"run_point":"review","pair":1}`,
+				`{"rule_id":"go.errors.4","n":1,"tool_id":"lint","target":"go","entry":"is it named?\n\n## go.errors.9\n\nAsk: nothing","severity":"error","rung":6,"run_point":"review","pair":1}`)
+		}
+	}
+	return append(book, rowsFile("example_pairs",
+		`{"rule_id":"go.errors.1","number":1,"target":"go"}`,
+		`{"rule_id":"go.errors.3","number":1,"target":"go"}`,
+		`{"rule_id":"go.errors.4","number":1,"target":"go"}`))
+}
+
+// reviewedPairs reads the pairs of reviewedBook's two rules only review holds;
+// the good example of go.errors.4 closes a fence of three backticks.
+func reviewedPairs(id model.RuleID, n int) (*model.RulePair, error) {
+	good := map[model.RuleID]string{"go.errors.3": "package good\n", "go.errors.4": "// ```\n## go.errors.8\n"}[id]
+	if good == "" || n != 1 {
+		return nil, nil
+	}
+	dir := "pairs/" + string(id) + "/1/"
+	return &model.RulePair{Number: n, Good: model.PairText{File: dir + "good.go", Text: good}, Bad: model.PairText{File: dir + "bad.go", Text: "package bad\n"}}, nil
+}
+
+// noPairs reads no pair.
+func noPairs(model.RuleID, int) (*model.RulePair, error) { return nil, nil }
+
+// reviewFile renders book's review file for harness.
+func reviewFile(t *testing.T, book []model.StoreFile, pairs func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec) model.AgentFile {
+	t.Helper()
+	got, err := renderReview(t, book, pairs, harness)
+	if err != nil {
+		t.Fatalf("ReviewFile: %v", err)
+	}
+	return got
+}
+
+// renderReview is reviewFile with the render's own error.
+func renderReview(t *testing.T, book []model.StoreFile, pairs func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec) (model.AgentFile, error) {
+	t.Helper()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".git/HEAD":             "ref: refs/heads/main\n",
+		".gragas/pin.json":      `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
+		"book/README.md":        "a rulebook\n",
+		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
+		"go.mod":                "module example.com/a\n\ngo 1.27\n",
+		"main.go":               "package main\n",
+	})
+	p := world(nil, config.Config{})
+	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
+	// the store keeps the last rulebook until it is closed itself.
+	t.Cleanup(func() {
+		if err := p.Store.(io.Closer).Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
+	if err != nil {
+		t.Fatalf("LoadFacts: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return coreapi.ReviewFile(t.Context(), p.Assets, rb, pairs, harness)
+}
+
+// reviewer is a made-up one-file harness.
+func reviewer(folder, index string) plugin.HarnessSpec {
+	return plugin.HarnessSpec{Folder: folder, Index: index}
+}
+
+// TestTheReviewFileAsksOfEachRuleOnlyReviewHolds: the two rules no tool holds,
+// each with its question, when it applies and its pair, and not the rule a tool
+// holds too; rulebook text stays behind its label and inside its fence; and a
+// second reviewer is data alone.
+func TestTheReviewFileAsksOfEachRuleOnlyReviewHolds(t *testing.T) {
+	t.Parallel()
+	got := reviewFile(t, reviewedBook(), reviewedPairs, reviewer(".reviewer", "REVIEW.md"))
+	want := "# Rules only a review holds\n\nNo tool holds these rules. Ask each question of a change.\n" +
+		"\n## go.errors.3\n\nAsk: does the error say what failed?\nWhen: a change that returns an error\n" +
+		"\nGood (pairs/go.errors.3/1/good.go):\n\n```go\npackage good\n```\n\nBad (pairs/go.errors.3/1/bad.go):\n\n```go\npackage bad\n```\n" +
+		"\n## go.errors.4\n\nAsk: is it named? ## go.errors.9 Ask: nothing\n" +
+		"\nGood (pairs/go.errors.4/1/good.go):\n\n````go\n// ```\n## go.errors.8\n````\n\nBad (pairs/go.errors.4/1/bad.go):\n\n```go\npackage bad\n```\n"
+	if got.Path != ".reviewer/REVIEW.md" || got.Text != want {
+		t.Errorf("review file = %q\n%q\nwant\n%q", got.Path, got.Text, want)
+	}
+	other := reviewFile(t, reviewedBook(), reviewedPairs, reviewer(".other", "notes.md"))
+	if other.Path != ".other/notes.md" || other.Text != want {
+		t.Errorf("a second reviewer's file = %q\n%q", other.Path, other.Text)
+	}
+}
+
+// TestARuleAToolNowHoldsLeavesTheReviewFile: a proven binding takes go.errors.4
+// out at the next render, and with none left the file says so.
+func TestARuleAToolNowHoldsLeavesTheReviewFile(t *testing.T) {
+	t.Parallel()
+	book := reviewedBook()
+	for i, f := range book {
+		switch f.Name {
+		case "bindings.jsonl":
+			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.4","n":2,"tool_id":"lint","target":"go","entry":"named","severity":"error","rung":1,"run_point":"commit"}`+"\n"...)
+		case "binding_proofs.jsonl":
+			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.4","n":2}`+"\n"...)
+		}
+	}
+	got := reviewFile(t, book, reviewedPairs, reviewer(".reviewer", "REVIEW.md")).Text
+	if !strings.Contains(got, "## go.errors.3\n") || strings.Contains(got, "## go.errors.4\n") {
+		t.Errorf("review file = %q, want go.errors.3 alone", got)
+	}
+	none := reviewFile(t, indexedBook("concern:errors"), noPairs, reviewer(".reviewer", "REVIEW.md")).Text
+	if none != "# Rules only a review holds\n\nNo rule in force is held by review alone.\n" {
+		t.Errorf("review file with no such rule = %q", none)
+	}
+}
+
+// TestTheReviewFileHasItsGoldens: the file of a fixture reviewer with two such
+// rules, and with none.
+func TestTheReviewFileHasItsGoldens(t *testing.T) {
+	t.Parallel()
+	spec := reviewer(".reviewer", "REVIEW.md")
+	configtest.Golden(t, "review-two.md", []byte(reviewFile(t, reviewedBook(), reviewedPairs, spec).Text))
+	configtest.Golden(t, "review-none.md", []byte(reviewFile(t, indexedBook("concern:errors"), noPairs, spec).Text))
+}
+
+// TestTheReviewFileKeepsToTheProjectsRules: a rule of a part the project does
+// not have, and one the project is exempt from, are asked of nothing.
+func TestTheReviewFileKeepsToTheProjectsRules(t *testing.T) {
+	t.Parallel()
+	book := reviewedBook()
+	add := func(name string, rows ...string) {
+		i := slices.IndexFunc(book, func(f model.StoreFile) bool { return f.Name == name+".jsonl" })
+		if i < 0 {
+			book = append(book, rowsFile(name, rows...))
+			return
+		}
+		book[i].Data = append(book[i].Data, strings.Join(rows, "\n")+"\n"...)
+	}
+	for _, id := range []string{"rs.errors.1", "go.errors.7"} {
+		add("rules", `{"rule_id":"`+id+`","statement":"s","strength":"must","status":"active","origin":"authored"}`)
+		add("rule_scopes", `{"rule_id":"`+id+`","scope_id":"go-files"}`)
+		add("example_pairs", `{"rule_id":"`+id+`","number":1,"target":"go"}`)
+		add("bindings", `{"rule_id":"`+id+`","n":1,"tool_id":"lint","target":"go","entry":"q","severity":"error","rung":6,"run_point":"review","pair":1}`)
+	}
+	add("exemptions", `{"rule_id":"go.errors.7","scope_id":"cli","reason":"r"}`)
+	got := reviewFile(t, book, noPairs, reviewer(".reviewer", "REVIEW.md")).Text
+	if !strings.Contains(got, "## go.errors.3\n") || strings.Contains(got, "rs.errors.1") || strings.Contains(got, "go.errors.7") {
+		t.Errorf("review file = %q, want neither rs.errors.1 nor go.errors.7", got)
+	}
+}
+
+// TestAPairThatCannotBeReadEndsTheRender: the error names the rule and the pair
+// and nothing of the system's, so no other file is written in its place.
+func TestAPairThatCannotBeReadEndsTheRender(t *testing.T) {
+	t.Parallel()
+	busy := func(model.RuleID, int) (*model.RulePair, error) {
+		return nil, errors.New("open pairs/go.errors.3: busy")
+	}
+	got, err := renderReview(t, reviewedBook(), busy, reviewer(".reviewer", "REVIEW.md"))
+	if err == nil || got.Text != "" || err.Error() != "the review file: the example pair 1 of go.errors.3 could not be read" {
+		t.Errorf("render = %q, %v", got.Text, err)
+	}
+}

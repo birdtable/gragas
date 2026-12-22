@@ -22,3 +22,20 @@ type RuleGroup struct {
 // GroupRule is one rule of a group: its id, its statement and the address of
 // its page, empty where the rulebook publishes none.
 type GroupRule struct{ ID, Statement, Page string }
+
+// ReviewRule is a rule in force that only a review holds, as the review file
+// says it.
+type ReviewRule struct {
+	ID        string
+	Questions []ReviewQuestion
+	// Pair is the example pair of the first question, nil where its files were
+	// not read.
+	Pair *RulePair
+}
+
+// ReviewQuestion is one question a reviewer asks of a change for a rule, and
+// when it applies, "" for always.
+type ReviewQuestion struct {
+	Question string
+	When     string
+}
