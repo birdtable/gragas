@@ -129,7 +129,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   pnpm     run the pinned pnpm (or node, with --program) in dir with the pinned tools folder first on PATH, joined
            with the system's own list separator, and pnpm kept from managing its own version; after "--" the words
            are the program's own, and its exit code is the command's
-  public-text-patterns  fetch ci's public-text files at the commit public-text.yml calls and, with
+  public-text-patterns  fetch ci's public-text files at the commit gate/public-text-commit.txt names and, with
            --apply, write the copies and then the pin under gate/public-text, each by
            Writer.Replace; a failed or empty fetch writes nothing and is red
   shapes   write what a diff does not carry as JSON, a list of {place, text}: each commit
