@@ -6,7 +6,7 @@
       "owner": "alex",
       "rule": "go.errors.1",
       "slug": "b-wrap",
-      "tool": "golangci-lint",
+      "tool": "examplelint",
       "zero_by": "2026-10-01"
     }
   ],
@@ -102,7 +102,7 @@
     "tested_set": {
       "adapters": [
         {
-          "adapter": "golangci-lint",
+          "adapter": "examplelint",
           "version": "1.0.0"
         }
       ],
@@ -121,7 +121,7 @@
       ],
       "tools": [
         {
-          "tool": "golangci-lint",
+          "tool": "examplelint",
           "version": "2.1.0"
         },
         {
@@ -150,7 +150,7 @@
       "per_rule": [
         {
           "bindings": [
-            "golangci-lint/errorlint"
+            "examplelint/errorlint"
           ],
           "marks": [
             "unproven"
@@ -161,7 +161,7 @@
         },
         {
           "bindings": [
-            "golangci-lint/nilerr"
+            "examplelint/nilerr"
           ],
           "marks": [
             "trial",
@@ -173,7 +173,7 @@
         },
         {
           "bindings": [
-            "golangci-lint/revive.var-naming"
+            "examplelint/revive.var-naming"
           ],
           "marks": [
             "unproven"
@@ -205,8 +205,8 @@
         },
         {
           "bindings": [
-            "golangci-lint/wrapcheck",
-            "golangci-lint/errorlint"
+            "examplelint/wrapcheck",
+            "examplelint/errorlint"
           ],
           "marks": [
             "blocked"
