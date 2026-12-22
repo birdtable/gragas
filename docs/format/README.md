@@ -76,7 +76,7 @@ What moves between them, by file:
 | `rulebook/parts.yaml` | `structure.yaml` | layers, parts and concerns, with aliases for what was renamed; product kinds become kinds |
 | a rules file of a part | `<layer>/<part>/rules/<concern>.yaml` | one concern per file; the Markdown form is a guide with fenced blocks |
 | `sources.yaml` | `sources.yaml` | source kinds are renamed to the seven of [sources](sources.md); a locator is one text |
-| `rulebook/ids.lock` | the ids in the rules and their aliases | an id is frozen at birth and never reused |
+| `rulebook/ids.lock` | the ids in the rules and their aliases | an id is frozen at birth and never reused; a rulebook that still has the file keeps it: `rule new` adds to it and `validate` holds it to the rules |
 | a tool's `checks` | a rule's `bindings` | a binding names its tool, target, key, severity, rung and run point |
 | none | `terms.yaml`, `decisions.yaml`, `exclusions.yaml`, the translations folder, `history.jsonl` | new in v3 |
 

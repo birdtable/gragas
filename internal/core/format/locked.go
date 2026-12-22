@@ -8,8 +8,8 @@ import (
 )
 
 // LockFile is the list of every rule id ever issued, beside the book's other
-// files. No command writes it since format 3 ended gen; where a book has one,
-// the load holds its ids frozen.
+// files. Where a book has one, rule new adds the id it issues, and the load
+// holds the ids listed frozen.
 const LockFile = "ids.lock"
 
 // lockedIDs reads the book's ids.lock, when there is one, and adds a finding
@@ -33,6 +33,30 @@ func (r reader) lockedIDs() error {
 		}
 		if _, ok := r.ids[model.RuleID(id)]; !ok {
 			r.add(file, i+1, fmt.Sprintf("%s was issued and is gone: no rule has it as its id or an alias; an id is retired with replaced_by, never removed, and a renumber keeps the old id as an alias", id))
+		}
+	}
+	return nil
+}
+
+// unlistedIDs adds a finding for each of rules whose id the book's ids.lock
+// lacks, when the book has the file: a rule that is not listed could be taken
+// out and no check would say so.
+func (r reader) unlistedIDs(rules []model.Rule) error {
+	file := join(r.dir, LockFile)
+	if !r.exists(file) {
+		return nil
+	}
+	data, err := r.tree.Read(r.root, file)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", file, err)
+	}
+	listed := map[model.RuleID]bool{}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		listed[model.RuleID(strings.TrimSpace(line))] = true
+	}
+	for _, rule := range rules {
+		if !listed[rule.ID] {
+			r.add(file, 0, fmt.Sprintf("%s is not in ids.lock: add it on a line of its own, so that its id is never used again", rule.ID))
 		}
 	}
 	return nil

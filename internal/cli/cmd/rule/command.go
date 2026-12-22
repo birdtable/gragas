@@ -26,7 +26,7 @@ func Row() kit.Command {
 			{Line: "gragas rule new", Does: "add a draft rule"},
 			{Line: "gragas rule retire <id>", Does: "retire a rule and keep its id"},
 		},
-		Writes:   []string{"rules.jsonl", "history.jsonl"},
+		Writes:   []string{"rules.jsonl", "history.jsonl", "ids.lock"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused},
 		JSONKind: "plan",
 	}
@@ -39,8 +39,9 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Add or change a rule, with its history",
 		Long: `Every change to a rule goes through one of these words. Each
 shows a plan and writes only with --apply: one line of
-rules.jsonl and one entry of history.jsonl. A rule is retired,
-never deleted, and keeps its id.
+rules.jsonl and one entry of history.jsonl, and a new rule's id in
+ids.lock where the rulebook has it. A rule is retired, never
+deleted, and keeps its id.
 
   gragas rule new --concern go.errors --statement "Wrap errors." --strength must
   gragas rule edit <rule-id> --strength should --apply

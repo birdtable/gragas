@@ -217,9 +217,13 @@ func (b *ruleStoreBook) shown(moved []movedLine, entry []byte) ([]string, error)
 	rows = append(rows, row{ruleStoreHistory, " adds: ", entry})
 	out := make([]string, 0, len(rows))
 	for _, r := range rows {
-		line, err := maskRow(b.names, r.line)
-		if err != nil {
-			return nil, maskErr(b.names, fmt.Errorf("show the row of %s: %w", r.file, err))
+		// A line of the ids file is an id and no row of a table.
+		line := b.names.Mask(strings.TrimSpace(string(r.line)))
+		if r.file != format.LockFile {
+			var err error
+			if line, err = maskRow(b.names, r.line); err != nil {
+				return nil, maskErr(b.names, fmt.Errorf("show the row of %s: %w", r.file, err))
+			}
 		}
 		out = append(out, r.file+r.says+line)
 	}
