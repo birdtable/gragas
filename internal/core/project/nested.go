@@ -33,7 +33,8 @@ func (n Nested) Holds(p string) bool {
 
 // NestedOf finds the nested projects among paths, the files of the
 // repository: each folder below l.Folder where paths hold a pin, as JSON or in
-// the YAML form, or a .gragas that is no folder. A project is one whose pin is
+// the YAML form, or a .gragas that is no folder. A folder named as the pin's
+// own, .gragas, is never one. A project is one whose pin is
 // read with no link followed, and parses.
 func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Nested {
 	pinFile := l.PinPath
@@ -45,7 +46,7 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 	for _, p := range paths {
 		for _, name := range []string{pinFile, yamlFile, path.Dir(pinFile)} {
 			dir, ok := strings.CutSuffix(p, "/"+name)
-			if ok && dir != l.Folder && (l.Folder == "" || strings.HasPrefix(dir, l.Folder+"/")) {
+			if ok && dir != l.Folder && path.Base(dir) != path.Base(path.Dir(pinFile)) && (l.Folder == "" || strings.HasPrefix(dir, l.Folder+"/")) {
 				dirs = append(dirs, dir)
 			}
 		}

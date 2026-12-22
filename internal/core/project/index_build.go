@@ -35,7 +35,8 @@ func Manifests(tree port.Tree, names port.FileNames, l Loaded, name string) ([]M
 	nested := NestedOf(tree, names, l, paths)
 	var out []ManifestDigest
 	for _, e := range entries {
-		if e.Dir || nested.Holds(e.Path) || e.Path != name && !strings.HasSuffix(e.Path, "/"+name) {
+		dir, below := strings.CutSuffix(e.Path, "/"+name)
+		if e.Dir || !below && e.Path != name || below && nested.Holds(dir) {
 			continue
 		}
 		data, err := tree.Read(l.Root, e.Path)

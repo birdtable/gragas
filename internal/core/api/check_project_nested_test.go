@@ -158,3 +158,33 @@ func TestNestedOfRefusesALinkedPinFolder(t *testing.T) {
 		t.Errorf("nested = %+v, want x refused as a link", got)
 	}
 }
+
+// Planted failure: the project's own folder of files, holding a pin, is taken
+// for a project and its manifest is passed over.
+func TestAPinInsideGragasMakesNoProject(t *testing.T) {
+	t.Parallel()
+	w, l := nestedProject(t, "format: 1\nparts: [go]\n", map[string]string{
+		".gragas/manifest.json":      jsonLine("format: 1\nparts: [go]\n"),
+		".gragas/.gragas/pin.json":   nestedPin,
+		"x/.gragas/.gragas/pin.json": nestedPin,
+	})
+	p := w.Ports()
+	got, err := project.Manifests(p.Tree, p.FileNames, l, ".gragas/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Errorf("manifests = %+v, want the root's and x's", got)
+	}
+}
+
+// Planted failure: the nested project, checked from inside, is not held to its
+// own pin.
+func TestCheckProjectFromANestedProjectHoldsItsOwnPin(t *testing.T) {
+	t.Parallel()
+	w, l := nestedProject(t, "format: 1\nparts: [go, ts]\n", map[string]string{"x/.gragas/pin.json": nestedPin})
+	l.Folder, l.PinPath = "x", "x/.gragas/pin.json"
+	if _, err := checkIn(t, w, l, packages()); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "x/.gragas/manifest.json") {
+		t.Fatalf("err = %v, want not ready naming x's manifest", err)
+	}
+}
