@@ -62,6 +62,8 @@ type JSONDecoder func(text string) (any, error)
 type TableStore struct {
 	Load  StoreLoad
 	Value JSONDecoder
+	// Schema judges the rule maps, the one part of the folder read as YAML.
+	Schema port.Schema
 }
 
 // LoadTables builds the format context's view of the rulebook at root from its
@@ -115,6 +117,9 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	}
 	book.Structure = structureOfTags(book.Vocabulary)
 	out = Loaded{Dir: dir, Book: book}
+	if err := tableRuleMaps(tree, store.Schema, root, dir, &out); err != nil {
+		return Loaded{}, err
+	}
 	for _, file := range files {
 		out.Files = append(out.Files, join(dir, file.Name))
 	}

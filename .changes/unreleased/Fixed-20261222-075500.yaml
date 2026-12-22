@@ -1,0 +1,3 @@
+kind: Fixed
+body: A rulebook in tables keeps its rule maps. The files of its rulemap folder are read as before, so a release carries them and switch can use them.
+time: 2026-12-22T07:55:00Z

@@ -155,18 +155,26 @@ const roomyTotal = 64 * MaxTableFile
 // its target, and the byte cap the caller passes.
 func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[string]model.StoreRows, maxBytes int64) (model.Book, *porttest.World, error) {
 	t.Helper()
+	got, w, err := loadedTables(t, files, links, rows, maxBytes)
+	return got.Book, w, err
+}
+
+// loadedTables is loadTablesWithin with all the load answers.
+func loadedTables(t *testing.T, files, links map[string]string, rows map[string]model.StoreRows, maxBytes int64) (Loaded, *porttest.World, error) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedStore(porttest.StoreSeed{Selects: rows})
 	root := w.Seed("book", files)
 	for p, target := range links {
 		w.Link(root, p, target)
 	}
+	w.SeedSchemas(rulemapSchema)
 	p := w.Ports()
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON}, maxBytes)
-	return got.Book, w, err
+	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON, Schema: p.Schema}, maxBytes)
+	return got, w, err
 }
 
 // decodeJSON stands for the caller's decoder.
@@ -736,5 +744,28 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	}
 	if want := []string{"book/rules.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
 		t.Errorf("folder %q, files %v, want book and %v", got.Dir, got.Files, want)
+	}
+}
+
+// TestATableRulebookKeepsItsRuleMaps: rulemap/<name>.yaml is read beside the
+// tables, and a row whose left no rule of the book has is a finding.
+// Control: a row whose left is a rule of the book is none.
+func TestATableRulebookKeepsItsRuleMaps(t *testing.T) {
+	t.Parallel()
+	rows := tablesOf(model.Book{Rules: []model.Rule{{ID: "base.a.1", Statement: "S.", Strength: model.Must, Status: model.Active}}}, "enforced", nil)
+	for _, c := range []struct {
+		left     string
+		findings int
+	}{{"base.a.1", 0}, {"base.a.9", 1}} {
+		got, _, err := loadedTables(t, map[string]string{
+			"rules.jsonl":        "r\n",
+			"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: " + c.left + "\n    mark: none\n    reason: it has none\n",
+		}, nil, rows, roomyTotal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Book.RuleMaps) != 1 || got.Book.RuleMaps[0].Toward != "other" || len(got.Findings) != c.findings {
+			t.Errorf("left %s: maps %v, findings %v, want one map toward other and %d findings", c.left, got.Book.RuleMaps, got.Findings, c.findings)
+		}
 	}
 }
