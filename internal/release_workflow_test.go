@@ -501,7 +501,11 @@ func TestTheEngineBuildNeedsNoTag(t *testing.T) {
 		"another tag":        {"engine", "v9.9.9", "TAG is v9.9.9 and VERSION names v1.2.3"},
 		"prebuild, no tag":   {"prebuild", "", "TAG names no tag"},
 	} {
-		cmd := exec.CommandContext(t.Context(), "bash", releaseBuildScript, tc.part)
+		// Each part is a literal, so no argument of the command is a variable.
+		cmd := exec.CommandContext(t.Context(), "bash", releaseBuildScript, "engine")
+		if tc.part == "prebuild" {
+			cmd = exec.CommandContext(t.Context(), "bash", releaseBuildScript, "prebuild")
+		}
 		cmd.Dir = ".."
 		cmd.Env = append(configtest.Inherited(), "DRY_RUN=", "TAG="+tc.tag, "VERSION=1.2.3", "TARGET=none")
 		out, err := cmd.CombinedOutput()
