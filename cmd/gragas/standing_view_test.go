@@ -27,7 +27,7 @@ func (s plantedView) Load(ctx context.Context, tables []contract.Table, checks [
 	definitions = slices.Clone(definitions)
 	for i, d := range definitions {
 		if d.Name == "rule_standing" {
-			definitions[i].Query = "SELECT rule_id, 'enforced' AS standing, strength, is_trial, is_blocked, is_unproven FROM (" +
+			definitions[i].Query = "SELECT rule_id, status, strength, 'enforced' AS standing, is_trial, is_blocked, is_unproven FROM (" +
 				strings.TrimSuffix(strings.TrimSpace(d.Query), ";") + ") AS planted"
 			*s.planted = true
 		}
