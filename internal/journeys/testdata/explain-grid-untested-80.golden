@@ -7,7 +7,11 @@ go.errors.1: planned, unproven (active)
 entry                            severity  rung  proof    preset
 golangci-lint config: errorlint  error     1     not run  not shipped
 entry                            version  result   level  rung  reason
-golangci-lint config: errorlint  2.1.0    pass     pair   1     -
+golangci-lint config: errorlint  2.1.0    pass     pair   1     age not
+                                                                compared: no
+                                                                plugin here
+                                                                writes a preset
+                                                                for it
 golangci-lint config: errorlint  2.2.0    not run  -      -     not in the grid
 
   done       go.errors.1: planned, unproven
