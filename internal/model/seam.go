@@ -110,8 +110,8 @@ type Level string
 const (
 	// Isolated is a scratch folder with a scrubbed environment and limits.
 	Isolated Level = "isolated"
-	// Sandboxed is the same inside a container or the OS sandbox, denying
-	// network and file access beyond the folder.
+	// Sandboxed is the same behind the block of go-proc's sandbox package,
+	// denying network and file access beyond the folder.
 	Sandboxed Level = "sandboxed"
 )
 

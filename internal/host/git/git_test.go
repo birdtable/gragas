@@ -465,18 +465,24 @@ func resolved(t *testing.T, p string) string {
 }
 
 // TestNoIdentityIsNotReadyNamingGitConfig: none configured, or one half
-// missing, is a typed not ready naming git config and what is missing.
-// Planted failure: an empty identity answered for none.
+// missing, is a typed not ready naming git config and what is missing, and its
+// fix is one command that sets it, user.name first when both are, since
+// Windows PowerShell 5.1 cannot run two joined with &&.
+// Planted failures: an empty identity answered for none; the two commands
+// joined with && again.
 func TestNoIdentityIsNotReadyNamingGitConfig(t *testing.T) {
 	t.Parallel()
+	const setName, setEmail = `git config --global user.name "Your Name"`, "git config --global user.email you@example.com"
 	cases := map[string]struct {
 		set     []string
 		missing string
+		fix     string
 	}{
-		"none":          {nil, "user.name and user.email"},
-		"no email":      {[]string{"user.name", "Ada Example"}, "user.email"},
-		"no name":       {[]string{"user.email", "ada@example.com"}, "user.name"},
-		"an empty name": {[]string{"user.name", "", "user.email", "ada@example.com"}, "user.name"},
+		"none":          {nil, "user.name and user.email", setName},
+		"both empty":    {[]string{"user.name", "", "user.email", ""}, "user.name and user.email", setName},
+		"no email":      {[]string{"user.name", "Ada Example"}, "user.email", setEmail},
+		"no name":       {[]string{"user.email", "ada@example.com"}, "user.name", setName},
+		"an empty name": {[]string{"user.name", "", "user.email", "ada@example.com"}, "user.name", setName},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -489,8 +495,11 @@ func TestNoIdentityIsNotReadyNamingGitConfig(t *testing.T) {
 			if !errors.As(err, &nr) || nr.Word() != model.NotReady {
 				t.Fatalf("%s: %+v, %v, want not ready", name, got, err)
 			}
-			if !strings.Contains(nr.Observed(), "git config sets no "+c.missing) || !strings.Contains(nr.Hint(), "git config") {
-				t.Errorf("%s: %q / %q, want it to name git config and %s", name, nr.Observed(), nr.Hint(), c.missing)
+			if !strings.Contains(nr.Observed(), "git config sets no "+c.missing+",") {
+				t.Errorf("%s: %q, want it to name git config and %s", name, nr.Observed(), c.missing)
+			}
+			if nr.Hint() != c.fix {
+				t.Errorf("%s: the fix is %q, want %q", name, nr.Hint(), c.fix)
 			}
 			if got != (model.Identity{}) {
 				t.Errorf("%s: an identity beside the error: %+v", name, got)
