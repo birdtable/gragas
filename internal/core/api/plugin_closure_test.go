@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -163,6 +164,43 @@ func TestAManifestsResolveFromIsLinkedAndForcesTheSandboxedLevel(t *testing.T) {
 		}
 		if got.Resolve != wantLink {
 			t.Errorf("%s: resolve = %+v, want %+v", c.name, got.Resolve, wantLink)
+		}
+	}
+}
+
+// TestAnEntriesReadOfASilentManifestNamesTheFieldOnlyBelowSandboxed: a manifest
+// that leaves config_loads_code out has its data config read at the sandboxed
+// level, and a refusal below it says so. A folder that reached the level has
+// another reason, which is left as it is.
+// Planted: the reason added whatever the folder reached (the last row red).
+func TestAnEntriesReadOfASilentManifestNamesTheFieldOnlyBelowSandboxed(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		found   string // the version of the tool on the machine, "" for the world's own
+		level   model.Level
+		wantErr bool
+		named   bool
+	}{
+		{"isolated", "", model.Isolated, true, true},
+		{"sandboxed", "", model.Sandboxed, false, false},
+		{"sandboxed, the tool outside its range", "0.0.1", model.Sandboxed, true, false},
+	} {
+		w, a, p, sb := closureWorld(t, map[string]string{"c.json": "{}"}, nil, "*.json", c.level)
+		p.Facts.ConfigLoadsCode = nil
+		if c.found != "" {
+			w.SeedTool("ast-grep", model.Found{Path: "/bin/ast-grep", Version: c.found})
+		}
+		a.Writer = nil // no mirror here: only the level is under test
+		err := readConfig(t, a, "c.json")
+		if (err != nil) != c.wantErr {
+			t.Errorf("%s: err = %v, want an error: %v", c.name, err, c.wantErr)
+		}
+		if got := err != nil && strings.Contains(err.Error(), "config_loads_code"); got != c.named {
+			t.Errorf("%s: err = %v, names config_loads_code = %v, want %v", c.name, err, got, c.named)
+		}
+		if len(sb.prepared) != 1 || sb.prepared[0].Level != model.Sandboxed {
+			t.Errorf("%s: prepared %+v, want one folder at sandboxed", c.name, sb.prepared)
 		}
 	}
 }
