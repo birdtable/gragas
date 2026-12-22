@@ -55,7 +55,7 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	case errors.Is(err, ErrNoGit):
 		return s.noGit()
 	case err != nil:
-		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	w := s.p.World
 	w.History = h
@@ -75,7 +75,7 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	case errors.Is(err, coreapi.ErrNothingToUpgrade):
 		return s.end(ending{word: model.Done, what: err.Error()})
 	case err != nil:
-		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	pr.cmd, pr.change = c, ch
 	if !pr.shown {

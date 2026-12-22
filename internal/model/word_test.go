@@ -2,6 +2,7 @@ package model_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -103,7 +104,7 @@ func TestARefusalOfSeveralStepsKeepsThemApart(t *testing.T) {
 	if want := "chmod o-w a\nmove b\nc away"; r.Hint() != want {
 		t.Errorf("Hint() = %q, want %q", r.Hint(), want)
 	}
-	for _, hint := range [][]string{nil, {"chmod o-w a", ""}, {"", "chmod o-w a"}} {
+	for _, hint := range [][]string{nil, {""}, {"chmod o-w a", ""}, {"chmod o-w a", "", "chmod o-w b"}} {
 		if _, err := model.NewRefusal(model.Refused, "saw x", nil, hint...); !errors.Is(err, model.ErrNoHint) {
 			t.Errorf("steps %q: err = %v, want ErrNoHint", hint, err)
 		}
@@ -124,5 +125,36 @@ func TestAFailureNeedsItsKindAndTheRunID(t *testing.T) {
 	}
 	if f.Word() != model.Failed || f.Kind() != "settings" || f.Run() != "r1" {
 		t.Errorf("failure = %v %q %q", f.Word(), f.Kind(), f.Run())
+	}
+}
+
+// stepped is an error that carries steps.
+type stepped []string
+
+func (stepped) Error() string     { return "others can write it" }
+func (s stepped) Steps() []string { return s }
+
+// TestAnErrorsStepsAreTheOnesItsWordsLeaveOut: a fix of two steps or more is
+// answered, through any wrap; one of one step, which the words hold, is not, nor
+// is any other error's, nor no error's. Risk: a one-step fix printed twice, or a
+// longer one never. Planted: the bound at one step.
+func TestAnErrorsStepsAreTheOnesItsWordsLeaveOut(t *testing.T) {
+	t.Parallel()
+	two := stepped{"chmod o-w a", "chmod o-w b"}
+	for _, c := range []struct {
+		name string
+		err  error
+		want []string
+	}{
+		{"two steps", two, two},
+		{"two steps, wrapped and joined", fmt.Errorf("lock: %w", errors.Join(errors.New("refused"), two)), two},
+		{"one step", stepped{"chmod o-w a"}, nil},
+		{"no step", stepped{}, nil},
+		{"an error of another kind", errors.New("the disk went away"), nil},
+		{"no error", nil, nil},
+	} {
+		if got := model.StepsOf(c.err); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }

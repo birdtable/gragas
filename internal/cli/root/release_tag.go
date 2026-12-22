@@ -69,11 +69,11 @@ func (s *session) tagWorld() (world port.Ports, code int, ok bool) {
 	case errors.Is(err, ErrNoGit):
 		return world, s.end(ending{word: model.NotReady, what: "release tag needs git to make the tag: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"}), false
 	case err != nil:
-		return world, s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()}), false
+		return world, s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)}), false
 	}
 	world, err = s.withRemote(s.p.World, run)
 	if err != nil {
-		return world, s.end(ending{word: model.Failed, what: err.Error()}), false
+		return world, s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)}), false
 	}
 	world.History = h
 	return world, 0, true
@@ -116,7 +116,7 @@ func (s *session) tagFailed(err error) int {
 		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
 	}
 	if errors.Is(err, coreapi.ErrTagMoved) {
-		return s.end(ending{word: model.Failed, what: err.Error()})
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}
-	return s.end(ending{word: model.Failed, what: s.withRun("the release could not be tagged: " + err.Error())})
+	return s.end(ending{word: model.Failed, what: s.withRun("the release could not be tagged: " + err.Error()), steps: model.StepsOf(err)})
 }

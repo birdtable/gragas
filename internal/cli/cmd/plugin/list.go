@@ -28,7 +28,7 @@ and is never shown as unapproved.
 		RunE: func(c *cobra.Command, _ []string) error {
 			l, err := s.PluginList(c.Context())
 			if err != nil {
-				return s.Exit(s.End(kit.Ending{Word: model.Failed, What: "the plugins could not be listed: " + err.Error()}))
+				return s.Exit(s.End(kit.Ending{Word: model.Failed, What: "the plugins could not be listed: " + err.Error(), Steps: model.StepsOf(err)}))
 			}
 			approved := 0
 			for _, r := range l.Rows {

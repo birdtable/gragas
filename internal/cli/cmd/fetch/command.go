@@ -199,7 +199,7 @@ func ended(s kit.Session, err error) int {
 		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
 	if said, ok := errors.AsType[kit.Said](err); ok {
-		return s.End(kit.Ending{Word: model.Failed, What: said.What})
+		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})
 	}
 	if errors.Is(err, coreapi.ErrNotReady) {
 		again := "gragas fetch"
@@ -208,5 +208,5 @@ func ended(s kit.Session, err error) int {
 		}
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again), coreapi.NextOf(err, ""), "gragas version")})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the release could not be fetched: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the release could not be fetched: " + err.Error(), Steps: model.StepsOf(err)})
 }

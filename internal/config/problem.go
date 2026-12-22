@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"strings"
 )
 
 // Kind is how a run ends on a settings problem.
@@ -29,6 +28,9 @@ type Problem struct {
 	What string
 	// Next is the line that makes it ready, for NotReady.
 	Next string
+	// Steps is the fix of a file gragas will not read, one step an element,
+	// when it takes two or more; What says a fix of one step itself.
+	Steps []string
 }
 
 func (p *Problem) Error() string { return p.What }
@@ -70,8 +72,12 @@ func readProblem(what, path string, err error) *Problem {
 	case errors.As(err, &u):
 		why, fix := u.Refusal()
 		p := refused("%s %s %s, and it names the programs gragas runs, so it is not read", what, path, why)
-		if len(fix) > 0 {
-			p.What += ". Fix it with `" + strings.Join(fix, "\n") + "`"
+		switch len(fix) {
+		case 0:
+		case 1:
+			p.What += ". Fix it with `" + fix[0] + "`"
+		default:
+			p.Steps = fix
 		}
 		return p
 	case errors.Is(err, errors.ErrUnsupported):

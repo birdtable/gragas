@@ -118,7 +118,7 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 		Run: s.rec.id(), Engine: s.build.String(), NamesFile: s.p.Config.NamesFile}
 	ch, err := coreapi.ReleaseRecords(ctx, world, ask, plan)
 	if err != nil {
-		return ending{word: model.Failed, what: "the release's records could not be planned: " + err.Error()}, false
+		return ending{word: model.Failed, what: "the release's records could not be planned: " + err.Error(), steps: model.StepsOf(err)}, false
 	}
 	out := ch.Apply(ctx, "")
 	switch {
@@ -133,7 +133,7 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 	if out.Cause != nil {
 		s.diag("error: ", out.Cause.Error())
 	}
-	return ending{word: model.Failed, what: "the folder is written and the records are not: run " + out.Run + " failed"}, false
+	return ending{word: model.Failed, what: "the folder is written and the records are not: run " + out.Run + " failed", steps: model.StepsOf(out.Cause)}, false
 }
 
 // releaseBlocks is the plan as a person reads it: the version, the

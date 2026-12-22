@@ -71,7 +71,7 @@ func (r *recorder) claim(ctx context.Context) *ending {
 	}
 	root, err := r.folders.Open("")
 	if err != nil {
-		return &ending{word: model.Failed, what: "the working folder the run writes in could not be opened: " + err.Error()}
+		return &ending{word: model.Failed, what: "the working folder the run writes in could not be opened: " + err.Error(), steps: model.StepsOf(err)}
 	}
 	h, err := r.lock.Take(ctx, root, model.RunLock)
 	switch {
@@ -93,7 +93,7 @@ func (r *recorder) claim(ctx context.Context) *ending {
 		// and nothing is recorded, as busy.
 		return &ending{word: model.Refused, what: err.Error(), next: "run this again as the account that owns that folder: " + joinArgv(r.argv)}
 	case err != nil:
-		return &ending{word: model.Failed, what: "the run lock of " + string(root) + " could not be taken: " + err.Error()}
+		return &ending{word: model.Failed, what: "the run lock of " + string(root) + " could not be taken: " + err.Error(), steps: model.StepsOf(err)}
 	}
 	r.held, r.ctx = h, context.WithoutCancel(ctx)
 	r.underLog(ctx, func() { r.h = r.runs.Begin(r.cfg.RunLog(), r.argv, r.build) })
@@ -155,8 +155,13 @@ func (r *recorder) id() string {
 
 // finish closes the record with the word the run ended on, and drops the lock.
 // died is the last error said when no closing word was drawn. warn says what
-// could not be recorded or released.
+// could not be recorded or released, and each step of a fix the error carries.
 func (r *recorder) finish(ctx context.Context, code int, ended *ending, died string, warn func(format string, a ...any)) {
+	steps := func(err error) {
+		for _, step := range model.StepsOf(err) {
+			warn("to fix it, type: %s", step)
+		}
+	}
 	if r.h != nil {
 		word, what := "", ""
 		switch {
@@ -168,6 +173,7 @@ func (r *recorder) finish(ctx context.Context, code int, ended *ending, died str
 		r.logged(ctx, func() { r.h.Finish(code, word, what) })
 		if err := r.h.Err(); err != nil {
 			warn("this run's record could not be written to %s: %v", r.cfg.RunLog(), err)
+			steps(err)
 		}
 	}
 	switch {
@@ -176,12 +182,17 @@ func (r *recorder) finish(ctx context.Context, code int, ended *ending, died str
 	case len(r.kept) > 0:
 		warn("the last %d lines of this run's record were not written to %s: %v", len(r.kept), r.cfg.RunLog(), r.waitErr)
 	}
+	if r.h == nil || len(r.kept) > 0 {
+		steps(r.waitErr)
+	}
 	if r.releaseErr != nil {
 		warn("the log lock could not be released: %v", r.releaseErr)
+		steps(r.releaseErr)
 	}
 	if r.held != (model.Hold{}) {
 		if err := r.lock.Release(r.held); err != nil {
 			warn("the run lock of %s could not be released: %v", r.held.Root, err)
+			steps(err)
 		}
 	}
 }

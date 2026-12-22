@@ -102,6 +102,24 @@ func (r Refusal) Steps() []string { return slices.Clone(r.steps) }
 // newlines. Nothing splits it again: Steps is the list.
 func (r Refusal) Hint() string { return strings.Join(r.steps, "\n") }
 
+// StepsOf is the lines to type that err carries and its words leave out: the
+// steps of a fix that takes two or more, nil for any other error. A fix of one
+// step stays in the words of the error, so an ending made of them says it once.
+// Every ending worded by err.Error() carries these.
+func StepsOf(err error) []string {
+	s, ok := errors.AsType[interface {
+		error
+		Steps() []string
+	}](err)
+	if !ok {
+		return nil
+	}
+	if steps := s.Steps(); len(steps) > 1 {
+		return slices.Clone(steps)
+	}
+	return nil
+}
+
 // A Kind names how the engine failed, the "kind" of the JSON document, so a
 // script tells a failed run from a run with findings though both exit 1.
 type Kind string

@@ -95,9 +95,10 @@ func typed(t *testing.T, printed string) []string {
 	return out
 }
 
-// runLine starts the one command line holds, its words read back as the shell
-// it was quoted for reads them. The program is one of the two that open or
-// close a file of this account's, and never sudo.
+// runLine gives line, as it was printed, to a shell it was quoted for, on the
+// shell's standard input as a person pastes it. It is first read back as one
+// command of the two that open or close a file of this account's, and never
+// sudo.
 func runLine(t *testing.T, line string) {
 	t.Helper()
 	d := shell.POSIX
@@ -111,13 +112,13 @@ func runLine(t *testing.T, line string) {
 	var c *exec.Cmd
 	switch argv[0] {
 	case "chmod":
-		c = exec.CommandContext(t.Context(), "chmod")
+		c = exec.CommandContext(t.Context(), "sh")
 	case "icacls":
-		c = exec.CommandContext(t.Context(), "icacls")
+		c = exec.CommandContext(t.Context(), "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "-")
 	default:
 		t.Fatalf("the printed line %q starts %s; want chmod or icacls, which this account may run on its own file", line, argv[0])
 	}
-	c.Args = argv
+	c.Stdin = strings.NewReader(line + "\n")
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("the printed line %q: %v: %s", line, err, out)
 	}

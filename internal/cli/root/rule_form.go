@@ -45,7 +45,7 @@ func (s *session) asked(ctx context.Context, c *cobra.Command, qs []prompted) (c
 		}
 		answer, err := s.p.World.Terminal.Ask(ctx, q.prompt())
 		if err != nil && !errors.Is(err, io.EOF) {
-			return s.end(ending{word: model.Failed, what: "the answer could not be read: " + err.Error()}), false
+			return s.end(ending{word: model.Failed, what: "the answer could not be read: " + err.Error(), steps: model.StepsOf(err)}), false
 		}
 		answer = strings.TrimSpace(answer)
 		if answer == "" {

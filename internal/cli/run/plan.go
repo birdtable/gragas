@@ -161,7 +161,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		show(h, planBlocks(out.Plan))
 		answer, err := h.Ask(ctx, f.Prompt())
 		if err != nil && !errors.Is(err, io.EOF) {
-			return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error()})
+			return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		if !yes(answer) || err != nil {
 			h.SetChanges(wouldWrite(out.Plan))
@@ -197,7 +197,7 @@ func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
 	}
 	answer, err := h.Ask(ctx, "This cannot be taken back. Type the "+p.What+" to go on: ")
 	if err != nil && !errors.Is(err, io.EOF) {
-		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error()}), false
+		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)}), false
 	}
 	if strings.TrimSpace(answer) != p.Name || err != nil {
 		h.SetChanges(wouldWrite(shown))
@@ -374,7 +374,7 @@ func endOutcome(h Host, out coreapi.Outcome) int {
 	if out.Cause != nil {
 		h.Diag("error: ", out.Cause.Error())
 	}
-	return h.End(Ending{Word: model.Failed, What: what})
+	return h.End(Ending{Word: model.Failed, What: what, Steps: model.StepsOf(out.Cause)})
 }
 
 // fileWord is "file" or "files" for n.

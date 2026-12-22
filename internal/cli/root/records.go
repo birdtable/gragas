@@ -22,7 +22,7 @@ var _ kit.Records = kitSession{}
 func (k kitSession) folder() (model.Root, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
-		return "", kit.Said{What: "the working folder could not be opened: " + err.Error()}
+		return "", kit.Said{What: "the working folder could not be opened: " + err.Error(), Steps: model.StepsOf(err)}
 	}
 	return root, nil
 }
@@ -178,7 +178,7 @@ func (k kitSession) WithRun(what string) string { return k.s.withRun(what) }
 func (s *session) folder() (model.Root, bool) {
 	root, err := s.p.World.Tree.Open("")
 	if err != nil {
-		s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
+		s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
 		return "", false
 	}
 	return root, true

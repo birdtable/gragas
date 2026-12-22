@@ -1025,3 +1025,28 @@ func systemRowNames(t testing.TB) map[string]bool {
 	}
 	return names
 }
+
+// TestAFixOfTwoStepsIsNotInTheSentence: a settings file or a tools file refused
+// with a fix of two steps gives them as the problem's steps and leaves them out
+// of its sentence; one of one step is in the sentence alone. Risk: two commands
+// run together inside one pair of backticks. Planted: the steps joined into the
+// sentence.
+func TestAFixOfTwoStepsIsNotInTheSentence(t *testing.T) {
+	t.Parallel()
+	home := map[string]string{appdirs.HomeVar: filepath.Join(t.TempDir(), "h")}
+	at := folders(t, home).Config
+	for _, name := range []string{"settings.yaml", "tools.yaml"} {
+		file := filepath.Join(at, name)
+		for _, fix := range [][]string{{"chmod o-w a"}, {"chmod o-w a", "chmod o-w b"}} {
+			_, err := config.Load(env(home), "", reader(nil, map[string]error{file: refusing{"can be written by others", fix}}))
+			p, ok := errors.AsType[*config.Problem](err)
+			if !ok || p.Kind != config.Refused {
+				t.Fatalf("%s: %v, want it refused", name, err)
+			}
+			said := strings.HasSuffix(p.What, "so it is not read. Fix it with `chmod o-w a`")
+			if one := len(fix) == 1; said != one || one && p.Steps != nil || !one && !slices.Equal(p.Steps, fix) || strings.Contains(p.What, "\n") {
+				t.Errorf("%s, a fix of %d: what %q, steps %q", name, len(fix), p.What, p.Steps)
+			}
+		}
+	}
+}

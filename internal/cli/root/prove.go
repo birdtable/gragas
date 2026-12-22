@@ -214,7 +214,7 @@ func (s *session) proveNotReady(err error) int {
 	case errors.Is(err, coreapi.ErrNotReady), coreapi.IsOpenRecord(err):
 		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas journal recover --apply"})
 	}
-	return s.end(ending{word: model.Failed, what: s.withRun("the proof could not be run: " + err.Error())})
+	return s.end(ending{word: model.Failed, what: s.withRun("the proof could not be run: " + err.Error()), steps: model.StepsOf(err)})
 }
 
 // proveArgv is the run's line as a person types it again: the words of the

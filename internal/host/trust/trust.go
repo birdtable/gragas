@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -98,6 +99,19 @@ type Unsafe struct {
 }
 
 func (e *Unsafe) Error() string { return e.Observed }
+
+// Steps is the fix, one step an element, for model.StepsOf.
+func (e *Unsafe) Steps() []string { return slices.Clone(e.Fix) }
+
+// Said is why, a refusal's words, with the fix after a colon when it is one
+// step. A fix of two or more is left out of the words: Steps carries it, and the
+// ending prints each on a line of its own.
+func (e *Unsafe) Said(why string) string {
+	if len(e.Fix) > 1 {
+		return why
+	}
+	return why + ": " + strings.Join(e.Fix, "")
+}
 
 // Failed is a name the walk could not read: not an answer about the path.
 type Failed struct {
