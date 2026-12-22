@@ -112,7 +112,8 @@ type ledgerAsk[F, Q any, G interface{ Unchanged() bool }] struct {
 // tree holds it. A file that does not parse is not ready, as for every
 // command that reads it; an absent one holds no records. A change writes the
 // file whole, so a file not in gragas's own form is refused; a request that
-// changes nothing writes nothing.
+// changes nothing writes nothing. A release gragas refuses is a *ledgerStop;
+// one that is not there is not ready.
 func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, la ledgerAsk[F, Q, G]) (ledgerRead[G], error) {
 	k, at, req := la.kind, la.at, la.req
 	var got G
@@ -136,6 +137,9 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 		return none, err
 	}
 	book, err := bookAtLock(ctx, p, l, at.pask)
+	if RefusedRelease(err) {
+		return none, &ledgerStop{msg: Reason(err), hint: lockedHint(err, l), cause: err}
+	}
 	if err != nil {
 		return none, err
 	}
@@ -220,8 +224,8 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 }
 
 // ledgerRefusal is err as the refusal a ledger command ends on: a field of
-// the request is usage, and the rest, a rule the release does not hold
-// among them, refused.
+// the request is usage, and the rest, a rule the release does not hold and
+// a release gragas refuses among them, refused.
 func ledgerRefusal(err error) (*model.Refusal, bool, error) {
 	var msg, hint string
 	var field bool
@@ -231,6 +235,8 @@ func ledgerRefusal(err error) (*model.Refusal, bool, error) {
 		msg, hint, field = br.Msg, br.Hint, br.Field
 	} else if ur, ok := errors.AsType[*unreadRecord](err); ok {
 		msg, hint = ur.msg, ur.hint
+	} else if stop, ok := errors.AsType[*ledgerStop](err); ok {
+		msg, hint = stop.msg, stop.hint
 	} else {
 		return nil, false, err
 	}

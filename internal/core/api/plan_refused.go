@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -35,5 +36,27 @@ func refusedNext(err error) string {
 	if stop, ok := errors.AsType[*model.PresetStop](err); ok {
 		return stop.Next
 	}
+	if stop, ok := errors.AsType[*ledgerStop](err); ok {
+		return stop.hint
+	}
 	return NextOf(err, "")
 }
+
+// lockedHint is the way on from err, the release the project l is held to
+// refused: what to hold its pin to, or to ask for a release made with gragas
+// release.
+func lockedHint(err error, l project.Loaded) string {
+	return wayOut(err, l.Pin.Rulebook, holdHint(sourceOf(l.Pin, l.PinPath)))
+}
+
+// ledgerStop is a ledger command over a release gragas refuses: it ends
+// refused with msg, and hint is the way on.
+type ledgerStop struct {
+	msg, hint string
+	cause     error
+}
+
+func (e *ledgerStop) Error() string { return e.msg }
+
+// Unwrap is why the release was refused.
+func (e *ledgerStop) Unwrap() error { return e.cause }

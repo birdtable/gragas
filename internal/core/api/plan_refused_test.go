@@ -69,6 +69,26 @@ func parted(t *testing.T) (upProject, string) {
 		}}, sum
 }
 
+// holdThePin begins the way on from a release that is not the one the pin holds.
+const holdThePin = "hold .gragas/pin.json: content_hash to the content hash"
+
+// waiving asks for a waiver of a rule of the stand-in, through the ports p.
+func waiving(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Change, *model.Refusal, error) {
+	t.Helper()
+	return coreapi.Waive(t.Context(), p, model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-1"},
+		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask},
+		model.WaiveRule{Rule: "std.errors.2", Path: "internal/legacy", Reason: "Old code.", Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01"})
+}
+
+// counting asks for a baseline of a rule of the stand-in, through the ports p.
+func counting(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Change, *model.Refusal, error) {
+	t.Helper()
+	ask.Files.Baselines = ".gragas/baselines.json"
+	return coreapi.Baseline(t.Context(), p, model.ChangeAsk{Command: "gragas baseline", Applies: "gragas baseline --apply", Who: testWho, Run: "run-1"},
+		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask},
+		model.CountBaseline{ID: "old-errors", Rule: "std.errors.2", Tool: "standin", Count: 3, Counted: true, Owner: "team-a", ZeroBy: "2027-01-01"})
+}
+
 // TestAReleaseRefusedInThePlanIsToldFromAFault: each plan command reads its
 // release again when the plan is made. One that changed since the command
 // first read it is a release refused, with the way on where the command names
@@ -90,7 +110,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 		onFault        model.Word // how a disk that fails ends it, failed when ""
 		change         func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error)
 	}{
-		{name: "switch", at: coreapi.BundlePath, next: "hold .gragas/pin.json: content_hash to the content hash",
+		{name: "switch", at: coreapi.BundlePath, next: holdThePin,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				w, _, toHash := switchWorld(t, "fixture-parent", "globex", true)
@@ -120,7 +140,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				p.Tree = over(p.Tree)
 				return coreapi.PresetProject(t.Context(), p, model.ChangeAsk{Command: "gragas preset", Applies: "gragas preset --apply", Who: testWho, Run: "run-1"}, upRepo, pinFile, ask)
 			}},
-		{name: "waive", at: coreapi.BundlePath,
+		{name: "waive", at: coreapi.BundlePath, next: holdThePin,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u, sum := parted(t)
@@ -128,9 +148,17 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				fetchedInto(t, w, sum)
 				p := w.Ports()
 				p.Tree = over(p.Tree)
-				return coreapi.Waive(t.Context(), p, model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-1"},
-					coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask},
-					model.WaiveRule{Rule: "std.errors.2", Path: "internal/legacy", Reason: "Old code.", Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01"})
+				return waiving(t, p, ask)
+			}},
+		{name: "baseline", at: coreapi.BundlePath, next: holdThePin,
+			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
+				t.Helper()
+				u, sum := parted(t)
+				w, _, ask := u.world(t)
+				fetchedInto(t, w, sum)
+				p := w.Ports()
+				p.Tree = over(p.Tree)
+				return counting(t, p, ask)
 			}},
 	} {
 		for how, fault := range map[string]error{"changed": nil, "a broken disk": errors.New("input/output error")} {
@@ -157,6 +185,87 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestAReleaseRefusedAtTheFirstReadIsRefused: waive, baseline, preset and its
+// check end refused over a release gragas refuses, before there is a plan,
+// with the way on that mends it. A release that is not there, or that the
+// disk does not give, is no refusal: it stays not ready. Planted failure: a
+// release refused taken for one that cannot be read, or the other way round.
+func TestAReleaseRefusedAtTheFirstReadIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, ends := range map[string]func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error){
+		"waive": func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error) {
+			t.Helper()
+			_, r, err := waiving(t, p, ask)
+			return r, err
+		},
+		"baseline": func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error) {
+			t.Helper()
+			_, r, err := counting(t, p, ask)
+			return r, err
+		},
+		"preset": func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error) {
+			t.Helper()
+			_, r, err := coreapi.PresetProject(t.Context(), p, model.ChangeAsk{Command: "gragas preset", Applies: "gragas preset --apply", Who: testWho, Run: "run-1"}, upRepo, pinFile, ask)
+			return r, err
+		},
+		"preset --check": func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error) {
+			t.Helper()
+			_, _, err := coreapi.ProjectPresetCheck(t.Context(), p, upRepo, pinFile, ask)
+			stop, ok := errors.AsType[*model.PresetStop](err)
+			if !ok {
+				return nil, err
+			}
+			r, nerr := model.NewRefusal(stop.Word, stop.Why, nil, stop.Next)
+			if nerr != nil {
+				t.Fatal(nerr)
+			}
+			return &r, nil
+		},
+	} {
+		t.Run(name+"/changed", func(t *testing.T) {
+			t.Parallel()
+			u, sum := parted(t)
+			w, _, ask := u.world(t)
+			fetchedInto(t, w, sum)
+			p := w.Ports()
+			tree := &laterRead{Tree: p.Tree, at: coreapi.BundlePath}
+			tree.armed.Store(true) // the bundle changes after the release is held to its hash
+			p.Tree = tree
+			r, err := ends(t, p, ask)
+			if err != nil || r == nil {
+				t.Fatalf("got %+v, %v; want a refusal", r, err)
+			}
+			if r.Word() != model.Refused || !strings.Contains(r.Observed(), "refused ("+string(release.FileChanged)+")") || !strings.HasPrefix(r.Hint(), holdThePin) {
+				t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), holdThePin)
+			}
+		})
+		t.Run(name+"/a broken disk", func(t *testing.T) {
+			t.Parallel()
+			u, sum := parted(t)
+			w, _, ask := u.world(t)
+			fetchedInto(t, w, sum)
+			p := w.Ports()
+			fault := errors.New("input/output error")
+			tree := &laterRead{Tree: p.Tree, at: coreapi.BundlePath, fault: fault}
+			tree.armed.Store(true)
+			p.Tree = tree
+			r, err := ends(t, p, ask)
+			if r != nil || !errors.Is(err, coreapi.ErrNotReady) || !errors.Is(err, fault) {
+				t.Errorf("got %+v, %v; want not ready, for the disk's reason", r, err)
+			}
+		})
+		t.Run(name+"/not fetched", func(t *testing.T) {
+			t.Parallel()
+			u, _ := parted(t)
+			w, _, ask := u.world(t)
+			r, err := ends(t, w.Ports(), ask)
+			if r != nil || !errors.Is(err, coreapi.ErrNotReady) || !errors.Is(err, port.ErrNotFetched) {
+				t.Errorf("got %+v, %v; want not ready, the release not fetched", r, err)
+			}
+		})
 	}
 }
 
