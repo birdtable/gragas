@@ -145,18 +145,16 @@ const longCases: readonly (readonly [string, Case[]])[] = [
   ],
   [
     "tools",
-    regions(toolsView(rowsOf(long()).rows, long().presets)).map(
-      ([name, state]) => ({
-        name,
-        ui: () =>
-          createElement(ToolsBody, {
-            state,
-            query: {},
-            onQuery: none,
-            onRetry: none,
-          }),
-      }),
-    ),
+    regions(toolsView(rowsOf(long()))).map(([name, state]) => ({
+      name,
+      ui: () =>
+        createElement(ToolsBody, {
+          state,
+          query: {},
+          onQuery: none,
+          onRetry: none,
+        }),
+    })),
   ],
 ];
 

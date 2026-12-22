@@ -6,7 +6,7 @@ import { toolsView } from "./selectors.ts";
 import { ToolsBody, type ToolsBodyProps } from "./tools.tsx";
 
 const bundle = bundleOf();
-const view = toolsView(rowsOf(bundle).rows, bundle.presets);
+const view = toolsView(rowsOf(bundle));
 const down = {
   kind: "unexpected",
   file: "rows.json",

@@ -2,7 +2,7 @@
 // the counts, a table of the tools with a standing bar each, the entries of each
 // group with the rules that hold them, the entries nothing holds, and a side
 // panel for the open tool. `ToolsPage` is the one orchestrator: it reads the
-// loaded bundle and the address and hands plain values to `ToolsBody`, which
+// loaded rows and the address and hands plain values to `ToolsBody`, which
 // draws the six states of a data region and nothing else (web.structure.4).
 import { Button } from "@base-ui/react/button";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,17 +12,12 @@ import {
   freshness,
   keys,
   retryLoad,
-  type BundleValue,
   type Loaded,
   type RowsDocumentValue,
   type DataState,
 } from "../../data/index.ts";
 import { createFormatter } from "../../formatter/index.ts";
-import {
-  bundleRegion,
-  joinedRegion,
-  rowsRegion,
-} from "../../selectors/index.ts";
+import { rowsRegion } from "../../selectors/index.ts";
 import {
   Banner,
   Count,
@@ -459,22 +454,17 @@ export function ToolsPage({
   onBack,
 }: ToolsPageProps): ReactElement {
   const client = useQueryClient();
-  // The shell and the route have asked for both; this only reads them.
+  // The shell and the route have asked for them; this only reads them.
   const rows = useQuery<Loaded<RowsDocumentValue>>({
     queryKey: keys.rows(),
     queryFn: skipToken,
     ...freshness,
   });
-  const bundle = useQuery<Loaded<BundleValue>>({
-    queryKey: keys.bundle(),
-    queryFn: skipToken,
-    ...freshness,
-  });
-  const state: DataState<ToolsView> = joinedRegion(
-    rowsRegion(rows, rows.dataUpdatedAt),
-    bundleRegion(bundle, bundle.dataUpdatedAt),
-    (read, kept) => toolsView(read, kept.presets, search),
-  );
+  const loaded = rowsRegion(rows, rows.dataUpdatedAt);
+  const state: DataState<ToolsView> =
+    loaded.state === "ready" || loaded.state === "stale"
+      ? { ...loaded, value: toolsView(loaded.value, search) }
+      : loaded;
   return (
     <ToolsBody
       state={state}

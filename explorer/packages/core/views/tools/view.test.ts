@@ -1,15 +1,7 @@
 // The tools view's selectors over the fixture bundle, in node: the
 // tools with their versions, the entries and the rules that hold them, the
 // filters, both groupings and the rung-0 folds.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import {
-  BundleDocument,
-  FieldListSchema,
-  parse,
-  recordReads,
-  unlisted,
-} from "@gragas/contract";
+import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { rowsOf } from "../../test/rows.ts";
 import { documents, type Bundle } from "../../test/support.ts";
@@ -23,10 +15,10 @@ function fixture(): Bundle {
 
 const bundle = fixture();
 
-// The view of a bundle: its rows as the page's queries give them, and its
-// presets, which no row holds.
+// The view of a bundle's page: its rows as the page's queries give them, and
+// its documents.
 function viewOf(of: Bundle, query?: ToolsQuery): ReturnType<typeof toolsView> {
-  return toolsView(rowsOf(of).rows, of.presets, query);
+  return toolsView(rowsOf(of), query);
 }
 
 describe("the tools of the fixture bundle", () => {
@@ -227,31 +219,5 @@ describe("a tool row and a mixed entry", () => {
     expect(
       group?.folds.flatMap((f) => f.entries.map((e) => e.key)),
     ).not.toContain(first.key);
-  });
-});
-
-describe("what the view reads", () => {
-  it("is of the bundle the presets only, each field one the list names", () => {
-    const recorder = recordReads(bundle);
-    const { rows } = rowsOf(bundle);
-    toolsView(rows, recorder.value.presets);
-    toolsView(rows, recorder.value.presets, {
-      tool: "stylelint",
-      group: "kind",
-      open: "stylelint",
-    });
-    const reads = recorder.reads();
-    expect(reads.filter((f) => !f.startsWith("presets"))).toEqual([]);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "tools", "bundle", reads)).toEqual([]);
   });
 });

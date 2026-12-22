@@ -71,30 +71,6 @@
       ]
     },
     {
-      "view": "tools",
-      "reads": [
-        {
-          "document": "bundle",
-          "fields": [
-            "adapters_used[].adapter_version",
-            "adapters_used[].tool",
-            "bindings[].key",
-            "bindings[].rule",
-            "bindings[].rung",
-            "bindings[].target_type",
-            "bindings[].tool",
-            "bindings[].value",
-            "presets[].entries",
-            "presets[].tool",
-            "rules[].id",
-            "rules[].standing",
-            "tested_set.tools[].tool",
-            "tested_set.tools[].version"
-          ]
-        }
-      ]
-    },
-    {
       "view": "coverage",
       "reads": [
         {

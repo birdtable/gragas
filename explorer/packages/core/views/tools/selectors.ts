@@ -2,8 +2,7 @@
 // its entries and the rules that hold each, and a standing bar per tool. Pure, so a node test judges it; the page draws what
 // comes back and computes no standing (web.structure.4).
 //
-// It reads the page's rows. The presets are still the bundle's, read by one
-// function that takes only them. An entry is a tool's config line: its tool,
+// It reads the page's rows and the tools its preset documents name. An entry is a tool's config line: its tool,
 // its key and the kind of target it sits on. Entries a rule holds at rung 0 are
 // an upstream preset adopted whole: they fold under that rule (spec S47), and
 // the page lets a reader expand each fold.
@@ -138,17 +137,11 @@ function entriesOf(bindings: Rows["rule-bindings"]): EntryRow[] {
   return [...byId.values()];
 }
 
-/** The tools the presets name: still the bundle's. */
-function presetTools(presets: Bundle["presets"]): readonly string[] {
-  return presets.map((p) => p.tool);
-}
-
 const kindsOf = (entries: readonly EntryRow[]): EntryKind[] =>
   [...new Set(entries.map((e) => e.kind))].sort();
 
 function toolRows(
-  rows: Rows,
-  presets: readonly string[],
+  { rows, documents }: RowsDocumentValue,
   entries: readonly EntryRow[],
 ): ToolRow[] {
   const standingOf = new Map(rows.rules.map((r) => [r.id, r.standing]));
@@ -156,7 +149,7 @@ function toolRows(
   const locked = new Map(rows.plugins.map((p) => [p.name, p.version]));
   const names = new Set<string>([
     ...tested.keys(),
-    ...presets,
+    ...documents.presets.map((p) => p.tool),
     ...entries.map((e) => e.tool),
   ]);
   return [...names].sort().map((tool) => {
@@ -199,12 +192,12 @@ function foldsOf(entries: readonly EntryRow[]): Fold[] {
 
 /** The tools view under the filters and grouping the address carries. */
 export function toolsView(
-  rows: Rows,
-  presets: Bundle["presets"],
+  page: RowsDocumentValue,
   query: ToolsQuery = {},
 ): ToolsView {
+  const { rows } = page;
   const all = entriesOf(rows["rule-bindings"]);
-  const tools = toolRows(rows, presetTools(presets), all);
+  const tools = toolRows(page, all);
   const grouping = query.group ?? "tool";
   const inTool = (tool: string): boolean =>
     query.tool === undefined || tool === query.tool;
