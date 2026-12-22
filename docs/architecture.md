@@ -480,7 +480,7 @@ The pin, `.gragas/pin.json`, is one JSON object on one line in the canonical for
 
 ### 7.3 The contract: one schema source, generated types
 
-The contract has its own semantic version (section 9 of the spec). Its source is one set of JSON Schemas per contract version under `internal/host/assets/contract/schema/vN/`, one per emitted document (bundle, report, changelog, SARIF, plan, proposal) and one per entity. From that one source, `cmd/gragas-dev` generates and `regenerate-and-diff` holds [supply.provenance.4, gates.own-rules.3]:
+The contract has its own semantic version (section 9 of the spec). Its source is one set of JSON Schemas per contract version under `internal/host/assets/contract/schema/vN/`, one per emitted document (bundle, report, changelog, SARIF, plan, proposal, rendering manifest) and one per entity. From that one source, `cmd/gragas-dev` generates and `regenerate-and-diff` holds [supply.provenance.4, gates.own-rules.3]:
 
 - Go types in `internal/model` (a generated file per document, marked)
 - TypeScript types and zod schemas in `explorer/packages/contract` [ts.schema.1, ts.type-safety.4]

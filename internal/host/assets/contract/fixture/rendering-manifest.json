@@ -1,0 +1,33 @@
+{
+  "accepted": [
+    [
+      "owner"
+    ]
+  ],
+  "contract": "2.0",
+  "profile": "docusaurus",
+  "renderings": [
+    {
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "the fixture rulebook"
+        }
+      ],
+      "language": "en",
+      "omitted": [
+        "owner"
+      ],
+      "path": "rules/go.md",
+      "rules": [
+        {
+          "rule": "go.errors.1",
+          "standing": "enforced"
+        }
+      ],
+      "source_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "written_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

@@ -27,11 +27,15 @@ const (
 	Plan      Kind = "plan"
 	Proposal  Kind = "proposal"
 	Grid      Kind = "grid"
+	// RenderingManifest lists the files a docs export wrote into a folder.
+	RenderingManifest Kind = "rendering-manifest"
 )
 
 // Kinds are the documents of the contract, in the order section 7.3 names
 // them.
-func Kinds() []Kind { return []Kind{Bundle, Report, Changelog, SARIF, Plan, Proposal, Grid} }
+func Kinds() []Kind {
+	return []Kind{Bundle, Report, Changelog, SARIF, Plan, Proposal, Grid, RenderingManifest}
+}
 
 // known is whether k is a document of the contract.
 func (k Kind) known() bool { return slices.Contains(Kinds(), k) }

@@ -18,7 +18,7 @@ func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 	for name, want := range map[string]contract.Kind{
 		"bundle.json": contract.Bundle, "report-clean.json": contract.Report, "report-weakened.json": contract.Report,
 		"changelog.json": contract.Changelog, "sarif.json": contract.SARIF, "plan.json": contract.Plan, "proposal.json": contract.Proposal,
-		"grid.json": contract.Grid,
+		"grid.json": contract.Grid, "rendering-manifest.json": contract.RenderingManifest,
 	} {
 		doc, err := os.ReadFile(filepath.Join("..", "..", "..", "contract", "fixture", name))
 		if err != nil {

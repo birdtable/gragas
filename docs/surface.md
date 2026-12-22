@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:e788219b75519dbdadf4d07a71ed98f0e51a5d7c8fe73f8fcc66ea6babb1f718`
+Listing digest: `sha256:044a97446ae7eafaa7bec0d4dc61fb05b256ea4e8bc17716c0e7a6a577c268db`
 
-Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
+Listing sum: `17253c37e620b0f2d44054a77e0d0cb9160da8725f055872778ea13d09dec4e2`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
 
 ## internal/model
 
-783 exported names.
+793 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -221,6 +221,7 @@ Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
 - `AttentionNoSource` (const) **experimental**: `AttentionKind = "missing source"` - AttentionNoSource is a rule that cites no source.
 - `AttentionOverdue` (const) **experimental**: `AttentionKind = "overdue review-by"` - AttentionOverdue is an active rule whose review-by date has passed.
 - `AttentionUnproven` (const) **experimental**: `AttentionKind = "unproven binding"` - AttentionUnproven is a rule held with the unproven mark: a binding of it whose proof is missing, failing or not run (S13, S32).
+- `Attribution` (type) **experimental**: `struct{Kind string; Licence string; Text string}` - Attribution credits one kind of content of a file: rules, presets or checker_code.
 - `Authored` (const) **experimental**: `Origin = "authored"` - The three origins.
 - `Backing` (type) **experimental**: `string` - Backing is what a citation of a source backs.
 - `Backing.Format3` (method) **experimental**: `func() string` - Format3 is the word format 3 writes for b; a backing the table lacks is written as it is, for the schema to name.
@@ -761,6 +762,15 @@ Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
 - `ReleaseVersion.Compare` (method) **experimental**: `func(w ReleaseVersion) int` - Compare orders v before w by semver's order, which for a release is by major, then minor, then patch, each a number: -1, 0 or +1.
 - `ReleaseVersion.String` (method) **experimental**: `func() string` - String is v as major.minor.patch, the text ParseReleaseVersion read.
 - `RemoveSource` (type) **experimental**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
+- `Rendering` (type) **experimental**: `struct{Path string; SourceHash string; WrittenHash string; Language string; Rules []RenderingRule; Omitted []string; Attribution []Attribution}` - Rendering is one written file.
+- `RenderingCurrent` (const) **experimental**: `RenderingState = "current"` - The states of a listed file.
+- `RenderingEdited` (const) **experimental**: `RenderingState = "edited"` - The states of a listed file.
+- `RenderingFile` (type) **experimental**: `struct{Path string; State RenderingState}` - RenderingFile is one listed file as a re-read found it.
+- `RenderingManifest` (type) **experimental**: `struct{Profile string; Accepted [][]string; Renderings []Rendering}` - RenderingManifest lists the files a docs export wrote into one folder.
+- `RenderingMissing` (const) **experimental**: `RenderingState = "missing"` - The states of a listed file.
+- `RenderingRule` (type) **experimental**: `struct{Rule string; Standing string}` - RenderingRule is the standing a rule had when its file was written.
+- `RenderingStale` (const) **experimental**: `RenderingState = "stale"` - The states of a listed file.
+- `RenderingState` (type) **experimental**: `string` - RenderingState is what a re-read says of one file a manifest lists.
 - `RenumberRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - RenumberRule is the request of rule renumber: the rule gets the next free number of its concern as its id, and keeps the id it had as an alias for good.
 - `ReplaceRule` (type) **experimental**: `struct{ID string; Successor NewRule; Why Why; Files PlanFiles}` - ReplaceRule is the request of rule replace: a successor rule in the same concern, a draft like any new rule, and the old rule retired with the successor named.
 - `Resolution` (type) **experimental**: `string` - Resolution is the provenance word of a resolved entry: what its layer did to it.
@@ -987,7 +997,7 @@ Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
 
 ## internal/model/contract
 
-604 exported names.
+622 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1244,6 +1254,24 @@ Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
 - `RenderingManifest` (type) **experimental**: `` struct{Release Semver `json:"release"`; Target Text `json:"target"`; Renderings []RenderingManifestRenderings `json:"renderings"`} `` - RenderingManifest is Rendering manifest of a release and target (entity, spec 16.1).
 - `RenderingManifest.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifest has no field for, under its exact name, is refused.
 - `RenderingManifest.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifest.
+- `RenderingManifestDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Profile Slug `json:"profile"`; Accepted [][]Text `json:"accepted"`; Renderings []RenderingManifestDocumentRenderings `json:"renderings"`} `` - RenderingManifestDocument is The files a docs export wrote into one folder (document).
+- `RenderingManifestDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestDocument has no field for, under its exact name, is refused.
+- `RenderingManifestDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestDocument.
+- `RenderingManifestDocumentRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; SourceHash Digest `json:"source_hash"`; WrittenHash Digest `json:"written_hash"`; Language Language `json:"language"`; Rules []RenderingManifestDocumentRenderingsRules `json:"rules"`; Omitted []Text `json:"omitted"`; Attribution []RenderingManifestDocumentRenderingsAttribution `json:"attribution"`} `` - RenderingManifestDocumentRenderings is has the shape the schema gives it.
+- `RenderingManifestDocumentRenderings.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestDocumentRenderings has no field for, under its exact name, is refused.
+- `RenderingManifestDocumentRenderings.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestDocumentRenderings.
+- `RenderingManifestDocumentRenderingsAttribution` (type) **experimental**: `` struct{Kind RenderingManifestDocumentRenderingsAttributionKind `json:"kind"`; Licence Text `json:"licence"`; Text Text `json:"text"`} `` - RenderingManifestDocumentRenderingsAttribution is has the shape the schema gives it.
+- `RenderingManifestDocumentRenderingsAttribution.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestDocumentRenderingsAttribution has no field for, under its exact name, is refused.
+- `RenderingManifestDocumentRenderingsAttribution.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestDocumentRenderingsAttribution.
+- `RenderingManifestDocumentRenderingsAttributionKind` (type) **experimental**: `string` - RenderingManifestDocumentRenderingsAttributionKind is has the shape the schema gives it.
+- `RenderingManifestDocumentRenderingsAttributionKind.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestDocumentRenderingsAttributionKind has no field for, under its exact name, is refused.
+- `RenderingManifestDocumentRenderingsAttributionKind.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestDocumentRenderingsAttributionKind.
+- `RenderingManifestDocumentRenderingsAttributionKindCheckerCode` (const) **experimental**: `RenderingManifestDocumentRenderingsAttributionKind = "checker_code"` - The values of RenderingManifestDocumentRenderingsAttributionKind.
+- `RenderingManifestDocumentRenderingsAttributionKindPresets` (const) **experimental**: `RenderingManifestDocumentRenderingsAttributionKind = "presets"` - The values of RenderingManifestDocumentRenderingsAttributionKind.
+- `RenderingManifestDocumentRenderingsAttributionKindRules` (const) **experimental**: `RenderingManifestDocumentRenderingsAttributionKind = "rules"` - The values of RenderingManifestDocumentRenderingsAttributionKind.
+- `RenderingManifestDocumentRenderingsRules` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Standing Standing `json:"standing"`} `` - RenderingManifestDocumentRenderingsRules is has the shape the schema gives it.
+- `RenderingManifestDocumentRenderingsRules.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestDocumentRenderingsRules has no field for, under its exact name, is refused.
+- `RenderingManifestDocumentRenderingsRules.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestDocumentRenderingsRules.
 - `RenderingManifestRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; SourceHash Digest `json:"source_hash"`; Language Language `json:"language"`; Rules []RenderingManifestRenderingsRules `json:"rules,omitempty"`; Omissions []RenderingManifestRenderingsOmissions `json:"omissions,omitempty"`} `` - RenderingManifestRenderings is has the shape the schema gives it.
 - `RenderingManifestRenderings.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestRenderings has no field for, under its exact name, is refused.
 - `RenderingManifestRenderings.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestRenderings.
@@ -1596,7 +1624,7 @@ Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
 
 ## explorer/packages/contract
 
-151 exported names.
+156 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1662,6 +1690,11 @@ Listing sum: `5b0bacd27b2ecb7ae627d0c17135b971be9d4d0aa684b929a658fb4535e56cd1`
 - `ReleaseCheckerCode` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ReleaseWithdrawn` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `RenderingManifest` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Rendering manifest of a release and target (entity, spec 16.1)
+- `RenderingManifestDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - The files a docs export wrote into one folder (document)
+- `RenderingManifestDocumentRenderings` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `RenderingManifestDocumentRenderingsAttribution` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `RenderingManifestDocumentRenderingsAttributionKind` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `RenderingManifestDocumentRenderingsRules` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `RenderingManifestRenderings` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `RenderingManifestRenderingsOmissions` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `RenderingManifestRenderingsRules` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2049,3 +2082,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b` model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental
 - step `743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
 - step `63f7fa35b6043dc2edf15a88a13bdb6227ed715a9961357f0169b21e7e4804cd` model.DocsProfile with DocsField, DocsPlace and its three places, what a docs host takes per exported field, experimental
+- step `bc198f656af1e577ee1883e60cd7534757705b67b8809f48d135a5f7d3f95811` the rendering manifest is a document of its own, so contract validate and fields know it

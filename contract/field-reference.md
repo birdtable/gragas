@@ -72,6 +72,27 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | contract | contract | 1.0 | required | to be written |
 | proposal | entity-proposal | 1.0 | required | to be written |
 
+## document-rendering-manifest
+
+| Field | Type | Since | Default | Derivation |
+|---|---|---|---|---|
+| accepted | array | 2.0 | required | to be written |
+| contract | contract | 2.0 | required | to be written |
+| profile | slug | 2.0 | required | to be written |
+| renderings | array | 2.0 | required | to be written |
+| renderings[].attribution | array | 2.0 | required | to be written |
+| renderings[].attribution[].kind | enum | 2.0 | required | to be written |
+| renderings[].attribution[].licence | text | 2.0 | required | to be written |
+| renderings[].attribution[].text | text | 2.0 | required | to be written |
+| renderings[].language | language | 2.0 | required | to be written |
+| renderings[].omitted | array | 2.0 | required | to be written |
+| renderings[].path | path | 2.0 | required | to be written |
+| renderings[].rules | array | 2.0 | required | to be written |
+| renderings[].rules[].rule | id | 2.0 | required | to be written |
+| renderings[].rules[].standing | standing | 2.0 | required | to be written |
+| renderings[].source_hash | digest | 2.0 | required | to be written |
+| renderings[].written_hash | digest | 2.0 | required | to be written |
+
 ## document-report
 
 | Field | Type | Since | Default | Derivation |

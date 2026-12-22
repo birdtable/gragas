@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "document-rendering-manifest.schema.json",
+  "title": "The files a docs export wrote into one folder (document)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "profile",
+    "accepted",
+    "renderings"
+  ],
+  "properties": {
+    "contract": {
+      "$ref": "common.schema.json#/$defs/contract",
+      "x-introduced": "2.0",
+      "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major"
+    },
+    "profile": {
+      "$ref": "common.schema.json#/$defs/slug",
+      "description": "the docs profile the files were written for",
+      "x-introduced": "2.0",
+      "x-decides": "whether a second export may write into the folder"
+    },
+    "accepted": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/text"
+        }
+      },
+      "description": "the sets of omitted fields the portal owner has accepted",
+      "x-introduced": "2.0"
+    },
+    "renderings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "source_hash",
+          "written_hash",
+          "language",
+          "rules",
+          "omitted",
+          "attribution"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "common.schema.json#/$defs/path",
+            "description": "relative to the manifest's folder, with forward slashes",
+            "x-introduced": "2.0",
+            "x-decides": "which file a re-read opens"
+          },
+          "source_hash": {
+            "$ref": "common.schema.json#/$defs/digest",
+            "description": "the digest of the rows the file was made from",
+            "x-introduced": "2.0",
+            "x-decides": "whether the file is stale"
+          },
+          "written_hash": {
+            "$ref": "common.schema.json#/$defs/digest",
+            "description": "the digest of the bytes written",
+            "x-introduced": "2.0",
+            "x-decides": "whether the file was edited"
+          },
+          "language": {
+            "$ref": "common.schema.json#/$defs/language",
+            "x-introduced": "2.0"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rule",
+                "standing"
+              ],
+              "properties": {
+                "rule": {
+                  "$ref": "common.schema.json#/$defs/id",
+                  "x-introduced": "2.0"
+                },
+                "standing": {
+                  "$ref": "common.schema.json#/$defs/standing",
+                  "x-introduced": "2.0"
+                }
+              }
+            },
+            "description": "the standing each rule had when the file was written",
+            "x-introduced": "2.0"
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/text"
+            },
+            "description": "the exported fields the profile left out of this file",
+            "x-introduced": "2.0"
+          },
+          "attribution": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "licence",
+                "text"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rules",
+                    "presets",
+                    "checker_code"
+                  ],
+                  "x-introduced": "2.0"
+                },
+                "licence": {
+                  "$ref": "common.schema.json#/$defs/text",
+                  "x-introduced": "2.0"
+                },
+                "text": {
+                  "$ref": "common.schema.json#/$defs/text",
+                  "x-introduced": "2.0"
+                }
+              }
+            },
+            "description": "who is to be credited for each kind of content in the file",
+            "x-introduced": "2.0"
+          }
+        }
+      },
+      "x-introduced": "2.0"
+    }
+  }
+}

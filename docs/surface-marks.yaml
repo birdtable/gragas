@@ -617,3 +617,5 @@ changes:
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
   - step: "63f7fa35b6043dc2edf15a88a13bdb6227ed715a9961357f0169b21e7e4804cd"
     reason: "model.DocsProfile with DocsField, DocsPlace and its three places, what a docs host takes per exported field, experimental"
+  - step: "bc198f656af1e577ee1883e60cd7534757705b67b8809f48d135a5f7d3f95811"
+    reason: "the rendering manifest is a document of its own, so contract validate and fields know it"
