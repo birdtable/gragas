@@ -56,6 +56,14 @@ func shapeChecks() []port.TableCheck {
 		tagShape("a layer's id is a slug", "layer", slugForm),
 		tagShape("a part's id is lower-case letters", "part", partForm),
 		tagShape("a concern's id is its part, a full stop and a slug", "concern", partForm+`\.`+slugForm),
+		{
+			Name:    "a concern implies one part, the one its id begins with",
+			Comment: "A concern is a part's: it stands under one part and no other tag.",
+			Query: `SELECT t.tag_id FROM tags AS t LEFT JOIN tag_relations AS r ON r.tag_id = t.tag_id ` +
+				`LEFT JOIN tags AS p ON p.tag_id = r.related_tag_id AND p.dimension_id = 'part' ` +
+				`AND p.tag_id = split_part(t.tag_id, '.', 1) WHERE t.dimension_id = 'concern' ` +
+				`GROUP BY t.tag_id HAVING count(r.related_tag_id) <> 1 OR count(p.tag_id) <> 1 ORDER BY t.tag_id;`,
+		},
 		tagShape("a kind's id is kind, a full stop and a slug", "kind", `kind[.]`+slugForm),
 		shape("a rule's id is part, concern and number", "rules", "rule_id", ruleIDForm, "rule_id"),
 		shape("a source's id is a slug", "sources", "source_id", slugForm, "source_id"),

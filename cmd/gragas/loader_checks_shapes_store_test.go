@@ -43,7 +43,7 @@ func shapeCases() []brokenRows {
 		imports  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `","takes":["go"]}`
 	)
 	dated := strings.Replace(heldRule, `}`, `,"review_by":"2026-01-02"}`, 1)
-	return []brokenRows{
+	return append(concernCases(), []brokenRows{
 		tagCase("no part is named "+model.EnginePart, "part", "go", model.EnginePart),
 		tagCase("a layer's id is a slug", "layer", "code", "Code"),
 		tagCase("a part's id is lower-case letters", "part", "go", "go-1"),
@@ -72,5 +72,28 @@ func shapeCases() []brokenRows {
 		spoiled("the version a rulebook imports is three numbers", "rulebook_imports", imports, "1.0.0", "1"),
 		spoiled("the hash of an extended release is a content hash", "rulebook_extends", extends, heldHash, "sha256:0"),
 		spoiled("the hash of an imported release is a content hash", "rulebook_imports", imports, heldHash, "t2:0"),
+	}...)
+}
+
+// concernCases break a concern's one part: none, two, and one its id does not
+// begin with.
+func concernCases() []brokenRows {
+	const check = "a concern implies one part, the one its id begins with"
+	tag := func(id, dimension string) string {
+		return `{"tag_id":"` + id + `","dimension_id":"` + dimension + `","description":"x"}`
 	}
+	implies := func(part string) string {
+		return `{"tag_id":"go.errors","related_tag_id":"` + part + `","relation":"implies"}`
+	}
+	tags := []string{tag("go", "part"), tag("sql", "part"), tag("go.errors", "concern")}
+	var out []brokenRows
+	for _, broken := range [][]string{{}, {implies("go"), implies("sql")}, {implies("sql")}} {
+		rows := storeRows{"tags": tags}
+		if len(broken) > 0 {
+			rows["tag_relations"] = broken
+		}
+		held := storeRows{"tags": tags, "tag_relations": {implies("go")}}
+		out = append(out, brokenRows{check: check, held: held, broken: rows})
+	}
+	return out
 }

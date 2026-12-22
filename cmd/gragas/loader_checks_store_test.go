@@ -112,24 +112,27 @@ func TestEachLoaderCheckRefusesItsBrokenRow(t *testing.T) {
 	cases := slices.Concat(bindingCases(), referenceCases(), shapeCases())
 	// The keys' checks are broken a kind of target at a time, below.
 	checks := slices.DeleteFunc(loaderChecks(t), isKeyCheck)
-	if len(cases) != len(checks) {
-		t.Errorf("%d checks have %d cases", len(checks), len(cases))
+	for _, b := range cases {
+		if !slices.ContainsFunc(checks, func(c port.TableCheck) bool { return c.Name == b.check }) {
+			t.Errorf("a case is for %q, which is no check", b.check)
+		}
 	}
 	for _, c := range checks {
-		i := slices.IndexFunc(cases, func(b brokenRows) bool { return b.check == c.Name })
-		if i < 0 {
+		mine := slices.DeleteFunc(slices.Clone(cases), func(b brokenRows) bool { return b.check != c.Name })
+		if len(mine) == 0 {
 			t.Errorf("the check %q has no broken row", c.Name)
-			continue
 		}
-		t.Run(c.Name, func(t *testing.T) {
-			t.Parallel()
-			if err := loadRows(t, c, cases[i].held); err != nil {
-				t.Fatalf("the sound rows: %v", err)
-			}
-			err := loadRows(t, c, cases[i].broken)
-			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), c.Name) {
-				t.Fatalf("the broken rows: %v, want a refusal naming the check", err)
-			}
-		})
+		for _, broken := range mine {
+			t.Run(c.Name, func(t *testing.T) {
+				t.Parallel()
+				if err := loadRows(t, c, broken.held); err != nil {
+					t.Fatalf("the sound rows: %v", err)
+				}
+				err := loadRows(t, c, broken.broken)
+				if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), c.Name) {
+					t.Fatalf("the broken rows: %v, want a refusal naming the check", err)
+				}
+			})
+		}
 	}
 }
