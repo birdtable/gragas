@@ -98,7 +98,7 @@ func result(r Result, ids []string) (mc.SarifDocumentRunsResults, error) {
 	out := mc.SarifDocumentRunsResults{RuleID: mc.ID(r.Check), Message: mc.SarifDocumentRunsResultsMessage{Text: mc.Text(r.Msg)}}
 	if r.File != "" {
 		loc := mc.SarifDocumentRunsResultsLocationsPhysicalLocation{
-			ArtifactLocation: mc.SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation{URI: mc.Text(r.File)},
+			ArtifactLocation: mc.SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation{URI: mc.Path(r.File)},
 		}
 		if r.Line > 0 {
 			line := r.Line

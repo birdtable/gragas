@@ -65,7 +65,7 @@ func keyOf(r row, columns []string) (string, bool) {
 }
 
 // refusedByCheck is why the CHECK of c refuses v, "" when it does not. Only
-// the two forms of the sources columns are read: a list of values, and n >= 1.
+// three forms are read: a list of values, not empty, and n >= 1.
 func refusedByCheck(c ddl.Column, v any) string {
 	if v == nil {
 		if !c.Nullable {
@@ -82,6 +82,9 @@ func refusedByCheck(c ddl.Column, v any) string {
 		if s, ok := v.(string); !ok || !slices.Contains(allowed, s) {
 			return fmt.Sprintf("holds %v, the CHECK allows %v", v, allowed)
 		}
+	}
+	if c.Check == c.Name+" <> ''" && v == "" {
+		return "is empty"
 	}
 	if c.Check == c.Name+" >= 1" {
 		if n, ok := v.(int); !ok || n < 1 {
