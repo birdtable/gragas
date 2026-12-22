@@ -1,0 +1,1 @@
+{"rule_id":"area-{area}.rule-{rule}","n":1,"tool_id":"linter","target":"typescript","entry":"narrow-caught-{rule}","entry_value":"error","severity":"error","rung":1,"run_point":"edit"}

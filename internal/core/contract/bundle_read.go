@@ -107,7 +107,7 @@ func scopeRead(s *mc.RuleScope) *model.RuleScope {
 	}
 	return &model.RuleScope{
 		Parts: mapped(s.Parts, func(v mc.Slug) string { return string(v) }),
-		Paths: mapped(s.Paths, func(v mc.Text) string { return string(v) }),
+		Paths: mapped(s.Paths, func(v mc.Path) string { return string(v) }),
 		Kinds: mapped(s.Kinds, func(v mc.Slug) string { return string(v) }),
 	}
 }

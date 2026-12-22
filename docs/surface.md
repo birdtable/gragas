@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bdc4905bcd0781c606a120479d6b55454cf512b20817585d86b96557e96adf99`
+Listing digest: `sha256:2525a45edc9ebfaf9207be9d0e65a710b8370e6cd7b000955dcb60800306910d`
 
-Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
+Listing sum: `74d9a2dea3abf2f47991cf52409b406e9496b64bc446b59fc1586adf7535fab5`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## internal/model
 
-772 exported names.
+773 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -723,7 +723,8 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `ProofLevels` (func) **experimental**: `func() []ProofLevel` - ProofLevels is the closed set.
 - `ProofSandboxed` (const) **experimental**: `ProofLevel = "sandboxed"` - The two levels third-party checker code can be asked to reach.
 - `Proposed` (const) **experimental**: `Status = "proposed"` - The four statuses.
-- `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
+- `ProveLink` (type) **experimental**: `struct{Tool, Folder string; Unnamed bool}` - ProveLink is a tool whose cases link a folder of the project.
+- `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **experimental**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
 - `Reads` (type) **experimental**: `struct{What string}` - Reads is a line saying what the run read, such as the folder.
 - `Reason` (type) **experimental**: `string` - Reason is why a cell was not run, as the contract's proof result names it.
@@ -976,12 +977,12 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## internal/model/contract
 
-598 exported names.
+604 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
 - `Baseline.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Baseline.
-- `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; PairPath TextOrEmpty `json:"pair_path,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
+- `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
 - `Binding.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Binding.
 - `BindingSeverity` (type) **experimental**: `string` - BindingSeverity is how loudly the tool reports the entry; off switches it off, with a reason.
@@ -1112,6 +1113,12 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `OriginAuthored` (const) **experimental**: `Origin = "authored"` - The values of Origin.
 - `OriginImported` (const) **experimental**: `Origin = "imported"` - The values of Origin.
 - `OriginMigrated` (const) **experimental**: `Origin = "migrated"` - The values of Origin.
+- `Path` (type) **experimental**: `string` - Path is a path of the repository, relative to it, with slashes; never absolute and with no ..
+- `Path.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Path has no field for, under its exact name, is refused.
+- `Path.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Path.
+- `PathOrEmpty` (type) **experimental**: `string` - PathOrEmpty is a path whose absence means empty: none is given.
+- `PathOrEmpty.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member PathOrEmpty has no field for, under its exact name, is refused.
+- `PathOrEmpty.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote PathOrEmpty.
 - `Plan` (type) **experimental**: `` struct{Digest Digest `json:"digest"`; Command Text `json:"command"`; Changes []PlanChanges `json:"changes"`; ConsumerActions []Text `json:"consumer_actions,omitempty"`; Writes []PlanWrites `json:"writes"`; Rekeyed []PlanRekeyed `json:"rekeyed,omitempty"`; Renderings []PlanRenderings `json:"renderings,omitempty"`; CheckerCode []PlanCheckerCode `json:"checker_code,omitempty"`; Question Text `json:"question"`} `` - Plan is Plan (entity, spec 16.1 and 15.3): one shape for every changing command.
 - `Plan.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Plan has no field for, under its exact name, is refused.
 - `Plan.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Plan.
@@ -1137,7 +1144,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `PlanRekeyedState.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote PlanRekeyedState.
 - `PlanRekeyedStateOrphaned` (const) **experimental**: `PlanRekeyedState = "orphaned"` - The values of PlanRekeyedState.
 - `PlanRekeyedStateReKeyed` (const) **experimental**: `PlanRekeyedState = "re-keyed"` - The values of PlanRekeyedState.
-- `PlanRenderings` (type) **experimental**: `` struct{Path Text `json:"path"`; What PlanRenderingsWhat `json:"what"`} `` - PlanRenderings is has the shape the schema gives it.
+- `PlanRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; What PlanRenderingsWhat `json:"what"`} `` - PlanRenderings is has the shape the schema gives it.
 - `PlanRenderings.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member PlanRenderings has no field for, under its exact name, is refused.
 - `PlanRenderings.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote PlanRenderings.
 - `PlanRenderingsWhat` (type) **experimental**: `string` - PlanRenderingsWhat is has the shape the schema gives it.
@@ -1147,7 +1154,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `PlanRenderingsWhatPage` (const) **experimental**: `PlanRenderingsWhat = "page"` - The values of PlanRenderingsWhat.
 - `PlanRenderingsWhatPresetCopy` (const) **experimental**: `PlanRenderingsWhat = "preset copy"` - The values of PlanRenderingsWhat.
 - `PlanRenderingsWhatReviewFile` (const) **experimental**: `PlanRenderingsWhat = "review file"` - The values of PlanRenderingsWhat.
-- `PlanWrites` (type) **experimental**: `` struct{Path Text `json:"path"`; What Text `json:"what"`} `` - PlanWrites is has the shape the schema gives it.
+- `PlanWrites` (type) **experimental**: `` struct{Path Path `json:"path"`; What Text `json:"what"`} `` - PlanWrites is has the shape the schema gives it.
 - `PlanWrites.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member PlanWrites has no field for, under its exact name, is refused.
 - `PlanWrites.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote PlanWrites.
 - `Preset` (type) **experimental**: `` struct{Tool Text `json:"tool"`; Name Slug `json:"name"`; Release Semver `json:"release"`; Digest Digest `json:"digest"`; Entries int `json:"entries,omitempty"`; Extends []PresetExtends `json:"extends,omitempty"`; Licence TextOrEmpty `json:"licence,omitempty"`} `` - Preset is Preset by name and digest (entity, spec 16.1).
@@ -1209,7 +1216,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `Release` (type) **experimental**: `` struct{Version Semver `json:"version"`; Bump ReleaseBump `json:"bump"`; Date Date `json:"date"`; ReleaseNote TextOrEmpty `json:"release_note,omitempty"`; Assets []ReleaseAssets `json:"assets,omitempty"`; CheckerCode []ReleaseCheckerCode `json:"checker_code,omitempty"`; TestedSet *TestedSet `json:"tested_set,omitempty"`; Health *Health `json:"health,omitempty"`; Format int `json:"format"`; Contract Contract `json:"contract"`; Withdrawn *ReleaseWithdrawn `json:"withdrawn,omitempty"`} `` - Release is Release (entity, spec 16.1).
 - `Release.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Release has no field for, under its exact name, is refused.
 - `Release.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Release.
-- `ReleaseAssets` (type) **experimental**: `` struct{Path Text `json:"path"`; Digest Digest `json:"digest"`} `` - ReleaseAssets is has the shape the schema gives it.
+- `ReleaseAssets` (type) **experimental**: `` struct{Path Path `json:"path"`; Digest Digest `json:"digest"`} `` - ReleaseAssets is has the shape the schema gives it.
 - `ReleaseAssets.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReleaseAssets has no field for, under its exact name, is refused.
 - `ReleaseAssets.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReleaseAssets.
 - `ReleaseBump` (type) **experimental**: `string` - ReleaseBump is has the shape the schema gives it.
@@ -1227,7 +1234,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `RenderingManifest` (type) **experimental**: `` struct{Release Semver `json:"release"`; Target Text `json:"target"`; Renderings []RenderingManifestRenderings `json:"renderings"`} `` - RenderingManifest is Rendering manifest of a release and target (entity, spec 16.1).
 - `RenderingManifest.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifest has no field for, under its exact name, is refused.
 - `RenderingManifest.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifest.
-- `RenderingManifestRenderings` (type) **experimental**: `` struct{Path Text `json:"path"`; SourceHash Digest `json:"source_hash"`; Language Language `json:"language"`; Rules []RenderingManifestRenderingsRules `json:"rules,omitempty"`; Omissions []RenderingManifestRenderingsOmissions `json:"omissions,omitempty"`} `` - RenderingManifestRenderings is has the shape the schema gives it.
+- `RenderingManifestRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; SourceHash Digest `json:"source_hash"`; Language Language `json:"language"`; Rules []RenderingManifestRenderingsRules `json:"rules,omitempty"`; Omissions []RenderingManifestRenderingsOmissions `json:"omissions,omitempty"`} `` - RenderingManifestRenderings is has the shape the schema gives it.
 - `RenderingManifestRenderings.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestRenderings has no field for, under its exact name, is refused.
 - `RenderingManifestRenderings.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestRenderings.
 - `RenderingManifestRenderingsOmissions` (type) **experimental**: `` struct{What Text `json:"what"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`} `` - RenderingManifestRenderingsOmissions is has the shape the schema gives it.
@@ -1271,7 +1278,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `ReportDocumentPin` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`} `` - ReportDocumentPin is has the shape the schema gives it.
 - `ReportDocumentPin.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentPin has no field for, under its exact name, is refused.
 - `ReportDocumentPin.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentPin.
-- `ReportDocumentRenderings` (type) **experimental**: `` struct{Path Text `json:"path"`; State ReportDocumentRenderingsState `json:"state"`} `` - ReportDocumentRenderings is has the shape the schema gives it.
+- `ReportDocumentRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; State ReportDocumentRenderingsState `json:"state"`} `` - ReportDocumentRenderings is has the shape the schema gives it.
 - `ReportDocumentRenderings.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentRenderings has no field for, under its exact name, is refused.
 - `ReportDocumentRenderings.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentRenderings.
 - `ReportDocumentRenderingsState` (type) **experimental**: `string` - ReportDocumentRenderingsState is has the shape the schema gives it.
@@ -1323,7 +1330,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `Rule` (type) **experimental**: `` struct{ID ID `json:"id"`; Aliases []ID `json:"aliases,omitempty"`; Statement Text `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []StandingMark `json:"marks,omitempty"`; TrialShipped []Semver `json:"trial_shipped,omitempty"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []RuleExemptions `json:"exemptions,omitempty"`; Reasoning TextOrEmpty `json:"reasoning,omitempty"`; ReasoningDecision *Slug `json:"reasoning_decision,omitempty"`; Pros []Text `json:"pros,omitempty"`; Cons []Text `json:"cons,omitempty"`; Pairs []RulePairs `json:"pairs,omitempty"`; Owner TextOrEmpty `json:"owner,omitempty"`; ReviewBy *Date `json:"review_by,omitempty"`; ZeroBy *Date `json:"zero_by,omitempty"`; Relations []RuleRelations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Slug `json:"sources,omitempty"`; Bindings []Text `json:"bindings,omitempty"`; Translations []Translation `json:"translations,omitempty"`; ReplacedBy *ID `json:"replaced_by,omitempty"`; Anchor TextOrEmpty `json:"anchor,omitempty"`} `` - Rule is Rule (entity, spec 16.1).
 - `Rule.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Rule has no field for, under its exact name, is refused.
 - `Rule.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Rule.
-- `RuleExemptions` (type) **experimental**: `` struct{Path TextOrEmpty `json:"path,omitempty"`; Kind *Slug `json:"kind,omitempty"`; Reason Reason `json:"reason"`} `` - RuleExemptions is has the shape the schema gives it.
+- `RuleExemptions` (type) **experimental**: `` struct{Path PathOrEmpty `json:"path,omitempty"`; Kind *Slug `json:"kind,omitempty"`; Reason Reason `json:"reason"`} `` - RuleExemptions is has the shape the schema gives it.
 - `RuleExemptions.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RuleExemptions has no field for, under its exact name, is refused.
 - `RuleExemptions.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RuleExemptions.
 - `RuleMap` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Rows []RuleMapRows `json:"rows"`} `` - RuleMap is Rule map toward one mapped rulebook (entity, spec 16.1).
@@ -1345,7 +1352,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `RuleRelationsKindPairsWith` (const) **experimental**: `RuleRelationsKind = "pairs-with"` - The values of RuleRelationsKind.
 - `RuleRelationsKindRefines` (const) **experimental**: `RuleRelationsKind = "refines"` - The values of RuleRelationsKind.
 - `RuleRelationsKindSeeAlso` (const) **experimental**: `RuleRelationsKind = "see-also"` - The values of RuleRelationsKind.
-- `RuleScope` (type) **experimental**: `` struct{Parts []Slug `json:"parts,omitempty"`; Paths []Text `json:"paths,omitempty"`; Kinds []Slug `json:"kinds,omitempty"`} `` - RuleScope is has the shape the schema gives it.
+- `RuleScope` (type) **experimental**: `` struct{Parts []Slug `json:"parts,omitempty"`; Paths []Path `json:"paths,omitempty"`; Kinds []Slug `json:"kinds,omitempty"`} `` - RuleScope is has the shape the schema gives it.
 - `RuleScope.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RuleScope has no field for, under its exact name, is refused.
 - `RuleScope.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RuleScope.
 - `Rulebook` (type) **experimental**: `` struct{Name Slug `json:"name"`; Version Semver `json:"version"`; Kind RulebookKind `json:"kind"`; Licences RulebookLicences `json:"licences"`; Language Language `json:"language"`; DocsURL *URL `json:"docs_url,omitempty"`; ExplorerURL *URL `json:"explorer_url,omitempty"`; Extends *RulebookExtends `json:"extends,omitempty"`; Imports []RulebookImports `json:"imports,omitempty"`; Owners []Text `json:"owners"`; Governance RulebookGovernance `json:"governance"`; Format int `json:"format"`; Successor *Slug `json:"successor,omitempty"`} `` - Rulebook is Rulebook: the identity a document carries (entity, spec 16.1).
@@ -1412,7 +1419,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `SarifDocumentRunsResultsLocationsPhysicalLocation` (type) **experimental**: `` struct{ArtifactLocation SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation `json:"artifactLocation"`; Region *SarifDocumentRunsResultsLocationsPhysicalLocationRegion `json:"region,omitempty"`} `` - SarifDocumentRunsResultsLocationsPhysicalLocation is has the shape the schema gives it.
 - `SarifDocumentRunsResultsLocationsPhysicalLocation.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member SarifDocumentRunsResultsLocationsPhysicalLocation has no field for, under its exact name, is refused.
 - `SarifDocumentRunsResultsLocationsPhysicalLocation.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote SarifDocumentRunsResultsLocationsPhysicalLocation.
-- `SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation` (type) **experimental**: `` struct{URI Text `json:"uri"`} `` - SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation is has the shape the schema gives it.
+- `SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation` (type) **experimental**: `` struct{URI Path `json:"uri"`} `` - SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation is has the shape the schema gives it.
 - `SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation has no field for, under its exact name, is refused.
 - `SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation.
 - `SarifDocumentRunsResultsLocationsPhysicalLocationRegion` (type) **experimental**: `` struct{StartLine *int `json:"startLine,omitempty"`} `` - SarifDocumentRunsResultsLocationsPhysicalLocationRegion is has the shape the schema gives it.
@@ -1579,7 +1586,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## explorer/packages/contract
 
-149 exported names.
+151 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1614,6 +1621,8 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `Language` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Mark` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Origin` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `Path` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `PathOrEmpty` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Plan` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Plan (entity, spec 16.1 and 15.3): one shape for every changing command
 - `PlanChanges` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `PlanCheckerCode` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2014,8 +2023,11 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
 - step `d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e` port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental.
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
+- step `1f681acade3377a23b055308cf7435e58bd835c3ad2a867827224ec9a7280165` model.ProveRequest gains LevelNamed, and prove's help says that a tool that loads packages from the project is run only when --level is given; experimental
 - step `e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea` a proof cell that was not run may say tool failed: model.ReasonToolFailed and its contract value, for a tool that started and gave no result. Experimental.
 - step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
+- step `0198e08ff2a54a49b8b60670cb42f12a85301ec2b84f3f2666d8d8ae50f12bd3` ProveLink moves from the operations surface to the model, experimental
 - step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.

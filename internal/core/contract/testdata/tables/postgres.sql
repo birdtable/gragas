@@ -208,6 +208,14 @@ CREATE TABLE IF NOT EXISTS lock_tools (
 COMMENT ON TABLE lock_tools IS E'the digest of each tool file installed for the release, by path';
 COMMENT ON COLUMN lock_tools.path IS E'the file''s slash-separated path';
 COMMENT ON COLUMN lock_tools.digest IS E'the file''s digest';
+CREATE TABLE IF NOT EXISTS reports (
+  project TEXT NOT NULL CHECK (project <> ''),
+  body TEXT NOT NULL,
+  PRIMARY KEY (project)
+);
+COMMENT ON TABLE reports IS E'reports are the projects'' report.json files, one row a project.';
+COMMENT ON COLUMN reports.project IS E'the name the project''s report is kept under';
+COMMENT ON COLUMN reports.body IS E'the project''s report.json, whole';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT CHECK (definition <> ''),

@@ -16,6 +16,7 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -280,4 +281,28 @@ func TestAStepsPinnedPathLeavesOutEveryFolderTheProjectCouldHold(t *testing.T) {
 			t.Errorf("OwnPlace: the step's PATH is %q; want the project's folder in it", got)
 		}
 	})
+}
+
+// A pinned find takes no place below the project. The answer says whether a
+// program is there all the same, so one that is installed there is not read
+// as one that is missing.
+// Risk: a tool installed in the project, and "not found" with no word of it.
+func TestAPinnedFindSaysAProgramBelowTheProjectIsThereAndNotTaken(t *testing.T) {
+	t.Parallel()
+	for name, there := range map[string]bool{"there": true, "not there": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root := private(t)
+			if there {
+				program(t, root+"/"+binDir+"/lint-a", says("1.2.3"))
+			}
+			tl := stepOver(nil, nil)
+			_, err := tool.LocateGrant(tl, t.Context(), model.Root(root), atGrant(), "lint-a", true)
+			want := "(not tried: a pinned find takes no place below the project)"
+			if there {
+				want = "(it is there, and a pinned find takes no program below the project: name one outside it under tool-paths in the settings file or in the tools file)"
+			}
+			endsAs(t, err, want, fs.ErrNotExist)
+		})
+	}
 }
