@@ -59,16 +59,29 @@ var versionName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 //
 // A copy is a help and never a need: one that is gone, damaged or does not
 // open is passed over, the files are loaded, and the copy is replaced. A cache
-// that cannot be locked or written fails no Load either. Only a context that
-// ended and a fault of the rulebook itself are errors.
+// that cannot be locked or written fails no Load either, and neither does a
+// link or a folder at a copy's name, or a link at its version's: it is never
+// read, and it stays, since a Writer replaces a plain file alone and follows no
+// link, so each Load of that copy loads the files and tells Report until it is
+// removed. Only a context that ended and a fault of the rulebook itself are
+// errors.
 type Cache struct {
 	// Dir is the folder of the copies: the wiring sets it to a folder in
 	// config's CacheDir, the cache folder go-files' appdirs places on this
 	// system, so the place is the platform package's and no setting moves
 	// it. Each version has a folder in it, and the lock its file. It is the
-	// one root Writer is handed, by its name as the wiring's Tree opened it,
-	// so the folder is there before the first Load.
-	Dir string
+	// one root Writer is handed: the root the wiring's Tree answered when it
+	// opened the folder, so the folder is there before the first Load.
+	//
+	// Two things are the wiring's to hold before that Load, since the store
+	// judges neither. The folder's path and owner are judged, as host/trust's
+	// Private does: a digest beside a copy is no defence against whoever can
+	// write both. And no other account can read the folder: the Writer leaves
+	// a copy readable by all, so the folder's own mode, 0700, is what keeps
+	// the rulebook in it from them. Private makes a folder so, and leaves the
+	// mode of one that is there, which the wiring then refuses when it is
+	// wider.
+	Dir model.Root
 	// Version is the copy's format, the name of its folder. The versions of
 	// the program are not the caller's to give: the store puts them in each
 	// copy's name.
@@ -120,7 +133,7 @@ func (c *Cache) load(ctx context.Context, key string, l query.Limits, fresh load
 	if !versionName.MatchString(c.Version) {
 		return nil, fmt.Errorf("store: the speed copy: %q is not a version folder's name", c.Version)
 	}
-	folder, name := filepath.Join(c.Dir, c.Version), key+suffix
+	folder, name := filepath.Join(string(c.Dir), c.Version), key+suffix
 	seen, rb, err := c.open(ctx, folder, name, l)
 	if err == nil {
 		return rb, nil
@@ -182,10 +195,10 @@ func (c *Cache) report(what string, err error) {
 func (c *Cache) put(dir, name string) {
 	place := c.Version + "/" + name
 	sum, err := stream(dir, privateName, func(src io.Reader) error {
-		return c.Writer.ReplaceFrom(model.Root(c.Dir), place, src)
+		return c.Writer.ReplaceFrom(c.Dir, place, src)
 	})
 	if err == nil {
-		err = c.Writer.Replace(model.Root(c.Dir), place+sumSuffix, []byte(sum+"\n"))
+		err = c.Writer.Replace(c.Dir, place+sumSuffix, []byte(sum+"\n"))
 	}
 	if err != nil {
 		c.report("no speed copy is kept", err)
@@ -372,8 +385,13 @@ func keyOf(program string, tables []string, checks []port.TableCheck, definition
 	return digest.HexOf(h)
 }
 
-// plain says a plain file stands at name in folder: no link, folder or pipe.
+// plain says a plain file stands at name in folder: no link, folder or pipe,
+// and folder itself no link, as a sweep takes one.
 func plain(folder, name string) bool {
+	in, err := os.Lstat(folder)
+	if err != nil || !in.IsDir() {
+		return false
+	}
 	info, err := os.Lstat(filepath.Join(folder, name))
 	return err == nil && info.Mode().IsRegular()
 }
@@ -403,7 +421,7 @@ func (c *Cache) sweep(keep string) error {
 		// The digest goes first: a copy without one is no copy, so no reader
 		// takes half of the pair for a whole one.
 		place := old.version + "/" + old.name
-		errs = append(errs, c.Writer.Remove(model.Root(c.Dir), place+sumSuffix), c.Writer.Remove(model.Root(c.Dir), place))
+		errs = append(errs, c.Writer.Remove(c.Dir, place+sumSuffix), c.Writer.Remove(c.Dir, place))
 	}
 	return errors.Join(errs...)
 }
@@ -411,7 +429,7 @@ func (c *Cache) sweep(keep string) error {
 // copies are the copies in the folders of every version, and what could not
 // be read.
 func (c *Cache) copies() ([]aCopy, error) {
-	folders, err := os.ReadDir(c.Dir)
+	folders, err := os.ReadDir(string(c.Dir))
 	if err != nil {
 		return nil, fmt.Errorf("read the versions: %w", err)
 	}
@@ -421,7 +439,7 @@ func (c *Cache) copies() ([]aCopy, error) {
 		if !v.IsDir() {
 			continue
 		}
-		folder := filepath.Join(c.Dir, v.Name())
+		folder := filepath.Join(string(c.Dir), v.Name())
 		entries, err := os.ReadDir(folder)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("read version %s: %w", v.Name(), err))

@@ -25,7 +25,7 @@ func copyingStore(t *testing.T) (port.Store, string) {
 		t.Fatal(err)
 	}
 	return hoststore.WithCache(scaletest.TableFiles(), &hoststore.Cache{
-		Dir: string(root), Version: "v1", Threshold: 1,
+		Dir: root, Version: "v1", Threshold: 1,
 		Lock: &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}}, Writer: hostfs.Writer{Tree: tree},
 		Report: func(msg string) { t.Errorf("the copy: %s", msg) },
 	}), string(root)
