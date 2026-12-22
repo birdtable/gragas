@@ -28,7 +28,7 @@ func ReadRenderingManifest(data []byte, s Schemas) (model.RenderingManifest, err
 	m.Renderings = mapped(doc.Renderings, func(r mc.RenderingManifestDocumentRenderings) model.Rendering {
 		return model.Rendering{
 			Path: string(r.Path), SourceHash: string(r.SourceHash), WrittenHash: string(r.WrittenHash),
-			Language: string(r.Language), Omitted: mapped(r.Omitted, textString),
+			Language: string(r.Language), Omitted: mapped(r.Omitted, textString), Anchors: r.Anchors,
 			Rules: mapped(r.Rules, func(v mc.RenderingManifestDocumentRenderingsRules) model.RenderingRule {
 				return model.RenderingRule{Rule: string(v.Rule), Standing: string(v.Standing)}
 			}),
@@ -73,7 +73,7 @@ func sortedTexts(in []string) []mc.Text {
 func renderingOf(r model.Rendering) mc.RenderingManifestDocumentRenderings {
 	out := mc.RenderingManifestDocumentRenderings{
 		Path: mc.Path(r.Path), SourceHash: mc.Digest(r.SourceHash), WrittenHash: mc.Digest(r.WrittenHash),
-		Language: mc.Language(r.Language), Omitted: sortedTexts(r.Omitted),
+		Language: mc.Language(r.Language), Omitted: sortedTexts(r.Omitted), Anchors: r.Anchors,
 		Rules:       []mc.RenderingManifestDocumentRenderingsRules{},
 		Attribution: []mc.RenderingManifestDocumentRenderingsAttribution{},
 	}

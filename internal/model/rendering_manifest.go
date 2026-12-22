@@ -32,6 +32,9 @@ type Rendering struct {
 	WrittenHash string
 	Language    string
 	Rules       []RenderingRule
+	// Anchors are those of the file's headings, in its order; nil means
+	// they are not known.
+	Anchors []string
 	// Omitted are the exported fields the profile left out of this file.
 	Omitted     []string
 	Attribution []Attribution

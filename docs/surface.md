@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b8a8f3b00e45e4ed001fdcb919c83d612b97702db47e808d99bd683f7079def8`
+Listing digest: `sha256:d5217aff67c2b4d43e66c7a6fba94ba5ae3bded06c01e49a5f8fc2ef13158207`
 
-Listing sum: `ae912b1418ed1de8f20fa5ba59294cdb030a08437a652fef904eddb680b12558`
+Listing sum: `1017248ca2f7fd3634e58c1f2a2b9a8ced773935727519ff8d602f0353c717f2`
 
 ## internal/port
 
@@ -773,7 +773,7 @@ Listing sum: `ae912b1418ed1de8f20fa5ba59294cdb030a08437a652fef904eddb680b12558`
 - `ReleaseVersion.Compare` (method) **experimental**: `func(w ReleaseVersion) int` - Compare orders v before w by semver's order, which for a release is by major, then minor, then patch, each a number: -1, 0 or +1.
 - `ReleaseVersion.String` (method) **experimental**: `func() string` - String is v as major.minor.patch, the text ParseReleaseVersion read.
 - `RemoveSource` (type) **experimental**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
-- `Rendering` (type) **experimental**: `struct{Path string; SourceHash string; WrittenHash string; Language string; Rules []RenderingRule; Omitted []string; Attribution []Attribution}` - Rendering is one written file.
+- `Rendering` (type) **experimental**: `struct{Path string; SourceHash string; WrittenHash string; Language string; Rules []RenderingRule; Anchors []string; Omitted []string; Attribution []Attribution}` - Rendering is one written file.
 - `RenderingCurrent` (const) **experimental**: `RenderingState = "current"` - The states of a listed file.
 - `RenderingEdited` (const) **experimental**: `RenderingState = "edited"` - The states of a listed file.
 - `RenderingFile` (type) **experimental**: `struct{Path string; State RenderingState}` - RenderingFile is one listed file as a re-read found it.
@@ -1266,10 +1266,10 @@ Listing sum: `ae912b1418ed1de8f20fa5ba59294cdb030a08437a652fef904eddb680b12558`
 - `RenderingManifest` (type) **experimental**: `` struct{Release Semver `json:"release"`; Target Text `json:"target"`; Renderings []RenderingManifestRenderings `json:"renderings"`} `` - RenderingManifest is Rendering manifest of a release and target (entity, spec 16.1).
 - `RenderingManifest.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifest has no field for, under its exact name, is refused.
 - `RenderingManifest.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifest.
-- `RenderingManifestDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Profile Slug `json:"profile"`; Accepted [][]Text `json:"accepted"`; Renderings []RenderingManifestDocumentRenderings `json:"renderings"`} `` - RenderingManifestDocument is The files a docs export wrote into one folder (document).
+- `RenderingManifestDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Profile Slug `json:"profile"`; Accepted [][]Text `json:"accepted"`; Renderings []RenderingManifestDocumentRenderings `json:"renderings"`} `` - RenderingManifestDocument is a document that came after v0.2.0, which ships without it.
 - `RenderingManifestDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestDocument has no field for, under its exact name, is refused.
 - `RenderingManifestDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestDocument.
-- `RenderingManifestDocumentRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; SourceHash Digest `json:"source_hash"`; WrittenHash Digest `json:"written_hash"`; Language Language `json:"language"`; Rules []RenderingManifestDocumentRenderingsRules `json:"rules"`; Omitted []Text `json:"omitted"`; Attribution []RenderingManifestDocumentRenderingsAttribution `json:"attribution"`} `` - RenderingManifestDocumentRenderings is has the shape the schema gives it.
+- `RenderingManifestDocumentRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; SourceHash Digest `json:"source_hash"`; WrittenHash Digest `json:"written_hash"`; Language Language `json:"language"`; Rules []RenderingManifestDocumentRenderingsRules `json:"rules"`; Anchors []string `json:"anchors,omitempty"`; Omitted []Text `json:"omitted"`; Attribution []RenderingManifestDocumentRenderingsAttribution `json:"attribution"`} `` - RenderingManifestDocumentRenderings is has the shape the schema gives it.
 - `RenderingManifestDocumentRenderings.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestDocumentRenderings has no field for, under its exact name, is refused.
 - `RenderingManifestDocumentRenderings.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestDocumentRenderings.
 - `RenderingManifestDocumentRenderingsAttribution` (type) **experimental**: `` struct{Kind RenderingManifestDocumentRenderingsAttributionKind `json:"kind"`; Licence Text `json:"licence"`; Text Text `json:"text"`} `` - RenderingManifestDocumentRenderingsAttribution is has the shape the schema gives it.
@@ -2120,3 +2120,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `aae34db810d34d1c78d215da0818ce517fe295187c4db0b973b8d6055e6a39fa` model.DocsPage, one page of a docs export in bytes with what the rendering manifest lists of it, experimental
 - step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
 - step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.
+- step `6185f9788a0adf4d42d5e664d1024db1ea6d30f1f80fea0ffd11514cd315f29a` the docs export manifest lists the anchors of each page

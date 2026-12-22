@@ -80,6 +80,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | contract | contract | 2.0 | required | to be written |
 | profile | slug | 2.0 | required | to be written |
 | renderings | array | 2.0 | required | to be written |
+| renderings[].anchors | array | 2.0 | required | to be written |
 | renderings[].attribution | array | 2.0 | required | to be written |
 | renderings[].attribution[].kind | enum | 2.0 | required | to be written |
 | renderings[].attribution[].licence | text | 2.0 | required | to be written |

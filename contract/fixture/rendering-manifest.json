@@ -8,6 +8,11 @@
   "profile": "docusaurus",
   "renderings": [
     {
+      "anchors": [
+        "go",
+        "errors",
+        "errors-1"
+      ],
       "attribution": [
         {
           "kind": "rules",

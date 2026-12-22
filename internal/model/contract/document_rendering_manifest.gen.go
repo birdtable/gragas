@@ -4,7 +4,7 @@ package contract
 
 import "github.com/birdtable/gragas/internal/canon"
 
-// RenderingManifestDocument is The files a docs export wrote into one folder (document).
+// RenderingManifestDocument is a document that came after v0.2.0, which ships without it.
 type RenderingManifestDocument struct {
 	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
 	// Since contract 2.0.
@@ -176,6 +176,11 @@ type RenderingManifestDocumentRenderings struct {
 	// Display only.
 	// Since contract 2.0.
 	Rules []RenderingManifestDocumentRenderingsRules `json:"rules"`
+	// the anchors of the page's headings, each the text after # as the docs host makes it, in the page's order, an equal heading with the number it gets; left out or empty means they are not known.
+	// Decides: whether a link into the page's last export has moved.
+	// Since contract 2.0.
+	// Constraints: at most 10000 items.
+	Anchors []string `json:"anchors,omitempty"`
 	// the exported fields the profile left out of this file.
 	// Display only.
 	// Since contract 2.0.
@@ -194,6 +199,7 @@ func (v RenderingManifestDocumentRenderings) ToCanon() canon.Value {
 	o["written_hash"] = v.WrittenHash.ToCanon()
 	o["language"] = v.Language.ToCanon()
 	o["rules"] = listOf(v.Rules, RenderingManifestDocumentRenderingsRules.ToCanon)
+	keep(o, "anchors", listOf(v.Anchors, textOf), len(v.Anchors) > 0)
 	o["omitted"] = listOf(v.Omitted, Text.ToCanon)
 	o["attribution"] = listOf(v.Attribution, RenderingManifestDocumentRenderingsAttribution.ToCanon)
 	return o
@@ -205,7 +211,7 @@ func (v *RenderingManifestDocumentRenderings) FromCanon(c canon.Value) error { r
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *RenderingManifestDocumentRenderings) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "path", "source_hash", "written_hash", "language", "rules", "omitted", "attribution")
+	o, err := objectAt(c, at, "path", "source_hash", "written_hash", "language", "rules", "anchors", "omitted", "attribution")
 	if o == nil {
 		return err
 	}
@@ -215,6 +221,7 @@ func (v *RenderingManifestDocumentRenderings) fromAt(c canon.Value, at string) e
 		field(o, at, "written_hash", &v.WrittenHash, readVia[Digest]),
 		field(o, at, "language", &v.Language, readVia[Language]),
 		field(o, at, "rules", &v.Rules, listRead(readVia[RenderingManifestDocumentRenderingsRules])),
+		field(o, at, "anchors", &v.Anchors, listRead(readText)),
 		field(o, at, "omitted", &v.Omitted, listRead(readVia[Text])),
 		field(o, at, "attribution", &v.Attribution, listRead(readVia[RenderingManifestDocumentRenderingsAttribution])),
 	)

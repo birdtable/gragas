@@ -51,6 +51,9 @@ func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile)
 	}
 	pages := slices.Concat(rules, tags, references, guides)
 	slices.SortFunc(pages, func(a, b model.DocsPage) int { return strings.Compare(a.Path, b.Path) })
+	for i := range pages {
+		pages[i].Rendering.Anchors = anchorsOf(pages[i].Data)
+	}
 	return pages, nil
 }
 

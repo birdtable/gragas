@@ -151,3 +151,29 @@ func TestARenderingPathThatLeavesTheFolderIsRefused(t *testing.T) {
 		t.Errorf("a link out of the folder: %v", err)
 	}
 }
+
+// The anchors are read back in the page's order, which is not theirs by name,
+// and a page whose anchors are not known says nothing of them.
+func TestTheManifestKeepsAPagesAnchorsInItsOrder(t *testing.T) {
+	t.Parallel()
+	page, include := rendered("rules/a.md", "a"), rendered("rules/b.md", "b")
+	page.Anchors = []string{"z", "a", "z-1"}
+	dir := t.TempDir()
+	b, err := coreapi.EncodeRenderingManifest(nil, model.RenderingManifest{
+		Profile: "docusaurus", Renderings: []model.Rendering{page, include}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(b), `"anchors"`); got != 1 {
+		t.Errorf("the manifest says anchors %d times, want 1:\n%s", got, b)
+	}
+	filestest.WriteFile(t, filepath.Join(dir, coreapi.RenderingManifestFile), b)
+	p := world(nil, config.Config{})
+	got, err := coreapi.ReadRenderingManifest(p, opened(t, p, dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Renderings[0].Anchors, page.Anchors) || got.Renderings[1].Anchors != nil {
+		t.Errorf("read back %v and %v", got.Renderings[0].Anchors, got.Renderings[1].Anchors)
+	}
+}
