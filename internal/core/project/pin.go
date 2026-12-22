@@ -424,7 +424,9 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 // spells it, nothing on one and a volume on another, and is that port's to
 // judge, never this package's: no system's form is written here. So a doubled
 // slash at the start, where some system names a share or a device, is no
-// clean rest and is refused. No form holds :: (a transport helper's name) or a
+// clean rest and is refused. Where something stands before the first slash,
+// what follows the first slash is clean with each backslash read as a slash
+// too, as the adapter reads it. No form holds :: (a transport helper's name) or a
 // control character.
 // Anything else, http://, file://, a <name>:: helper, host:path or a relative
 // path, is refused here at the pin's line. The adapter stays the full judge of
@@ -439,8 +441,17 @@ func (r pinReader) releaseSource(source string) bool {
 			return host != ""
 		}
 	}
-	_, rest, rooted := strings.Cut(source, "/")
-	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":") && r.names.Absolute(source)
+	root, rest, rooted := strings.Cut(source, "/")
+	if !rooted || rest == "." || !fs.ValidPath(rest) || strings.Contains(rest, ":") {
+		return false
+	}
+	if root != "" {
+		_, slashed, _ := strings.Cut(strings.ReplaceAll(source, `\`, "/"), "/")
+		if !fs.ValidPath(slashed) {
+			return false
+		}
+	}
+	return r.names.Absolute(source)
 }
 
 // slashesWanted is whether source is refused for its backslashes alone, on a

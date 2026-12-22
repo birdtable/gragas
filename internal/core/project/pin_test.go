@@ -581,11 +581,12 @@ func TestPinRefusesKindsAndKey(t *testing.T) {
 }
 
 // driveNames is a system whose paths start at a drive, as this test needs one
-// on every system: a letter, a colon and either slash.
+// on every system: a letter, a colon and either slash, or a share's two
+// backslashes.
 type driveNames struct{ port.FileNames }
 
 func (driveNames) Absolute(p string) bool {
-	return len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
+	return strings.HasPrefix(p, `\\`) || len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
 }
 
 // pinSource is one row of testdata/pin-sources.json: a release's source,
