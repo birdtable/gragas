@@ -103,14 +103,31 @@ func kindFaults(k kinds, fields map[string][]string, stated map[string]map[strin
 	for section, names := range fields {
 		for _, field := range names {
 			key, got := section+"/"+field, k.of(section, field)
-			switch {
-			case got == derivationMissing:
+			if got == derivationMissing {
 				out = append(out, "no kind: "+key)
-			case got != derivationAuthored:
+				continue
+			}
+			if got == derivationUnwritten || got == derivationAuthored {
+				out = append(out, "no meaning: "+key)
+			}
+			if k.Rules[key] != "" || !strings.HasPrefix(got, derivationAuthored) {
+				continue
+			}
+			switch {
 			case isDerivedName(field):
 				out = append(out, "a derived field reads authored: "+key)
 			case k.AuthoredFields[key] == "" && !stated[section][strings.TrimSuffix(field[strings.LastIndex(field, ".")+1:], "[]")]:
 				out = append(out, "authored, and no file holds its name: "+key)
+			}
+		}
+	}
+	for section, meanings := range k.Meanings {
+		for field := range meanings {
+			switch got := k.of(section, field); {
+			case !slices.Contains(fields[section], field):
+				out = append(out, "a meaning names no field: "+section+"/"+field)
+			case k.Rules[section+"/"+field] != "" || got == derivationMissing:
+				out = append(out, "a meaning no page shows: "+section+"/"+field)
 			}
 		}
 	}
@@ -141,6 +158,7 @@ func TestTheKindCheckGoesRed(t *testing.T) {
 		AuthoredSections: maps.Clone(real.AuthoredSections),
 		AuthoredFields:   map[string]string{},
 		Unwritten:        map[string]bool{"entity-rule/id": true},
+		Meanings:         map[string]map[string]string{"entity-rule": {"nothing": "x"}},
 	}
 	got := kindFaults(k, fields, statedNames(t, real.AuthoredSections))
 	for _, want := range []string{
@@ -149,9 +167,59 @@ func TestTheKindCheckGoesRed(t *testing.T) {
 		"a derived field reads authored: entity-rule/standing",
 		"authored, and no file holds its name: entity-rule/score",
 		"no kind: document-grid/cells",
+		"no meaning: entity-rule/score",
+		"a meaning names no field: entity-rule/nothing",
 	} {
 		if !slices.Contains(got, want) {
 			t.Errorf("no fault %q in %v", want, got)
 		}
+	}
+}
+
+// A relation is read from a $ref wherever it stands, and from no other key.
+func TestTheRelationsComeFromTheSchemasRefs(t *testing.T) {
+	t.Parallel()
+	v, err := ordered.ParseStrict([]byte(`{"properties": {
+		"one": {"$ref": "entity-b.schema.json"},
+		"many": {"type": "array", "items": {"anyOf": [{"$ref": "entity-c.schema.json"}]}},
+		"word": {"$ref": "common.schema.json#/$defs/text"},
+		"said": {"description": "entity-d.schema.json"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, ok := v.(*ordered.Map)
+	if !ok {
+		t.Fatalf("parsed a %T", v)
+	}
+	holds, heldBy := relations(map[string]*ordered.Map{"entity-a.schema.json": schema})
+	got := relationLine(holds["entity-a"], heldBy["entity-a"]) + relationLine(holds["entity-b"], heldBy["entity-b"])
+	want := "Holds: [entity-b](#entity-b), [entity-c](#entity-c).\n\nHeld by: [entity-a](#entity-a).\n\n"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A field is shown by the first document that holds a value for it, in the
+// section of the entity that holds it; an empty value shows nothing.
+func TestTheShownFieldsComeFromTheFixtureDocuments(t *testing.T) {
+	t.Parallel()
+	all := map[string]*ordered.Map{}
+	for name, text := range map[string]string{
+		"document-grid.schema.json": `{"properties": {"rows": {"type": "array", "items": {"$ref": "entity-a.schema.json"}}}}`,
+		"entity-a.schema.json":      `{"properties": {"held": {"type": "string"}, "empty": {"type": "string"}, "in": {"type": "object", "properties": {"deep": {}}}}}`,
+	} {
+		v, err := ordered.ParseStrict([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		all[name], _ = v.(*ordered.Map)
+	}
+	got, err := Shown(all, map[string][]byte{"grid.json": []byte(`{"rows": [{"held": "x", "empty": "", "in": {"deep": 1}}]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"document-grid/rows": "grid.json", "entity-a/held": "grid.json", "entity-a/in": "grid.json", "entity-a/in.deep": "grid.json"}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

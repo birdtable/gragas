@@ -1,0 +1,31 @@
+# The contract
+
+The contract is the data gragas emits: JSON documents described by one set of JSON Schemas per major version. It has its own version, major.minor, which each document names in `contract`. The [field reference](field-reference.md) lists every field, and the [fixture documents](fixture/) show them.
+
+## Compatibility promise
+
+The words of the [spec](../docs/spec.md), section 9:
+
+> The contract has its own semantic version. A minor adds fields and enum values with defaults. Before a major removes or changes a meaning, both shapes are emitted for two minors. Consumers may pin; the engine and the explorer read their own major only, and a document of another major is not ready; a validator checks any document of the current major.
+
+## Schemas
+
+Each schema of a release is at
+
+`https://raw.githubusercontent.com/birdtable/gragas/<tag>/internal/host/assets/contract/schema/v<major>/<name>.schema.json`
+
+where `<tag>` is the release's tag, `<major>` the contract's major version, and `<name>` `document-<document>`, `entity-<entity>` or `common`.
+
+## Changelog
+
+| Version | Change | What a consumer does |
+|---|---|---|
+| 2.2 | A side of an example pair may be a folder of files, `good/` and `bad/`, run by a plugin whose manifest says `pair_trees`; a waive comment may hold `{rule}`. A preset's read-back takes up to 1,024 defaults, and a script program's `manifest` may name a scoped npm package. | A gragas of an earlier contract answers that it is not ready to read a 2.2 bundle, and reads no rulebook that holds a folder pair: set the rulebook's `min_engine` to the version of the gragas that releases it. |
+| 2.1 | The bundle has room for the rulebook's `settings` and `docs_profile`, a binding for `no_pair` and `pair_path_bad`, the report for `project_checks` and a rendering that is `missing`, a preset for `path`, an upstream set for `tool_version`, and the trials document is defined. | Nothing to read what was written as 2.0: every new field may be left out. Set `min_engine` to 0.3.0 or later before the next release. |
+| 2.0 | The bundle and the report carry `format` at the top level, no longer under `versions`. A reader reads its own major only. This major came without the two minors of both shapes that the promise above names. Adds the rendering manifest document of the docs export. | Read `format` at the top level. Read documents of major 2 only, and write an older one again with this engine. |
+| 1.5 | A report's `per_rule` `observation` gains `as-set` and `excluded`. | Read a value you do not know as not observed and ignore it, never as held. |
+| 1.4 | A proof cell carries `reached_level`. | Nothing: a cell written before has no reached level. |
+| 1.3 | A rule carries `pros` and `cons`, its pairs the text of `good` and `bad`; a history entry carries `status`, an adapter used `waiver_syntax`, a rulebook `successor`. | Nothing: the new fields have defaults. |
+| 1.2 | A rule carries `reasoning_decision`. | Nothing: the new field has a default. |
+| 1.1 | Changelog entries carry `bump` and `date`, a release its `bump`, a rule `trial_shipped`, and the rendering manifest each rule's standing. | Nothing: the new fields have defaults. |
+| 1.0 | The first contract. | Nothing. |

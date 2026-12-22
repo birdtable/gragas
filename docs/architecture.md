@@ -267,6 +267,8 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `checks.json` | a project | a file of the project the engine works on |
 | `.gragas/report.json` | a project | a file of the project the engine works on |
 | `.gragas/settings.json` | a project | a file of the project the engine works on |
+| `.gragas/.gitignore` | a project | the file the engine writes beside the project's state so that git does not track it |
+| `state.json` | a project | `.gragas/state.json`, named by its own name |
 | `report.json` | a project | a file of the project the engine works on |
 
 ## 4. Ports and adapters

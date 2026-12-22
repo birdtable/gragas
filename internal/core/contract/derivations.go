@@ -14,7 +14,7 @@ import (
 
 // The words the page shows for the two kinds that have no rule of their own.
 const (
-	derivationAuthored  = "authored: a person states it"
+	derivationAuthored  = "authored"
 	derivationUnwritten = "nothing writes this yet"
 	derivationMissing   = "to be written"
 )
@@ -33,21 +33,27 @@ type kinds struct {
 	AuthoredFields map[string]string
 	// Unwritten are the fields, or whole sections, that no code sets.
 	Unwritten map[string]bool
+	// Meanings say what a field is that no rule describes, by section and field.
+	Meanings map[string]map[string]string
 }
 
 // of is the derivation column of one field: its rule, what the page says of
 // its kind, or the placeholder.
 func (k kinds) of(section, field string) string {
 	key := section + "/" + field
+	kind := derivationMissing
 	switch {
 	case k.Rules[key] != "":
 		return k.Rules[key]
 	case k.Unwritten[section] || k.Unwritten[key]:
-		return derivationUnwritten
+		kind = derivationUnwritten
 	case k.AuthoredSections[section] != nil || k.AuthoredFields[key] != "":
-		return derivationAuthored
+		kind = derivationAuthored
 	}
-	return derivationMissing
+	if m := k.Meanings[section][field]; m != "" && kind != derivationMissing {
+		return kind + ": " + m
+	}
+	return kind
 }
 
 // derivedNames are the last parts of the fields the spec says are derived
