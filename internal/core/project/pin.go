@@ -290,7 +290,7 @@ func (r pinReader) values() (model.Pin, error) {
 	if !ok {
 		return model.Pin{}, r.refuse(r.at, "source must be a folder of the repository or where a release is fetched from, a string, and it is %s, not shown, since a secret in it would be", kindOf(r.doc["source"]))
 	}
-	if why := secretFault(source); why != "" {
+	if why := SecretFault(source); why != "" {
 		return model.Pin{}, r.refuse(r.at, "source %s: the pin names where a secret is asked for, never the secret, so source is not shown", why)
 	}
 	version, hash, err := r.releaseValues(source)
@@ -464,32 +464,52 @@ func (r pinReader) slashesWanted(source string) bool {
 		!r.releaseSource(source) && r.names.Absolute(slashed) && r.releaseSource(slashed)
 }
 
-// secretFault is which part of a URL in source holds what only a secret
-// would, "" when none does: a user part in an https:// URL, a password in a
-// URL of any scheme, or a query, a fragment or a percent sign in a URL
-// (where a token is written, or a secret is spelled out of sight), which no
-// release URL holds, as the Remote adapter's own parse refuses. It is
-// judged before any refusal quotes source, and its answer names the part,
-// never the text, so no line ever shows the secret.
-func secretFault(source string) string {
-	scheme, rest, ok := strings.Cut(source, "://")
-	if !ok {
-		return ""
-	}
-	if strings.ContainsAny(rest, "?#%") {
-		return "holds a query, a fragment or a percent sign in its URL, which a release URL never does"
-	}
-	authority, _, _ := strings.Cut(rest, "/")
-	user, _, has := strings.Cut(authority, "@")
+// SecretFault is which part of source holds what only a secret would, ""
+// when none does: past the first colon, a query, a fragment or a percent sign
+// (where a token is written, or a secret is spelled out of sight), or an @.
+// The @ counts wherever it stands and however the slashes after the colon are
+// written. The one @ a release's address has is after the user of an ssh://
+// URL, with no password beside it and no second @. A path at a drive
+// (drivePath) is no URL. It is judged before any refusal quotes source, and
+// its answer names the part, never the text.
+func SecretFault(source string) string {
+	scheme, rest, ok := strings.Cut(source, ":")
 	switch {
-	case !has:
+	case !ok || drivePath(source):
 		return ""
-	case strings.Contains(user, ":"):
-		return "holds a password in its URL's user part"
-	case scheme == "https":
-		return "names a user in an https:// URL, which only an ssh:// URL may"
+	case strings.ContainsAny(rest, "?#%"):
+		return "holds a query, a fragment or a percent sign in its URL, which a release URL never does"
+	case !strings.Contains(rest, "@"):
+		return ""
 	}
-	return ""
+	if url, whole := strings.CutPrefix(rest, "//"); whole {
+		authority, _, _ := strings.Cut(url, "/")
+		user, _, has := strings.Cut(authority, "@")
+		switch {
+		case !has:
+		case strings.Contains(user, ":"):
+			return "holds a password in its URL's user part"
+		case scheme == "https":
+			return "names a user in an https:// URL, which only an ssh:// URL may"
+		case scheme == "ssh" && strings.Count(url, "@") == 1:
+			return ""
+		}
+	}
+	return "holds an @, which a release's address has only after the user of an ssh:// URL"
+}
+
+// drivePath is whether source is written as a path at a drive: one letter, a
+// colon, one slash or backslash, and no colon after it. An @ or a percent sign
+// is a character of a file's name there. Two slashes make it a URL whose
+// scheme is one letter, and a second colon is in no such path.
+func drivePath(source string) bool {
+	const slashes = "/\\"
+	if len(source) < 3 || source[1] != ':' || !strings.ContainsRune(slashes, rune(source[2])) {
+		return false
+	}
+	letter := source[0] | 0x20 // the lower case of an ASCII letter
+	rest := source[3:]
+	return letter >= 'a' && letter <= 'z' && !strings.Contains(rest, ":") && strings.IndexAny(rest, slashes) != 0
 }
 
 // contentHash is whether h is hashPrefix and 64 lowercase hex digits.

@@ -149,7 +149,8 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
-	record, line, err := s.planLines(commandArgv(cmd, initRulebook, []string{"kind"}, map[string][]string{"name": {f.name}, "owner": f.owners}))
+	// --from is a project's: this form reads none, so its lines hold none.
+	record, line, err := s.planLines(commandArgv(cmd, initRulebook, []string{"kind", "from"}, map[string][]string{"name": {f.name}, "owner": f.owners}))
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
