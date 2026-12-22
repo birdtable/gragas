@@ -148,7 +148,7 @@ func TestEveryGoCommandOfTheCommitRunsWithTheNetworkOff(t *testing.T) {
 	})
 	t.Run("a push, which needs the network, leaves it on", func(t *testing.T) {
 		t.Parallel()
-		if !strings.Contains(taskfile, "GOPROXY: '{{if eq .NO_NETWORK \"1\"}}off{{else}}https://proxy.golang.org,direct{{end}}'") {
+		if !strings.Contains(taskfile, "GOPROXY: '{{if eq .NO_NETWORK \"1\"}}off{{else}}https://proxy.golang.org{{end}}'") {
 			t.Error("the file's GOPROXY is not off for NO_NETWORK 1 and the proxy otherwise")
 		}
 	})
