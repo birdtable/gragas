@@ -23,9 +23,10 @@ import (
 // pin at PinFile, read through Project.
 type UpgradeAsk struct {
 	Start, PinFile string
-	// Version is the release given on the command, "" for none.
-	Version string
-	Project ProjectAsk
+	// Version is the release given on the command, "" for none, and
+	// ContentHash the hash its tree must have, "" for none.
+	Version, ContentHash string
+	Project              ProjectAsk
 }
 
 // ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
@@ -126,7 +127,7 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 	if err := upgradable(l, rec.Lock, lockFile, ua.Version); err != nil {
 		return upgrading{}, err
 	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version}
+	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash}
 	in, to, err := r.input(ctx)
 	if err != nil {
 		return upgrading{}, err
@@ -193,7 +194,10 @@ func (r upgradeRead) input(ctx context.Context) (project.UpgradeInput, pinnedRel
 		Chosen:    t.how, Newer: newer,
 	}
 	if r.l.Pin.Version != t.version {
-		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash}
+		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash, By: project.BySource}
+		if r.givenHash != "" {
+			in.Pin.By = project.ByCommand
+		}
 	}
 	return in, to, nil
 }
