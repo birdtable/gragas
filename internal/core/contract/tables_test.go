@@ -72,7 +72,7 @@ func reservedNames(tables []ddl.Table) []string {
 	return out
 }
 
-// TestNoTableOrColumnIsNamedByAReservedWord: D37, a name that needs quoting is
+// TestNoTableOrColumnIsNamedByAReservedWord: a name that needs quoting is
 // one more thing a query written by hand gets wrong. The test reads the data,
 // not SQL text.
 // Risk: a column called where, order or group is added, and every query that
