@@ -146,6 +146,7 @@ func TestCheckFindsAToolOutsideTheTestedSet(t *testing.T) {
 		{name: "outside the set", identity: testedAt("0.1.0"), found: "2.4.0", finding: true},
 		{name: "in the set", identity: testedAt("0.1.0"), found: "2.5.0"},
 		{name: "no tested set", identity: bookIdentity, found: "2.4.0", row: true},
+		{name: "a set that names no tool", identity: bookIdentity + "tested:\n  min_engine: 0.1.0\n", found: "2.4.0", row: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
