@@ -54,12 +54,16 @@ function thin(el: Element, ink: string): boolean {
   return painted(ink)[3] !== 255 || getComputedStyle(el).fillOpacity !== "1";
 }
 
-export function ratio(el: Element): number {
+/** The colour the element's text is painted in. */
+function inkOf(el: Element): string {
   const style = getComputedStyle(el);
-  const ink =
-    el instanceof SVGElement && style.fill !== "currentcolor"
-      ? style.fill
-      : style.color;
+  return el instanceof SVGElement && style.fill !== "currentcolor"
+    ? style.fill
+    : style.color;
+}
+
+export function ratio(el: Element): number {
+  const ink = inkOf(el);
   // A translucent ink is fainter than its colour says, so nothing settles it.
   if (thin(el, ink)) return 1;
   const [a = 0, b = 0] = [luminance(painted(ink)), luminance(ground(el))].sort(
@@ -87,4 +91,28 @@ export function measured(rule: string, el: Element): boolean {
   if (rule !== "color-contrast") return false;
   if (el.matches(drawn) && onANode(el)) return false;
   return el.matches(`${drawn}, ${symbol}`) && ratio(el) >= 4.5;
+}
+
+/** The reasons of layout alone for which the engine leaves a pair undecided,
+ * by its own messageKey, that the measure here decides. A closed list: under
+ * any other reason something may lie between the text and its ground. */
+export const layoutReasons: readonly string[] = [];
+
+/** What the measure here makes of a text the engine left undecided for
+ * `reason`: it stays open where no one ground is found, the ink lets it show
+ * through, or the reason is not one of layout. */
+export function weighed(
+  el: Element,
+  reason: unknown,
+  reasons: readonly string[] = layoutReasons,
+): "met" | "broken" | "open" {
+  if (typeof reason !== "string" || !reasons.includes(reason)) return "open";
+  // The two pairs above have a measure of their own (measured).
+  if (el.matches(`${drawn}, ${symbol}`) || thin(el, inkOf(el))) return "open";
+  try {
+    return ratio(el) >= 4.5 ? "met" : "broken";
+  } catch {
+    // ground() found none.
+    return "open";
+  }
 }

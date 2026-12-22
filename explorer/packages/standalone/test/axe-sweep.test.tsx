@@ -10,13 +10,21 @@ import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import {
+  onTestFinished,
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+} from "vitest";
 import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
 import { findings, type Settled } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { viewIds } from "../src/views.ts";
-import { measured } from "../../core/test/contrast.ts";
+import { measured, weighed } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
 import { HereUnavailablePage } from "../src/here-absent.tsx";
 import {
@@ -465,6 +473,37 @@ describe("plants", () => {
       );
     },
   );
+
+  test("an undecided pair is measured only for a reason on the list", () => {
+    const at = document.createElement("div");
+    // A good pair, a bad pair, and a pair on no one ground.
+    const nodes = [
+      ["#000", "#fff"],
+      ["#999", "#aaa"],
+      ["#777", "linear-gradient(#000, #fff)"],
+    ].map(([ink = "", ground = ""]) => {
+      const p = document.createElement("p");
+      p.style.color = ink;
+      p.style.background = ground;
+      p.textContent = "words";
+      at.append(p);
+      return p;
+    });
+    document.body.append(at);
+    onTestFinished(() => {
+      at.remove();
+    });
+    expect(nodes.map((el) => weighed(el, "layout", ["layout"]))).toEqual([
+      "met",
+      "broken",
+      "open",
+    ]);
+    expect(nodes.map((el) => weighed(el, "other", ["layout"]))).toEqual([
+      "open",
+      "open",
+      "open",
+    ]);
+  });
 
   test.each(["owner", "ticket", "end"])(
     "a row with no %s is refused",
