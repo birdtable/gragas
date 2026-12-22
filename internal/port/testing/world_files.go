@@ -231,14 +231,24 @@ func (x treePort) listable(root model.Root, dir string, scope model.Scope) (*tre
 	return t, nil
 }
 
+// holds is whether e is still there, at the path its name leads to.
 func (x treePort) holds(t *tree, e model.Entry) bool {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	if e.Dir {
-		return t.isDir(e.Path)
+	folder, err := t.resolve("list", path.Dir(e.Path))
+	if err != nil {
+		return false
 	}
-	_, ok := t.files[e.Path]
-	return ok
+	p := path.Join(folder, path.Base(e.Path))
+	_, link := t.links[p]
+	switch {
+	case e.Dir:
+		return !link && t.isDir(p)
+	case e.Special:
+		return link
+	}
+	_, ok := t.files[p]
+	return ok && !link
 }
 
 // throughFile is whether dir, or a folder on its way, is a file.
@@ -251,45 +261,67 @@ func (t *tree) throughFile(dir string) bool {
 	return false
 }
 
-// under is the prefix of the paths below dir, once dir is a folder a walk can
-// list. The root too is there while a file is below it, once a walk was thrown
-// away.
+// under is dir with its links followed, once it is a folder a walk can list:
+// "" for the root. The root too is there while something is below it, once a
+// walk was thrown away.
 func (t *tree) under(dir string, walk int) (string, error) {
 	if dir == "" || dir == "." {
-		if walk > 1 && len(t.files) == 0 {
+		if walk > 1 && len(t.files) == 0 && len(t.links) == 0 {
 			return "", wentAway(".")
 		}
 		return "", nil
 	}
-	if t.throughFile(dir) {
+	real, err := t.resolve("list", dir)
+	if err != nil {
+		return "", err
+	}
+	if real == "." {
+		return "", nil
+	}
+	if t.throughFile(real) {
 		return "", &fs.PathError{Op: "list", Path: dir, Err: errors.New("is not a folder")}
 	}
-	if walk > 1 && !t.isDir(dir) {
+	if walk > 1 && !t.isDir(real) {
 		return "", wentAway(dir)
 	}
-	return dir + "/", nil
+	return real, nil
 }
 
-// walk is what one walk of dir finds. The fake holds no empty folder, so a
-// folder is there while a file is below it.
+// walk is what one walk of dir finds: the files below it and the links, each
+// link one special entry with nothing behind it, as host/fs lists them. The
+// entries of a dir reached through a link are named by the path asked. The
+// fake holds no empty folder, so a folder is there while something is below it.
 func (x treePort) walk(t *tree, dir string, scope model.Scope, walk int) ([]model.Entry, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	prefix, err := t.under(dir, walk)
+	real, err := t.under(dir, walk)
 	if err != nil {
 		return nil, err
 	}
+	prefix, named := "", ""
+	if real != "" {
+		prefix, named = real+"/", dir+"/"
+	}
 	found := map[string]model.Entry{}
+	add := func(p string, e model.Entry) {
+		rel, ok := strings.CutPrefix(p, prefix)
+		if !ok || scope == model.Tracked && !t.tracked[p] || scope == model.Untracked && t.tracked[p] {
+			return
+		}
+		e.Path = named + rel
+		found[e.Path] = e
+		for d := path.Dir(rel); d != "."; d = path.Dir(d) {
+			found[named+d] = model.Entry{Path: named + d, Dir: true}
+		}
+	}
 	for p, c := range t.files {
-		if !strings.HasPrefix(p, prefix) {
-			continue
+		if t.linked("list", p) == nil {
+			add(p, model.Entry{Size: int64(len(c))})
 		}
-		if scope == model.Tracked && !t.tracked[p] || scope == model.Untracked && t.tracked[p] {
-			continue
-		}
-		found[p] = model.Entry{Path: p, Size: int64(len(c))}
-		for d := path.Dir(p); d != "." && len(d)+1 > len(prefix); d = path.Dir(d) {
-			found[d] = model.Entry{Path: d, Dir: true}
+	}
+	for p, target := range t.links {
+		if t.linked("list", path.Dir(p)) == nil {
+			add(p, model.Entry{Special: true, Size: int64(len(target))})
 		}
 	}
 	out := make([]model.Entry, 0, len(found))
