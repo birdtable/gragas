@@ -160,8 +160,10 @@ func TestAFloorJudgesItsOwnMachineAlone(t *testing.T) {
 // TestTheStoreAnswersAtScaleWithinItsFloors opens the speed copy of a rulebook
 // of 20,000 rules and asks it, ten times for each question, and holds the best
 // of the ten to the question's row in gate/budgets.yaml. The time is the open
-// and the question together, as a command pays it.
-func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) { //nolint:paralleltest // serial: it measures time, which a test beside it adds to
+// and the question together, as a command pays it. It is run by its name
+// (docs/checks.md), since a test beside it would add to the time.
+func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
+	t.Parallel()
 	machine := config.MeasureMachine(os.Getenv)
 	if machine == "" {
 		t.Logf("not run here: %s is not set, the measure takes minutes, and a time is judged on the machine its floor was measured on (docs/checks.md)", config.MeasureMachineVar)
