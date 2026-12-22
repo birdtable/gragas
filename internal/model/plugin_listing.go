@@ -15,7 +15,8 @@ type PluginRow struct {
 	// changed since it was locked has another digest and is not.
 	Approved bool `json:"approved"`
 	// Note says what is wrong with the row, "" for nothing: the bundle
-	// changed since the lock, or its manifest is refused. Display only.
+	// changed since the lock, its manifest is refused, or no command uses it,
+	// for a newer version is installed. Display only.
 	Note string `json:"note"`
 }
 

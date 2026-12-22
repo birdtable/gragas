@@ -113,29 +113,6 @@ func TowardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book) (
 	return towardBooks(ctx, p, rs, b, nil)
 }
 
-// ProjectPresetOf is the join and the comparison of ReadProjectPreset over a
-// given preset, for the tests of what it answers without a release.
-func ProjectPresetOf(p port.Ports, l project.Loaded, base []byte, at, tool string) (ProjectPreset, error) {
-	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool}, ProjectNames{})
-}
-
-// ProjectPresetWith is ProjectPresetOf with the names of the engine's own
-// project files, for the tests of the names a preset refuses.
-func ProjectPresetWith(p port.Ports, l project.Loaded, base []byte, at, tool string, files ProjectNames) (ProjectPreset, error) {
-	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool}, files)
-}
-
-// SoleLintOf is the choice lintRender makes among the presets a release makes,
-// given the path each one gives, for the tests of what it refuses.
-func SoleLintOf(release string, paths ...string) (string, error) {
-	var out []renderedLint
-	for _, at := range paths {
-		out = append(out, renderedLint{Path: at})
-	}
-	got, err := soleLint(release, out)
-	return got.Path, err
-}
-
 // SuppressionLines is the suppression section of waive's plan, for the test
 // of each tool's comment.
 func SuppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived) ([]string, error) {
@@ -150,13 +127,6 @@ func PathRules(rows []project.IndexRow) []model.PathRule { return pathRules(rows
 func PresetFolderOf(ctx context.Context, p port.Ports, root model.Root, b model.Bundle) ([]model.File, error) {
 	files, _, err := presetFolder(ctx, p, root, b.Book, b.Chain)
 	return files, err
-}
-
-// LintRenderOf is the text of the preset the release l holds makes for a
-// project to extend, for the tests of what it refuses.
-func LintRenderOf(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) ([]byte, error) {
-	r, err := lintRender(ctx, p, l, ask)
-	return r.Data, err
 }
 
 // ProjectBook is the book check and status hold the project l to.

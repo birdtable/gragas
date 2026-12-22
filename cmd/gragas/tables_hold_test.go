@@ -132,3 +132,35 @@ func TestCheckHoldsARulesOwner(t *testing.T) {
 		t.Errorf("gragas check over an owner tag edited by hand: exit %d, want the one finding of the owner\n%s", code, said)
 	}
 }
+
+// TestCheckFindsARulesLineGoneSinceTheBase: an active rule's line taken out in a
+// later commit is a finding, and a retired rule that keeps its line is none.
+// Risk: a rule leaves the book with no word said, and its id is free again.
+func TestCheckFindsARulesLineGoneSinceTheBase(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	for _, args := range [][]string{
+		{"rule", "new", "--concern", "base.general", "--statement", "Name it.", "--strength", "may"},
+		{"rule", "retire", "base.general.2"},
+	} {
+		if code, said := run(append(args, "--apply")...); code != 0 {
+			t.Fatalf("gragas %v: exit %d\n%s", args, code, said)
+		}
+	}
+	lines := strings.SplitAfter(readIn(t, dir, "rules.jsonl"), "\n")
+	lines[0] = strings.Replace(lines[0], `"status":"proposed"`, `"status":"active"`, 1)
+	if !strings.Contains(lines[0], `"base.general.1"`) || !strings.Contains(lines[0], `"status":"active"`) {
+		t.Fatalf("the first line is not the active base.general.1: %q", lines[0])
+	}
+	writeIn(t, dir, "rules.jsonl", strings.Join(lines, ""))
+	commit()
+	if code, said := run("check"); code != 0 {
+		t.Fatalf("gragas check with both lines kept: exit %d\n%s", code, said)
+	}
+	writeIn(t, dir, "rules.jsonl", strings.Join(lines[1:], ""))
+	commitHead(t, dir)
+	code, said := run("check")
+	if code == 0 || !strings.Contains(said, "base.general.1 is gone since the merge base") || strings.Contains(said, "base.general.2 is gone") {
+		t.Errorf("gragas check with the active rule's line out: exit %d, want the one rule named as gone\n%s", code, said)
+	}
+}

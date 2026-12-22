@@ -22,9 +22,17 @@ import (
 // journey's last column stays one row to be measured (tests.journeys.8); and it keeps ptyScrollback
 // rows that scroll off the top of its 24, so the page a journey compares is every row the program drew.
 
-// ptyWait bounds a whole pty journey, so a program that hangs fails the test
-// with what it had printed and does not hold the suite.
+// ptyWait bounds the steps of a pty journey together, so a program that never
+// draws what a step waits for fails the test with what it had printed and does
+// not hold the suite.
 const ptyWait = 20 * time.Second
+
+// ptyEnd bounds the rest: the program's own work after the last step, its exit
+// and the reads after it. It is there for a program that hangs, not to judge a
+// slow one. prove opens a plugin and runs its tool before its first line, and
+// on a Windows machine that ran the other checks beside it, twice the wait of
+// the steps was not enough for that.
+const ptyEnd = 3 * time.Minute
 
 // ptyQuiet is how long the screen must hold still before a step is taken, so a
 // frame the program draws in two writes is read whole.
@@ -159,18 +167,18 @@ func runPTY(t *testing.T, j ptyJourney) ptyResult {
 		}
 	}
 	// Wait is the exit, and then every byte the program wrote read: go-console marks the end of the output on a
-	// pty and closes a ConPTY to flush it, so nothing races the exit. It has the rest
-	// of the journey's deadline for the exit and a fresh ptyWait for the reads after it, so it is never open-ended.
+	// pty and closes a ConPTY to flush it, so nothing races the exit. It has ptyEnd for both, so it is never
+	// open-ended.
 	exited := make(chan int, 1)
 	go func() { exited <- p.Wait() }()
-	ended := time.NewTimer(time.Until(deadline) + ptyWait)
+	ended := time.NewTimer(ptyEnd)
 	defer ended.Stop()
 	var code int
 	select {
 	case code = <-exited:
 	case <-ended.C:
 		p.Close()
-		t.Fatalf("gragas did not end, or its output was not read to its end, in time; the screen:\n%s", pageOf(p.Screen()))
+		t.Fatalf("gragas did not end, or its output was not read to its end, in %s; the screen:\n%s", ptyEnd, pageOf(p.Screen()))
 	}
 	if code < 0 {
 		t.Fatalf("gragas was ended by a signal or by the test's context; the screen:\n%s", pageOf(p.Screen()))

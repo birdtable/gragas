@@ -375,15 +375,20 @@ func TestAProjectsYesIsALineOfItsHistoryWithNoLifecycle(t *testing.T) {
 	w.SeedSchemas(schemaNames()...)
 	root := w.Seed("proj", map[string]string{})
 	p := w.Ports()
-	first, err := ProjectRecord(p.Tree, p.Schema, root, e)(y)
+	first, err := ProjectRecord(p.Tree, p.Schema, root, "", e)(y)
 	want := `{"command":"gragas init --kind project","entity":"release:fixture-parent@0.9.0","format":3,"kind":"init","number":1,"plan":"` + string(planA) + `","when":"2026-11-01T09:00:00Z","who":"team-a"}`
 	if err != nil || first.Path != ProjectHistoryFile || !first.Append || first.Before != "" || string(first.Data) != want {
 		t.Fatalf("the first project line = %+v (%v), want %s appended to %s", first, err, want, ProjectHistoryFile)
 	}
 	root = w.Seed("proj2", map[string]string{ProjectHistoryFile: want + "\n"})
-	second, err := ProjectRecord(p.Tree, p.Schema, root, e)(y)
+	second, err := ProjectRecord(p.Tree, p.Schema, root, "", e)(y)
 	if err != nil || second.Before == "" || !strings.Contains(string(second.Data), `"number":2`) || !strings.Contains(string(second.Data), `"previous":"sha256:`) {
 		t.Errorf("the second project line = %+v (%v), want number 2 naming the first", second, err)
+	}
+	// a project in a folder of its repository keeps its own
+	below, err := ProjectRecord(p.Tree, p.Schema, root, "services/api", e)(y)
+	if err != nil || below.Path != "services/api/"+ProjectHistoryFile || string(below.Data) != want {
+		t.Errorf("the line of a project in a folder = %+v (%v), want its first line in the folder's own history", below, err)
 	}
 	if _, err := recordWorld(t, "", Entry{Kind: "init", Entity: "release:fixture-parent@0.9.0"})(y); err == nil || !strings.Contains(err.Error(), "no lifecycle field") {
 		t.Errorf("a rulebook line with no lifecycle gave %v, want it refused", err)

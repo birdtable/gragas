@@ -29,7 +29,7 @@ func TestASavedQueryIsRunByItsName(t *testing.T) {
 	}{
 		{"find", []string{"find", "--param", "words=integration"}, 0, []string{"go.a.2"}, "go.a.1"},
 		{"the rulebook's own", []string{"of-strength", "--param", "s=should"}, 0, []string{"go.a.2"}, "go.a.1"},
-		{"the rules for a file", []string{"rules-for-files", "--file", "a/main.go"}, 0, []string{"go.a.1", "go.a.3"}, "go.a.2"},
+		{"the rules for a file", []string{"rules-for-files", "--file", "a/main.go"}, 0, []string{"go.a.1", "go.a.2", "go.a.3", "(no scope)"}, "b/lib.go"},
 		{"a slip", []string{"fnd"}, 2, []string{`did you mean "find"`, "find, of-strength, rules-for-files"}, "go.a."},
 		{"no words", []string{"find"}, 2, []string{"--param words="}, "go.a."},
 		{"no value", []string{"of-strength"}, 2, []string{"--param s="}, "go.a."},
@@ -64,5 +64,23 @@ func TestAQueryOfAProjectIsNotReadyInARulebooksFolder(t *testing.T) {
 	}
 	if code, said := run("book", "query", "ids"); code != 0 || !strings.Contains(said, "go.a.1") {
 		t.Errorf("ids: exit %d\n%s", code, said)
+	}
+}
+
+// TestAQuestionByNameIsOfferedWhatASelectIs: a saved query that reads a
+// rule's standing is refused by its name as the SELECT typed is, in a project
+// and in the rulebook's folder.
+// Risk: a question by name says a standing that is held back.
+func TestAQuestionByNameIsOfferedWhatASelectIs(t *testing.T) {
+	t.Parallel()
+	dir, run := queryProject(t)
+	const sql = "SELECT rule_id, standing FROM rule_standing"
+	writeFiles(t, dir, map[string]string{"book/saved_queries.jsonl": `{"description":"d","name":"standings","sql":"` + sql + `"}` + "\n"})
+	for _, folder := range []string{".", "book"} {
+		typedCode, typed := run(folder, "query", sql)
+		code, said := run(folder, "query", "standings")
+		if code == 0 || code != typedCode || said != typed {
+			t.Errorf("in %s: by name exit %d\n%stype it: exit %d\n%s", folder, code, said, typedCode, typed)
+		}
 	}
 }

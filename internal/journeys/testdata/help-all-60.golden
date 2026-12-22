@@ -63,8 +63,8 @@ $ gragas --help --all
     gragas baseline <id> --count <n> --apply   lower the
   count
     gragas upgrade                             show the plan
-    gragas upgrade --to 1.2.0                  plan the move
-  to that release
+    gragas upgrade --to 1.2.0 --apply          move the
+  project to that release
     gragas fetch                               say what it
   would fetch
     gragas fetch --apply                       fetch it
@@ -161,10 +161,9 @@ $ gragas --help --all
                                           are in play
     tools                                 List the tools the
                                           rules bind to
-    upgrade [--flags]                     Show the plan of
-                                          moving a project
-                                          to a newer release
-                                          of its rulebook
+    upgrade [--flags]                     Move a project to
+                                          a newer release of
+                                          its rulebook
     validate [--flags]                    Check a rulebook
                                           and list what is
                                           wrong in it

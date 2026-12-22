@@ -1478,6 +1478,53 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas rule demote",
+      "state": "built",
+      "positionals": "\u003cid\u003e",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why it is done, on one line, as the record keeps it"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas rule edit",
       "state": "built",
       "positionals": "\u003cid\u003e",
@@ -1577,6 +1624,53 @@
           "type": "string",
           "default": "",
           "usage": "How firmly it binds: must, should or may"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
+      "path": "gragas rule promote",
+      "state": "built",
+      "positionals": "\u003cid\u003e",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "decision",
+          "type": "string",
+          "default": "",
+          "usage": "The decision it stands on, by its slug"
         }
       ],
       "exits": [
@@ -1712,6 +1806,12 @@
       "positionals": "",
       "context": "both",
       "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
         {
           "name": "content-hash",
           "type": "string",

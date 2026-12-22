@@ -1,0 +1,37 @@
+package format
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// PartDimension is the dimension of the tags that name a rulebook's parts.
+const PartDimension = "part"
+
+// NoPart is whether id's first word is a part none of parts names. A rulebook
+// that names no part holds no rule to one.
+func NoPart(id model.RuleID, parts []string) (part string, none bool) {
+	part, _, _ = strings.Cut(string(id), ".")
+	return part, len(parts) > 0 && !slices.Contains(parts, part)
+}
+
+// placed is a finding in file for each rule of a part no tag names: a rule
+// applies by the first word of its id, so such a rule applies to no project.
+func placed(file string, rules []model.Rule, v model.Vocabulary) []Finding {
+	var parts []string
+	for _, t := range v.Tags {
+		if t.Dimension == PartDimension {
+			parts = append(parts, t.ID)
+		}
+	}
+	var out []Finding
+	for i := range rules {
+		if part, none := NoPart(rules[i].ID, parts); none {
+			out = append(out, Finding{File: file, Msg: fmt.Sprintf("rule %s is of the part %q, which no part tag names, so it applies to no project: give it a part of tags.jsonl", rules[i].ID, part)})
+		}
+	}
+	return out
+}
