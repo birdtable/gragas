@@ -136,26 +136,27 @@ func TestEachPlantedBreachOfTheContractsIsOneFinding(t *testing.T) {
 		parent func(*Foreign)
 		at     string
 		says   string
+		table  string
 	}{
 		{name: "a rule under a parent's id", plant: withRule("  - id: base.errors.1\n    statement: x.\n    strength: must\n    status: active\n"),
-			at: errorsFile + ":54", says: "base.errors.1 is the parent base 2.1.0's rule base.errors.1, and an overlay never edits a parent's rule in place"},
+			at: errorsFile + ":54", says: "base.errors.1 is the parent base 2.1.0's rule base.errors.1, and an overlay never edits a parent's rule in place", table: rulesTable},
 		{name: "an alias that is a parent's alias", plant: withRule("  - id: go.errors.3\n    aliases: [base.errs.1]\n    statement: x.\n    strength: must\n    status: active\n"),
 			at: errorsFile + ":54", says: "go.errors.3 is the parent base 2.1.0's rule base.errs.1"},
 		{name: "a rule added in the parent's part", plant: withRule("  - id: base.errors.9\n    statement: x.\n    strength: must\n    status: active\n"),
-			at: errorsFile + ":54", says: "base.errors.9 is added in the part base, which the parent base 2.1.0 holds"},
+			at: errorsFile + ":54", says: "base.errors.9 is added in the part base, which the parent base 2.1.0 holds", table: rulesTable},
 		{name: "an import of a part not there", plant: replaceIn(IdentityFile, "parts: [go, cli]", "parts: [go, ui]"),
-			at: IdentityFile + ":16", says: "imports the part ui, which other 0.3.0 does not hold"},
+			at: IdentityFile + ":16", says: "imports the part ui, which other 0.3.0 does not hold", table: importsTable},
 		{name: "a tightening of its own rule", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: go.errors.2"),
-			at: errorsFile + ":48", says: "tightens names go.errors.2, this rulebook's own rule"},
+			at: errorsFile + ":48", says: "tightens names go.errors.2, this rulebook's own rule", table: bindingsTable},
 		{name: "a tightening of its own alias", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: go.errs.1"),
 			at: errorsFile + ":48", says: "tightens names go.errs.1, this rulebook's own rule"},
 		{name: "a tightening of a rule no one holds", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: base.errors.9"),
-			at: errorsFile + ":48", says: "tightens names base.errors.9, which neither the parent nor an imported part holds"},
+			at: errorsFile + ":48", says: "tightens names base.errors.9, which neither the parent nor an imported part holds", table: bindingsTable},
 		{name: "a tightening of a part not imported", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: web.forms.1"),
-			at: errorsFile + ":48", says: "tightens names web.forms.1, which neither the parent nor an imported part holds"},
+			at: errorsFile + ":48", says: "tightens names web.forms.1, which neither the parent nor an imported part holds", table: bindingsTable},
 		{name: "a tightening two books hold", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: cli.flags.1"),
 			parent: func(p *Foreign) { p.Rules = append(p.Rules, model.Rule{ID: "cli.flags.1"}) },
-			at:     errorsFile + ":48", says: "tightens names cli.flags.1, which the parent base 2.1.0 and the import other 0.3.0 all hold"},
+			at:     errorsFile + ":48", says: "tightens names cli.flags.1, which the parent base 2.1.0 and the import other 0.3.0 all hold", table: bindingsTable},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -173,6 +174,13 @@ func TestEachPlantedBreachOfTheContractsIsOneFinding(t *testing.T) {
 			}
 			if got := fmt.Sprintf("%s:%d", found[0].File, found[0].Line); got != c.at || !strings.Contains(found[0].Msg, c.says) {
 				t.Errorf("the finding is %s, want at %s saying %q", found[0], c.at, c.says)
+			}
+			if c.table == "" {
+				return // the tables hold no aliases
+			}
+			over := tableContracts(t, overlayWith(t, c.plant), comp)
+			if len(over) != 1 || over[0].Msg != found[0].Msg || over[0].File != c.table {
+				t.Errorf("over tables: %v; want the same finding in %s: %s", over, c.table, found[0].Msg)
 			}
 		})
 	}
@@ -263,6 +271,11 @@ func TestARefusedBookIsAFindingNamingTheFieldToMend(t *testing.T) {
 			if f.File != IdentityFile || f.Msg != c.says || !strings.Contains(f.Fix, c.field) || (f.Line > 0) != c.line {
 				t.Errorf("the finding is %s (fix %q), want %s: %s, the fix naming %s", f, f.Fix, IdentityFile, c.says, c.field)
 			}
+			table := map[bool]string{false: extendsTable, true: importsTable}[c.line]
+			over := tableContracts(t, overlayWith(t, nil), c.comp)
+			if len(over) != 1 || over[0].Msg != c.says || over[0].File != table || !strings.Contains(over[0].Fix, "content_hash in "+table) {
+				t.Errorf("over tables: %v; want %s: %s, the fix naming content_hash in it", over, table, c.says)
+			}
 		})
 	}
 }
@@ -299,6 +312,9 @@ func TestABookHandedInThatIsNotThePinIsAnError(t *testing.T) {
 			found, notices, err := Contracts(overlayWith(t, c.plant), c.comp)
 			if !errors.Is(err, ErrNotThePin) || found != nil || notices != nil {
 				t.Errorf("Contracts = %v, %v, %v; want ErrNotThePin alone", found, notices, err)
+			}
+			if _, err := overTables(t, overlayWith(t, c.plant), c.comp); !errors.Is(err, ErrNotThePin) || strings.Contains(err.Error(), IdentityFile) {
+				t.Errorf("over tables: %v; want ErrNotThePin naming a table", err)
 			}
 		})
 	}
@@ -414,4 +430,51 @@ func FuzzAnOverlayNeverDefinesAParentsRule(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(anOverlayNeverDefinesAParentsRule)
+}
+
+const rulesTable, bindingsTable, importsTable, extendsTable = "rules.jsonl", "bindings.jsonl", "rulebook_imports.jsonl", "rulebook_extends.jsonl"
+
+// tableContracts is what TableContracts finds over the tables of the book l,
+// read back through LoadTables as a rulebook kept as tables is.
+func tableContracts(t *testing.T, l Loaded, c Composed) []Finding {
+	t.Helper()
+	found, err := overTables(t, l, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+// overTables is the contracts of l's book read from tables.
+func overTables(t *testing.T, l Loaded, c Composed) ([]Finding, error) {
+	t.Helper()
+	id := l.Book.Identity
+	rows := tablesOf(l.Book, "in force", nil)
+	rows[rulebookQuery].Rows[0][0], rows[rulebookQuery].Rows[0][1] = string(id.Kind), id.Name
+	rows[rulebookQuery].Rows[0][2] = id.Version
+	set := func(q string, cells [][]any) { r := rows[q]; r.Rows = cells; rows[q] = r }
+	var extends, imports, takes [][]any
+	if e := id.Extends; e != nil {
+		extends = append(extends, []any{e.Rulebook, e.Version, nil, string(e.ContentHash)})
+	}
+	for _, im := range id.Imports {
+		imports = append(imports, []any{im.Rulebook, im.Version, nil, string(im.ContentHash)})
+		for n, part := range im.Parts {
+			takes = append(takes, []any{im.Rulebook, int64(n + 1), "part:" + part})
+		}
+	}
+	set(extendsQuery, extends)
+	set(importsQuery, imports)
+	set(takesQuery, takes)
+	book, _, err := loadTables(t, map[string]string{"rules.jsonl": "{}\n"}, rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sites := map[string]Site{}
+	for i, r := range book.Rules {
+		sites["rule:"+string(r.ID)] = Site{File: rulesTable, Line: i + 1}
+	}
+	found, _, err := TableContracts(Loaded{Book: book}, c, sites,
+		TableFiles{Extends: extendsTable, Imports: importsTable, Bindings: bindingsTable})
+	return found, err
 }

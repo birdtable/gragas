@@ -60,6 +60,8 @@ type Book struct {
 	RuleMaps []RuleMapDecl
 	// History is history.jsonl, in the order of its lines.
 	History []HistoryEntry
+	// Vocabulary is what a tag can be, in a book loaded from the tables.
+	Vocabulary Vocabulary `json:"-"`
 }
 
 // Tightening is one bindings/ record as link reads it: a binding a rulebook

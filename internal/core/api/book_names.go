@@ -1,12 +1,14 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -97,6 +99,23 @@ func maskErr(names *format.Names, err error) error {
 	return &maskedError{err: err, text: names.Mask(err.Error())}
 }
 
+// MaskRefusal is a rule command's error as it may be said: a store's refusal
+// quotes rows' ids, so each name of the list at namesFile is hidden. A list
+// that cannot be read is the error instead, so nothing is said unmasked.
+func MaskRefusal(owned port.Owned, namesFile string, err error) error {
+	if err == nil {
+		return nil
+	}
+	names, _, unread := readBookNames(owned, namesFile)
+	if unread != nil {
+		return unread
+	}
+	if refused, ok := errors.AsType[*model.RuleRefused](err); ok && names != nil {
+		return &model.RuleRefused{Msg: names.Mask(refused.Msg), Hint: names.Mask(refused.Hint)}
+	}
+	return maskErr(names, err)
+}
+
 // The three ways the names check is off, told apart by readBookNames's
 // answer: no list named is no notice and no list (format says it); a list
 // that is not there is namesMissing; a list with no name in it is
@@ -105,6 +124,31 @@ const (
 	namesMissing = "the names check did not run: the names file that GRAGAS_NAMES_FILE or the names-file key names does not exist"
 	namesEmpty   = "the names check did not run: the names file that GRAGAS_NAMES_FILE or the names-file key names holds no name"
 )
+
+// MaskedStore is s with every refusal of a rulebook said as MaskRefusal says
+// it. The CLI wraps the run's store in it once, so no command can print the
+// rows a refusal quotes unmasked.
+func MaskedStore(s port.Store, owned port.Owned, namesFile string) port.Store {
+	return maskedStore{inner: s, owned: owned, namesFile: namesFile}
+}
+
+type maskedStore struct {
+	inner     port.Store
+	owned     port.Owned
+	namesFile string
+}
+
+// Load is the store's Load, a refusal masked. A refused load has no rulebook.
+func (m maskedStore) Load(ctx context.Context, tables []contract.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	rb, err := m.inner.Load(ctx, tables, checks, definitions, files)
+	if errors.Is(err, port.ErrRulebookRefused) {
+		return nil, MaskRefusal(m.owned, m.namesFile, err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return rb, nil
+}
 
 // readBookNames reads the names list through the Owned port: the path is
 // named by the settings and lies outside every root, and the list is read only

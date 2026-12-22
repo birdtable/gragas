@@ -1,0 +1,159 @@
+package coreapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// heldNames is the names list a load holds, nil for none, and the notice that
+// says why it holds none.
+type heldNames struct {
+	names  *format.Names
+	notice string
+}
+
+// loadTableBook is loadBookComposed for a rulebook in the store form, whose
+// folder dir holds the table files. The book is read through the Store, and a
+// rulebook the store refuses is one finding in the store's words, which name
+// the file and the line.
+func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir string, list heldNames, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
+	names, notice := list.names, list.notice
+	var files []model.StoreFile
+	load := storeLoad(p)
+	kept := func(ctx context.Context, f []model.StoreFile) (port.Rulebook, error) {
+		files = f
+		return load(ctx, f)
+	}
+	l, err := format.LoadTables(ctx, p.Tree, root, dir, format.TableStore{Load: kept, Value: jsonValue}, contract.MaxDocument)
+	r := BookReport{Dir: dir, tables: true, names: names, clashed: map[model.RuleID]format.Site{}}
+	switch {
+	case errors.Is(err, port.ErrRulebookRefused), errors.Is(err, format.ErrBadTables):
+		msg := err.Error()
+		if dir != "" {
+			msg = dir + ": " + msg
+		}
+		r.Findings = []model.Finding{{Entity: TablesEntity, Msg: msg}}
+		r.Resolve = format.NewTable(nil).Resolve
+		r.Refused = true
+		masked(names, &r)
+		return r, nil
+	case err != nil:
+		return BookReport{}, maskErr(names, err)
+	}
+	history, bad, err := format.ReadHistory(p.Tree, p.Schema, root, dir)
+	if nr, ok := errors.AsType[*format.NotReady](err); ok {
+		return BookReport{Dir: dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, nr))
+	}
+	if err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	l.Book.History = history
+	r.Book, r.Resolve = l.Book, format.NewTable(l.Book.Rules).Resolve
+	if r.sites, err = ruleSites(dir, files); err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	var composed format.Composed
+	if compose != nil {
+		if composed, err = compose(l.Book); err != nil {
+			return BookReport{}, maskErr(names, err)
+		}
+	}
+	if err := format.CheckTables(p.Tree, root, &l, r.sites); err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	r.Held = l.Held
+	// First, so prose stays beside the finding of its index.
+	for _, found := range l.Findings {
+		r.add(found)
+		r.prose = append(r.prose, found.Prose)
+	}
+	// The same contract with the parent and the imports as in the old form.
+	broken, unchecked, err := format.TableContracts(l, composed, r.sites, format.TableFiles{
+		Extends: contract.TableFiles()["rulebook_extends"], Imports: contract.TableFiles()["rulebook_imports"], Bindings: contract.TableFiles()["bindings"]})
+	if err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	for _, f := range broken {
+		r.add(f)
+		r.prose = append(r.prose, f.Prose)
+	}
+	r.note(unchecked)
+	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, contract.TableFiles()["rulebook"]))
+	for _, f := range slices.Concat(bad, listed, namesInTables(names, l, files)) {
+		r.add(f)
+	}
+	if names == nil {
+		if notice == "" {
+			notice = format.NamesUnlisted
+		}
+		r.NamesOff = notice
+		r.Notices = append(r.Notices, model.Notice{Entity: format.NamesNoticeFile, Msg: notice})
+	}
+	for _, n := range unlisted {
+		file, line := placeOf(n)
+		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: n.Msg, File: file, Line: line})
+	}
+	code, err := checkerCode(p, root, dir, l.Book, composed)
+	if err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	for _, f := range checkerNames(names, l, code) {
+		r.add(f)
+	}
+	var held []model.Finding
+	r.Checkers, held = link.Checkers(p.Schema, code)
+	r.Carried = carried(code)
+	r.Findings = append(r.Findings, inDir(dir, held)...)
+	masked(names, &r)
+	return r, nil
+}
+
+// namesInTables holds every line of the table files to the private list, nil
+// for no list. A term's literal is a name a rulebook may write.
+func namesInTables(names *format.Names, l format.Loaded, files []model.StoreFile) []format.Finding {
+	if names == nil {
+		return nil
+	}
+	literals := format.Literals(l.Book.Terms)
+	var out []format.Finding
+	for _, f := range files {
+		out = append(out, format.NamesIn(names, literals, below(l.Dir, f.Name), f.Data)...)
+	}
+	return out
+}
+
+// ruleSites is the line of the rules table file each rule is written on, by
+// entity (rule:<id>). The store has read the file, so it is well formed.
+func ruleSites(dir string, files []model.StoreFile) (map[string]format.Site, error) {
+	name := contract.TableFiles()["rules"]
+	sites := map[string]format.Site{}
+	for _, f := range files {
+		if f.Name != name {
+			continue
+		}
+		for i, line := range bytes.Split(f.Data, []byte("\n")) {
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			var row struct {
+				RuleID model.RuleID `json:"rule_id"`
+			}
+			if err := json.Unmarshal(line, &row); err != nil {
+				return nil, fmt.Errorf("%s:%d: %w", path.Join(dir, name), i+1, err)
+			}
+			sites["rule:"+string(row.RuleID)] = format.Site{File: path.Join(dir, name), Line: i + 1}
+		}
+	}
+	return sites, nil
+}

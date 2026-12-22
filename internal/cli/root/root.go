@@ -205,6 +205,8 @@ func Execute(ctx context.Context, p Process) (code int) {
 		args = []string{"version"}
 	}
 	s := &session{p: p, build: version.Read().With(version.Stamp{Version: p.Stamped, Commit: p.Commit}), json: wantsJSON(args), sarif: wantsSARIF(args)}
+	// Every command's store says a refusal under the names mask.
+	s.p.World.Store = coreapi.MaskedStore(s.p.World.Store, s.p.World.Owned, s.p.Config.NamesFile)
 	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String(), again: s.again}
 	// The commands hold ctx, and the kit's Execute cancels the context it
 	// hands the tree on Ctrl+C and SIGTERM: the tree's first

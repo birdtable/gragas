@@ -68,7 +68,7 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		if err != nil {
 			return model.Plan{}, fmt.Errorf("read the init inputs: %w", err)
 		}
-		want, err := format.PlanRulebookInit(f)
+		want, err := initTables(f)
 		if err != nil {
 			return model.Plan{}, fmt.Errorf("plan the rulebook init: %w", err)
 		}
@@ -111,8 +111,14 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 
 func summary(f model.InitForm, file string) string {
 	switch file {
-	case format.IdentityFile:
+	case "rulebook.jsonl":
 		return "who the rulebook is: " + f.Name + " " + f.Version
+	case "rulebook_owners.jsonl":
+		return "who owns it"
+	case "rulebook_extends.jsonl":
+		return "what it extends"
+	case "rulebook_imports.jsonl":
+		return "what it imports"
 	case format.AttributesFile:
 		return "git merges " + format.HistoryFile + " by union: " + format.HistoryUnion
 	}
