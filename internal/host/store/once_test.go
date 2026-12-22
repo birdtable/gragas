@@ -31,6 +31,12 @@ func TestOnceLoadsTheSameBytesOnce(t *testing.T) {
 	t.Parallel()
 	inner := &askedStore{Store: store.New(map[string]string{"t": "t.jsonl"})}
 	s := store.Once(inner)
+	// The store's own Close removes the folder of the rulebook it keeps.
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	tables := []ddl.Table{{Name: "t", Comment: "numbers", Columns: []ddl.Column{{Name: "n", Type: ddl.Integer, Comment: "a number"}}}}
 	load := func(data string) port.Rulebook {
 		t.Helper()
