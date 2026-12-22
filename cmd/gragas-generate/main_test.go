@@ -46,7 +46,7 @@ func copySchemas(t *testing.T) string {
 }
 
 // TestTheRepositorysGeneratedFilesAreCurrent: the gate itself, through the
-// program. Risk: make gen-check passing on a program that checks nothing.
+// program. Risk: task generated-contract passing on a program that checks nothing.
 func TestTheRepositorysGeneratedFilesAreCurrent(t *testing.T) {
 	t.Parallel()
 	code, out, errs := do("--check", "-C", filepath.Join("..", ".."))

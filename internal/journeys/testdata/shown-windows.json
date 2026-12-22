@@ -1,0 +1,56 @@
+{
+  "short": "C:\\work\\LONGNA~1\\tmp-runs\\x\\001",
+  "long": "C:\\work\\longname-of-a-run\\tmp-runs\\x\\001",
+  "cases": [
+    {
+      "name": "short",
+      "in": "C:\\work\\LONGNA~1\\tmp-runs\\x\\001\\out",
+      "want": "<repo>/out"
+    },
+    {
+      "name": "long",
+      "in": "C:\\work\\longname-of-a-run\\tmp-runs\\x\\001\\out",
+      "want": "<repo>/out"
+    },
+    {
+      "name": "short, slashed",
+      "in": "C:/work/LONGNA~1/tmp-runs/x/001/book",
+      "want": "<repo>/book"
+    },
+    {
+      "name": "long, slashed",
+      "in": "in\n  C:/work/longname-of-a-run/tmp-runs/x/001/book",
+      "want": "in\n  <repo>/book"
+    },
+    {
+      "name": "quoted",
+      "in": "--package\n'C:\\work\\LONGNA~1\\tmp-runs\\x\\001\\owner\\rulebook.pkg'",
+      "want": "--package\n<repo>/owner/rulebook.pkg"
+    },
+    {
+      "name": "quoted with its name",
+      "in": "'sample=C:\\work\\LONGNA~1\\tmp-runs\\x\\001\\owner\\checker'",
+      "want": "sample=<repo>/owner/checker"
+    },
+    {
+      "name": "quoted, slashed",
+      "in": "'C:/work/LONGNA~1/tmp-runs/x/001/out'",
+      "want": "<repo>/out"
+    },
+    {
+      "name": "the folder alone, quoted",
+      "in": "'C:\\work\\longname-of-a-run\\tmp-runs\\x\\001'",
+      "want": "<repo>"
+    },
+    {
+      "name": "another quoted word stays",
+      "in": "'a b' and 'a\\n' in the run's C:\\work\\longname-of-a-run\\tmp-runs\\x\\001\\out",
+      "want": "'a b' and 'a\\n' in the run's <repo>/out"
+    },
+    {
+      "name": "another backslash stays",
+      "in": "a \\n stays",
+      "want": "a \\n stays"
+    }
+  ]
+}

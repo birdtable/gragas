@@ -78,7 +78,8 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 //
 // A pin of a release (a Version) is read from the releases cache alone,
 // through the medium's Held for the version, and never fetched:
-// a reading command does not reach the network. A remote that answers
+// a reading command does not reach the network, but for explain of a rule's id,
+// which fetches a missing copy itself and then calls Load again. A remote that answers
 // port.ErrUnavailable, a run with no git named, is not ready. A tag the cache holds no copy of is
 // not ready, naming FetchLine. The copy's tree is summed by Remote.Sum, and a
 // sum other than the pin's content_hash is refused at that line, naming both
@@ -110,6 +111,19 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Rea
 		return Loaded{}, err
 	}
 	return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder, Rulebook: book}, nil
+}
+
+// LoadPin is the project Load finds around start, with the pin it reads and
+// nothing of the rulebook: no copy is opened, so the pin's release need not be
+// fetched, and Rulebook is "". An upgrade reads it, which chooses the release
+// before it reads one. What Load refuses of the repository and of the pin,
+// this refuses in the same words.
+func LoadPin(tree port.Tree, names port.FileNames, start, pinFile string) (Loaded, error) {
+	root, pinPath, folder, pin, _, err := readPin(tree, start, pinFile, pinReader{names: names})
+	if err != nil {
+		return Loaded{}, err
+	}
+	return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder}, nil
 }
 
 // AtLock is l read at the release its lock names (S14): until upgrade runs, a

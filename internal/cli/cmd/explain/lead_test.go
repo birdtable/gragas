@@ -126,3 +126,43 @@ func TestAPathsJSONAndScreenSayTheSameRules(t *testing.T) {
 		t.Errorf("held by cells = %q, %q", tbl.Rows[0][2], tbl.Rows[1][2])
 	}
 }
+
+// TestTheLeadOfARuleNoToolEnforcesSaysItWhole: the screen of a rule with no
+// tool holds its statement, its reasoning, the word that no tool enforces it and
+// both files of its pair, a line of code to an item with no control character,
+// and names the installed build they were read from; a rule with no pair says why.
+// Risk: "0 entries" alone, which reads as nothing to follow.
+func TestTheLeadOfARuleNoToolEnforcesSaysItWhole(t *testing.T) {
+	t.Parallel()
+	says := model.RuleText{Rule: "go.errors.3", Statement: "Check the error first.", Status: "active", HeldBy: []model.HeldBy{},
+		Reasoning: &model.Reasoning{Definition: "A lost error is found late.", Pros: []string{"The cause is kept."}, Cons: []string{"A line more."}, Decision: "d1"},
+		Pair:      &model.RulePair{Number: 1, Installed: "node_modules/@example/rulebook", Good: model.PairText{File: "g.go", Text: "if err != nil {\r\n\treturn err\n}\n"}, Bad: model.PairText{File: "b.go", Text: "_ = err\n"}}}
+	e := model.ProjectExplained{Asked: "go.errors.3", Subject: model.SubjectRule, Release: "1.0.0", Says: &says}
+	screen := func(e model.ProjectExplained) string {
+		var out []string
+		for _, b := range projectLead(e) {
+			switch b := b.(type) {
+			case model.Heading:
+				out = append(out, b.Text)
+			case model.Note:
+				out = append(out, b.Text)
+			case model.List:
+				out = append(out, b.Items...)
+			}
+		}
+		return strings.Join(out, "|")
+	}
+	want := "go.errors.3 (active)|Check the error first.|reasoning|A lost error is found late.|for: The cause is kept.|against: A line more.|decision: d1|" +
+		"no tool enforces this rule: it is read and followed|good, g.go of the installed build node_modules/@example/rulebook|if err != nil {|    return err|}|" +
+		"bad, b.go of the installed build node_modules/@example/rulebook|_ = err|against release 1.0.0, which the lock names"
+	if got := screen(e); got != want {
+		t.Errorf("screen = %q\nwant     %q", got, want)
+	}
+	if got := projectSaid(e); got != "go.errors.3: no tool enforces it, against release 1.0.0" {
+		t.Errorf("said = %q", got)
+	}
+	says.Pair, says.NoPair = nil, "the release holds no example pair for the rule"
+	if got := screen(e); !strings.Contains(got, "no example: the release holds no example pair for the rule") {
+		t.Errorf("screen = %q, want why there is no example", got)
+	}
+}

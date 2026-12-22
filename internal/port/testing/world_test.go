@@ -344,8 +344,7 @@ func TestTheSchemaIsValidUnlessAFindingIsPlanted(t *testing.T) {
 
 // TestTheContractSuitesPassOnTheFake: each suite of internal/port/contracttest
 // runs against the fake. The real adapters run the same suites in their own
-// packages as they are built; the Clock, Assets and Terminal adapters come in
-// M0a-16 to M0a-18, and the file adapter in M0b.
+// packages.
 func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 	t.Parallel()
 	t.Run("Sandbox", func(t *testing.T) {

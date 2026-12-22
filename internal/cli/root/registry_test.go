@@ -319,7 +319,7 @@ func TestHelpTheMenuAndTheReadmeTableAreTheRegistrysAsGoldens(t *testing.T) {
 
 // TestTheCommittedDocumentsAreWhatTheRegistryMakes: docs/commands.md, the
 // command-tree file and the README's table are the generator's output, byte
-// for byte; make gen-check says the same from the program.
+// for byte; task generated-commands says the same from the program.
 func TestTheCommittedDocumentsAreWhatTheRegistryMakes(t *testing.T) {
 	t.Parallel()
 	readme, err := os.ReadFile(filepath.Join(repoRoot, ReadmeFile))
@@ -339,7 +339,7 @@ func TestTheCommittedDocumentsAreWhatTheRegistryMakes(t *testing.T) {
 			t.Fatal(err)
 		}
 		if string(got) != string(d.Data) {
-			t.Errorf("%s is not what the registry makes: run make gen", d.Path)
+			t.Errorf("%s is not what the registry makes: run task gen", d.Path)
 		}
 	}
 	if _, err := Documents(t.Context(), []byte("# no markers\n")); err == nil {

@@ -7,7 +7,11 @@ import bundleText from "../../../../internal/host/assets/contract/fixture/bundle
 import { viewIds } from "@gragas/element";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { findings } from "../../core/test/axe.ts";
+import { themes } from "../../core/test/render.tsx";
+import { measured } from "../../core/test/contrast.ts";
 import { openPortal, portalInk } from "./sample-portal.tsx";
 
 const folder = `${location.origin}/rulebook/`;
@@ -218,3 +222,46 @@ test.each<[string, string, (root: Element) => void]>([
     expect(reports.count).toBe(0);
   },
 );
+
+describe("the accessibility sweep in the sample portal", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+
+  // One mount a view: WebKit refuses more than 100 history calls in 10 s.
+  test.each(viewIds)("%s, in both themes at both widths", async (id) => {
+    const at =
+      id === "rule"
+        ? `/rules/${ruleId}`
+        : id === "relations"
+          ? `/relations/rule/${ruleId}`
+          : `/${id}`;
+    // The element paints no ground: a host that asks for a theme draws its
+    // page in it, with its own ink to match.
+    const ground = document.createElement("style");
+    document.head.append(ground);
+    try {
+      const host = visit(at);
+      await ready(host, id);
+      const found: string[] = [];
+      for (const theme of themes) {
+        for (const width of [1440, 390]) {
+          await page.viewport(width, 900);
+          ground.textContent = `:root { color-scheme: ${theme} }
+            body { background: Canvas; color: CanvasText }
+            gragas-explorer { --gr-text-ink: CanvasText !important }`;
+          host
+            .querySelector("gragas-explorer")
+            ?.setAttribute("data-theme", theme);
+          await ready(host, id);
+          for (const rule of await findings("view", measured)) {
+            found.push(`${theme} ${String(width)}: ${rule}`);
+          }
+        }
+      }
+      expect(found).toEqual([]);
+    } finally {
+      ground.remove();
+    }
+  });
+});

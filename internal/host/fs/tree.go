@@ -28,7 +28,7 @@
 // new file and then its folder. There is no checkpoint, since nothing is
 // buffered here between writes; a run cut short between two writes will be
 // found and rolled back from the file journal by the next run that writes
-// (M0b-04, M0b-05), not by this package.
+// not by this package.
 //
 // A store makes a file 0644 and a folder 0755 whatever the umask, so others
 // may read what it makes. No secret goes in a store, the file journal and
@@ -330,15 +330,41 @@ func (t *Tree) Read(root model.Root, path string) ([]byte, error) {
 // ReadWithin answers the file at path of root, of at most max bytes, by the
 // names names allows: it reads no more than max+1 bytes, so a file that grew
 // past max is refused, never read whole. A bound or a names out of range is
-// refused before the file is opened.
+// refused before the file is opened. Of LinkedName the path is first followed
+// to the link-free one it leads to in root, and that path is then read by the
+// walk every read takes, so a link put on it in between is refused.
 func (t *Tree) ReadWithin(root model.Root, path string, max int64, names port.Names) ([]byte, error) {
 	if max < 0 || max == math.MaxInt64 {
 		return nil, fmt.Errorf("read %s: the bound %d is outside [0, %d)", path, max, int64(math.MaxInt64))
 	}
-	if names != port.SoleName && names != port.AnyName {
-		return nil, fmt.Errorf("read %s: names %d is neither SoleName nor AnyName", path, names)
+	switch names {
+	case port.SoleName, port.AnyName:
+		return t.read(root, path, names == port.SoleName, max)
+	case port.LinkedName:
+		followed, err := t.followed(root, path)
+		if err != nil {
+			return nil, err
+		}
+		return t.read(root, followed, false, max)
 	}
-	return t.read(root, path, names == port.SoleName, max)
+	return nil, fmt.Errorf("read %s: names %d is not SoleName, AnyName or LinkedName", path, names)
+}
+
+// followed is the link-free path in root that path leads to, each link and
+// junction on it followed by go-files' confine.Below. A path that leads out of
+// root, or round in a loop, matches port.ErrOutside. A name that is missing is
+// kept as written, so the read of the answer says it is missing.
+func (t *Tree) followed(root model.Root, path string) (string, error) {
+	s, name, err := t.at(root, path)
+	if err != nil {
+		return "", err
+	}
+	base := filepath.FromSlash(string(root))
+	rel, err := confine.Below(base, filepath.Join(base, name))
+	if err != nil {
+		return "", s.refused("read", path, name, err)
+	}
+	return filepath.ToSlash(rel), nil
 }
 
 // read is Read, and ReadWithin of SoleName when sole is set, of at most max bytes when max
