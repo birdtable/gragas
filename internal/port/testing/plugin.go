@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -135,6 +136,9 @@ type StandinPlugin struct {
 	// of a request in, what the module wrote out. With none scripted, a raw
 	// call is answered by the operation's own scripted answer (raw.go).
 	OnRaw func(request []byte) ([]byte, error)
+	// unserved, when set, is the plugin's own error for a raw request's body
+	// that names what it does not serve, told before the body is malformed.
+	unserved func(body canon.Value) error
 
 	mu     sync.Mutex
 	calls  []plugin.Op
@@ -195,8 +199,9 @@ func (o *opened) Manifest() plugin.Tool {
 	return o.p.Facts
 }
 
-// serve is one call: ended with the ctx's own error where it is dead, recorded, refused if the plugin is closed, unsupported
-// where the test scripted no answer, else the answer.
+// serve is one call: ended with the ctx's own error where it is dead,
+// recorded, refused if the plugin is closed, unsupported where the test
+// scripted no answer, else the answer.
 func serve[Q, A any](ctx context.Context, o *opened, op plugin.Op, on func(Q) (A, error), in Q) (A, error) {
 	var none A
 	if err := ctx.Err(); err != nil {

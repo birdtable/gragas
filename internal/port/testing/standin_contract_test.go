@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -27,4 +28,29 @@ func TestTheInMemoryStandinAnswersTheSuiteOfCases(t *testing.T) {
 		}
 		return p
 	})
+}
+
+// TestTheInMemoryStandinAnswersTheTrialSuite: the fake answers a request sent
+// as bytes, which no typed call can build, as the standin's module does: what
+// it does not serve as unsupported, and a body that is no request as a bug.
+func TestTheInMemoryStandinAnswersTheTrialSuite(t *testing.T) {
+	t.Parallel()
+	contracttest.Trial(t, standinTrial)
+}
+
+// standinTrial is a trial of the stand-in's plugin.
+func standinTrial(t *testing.T) port.Trial {
+	t.Helper()
+	return tried(t, porttest.NewStandinPlugin())
+}
+
+// tried is a trial of p, as Try answers one.
+func tried(t *testing.T, p *porttest.StandinPlugin) port.Trial {
+	t.Helper()
+	s := porttest.Standin{Trial: p}
+	got, err := s.Try(t.Context(), plugin.Tool{Name: "standin"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
