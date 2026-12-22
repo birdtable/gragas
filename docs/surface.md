@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d62c7a000d02ecf7d3c129be4f865df991f4e7a0cd78b54ff58884523ce96dd0`
+Listing digest: `sha256:8e3873438fdad7bf429b030368793c214661cda9eed296d921e12f4bcde9df3f`
 
-Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
+Listing sum: `0cb2e1ea0e894926a44dc6727d8f9db5233cc4b0623d577d70cc02c50104d7be`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 
 ## internal/model
 
-735 exported names.
+740 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -352,6 +352,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `CoverageCheck` (const) **experimental**: `= EnginePart + ".coverage.1"` - CoverageCheck is the id every result of coverage carries in SARIF, listed once in the tool's rules: an upstream entry no rule explains.
 - `Damaged` (type) **experimental**: `` struct{Path string `json:"path"`; Copy string `json:"copy"`; Expected string `json:"expected"`; Got string `json:"got"`} `` - Damaged is a file whose kept copy is missing or does not hold the bytes the copy record names, so a cp of it would put the wrong bytes back.
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
+- `DeclaredTags` (func) **experimental**: `func(parts, kinds []string) []string` - DeclaredTags are parts and kinds as a pin declares them.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
@@ -544,6 +545,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `KindArchived` (const) **experimental**: `IdentityKind = "archived"` - The five kinds of rulebook.
 - `KindBase` (const) **experimental**: `IdentityKind = "base"` - The five kinds of rulebook.
 - `KindCompanion` (const) **experimental**: `IdentityKind = "companion"` - The five kinds of rulebook.
+- `KindDimension` (const) **experimental**: `= "kind"` - The dimensions whose tags choose rules: a rule's scope names parts and kinds.
 - `KindFork` (const) **experimental**: `IdentityKind = "fork"` - The five kinds of rulebook.
 - `KindOverlay` (const) **experimental**: `IdentityKind = "overlay"` - The five kinds of rulebook.
 - `Known` (func) **experimental**: `func(w Word) bool` - Known says whether w is one of the eight.
@@ -628,8 +630,11 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `ParseReleaseVersion` (func) **experimental**: `func(s string) (ReleaseVersion, error)` - ParseReleaseVersion reads a release's version, "major.minor.patch", by semver's strict reading: three numbers, no sign, no "v" and no zero before a digit.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
+- `PartDimension` (const) **experimental**: `= "part"` - The dimensions whose tags choose rules: a rule's scope names parts and kinds.
 - `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
-- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Parts []string `json:"parts"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; Kinds []string `json:"kinds,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin.Kinds` (method) **experimental**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
+- `Pin.Parts` (method) **experimental**: `func() []string` - Parts are the names of the pin's part tags, in its order.
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -1940,3 +1945,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
+- step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.

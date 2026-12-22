@@ -73,7 +73,7 @@ func projectOf(t *testing.T, goFile string, files map[string]string, parts ...st
 		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
 	})
 	root := w.Seed("proj", files)
-	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: parts, Format: 1}}
+	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Tags: model.DeclaredTags(parts, nil), Format: 1}}
 }
 
 func readersBoth() coreapi.Readers {
@@ -374,7 +374,7 @@ func TestCheckProjectATaskfileTheTiersCannotReadEndsNotReady(t *testing.T) {
 func TestCheckProjectAtEndsEachRefusalOfTheLoadNotReady(t *testing.T) {
 	t.Parallel()
 	const pin = ".gragas/pin.json"
-	good := `{"format":1,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"
+	good := `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
 	for _, c := range []struct {
 		name  string
 		files map[string]string
@@ -383,7 +383,7 @@ func TestCheckProjectAtEndsEachRefusalOfTheLoadNotReady(t *testing.T) {
 		{"no repository around", map[string]string{pin: good}, "no .git"},
 		{"a source that is not there", map[string]string{".git": "gitdir: x\n", pin: good}, "book"},
 		{"a pin that is a folder", map[string]string{".git": "gitdir: x\n", pin + "/inside": "a\n"}, "folder"},
-		{"a pin newer than this gragas reads", map[string]string{".git": "gitdir: x\n", pin: `{"format":99,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"}, "format 99"},
+		{"a pin newer than this gragas reads", map[string]string{".git": "gitdir: x\n", pin: `{"format":99,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"}, "format 99"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
