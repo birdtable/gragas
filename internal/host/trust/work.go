@@ -61,8 +61,18 @@ func FreshFolder(apart []string, prefix string) (dir string, remove func() error
 	if err != nil {
 		return "", nil, err
 	}
+	return freshIn(parent, root, prefix, hold)
+}
+
+// freshIn is FreshFolder in the account's folder parent, opened as root, which
+// it closes: at once on an error, else when the folder is removed. take is
+// makeHeld's.
+func freshIn(parent string, root *os.Root, prefix string, take func(root *os.Root, name string) (*lock.Lock, error)) (dir string, remove func() error, err error) {
 	swept := sweepLeft(root)
-	name, held, err := makeHeld(root, prefix, hold)
+	name, held, err := makeHeld(root, prefix, take)
+	if _, ok := errors.AsType[*noLock](err); ok && !lock.IsHeld(err) {
+		err = fmt.Errorf("no file could be locked in the temp folder %s: put the temp folder on a volume that supports file locks: %w", parent, err)
+	}
 	if err != nil {
 		return "", nil, errors.Join(err, swept, root.Close())
 	}
@@ -91,6 +101,17 @@ func makeHeld(root *os.Root, prefix string, take func(root *os.Root, name string
 	return "", nil, err
 }
 
+// noLock is a fresh folder's lock that could not be taken, and why.
+type noLock struct {
+	name string
+	err  error
+}
+
+func (e *noLock) Error() string {
+	return "take the lock of fresh folder " + e.name + ": " + e.err.Error()
+}
+func (e *noLock) Unwrap() error { return e.err }
+
 // randomTail is 64 bits from crypto/rand, in tailDigits lower-case hex digits,
 // as confine.MkdirFresh ends a name. The folder it names is this account's
 // alone (accountRoot), so nobody else can have put one there first.
@@ -105,7 +126,7 @@ func randomTail() string {
 func hold(root *os.Root, name string) (*lock.Lock, error) {
 	held, err := lock.TakeIn(root, name+lockSuffix, "")
 	if err != nil {
-		return nil, fmt.Errorf("take the lock of fresh folder %s: %w", name, err)
+		return nil, &noLock{name: name, err: err}
 	}
 	made, err := confine.MkdirPrivate(root, name)
 	if err == nil {

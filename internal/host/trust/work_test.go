@@ -2,6 +2,7 @@ package trust
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -380,6 +381,41 @@ func TestANameWhoseLockIsHeldElsewhereIsPassedOver(t *testing.T) {
 			}
 			if got := namesIn(t, root); len(got) != 0 {
 				t.Errorf("after it the folder holds %q", got)
+			}
+		})
+	}
+}
+
+// TestAVolumeWithNoFileLocksIsNamedInTheRefusal: where no lock can be taken
+// the refusal names the temp folder, says that its volume must support file
+// locks, and carries the system's answer; where the folder could not be made
+// it says nothing of locks.
+//
+// Risk: every load of the store refused, and no word of which folder to move.
+func TestAVolumeWithNoFileLocksIsNamedInTheRefusal(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name  string
+		err   error
+		locks bool // whether the refusal speaks of locks
+	}{
+		{name: "no lock", err: &noLock{name: "store-1", err: errors.ErrUnsupported}, locks: true},
+		{name: "no folder", err: fmt.Errorf("make fresh folder store-1: %w", fs.ErrPermission)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			parent := filestest.Private(t)
+			root, err := os.OpenRoot(parent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir, _, err := freshIn(parent, root, "store-", func(*os.Root, string) (*lock.Lock, error) { return nil, tt.err })
+			if err == nil || !errors.Is(err, tt.err) {
+				t.Fatalf("freshIn = %q, %v, want a refusal that carries %v", dir, err, tt.err)
+			}
+			said := strings.Contains(err.Error(), "in the temp folder "+parent+": put the temp folder on a volume that supports file locks")
+			if said != tt.locks {
+				t.Errorf("the refusal is %q: it names the temp folder and its volume's locks = %t, want %t", err, said, tt.locks)
 			}
 		})
 	}
