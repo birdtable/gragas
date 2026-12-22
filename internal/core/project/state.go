@@ -82,7 +82,7 @@ func Found(s model.ProjectState, tools []model.StateTool) model.ProjectState {
 // StateWrite answers the bytes to replace the state file with so that it
 // holds next, and whether there is anything to write: current is the file's
 // bytes now, present whether it is there. A file that already holds what next
-// says, however it is written, is left alone. A file refused is written
+// says is left alone. A file refused is written
 // over, since the next fetch rebuilds it; one in a newer format is never
 // written over, and its *NewerFile is the error.
 func StateWrite(file string, current []byte, present bool, next model.ProjectState) ([]byte, bool, error) {

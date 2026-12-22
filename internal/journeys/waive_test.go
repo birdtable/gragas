@@ -76,7 +76,7 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: w-1", "rule: go.errors.1", "path: internal/legacy", "kind: planned-fix", "ticket: TEAM-12", "2099-12-31", "gragas waive", "state: active"} {
+	for _, want := range []string{`"id":"w-1"`, `"rule":"go.errors.1"`, `"path":"internal/legacy"`, `"kind":"planned-fix"`, `"ticket":"TEAM-12"`, "2099-12-31", "gragas waive", `"state":"active"`} {
 		if !strings.Contains(string(written), want) {
 			t.Errorf("the waivers file lacks %q:\n%s", want, written)
 		}
@@ -89,14 +89,14 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 		t.Errorf("a second waive left\n%s\nwant\n%s", again, written)
 	}
 
-	// a comment of the team's own: a waive of another path is refused, since
+	// a space of the team's own: a waive of another path is refused, since
 	// it would write the file whole, and the file is as it was
-	hand := append([]byte("# kept by hand\n"), written...)
+	hand := append([]byte(" "), written...)
 	if err := os.WriteFile(file, hand, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	other := append(waiveArgs("2099-12-31", "--apply"), "--path", "internal/other")
-	ends(t, "a waive into a file laid out by hand", run(t, dir, env, other...), 5, "not in gragas's own form from line 1")
+	ends(t, "a waive into a file laid out by hand", run(t, dir, env, other...), 1, "not in canonical form")
 	if again, _ := os.ReadFile(file); string(again) != string(hand) {
 		t.Errorf("a refused waive left\n%s\nwant\n%s", again, hand)
 	}
