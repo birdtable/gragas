@@ -30,11 +30,13 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/assets"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
@@ -57,7 +59,8 @@ func main() {
 func world(cfg config.Config) (port.Ports, func() error) {
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
 	schema := jsonschema.Embedded(assets.New(), "format/schema")
-	return port.Ports{Tree: tree, Owned: tree, Schema: schema, Plugins: noPlugins{}, History: noHistory{}}, tree.Close
+	return port.Ports{Tree: tree, Owned: tree, Schema: schema, Store: hoststore.New(contract.TableFiles()),
+		Plugins: noPlugins{}, History: noHistory{}}, tree.Close
 }
 
 // Env is what the run reads from the machine, so a test hands it doubles.
@@ -123,7 +126,7 @@ func check(ctx context.Context, dir string, env Env, out, diag *say.Speaker) int
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		// The error lists the paths it found, which the load has not masked:
 		// the line says what is wrong in its own words.
-		diag.Text(nothingScanned + "the folder " + dir + " holds no one rulebook.yaml of format 3 to read\n")
+		diag.Text(nothingScanned + "the folder " + dir + " holds no one rulebook to read, a rulebook.yaml of format 3 or a rulebook.jsonl\n")
 		return exit.NotReady
 	case errors.Is(err, coreapi.ErrNotReady):
 		// It says no path of the list (readBookNames): a refused or a bad
@@ -168,7 +171,7 @@ func load(ctx context.Context, p port.Ports, dir, namesFile string) (coreapi.Boo
 
 // withoutNamesVar is getenv with the names variable hidden, so config.Load,
 // which lets the variable beat the key, finds the key's list only. A run that
-// has the variable set (every fleet session sets it) is told on diag that it
+// has the variable set (a session may set it for every command) is told on diag that it
 // is not read, never what it holds, and goes on.
 func withoutNamesVar(getenv func(string) string, diag *say.Speaker) func(string) string {
 	if getenv(config.NamesFileVar) != "" {
@@ -198,6 +201,6 @@ func notAskedHere(env Env, out, diag *say.Speaker) int {
 		diag.Text("gragas-names: names is asked here: the settings file's " + namesKey + " key names a list, so -not-asked (NAMES_NOT_ASKED) is refused; run the check without it\n")
 		return exit.Usage
 	}
-	out.Text("names: not asked: this machine's settings file names no list, so the private list was not read here; the release run on the operator's Mac reads it (gragas#1566)\n")
+	out.Text("names: not asked: this machine's settings file names no list, so the private list was not read here; the release run reads it, where a list is named\n")
 	return exit.Done
 }
