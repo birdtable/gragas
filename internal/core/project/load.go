@@ -78,7 +78,8 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 //
 // A pin of a release (a Version) is read from the releases cache alone,
 // through the medium's Held for the version, and never fetched:
-// a reading command does not reach the network. A remote that answers
+// a reading command does not reach the network, but for explain of a rule's id,
+// which fetches a missing copy itself and then calls Load again. A remote that answers
 // port.ErrUnavailable, a run with no git named, is not ready. A tag the cache holds no copy of is
 // not ready, naming FetchLine. The copy's tree is summed by Remote.Sum, and a
 // sum other than the pin's content_hash is refused at that line, naming both
