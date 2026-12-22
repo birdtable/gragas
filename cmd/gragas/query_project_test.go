@@ -74,7 +74,8 @@ func queryProject(t *testing.T) (string, func(folder string, args ...string) (in
 
 // TestTheSchemaNamesWhatTheStoreHolds: the tables and views that schema names
 // are those of the store a query is answered from, in a project all of them,
-// and in a rulebook's folder those it says are from the rulebook.
+// and in a rulebook's folder those it says are from the rulebook. The store
+// holds one name more, rule_standing, which refuses the query that reads it.
 // Risk: a view that answers which rules apply is there and schema never names
 // it, or one is offered where no query can read it.
 func TestTheSchemaNamesWhatTheStoreHolds(t *testing.T) {
@@ -87,7 +88,7 @@ func TestTheSchemaNamesWhatTheStoreHolds(t *testing.T) {
 		t.Fatalf("schema: exit %d, %v, want one document with views\n%s", code, err, said)
 	}
 	for folder, from := range map[string][]string{".": {"rulebook", "project"}, "book": {"rulebook"}} {
-		var want, got []string
+		want, got := []string{"rule_standing"}, []string(nil)
 		for _, n := range slices.Concat(doc.Tables, doc.Views) {
 			if slices.Contains(from, n.From) {
 				want = append(want, n.Name)
@@ -104,7 +105,7 @@ func TestTheSchemaNamesWhatTheStoreHolds(t *testing.T) {
 		slices.Sort(want)
 		slices.Sort(got)
 		if !slices.Equal(got, want) {
-			t.Errorf("%s: the store holds %q, and schema names %q", folder, got, want)
+			t.Errorf("%s: the store holds %q, want what schema names and rule_standing, %q", folder, got, want)
 		}
 	}
 }

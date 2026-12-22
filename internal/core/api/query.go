@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -50,7 +52,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, err := loadTables(ctx, p.Store, tables)
+	rb, err := loadViews(ctx, p.Store, link.AsOffered(link.StandingDefinitions()), tables)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
@@ -238,6 +240,9 @@ func notAnswered(ctx context.Context, err error) error {
 		return &QueryRefused{Err: err, Msg: "the query ran longer than a query may"}
 	}
 	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
+		if strings.Contains(stop.Why, link.StandingNotOffered) {
+			return &QueryRefused{Err: err, Msg: link.StandingNotOffered}
+		}
 		return &QueryRefused{Err: err, Msg: stop.Why}
 	}
 	return &QueryRefused{Err: err, Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + err.Error()}

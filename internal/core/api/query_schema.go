@@ -55,19 +55,21 @@ func SchemaTables(name string) model.SchemaTables {
 	return out
 }
 
-// schemaViews are what the store makes from the tables, by name, none left
-// out: the derived tables, and the views it is given for a rulebook and, in a
-// project, for its facts too.
+// schemaViews are what a query is offered beside the tables, by name: the views
+// of the one list of them, and the tables derived from the rulebook's. A view
+// that is not kept over a rulebook alone is there in a project.
 func schemaViews() []model.SchemaView {
 	var out []model.SchemaView
 	for _, t := range contract.CopyTables() {
 		out = append(out, model.SchemaView{Name: t.Name, From: model.SchemaOfRulebook})
 	}
-	for _, d := range link.StandingDefinitions() {
-		out = append(out, model.SchemaView{Name: d.Name, From: model.SchemaOfRulebook})
-	}
-	for _, d := range link.AppliesDefinitions() {
-		out = append(out, model.SchemaView{Name: d.Name, From: model.SchemaOfProject})
+	ofRulebook := link.StandingDefinitions()
+	for _, name := range link.OfferedViews() {
+		v := model.SchemaView{Name: name, From: model.SchemaOfProject}
+		if slices.ContainsFunc(ofRulebook, func(d port.Definition) bool { return d.Name == name }) {
+			v.From = model.SchemaOfRulebook
+		}
+		out = append(out, v)
 	}
 	slices.SortFunc(out, func(a, b model.SchemaView) int { return strings.Compare(a.Name, b.Name) })
 	return out

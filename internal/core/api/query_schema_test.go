@@ -1,11 +1,13 @@
 package coreapi
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -41,6 +43,35 @@ func TestTheSchemaListsEveryTableAQueryCanName(t *testing.T) {
 	}
 	if len(listed) != 0 || len(got.Tables) != len(contract.Tables())+len(contract.ProjectTables()) {
 		t.Errorf("%d tables, and none knows %v, want each table once", len(got.Tables), listed)
+	}
+}
+
+// TestTheSchemaNamesTheViewsAQueryIsOffered: the views are those of the list
+// gragas query offers and the tables made from the rulebook's, each once and by
+// name, and those of a project's facts are said to be a project's. A view that
+// is not offered is not named, and asking for it is asking for no table.
+// Risk: a person is told to read a view that a query of it refuses.
+// Planted: every view the store is given.
+func TestTheSchemaNamesTheViewsAQueryIsOffered(t *testing.T) {
+	t.Parallel()
+	want := map[string]string{}
+	for _, name := range link.OfferedViews() {
+		want[name] = model.SchemaOfProject
+	}
+	want["rules_in_force"] = model.SchemaOfRulebook
+	for _, table := range contract.CopyTables() {
+		want[table.Name] = model.SchemaOfRulebook
+	}
+	got := map[string]string{}
+	views := SchemaTables("").Views
+	for _, v := range views {
+		got[v.Name] = v.From
+	}
+	if !maps.Equal(got, want) || len(views) != len(want) || !slices.IsSortedFunc(views, func(a, b model.SchemaView) int { return strings.Compare(a.Name, b.Name) }) {
+		t.Errorf("the views are %+v, want these by name: %v", views, want)
+	}
+	if got := SchemaTables("rule_standing"); !strings.Contains(got.Usage, "there is no table") {
+		t.Errorf("rule_standing = %q, want no table of that name", got.Usage)
 	}
 }
 

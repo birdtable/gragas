@@ -239,3 +239,18 @@ func TestARefusedQueryHidesAListedName(t *testing.T) {
 		t.Errorf("the refusal = %+v, want the name hidden in both", got)
 	}
 }
+
+// TestAQueryIsAskedAboutAtMostMaxQueryPaths (boundary: MaxQueryPaths): as many
+// paths as the cap are read, and one more is refused.
+// Risk: a query takes paths without end.
+func TestAQueryIsAskedAboutAtMostMaxQueryPaths(t *testing.T) {
+	t.Parallel()
+	asked := slices.Repeat([]string{"a"}, MaxQueryPaths)
+	if got, err := queryPaths(asked, "", ""); err != nil || len(got) != MaxQueryPaths {
+		t.Errorf("%d paths: %d read, %v; want all of them", MaxQueryPaths, len(got), err)
+	}
+	_, err := queryPaths(append(asked, "a"), "", "")
+	if _, ok := errors.AsType[*QueryRefused](err); !ok {
+		t.Errorf("%d paths: %v, want the query refused", MaxQueryPaths+1, err)
+	}
+}
