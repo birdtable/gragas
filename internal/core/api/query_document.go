@@ -52,20 +52,20 @@ type QueryDoc struct {
 	// MissingTags are the packages whose rules are not known in full.
 	MissingTags []QueryMissingTag `json:"missing_tags"`
 	// Findings are those of the project's settings file.
-	Findings []QueryFinding `json:"findings"`
+	Findings []queryFinding `json:"findings"`
 	// Cut is there where the size guard left rows out.
-	Cut *QueryCut `json:"cut,omitempty"`
+	Cut *queryCut `json:"cut,omitempty"`
 }
 
-// QueryFinding is one finding of the project's settings file.
-type QueryFinding struct {
+// queryFinding is one finding of the project's settings file.
+type queryFinding struct {
 	File    string `json:"file"`
 	Line    int    `json:"line"`
 	Message string `json:"message"`
 }
 
-// QueryCut is the part of an answer that Rows holds.
-type QueryCut struct {
+// queryCut is the part of an answer that Rows holds.
+type queryCut struct {
 	// From is the rows given before these, Total the rows of the whole answer
 	// and LeftOut those still to give.
 	From    int `json:"from"`
@@ -88,7 +88,7 @@ type QueryMissingTag struct {
 // QueryDocument is a as the document.
 func QueryDocument(a model.QueryAnswer) QueryDoc {
 	doc := QueryDoc{Schema: QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
-		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), MissingTags: []QueryMissingTag{}, Findings: []QueryFinding{}}
+		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), MissingTags: []QueryMissingTag{}, Findings: []queryFinding{}}
 	for _, r := range a.Rows.Rows {
 		row := make([]any, len(r))
 		for i, c := range r {
@@ -107,10 +107,10 @@ func QueryDocument(a model.QueryAnswer) QueryDoc {
 		doc.MissingTags = append(doc.MissingTags, QueryMissingTag{Package: m.Package, Dimension: m.Dimension})
 	}
 	for _, f := range a.Findings {
-		doc.Findings = append(doc.Findings, QueryFinding{File: f.File, Line: f.Line, Message: f.Msg})
+		doc.Findings = append(doc.Findings, queryFinding{File: f.File, Line: f.Line, Message: f.Msg})
 	}
 	if c := a.Cut; c != nil {
-		doc.Cut = &QueryCut{From: c.From, Total: c.Total, LeftOut: c.Total - c.From - len(a.Rows.Rows), Tokens: c.Tokens, Limit: c.Limit}
+		doc.Cut = &queryCut{From: c.From, Total: c.Total, LeftOut: c.Total - c.From - len(a.Rows.Rows), Tokens: c.Tokens, Limit: c.Limit}
 	}
 	return doc
 }

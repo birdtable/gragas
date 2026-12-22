@@ -134,7 +134,7 @@ func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
 func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, q model.QueryAsk, files []string) (model.QueryAnswer, error) {
 	settings, findings, err := SettingsInForce(ctx, rb, own, q.Flags)
 	if err != nil {
-		if refused, ok := errors.AsType[*SettingRefused](err); ok {
+		if refused, ok := errors.AsType[*settingRefused](err); ok {
 			err = &QueryRefused{Err: err, Msg: refused.Msg}
 		}
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
