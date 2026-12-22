@@ -542,6 +542,7 @@ func identityRows() map[string]model.StoreRows {
 		takesQuery:          {Columns: []string{"other_rulebook", "n", "take"}, Rows: [][]any{{"web", int64(1), "part:go"}, {"web", int64(2), "part:cli"}, {"web", int64(3), "part:ui"}}},
 		testedToolsQuery:    {Columns: []string{"tool_id", "version"}, Rows: [][]any{{"lint", "1.0.0"}}},
 		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
+		testedAdaptersQuery: {Columns: []string{"name", "version"}, Rows: [][]any{{"lint-adapter", "2.0.0"}}},
 		handPresetToolQuery: {Columns: []string{"tool_id"}, Rows: [][]any{{"style"}}},
 	}
 }
@@ -563,7 +564,8 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 		Governance: model.Governance{Contribution: "open", CheckerPublishers: []string{"ann"}, CheckerProof: "tested",
 			CheckerSecondReviewer: true, TrialReleases: 2, ReviewDays: 180},
 		Tested: &model.Tested{MinEngine: "0.9.0", Tools: []model.Version{{Name: "lint", Version: "1.0.0"}},
-			Plugins: []model.Version{{Name: "go", Version: "0.2.0"}}},
+			Plugins:  []model.Version{{Name: "go", Version: "0.2.0"}},
+			Adapters: []model.Version{{Name: "lint-adapter", Version: "2.0.0"}}},
 		Budgets:            &model.Budgets{StatementWords: 40},
 		HandWrittenPresets: []string{"style"},
 	}

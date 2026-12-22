@@ -52,6 +52,11 @@ func TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables(t *testing.T) {
 		}, []row{
 			{"name": "go", "version": "1.0.0"}, {"name": "go", "version": "1.0.1"},
 		}, []string{"repeats the primary key"}},
+		{"tested_adapters", []row{
+			{"name": "vet", "version": "1.0.0"},
+		}, []row{
+			{"name": "vet", "version": "1.0.0"}, {"name": "vet", "version": "1.0.1"},
+		}, []string{"repeats the primary key"}},
 	}
 	for _, c := range cases {
 		tb := tableNamed(t, c.table)
