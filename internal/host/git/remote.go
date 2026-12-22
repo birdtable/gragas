@@ -116,13 +116,15 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 		return "", err
 	}
 	folder := filepath.Join(rels.text, name, commit.text)
-	if info, err := os.Lstat(folder); err == nil {
-		if !info.IsDir() {
-			return "", g.failed("the releases cache holds what it does not hold", fmt.Errorf("%s is not a folder", folder))
-		}
+	if there, err := g.filled(folder); err != nil {
+		return "", err
+	} else if there {
 		return model.Root(folder), nil
 	}
 	if err := g.noExportAttrs(ctx, repo, files); err != nil {
+		return "", err
+	}
+	if err := g.dropEmpty(cache, name, folder); err != nil {
 		return "", err
 	}
 	write := func(made *os.Root) error { return g.archiveFiles(ctx, w, repo, commit, made, regular(files)) }
@@ -158,7 +160,8 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
 // releases cache alone: the source is judged as Fetch judges it, and its
 // cache repository is asked which commit the tag names, a local read that
 // reaches no host. A cache with no repository of from, no such tag or no
-// folder of its commit is port.ErrNotFetched. Nothing is made or written.
+// folder of its commit, or an empty one, is port.ErrNotFetched. Nothing is
+// made or written.
 func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error) {
 	src, err := parseSource(from)
 	if err != nil {
@@ -205,14 +208,10 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 		return "", err
 	}
 	folder := filepath.Join(rels.text, name, commit.text)
-	info, err := os.Lstat(folder)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	if there, err := g.filled(folder); err != nil {
+		return "", err
+	} else if !there {
 		return "", fmt.Errorf("%w: the tag %s of %s has no folder in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
-	case err != nil:
-		return "", g.failed("the releases cache could not be read", err)
-	case !info.IsDir():
-		return "", g.failed("the releases cache holds what it does not hold", fmt.Errorf("%s is not a folder", folder))
 	}
 	return model.Root(folder), nil
 }

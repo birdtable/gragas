@@ -92,15 +92,15 @@ func unserved(s kit.Session, d coreapi.ToolsDoc, lead []model.Block) int {
 // notReady ends the run on a folder whose tools cannot be listed, always not
 // ready (the spec gives tools the word done and any command may be not ready):
 // an open run, a rulebook newer than this engine, no rulebook, a rulebook
-// with findings, or two, or an installed plugin not approved, whose approval
-// it names. A plugin refused for anything else fails: its bytes are not what
-// the lock holds.
+// with findings, or two, or a read the plugins ended, with the line that mends
+// it (coreapi.PluginNext). A plugin refused for anything else fails: its bytes
+// are not what the lock holds.
 func notReady(s kit.Session, err error) int {
 	var findings *coreapi.FindingsError
-	var unapproved *coreapi.UnapprovedPlugin
+	next, byPlugin := coreapi.PluginNext(err)
 	switch {
-	case errors.As(err, &unapproved):
-		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: "gragas plugin approve " + unapproved.Ref.Name + "@" + unapproved.Ref.Version})
+	case byPlugin:
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):

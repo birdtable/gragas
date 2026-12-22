@@ -248,5 +248,31 @@ func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 	o, ok := errors.AsType[*Owned](err)
 	if !ok || !strings.Contains(o.Why, MountsVar) || !strings.Contains(o.Why, "the mount "+mine) || !slices.Equal(o.Fix, []string{readMountEntryFix}) || !errors.Is(err, gotrust.ErrMountEntry) || o.Reason != MountEntry {
 		t.Errorf("a read with a mount of this account's = %#v; want refused, naming %s and the mount, with readMountEntryFix and the reason MountEntry", err, MountsVar)
+		return
+	}
+	// the place and a reason with no path, which config says in its words
+	if place, reason := o.MountsEntry(); place != 1 || reason == "" || strings.Contains(reason, mine) {
+		t.Errorf("the refusal's entry = %d, %q; want the 1st and a reason that does not hold it", place, reason)
+	}
+}
+
+// TestEveryRefusalOfAMountEntryKeepsItsReason: each way go-files says it
+// refuses an entry is said as a reason of its own, and words not known here as
+// the fixed one, so no path of go-files's words is said.
+func TestEveryRefusalOfAMountEntryKeepsItsReason(t *testing.T) {
+	t.Parallel()
+	const other = "is refused as a mount"
+	for words, want := range map[string]string{
+		", which is not an absolute, clean path":                "is not an absolute, clean path",
+		", which names nothing":                                 "names nothing",
+		", and a name above it is not one only root may change": "is below a name that is not one only root may change",
+		", a link any account may change":                       "is a link, which any account that can change it points at another disk",
+		", whose mount cannot be told":                          "is on a mount that cannot be told",
+		", which is no mount's root: it names a disk":           "is no mount's root: it names the disk beneath it, and lends that disk a pass",
+		": /secretfolder is something new":                      other,
+	} {
+		if got := entryReason(words); got != want {
+			t.Errorf("entryReason(%q) = %q, want %q", words, got, want)
+		}
 	}
 }

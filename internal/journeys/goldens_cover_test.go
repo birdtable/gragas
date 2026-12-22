@@ -28,9 +28,6 @@ func knownGaps() []string {
 		"cache clear --apply",
 		"check --sarif",
 		"contract --sarif",
-		"contract fixture",
-		"contract fixture --apply",
-		"contract fixture --out",
 		"init --docs-url",
 		"init --import",
 		"init --language",
@@ -45,8 +42,6 @@ func knownGaps() []string {
 		"plugin contract",
 		"plugin record --case",
 		"plugin record --config",
-		"plugin upgrade",
-		"plugin upgrade --apply",
 		"prove --rerun",
 		"validate --sarif",
 	}

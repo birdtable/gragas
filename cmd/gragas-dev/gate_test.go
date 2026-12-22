@@ -74,8 +74,13 @@ func fakeMachine(t *testing.T, dir string) machine {
 			return listLines(string(data)), nil
 		},
 		today: func() string { return fakeToday },
-		book:  func(dir string) (fs.FS, error) { return os.DirFS(filepath.Join(dir, "rulebook")), nil },
+		book:  func(dir string) (rulesOf, error) { return filesOf(os.DirFS(filepath.Join(dir, "rulebook"))), nil },
 	}
+}
+
+// filesOf is the rules of the rule files of fsys, a release with no bundle.
+func filesOf(fsys fs.FS) rulesOf {
+	return func() ([]gate.Rule, error) { return gate.ReadRules(fsys) }
 }
 
 // listLines is the non-blank, non-comment lines of a list.

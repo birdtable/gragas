@@ -251,40 +251,42 @@ func TestAChangedFileNamesAnotherCopy(t *testing.T) {
 	}
 }
 
-// TestEveryInputNamesItsOwnCopy: a change to the program, the tables, a check,
-// a definition or the file of a table may write another database, so it names
-// another copy. Risk: a stale copy served for a load it was not built from.
+// TestEveryInputNamesItsOwnCopy: a change to the program, the tables, a
+// statement that fills one, a check, a definition or the file of a table may write another
+// database, so it names another copy. Risk: a stale copy served for a load it was not built from.
 func TestEveryInputNamesItsOwnCopy(t *testing.T) {
 	t.Parallel()
 	tables, checks, files := testTables(), []port.TableCheck{onePlaceless()}, threeRows("p2")
 	defs := []port.Definition{{Name: "kinds", Query: "SELECT kind FROM children"}}
-	key := func(program string, tb []ddl.Table, ch []port.TableCheck, df []port.Definition, tf map[string]string, f []model.StoreFile) string {
+	key := func(program string, tb []ddl.Table, fill []string, ch []port.TableCheck, df []port.Definition, tf map[string]string, f []model.StoreFile) string {
 		t.Helper()
 		stmts, err := ddl.Render(ddl.DuckDB, tb)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return keyOf(program, stmts, ch, df, tf, f)
+		return written{program, stmts, fill, ch, df, tf, f}.key()
 	}
-	base := key("a", tables, checks, defs, fileOf(), files)
+	base := key("a", tables, []string{tally}, checks, defs, fileOf(), files)
 	otherTables := testTables()
 	otherTables[0].Columns[0].Check = "parent_id <> 'x'"
 	otherFiles := map[string]string{"parents": "children.jsonl", "children": "parents.jsonl"}
 	for name, k := range map[string]string{
-		"the program":           key("b", tables, checks, defs, fileOf(), files),
-		"the tables":            key("a", otherTables, checks, defs, fileOf(), files),
-		"a check":               key("a", tables, []port.TableCheck{{Name: onePlaceless().Name, Query: "SELECT 1 WHERE false"}}, defs, fileOf(), files),
-		"no check":              key("a", tables, nil, defs, fileOf(), files),
-		"a definition":          key("a", tables, checks, []port.Definition{{Name: "kinds", Query: "SELECT place FROM children"}}, fileOf(), files),
-		"the file of a table":   key("a", tables, checks, defs, otherFiles, files),
-		"a file's bytes":        key("a", tables, checks, defs, fileOf(), threeRows("p3")),
-		"bytes moved by a name": key("a", tables, checks, defs, fileOf(), []model.StoreFile{file("parents.jsonl", ""), file("children.jsonl", string(bytes.Join([][]byte{files[0].Data, files[1].Data}, nil)))}),
+		"the program":            key("b", tables, []string{tally}, checks, defs, fileOf(), files),
+		"the tables":             key("a", otherTables, []string{tally}, checks, defs, fileOf(), files),
+		"a statement that fills": key("a", tables, []string{"INSERT INTO tally VALUES ('p1', 1)"}, checks, defs, fileOf(), files),
+		"nothing that fills":     key("a", tables, nil, checks, defs, fileOf(), files),
+		"a check":                key("a", tables, []string{tally}, []port.TableCheck{{Name: onePlaceless().Name, Query: "SELECT 1 WHERE false"}}, defs, fileOf(), files),
+		"no check":               key("a", tables, []string{tally}, nil, defs, fileOf(), files),
+		"a definition":           key("a", tables, []string{tally}, checks, []port.Definition{{Name: "kinds", Query: "SELECT place FROM children"}}, fileOf(), files),
+		"the file of a table":    key("a", tables, []string{tally}, checks, defs, otherFiles, files),
+		"a file's bytes":         key("a", tables, []string{tally}, checks, defs, fileOf(), threeRows("p3")),
+		"bytes moved by a name":  key("a", tables, []string{tally}, checks, defs, fileOf(), []model.StoreFile{file("parents.jsonl", ""), file("children.jsonl", string(bytes.Join([][]byte{files[0].Data, files[1].Data}, nil)))}),
 	} {
 		if k == base {
 			t.Errorf("a change to %s keeps the key %s; want another", name, k)
 		}
 	}
-	if again := key("a", tables, checks, defs, fileOf(), []model.StoreFile{files[1], files[0]}); again != base {
+	if again := key("a", tables, []string{tally}, checks, defs, fileOf(), []model.StoreFile{files[1], files[0]}); again != base {
 		t.Errorf("the same files in another order: key %s; want %s", again, base)
 	}
 }
@@ -307,7 +309,7 @@ func TestTheProgramsVersionsAreInEachCopysName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := keyOf(got, stmts, []port.TableCheck{onePlaceless()}, nil, fileOf(), threeRows("p2")) + suffix
+	want := written{got, stmts, nil, []port.TableCheck{onePlaceless()}, nil, fileOf(), threeRows("p2")}.key() + suffix
 	if built := copies(t, c); len(built) != 1 || filepath.Base(built[0]) != want {
 		t.Fatalf("copies %v; want one named %s, the key over the versions", built, want)
 	}
@@ -538,7 +540,7 @@ func TestAQueryOnTheCopyAndOnTheFilesReturnsEqualRows(t *testing.T) {
 	var builds atomic.Int32
 	files := threeRows("p2")
 	defs := []port.Definition{{Name: "kinds", Query: "SELECT parent_id, kind FROM children"}}
-	direct, err := New(fileOf()).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, defs, files)
+	direct, err := New(fileOf(), nil).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, defs, files)
 	if err != nil {
 		t.Fatal(err)
 	}

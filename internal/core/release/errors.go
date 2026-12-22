@@ -33,11 +33,15 @@ const (
 	Legacy Cause = "legacy-layout"
 	// FileChanged is a file whose bytes are not those the release was held to.
 	FileChanged Cause = "file-changed"
-	// FileMissing is a file the release does not hold.
+	// FileMissing is a release that holds no bundle: its tree has the
+	// fingerprint stated or given, and init may replace a pin that names it.
 	FileMissing Cause = "file-missing"
 	// FileNotPlain is an entry of the tag that is no plain file: a link, a
 	// device, a pipe, or one past the bound a release file is read to.
 	FileNotPlain Cause = "file-not-plain"
+	// PluginBad is a plugin in the release whose manifest is not one this
+	// engine takes, or not of the tool, version and module it lies with.
+	PluginBad Cause = "plugin-bad"
 	// Outside is a fetched folder that is not below the releases cache.
 	Outside Cause = "outside"
 	// WithdrawnMalformed is a withdrawn list that breaks its format.

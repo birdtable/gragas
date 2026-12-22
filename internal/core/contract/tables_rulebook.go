@@ -127,3 +127,18 @@ func testedPlugins() ddl.Table {
 		PrimaryKey: []string{"name"},
 	}
 }
+
+// testedAdapters are the adapters, and their versions, the rulebook was tested
+// on: a plugin that serves a tool. No table here holds plugins, so no key
+// points at one.
+func testedAdapters() ddl.Table {
+	return ddl.Table{
+		Name:    "tested_adapters",
+		Comment: "tested_adapters are the adapters, and their versions, the rulebook was tested on.",
+		Columns: []ddl.Column{
+			required("name", "the adapter"),
+			required("version", "the version it was tested at"),
+		},
+		PrimaryKey: []string{"name"},
+	}
+}

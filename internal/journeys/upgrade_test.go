@@ -36,8 +36,7 @@ func nextBundle(t *testing.T, bundle string) string {
 
 // waiverOf is a waivers file in gragas's own form with one waiver of rule.
 func waiverOf(rule string) string {
-	return "format: 1\nwaivers:\n  -\n    id: w-1\n    rule: " + rule + "\n    path: internal/legacy\n    reason: Old code.\n    kind: legacy\n" +
-		"    owner: o\n    expiry: \"2099-12-31\"\n    created:\n      who: o\n      when: \"2026-01-01\"\n    state: active\n"
+	return `{"format":1,"waivers":[{"created":{"when":"2026-01-01","who":"o"},"expiry":"2099-12-31","id":"w-1","kind":"legacy","owner":"o","path":"internal/legacy","reason":"Old code.","rule":"` + rule + `","state":"active"}]}` + "\n"
 }
 
 // upgradeRepo is a bare repository on this machine whose tags v0.9.0 and
@@ -148,7 +147,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	}
 
 	fetchRelease(t, dir, source, "1.0.0", env)
-	write(t, dir, filepath.Join(".gragas", "waivers.yaml"), waiverOf("std.errors.3"))
+	write(t, dir, filepath.Join(".gragas", "waivers.json"), waiverOf("std.errors.3"))
 	before := filesBelow(t, dir)
 	args := []string{"upgrade"}
 	plan := run(t, dir, env, args...)

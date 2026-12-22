@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/waivers.yaml", "this machine's state file, .gragas/state.yaml", ".gragas/history.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", ".gragas/waivers.json", "this machine's state file, .gragas/state.json", ".gragas/history.jsonl"},
 		JSONKind: "plan",
 	}
 }
@@ -57,22 +57,27 @@ unless --content-hash gives the hash its maintainer gave you. The
 files of an installed build are held to the release they are of. A
 source out of reach is not ready.
 
-The plan names the rules that change, the waivers the move re-keys or
-leaves without a rule, the checker code that changes and the pin's own
-move. The changelog's consumer actions are not shown yet. The project's
-lint file is left as it is: gragas preset writes it from the release
-the lock then names.
+The plan names the rules that change, what the release's changelog asks
+of the project for each release it moves over, the waivers the move
+re-keys or leaves without a rule, the placed files it changes, the
+checker code that changes and the pin's own move. A placed file someone
+changed is refused by name, with the lines that would go: move it away
+or delete it and run again. So is a waivers.yaml that an earlier gragas
+wrote, which is not read any more.
 
 With --apply it writes, in the project's .gragas folder:
-  waivers.yaml   a waiver of a rule with a new id names that id, and
+  waivers.json   a waiver of a rule with a new id names that id, and
                  one the release leaves without a rule is marked
                  closed and kept
-  state.yaml     the releases the source withdraws, when the file is
+  state.json     the releases the source withdraws, when the file is
                  this machine's own
   pin.json       the release and its content_hash, when the pin names
                  another
+  presets/       each file the release ships for a tool that cannot
+                 extend an installed preset, with the project's own
+                 settings merged in
   lock.json      the release, its commit, its fingerprint and the
-                 digest of each of its files
+                 digest of each of its files and of each placed file
   history.jsonl  one line for the yes
 Every file is written or none is. A file that changed after the plan
 was made is refused.

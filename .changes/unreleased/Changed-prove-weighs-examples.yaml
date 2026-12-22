@@ -1,0 +1,9 @@
+kind: Changed
+body: >-
+  **`gragas prove` chooses the level of an example by the names its plugin lists in `code_configs`.** An example
+  with a listed name is run at the sandboxed level only, whatever `--level` says, and where the machine gives no
+  sandbox its cell is `not run, sandbox missing`. A tool whose plugin has no `code_configs` is run only when
+  `--level` is given: with none, the run names it, keeps its cells as they stand and ends with findings. An
+  empty list says that the tool runs no config file as code, and its examples are run as before. Until your
+  plugins have the list, give `gragas prove` a level.
+time: 2026-12-22T09:30:00.00000Z

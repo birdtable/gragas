@@ -194,3 +194,24 @@ func TestTheTestsKeepTheReleasesVar(t *testing.T) {
 		t.Errorf("the tests keep %q, and Folder reads %q", configtest.ReleasesVar, pinned.ReleasesVar)
 	}
 }
+
+// TestStatedIsTheBundleOrNothing: a release with no bundle.json states nothing and is no error, and
+// one whose bundle.json is broken or a folder is an error, never read as a release of files. Risk: a
+// damaged built release read from files it does not hold.
+func TestStatedIsTheBundleOrNothing(t *testing.T) {
+	t.Parallel()
+	_, dir, _ := world(t)
+	rel := pinned.Release{Dir: dir}
+	if rules, held, err := rel.Stated(); rules != nil || held || err != nil {
+		t.Errorf("Stated with no bundle = %v, %v, %v; want nothing", rules, held, err)
+	}
+	write(t, filepath.Join(dir, pinned.BundleFile), "{")
+	if _, _, err := rel.Stated(); err == nil || !strings.Contains(err.Error(), pinned.BundleFile) {
+		t.Errorf("Stated over a broken bundle = %v; want an error naming it", err)
+	}
+	_, folder, _ := world(t)
+	write(t, filepath.Join(folder, pinned.BundleFile, "a"), "a")
+	if _, _, err := (pinned.Release{Dir: folder}).Stated(); err == nil || !strings.Contains(err.Error(), "no plain file") {
+		t.Errorf("Stated over a folder = %v; want the refusal", err)
+	}
+}

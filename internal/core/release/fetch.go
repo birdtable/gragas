@@ -110,7 +110,8 @@ type Fetched struct {
 //     no fingerprint line and no hash was given (HashEmpty);
 //   - the tree's fingerprint, Remote.Sum of it, is not the one the message
 //     states or the hash given (HashMismatch);
-//   - an entry of the tree is no plain file (FileNotPlain).
+//   - an entry of the tree is no plain file (FileNotPlain);
+//   - the tree, held to those hashes, has no bundle (FileMissing).
 //
 // The fingerprint is always computed from the tree fetched. Each file of it
 // is listed by its digest in the answer, computed here, since no list is
@@ -118,8 +119,8 @@ type Fetched struct {
 // read ends *NotReady naming both versions, and so does a run with no git. withdrawn
 // is the bytes of the rulebook's withdrawn list, read before anything is
 // fetched; nil says no list was fetched, and the answer says so. A refused
-// copy is removed from the cache; a removal that fails is joined to the
-// refusal.
+// copy is removed from the cache, but for one Want.keeps; a removal that
+// fails is joined to the refusal.
 func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
 	medium, remote := rd.Medium, rd.Remote
 	if err := WantForm(want); err != nil {
@@ -145,7 +146,7 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 	root := held.Root
 	out, err := verify(ctx, remote, tree, cache, held, want)
 	var r *Refused
-	if !fresh && errors.As(err, &r) && r.Cause != Outside {
+	if !fresh && errors.As(err, &r) && !want.keeps(r) {
 		if derr := remote.Discard(ctx, root); derr != nil {
 			return Fetched{}, errors.Join(err, derr)
 		}
@@ -157,7 +158,7 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 		fresh = true
 		out, err = verify(ctx, remote, tree, cache, held, want)
 	}
-	if errors.As(err, &r) && r.Cause != Outside {
+	if errors.As(err, &r) && !want.keeps(r) {
 		return Fetched{}, errors.Join(err, remote.Discard(ctx, root))
 	}
 	if err != nil {
@@ -166,6 +167,14 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 	out.Fresh = fresh
 	warn(&out, list, want.Version)
 	return out, nil
+}
+
+// keeps reports whether the copy r refuses stays where it is: one that is not
+// below the cache, which is not this engine's to remove, and one that has the
+// content hash the caller gave and no bundle. That one is the tree meant, so
+// fetching it again gives the same tree, and every read of it is refused.
+func (w Want) keeps(r *Refused) bool {
+	return r.Cause == Outside || r.Cause == FileMissing && w.ContentHash != ""
 }
 
 // warn sets what the withdrawn list says of version on out: that the list
@@ -336,7 +345,7 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 	}
 	slices.SortFunc(out.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
 	if out.Contract == "" {
-		return List{}, refuse(FileNotPlain, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", BundlePath)
+		return List{}, refuse(FileMissing, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", BundlePath)
 	}
 	return out, contractReads(out.Contract)
 }

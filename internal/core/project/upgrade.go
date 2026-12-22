@@ -2,11 +2,12 @@ package project
 
 // gragas upgrade's plan (spec 15.3, S43, S71): what moving a project's lock
 // from the release it holds to the release chosen changes, and the pin with it
-// where the pin names another. Every
-// field of a release's changelog and of its checker code is display only, so
-// the plan shows them and they decide nothing. What decides is the two
-// releases' own rules: a waiver is redundant only when the rule it waives is
-// retired, replaced or gone in the release moved to.
+// where the pin names another. What a release's changelog and its checker code
+// say is display only, so the plan shows them and they decide nothing; a
+// changelog's versions decide which of its entries are shown (ActionLines), and
+// that alone. What decides is the two releases' own rules: a waiver is redundant
+// only when the rule it waives is retired, replaced or gone in the release
+// moved to.
 
 import (
 	"slices"
@@ -16,13 +17,13 @@ import (
 )
 
 // The sections of an upgrade's plan, in the order of spec 15.3. A section
-// with nothing in it is left out. Spec 15.3's consumer actions are not
-// shown yet: every field of a changelog entry is display only, and choosing
-// the entries a move owes is a decision (arch.ports.19).
+// with nothing in it is left out.
 const (
 	UpgradeChanges = "What changes"
+	UpgradeActions = "Consumer actions"
 	UpgradeWritten = "What is written where"
 	UpgradeRekeyed = "Re-keyed or orphaned"
+	UpgradePlaced  = "Files the release places"
 	UpgradeCode    = "Checker-code changes"
 )
 
@@ -35,6 +36,8 @@ type UpgradeInput struct {
 	Old, New           []model.Rule
 	OldCode, NewCode   []CheckerCode
 	Waivers            []model.Waiver
+	// Changelog is the changelog of release To, nil when it ships none.
+	Changelog *model.Changelog
 	// Withdrawn is what the withdrawn list says of To, in the plan's words.
 	Withdrawn string
 	// Chosen is how To was chosen, in the plan's words after "release <To>
@@ -45,6 +48,8 @@ type UpgradeInput struct {
 	// Newer is the newest release the source lists that is not withdrawn,
 	// when it is newer than To, "" when none is.
 	Newer string
+	// Placed is what becomes of the files the releases place in the project.
+	Placed Placing
 	// Files are the project's files the yes writes, beside the pin's.
 	Files UpgradeFiles
 }
@@ -73,9 +78,10 @@ type CheckerCode struct{ Name, Publisher, Digest string }
 // PlanUpgrade is the plan of in: the lock moving from From to To, how To was
 // chosen and the pin's own move, a newer release the source lists, the rules
 // that change between them, the consumer actions To's changelog names for
-// the releases after From, the waivers the move makes redundant or re-keys,
-// and the checker code that changes. What is written where names each file in
-// the order it is written, the line of the yes last.
+// the releases after From, what becomes of each file the releases place in the
+// project, the waivers the move makes redundant or re-keys, and the checker
+// code that changes. What is written where names each file in the order it is
+// written, the line of the yes last.
 func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
 	changes := []string{"the lock moves from release " + in.From + " to " + in.To + " of " + in.Rulebook + ": " + step(in.From, in.To)}
@@ -96,6 +102,9 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	}
 	changes = append(changes, ruleChanges(in)...)
 	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
+	if lines := in.actions(); len(lines) > 0 {
+		out = append(out, model.Section{Title: UpgradeActions, Lines: lines})
+	}
 	moves := WaiverMoves(in)
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves)})
 	if len(moves) > 0 {
@@ -105,6 +114,10 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 			delta.Changes = append(delta.Changes, m.change())
 		}
 		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})
+	}
+	if len(in.Placed.Lines) > 0 {
+		delta.Changes = append(delta.Changes, in.Placed.Changes...)
+		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.Lines})
 	}
 	if lines := codeChanges(in.OldCode, in.NewCode); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeCode, Lines: lines})
@@ -131,6 +144,9 @@ func writtenLines(in UpgradeInput, moves []WaiverMove) []string {
 	}
 	if in.Pin != nil {
 		out = append(out, in.Pin.File+": release "+in.To+" and its content_hash")
+	}
+	if n := len(in.Placed.Targets); n > 0 {
+		out = append(out, model.Plural(n, "placed file")+", each named below")
 	}
 	return append(out, in.Files.Lock+": release "+in.To+", its commit, its fingerprint and the digest of each of its files",
 		in.Files.History+": one line for this yes")

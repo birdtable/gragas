@@ -72,17 +72,22 @@ func ruleRefs(rule model.Rule, rm *ordered.Map, file string, off int) []ref {
 	return out
 }
 
-// checkRefs reports each reference that names no rule, each decision a
-// rule's reasoning names that the book does not hold, each source a rule
-// cites that sources.yaml does not hold, and each decision a rule cites
-// through an own-decision source that the book does not hold.
-func (r reader) checkRefs() {
+// checkRuleRefs lists each place that names a rule the book does not have.
+func (r reader) checkRuleRefs() {
 	t := NewTable(r.out.Book.Rules)
 	for _, x := range *r.refs {
 		if _, ok := t.Resolve(x.id); !ok {
 			r.add(x.file, x.line, fmt.Sprintf("%s names %s, which is no rule's id or alias", x.what, x.id))
 		}
 	}
+}
+
+// checkRefs reports each reference that names no rule, each decision a
+// rule's reasoning names that the book does not hold, each source a rule
+// cites that sources.yaml does not hold, and each decision a rule cites
+// through an own-decision source that the book does not hold.
+func (r reader) checkRefs() {
+	r.checkRuleRefs()
 	decisions := map[string]bool{}
 	for _, d := range r.out.Book.Decisions {
 		decisions[d.Slug] = true

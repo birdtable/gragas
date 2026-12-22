@@ -22,9 +22,9 @@ const (
 	upRepo     = "/proj"
 	upFrom     = "/versions"
 	upLock     = ".gragas/lock.json"
-	upState    = ".gragas/state.yaml"
-	upWaivers  = ".gragas/waivers.yaml"
-	upManifest = ".gragas/manifest.yaml"
+	upState    = ".gragas/state.json"
+	upWaivers  = ".gragas/waivers.json"
+	upManifest = ".gragas/manifest.json"
 	noneOut    = "format: 1\nwithdrawn: []\n"
 )
 
@@ -41,6 +41,15 @@ type upProject struct {
 	run       string // the run's id, "dry-run" when ""
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
+	// places is the text of the file each version places in the project, by
+	// version; one with none places nothing.
+	places map[string]string
+	// logs is the changelog.json of each version, by version; one with none, or
+	// with "", ships none.
+	logs map[string]string
+	// spoil changes the manifest of the plugin that places it, each old text
+	// to the new one after it.
+	spoil []string
 	// files are laid over the project's own, and one that is "" is left out.
 	files map[string]string
 	plant func(t *testing.T, w *porttest.World, pl *porttest.StandinPlugin)
@@ -60,6 +69,20 @@ func upRelease(t *testing.T, version string) map[string]string {
 		coreapi.BundlePath: strings.ReplaceAll(b, `"version": "0.9.0"`, `"version": "`+version+`"`),
 		"package.json":     "{\"name\":\"@example/rulebook\",\"version\":\"" + version + "\"}\n",
 	}
+}
+
+// release is the files of release version as u's source holds them.
+func (u upProject) release(t *testing.T, version string) map[string]string {
+	t.Helper()
+	files := upRelease(t, version)
+	if text, ok := u.places[version]; ok {
+		shipsPlugin(t, files, "standin", places, u.spoil...)
+		files["presets/standin/standin.conf"] = text
+	}
+	if log := u.logs[version]; log != "" {
+		files[coreapi.FolderChangelog] = log
+	}
+	return files
 }
 
 // upPin is the pin of release version of the stand-in, held to hash.
@@ -108,13 +131,13 @@ func upWorld(t *testing.T, u upProject) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json", "v2/document-changelog.schema.json", "v3/history.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	for _, v := range u.lists {
 		if u.git {
-			w.SeedAnnotatedRelease(upFrom, "v"+v, "fixture-parent", upRelease(t, v))
+			w.SeedAnnotatedRelease(upFrom, "v"+v, "fixture-parent", u.release(t, v))
 		} else {
-			w.SeedFolderRelease(upFrom, "v"+v, upRelease(t, v))
+			w.SeedFolderRelease(upFrom, "v"+v, u.release(t, v))
 		}
 	}
 	list := u.withdrawn
@@ -123,13 +146,13 @@ func upWorld(t *testing.T, u upProject) *porttest.World {
 	}
 	w.CommitTip(upFrom, "withdrawn.yaml", list)
 	w.Seed(releasesCache, nil)
-	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin, porttest.TreeSum(upRelease(t, u.pin)))}
+	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin, porttest.TreeSum(u.release(t, u.pin)))}
 	if u.lock != "" {
-		r := upRelease(t, u.lock)
+		r := u.release(t, u.lock)
 		files[upLock] = upLockOf(u.lock, porttest.TreeSum(r), r)
 	}
 	if u.installed != "" {
-		maps.Copy(files, below(installedAt, upRelease(t, u.installed)))
+		maps.Copy(files, below(installedAt, u.release(t, u.installed)))
 	}
 	for p, data := range u.files {
 		if data == "" {
@@ -150,9 +173,15 @@ func upWorld(t *testing.T, u upProject) *porttest.World {
 	return w
 }
 
-// upgradeIn asks for the upgrade of u's project in w.
-func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
+// world is u's project and what a run in it is asked with.
+func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectAsk) {
 	t.Helper()
+	w := upWorld(t, u)
+	return w, model.Root(upRepo), u.asked(w)
+}
+
+// asked is what a run in u's project in w is asked with.
+func (u upProject) asked(w *porttest.World) coreapi.ProjectAsk {
 	p, root := w.Ports(), model.Root(upRepo)
 	ask := coreapi.ProjectAsk{
 		Files:       coreapi.ProjectNames{Lock: upLock, State: upState, Waivers: upWaivers},
@@ -163,8 +192,20 @@ func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *
 	if u.ask != nil {
 		u.ask(&ask)
 	}
+	return ask
+}
+
+// upgradeIn asks for the upgrade of u's project in w.
+func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
+	t.Helper()
+	return upgradeWith(t, w.Ports(), w, u)
+}
+
+// upgradeWith is upgradeIn through the ports p.
+func upgradeWith(t *testing.T, p port.Ports, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
+	t.Helper()
 	return coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
-		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: ask})
+		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
 }
 
 // changesOf is the lines of the plan's first section, what changes.
@@ -276,7 +317,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"installed at the lock, the pin moved": {u: upProject{lists: all, pin: "1.3.0", lock: "1.0.0", installed: "1.0.0"},
 			word: model.Refused, says: []string{"1.0.0", "1.3.0"}, hint: "install release 1.3.0 with the project's package manager"},
 		"two builds at two versions": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0",
-			files: withFile(below("sub/"+installedAt, upRelease(t, "1.3.0")), "sub/"+upManifest, "format: 1\nparts: [base]\n"),
+			files: withFile(below("sub/"+installedAt, upRelease(t, "1.3.0")), "sub/"+upManifest, jsonLine("format: 1\nparts: [base]\n")),
 			ask:   func(a *coreapi.ProjectAsk) { a.Files.Manifest, a.OpenHistory = upManifest, nil }}, word: model.Refused, says: []string{"1.2.0", "1.3.0", "sub/" + installedAt}, hint: "at one version"},
 		"withdrawn, installed": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0", withdrawn: out12},
 			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "install"},
@@ -297,6 +338,14 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"the lock's given, the pin moved": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", given: "1.0.0"},
 			word: model.Refused, says: []string{upLock, "1.0.0", pinFile + " names release 1.2.0"}, hint: "leave the version out"},
 		"no lock": {u: upProject{lists: all, pin: "1.0.0"}, word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
+		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
+			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
+			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "holds no bundle"}, hint: project.InitLine},
+		"no lock, the pin at another tree": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
+			word: model.Refused, says: []string{"hash-mismatch", other}, hint: "content hash the maintainer"},
+		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9", other)}},
+			word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
 		"a hash that differs from the pin's": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.2.0", other)}},
 			word: model.Refused, says: []string{"hash-mismatch", other, pinFile}, hint: "content hash the maintainer"},
 		"a hash that differs from the lock's": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.0.0",
@@ -337,8 +386,10 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"an installed build with no version": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0",
 			files: map[string]string{installedAt + "/package.json": "{\"name\":\"@example/rulebook\"}\n"}},
 			word: model.Refused, says: []string{installedAt, "gives no version"}, hint: "package manager"},
+		"a waivers file an earlier gragas wrote": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", files: map[string]string{".gragas/waivers.yaml": "format: 1\nwaivers: []\n"}},
+			word: model.Refused, says: []string{".gragas/waivers.yaml is not read any more", "re-keys or closes"}, hint: "save it as " + upWaivers + ", and delete .gragas/waivers.yaml"},
 		"a list that takes a withdrawal back": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
-			files: map[string]string{upState: "format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n"}},
+			files: map[string]string{upState: jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n")}},
 			word: model.Refused, says: []string{"no longer withdraws 1.3.0"}, hint: "maintainer of fixture-parent"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -372,7 +423,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 func TestAnUpgradeWithNothingNewerIsDone(t *testing.T) {
 	t.Parallel()
 	all := []string{"1.0.0", "1.2.0"}
-	tracked := "format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.0.0]}\n"
+	tracked := jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.0.0]}\n")
 	for name, c := range map[string]struct {
 		u    upProject
 		says []string
@@ -429,7 +480,7 @@ func TestAnUpgradeThatCannotReadIsNotReady(t *testing.T) {
 		"no git":                            {plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { w.RemoteMissing() }},
 		"a plugin that does not open":       {plant: func(_ *testing.T, _ *porttest.World, pl *porttest.StandinPlugin) { pl.OpenErr = port.ErrNotApproved }},
 		"no plugin given to ask":            {ask: func(a *coreapi.ProjectAsk) { a.Plugins = coreapi.AuditPlugins{} }},
-		"a state file of a newer format":    {files: map[string]string{upState: "format: 99\n"}},
+		"a state file of a newer format":    {files: map[string]string{upState: jsonLine("format: 99\n")}},
 		"a cache that no release is put in": {ask: func(a *coreapi.ProjectAsk) { a.Releases.Cache = "" }},
 	} {
 		t.Run(name, func(t *testing.T) {

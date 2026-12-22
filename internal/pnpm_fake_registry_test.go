@@ -217,7 +217,7 @@ func (p pnpmRun) as(t *testing.T, dir string, cmd *exec.Cmd, registry, px string
 	cmd.Env = append(cmd.Env, p.env...)
 	// The run is bounded and its tree killed whole at the end (go-proc): a
 	// pnpm that stalls fails its own case with what it printed, where an
-	// unbounded one held the package's whole -timeout once (PR 1388's push).
+	// unbounded one held the package's whole -timeout once.
 	// It has no Grace: a stopped pnpm is killed at once, with no TERM first,
 	// which go-proc refuses on a system that sends none it can catch.
 	// Pnpm needs none to stop cleanly here: its home, store,
