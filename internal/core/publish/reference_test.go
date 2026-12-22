@@ -38,12 +38,12 @@ func TestAReferencePageKeepsItsTextAsText(t *testing.T) {
 		Fields: []model.DocsField{{Name: "title", Place: model.DocsBody}},
 	}}
 	page, err := b.sourcePage(model.Source{
-		Slug: "spec", Title: "A\n# B", Locator: "[x](y)", Attribution: "<i>",
+		Slug: "spec", Title: "A\n# B", Locator: "[x](y) https://a.example www.b.example", Attribution: "<i>",
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "# A \\# B\n\n- Where: \\[x\\](y)\n- Attribution: \\<i\\>\n\n## Rules that cite it\n\nNo rule cites this source.\n"
+	want := "# A \\# B\n\n- Where: \\[x\\](y) https&#x3a;//a.example www&#x2e;b.example\n- Attribution: \\<i\\>\n\n## Rules that cite it\n\nNo rule cites this source.\n"
 	if string(page.Data) != want || page.Path != "sources/spec.md" {
 		t.Errorf("%s = %q, want %q", page.Path, page.Data, want)
 	}

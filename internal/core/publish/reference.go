@@ -96,6 +96,16 @@ func (p *refPage) field(label, value string) {
 	}
 }
 
+// unlinked is a field whose value no host makes a link of: the colon of a bare
+// URL and the dot after www are written as character references.
+func (p *refPage) unlinked(label, value string) {
+	p.source = append(p.source, []any{label, value})
+	if value != "" {
+		shown := strings.NewReplacer(":", "&#x3a;", "www.", "www&#x2e;").Replace(docsInline(value))
+		p.fields.WriteString("- " + label + ": " + shown + "\n")
+	}
+}
+
 func (p *refPage) paragraph(heading, value string) {
 	p.source = append(p.source, []any{heading, value})
 	if value == "" {
@@ -192,7 +202,7 @@ func (b *docsBook) sourcePage(s model.Source, rules []string) (model.DocsPage, e
 	var p refPage
 	p.field("Kind", string(s.Kind))
 	// the locator is text, never a link: it is the rulebook's own words
-	p.field("Where", s.Locator)
+	p.unlinked("Where", s.Locator)
 	p.field("Attribution", s.Attribution)
 	p.field("Verified", b.date(s.Verified))
 	p.list("Rules that cite it", "rules", "No rule cites this source.", rules)
