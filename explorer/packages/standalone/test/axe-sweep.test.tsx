@@ -13,13 +13,20 @@ import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
-import { findings } from "../../core/test/axe.ts";
+import { findings, type Settled } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { viewIds } from "../src/views.ts";
 import { measured } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
 import { HereUnavailablePage } from "../src/here-absent.tsx";
-import { addresses, close, draw, open, views } from "./open-view.tsx";
+import {
+  addresses,
+  close,
+  draw,
+  open,
+  views,
+  type View,
+} from "./open-view.tsx";
 
 const widths = [1440, 390] as const;
 
@@ -185,6 +192,12 @@ describe("the sweep of the pages with no view", () => {
   }
 });
 
+/** The engine leaves every open combobox's aria-controls undecided: settled
+ * only when the list it names is on the page. */
+const controlled = (rule: string, element: Element): boolean =>
+  rule === "aria-valid-attr-value" &&
+  document.getElementById(element.getAttribute("aria-controls") ?? "") !== null;
+
 /** Clicks what the selector names, once it is drawn. */
 async function click(selector: string): Promise<void> {
   await expect
@@ -200,7 +213,13 @@ const sheet = "[data-part='filter-sheet'][data-region='sheet']";
 /** Every overlay a full page opens: what is pressed, and what then shows. The
  * sheet's trigger is drawn only at the narrow width, the bar's facets only at
  * the wide one. */
-const overlays = [
+const overlays: readonly Readonly<{
+  name: string;
+  view: View;
+  width: number;
+  press: readonly string[];
+  shows: string;
+}>[] = [
   {
     name: "a facet's list",
     view: "rules",
@@ -250,11 +269,17 @@ describe("the sweep with an overlay open", () => {
         await expect
           .poll(() => document.querySelector(shows), { timeout: 10_000 })
           .not.toBe(null);
-        let found = await findings("page", measured);
+        const settled: Settled = (rule, element) =>
+          measured(rule, element) || controlled(rule, element);
+        let found = await findings("page", settled);
         // Behind a modal dialog the engine cannot tell whether a hidden
         // control is still reached: Tab is pressed to decide it (trapped.ts).
         if (found.includes("aria-hidden-focus (incomplete)")) {
-          found = await findings("page", await trapped());
+          const kept = await trapped();
+          found = await findings(
+            "page",
+            (rule, element) => settled(rule, element) || kept(rule, element),
+          );
         }
         expect(found).toEqual([]);
       });
@@ -350,6 +375,12 @@ describe("raised text spacing", () => {
 });
 
 describe("plants", () => {
+  test("a combobox naming no list is not settled", () => {
+    const box = document.createElement("button");
+    box.setAttribute("aria-controls", "no-such-list");
+    expect(controlled("aria-valid-attr-value", box)).toBe(false);
+  });
+
   const row =
     '{ view: rules, theme: dark, width: 390, rule: label, owner: o, ticket: "#1", end: 2027-01-31 }';
   const at = { view: "rules", theme: "dark", width: 390 } as const;
