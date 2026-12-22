@@ -198,13 +198,15 @@ source it came from.
 
 | setting | gragas's own | what it is |
 | --- | --- | --- |
-| `size_guard` | 4000 | the size guard of an answer, in tokens |
-| `copy_threshold` | 5000 | the number of rows of a rulebook at which the store starts to keep a copy of it |
+| `size_guard_tokens` | 4000 | the size guard of an answer, in tokens |
+| `copy_threshold_rows` | 5000 | the number of rows of a rulebook at which the store starts to keep a copy of it; a first number, not measured yet |
 
 A rulebook's table has one row a setting, with its `name` and its `value`. A project's file is one
-JSON object on one line, such as `{"size_guard":2000}`. Each value is a whole number of 1 or more.
-A rulebook row naming a setting there is not is refused when the rulebook loads; in a project's file
-it is a `validate` finding.
+JSON object on one line, such as `{"size_guard_tokens":2000}`. Each value is a whole number of 1 or more.
+A rulebook row naming a setting there is not is refused when the rulebook loads. In a project's file
+such a name is a finding with the file, the name and the known names, printed by each command that
+reads the file, and the rest of the file counts. A value of another kind or below 1 is refused, and
+so is a file that is not one object on one line: gragas's own value does not stand in for it.
 
 ## Known limits
 

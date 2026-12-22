@@ -98,11 +98,11 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	if err != nil {
 		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
 	}
-	_, unheld, err := projectSettings(repo)
+	_, unknown, refused, err := projectSettings(repo)
 	if err != nil {
 		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
 	}
-	rep.Findings = append(rep.Findings, unheld...)
+	rep.Findings = append(append(rep.Findings, unknown...), refused...)
 	return rep, model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: rep.Findings, Notices: rep.Notices, Held: rep.Held, Refused: rep.Refused}, nil
 }
 

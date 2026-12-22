@@ -13,8 +13,10 @@ import (
 
 // SettingsInForce is the settings of one call: gragas's own, then rulebook's
 // settings rows, then the settings file of the project whose files projectFS
-// reads, then flags, a flag not given left out. A project file it cannot hold
-// in full is findings, and what it can hold still counts.
+// reads, then flags, a flag not given left out. A name in the project's file
+// that no setting has is a finding, which every caller prints, and the rest
+// counts. A value that cannot be held, in the file or in a flag, is an error:
+// gragas's own value never stands in for it.
 func SettingsInForce(ctx context.Context, rulebook port.Rulebook, projectFS fs.FS, flags map[string]int) (model.Settings, []model.Finding, error) {
 	rows, err := rulebook.Select(ctx, "SELECT name, value FROM settings")
 	if err != nil {
@@ -29,27 +31,39 @@ func SettingsInForce(ctx context.Context, rulebook port.Rulebook, projectFS fs.F
 		}
 		book[name] = int(value)
 	}
-	own, findings, err := projectSettings(projectFS)
+	own, findings, refused, err := projectSettings(projectFS)
 	if err != nil {
 		return model.Settings{}, nil, err
+	}
+	if len(refused) != 0 {
+		f := refused[0]
+		return model.Settings{}, nil, fmt.Errorf("%s:%d: %s", f.File, f.Line, f.Msg)
+	}
+	for _, name := range model.SettingNames() {
+		if v, given := flags[name]; given && v < 1 {
+			return model.Settings{}, nil, fmt.Errorf("the flag for %s: %d is not a whole number of 1 or more", name, v)
+		}
 	}
 	return project.ResolveSettings(book, own, flags), findings, nil
 }
 
 // projectSettings reads the settings file of the project whose files fsys
 // reads; a project with no file sets nothing.
-func projectSettings(fsys fs.FS) (map[string]int, []model.Finding, error) {
+func projectSettings(fsys fs.FS) (values map[string]int, unknown, refused []model.Finding, err error) {
 	data, err := fs.ReadFile(fsys, project.SettingsPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("read %s: %w", project.SettingsPath, err)
+		return nil, nil, nil, fmt.Errorf("read %s: %w", project.SettingsPath, err)
 	}
-	values, refused := project.ReadSettings(data)
-	var findings []model.Finding
-	for _, f := range refused {
-		findings = append(findings, model.Finding{Entity: f.Path, Msg: f.Msg, File: f.Path, Line: f.Line})
+	values, names, bad := project.ReadSettings(data)
+	findings := func(from []project.Finding) []model.Finding {
+		var out []model.Finding
+		for _, f := range from {
+			out = append(out, model.Finding{Entity: f.Path, Msg: f.Msg, File: f.Path, Line: f.Line})
+		}
+		return out
 	}
-	return values, findings, nil
+	return values, findings(names), findings(bad), nil
 }

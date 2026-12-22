@@ -47,25 +47,26 @@ func ResolveSettings(rulebook, project, flags map[string]int) model.Settings {
 
 // ReadSettings reads a project's settings file: one JSON object on one line,
 // each member a setting and its value a whole number of 1 or more. It answers
-// the settings it can hold and a finding for each thing it cannot; an empty
-// file sets nothing.
-func ReadSettings(data []byte) (map[string]int, []Finding) {
-	refused := func(line int, format string, args ...any) Finding {
+// the settings it holds; unknown, a finding for each name there is no setting
+// of, which leaves the rest in force; and refused, a finding for each thing
+// that names a setting and cannot be held, which no caller may answer with
+// gragas's own value. An empty file sets nothing.
+func ReadSettings(data []byte) (values map[string]int, unknown, refused []Finding) {
+	at := func(line int, format string, args ...any) Finding {
 		return Finding{Path: SettingsPath, Line: line, Msg: fmt.Sprintf(format, args...)}
 	}
 	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.MaxLine(maxSettingsLine))
 	var doc map[string]any
 	if err := rd.Next(&doc); errors.Is(err, io.EOF) {
-		return nil, nil
+		return nil, nil, nil
 	} else if err != nil {
-		return nil, []Finding{refused(1, "is not one JSON object on one line")}
+		return nil, nil, []Finding{at(1, "is not one JSON object on one line")}
 	}
 	var more map[string]any
 	if err := rd.Next(&more); !errors.Is(err, io.EOF) {
-		return nil, []Finding{refused(2, "holds a second line: the settings are one JSON object on one line")}
+		return nil, nil, []Finding{at(2, "holds a second line: the settings are one JSON object on one line")}
 	}
-	values := map[string]int{}
-	var findings []Finding
+	values = map[string]int{}
 	var names []string
 	for name := range doc {
 		names = append(names, name)
@@ -73,15 +74,15 @@ func ReadSettings(data []byte) (map[string]int, []Finding) {
 	slices.Sort(names)
 	for _, name := range names {
 		if !slices.Contains(model.SettingNames(), name) {
-			findings = append(findings, refused(1, "names the setting %q, and there is none of that name: the settings are %s", name, strings.Join(model.SettingNames(), ", ")))
+			unknown = append(unknown, at(1, "names the setting %q, and there is none of that name: the settings are %s", name, strings.Join(model.SettingNames(), ", ")))
 			continue
 		}
 		v, ok := doc[name].(float64)
 		if !ok || v < 1 || v > maxSetting || v != float64(int64(v)) {
-			findings = append(findings, refused(1, "%s is not a whole number of 1 or more", name))
+			refused = append(refused, at(1, "%s is not a whole number of 1 or more", name))
 			continue
 		}
 		values[name] = int(v)
 	}
-	return values, findings
+	return values, unknown, refused
 }

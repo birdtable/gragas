@@ -57,10 +57,10 @@ func TestValidateListsAFindingWithItsFileAndLineAndEndsFindings(t *testing.T) {
 func TestValidateListsAProjectSettingThereIsNot(t *testing.T) {
 	t.Parallel()
 	files := goodBook()
-	files[".gragas/settings.json"] = `{"size_gaurd":1}` + "\n"
+	files[".gragas/settings.json"] = `{"size_gaurd_tokens":1}` + "\n"
 	w, root := validateWorld(t, files)
 	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
-	if err != nil || len(v.Findings) != 1 || v.Findings[0].File != ".gragas/settings.json" || !strings.Contains(v.Findings[0].Msg, `"size_gaurd"`) || v.Word() != model.Findings {
+	if err != nil || len(v.Findings) != 1 || v.Findings[0].File != ".gragas/settings.json" || !strings.Contains(v.Findings[0].Msg, `"size_gaurd_tokens"`) || v.Word() != model.Findings {
 		t.Fatalf("Validate = %+v, %v", v, err)
 	}
 }

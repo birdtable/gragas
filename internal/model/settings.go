@@ -4,10 +4,10 @@ package model
 // project's settings file give them.
 const (
 	// SettingSizeGuard is the size guard of an answer, in tokens.
-	SettingSizeGuard = "size_guard"
+	SettingSizeGuard = "size_guard_tokens"
 	// SettingCopyThreshold is the number of rows of a rulebook at which the
 	// store starts to keep a copy of it.
-	SettingCopyThreshold = "copy_threshold"
+	SettingCopyThreshold = "copy_threshold_rows"
 )
 
 // gragas's own values, which hold where nothing else sets one.

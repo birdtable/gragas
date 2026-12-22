@@ -40,18 +40,18 @@ func TestAProjectSettingsFileThatCannotBeHeldIsAFinding(t *testing.T) {
 		values     int
 		findings   []string
 	}{
-		{"both settings", `{"copy_threshold":10,"size_guard":2000}` + "\n", 2, nil},
+		{"both settings", `{"copy_threshold_rows":10,"size_guard_tokens":2000}` + "\n", 2, nil},
 		{"an empty file", "", 0, nil},
-		{"an unknown setting", `{"size_gaurd":2000,"size_guard":2000}`, 1, []string{`names the setting "size_gaurd", and there is none of that name: the settings are copy_threshold, size_guard`}},
-		{"a value below 1", `{"size_guard":0}`, 0, []string{"size_guard is not a whole number of 1 or more"}},
-		{"a value that is not whole", `{"size_guard":1.5}`, 0, []string{"size_guard is not a whole number of 1 or more"}},
-		{"a value that is text", `{"size_guard":"9"}`, 0, []string{"size_guard is not a whole number of 1 or more"}},
-		{"a second line", `{"size_guard":9}` + "\n" + `{"size_guard":8}` + "\n", 0, []string{"holds a second line: the settings are one JSON object on one line"}},
-		{"no JSON", "size_guard: 9\n", 0, []string{"is not one JSON object on one line"}},
+		{"an unknown setting", `{"size_gaurd_tokens":2000,"size_guard_tokens":2000}`, 1, []string{`names the setting "size_gaurd_tokens", and there is none of that name: the settings are copy_threshold_rows, size_guard_tokens`}},
+		{"a value below 1", `{"size_guard_tokens":0}`, 0, []string{"size_guard_tokens is not a whole number of 1 or more"}},
+		{"a value that is not whole", `{"size_guard_tokens":1.5}`, 0, []string{"size_guard_tokens is not a whole number of 1 or more"}},
+		{"a value that is text", `{"size_guard_tokens":"9"}`, 0, []string{"size_guard_tokens is not a whole number of 1 or more"}},
+		{"a second line", `{"size_guard_tokens":9}` + "\n" + `{"size_guard_tokens":8}` + "\n", 0, []string{"holds a second line: the settings are one JSON object on one line"}},
+		{"no JSON", "size_guard_tokens: 9\n", 0, []string{"is not one JSON object on one line"}},
 	} {
-		values, findings := project.ReadSettings([]byte(c.file))
+		values, unknown, refused := project.ReadSettings([]byte(c.file))
 		var msgs []string
-		for _, f := range findings {
+		for _, f := range append(unknown, refused...) {
 			msgs = append(msgs, f.Msg)
 		}
 		if len(values) != c.values || !slices.Equal(msgs, c.findings) {
@@ -64,19 +64,21 @@ func TestAProjectSettingsFileThatCannotBeHeldIsAFinding(t *testing.T) {
 // boundary: maxSettingsLine
 func TestTheSettingsFileIsReadUpToItsCaps(t *testing.T) {
 	t.Parallel()
-	line := func(n int) string { return `{"size_guard":9` + strings.Repeat(" ", n-len(`{"size_guard":9}`)) + "}\n" }
+	line := func(n int) string {
+		return `{"size_guard_tokens":9` + strings.Repeat(" ", n-len(`{"size_guard_tokens":9}`)) + "}\n"
+	}
 	for _, c := range []struct {
 		name, file    string
 		held, refused int
 	}{
-		{"the largest value", `{"size_guard":2147483647}`, 1, 0},
-		{"a value past the largest", `{"size_guard":2147483648}`, 0, 1},
+		{"the largest value", `{"size_guard_tokens":2147483647}`, 1, 0},
+		{"a value past the largest", `{"size_guard_tokens":2147483648}`, 0, 1},
 		{"the longest line", line(64 << 10), 1, 0},
 		{"a line a byte longer", line(64<<10 + 1), 0, 1},
 	} {
-		values, findings := project.ReadSettings([]byte(c.file))
-		if len(values) != c.held || len(findings) != c.refused {
-			t.Errorf("%s: %d held and %d refused, want %d and %d", c.name, len(values), len(findings), c.held, c.refused)
+		values, _, refused := project.ReadSettings([]byte(c.file))
+		if len(values) != c.held || len(refused) != c.refused {
+			t.Errorf("%s: %d held and %d refused, want %d and %d", c.name, len(values), len(refused), c.held, c.refused)
 		}
 	}
 }
