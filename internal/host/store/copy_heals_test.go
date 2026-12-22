@@ -27,7 +27,6 @@ type hooked struct {
 	port.Writer
 	waited    func() error       // before a Wait
 	released  func()             // after a Release
-	private   func()             // before a copy is streamed to a Load's folder
 	replacing func(string) error // before a copy or its digest is put in the cache
 }
 
@@ -49,10 +48,7 @@ func (h hooked) Release(hold model.Hold) error {
 }
 
 func (h hooked) ReplaceFrom(root model.Root, path string, src io.Reader) error {
-	switch {
-	case path == privateName && h.private != nil:
-		h.private()
-	case path != privateName && h.replacing != nil:
+	if h.replacing != nil {
 		if err := h.replacing(path); err != nil {
 			return err
 		}
@@ -173,17 +169,15 @@ func TestAReadyCopyIsReadWithoutTheLock(t *testing.T) {
 	c := cacheOf(t, 1, &builds)
 	plain, l := *c, c.Lock.(*lock)
 	read := 0
-	hook(c, hooked{
-		waited: func() error { loadWith(t, &plain, "p2"); return nil },
-		private: func() {
-			read++
-			if !l.mu.TryLock() {
-				t.Error("the copy is read with the lock held; want it let go")
-				return
-			}
-			l.mu.Unlock()
-		},
-	})
+	hook(c, hooked{waited: func() error { loadWith(t, &plain, "p2"); return nil }})
+	c.reading = func(string) {
+		read++
+		if !l.mu.TryLock() {
+			t.Error("the copy is read with the lock held; want it let go")
+			return
+		}
+		l.mu.Unlock()
+	}
 	loadWith(t, c, "p2")
 	waits := l.waits.Load()
 	loadWith(t, c, "p2")
@@ -235,17 +229,19 @@ func TestACancelledContextAndARefusedRulebookStayErrors(t *testing.T) {
 		c := cacheOf(t, 1, &builds)
 		loadWith(t, c, "p2")
 		var streamed folders
-		c.Writer = writer{builds: &builds, streamed: &streamed}
 		c.Report = func(msg string) { t.Errorf("Report was told %q; want nothing, since the copy is whole", msg) }
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		hook(c, hooked{private: cancel})
+		c.reading = func(dir string) { streamed.add(dir); cancel() }
 		rb, err := WithCache(fileOf(), c).Load(ctx, testTables(), []port.TableCheck{onePlaceless()}, nil, threeRows("p2"))
 		if rb != nil {
 			t.Cleanup(func() { _ = rb.Close() })
 		}
 		if !errors.Is(err, context.Canceled) || builds.Load() != 1 {
 			t.Errorf("Load = %v, %v after %d builds; want context.Canceled and no build", rb, err, builds.Load())
+		}
+		if n := len(streamed.all()); n != 1 {
+			t.Fatalf("%d private folders were made; want the one whose read was cancelled", n)
 		}
 		for _, dir := range streamed.all() {
 			if _, err := os.Stat(dir); !os.IsNotExist(err) {
