@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -24,7 +25,8 @@ func LinkFiles() map[string]string {
 // LinkPlants are the links the Links suite plants, each path to its target,
 // slash-separated and relative to the link's own folder: inside the root, a
 // folder, a file, a target that is missing, and a link below a folder that
-// is real; and out, a folder beside the root that BeyondFiles fills.
+// is real; out, a folder beside the root that BeyondFiles fills; and two that
+// lead to each other.
 func LinkPlants() map[string]string {
 	return map[string]string{
 		"state":         "real",
@@ -32,6 +34,8 @@ func LinkPlants() map[string]string {
 		"dangling":      "real/gone",
 		"deep/via":      "../real",
 		"out":           "../" + Beyond,
+		"round":         "about",
+		"about":         "round",
 	}
 }
 
@@ -54,7 +58,8 @@ type LinksMaker func(t *testing.T, files, links map[string]string) (tree port.Tr
 // component of a path, the last included, is refused for Replace, Append,
 // Remove and Read, matching port.ErrOutside and naming the component, and what it
 // leads to is left as it was. A link on no path written or read stops
-// nothing. Within answers a path whose last part is a link that leads inside
+// nothing. ReadWithin of LinkedName alone reads through a link that stays
+// inside, and is ErrOutside with no bytes for one that leads out. Within answers a path whose last part is a link that leads inside
 // with port.ErrLinked and places it nowhere; that the error
 // names where the link leads is held by the guard's own tests, which read
 // the refusal, not by this suite, which reads no error's text (go.errors.8).
@@ -123,6 +128,9 @@ func linksOpened(t *testing.T, open func(t *testing.T) (port.Tree, port.Writer, 
 			openInRefused(t, tr, root, []string{"out", "out/deeper"})
 		}},
 		{"a file through a link at any step, inside or out, is refused in the view", viewThroughLink},
+		{"ReadWithin of LinkedName reads a file through a link inside, at any step", linkedNameInside},
+		{"ReadWithin of LinkedName through a link that leads out, or round, is ErrOutside with no bytes", linkedNameOutside},
+		{"ReadWithin of SoleName and of AnyName through a link is ErrOutside with no bytes", namesThroughLink},
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
@@ -144,6 +152,53 @@ func openInThroughLink(t *testing.T, tr port.Tree, root model.Root) {
 		}
 	}
 	holds(t, tr, real, "HEAD", "head\n")
+}
+
+// linkedNameInside: ReadWithin of LinkedName reads the file a link inside leads
+// to, within its bound, and a link to a target that is missing is
+// fs.ErrNotExist.
+func linkedNameInside(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	for p, want := range map[string]string{
+		"state/HEAD": "head\n", "history.jsonl": "config\n", "deep/via/config": "config\n", "real/HEAD": "head\n",
+	} {
+		if data, err := tr.ReadWithin(root, p, ample, port.LinkedName); err != nil || string(data) != want {
+			t.Errorf("ReadWithin(%q, LinkedName) = %q, %v, want %q", p, data, err, want)
+		}
+	}
+	if data, err := tr.ReadWithin(root, "state/HEAD", 1, port.LinkedName); !errors.Is(err, pluginbundle.ErrOverBound) || data != nil {
+		t.Errorf("ReadWithin(state/HEAD, 1, LinkedName) = %q, %v, want no bytes and ErrOverBound", data, err)
+	}
+	if data, err := tr.ReadWithin(root, "dangling", ample, port.LinkedName); !errors.Is(err, fs.ErrNotExist) || data != nil {
+		t.Errorf("ReadWithin(dangling, LinkedName) = %q, %v, want no bytes and fs.ErrNotExist", data, err)
+	}
+}
+
+// linkedNameOutside: a link that leads out of the root, to a file that is there
+// or to none, and a link in a loop are ErrOutside with no bytes.
+func linkedNameOutside(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	paths := []string{"out/gone", "round", "round/file"}
+	for p := range BeyondFiles() {
+		paths = append(paths, "out/"+p)
+	}
+	for _, p := range paths {
+		if data, err := tr.ReadWithin(root, p, ample, port.LinkedName); !errors.Is(err, port.ErrOutside) || data != nil {
+			t.Errorf("ReadWithin(%q, LinkedName) = %q, %v, want no bytes and ErrOutside", p, data, err)
+		}
+	}
+}
+
+// namesThroughLink: the two other names follow no link, inside or out.
+func namesThroughLink(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	for _, n := range []port.Names{port.SoleName, port.AnyName} {
+		for _, p := range []string{"state/HEAD", "history.jsonl", "deep/via/config", "out/secret"} {
+			if data, err := tr.ReadWithin(root, p, ample, n); !errors.Is(err, port.ErrOutside) || data != nil {
+				t.Errorf("ReadWithin(%q, %s) = %q, %v, want no bytes and ErrOutside", p, namesWord(n), data, err)
+			}
+		}
+	}
 }
 
 func viewThroughLink(t *testing.T, tr port.Tree, root model.Root) {

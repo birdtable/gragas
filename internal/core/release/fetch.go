@@ -301,7 +301,8 @@ func noLegacy(tree port.Tree, book model.Root) error {
 }
 
 // listTree lists every file of the tree at book with its digest, in byte
-// order of path, as the release holds them: each must be a plain file within
+// order of path, as the release holds them: each must be a plain file, by any
+// of its names since a store may hard-link what it holds, within
 // the bound a release file is read to, and the tree no more than MaxEntries
 // of them. The contract is the bundle's own; a major newer than this
 // engine's ends not ready.
@@ -322,7 +323,7 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 		case len(out.Files) >= MaxEntries:
 			return List{}, refuse(FileNotPlain, "the release holds more than the %d files a release may", MaxEntries)
 		}
-		data, err := tree.ReadWithin(book, e.Path, MaxFile, port.SoleName)
+		data, err := tree.ReadWithin(book, e.Path, MaxFile, port.AnyName)
 		if err != nil {
 			return List{}, readFault(e.Path, err, FileNotPlain)
 		}
@@ -417,15 +418,12 @@ func confine(tree port.Tree, cache string, root model.Root) (model.Root, error) 
 	return book, nil
 }
 
-// readFault turns an error reading the file at p into a refusal: missing,
-// with a second name, or reached through a link; anything else is an
-// adapter's failure, said as it is.
+// readFault turns an error reading the file at p into a refusal: missing, or
+// reached through a link; anything else is an adapter's failure, said as it is.
 func readFault(p string, err error, missing Cause) error {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return refuse(missing, "the release holds no %s, which its digest list names", p)
-	case errors.Is(err, port.ErrManyNames):
-		return refuse(FileNotPlain, "the release's %s has a second name, by a hard link, and is not read", p)
 	case errors.Is(err, port.ErrOutside), errors.Is(err, port.ErrLinked):
 		return refuse(FileNotPlain, "the release's %s is reached through a link, and is not read", p)
 	}

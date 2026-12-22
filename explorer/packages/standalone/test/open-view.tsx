@@ -10,7 +10,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { expect } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import {
+  createAppRouter,
+  createPageHistory,
+  type AppRouter,
+} from "../src/router.tsx";
 import { viewIds } from "../src/views.ts";
 
 export const views = [...viewIds, "here"] as const;
@@ -45,16 +49,24 @@ function inline(file: string, text: string): void {
   blocks.push(block);
 }
 
-/** The view drawn, its data read. */
-export async function open(view: View): Promise<void> {
+/** The view drawn, its data read: in the standalone shell, or in the iframe
+ * entry's embed mode, wired as entry-embed.ts wires it. */
+export async function open(
+  view: View,
+  { embed = false }: Readonly<{ embed?: boolean }> = {},
+): Promise<void> {
   inline("bundle.json", bundleText);
   inline("report.json", reportText);
-  window.location.hash = addresses[view];
+  window.location.hash = embed ? `${addresses[view]}?embed=1` : addresses[view];
   const source: DataSource = {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
+  router = createAppRouter({
+    client: createExplorerClient(),
+    source,
+    ...(embed ? { history: createPageHistory(["embed"]), embed } : {}),
+  });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

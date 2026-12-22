@@ -27,7 +27,7 @@ $ gragas
     gragas baseline <id> --count <n>          show the plan
     gragas baseline <id> --count <n> --apply  lower the count
     gragas upgrade                            show the plan
-    gragas upgrade --json                     the plan as JSON
+    gragas upgrade --to 1.2.0                 plan the move to that release
     gragas fetch                              say what it would fetch
     gragas fetch --apply                      fetch it
     gragas contract validate <file>           check a document
@@ -72,7 +72,7 @@ $ gragas
     preset [--flags]                      Write every tool's preset from the rulebook's bindings
     status                                Say what applies to this project and which versions are in play
     tools                                 List the tools the rules bind to
-    upgrade                               Show the plan of moving a project's lock to the release its pin names
+    upgrade [--flags]                     Show the plan of moving a project to a newer release of its rulebook
     version                               Print this build
     waive <rule> [--flags]                Waive a rule for a path, with a reason and an end date
          

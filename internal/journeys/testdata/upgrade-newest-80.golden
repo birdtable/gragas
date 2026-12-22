@@ -1,0 +1,23 @@
+$ gragas upgrade
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+What changes
+  the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release
+  release 1.0.0 is the target: the newest the source lists, with no installed
+  build found
+  .gragas/pin.json moves from release 0.9.0 to 1.0.0, held to content_hash
+  t2:3aa03faa93f545c8769875fb4c2fc6f5650f271f848d5c8d9c478d3c6b8f9ce7, which the
+  source gives: the project holds no record of this release
+  release 1.0.0 is not withdrawn, as the source's list says now
+  rule std.errors.2: should to must
+  rule std.errors.3: active to retired
+
+What is written where
+  nothing: this build plans an upgrade and does not apply it yet
+
+  declined   nothing was changed: this build shows the plan and does not apply
+  it
+    gragas status
+--- stderr
