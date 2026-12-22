@@ -351,21 +351,54 @@ func firstWhy(a, b model.Reason) model.Reason {
 	return b
 }
 
+// mostFolders is the most folders the files of one batch lie in: a tool may
+// take one folder a run, and a plan holds a bounded number of steps.
+const mostFolders = 16
+
 // batchesOf groups the indexes of cases so that no group places two files at
-// one path or one inside another.
+// one path or one inside another, or lies in more than mostFolders folders. A
+// case that alone lies in more is a group of its own.
 func batchesOf(todo []placed) [][]int {
 	var groups [][]int
-	var used []map[string]bool
+	var used, folders []map[string]bool
 	for i, p := range todo {
-		at := p.c.Binding.PairPath
-		g := slices.IndexFunc(used, func(u map[string]bool) bool { return !crowded(u, at) })
-		if g < 0 {
-			groups, used, g = append(groups, nil), append(used, map[string]bool{}), len(groups)
+		at, in := p.c.Binding.PairPath, foldersOf(p)
+		g := 0
+		for ; g < len(groups); g++ {
+			if !crowded(used[g], at) && joined(folders[g], in) <= mostFolders {
+				break
+			}
+		}
+		if g == len(groups) {
+			groups, used, folders = append(groups, nil), append(used, map[string]bool{}), append(folders, map[string]bool{})
 		}
 		groups[g] = append(groups[g], i)
 		used[g][at] = true
+		for f := range in {
+			folders[g][f] = true
+		}
 	}
 	return groups
+}
+
+// foldersOf is the folders the files of either side of p lie in.
+func foldersOf(p placed) map[string]bool {
+	out := map[string]bool{}
+	for _, f := range slices.Concat(p.pl.Good, p.pl.Bad) {
+		out[path.Dir(f.Path)] = true
+	}
+	return out
+}
+
+// joined is how many folders a and b are together.
+func joined(a, b map[string]bool) int {
+	n := len(a)
+	for f := range b {
+		if !a[f] {
+			n++
+		}
+	}
+	return n
 }
 
 // crowded is whether at is a path of used, or above or below one.
@@ -426,6 +459,9 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	if side.ToolVersion != j.Version {
 		return nil, model.ReasonToolMissing, nil
 	}
+	// The scratch folder's name says nothing to the reader of what the tool
+	// said, and takes up the room its own words need.
+	side.Why = strings.ReplaceAll(side.Why, sc.Dir+"/", "")
 	if err := held(side); err != nil {
 		return nil, "", err
 	}
@@ -457,7 +493,7 @@ func held(s Side) error {
 		}
 	}
 	if !s.Ran {
-		return fmt.Errorf("%w: the plugin says the tool did not run over the examples: %s", ErrOutput, clip(s.Why))
+		return fmt.Errorf("%w: the plugin says the tool did not run over the examples: %s", ErrOutput, quoted(s.Why))
 	}
 	read := slices.ContainsFunc(s.Findings, func(f plugin.Finding) bool { return f.Path != nil })
 	ran := false
@@ -474,6 +510,16 @@ func held(s Side) error {
 		return fmt.Errorf("%w: the plugin's read ran no step of the tool, so it did not say clean", ErrOutput)
 	}
 	return nil
+}
+
+// quoted is what a plugin said of a run that did not happen, as a screen may
+// print it, cut after mostQuoted characters.
+func quoted(why string) string {
+	const mostQuoted = 400
+	if runes := []rune(why); len(runes) > mostQuoted {
+		return plugin.Shown(string(runes[:mostQuoted])) + fmt.Sprintf("... (cut at %d characters)", mostQuoted)
+	}
+	return plugin.Shown(why)
 }
 
 // fixturesOf is the files of one side of a batch, those of the config set left

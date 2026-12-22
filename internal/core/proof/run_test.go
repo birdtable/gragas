@@ -945,3 +945,72 @@ func TestJudgedIsToldOfEveryCaseAsItIsJudged(t *testing.T) {
 	}
 	r.free(t)
 }
+
+// A tool may take one folder a run, and a plan holds a bounded number of
+// steps, so a batch lies in a bounded number of folders.
+// Risk: a book with many pairs cannot be proven at all.
+func TestABatchLiesInABoundedNumberOfFolders(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		cases, folders, batches int
+	}{
+		"as many folders as one batch holds": {16, 16, 1},
+		"one folder over":                    {17, 17, 2},
+		"a side of a large book":             {40, 40, 3},
+		"many files of one folder":           {40, 1, 1},
+		"two files a folder":                 {32, 16, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t)
+			var cases []proof.Case
+			for i := range c.cases {
+				cases = append(cases, theCase(3, fmt.Sprintf("src/d%d/f%d.go", i%c.folders, i)))
+			}
+			for n := 1; n <= 2*c.batches; n++ {
+				r.say(n, "")
+			}
+			got, err := r.run(model.Isolated, cases...)
+			if err != nil || len(got) != c.cases {
+				t.Fatalf("Run = %d cells, %v, want %d", len(got), err, c.cases)
+			}
+			if len(r.calls) != 2*c.batches {
+				t.Errorf("%d reads, want %d: two sides of %d batches", len(r.calls), 2*c.batches, c.batches)
+			}
+		})
+	}
+}
+
+// What the plugin says of a tool that did not run is shown far enough to act
+// on, as other outside text is, and says where it is cut.
+// Risk: a hosted run fails on words nobody can read, or one that drives the
+// terminal.
+func TestAToolThatDidNotRunIsQuotedFarEnoughToActOn(t *testing.T) {
+	t.Parallel()
+	said := func(t *testing.T, why string) string {
+		t.Helper()
+		r := newRig(t)
+		s := sideRan(1)
+		s.Ran, s.Why = false, why
+		r.script(1, s, nil)
+		_, err := r.run(model.Isolated, theCase(3, "src/a.go"))
+		if !errors.Is(err, proof.ErrOutput) {
+			t.Fatalf("Run = %v, want ErrOutput", err)
+		}
+		return err.Error()
+	}
+	t.Run("whole, escaped, and without the scratch folder", func(t *testing.T) {
+		t.Parallel()
+		got := said(t, "typechecking error: named files must be .go files: "+scratch(1)+"/src/a.go\n\x1b[31mred")
+		if want := `named files must be .go files: src/a.go\n\x1b[31mred`; !strings.HasSuffix(got, want) {
+			t.Errorf("%q does not end %q", got, want)
+		}
+	})
+	t.Run("cut, and it says so", func(t *testing.T) {
+		t.Parallel()
+		got := said(t, strings.Repeat("x", 399)+"yz")
+		if !strings.Contains(got, "xy... (cut at 400 characters)") || strings.Contains(got, "yz") {
+			t.Errorf("%q, want the first 400 characters and that it is cut", got)
+		}
+	})
+}
