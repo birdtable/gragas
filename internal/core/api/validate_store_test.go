@@ -59,7 +59,7 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 	w := porttesting.NewWorld(t)
 	w.SeedStore(porttesting.StoreSeed{})
 	root := w.Seed("/book", map[string]string{"rules.jsonl": "{}\n", "bindings.jsonl": "{}\n", "notes.txt": "x"})
-	got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root)
+	got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root, "")
 	if err != nil || len(got) != 0 {
 		t.Fatalf("findings %v, err %v; want none", got, err)
 	}
@@ -70,7 +70,7 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 
 	// a Load the store refuses is one finding that carries its words
 	w.SeedStore(porttesting.StoreSeed{Refuses: errors.New("a binding sets an option no binding declares")})
-	got, err = coreapi.ValidateTables(context.Background(), w.Ports(), root)
+	got, err = coreapi.ValidateTables(context.Background(), w.Ports(), root, "")
 	if err != nil || len(got) != 1 || !strings.Contains(got[0].Msg, "no binding declares") {
 		t.Errorf("findings %v, err %v; want one finding with the store's words", got, err)
 	}
@@ -79,17 +79,17 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 	// one that failed
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
-	if got, err := coreapi.ValidateTables(gone, w.Ports(), root); err == nil || got != nil {
+	if got, err := coreapi.ValidateTables(gone, w.Ports(), root, ""); err == nil || got != nil {
 		t.Errorf("a context that is over: findings %v, err %v; want an error", got, err)
 	}
 	// a context that ends while the store loads is the same error, and not a
 	// finding about the rulebook
-	if got, err := coreapi.ValidateTables(&endsAfterOneLook{Context: context.Background()}, w.Ports(), root); !errors.Is(err, context.Canceled) || got != nil {
+	if got, err := coreapi.ValidateTables(&endsAfterOneLook{Context: context.Background()}, w.Ports(), root, ""); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("a context that ends during Load: findings %v, err %v; want an error matching context.Canceled", got, err)
 	}
 	// the engine's own failure during the load is an error too, not a finding
 	w.SeedStore(porttesting.StoreSeed{Fails: errors.New("the store could not start")})
-	if got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root); err == nil || got != nil || errors.Is(err, port.ErrRulebookRefused) {
+	if got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root, ""); err == nil || got != nil || errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("an engine failure: findings %v, err %v; want an error that is not a refusal", got, err)
 	}
 }
@@ -118,7 +118,7 @@ func TestValidateTablesReadsTheFolderThatHoldsTheRulebookTable(t *testing.T) {
 	w := porttesting.NewWorld(t)
 	w.SeedStore(porttesting.StoreSeed{Refuses: errors.New("rules.jsonl line 2")})
 	root := w.Seed("/book", map[string]string{"book/rulebook.jsonl": "{}\n", "book/rules.jsonl": "{}\n", "rules.jsonl": "stray\n"})
-	got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root)
+	got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root, "")
 	if err != nil || len(got) != 1 || !strings.HasPrefix(got[0].Msg, "book: ") {
 		t.Fatalf("findings %v, err %v; want one that begins with the folder", got, err)
 	}
@@ -127,7 +127,7 @@ func TestValidateTablesReadsTheFolderThatHoldsTheRulebookTable(t *testing.T) {
 		t.Errorf("the store was handed %+v, want the folder's two files", loads)
 	}
 	two := w.Seed("/two", map[string]string{"a/rulebook.jsonl": "{}\n", "b/rulebook.jsonl": "{}\n"})
-	if _, err := coreapi.ValidateTables(context.Background(), w.Ports(), two); err == nil || !strings.Contains(err.Error(), "keep one") {
+	if _, err := coreapi.ValidateTables(context.Background(), w.Ports(), two, ""); err == nil || !strings.Contains(err.Error(), "keep one") {
 		t.Errorf("err %v, want the two folders named", err)
 	}
 }

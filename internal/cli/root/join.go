@@ -64,7 +64,7 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	if err != nil {
 		return got, fmt.Errorf("validate: %w", err)
 	}
-	tables, err := coreapi.ValidateTables(ctx, world, root)
+	tables, err := coreapi.ValidateTables(ctx, world, root, k.s.p.Config.NamesFile)
 	if err != nil {
 		return got, fmt.Errorf("validate: %w", err)
 	}

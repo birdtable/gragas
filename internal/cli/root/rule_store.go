@@ -99,6 +99,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 		return s.end(ending{word: model.NotReady, what: "git names no one to make the change as: " + err.Error(), next: "git config user.name"})
 	}
 	plan, err := mk(root, id.Name+" <"+id.Email+">", s.p.World.Clock.Now())
+	err = coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err)
 	var refused *model.RuleRefused
 	switch {
 	case errors.As(err, &refused):
@@ -112,7 +113,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	if !applyGiven(c) {
 		return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: "gragas " + plan.Command + " --apply"})
 	}
-	if err := coreapi.ApplyRuleStore(ctx, s.p.World, root, plan); err != nil {
+	if err := coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, coreapi.ApplyRuleStore(ctx, s.p.World, root, plan)); err != nil {
 		if errors.As(err, &refused) {
 			return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
 		}
