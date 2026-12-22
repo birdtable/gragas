@@ -5,7 +5,7 @@
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
-import { commands, page, userEvent } from "vitest/browser";
+import { commands, page, server, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
@@ -17,6 +17,12 @@ import {
   viewIds,
   type NavigateDetail,
 } from "../src/index.ts";
+import {
+  faintPair,
+  letThrough,
+  letThroughEnds,
+  letThroughTests,
+} from "../../core/test/webkit-let-through.ts";
 
 const say = createMessages("en");
 const base = `${location.origin}/hosted/`;
@@ -56,6 +62,23 @@ afterEach(() => {
   worker.resetHandlers();
   for (const node of added.splice(0)) node.remove();
 });
+
+// The sweep's findings, less the one WebKit on macOS let-through.
+async function swept(): Promise<string[]> {
+  return letThrough(
+    await findings("view", measured),
+    {
+      test: expect.getState().currentTestName ?? "",
+      platform: server.platform,
+      browser: server.browser,
+      today: new Date(),
+    },
+    (line) => {
+      // eslint-disable-next-line no-console -- each name let through is said in the run's output
+      console.warn(line);
+    },
+  );
+}
 
 function mount(attributes: Readonly<Record<string, string>>): HTMLElement {
   define();
@@ -132,6 +155,59 @@ describe("the entry", () => {
   });
 });
 
+describe("the WebKit on macOS let-through", () => {
+  const listed = "a light host page on a dark system > rulebooks is readable";
+  const rule = "color-contrast (incomplete)";
+  const mac = {
+    test: listed,
+    platform: "darwin",
+    browser: "webkit",
+    today: new Date(`${letThroughEnds}T23:00:00Z`),
+  };
+  const run = (
+    found: readonly string[],
+    over: Partial<typeof mac> = {},
+  ): { left: string[]; said: string[] } => {
+    const said: string[] = [];
+    const left = letThrough(found, { ...mac, ...over }, (l) => said.push(l));
+    return { left, said };
+  };
+
+  test("takes one undecided rule from a listed test on macOS WebKit, and nothing else", () => {
+    expect(run([rule])).toEqual({
+      left: [],
+      said: [`let through, ${rule}: ${listed}`],
+    });
+    expect(run([]).said).toEqual([
+      `no longer needs the let-through: ${listed}`,
+    ]);
+    const others = ["color-contrast", "label (incomplete)"];
+    expect(run([...others, rule]).left).toEqual(others);
+    for (const over of [
+      { test: `${listed} too` },
+      { platform: "linux" },
+      { browser: "chromium" },
+      { today: new Date("2027-01-06T00:00:00Z") },
+    ])
+      expect(run([rule], over)).toEqual({ left: [rule], said: [] });
+  });
+
+  test("the low-contrast plant is undecided on macOS WebKit alone, until the end date", () => {
+    expect(faintPair(mac)).toBe(rule);
+    for (const over of [
+      { platform: "linux" },
+      { browser: "chromium" },
+      { today: new Date("2027-01-06T00:00:00Z") },
+    ])
+      expect(faintPair({ ...mac, ...over })).toBe("color-contrast");
+  });
+
+  test("the list holds 13 tests and has not run out", () => {
+    expect(new Set(letThroughTests).size).toBe(13);
+    expect(new Date().toISOString().slice(0, 10) <= letThroughEnds).toBe(true);
+  });
+});
+
 describe("the accessibility sweep in a plain host page", () => {
   afterAll(async () => {
     await page.viewport(414, 896);
@@ -150,7 +226,7 @@ describe("the accessibility sweep in a plain host page", () => {
             "data-theme": theme,
           });
           await ready(element, id);
-          expect(await findings("view", measured)).toEqual([]);
+          expect(await swept()).toEqual([]);
         });
       }
     }
@@ -178,7 +254,7 @@ describe("the accessibility sweep of the frames with no view", () => {
           await expect
             .poll(() => find(element, `[data-state="${state}"]`))
             .not.toBeNull();
-          expect(await findings("view", measured)).toEqual([]);
+          expect(await swept()).toEqual([]);
         });
       }
     }
@@ -199,7 +275,7 @@ describe("a light host page on a dark system", () => {
     );
     const element = mount({ src, view: id, rule: ruleId });
     await ready(element, id);
-    expect(await findings("view", measured)).toEqual([]);
+    expect(await swept()).toEqual([]);
   });
 
   test("paints the ground a host sets on the element", async () => {
