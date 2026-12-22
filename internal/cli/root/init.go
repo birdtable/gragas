@@ -131,6 +131,16 @@ func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags)
 	return 0, false
 }
 
+// besideOldLayout ends init's rulebook form over a rulebook in the old layout,
+// whose parts file is old: a new rulebook beside it would hold none of its
+// rules, and every command would read the new one. No command reads the old
+// layout or brings it over, so the next step is words and names none.
+func (s *session) besideOldLayout(old string) int {
+	return s.end(ending{word: model.NotReady,
+		what: old + " is a rulebook in the old layout, format 2, which this gragas does not read, and no command brings it over",
+		next: "start the new rulebook in a folder of its own, and move the rules by hand: docs/format/README.md says which file becomes which"})
+}
+
 func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int {
 	if code, ended := s.initHere(ctx, cmd, f); ended {
 		return code
@@ -144,6 +154,9 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	}
 	switch f.kind {
 	case kindRulebook:
+		if old := oldLayout(s.p.World.Tree); old != "" {
+			return s.besideOldLayout(old)
+		}
 	case kindProject:
 		return s.initProject(ctx, cmd, f, false)
 	default:

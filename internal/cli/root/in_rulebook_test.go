@@ -110,6 +110,54 @@ func TestInitAsksForAProjectWhereTheRulebookIsInItsOwnFolder(t *testing.T) {
 	}
 }
 
+// TestInitStartsNoRulebookBesideTheOldLayout: over a rulebook in the old layout,
+// format 2, init's rulebook form ends not ready before it asks for a name, says
+// what is there and that no command brings it over, names no command, and writes
+// nothing. A parts.yaml of the repository's own is no such rulebook, an identity
+// file beside it is "already a rulebook", and the project form stays open.
+// Risk: init makes an empty rulebook there, every command reads that one, and
+// nothing says that the old rules are in none of it.
+func TestInitStartsNoRulebookBesideTheOldLayout(t *testing.T) {
+	t.Parallel()
+	const old = " is a rulebook in the old layout, format 2, which this gragas does not read, and no command brings it over"
+	book := []string{"--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply"}
+	project := []string{"--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}
+	for name, c := range map[string]struct {
+		files []string
+		args  []string
+		says  string
+		code  int
+	}{
+		"in rulebook/":                     {files: []string{"rulebook/parts.yaml"}, args: book, says: "rulebook/parts.yaml" + old, code: exit.NotReady},
+		"in rulebook/, with no name given": {files: []string{"rulebook/parts.yaml"}, args: book[:2], says: "rulebook/parts.yaml" + old, code: exit.NotReady},
+		"in the folder, with its sources":  {files: []string{"parts.yaml", "sources.yaml"}, args: book, says: "parts.yaml" + old, code: exit.NotReady},
+		"in the folder, with its tools":    {files: []string{"parts.yaml", "tools.yaml"}, args: book, says: "parts.yaml" + old, code: exit.NotReady},
+		"a parts list of another kind":     {files: []string{"parts.yaml"}, args: book, says: "files written", code: exit.Done},
+		"an identity file beside it":       {files: []string{"rulebook/parts.yaml", "rulebook/rulebook.yaml"}, args: book, says: "already a rulebook", code: exit.NotReady},
+		"the folder is to be a project":    {files: []string{"rulebook/parts.yaml"}, args: project, says: "and not the rulebook in rulebook/", code: exit.Declined},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			held := map[string]string{}
+			for _, f := range c.files {
+				held[f] = "x\n"
+			}
+			j := inFolderOf(t, held, c.files[0], append([]string{"init"}, c.args...)...)
+			code := j.run()
+			told := j.told() + sayOf(j)
+			if code != c.code || !strings.Contains(told, c.says) {
+				t.Errorf("exit %d, want %d, saying %q\n%s", code, c.code, c.says, told)
+			}
+			if strings.HasSuffix(c.says, old) && (strings.Contains(told, "gragas init") || !strings.Contains(told, "docs/format/README.md")) {
+				t.Errorf("the next step names a command, or not the page\n%s", told)
+			}
+			if wrote := j.has("rulebook.jsonl"); wrote != (c.code == exit.Done) {
+				t.Errorf("a new rulebook was written: %v\n%s", wrote, told)
+			}
+		})
+	}
+}
+
 // TestInitAndCheckReadOneFolderAlike: in a folder that keeps a rulebook in
 // rulebook/ and has a pin with no lock, init goes the project's way, whichever
 // pin it is, and check, run after it, reads that project and not the rulebook.
