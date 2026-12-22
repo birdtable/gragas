@@ -21,6 +21,7 @@ import (
 // profile is looked for in.
 type docsSource struct {
 	rb                port.Rulebook
+	pairs             map[string][]model.RulePair
 	names             *format.Names
 	project, rulebook model.Root
 	unreleased        bool
@@ -40,25 +41,29 @@ type docsHistory struct {
 // openDocsSource reads the rulebook of ask. One that cannot be read, or has
 // findings, is ErrNotReady.
 func openDocsSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, error) {
+	var none docsSource
 	if ask.Pinned {
 		return pinnedSource(ctx, p, ask)
 	}
 	if err := refuseOpenRun(ctx, p, ask.Here); err != nil {
-		return docsSource{}, err
+		return none, err
 	}
 	rep, err := LoadBookNamed(ctx, p, ask.Here, ask.NamesFile)
 	if err != nil {
-		return docsSource{}, docsNotReady("%w", err)
+		return none, docsNotReady("%w", err)
 	}
 	if n := len(rep.Findings); n > 0 {
-		return docsSource{}, docsNotReady("the rulebook has %s; gragas validate lists them", model.Plural(n, "finding"))
+		return none, docsNotReady("the rulebook has %s; gragas validate lists them", model.Plural(n, "finding"))
 	}
 	grid, err := proof.Read(p.Tree, ask.Here, rep.Dir, gridDecoder(p, ask.contracts))
 	if err != nil {
-		return docsSource{}, maskErr(rep.names, docsNotReady("read the proof grid: %w", err))
+		return none, maskErr(rep.names, docsNotReady("read the proof grid: %w", err))
 	}
 	src := docsSource{names: rep.names, rulebook: ask.Here, unreleased: true,
 		record: docsHistory{rulebook: true, root: ask.Here, file: path.Join(rep.Dir, format.HistoryFile), entries: rep.Book.History}}
+	if src.pairs, err = docsPairs(p, project.Loaded{Rulebook: ask.Here}, rep.Dir, rep.Book.Rules, rep.names); err != nil {
+		return none, maskErr(rep.names, err)
+	}
 	src.rb, err = docsRows(ctx, p, ask.Here, rep.Book, grid, nil)
 	return src, maskErr(rep.names, err)
 }
@@ -95,6 +100,9 @@ func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, e
 	}
 	src := docsSource{names: rep.names, project: l.Root, rulebook: l.Rulebook,
 		record: docsHistory{root: l.Root, file: file, entries: entries}}
+	if src.pairs, err = docsPairs(p, l, rep.Dir, rep.Book.Rules, rep.names); err != nil {
+		return none, maskErr(rep.names, err)
+	}
 	src.rb, err = docsRows(ctx, p, l.Rulebook, rep.Book, grid, got)
 	return src, maskErr(rep.names, err)
 }
