@@ -18,38 +18,26 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// A FactsAsk is what LoadFacts loads the facts of.
-type FactsAsk struct {
-	// Start is the folder the project is found from, by the pin at PinFile.
-	Start   string
-	PinFile string
-	Names   ProjectNames
-	// Book is the rulebook's files for the store.
-	Book []model.StoreFile
-	// Named are files the facts hold beside those HEAD holds, slash separated
-	// from the project's folder.
-	Named []string
-}
-
 // LoadFacts loads the store with the rulebook's files and the project's facts:
 // its packages, its files and the tags of each, read from the project's files
 // now and written nowhere in the project. The files are those HEAD holds and
-// those ask names, so one written and not yet committed is
-// in the facts when it is named; each is read as it is on disk, and a named one
-// with no file there is refused. A change of the project changes the
-// facts' files alone, so the store's copy is named anew and built once, under
-// its lock. The answer is the store, which the caller closes, and the refusal
-// rows of the packages that declare no tag of a dimension that refuses that.
-func LoadFacts(ctx context.Context, p port.Ports, ask FactsAsk) (port.Rulebook, []model.MissingTag, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, ask.Start, ask.PinFile)
+// those of named, so one written and not yet committed is in the facts when it
+// is named; each is read as it is on disk, and a named one with no file there
+// is refused. The project is found from start by its pin. A change of the
+// project changes the facts' files alone, so the store's copy is named anew
+// and built once, under its lock. The answer is the store, which the caller
+// closes, and the refusal rows of the packages that declare no tag of a
+// dimension that refuses that.
+func LoadFacts(ctx context.Context, p port.Ports, start string, names ProjectNames, book []model.StoreFile, named []string) (port.Rulebook, []model.MissingTag, error) {
+	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, projectPinPath)
 	if err != nil {
 		return nil, nil, projectNotReady(err)
 	}
-	matchers, dims, err := readTagging(ctx, p.Store, ask.Book)
+	matchers, dims, err := readTagging(ctx, p.Store, book)
 	if err != nil {
 		return nil, nil, err
 	}
-	paths, err := factPaths(ctx, p.History, l, ask.Named)
+	paths, err := factPaths(ctx, p.History, l, named)
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: %w", err)
 	}
@@ -58,7 +46,7 @@ func LoadFacts(ctx context.Context, p port.Ports, ask FactsAsk) (port.Rulebook, 
 		return nil, nil, fmt.Errorf("facts: %w", err)
 	}
 	facts := belowFolder(all, l.Folder)
-	pkgs, err := project.Packages(p.Tree, l, project.Names(ask.Names), facts.Paths)
+	pkgs, err := project.Packages(p.Tree, l, project.Names(names), facts.Paths)
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: %w", err)
 	}
@@ -66,7 +54,7 @@ func LoadFacts(ctx context.Context, p port.Ports, ask FactsAsk) (port.Rulebook, 
 	if err != nil {
 		return nil, nil, err
 	}
-	rb, err := p.Store.Load(ctx, append(contract.Tables(), contract.ProjectTables()...), contract.TableChecks(), link.StandingDefinitions(), append(slices.Clone(ask.Book), files...))
+	rb, err := p.Store.Load(ctx, append(contract.Tables(), contract.ProjectTables()...), contract.TableChecks(), link.StandingDefinitions(), append(slices.Clone(book), files...))
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: load: %w", err)
 	}

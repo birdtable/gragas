@@ -82,11 +82,6 @@ func selected(t *testing.T, rb port.Rulebook, query string) []string {
 	return out
 }
 
-// factsAsk asks for the facts of the project at dir, the named files with them.
-func factsAsk(dir string, named ...string) coreapi.FactsAsk {
-	return coreapi.FactsAsk{Start: dir, PinFile: ".gragas/pin.json", Names: coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, Book: factsBook(), Named: named}
-}
-
 // headHolds is a history whose HEAD holds paths. A path is an object of the
 // work tree when a regular file is there, as git answers it.
 type headHolds struct {
@@ -133,7 +128,7 @@ func TestANewFileThatIsNamedIsInTheFacts(t *testing.T) {
 	p := world(nil, config.Config{})
 	p.History = headHolds{paths: &[]string{"b/.gragas/manifest.yaml", "b/old.go"}}
 	load := func(named ...string) (port.Rulebook, error) {
-		rb, _, err := coreapi.LoadFacts(t.Context(), p, factsAsk(dir, named...))
+		rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook(), named)
 		if err == nil {
 			t.Cleanup(func() {
 				if err := rb.Close(); err != nil {
@@ -183,7 +178,7 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 	load := func() (port.Rulebook, []model.MissingTag) {
 		t.Helper()
 		before := projectPaths(t, dir)
-		rb, missing, err := coreapi.LoadFacts(t.Context(), p, factsAsk(dir))
+		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook(), nil)
 		if err != nil {
 			t.Fatalf("LoadFacts: %v", err)
 		}
