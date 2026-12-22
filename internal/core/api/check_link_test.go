@@ -223,3 +223,52 @@ func TestAPluginWhoseRankFailsEndsCheckAndPresetOnTheError(t *testing.T) {
 		}
 	}
 }
+
+// TestAnEntryAPluginRefusesIsAFindingAndTheOtherToolsAreStillRead: the plugin
+// of lint-a refuses its one entry, so check lists that entry as a finding and
+// lint-a's preset as not compared, beside lint-b's preset that is not there;
+// preset still ends on the refusal, and a plugin's bug still ends check.
+// Risk: one refused entry hides every other finding, or passes as checked.
+func TestAnEntryAPluginRefusesIsAFindingAndTheOtherToolsAreStillRead(t *testing.T) {
+	t.Parallel()
+	rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1) +
+		"    pairs:\n      - number: 1\n        target: source\n" +
+		"    bindings:\n      - tool: lint-b\n        target: source\n        key: log-once\n        severity: error\n"
+	for _, code := range []plugin.Code{plugin.CodeRefused, plugin.CodeBug} {
+		w, root := linkCheckWorld(t, rules, false)
+		p := servedBy(w, root, "standin", "1.0.0", "lint-a")
+		p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+		p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
+			return plugin.PresetResponse{}, &plugin.CallError{Code: code, Message: "no row for it", Path: "/entries/0/value"}
+		}
+		b := servedBy(w, root, "b-lint", "1.0.0", "lint-b")
+		b.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+		ports := w.Ports()
+		out, ref, err := coreapi.CheckRulebook(context.Background(), ports, coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
+			OpenHistory: func() (port.History, error) { return ports.History, nil }})
+		if code == plugin.CodeBug {
+			if err == nil || !strings.Contains(err.Error(), "lint-a could not write its preset") {
+				t.Errorf("a bug: check = %+v, %v, %v; want the plugin's error", out.Gate, ref, err)
+			}
+			continue
+		}
+		if ref != nil || err != nil || out.Word() != model.Findings || !slices.Equal(linkKinds(out.Gate), []model.GateKind{model.GatePreset, model.GateRefused}) {
+			t.Fatalf("check = %+v, %v, %v; want lint-b's preset and lint-a's refusal", out.Gate, ref, err)
+		}
+		f := out.Gate[len(out.Gate)-1]
+		for _, want := range []string{"lint-a", "wrap-errors", "go.errors.1", "no row for it", "first refusal"} {
+			if !strings.Contains(f.Msg, want) {
+				t.Errorf("the finding %q does not say %q", f.Msg, want)
+			}
+		}
+		if f.Rule != "go.errors.1" || f.Fix != "gragas rebind go.errors.1" || out.Presets != 1 {
+			t.Errorf("finding = %+v, %d presets compared", f, out.Presets)
+		}
+		if !slices.ContainsFunc(out.Unavailable, func(u model.Unavailable) bool { return u.Name == "the preset of lint-a" }) {
+			t.Errorf("lint-a's preset is not listed as unchecked: %+v", out.Unavailable)
+		}
+		if _, _, err := coreapi.Preset(context.Background(), ports, changeAsk(root, "gragas preset")); err == nil || !strings.Contains(err.Error(), "lint-a could not write its preset") {
+			t.Errorf("preset = %v; want it to refuse", err)
+		}
+	}
+}
