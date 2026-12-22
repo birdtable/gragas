@@ -220,9 +220,11 @@ vars:
   # A caller's go environment reaches every go command of a member (GOFLAGS -run, -skip or -short empties a run; GOWORK,
   # GOTOOLCHAIN and GOPROXY change what is built and from where), and go-task 3.54.0 lets the caller's value win over env:. So
   # the env: below sets the four, and the first step of each tier refuses a caller's value that is not the Taskfile's (GOPROXY
-  # may also be off, as pre-commit sets it), before any member runs. GOTOOLCHAIN is the toolchain go.mod asks for, named (a test holds the two
-  # together): auto is no pin, and local would run the machine's older go (govulncheck found go1.27.3's net/http fault where
-  # go1.27.4 is clean). A variable the caller sets empty is refused too: it beats env:.
+  # may also be off, as pre-commit sets it), before any member runs. The proxy is named without direct, the value
+  # birdtable/ci's go-lib sets for every job; GOPRIVATE still sends a private module past it. GOTOOLCHAIN is the
+  # toolchain go.mod asks for, named (a test holds the two together): auto is no pin, and local would run the machine's
+  # older go (govulncheck found go1.27.3's net/http fault where go1.27.4 is clean). A variable the caller sets empty is
+  # refused too: it beats env:.
   # GOFLAGS may also be a lone -p=<n>, n a positive integer (skein's build and lint jobs set ' -p=2' to cap the load on the
   # shared machine), alone or after -mod=readonly: -p changes how many builds run at once, never what is built or run, so
   # it is the one flag a caller may bring. Every other flag, and -p=0 or -p=two, is refused as before.
@@ -232,7 +234,7 @@ vars:
     goflags_p || guard GOFLAGS "${GOFLAGS:-}" -mod=readonly
     guard GOTOOLCHAIN "${GOTOOLCHAIN:-}" go1.27.5
     guard GOWORK "${GOWORK:-}" off
-    guard GOPROXY "${GOPROXY:-}" "https://proxy.golang.org,direct" off
+    guard GOPROXY "${GOPROXY:-}" "https://proxy.golang.org" off
   # A test member writes no file: hatch tests holds the run's stream in memory. None may go under .tools/bin:
   # Go's test cache keys a test that stats or opens a directory on its modification time, and a file made and removed in
   # .tools/bin on every run moved it, so every run missed for the packages that read .tools/bin
@@ -251,7 +253,7 @@ env:
   GOFLAGS: -mod=readonly
   GOTOOLCHAIN: go1.27.5
   GOWORK: "off"
-  GOPROXY: '{{if eq .NO_NETWORK "1"}}off{{else}}https://proxy.golang.org,direct{{end}}'
+  GOPROXY: '{{if eq .NO_NETWORK "1"}}off{{else}}https://proxy.golang.org{{end}}'
 
 # tests.selection.1, declared: push runs the whole suite through Go's test cache, so a
 # package whose inputs did not change is replayed, not re-run. The setting and the
