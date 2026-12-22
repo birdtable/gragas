@@ -2,7 +2,8 @@
 // page breaks, and of those the engine could not decide. The library's focus guards (WebKit gives them a button role and
 // no name) are its own inert edge elements, not a view's markup.
 import axe from "axe-core";
-import { weighed } from "./contrast.ts";
+import { expect } from "vitest";
+import { ratio, weighed } from "./contrast.ts";
 
 /** The rules that judge a whole page, which a view drawn alone is not. */
 const pageRules = [
@@ -73,6 +74,20 @@ function reasonOf({ any }: axe.NodeResult): unknown {
     : undefined;
 }
 
+/** Says each pair measured here, so that a run tells which reasons it took. */
+function say(element: Element, reason: unknown, found: string): void {
+  // eslint-disable-next-line no-console -- read in a hosted run's output
+  console.error(
+    JSON.stringify({
+      test: expect.getState().currentTestName,
+      measured: element.outerHTML.slice(0, 120),
+      reason,
+      ratio: Math.round(ratio(element) * 100) / 100,
+      found,
+    }),
+  );
+}
+
 /** The violations and, marked as incomplete, what the engine could not decide,
  * which is a finding too (web.accessibility.1) unless `settled` holds for every
  * element it names. A pair left undecided for a reason of layout alone is
@@ -89,7 +104,9 @@ export async function findings(
       if (node.element === undefined) return true;
       if (settled(result.id, node.element)) return false;
       if (result.id !== "color-contrast") return true;
-      const found = weighed(node.element, reasonOf(node));
+      const reason = reasonOf(node);
+      const found = weighed(node.element, reason);
+      if (found !== "open") say(node.element, reason, found);
       if (found === "broken") violated.add(result.id);
       return found === "open";
     });

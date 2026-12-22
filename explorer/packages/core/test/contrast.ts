@@ -99,7 +99,11 @@ export function measured(rule: string, el: Element): boolean {
  * any other reason something may lie between the text and its ground.
  * pseudoContent never goes on it: a pseudo-element, like a box that takes no
  * pointer, is not seen by the hit test below (uncovered). */
-export const layoutReasons: readonly string[] = [];
+export const layoutReasons: readonly string[] = [
+  "elmPartiallyObscured",
+  "elmPartiallyObscuring",
+  "bgOverlap",
+];
 
 /** Whether nothing lies over the text, or between it and `painter`: at the
  * middle and both ends of every box of it, the first thing hit is the element
