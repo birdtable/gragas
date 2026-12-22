@@ -107,3 +107,27 @@ func (c *endsAfterOneLook) Err() error {
 	}
 	return nil
 }
+
+// TestValidateTablesReadsTheFolderThatHoldsTheRulebookTable: the table files
+// are those of the folder with rulebook.jsonl, a refusal there names the
+// folder, and two such folders at one depth are an error.
+// Risk: a rulebook kept in a folder is never checked, or a stray file at the
+// root is checked in its place.
+func TestValidateTablesReadsTheFolderThatHoldsTheRulebookTable(t *testing.T) {
+	t.Parallel()
+	w := porttesting.NewWorld(t)
+	w.SeedStore(porttesting.StoreSeed{Refuses: errors.New("rules.jsonl line 2")})
+	root := w.Seed("/book", map[string]string{"book/rulebook.jsonl": "{}\n", "book/rules.jsonl": "{}\n", "rules.jsonl": "stray\n"})
+	got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root)
+	if err != nil || len(got) != 1 || !strings.HasPrefix(got[0].Msg, "book: ") {
+		t.Fatalf("findings %v, err %v; want one that begins with the folder", got, err)
+	}
+	loads := w.StoreLoaded()
+	if len(loads) != 1 || len(loads[0].Files) != 2 || string(loads[0].Files[1].Data) != "{}\n" {
+		t.Errorf("the store was handed %+v, want the folder's two files", loads)
+	}
+	two := w.Seed("/two", map[string]string{"a/rulebook.jsonl": "{}\n", "b/rulebook.jsonl": "{}\n"})
+	if _, err := coreapi.ValidateTables(context.Background(), w.Ports(), two); err == nil || !strings.Contains(err.Error(), "keep one") {
+		t.Errorf("err %v, want the two folders named", err)
+	}
+}
