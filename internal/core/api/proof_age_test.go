@@ -2,10 +2,13 @@ package coreapi_test
 
 import (
 	"maps"
+	"path"
+	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -109,5 +112,50 @@ func TestCheckSaysAToolWhoseProofAgeItDidNotCompare(t *testing.T) {
 	}
 	if len(out.Proof) != 0 || len(said) != 1 || !strings.Contains(said[0], "lint-a") || !strings.Contains(said[0], "not compared") {
 		t.Fatalf("findings %+v, said %q; want no finding and lint-a said once as not compared", out.Proof, said)
+	}
+}
+
+// TestAReleaseLeavesOutAProofMadeOnOtherInputs: a release of the book prove
+// proved carries the cell; after its pair changed it carries none, in the
+// bundle's grid and in the binding's proof, and lists the binding with why.
+// Risk: a release that says proven of what was never run.
+func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
+	t.Parallel()
+	grid := provedGrid(t, proveRules(), nil)
+	for name, tc := range map[string]struct {
+		good  string
+		cells int
+		told  bool
+	}{
+		"the same pair": {"package x\n", 1, false},
+		"another pair":  {"package y\n", 0, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
+			pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json", "v2/document-bundle.schema.json", "v2/document-changelog.schema.json")...)
+			assets := map[string]string{"release/actions.json": actionsTable(t)}
+			for file, body := range filesBelow(t, bundleSchemas) {
+				assets[path.Join(contract.SchemaDir, "v2", file)] = body
+			}
+			pw.w.SeedAssets(assets)
+			// a release copies the plugin, so it is read as the lock holds it
+			ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}
+			pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
+			ask := planAsk(t, pw.root, coreapi.Releases{Contracts: pw.ports.Schema})
+			got, err := coreapi.PlanRelease(t.Context(), pw.ports, ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Bundle.Grid.Cells) != tc.cells || len(got.Bundle.Proofs) != tc.cells {
+				t.Errorf("the release holds %d cells and %d proofs, want %d of each", len(got.Bundle.Grid.Cells), len(got.Bundle.Proofs), tc.cells)
+			}
+			old := slices.ContainsFunc(got.Told, func(s string) bool {
+				return strings.Contains(s, "go.errors.1") && strings.Contains(s, "lint-a 2.5.0, which is older than what it was proven on")
+			})
+			if old != tc.told {
+				t.Errorf("told %q, want the old proof listed: %v", got.Told, tc.told)
+			}
+		})
 	}
 }

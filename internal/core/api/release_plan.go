@@ -17,6 +17,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -151,6 +152,8 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		plan.Level = got.Bumped.Level.String()
 	}
 	bundleAsk.Release.Version = plan.Version
+	var aged proofAge
+	bundleAsk.aged = &aged
 	if plan.Bundle, err = AssembleBundle(ctx, p, bundleAsk); err != nil {
 		return ReleasePlan{}, err
 	}
@@ -162,7 +165,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
 	plan.Refused = append(refusedOf(plan, got), versionRefusals(rep, plan)...)
-	plan.Told = told(plan.Bundle, got.Bumped, expected)
+	plan.Told = told(plan.Bundle, aged, got.Bumped, expected)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
@@ -249,18 +252,12 @@ func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 }
 
 // told is what a release is listed with and not refused over.
-func told(b model.Bundle, bumped release.Bumped, expected *release.Level) []string {
+func told(b model.Bundle, aged proofAge, bumped release.Bumped, expected *release.Level) []string {
 	var out []string
 	if e := b.Book.Identity.Extends; e != nil && !model.PortableSource(e.Source) {
 		out = append(out, fmt.Sprintf("the release names no source for its parent %s: a release carries an https:// or ssh:// address, and rulebook.yaml gives none", e.Rulebook))
 	}
-	for _, r := range b.Book.Rules {
-		for _, x := range r.Bindings {
-			if _, ok := b.Proofs[x.Ref(r.ID)]; !ok && x.Rung < model.MaxRung {
-				out = append(out, fmt.Sprintf("%s ships a binding of %s with no proof", r.ID, x.Tool))
-			}
-		}
-	}
+	out = append(out, unproven(b, aged)...)
 	if expected != nil && !bumped.First && release.Exceeds(bumped.Level, *expected) {
 		out = append(out, fmt.Sprintf("the bump is %s, larger than the %s expected", bumped.Level, *expected))
 	}
@@ -270,6 +267,27 @@ func told(b model.Bundle, bumped release.Bumped, expected *release.Level) []stri
 				out = append(out, fmt.Sprintf("the tested set holds %s %s, which no proof column holds", v.Name, v.Version))
 			}
 		}
+	}
+	return out
+}
+
+// unproven is each binding that ships with no proof, or without one that is
+// older than what it was proven on, and each tool whose proofs' age was not
+// compared.
+func unproven(b model.Bundle, aged proofAge) []string {
+	var out []string
+	for _, r := range b.Book.Rules {
+		for _, x := range r.Bindings {
+			if _, ok := b.Proofs[x.Ref(r.ID)]; !ok && x.Rung < model.MaxRung {
+				out = append(out, fmt.Sprintf("%s ships a binding of %s with no proof", r.ID, x.Tool))
+			}
+			for _, v := range aged.versionsOf(proof.BindingText(x.Ref(r.ID))) {
+				out = append(out, fmt.Sprintf("%s ships a binding of %s without its proof under %s %s, which is older than what it was proven on: gragas prove --apply", r.ID, x.Tool, x.Tool, v))
+			}
+		}
+	}
+	for _, u := range aged.unavailable() {
+		out = append(out, u.Name+" was "+u.Reason)
 	}
 	return out
 }

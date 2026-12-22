@@ -127,6 +127,32 @@ func inputsOf(jobs []proof.Job) map[model.CellKey][]model.Digest {
 	return out
 }
 
+// currentCells is the cells of cells that are not stale, for a release, and
+// sets ask.aged.
+func currentCells(ctx context.Context, p port.Ports, ask BundleAsk, rep BookReport, cells []model.Cell) ([]model.Cell, error) {
+	aged, err := agedCells(ctx, p, ask.Root, rep, cells)
+	if err != nil {
+		return nil, err
+	}
+	if ask.aged != nil {
+		*ask.aged = aged
+	}
+	return slices.DeleteFunc(cells, func(c model.Cell) bool { return aged.stale[c.Key()] }), nil
+}
+
+// versionsOf is the tool versions under which the binding of text has a cell
+// that is stale, in order.
+func (a proofAge) versionsOf(text string) []string {
+	var out []string
+	for key := range a.stale {
+		if key.Binding == text {
+			out = append(out, key.ToolVersion)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // unavailable says, once a tool, that its cells' age was not compared and why,
 // so no reader takes silence for up to date.
 func (a proofAge) unavailable() []model.Unavailable {

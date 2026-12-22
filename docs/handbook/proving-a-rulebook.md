@@ -37,7 +37,7 @@ The dry run lists the cases, says how many cells are kept, names each tool this 
 
 A run ends done when every cell passes or is reviewed. It ends on findings when a cell failed or was not run.
 
-A cell is kept, and not run again, while its inputs have not changed; `--rerun` runs it again. A cell of a tool that is not run is kept as it stands, and the note says that its result is from an earlier run and was not checked again. `gragas check` compares each cell with the inputs of today, running no tool: one that differs is a finding, proof not run, and a tool it could not compare is named with why.
+A cell is kept, and not run again, while its inputs have not changed; `--rerun` runs it again. A cell of a tool that is not run is kept as it stands, and the note says that its result is from an earlier run and was not checked again. `gragas check` compares each cell with the inputs of today, running no tool: one that differs is a finding, proof not run, and a tool it could not compare is named with why. `gragas release` leaves such a cell out of the release, and lists the binding it was of.
 
 ## "Not run"
 
