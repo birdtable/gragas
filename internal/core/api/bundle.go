@@ -234,29 +234,40 @@ func readContent(ctx context.Context, p port.Ports, rs Releases, pin pinned, got
 	return bundleContent(doc), nil
 }
 
-// listedBundle is the bytes of the release's bundle, read again as the
-// release's own check reads each file, one plain file within MaxFile, once
-// they have the digest its list gives: a release that lists no bundle is
-// refused, and so is one whose bundle changed after the list was held to
-// it, between the check and this read.
+// listedBundle is the bytes of the release's bundle (listedFile).
 func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
-	want := ""
-	for _, e := range got.List.Files {
-		if e.Path == BundlePath {
-			want = e.Digest
-		}
-	}
+	return listedFile(tree, got, BundlePath, "none of its rules can be read")
+}
+
+// listedFile is the bytes of the file at in the release, read again as the
+// release's own check reads each file, one plain file within MaxFile, once
+// they have the digest its list gives: a release that does not list it is
+// refused, saying what follows, and so is one whose file changed after the
+// list was held to it, between the check and this read.
+func listedFile(tree port.Tree, got release.Fetched, at, follows string) ([]byte, error) {
+	want := listedDigest(got, at)
 	if want == "" {
-		return nil, &release.Refused{Cause: release.FileMissing, Msg: "the release lists no " + BundlePath + ", so none of its rules can be read"}
+		return nil, &release.Refused{Cause: release.FileMissing, Msg: "the release lists no " + at + ", so " + follows}
 	}
-	data, err := tree.ReadWithin(got.Root, BundlePath, release.MaxFile, port.AnyName)
+	data, err := tree.ReadWithin(got.Root, at, release.MaxFile, port.AnyName)
 	if err != nil {
-		return nil, fmt.Errorf("read %s of the release: %w", BundlePath, err)
+		return nil, fmt.Errorf("read %s of the release: %w", at, err)
 	}
 	if digest.Hex(data) != want {
-		return nil, &release.Refused{Cause: release.FileChanged, Msg: BundlePath + " changed after the release was held to its fingerprint, and it is not read"}
+		return nil, &release.Refused{Cause: release.FileChanged, Msg: at + " changed after the release was held to its fingerprint, and it is not read"}
 	}
 	return data, nil
+}
+
+// listedDigest is the digest the release's list gives the file at, "" when it
+// does not list it.
+func listedDigest(got release.Fetched, at string) string {
+	for _, e := range got.List.Files {
+		if e.Path == at {
+			return e.Digest
+		}
+	}
+	return ""
 }
 
 // parentBundle is the bundle of the book's parent: nil for a book that is no

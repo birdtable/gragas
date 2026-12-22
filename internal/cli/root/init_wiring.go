@@ -7,7 +7,6 @@ package root
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -66,12 +65,12 @@ func wiringLabel(l model.WiringLine) string {
 	return string(l.Kind)
 }
 
-// wiringEnded ends a run whose wiring could not be made. A plugin not
-// approved is not ready, with the step that approves it, as preset ends it;
-// any other cause is a usage error naming it.
+// wiringEnded ends a run whose wiring could not be made. A read the plugins
+// ended is not ready, with the step that mends it, as preset ends it; any
+// other cause is a usage error naming it.
 func (s *session) wiringEnded(cmd *cobra.Command, err error) int {
-	if unapproved, ok := errors.AsType[*coreapi.UnapprovedPlugin](err); ok {
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas plugin approve " + unapproved.Ref.Name + "@" + unapproved.Ref.Version})
+	if next, ok := coreapi.PluginNext(err); ok {
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
 	}
 	return s.usage(err.Error(), helpLine(cmd))
 }

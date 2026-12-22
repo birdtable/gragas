@@ -41,10 +41,20 @@ type upgradeRead struct {
 }
 
 // upgradeSource is what the pin's source says now: the versions it lists, and
-// the ones it withdraws.
+// the ones it withdraws; and what this machine kept of it.
 type upgradeSource struct {
 	versions []string
 	list     release.Withdrawn
+	kept     machineState
+}
+
+// machineState is the project's state file as it was read: what it holds, and
+// whether it is this machine's own, which a file git tracks, or one git cannot
+// be asked about, is not. file is "" when the command names none.
+type machineState struct {
+	file string
+	held model.ProjectState
+	own  bool
 }
 
 // newest is the highest version the source lists and does not withdraw, ""
@@ -143,6 +153,10 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 	if err != nil {
 		return upgradeSource{}, err
 	}
+	list := model.WithdrawnList{}
+	if kept.own {
+		list = kept.held.List(from)
+	}
 	versions, _, err := r.p.Medium.Versions(ctx, from)
 	if ctx.Err() != nil {
 		return upgradeSource{}, ctx.Err()
@@ -150,7 +164,7 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 	if err != nil {
 		return upgradeSource{}, notReadyUpgrade(r.reach(), "the releases of %s could not be listed: %v", r.l.Pin.Rulebook, err)
 	}
-	read, err := release.ReadWithdrawn(ctx, r.p.Medium, from, kept)
+	read, err := release.ReadWithdrawn(ctx, r.p.Medium, from, list)
 	if ctx.Err() != nil {
 		return upgradeSource{}, ctx.Err()
 	}
@@ -166,26 +180,23 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 	if read.Cached {
 		return upgradeSource{}, notReadyUpgrade(r.reach(), "the source of %s could not be reached, and a withdrawn list kept from an earlier fetch does not say what is withdrawn today", r.l.Pin.Rulebook)
 	}
-	return upgradeSource{versions: versions, list: read.List}, nil
+	return upgradeSource{versions: versions, list: read.List, kept: kept}, nil
 }
 
-// kept is the withdrawn list of the pin's source as this machine last read it,
-// which the source's list must still hold (A9). A state file that is not this
-// machine's own holds nothing against the source.
-func (r upgradeRead) kept(ctx context.Context) (model.WithdrawnList, error) {
+// kept is what this machine last read of the pin's source, which the source's
+// list must still hold (A9). A state file that is not this machine's own holds
+// nothing against the source, and is not written.
+func (r upgradeRead) kept(ctx context.Context) (machineState, error) {
 	if r.ask.Files.State == "" {
-		return model.WithdrawnList{}, nil
+		return machineState{}, nil
 	}
 	file := path.Join(r.l.Folder, r.ask.Files.State)
-	held, there, err := heldState(r.p.Tree, r.l.Root, file)
-	if err != nil || !there {
-		return model.WithdrawnList{}, err
+	held, _, err := heldState(r.p.Tree, r.l.Root, file)
+	if err != nil {
+		return machineState{}, err
 	}
 	tracked, err := trackedAt(ctx, r.l.Root, file, r.ask.OpenHistory)
-	if notOwn(file, tracked, err) != "" {
-		return model.WithdrawnList{}, nil
-	}
-	return held.List(r.l.Pin.Source), nil
+	return machineState{file: file, held: held, own: notOwn(file, tracked, err) == ""}, nil
 }
 
 // installed are the installed builds of the release, found where the tools'

@@ -3,6 +3,7 @@ package coreapi
 import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // exemptionRow is the form of a row of gate/exemptions.yaml, which a project
@@ -46,4 +47,9 @@ func toolKind(sources []audit.Source, tool string) string {
 		}
 	}
 	return ""
+}
+
+// gateFinding is a finding of the project check.
+func gateFinding(kind model.GateKind, entity, file string, line int, msg, fix string) model.GateFinding {
+	return model.GateFinding{Kind: kind, Entity: entity, Msg: msg, Fix: fix, File: file, Line: line}
 }

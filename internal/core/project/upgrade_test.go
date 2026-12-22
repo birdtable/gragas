@@ -39,15 +39,17 @@ func upgradeWaiver(id, rule string, state model.WaiverState) model.Waiver {
 }
 
 func upgradeIn() project.UpgradeInput {
-	return project.UpgradeInput{Rulebook: "acme", From: "1.2.0", To: "1.3.0", Old: upgradeFrom(), New: upgradeTo()}
+	return project.UpgradeInput{Rulebook: "acme", From: "1.2.0", To: "1.3.0", Old: upgradeFrom(), New: upgradeTo(),
+		Files: project.UpgradeFiles{Waivers: "waivers.json", Lock: "lock.json", History: "history.jsonl"}}
 }
 
-// TestAnUpgradePlanSaysWhatEachRuleDoesAndWritesNothing: the plan's delta is
-// the lock's release, its first line the step it crosses, then each rule
+// TestAnUpgradePlanSaysWhatEachRuleDoesAndEachFileItWrites: the plan's delta
+// is the lock's release, its first line the step it crosses, then each rule
 // that moves, read from the two releases' own rules, and what is written
-// where says nothing is. Risk: a rule that moves left out of the plan, or a
-// plan that claims to write a file it does not.
-func TestAnUpgradePlanSaysWhatEachRuleDoesAndWritesNothing(t *testing.T) {
+// where names the lock and the history, and no file the move leaves alone.
+// Risk: a rule that moves left out of the plan, or a plan that claims to
+// write a file it does not.
+func TestAnUpgradePlanSaysWhatEachRuleDoesAndEachFileItWrites(t *testing.T) {
 	t.Parallel()
 	delta, secs := project.PlanUpgrade(upgradeIn())
 	want := model.Change{Entity: "lock", Field: "release", Before: "1.2.0", After: "1.3.0"}
@@ -67,8 +69,12 @@ func TestAnUpgradePlanSaysWhatEachRuleDoesAndWritesNothing(t *testing.T) {
 	if !slices.Equal(got, wantLines) {
 		t.Errorf("what changes =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantLines, "\n"))
 	}
-	if w := sectionOf(t, secs, project.UpgradeWritten); len(w) != 1 || !strings.HasPrefix(w[0], "nothing") {
-		t.Errorf("what is written where = %q, want nothing", w)
+	written := []string{
+		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
+		"history.jsonl: one line for this yes",
+	}
+	if w := sectionOf(t, secs, project.UpgradeWritten); !slices.Equal(w, written) {
+		t.Errorf("what is written where = %q, want %q", w, written)
 	}
 }
 
@@ -116,9 +122,9 @@ func TestAWaiverIsRedundantOnlyByTheReleasesOwnRules(t *testing.T) {
 	got := sectionOf(t, secs, project.UpgradeRekeyed)
 	want := []string{
 		"waiver w-1 of go.wrap.1 for internal/legacy: re-keyed: go.wrap.1 is go.errors.7 in 1.3.0",
-		"waiver w-2 of go.old.2 for internal/legacy: redundant: go.old.2 is replaced by go.new.8 in 1.3.0",
-		"waiver w-3 of go.dead.3 for internal/legacy: redundant: go.dead.3 is retired in 1.3.0",
-		"waiver w-4 of go.gone.4 for internal/legacy: redundant: go.gone.4 is gone from 1.3.0",
+		"waiver w-2 of go.old.2 for internal/legacy: redundant, and closed: go.old.2 is replaced by go.new.8 in 1.3.0",
+		"waiver w-3 of go.dead.3 for internal/legacy: redundant, and closed: go.dead.3 is retired in 1.3.0",
+		"waiver w-4 of go.gone.4 for internal/legacy: redundant, and closed: go.gone.4 is gone from 1.3.0",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("re-keyed or orphaned =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -174,5 +180,115 @@ func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 	}
 	if !slices.Equal(delta.Changes, moved) {
 		t.Errorf("the delta is %+v, want %+v", delta.Changes, moved)
+	}
+}
+
+// TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten: with waivers to change,
+// a state file of this machine's own and a pin that moves, all five files are
+// named, and the delta holds each waiver's change. Risk: a yes given to a plan
+// that leaves out a file it writes.
+func TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten(t *testing.T) {
+	t.Parallel()
+	in := upgradeIn()
+	in.Files.State = "state.json"
+	in.Pin = &project.PinMove{File: "pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new", By: project.ByCommand}
+	in.Waivers = []model.Waiver{upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive), upgradeWaiver("w-2", "go.dead.3", model.WaiverExpired)}
+	delta, secs := project.PlanUpgrade(in)
+	want := []string{
+		"waivers.json: 1 waiver re-keyed, and 1 redundant waiver kept and marked closed",
+		"state.json: what the source withdraws, as read today",
+		"pin.json: release 1.3.0 and its content_hash",
+		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
+		"history.jsonl: one line for this yes",
+	}
+	if got := sectionOf(t, secs, project.UpgradeWritten); !slices.Equal(got, want) {
+		t.Errorf("what is written where =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got := strings.Join(sectionOf(t, secs, project.UpgradeChanges), "\n"); !strings.Contains(got, "t2:new, which the command gives") {
+		t.Errorf("the plan does not say the command gave the hash:\n%s", got)
+	}
+	moved := []model.Change{
+		{Entity: "waiver:w-1", Field: "rule", Before: "go.wrap.1", After: "go.errors.7"},
+		{Entity: "waiver:w-2", Field: "state", Before: "expired", After: "closed"},
+	}
+	if n := len(delta.Changes); n != 5 || !slices.Equal(delta.Changes[3:], moved) {
+		t.Errorf("the delta = %+v, want it to end %+v", delta.Changes, moved)
+	}
+}
+
+// TestMovedWaiversKeepEveryRecord (S71): a re-keyed waiver names the new id
+// and keeps the rest, a redundant one stays, closed with who and when, a
+// waiver the move leaves alone is as it was, and the list handed in is not
+// written to. Risk: a team's record of an exception dropped by an upgrade.
+func TestMovedWaiversKeepEveryRecord(t *testing.T) {
+	t.Parallel()
+	in := upgradeIn()
+	in.Waivers = []model.Waiver{
+		upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive),
+		upgradeWaiver("w-2", "go.dead.3", model.WaiverActive),
+		upgradeWaiver("w-3", "go.tight.5", model.WaiverActive),
+	}
+	was := slices.Clone(in.Waivers)
+	by := model.Stamp{By: "gragas upgrade", On: "2026-11-22"}
+	got := project.MovedWaivers(model.Waivers{Format: 1, Waivers: in.Waivers}, project.WaiverMoves(in), by)
+	if len(got.Waivers) != 3 || got.Format != 1 {
+		t.Fatalf("the waivers after the move = %+v, want all three", got)
+	}
+	rekeyed, closed := was[0], got.Waivers[1]
+	rekeyed.Rule = "go.errors.7"
+	if got.Waivers[0] != rekeyed || got.Waivers[2] != was[2] {
+		t.Errorf("the waivers after the move = %+v, want the first re-keyed and the third as it was", got.Waivers)
+	}
+	if closed.State != model.WaiverClosed || closed.Closed == nil || closed.Closed.Stamp != by || closed.Closed.Why != model.ClosedRedundant || closed.Rule != "go.dead.3" {
+		t.Errorf("the redundant waiver after the move = %+v, want it kept and closed by %+v", closed, by)
+	}
+	if !slices.Equal(in.Waivers, was) {
+		t.Errorf("the list handed in was changed: %+v", in.Waivers)
+	}
+}
+
+// TestAnUpgradePlanSaysItWritesThePlacedFiles: the files the release places are
+// changes of the plan's delta, and what is written where counts those that are
+// written, before the lock that holds their digests. Risk: a yes that writes a
+// file its plan did not say it writes.
+func TestAnUpgradePlanSaysItWritesThePlacedFiles(t *testing.T) {
+	t.Parallel()
+	in := upgradeIn()
+	change := model.Change{Entity: "placed file", Field: "presets/lint/a.yml", Before: "old", After: "new"}
+	in.Placed = project.Placing{Targets: []model.Target{{Path: "a.yml"}, {Path: "b.yml"}}, Changes: []model.Change{change}, Lines: []string{"a", "b", "c"}}
+	delta, secs := project.PlanUpgrade(in)
+	if len(delta.Changes) != 2 || delta.Changes[1] != change {
+		t.Errorf("delta = %+v, want the placed file's change after the lock's", delta)
+	}
+	written := []string{
+		"2 placed files, each named below",
+		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
+		"history.jsonl: one line for this yes",
+	}
+	if w := sectionOf(t, secs, project.UpgradeWritten); !slices.Equal(w, written) {
+		t.Errorf("what is written where = %q, want %q", w, written)
+	}
+	if got := sectionOf(t, secs, project.UpgradePlaced); !slices.Equal(got, in.Placed.Lines) {
+		t.Errorf("the files the release places = %q, want %q", got, in.Placed.Lines)
+	}
+}
+
+// TestAnUpgradePlanKeepsTheOrderOfItsSections: every section a plan can have, in
+// the order of spec 15.3, with the placed files among the renderings, after what
+// is re-keyed. Risk: a person who reads the same plan in another order each time.
+func TestAnUpgradePlanKeepsTheOrderOfItsSections(t *testing.T) {
+	t.Parallel()
+	in := upgradeIn()
+	in.Waivers = []model.Waiver{upgradeWaiver("w1", "go.wrap.1", model.WaiverActive)}
+	in.Placed = project.Placing{Lines: []string{"a"}}
+	in.NewCode = []project.CheckerCode{{Name: "a", Publisher: "p", Digest: "sha256:1"}}
+	_, secs := project.PlanUpgrade(in)
+	var got []string
+	for _, s := range secs {
+		got = append(got, s.Title)
+	}
+	want := []string{project.UpgradeChanges, project.UpgradeActions, project.UpgradeWritten, project.UpgradeRekeyed, project.UpgradePlaced, project.UpgradeCode}
+	if !slices.Equal(got, want) {
+		t.Errorf("the sections are %q, want %q", got, want)
 	}
 }
