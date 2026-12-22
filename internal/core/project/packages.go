@@ -23,7 +23,8 @@ type Package struct {
 
 // Packages are the packages of the project, by path: its own folder, and every
 // folder below it that holds a manifest among paths, the project's files from
-// its root. Each declares what ScopeOf says applies to its folder.
+// its root. Each declares what ScopeOf says applies to its folder. A manifest
+// that names what the pin does not is a *Widened, with the first such finding.
 func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package, error) {
 	folders := []string{"."}
 	for _, p := range paths {
@@ -42,10 +43,19 @@ func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package,
 		if err != nil {
 			return nil, err
 		}
+		if len(scope.Widened) > 0 {
+			return nil, &Widened{FileError{scope.Widened[0]}}
+		}
 		out = append(out, Package{ID: int64(i + 1), Path: f, Tags: model.DeclaredTags(scope.Parts, scope.Kinds)})
 	}
 	return out, nil
 }
+
+// Widened is a manifest that names a part or a kind the pin does not, so which
+// rules apply below it is not said. It is the manifest's FileError too.
+type Widened struct{ FileError }
+
+func (e *Widened) Unwrap() error { return &e.FileError }
 
 // packageIDs are the numbers of pkgs by their folders.
 func packageIDs(pkgs []Package) map[string]int64 {

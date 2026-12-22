@@ -63,7 +63,8 @@ func loadFacts(ctx context.Context, p port.Ports, start string, names ProjectNam
 	facts := belowFolder(all, l.Folder)
 	pkgs, err := project.Packages(p.Tree, l, project.Names(names), facts.Paths)
 	if err != nil {
-		return loadedFacts{}, fmt.Errorf("facts: %w", err)
+		// In check's words, which reads the same manifests.
+		return loadedFacts{}, projectNotReady(err)
 	}
 	files, err := factFiles(matchers.InFolders(l.Folder, pkgs, matchers.Rows(pkgs, facts)))
 	if err != nil {

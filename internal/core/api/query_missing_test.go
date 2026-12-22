@@ -14,7 +14,8 @@ import (
 )
 
 // TestAHookGoesOnOnlyWhereNoRulesAreThereYet: of all that Query and
-// QueryProject answer, the ends that say no rules are there yet inform, each
+// QueryProject answer, the ends that say no rules are there yet, or that a
+// manifest names what its pin does not, inform, each
 // also with a listed name hidden in it; a broken file, a refused copy, a store
 // that failed and an error of no known kind do not, and neither does a rulebook
 // that is not ready in a store that did not close.
@@ -37,6 +38,7 @@ func TestAHookGoesOnOnlyWhereNoRulesAreThereYet(t *testing.T) {
 		"a pin that is broken":         {ready(&project.PinError{}), false},
 		"a pin of a newer format":      {ready(&project.PinNotReady{}), false},
 		"a lock of a newer format":     {ready(&project.NewerFile{}), false},
+		"a manifest past its pin":      {ready(&project.Widened{}), true},
 		"a manifest that is broken":    {ready(&project.FileError{}), false},
 		"a copy that changed":          {ready(&project.CopyRefused{}), false},
 		"a release that is refused":    {&ParentError{Msg: "changed", Err: &release.Refused{Cause: release.FileChanged}}, false},

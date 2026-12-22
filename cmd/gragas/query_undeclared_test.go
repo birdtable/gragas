@@ -12,10 +12,11 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// The pin's tags with which every package of queryProject declares a kind, and
-// no package declares any.
+// The pin's tags with which every package of queryProject declares a kind, b's
+// manifest names one the pin does not, and no package declares any.
 const (
 	everyKind = `"kind:cli","kind:library","kind:server",`
+	noLibrary = `"kind:cli","kind:server",`
 	noKind    = ``
 )
 
@@ -174,6 +175,37 @@ func TestAQueryCountsTheUndecidedRulesAsCheckDoes(t *testing.T) {
 	asked = strings.Join(strings.Fields(asked), " ")
 	if want := checked[1] + " rules could not be decided"; code != 0 || !strings.Contains(asked, want) {
 		t.Errorf("query: exit %d, want 0 and %q, as check counts\n%s", code, want, asked)
+	}
+}
+
+// TestAQueryIsNotReadyWhereAManifestWidensThePin: in a project where a package's
+// manifest names a kind the pin does not have, a query is not ready in check's
+// own words, one of the rulebook's tables alone too, and exits 0 in a hook. In
+// the rulebook's folder it is answered.
+// Risk: an answer over a project that check does not judge, with the kind left
+// out and nothing said.
+func TestAQueryIsNotReadyWhereAManifestWidensThePin(t *testing.T) {
+	t.Parallel()
+	run := undeclaredProject(t, "nothing", noLibrary)
+	const want = "b/.gragas/manifest.json: names the kind library, which .gragas/pin.json does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin"
+	for name, c := range map[string]struct {
+		folder string
+		args   []string
+		code   int
+		says   bool
+	}{
+		"check":                      {".", []string{"check"}, 4, true},
+		"the rules of the files":     {".", []string{"query", fileRules}, 4, true},
+		"a path in another package":  {".", []string{"query", fileRules, "--file", "a/main.go"}, 4, true},
+		"the rulebook's rules alone": {".", []string{"query", bookRules}, 4, true},
+		"in a hook":                  {".", []string{"query", bookRules, "--hook"}, 0, true},
+		"in the rulebook's folder":   {"book", []string{"query", bookRules}, 0, false},
+	} {
+		code, said := run(c.folder, c.args...)
+		// A terminal breaks a line at any space.
+		if said = strings.Join(strings.Fields(said), " "); code != c.code || strings.Contains(said, want) != c.says {
+			t.Errorf("%s: exit %d, want %d, with the words %q: %t\n%s", name, code, c.code, want, c.says, said)
+		}
 	}
 }
 
