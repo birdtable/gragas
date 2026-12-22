@@ -30,6 +30,7 @@ func TestAHookGoesOnOnlyWhereNoRulesAreThereYet(t *testing.T) {
 		want bool
 	}{
 		"no project":                   {ready(&project.NotReady{Why: "no pin"}), true},
+		"a source that is no folder":   {ready(&project.NoSource{}), false},
 		"a release not fetched":        {ready(&project.NotReady{Why: "not fetched", Err: port.ErrNotFetched}), true},
 		"a release not held":           {&ParentError{Msg: "not fetched", Err: port.ErrNotFetched}, true},
 		"rules that are no tables":     {yaml, true},

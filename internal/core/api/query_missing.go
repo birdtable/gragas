@@ -104,10 +104,11 @@ const undecidedQuery = `SELECT r.rule_id FROM rules_in_force r WHERE ($dimension
     JOIN scope_tags s USING (scope_id) JOIN tags g USING (tag_id) WHERE g.dimension_id = $dimension)))`
 
 // undecided is how many rules the dimensions that warn leave open, a rule once:
-// in the packages that hold files, or with nil files in every package.
+// in the packages that hold files, or in every package when there is none: a
+// query need not read the paths it is asked about.
 func undecided(ctx context.Context, f loadedFacts, dims []model.Undeclared, files []string) (int, error) {
 	asked := project.Holding(f.pkgs, files)
-	if files == nil {
+	if len(files) == 0 {
 		for _, p := range f.pkgs {
 			asked = append(asked, p.Path)
 		}

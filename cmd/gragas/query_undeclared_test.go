@@ -108,6 +108,7 @@ func TestAQueryIsJudgedByWhetherItReadsTheTags(t *testing.T) {
 		{"warn, rules alone", warning, []string{bookRules}, 0, 0, nil},
 		{"warn, no path", warning, []string{fileRules}, 0, 3, undecided},
 		{"warn, a path", warning, []string{fileRules, "--file", "b/lib.go"}, 0, 3, undecided},
+		{"warn, no line on standard input", warning, []string{fileRules, "--files-from", "-"}, 0, 3, undecided},
 	} {
 		code, said := c.run(".", append([]string{"query", "--json"}, c.args...)...)
 		var doc undeclaredDoc
@@ -188,6 +189,7 @@ func TestAQueryIsNotReadyWhereAManifestWidensThePin(t *testing.T) {
 	t.Parallel()
 	run := undeclaredProject(t, "nothing", noLibrary)
 	const want = "b/.gragas/manifest.json: names the kind library, which .gragas/pin.json does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin"
+	const next = "edit the manifest, then run gragas query"
 	for name, c := range map[string]struct {
 		folder string
 		args   []string
@@ -206,13 +208,16 @@ func TestAQueryIsNotReadyWhereAManifestWidensThePin(t *testing.T) {
 		if said = strings.Join(strings.Fields(said), " "); code != c.code || strings.Contains(said, want) != c.says {
 			t.Errorf("%s: exit %d, want %d, with the words %q: %t\n%s", name, code, c.code, want, c.says, said)
 		}
+		if queried := c.says && c.args[0] == "query"; strings.Contains(said, next) != queried {
+			t.Errorf("%s: the next line %q: want %t\n%s", name, next, queried, said)
+		}
 	}
 }
 
 // TestAQueryInAHookPrintsTheSame: with --hook, a whole run prints byte for
 // byte what it prints without, as text and as a document, and exits 0 where
-// the project declares no tag or no rules are there; a query that is wrong keeps
-// its code.
+// the project declares no tag or no rules are there; a query that is wrong, and
+// a pin whose source is no folder, keep their code.
 // Risk: the agent a hook speaks to is told that all is done, or a line that
 // never works passes at every edit.
 func TestAQueryInAHookPrintsTheSame(t *testing.T) {
@@ -224,6 +229,8 @@ func TestAQueryInAHookPrintsTheSame(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	mistyped, nowhere := queryProject(t)
+	writeFiles(t, mistyped, map[string]string{".gragas/pin.json": `{"format":1,"rulebook":"my-rules","source":"bok","tags":["part:go"]}` + "\n"})
 	for name, c := range map[string]struct {
 		run          func(string, ...string) (int, string)
 		folder, sql  string
@@ -232,6 +239,7 @@ func TestAQueryInAHookPrintsTheSame(t *testing.T) {
 		"refused for a package":  {refusing, ".", fileRules, 5, 0},
 		"rules not decided":      {warning, ".", fileRules, 0, 0},
 		"no rulebook and no pin": {bare, ".", bookRules, 4, 0},
+		"a source not there":     {nowhere, ".", bookRules, 4, 4},
 		"no such column":         {refusing, ".", "SELECT nosuch FROM rules", 5, 5},
 	} {
 		for _, form := range [][]string{{"query", c.sql}, {"query", c.sql, "--json"}} {

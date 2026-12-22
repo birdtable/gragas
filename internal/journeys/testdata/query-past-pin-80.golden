@@ -6,5 +6,5 @@ gragas  v1.2.3 (abc1234) go<version>
   not ready  lib/.gragas/manifest.json: names the kind library, which
   .gragas/pin.json does not: a manifest narrows the pin and never widens it:
   take it out, or add it to the pin
-    gragas version
+    edit the manifest, then run gragas query
 --- stderr

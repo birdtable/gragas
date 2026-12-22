@@ -182,14 +182,17 @@ func (e *queryNotReady) Unwrap() error        { return e.err }
 // question has no answer yet: no project or rulebook, a release not fetched, a
 // rulebook not all there as tables, or a manifest that names what its pin does
 // not. A hook goes on after such an end. All else is a mistake in the line or a
-// fault, a pin or a store that is broken among them, and so is an error not
-// known here.
+// fault, a pin or a store that is broken and a pin whose source is no folder
+// among them, and so is an error not known here.
 func QueryInforms(err error) bool {
 	if errors.Is(err, errNotClosed) || errors.Is(err, port.ErrUnavailable) {
 		return false
 	}
 	if nr, ok := errors.AsType[*queryNotReady](err); ok {
 		return nr.err == nil
+	}
+	if _, ok := errors.AsType[*project.NoSource](err); ok {
+		return false
 	}
 	if _, ok := errors.AsType[*project.NotReady](err); ok {
 		return true
@@ -209,6 +212,10 @@ func QueryNext(err error, pinned bool, line func([]string) (string, error)) stri
 	}
 	if next := ProjectNext(err, "gragas query", line); next != "" {
 		return next
+	}
+	// The refusal names the manifest, with a listed name in its path hidden.
+	if _, ok := errors.AsType[*project.Widened](err); ok {
+		return "edit the manifest, then run gragas query"
 	}
 	return "gragas version"
 }
