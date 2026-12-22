@@ -36,7 +36,12 @@ const builds = [
 function run(cmd: string, args: string[]): Promise<number> {
   return new Promise((resolveRun, reject) => {
     const [file, fileArgs] = program(cmd, args);
-    const child = spawn(file, fileArgs, { stdio: "inherit" });
+    // The copy is a production build whatever the caller's NODE_ENV: any other
+    // value makes Vite write the folder's absolute path into the scripts.
+    const child = spawn(file, fileArgs, {
+      stdio: "inherit",
+      env: { ...process.env, NODE_ENV: "production" },
+    });
     child.on("error", reject);
     child.on("close", (code) => {
       resolveRun(code ?? 1);
