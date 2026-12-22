@@ -24,9 +24,7 @@ $ gragas cache clear --help
 
   USAGE
 
-
     gragas cache clear [--flags]
-
 
   FLAGS
 
