@@ -1,0 +1,8 @@
+[
+  {"name":"an unknown field","patch":[{"op":"add","path":"/0/renderings/0/extra","value":1}],"problem":"Additional properties are not allowed ('extra' was unexpected)"},
+  {"name":"a hash with no algorithm","patch":[{"op":"replace","path":"/0/renderings/0/written_hash","value":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}],"problem":"does not match"},
+  {"name":"a path that leaves the folder","patch":[{"op":"replace","path":"/0/renderings/0/path","value":"../go.md"}],"problem":"does not match"},
+  {"name":"a path from the root","patch":[{"op":"replace","path":"/0/renderings/0/path","value":"/etc/go.md"}],"problem":"does not match"},
+  {"name":"no written hash","patch":[{"op":"remove","path":"/0/renderings/0/written_hash"}],"problem":"'written_hash' is a required property"},
+  {"name":"a kind of content with no credit","patch":[{"op":"replace","path":"/0/renderings/0/attribution/0/kind","value":"images"}],"problem":"is not one of"}
+]

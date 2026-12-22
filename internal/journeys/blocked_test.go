@@ -75,11 +75,11 @@ func outcome(err error) string {
 
 // The Blocks go-proc's Check gives where it gives one, fixed here and never
 // read from the host as the expectation: Linux closes every way out, and
-// macOS's profile leaves signals and the service manager open
+// macOS's profile leaves the service manager open
 // (go-proc/sandbox's Check).
 func theBlocksGiven() []sandbox.Block {
 	everyWayClosed := sandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true, ServiceManager: true}
-	profileOfMacOS := sandbox.Block{Network: true, Daemons: true, Terminal: true}
+	profileOfMacOS := sandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true}
 	return []sandbox.Block{everyWayClosed, profileOfMacOS}
 }
 

@@ -12,6 +12,10 @@ import {
 } from "./packages/element/test/built-element.ts";
 import { noEffectCss } from "./packages/element/vite.config.ts";
 import {
+  builtEmbed,
+  servedEmbed,
+} from "./packages/standalone/test/built-embed.ts";
+import {
   defineConfig,
   type Plugin,
   type TestProjectInlineConfiguration,
@@ -26,9 +30,9 @@ import { engines, project } from "./test/engines.ts";
 // write-nothing guard runs beside the tests makes that guard red. So they go to
 // a folder of this run under the system's temp folder, by its real path, since
 // the browser's server checks a write against the paths it is allowed and the
-// temp folder is a link on some systems.
+// temp folder is a link on some systems and a short name on others.
 const attachmentsDir = join(
-  realpathSync(tmpdir()),
+  realpathSync.native(tmpdir()),
   `gragas-explorer-vitest-${process.pid}`,
 );
 
@@ -117,7 +121,7 @@ function browserProject(
 ): TestProjectInlineConfiguration {
   return {
     extends: true,
-    plugins: [mswWorker(), builtImports(), ...plugins],
+    plugins: [mswWorker(), builtImports(), servedEmbed(), ...plugins],
     resolve: { alias: { "@gragas/element": elementEntry } },
     // The data tests read the engine's fixture folder, one level above the
     // workspace, as text the page imports; the screenshots and the element's
@@ -151,6 +155,7 @@ function browserProject(
         commands: {
           freePort,
           builtElement,
+          builtEmbed,
           reducedMotion,
           systemScheme,
         },

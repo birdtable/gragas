@@ -39,7 +39,7 @@ const standinCallLimit = 2 * time.Minute
 // product's TimeLimit. A call's time is the wall clock's, and a standin call
 // is CPU work: about 30 ms alone, 0.44 s under the race detector, and 2 to
 // 5 s with eight at once on two cores, so on a hosted runner, where go test
-// runs the packages at once, the product's 5 s ended calls of the cases that
+// runs the packages at once, a limit of 5 s ended calls of the cases that
 // would have answered. The cases test the answers, not
 // the limit, which TestC24AnEndlessLoopEndsWithinTheTimeLimit holds. A row
 // with no t.Parallel runs before the package's parallel ones resume, so its

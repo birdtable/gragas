@@ -1,18 +1,18 @@
 [data-part="list-table"] table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--gr-size-sm);
 }
 
 [data-part="list-table"] caption {
   padding-bottom: var(--gr-space-2);
-  text-align: left;
+  text-align: start;
   color: var(--gr-text-muted);
 }
 
 [data-part="list-table"] :is(th, td) {
   padding: var(--gr-space-2) var(--gr-space-3);
-  text-align: left;
+  text-align: start;
   border-bottom: 1px solid var(--gr-control-border);
 }
 
@@ -26,7 +26,7 @@
 }
 
 [data-part="list-table"] :is(th, td)[data-numeric] {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -59,13 +59,13 @@
   }
 
   [data-part="list-table"] td[data-numeric] {
-    text-align: left;
+    text-align: start;
   }
 
   [data-part="list-table"] td::before {
     content: attr(data-label);
     display: block;
     color: var(--gr-text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--gr-size-xs);
   }
 }

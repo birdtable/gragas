@@ -1,0 +1,50 @@
+$ gragas docs --help
+--- exit 0
+--- stdout
+
+  Writes one page per rule, the guide pages, the include files, the
+  navigation and rendering-manifest.json, in the form the docs host
+  reads. In a project the rules are those of the pinned release. In
+  a rulebook they are its own files, and every page is marked
+  unreleased.
+
+  The manifest lists every file the export wrote. The next export
+  replaces those files, also ones edited by hand, and names the
+  edited ones. It removes a page whose rule is gone only if nobody
+  edited it. If another file is where a page has to go, nothing is
+  written.
+
+  Where the profile leaves a field out, an export ends with
+  findings until that is accepted. --accept-omissions shows the
+  fields and asks once. The yes is recorded in the manifest and
+  holds for those fields only.
+
+  The link to a rule's docs page that explain shows follows docs_url
+  alone, whatever the profile.
+
+  A Docusaurus site sets numberPrefixParser: false, or it takes a leading
+  number off a page's id and address.
+
+    gragas docs --profile docusaurus --out site/docs
+    gragas docs --profile markdown --out pages --json
+    gragas docs --profile markdown --out pages --accept-omissions
+
+  USAGE
+
+    gragas docs [--flags]
+
+  FLAGS
+
+    --accept-omissions  Show the fields the profile leaves out, and ask to accept that
+    --accessible        Plain questions (ACCESSIBLE)
+    --all               Help lists every command, not only those that run here
+    --apply             Write the files
+    --config            The settings file (GRAGAS_CONFIG)
+    -h --help           Help for docs
+    --json              Answer in one JSON document
+    --no-color          No colour (NO_COLOR)
+    --out               The folder to write into
+    --plain             Print plainly: nothing moves
+    --profile           The docs host: docusaurus, markdown, or your own profiles/<name>.json
+
+--- stderr

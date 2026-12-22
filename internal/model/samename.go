@@ -39,3 +39,16 @@ func lower(c byte) byte {
 	}
 	return c
 }
+
+// PathsOverlap says whether two slash-separated paths are one file on some
+// file system gragas runs on, or one stands above the other: each step they
+// share is the SameName.
+func PathsOverlap(a, b string) bool {
+	as, bs := strings.Split(a, "/"), strings.Split(b, "/")
+	for i := range min(len(as), len(bs)) {
+		if !SameName(as[i], bs[i]) {
+			return false
+		}
+	}
+	return true
+}

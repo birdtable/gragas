@@ -1,5 +1,5 @@
 import type { Meta, Story } from "../../parts/stories.ts";
-import { bundleOf, earlyDay, lateDay, snapshot } from "./fixture.ts";
+import { dataOf, earlyDay, lateDay, snapshot } from "./fixture.ts";
 import {
   AttentionRegion,
   states,
@@ -19,8 +19,8 @@ type S = Story<AttentionRegionProps>;
 const retry = (): void => undefined;
 const ready = {
   state: "ready",
-  file: "bundle.json",
-  value: bundleOf(),
+  file: "rows.json",
+  value: dataOf(),
 } as const;
 
 export const Default: S = {
@@ -28,14 +28,14 @@ export const Default: S = {
 };
 export const Loading: S = {
   args: {
-    region: { state: "loading", file: "bundle.json" },
+    region: { state: "loading", file: "rows.json" },
     today: earlyDay,
     onRetry: retry,
   },
 };
 export const Empty: S = {
   args: {
-    region: { state: "empty", file: "bundle.json", why: "no-rows" },
+    region: { state: "empty", file: "rows.json", why: "no-rows" },
     today: earlyDay,
     onRetry: retry,
   },
@@ -44,7 +44,7 @@ export const Error: S = {
   args: {
     region: {
       state: "error",
-      file: "bundle.json",
+      file: "rows.json",
       cause: snapshot(),
       retry: true,
     },
@@ -67,8 +67,8 @@ export const Stale: S = {
   args: {
     region: {
       state: "stale",
-      file: "bundle.json",
-      value: bundleOf(),
+      file: "rows.json",
+      value: dataOf(),
       ageMs: 120_000,
       cause: snapshot(),
       retry: true,

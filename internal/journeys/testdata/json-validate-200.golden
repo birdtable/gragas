@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "2.0",
+  "contract": "2.2",
   "command": "validate",
   "word": "findings",
   "dir": "",

@@ -101,10 +101,30 @@
       "x-introduced": "1.0",
       "default": null
     },
+    "no_pair": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "why the binding has no pair to prove it, in words; a binding that states one names no pair",
+      "x-introduced": "2.1",
+      "x-decides": "whether a binding with no pair is counted as a finding",
+      "default": null
+    },
     "pair_path": {
       "$ref": "common.schema.json#/$defs/pathOrEmpty",
       "description": "relative to the fixture the pair is run in, with slashes",
       "x-introduced": "1.0",
+      "default": ""
+    },
+    "pair_path_bad": {
+      "$ref": "common.schema.json#/$defs/pathOrEmpty",
+      "description": "the path the bad side of the pair stands at, where it is not pair_path; empty: both sides stand at pair_path",
+      "x-introduced": "2.1",
       "default": ""
     },
     "proof": {

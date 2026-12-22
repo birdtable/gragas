@@ -4,7 +4,7 @@ $ gragas rule promote go.errors.1 --decision wrap
 gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
 rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"trial","strength":"must"}
-history.jsonl adds: {"after":{"status":"trial"},"before":{"status":"proposed"},"command":"gragas rule promote go.errors.1 --decision wrap","decision":"wrap","entity":"rule:go.errors.1","format":3,"kind":"promote","number":3,"plan":"sha256:42a4611db070ba1ebbfb110c045521461eb6000271a6c9e8e36db1df2a1367d2","previous":"sha256:2250e6373cb0c16751da052d9c1072677a3d10e4d2b834d9c08108335960a0c1","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"after":{"status":"trial"},"before":{"status":"proposed"},"command":"gragas rule promote go.errors.1 --decision wrap","decision":"wrap","entity":"rule:go.errors.1","format":3,"kind":"promote","number":3,"plan":"sha256:42a4611db070ba1ebbfb110c045521461eb6000271a6c9e8e36db1df2a1367d2","previous":"sha256:8b20013bf417aeb2d796a0d3ce4a6f1810b2d06390ebce8c44cfc3553a20f89a","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   promote go.errors.1: nothing was written
     gragas rule promote go.errors.1 --decision wrap --apply

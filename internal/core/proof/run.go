@@ -78,7 +78,11 @@ type Job struct {
 	// run that names none.
 	Config     []model.File
 	ConfigPath string
-	Cases      []Case
+	// Trees is whether the job's plugin takes a side of several files: a case
+	// of a pair of trees in a job without it is not run, tool failed, and said
+	// to Failed, as one file of a tree would prove nothing.
+	Trees bool
+	Cases []Case
 	// Engine is how the job is judged, as its cells are keyed: prove gives
 	// Judging. Level is the proof level it is run at, isolated or sandboxed.
 	// Both are of the run, not of the tool: Inputs holds them, so a cell is
@@ -251,6 +255,12 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 	cells := make([]model.Cell, len(j.Cases))
 	var todo []placed
 	var at []int
+	refused := func(i int, c Case, why error) {
+		cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonToolFailed
+		if req.Failed != nil {
+			req.Failed(j, ofCase(placed{c: c}, why))
+		}
+	}
 	for i, c := range j.Cases {
 		cells[i] = cellOf(j, c, "", "")
 		switch {
@@ -258,8 +268,17 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 			cells[i].Result = model.TruthReviewed
 		case c.Binding.PairPath == "":
 			cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonNoPair
+		case c.Pair.Tree() && !j.Trees:
+			refused(i, c, fmt.Errorf("the plugin of %s takes no pair of several files, so the pair is not run", j.Tool))
 		default:
 			pl, err := Place(c.Pair, c.Binding, j.Config)
+			if err == nil {
+				err = overLink(pl, j.Config, cmp.Or(j.Resolve, req.Resolve))
+			}
+			if errors.Is(err, ErrPlaced) {
+				refused(i, c, err)
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -386,7 +405,7 @@ func runSides(ctx context.Context, ports port.Ports, req Request, j Job, batch [
 func (s sides) verdicts(batch []placed) []verdict {
 	out := make([]verdict, len(batch))
 	for k := range batch {
-		out[k] = judge(batch[k].c.Binding, s.good, s.bad, s.why)
+		out[k] = judge(batch[k].c.Binding, batch[k].c.Pair.Tree(), s.good, s.bad, s.why)
 	}
 	return out
 }
@@ -478,15 +497,21 @@ const mostFolders = 16
 
 // batchesOf groups the indexes of cases so that no group places two files at
 // one path or one inside another, or lies in more than mostFolders folders. A
-// case that alone lies in more is a group of its own.
+// case that alone lies in more is a group of its own, and so is a case of a
+// pair of trees: its other files are there for its own entry, and would be in
+// reach of another pair's.
 func batchesOf(todo []placed) [][]int {
 	var groups [][]int
 	var used, folders []map[string]bool
+	alone := map[int]bool{}
 	for i, p := range todo {
 		at, in := p.c.Binding.PairPath, foldersOf(p)
 		g := 0
+		if p.c.Pair.Tree() {
+			g, alone[len(groups)] = len(groups), true
+		}
 		for ; g < len(groups); g++ {
-			if !crowded(used[g], at) && joined(folders[g], in) <= mostFolders {
+			if !alone[g] && !crowded(used[g], at) && joined(folders[g], in) <= mostFolders {
 				break
 			}
 		}
@@ -567,6 +592,9 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 		if jerr := journalRefused(ports, req, j, err); jerr != nil {
 			err = errors.Join(err, jerr)
 		}
+	}
+	if _, ok := errors.AsType[*plugin.PlacedFixtureError](err); ok {
+		return nil, "", uncounted("%v", err)
 	}
 	var limit interface{ NotRun() (string, bool) }
 	if errors.As(err, &limit) {

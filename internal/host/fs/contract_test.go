@@ -65,14 +65,10 @@ func TestTheTreeAdapterPassesTheTreeSuite(t *testing.T) {
 		tr := newTree(t)
 		at := func(p string) string { return filepath.Join(dir, filepath.FromSlash(p)) }
 		return tr, dir, contracttest.Outside{
-			File:  filepath.Join(out, "names"),
-			Reach: func(reached func(int, string)) { hostfs.OnList(tr, reached) },
-			Remove: func(p string) {
-				if err := os.RemoveAll(at(p)); err != nil {
-					t.Error(err)
-				}
-			},
-			Put: func(p, content string) { write(t, dir, map[string]string{p: content}) },
+			File:   filepath.Join(out, "names"),
+			Reach:  func(reached func(int, string)) { hostfs.OnList(tr, reached) },
+			Remove: func(p string) error { return os.RemoveAll(at(p)) },
+			Put:    func(p, content string) { write(t, dir, map[string]string{p: content}) },
 		}
 	})
 }

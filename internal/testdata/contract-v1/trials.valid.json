@@ -1,0 +1,4 @@
+[
+  {"contract": "2.2", "trials": [{"rule_id": "base.errors.1", "release": "1.2.0"}]},
+  {"contract": "2.2", "trials": []}
+]

@@ -20,7 +20,7 @@
 .gr-panel-title {
   margin: 0;
   color: var(--gr-text-ink);
-  font-size: 1rem;
+  font-size: var(--gr-size-md);
 }
 
 .gr-panel-body {

@@ -41,6 +41,8 @@ type bound struct {
 	tool  model.Found
 	// folder is the scratch folder as Bind found it (boundFolder).
 	folder fs.FileInfo
+	// linked is each linked folder's real path as Bind found it (linkedReal).
+	linked map[string]string
 	mu     sync.Mutex
 	found  map[string]model.Found
 }
@@ -79,7 +81,7 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 	if err := root.Close(); err != nil {
 		return nil, fmt.Errorf("the scratch folder %s: %w", hosttrust.Quote(s.Scratch.Dir), err)
 	}
-	b := &bound{t: t, scope: s, folder: folder, found: map[string]model.Found{}}
+	b := &bound{t: t, scope: s, folder: folder, linked: linkedReal(s.Scratch), found: map[string]model.Found{}}
 	f, err := b.program(ctx, 0, 0, s.Manifest.Tool)
 	if err != nil {
 		return nil, err
@@ -242,7 +244,11 @@ func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func()
 		end, l.home = ended, filepath.ToSlash(home)
 	}
 	if level == plugin.LevelSandboxed {
-		if l.hold, err = b.holding(*l, f, b.scope.Scratch.Linked); err != nil {
+		linked, err := b.stillLinked(l.name, append([]string{b.scope.Scratch.Linked}, b.scope.Scratch.LinkedAbove...))
+		if err != nil {
+			return end, err
+		}
+		if l.hold, err = b.holding(*l, f, linked); err != nil {
 			return end, err
 		}
 	}

@@ -37,56 +37,7 @@ func TestAPinnedReleasesStandingIsWhatStatusSays(t *testing.T) {
 	}
 	writeFiles(t, dir, map[string]string{"book/proof/grid.json": string(grid)})
 
-	// The rulebook is released from a repository of its own.
-	source := t.TempDir()
-	book := filepath.Join(dir, "book")
-	copied := map[string]string{}
-	if err := fs.WalkDir(os.DirFS(book), ".", func(name string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			copied[name] = readIn(t, book, name)
-		}
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	writeFiles(t, source, copied)
-	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"add", "-A"}, {"commit", "-qm", "rules"}} {
-		configtest.MustGit(t, source, nil, args...)
-	}
-	in := func(folder string, args ...string) string {
-		t.Helper()
-		rel, err := filepath.Rel(dir, folder)
-		if err != nil {
-			t.Fatal(err)
-		}
-		code, said := run(rel, args...)
-		if code != 0 {
-			t.Fatalf("gragas %q: exit %d\n%s", args, code, said)
-		}
-		return said
-	}
-	out := t.TempDir()
-	in(source, "release", "--releases", out, "--apply")
-	written, err := os.ReadDir(out)
-	if err != nil || len(written) != 1 {
-		t.Fatalf("release wrote %v, %v, want one folder", written, err)
-	}
-	// A release of this engine holds its bundle alone: the tables are laid
-	// beside it before the tag, as a release that holds both forms has them.
-	folder := filepath.Join(out, written[0].Name())
-	for name, data := range copied {
-		if filepath.Ext(name) == ".jsonl" {
-			writeFiles(t, folder, map[string]string{name: data})
-		}
-	}
-	in(source, "release", "tag", folder, "--apply")
-
-	project := t.TempDir()
-	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}} {
-		configtest.MustGit(t, project, nil, args...)
-	}
-	in(project, "init", "--kind", "project", "--rulebook", "my-rules", "--from", filepath.ToSlash(source),
-		"--version", written[0].Name(), "--parts", "go", "--apply")
+	project, in, copied := pinnedToARelease(t, dir, run, nil)
 
 	var status struct {
 		Standings []struct {
@@ -124,4 +75,68 @@ func TestAPinnedReleasesStandingIsWhatStatusSays(t *testing.T) {
 	if built := len(strings.Split(strings.TrimSpace(copied["history.jsonl"]), "\n")); built == 0 || len(history.Rows) != built {
 		t.Errorf("rule_history has %d rows, the release was built from %d lines", len(history.Rows), built)
 	}
+}
+
+// pinnedToARelease is a project pinned to a release of dir's book, and the
+// files the release was built from. prepare, where it is not nil, runs in the
+// rulebook's own repository before the release.
+func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...string) (int, string),
+	prepare func(source string, in func(folder string, args ...string) string),
+) (string, func(folder string, args ...string) string, map[string]string) {
+	t.Helper()
+	// The rulebook is released from a repository of its own.
+	source := t.TempDir()
+	book := filepath.Join(dir, "book")
+	copied := map[string]string{}
+	if err := fs.WalkDir(os.DirFS(book), ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			copied[name] = readIn(t, book, name)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, source, copied)
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"add", "-A"}, {"commit", "-qm", "rules"}} {
+		configtest.MustGit(t, source, nil, args...)
+	}
+	in := func(folder string, args ...string) string {
+		t.Helper()
+		rel, err := filepath.Rel(dir, folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, said := run(rel, args...)
+		if code != 0 {
+			t.Fatalf("gragas %q: exit %d\n%s", args, code, said)
+		}
+		return said
+	}
+	if prepare != nil {
+		prepare(source, in)
+	}
+	out := t.TempDir()
+	in(source, "release", "--releases", out, "--apply")
+	written, err := os.ReadDir(out)
+	if err != nil || len(written) != 1 {
+		t.Fatalf("release wrote %v, %v, want one folder", written, err)
+	}
+	// A release of this engine holds its bundle alone: the tables are laid
+	// beside it before the tag, as a release that holds both forms has them.
+	folder := filepath.Join(out, written[0].Name())
+	for name, data := range copied {
+		if filepath.Ext(name) == ".jsonl" {
+			writeFiles(t, folder, map[string]string{name: data})
+		}
+	}
+	in(source, "release", "tag", folder, "--apply")
+
+	project := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}} {
+		configtest.MustGit(t, project, nil, args...)
+	}
+	in(project, "init", "--kind", "project", "--rulebook", "my-rules", "--from", filepath.ToSlash(source),
+		"--version", written[0].Name(), "--parts", "go", "--apply")
+
+	return project, in, copied
 }

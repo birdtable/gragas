@@ -89,7 +89,7 @@ func gragasBin(t *testing.T) string {
 }
 
 // callLimit is the plugin host's time limit of one call in the journeys' gragas: CI's landing limit, not the
-// product's 5 s, so a runner loaded by the package's parallel tests cannot turn a correct plugin test red (the
+// product's limit, so a runner loaded by the package's parallel tests cannot turn a correct plugin test red (the
 // stand-in's second preset run went over 5 s on the hosted Intel macOS runner of release-tier run 47573778945).
 const callLimit = "4m0s"
 

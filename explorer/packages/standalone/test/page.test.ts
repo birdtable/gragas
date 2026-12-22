@@ -45,7 +45,7 @@ describe("the built output", () => {
     expect(html).not.toContain('type="module"');
   });
 
-  test("the three data blocks stand empty, named by data-file", () => {
+  test("the four data blocks stand empty, named by data-file", () => {
     const blocks = tags(html, "script").filter(
       (s) => s.attrs["type"] === "application/json",
     );
@@ -53,8 +53,9 @@ describe("the built output", () => {
       "bundle.json",
       "report.json",
       "proof.json",
+      "rows.json",
     ]);
-    expect(blocks.map((b) => b.text)).toEqual(["", "", ""]);
+    expect(blocks.map((b) => b.text)).toEqual(["", "", "", ""]);
   });
 
   test("the policy has no unsafe-inline, no origin, and trusted types", () => {

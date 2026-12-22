@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", ".gragas/waivers.json", "this machine's state file, .gragas/state.json", ".gragas/history.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", ".gragas/waivers.json", "this machine's state file, .gragas/state.json", ".gragas/.gitignore where it is missing", ".gragas/history.jsonl"},
 		JSONKind: "plan",
 	}
 }

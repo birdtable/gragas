@@ -16,7 +16,7 @@ func TestEachHealthNumberHasItsOwnReasons(t *testing.T) {
 	want := map[string][]string{
 		"rules-held":            {"no rules", "no rule is active or trial"},
 		"entries-explained":     {"no rules", "the rulebook has no entries"},
-		"proof-pass-rate":       {"no rules", "no proof ran"},
+		"proof-pass-rate":       {"no rules", "no proof ran", "a proof is out of date"},
 		"completeness":          {"no rules", "no rule is active"},
 		"review-currency":       {"no rules", "no live rule has a review-by"},
 		"attention-size":        {"no rules"},

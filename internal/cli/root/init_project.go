@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -196,6 +197,13 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds,
 	}
+	// A list was cut at its commas, and an address with one in its login is told
+	// only as it was typed.
+	if code, ok := s.noAddressTyped(cmd, []string{
+		"--parts", strings.Join(f.parts, ","), "--kinds", strings.Join(f.kinds, ","), "--tools", strings.Join(f.tools, ","),
+	}); !ok {
+		return code
+	}
 	// The form is judged before any line is made from the arguments: a line
 	// that cannot quote a word names it, and the source may hold a secret.
 	if err := form.Check(world); err != nil {
@@ -206,9 +214,6 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		return s.usage(err.Error(), helpLine(cmd))
 	}
 	form.Releases = s.releases(true, line)
-	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
-		return s.wiringEnded(cmd, err)
-	}
 	// a content hash nobody gave is in the lines too, so a tag moved after the
 	// plan is refused by the line to apply, not followed
 	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
@@ -217,6 +222,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 			return s.usage(err.Error(), helpLine(cmd))
 		}
 		form.Releases = s.releases(true, line)
+	}
+	if form.Wiring, err = s.projectWiring(ctx, form, root, f.tools); err != nil {
+		return s.wiringEnded(cmd, err)
 	}
 	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
 	if err != nil {

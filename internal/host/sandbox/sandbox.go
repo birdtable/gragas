@@ -202,7 +202,7 @@ func (s *Sandbox) startCheck(ctx context.Context, dir string) error {
 // folders that its control, with no block, reached. go-proc's
 // block that closes the service manager proves itself before the program
 // runs as well; one that leaves it open, macOS's, is proved by the start
-// check alone, and what it leaves open, launchd and the signals, is said in
+// check alone, and what it leaves open, launchd among it, is said in
 // docs/checks.md. A block that leaves the network open is the sandbox
 // missing.
 func (s *Sandbox) given() error {

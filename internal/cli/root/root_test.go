@@ -15,8 +15,10 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
 	"github.com/spf13/pflag"
 
+	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -143,16 +145,17 @@ func TestJSONAnswersWithTheResult(t *testing.T) {
 }
 
 // TestTheWritingCommandsComeFromTheCode: every command that takes --apply
-// carries the writes annotation, and only those (cli.commands.1).
+// carries the writes annotation, and only those and the ones that write always
+// (cli.commands.1).
 func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 	t.Parallel()
 	s := &session{rec: &recorder{}}
 	var writing []string
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
-		_, marked := c.Annotations[writes]
+		how, marked := c.Annotations[writes]
 		takesApply := c.Flags().Lookup("apply") != nil
-		if marked != takesApply {
+		if (marked && how != kit.WritesAlways) != takesApply {
 			t.Errorf("%s: writes annotation %v, --apply %v", c.CommandPath(), marked, takesApply)
 		}
 		if marked {
@@ -163,8 +166,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "demote", "edit", "new", "promote", "retire", "upgrade", "validate", "waive", "withdraw"}) {
-		t.Errorf("writing commands = %v, want [baseline clear fixture fetch init recover add approve record upgrade preset prove release tag demote edit new promote retire upgrade validate waive withdraw]", writing)
+	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "docs", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "demote", "edit", "new", "promote", "retire", "upgrade", "validate", "waive", "withdraw"}) {
+		t.Errorf("writing commands = %v, want [baseline clear fixture docs fetch init recover add approve record upgrade preset prove release tag demote edit new promote retire upgrade validate waive withdraw]", writing)
 	}
 }
 

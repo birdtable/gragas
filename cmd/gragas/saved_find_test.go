@@ -68,7 +68,9 @@ func TestFindAnswersTheFiveRulesHereThatMatchTheWordsBest(t *testing.T) {
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
 		"main.go":               "package main\n",
 	})
-	p := world(nil, config.Config{})
+	// The Tree is closed before dir is removed: Windows refuses to remove a
+	// folder that is held open.
+	p := worldOver(newTree(t), nil, config.Config{})
 	t.Cleanup(func() {
 		if err := p.Store.(io.Closer).Close(); err != nil {
 			t.Error(err)

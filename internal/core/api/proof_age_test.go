@@ -133,31 +133,40 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
-			pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json", "v2/document-bundle.schema.json", "v2/document-changelog.schema.json")...)
-			assets := map[string]string{"release/actions.json": actionsTable(t)}
-			for file, body := range filesBelow(t, bundleSchemas) {
-				assets[path.Join(contract.SchemaDir, "v2", file)] = body
-			}
-			pw.w.SeedAssets(assets)
-			// a release copies the plugin, so it is read as the lock holds it
-			ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}
-			pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
-			ask := planAsk(t, pw.root, coreapi.Releases{Contracts: pw.ports.Schema})
-			got, err := coreapi.PlanRelease(t.Context(), pw.ports, ask)
-			if err != nil {
-				t.Fatal(err)
-			}
+			got := releasePlanOf(t, pw)
 			if len(got.Bundle.Grid.Cells) != tc.cells || len(got.Bundle.Proofs) != tc.cells {
 				t.Errorf("the release holds %d cells and %d proofs, want %d of each", len(got.Bundle.Grid.Cells), len(got.Bundle.Proofs), tc.cells)
 			}
-			old := slices.ContainsFunc(got.Told, func(s string) bool {
+			old := slices.ContainsFunc(got.Unproven, func(s string) bool {
 				return strings.Contains(s, "go.errors.1") && strings.Contains(s, "lint-a 2.5.0, which is older than what it was proven on")
 			})
 			if old != tc.told {
-				t.Errorf("told %q, want the old proof listed: %v", got.Told, tc.told)
+				t.Errorf("unproven %q, want the old proof listed: %v", got.Unproven, tc.told)
+			}
+			if want := 1 - tc.cells; got.LeftOut != want {
+				t.Errorf("left out %d results, want %d", got.LeftOut, want)
 			}
 		})
 	}
+}
+
+// releasePlanOf is the plan of a release of pw's book.
+func releasePlanOf(t *testing.T, pw proveWorld) coreapi.ReleasePlan {
+	t.Helper()
+	pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json", "v2/document-bundle.schema.json", "v2/document-changelog.schema.json")...)
+	assets := map[string]string{"release/actions.json": actionsTable(t)}
+	for file, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v2", file)] = body
+	}
+	pw.w.SeedAssets(assets)
+	// a release copies the plugin, so it is read as the lock holds it
+	ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}
+	pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
+	got, err := coreapi.PlanRelease(t.Context(), pw.ports, planAsk(t, pw.root, coreapi.Releases{Contracts: pw.ports.Schema}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
 // TestAProofAgesWithItsOwnPluginAlone: go.errors.1 is bound in two tools and
@@ -165,7 +174,7 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 // leaves lint-a's. Another gragas build is no input: prove has nothing to run.
 func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 	t.Parallel()
-	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
+	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.3.0\n"
 	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n"+lintBBinding, 1)
 	world := func(grid string, lintB model.Digest) proveWorld {
 		more := map[string]string{"book/rulebook.yaml": both}
@@ -199,5 +208,65 @@ func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 	out := proofCheck(t, aged.w, aged.root, true)
 	if len(out.Proof) != 1 || !strings.Contains(out.Proof[0].Msg, "under lint-b 2.5.0 is older") {
 		t.Errorf("proof findings %+v, want lint-b's alone", out.Proof)
+	}
+}
+
+// TestAReleaseGivesNoPassRateOverAPartGrid: after its pair changed the one
+// cell is left out, and the release has no pass rate; unchanged, it has one.
+func TestAReleaseGivesNoPassRateOverAPartGrid(t *testing.T) {
+	t.Parallel()
+	grid := provedGrid(t, proveRules(), nil)
+	for good, value := range map[string]bool{"package x\n": true, "package y\n": false} {
+		pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": good})
+		got := releasePlanOf(t, pw)
+		for _, n := range got.Bundle.Health {
+			if n.Name == "proof-pass-rate" && (n.Value != nil) != value {
+				t.Errorf("pair %q: proof-pass-rate = %+v, want a value %v", good, n, value)
+			}
+		}
+	}
+}
+
+// explainProved is go.errors.1 as explain reads it in pw's rulebook.
+func explainProved(t *testing.T, pw proveWorld) model.Explained {
+	t.Helper()
+	pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json")...)
+	assets := map[string]string{}
+	for file, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v2", file)] = body
+	}
+	pw.w.SeedAssets(assets)
+	got, err := coreapi.ExplainRule(t.Context(), pw.ports, pw.root, "go.errors.1", coreapi.ExplainAsk{Contracts: pw.ports.Schema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// TestExplainShowsAnOldProofAsNotRun: explain reads the same comparison as
+// check: a cell of another pair reads as not run, and one of a tool no plugin
+// serves keeps its result and says its age was not compared.
+// Risk: a rule shown as enforced by a pass of something else.
+func TestExplainShowsAnOldProofAsNotRun(t *testing.T) {
+	t.Parallel()
+	grid := provedGrid(t, proveRules(), nil)
+	for name, tc := range map[string]struct {
+		tool, good string
+		result     model.Truth
+		reason     string
+	}{
+		"the same":       {"lint-a", "package x\n", model.TruthPass, ""},
+		"another pair":   {"lint-a", "package y\n", model.TruthNotRun, "older than what it was proven on"},
+		"no plugin here": {"lint-b", "package x\n", model.TruthPass, "age not compared"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pw := newProveWorldServing(t, tc.tool, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
+			got := explainProved(t, pw)
+			cells := got.Rules[0].Bindings[0].Cells
+			if len(cells) != 1 || cells[0].Result != tc.result || !strings.HasPrefix(string(cells[0].Reason), tc.reason) || (tc.reason == "") != (cells[0].Reason == "") {
+				t.Errorf("cells = %+v, want %s with the reason %q", cells, tc.result, tc.reason)
+			}
+		})
 	}
 }

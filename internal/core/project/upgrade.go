@@ -52,6 +52,9 @@ type UpgradeInput struct {
 	Placed Placing
 	// Files are the project's files the yes writes, beside the pin's.
 	Files UpgradeFiles
+	// Ignore is the change that writes the .gitignore of the state file, nil
+	// when the upgrade does not write it.
+	Ignore *model.Change
 }
 
 // UpgradeFiles are the paths of the project's files an upgrade writes: the
@@ -122,6 +125,9 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	if lines := codeChanges(in.OldCode, in.NewCode); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeCode, Lines: lines})
 	}
+	if in.Ignore != nil {
+		delta.Changes = append(delta.Changes, *in.Ignore)
+	}
 	return delta, out
 }
 
@@ -129,6 +135,9 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 // and what each holds then.
 func writtenLines(in UpgradeInput, moves []WaiverMove) []string {
 	var out []string
+	if c := in.Ignore; c != nil {
+		out = append(out, strings.TrimPrefix(c.Entity, "file:")+": "+c.After)
+	}
 	if len(moves) > 0 {
 		closed := 0
 		for _, m := range moves {

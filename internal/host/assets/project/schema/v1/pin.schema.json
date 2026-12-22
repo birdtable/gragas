@@ -25,8 +25,15 @@
   "properties": {
     "rulebook": {
       "type": "string",
-      "pattern": "\\S",
-      "description": "the rulebook's short name"
+      "allOf": [
+        {
+          "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+        },
+        {
+          "pattern": "^(?:/(?:[^:/\\\\][^:]*)?|[A-Za-z]:[/\\\\](?:[^:/\\\\][^:]*)?|(?:[^:?#%][^:@?#%]*)?(?::[^@?#%]*)?|ssh://[^:/@?#%]*@[^@?#%]*)$"
+        }
+      ],
+      "description": "the rulebook's short name, not blank, and never an address that may hold a secret: no query, fragment or percent sign, and an @ only as its first character, after the user of an ssh:// URL or in an absolute path"
     },
     "source": {
       "type": "string",
@@ -39,12 +46,12 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^(part|kind):.*\\S"
+        "pattern": "^(part|kind):[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
       },
       "contains": {
         "pattern": "^part:"
       },
-      "description": "the tags the project declares, each dimension:name, none twice: a part tag names a part in play, at least one, and a kind tag a kind of program, which a manifest narrows"
+      "description": "the tags the project declares, each dimension:name, the name not blank, none twice: a part tag names a part in play, at least one, and a kind tag a kind of program, which a manifest narrows"
     },
     "format": {
       "type": "integer",

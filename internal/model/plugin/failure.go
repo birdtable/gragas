@@ -1,6 +1,9 @@
 package plugin
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // A call of a plugin fails in one of three ways a caller branches on, each a
 // type here beside the messages it is about. The
@@ -20,6 +23,10 @@ type CallError struct {
 	// Path is a JSON pointer into the request body, "" where the plugin names
 	// none. Decides: which option a refusal names.
 	Path string
+	// Refusals is every refusal of a preset, at most 100 and the first one
+	// Message and Path, from a plugin told refusal-list; empty for one that
+	// sends the single text. Decides: which entries are named as refused.
+	Refusals []Refusal
 }
 
 // Error says the code, where there is a path, and the message, each written
@@ -28,10 +35,31 @@ type CallError struct {
 // place they are escaped; a screen that lays the fields out itself reads them
 // raw and shows them by Shown too.
 func (e *CallError) Error() string {
+	if len(e.Refusals) > 0 {
+		return e.Listed(nil)
+	}
 	if e.Path != "" {
 		return fmt.Sprintf("the plugin answered %s at %s: %s", Shown(string(e.Code)), Shown(e.Path), Shown(e.Message))
 	}
 	return fmt.Sprintf("the plugin answered %s: %s", Shown(string(e.Code)), Shown(e.Message))
+}
+
+// Listed is each refusal of the list on a line of its own, its path and
+// message written by Shown, and beside the path what of says of it, "" for
+// nothing.
+func (e *CallError) Listed(of func(path string) string) string {
+	var b strings.Builder
+	b.WriteString("the plugin answered " + Shown(string(e.Code)) + ":")
+	for _, r := range e.Refusals {
+		b.WriteString("\n  " + Shown(r.Path))
+		if of != nil {
+			if s := of(r.Path); s != "" {
+				b.WriteString(" (" + s + ")")
+			}
+		}
+		b.WriteString(": " + Shown(r.Message))
+	}
+	return b.String()
 }
 
 // Limit names one of the engine's limits on a call.
@@ -75,7 +103,11 @@ func (e *LimitError) Error() string {
 		}
 		return msg
 	}
-	return "the plugin's call went over its limit of " + string(e.What)
+	msg := "the plugin's call went over its limit of " + string(e.What)
+	if e.What == LimitTime {
+		msg += "; the machine may be busy, so run it again; if it ends the same way each time, the plugin is at fault"
+	}
+	return msg
 }
 
 // AnswerError is an answer that fails its schema or a rule of the wire.

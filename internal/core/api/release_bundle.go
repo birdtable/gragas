@@ -62,6 +62,8 @@ type BundleAsk struct {
 	Toward []model.Book
 	// aged, when not nil, is set to what the age of the grid's cells came to.
 	aged *proofAge
+	// notes, when not nil, is set to what the presets' generation noted.
+	notes *[]string
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -109,6 +111,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("read the proof grid: %w", err)
 	}
+	written := len(g.Cells)
 	if g.Cells, err = currentCells(ctx, p, ask, rep, g.Cells); err != nil {
 		return model.Bundle{}, err
 	}
@@ -142,7 +145,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	presets, err := bundlePresets(ctx, p, ask.Root, book, chain)
+	presets, err := bundlePresets(ctx, p, ask, book, chain)
 	if err != nil {
 		return model.Bundle{}, err
 	}
@@ -151,19 +154,20 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		return model.Bundle{}, err
 	}
 	return release.AssembleBundle(release.Inputs{
-		Book:      book,
-		Contract:  model.ContractVersion,
-		Engine:    ask.Engine,
-		Release:   ask.Release,
-		Released:  ask.Released,
-		Held:      held,
-		Guides:    guides,
-		Grid:      g,
-		Proof:     cellsByBinding(g.Cells),
-		Coverage:  link.Coverage(book, held, up),
-		Conflicts: open,
-		Chain:     chain,
-		Checkers:  rep.Checkers,
+		ProofComplete: len(g.Cells) == written,
+		Book:          book,
+		Contract:      model.ContractVersion,
+		Engine:        ask.Engine,
+		Release:       ask.Release,
+		Released:      ask.Released,
+		Held:          held,
+		Guides:        guides,
+		Grid:          g,
+		Proof:         cellsByBinding(g.Cells),
+		Coverage:      link.Coverage(book, held, up),
+		Conflicts:     open,
+		Chain:         chain,
+		Checkers:      rep.Checkers,
 		// the files each own artifact is digested from, and the parent's and
 		// imports' code its references are listed against
 		CheckerFiles: code,

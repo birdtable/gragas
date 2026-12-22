@@ -41,6 +41,11 @@
   --radius-lg: var(--gr-radius-lg);
   --radius-md: var(--gr-radius-md);
   --radius-sm: var(--gr-radius-sm);
+  --text-lg: var(--gr-size-lg);
+  --text-md: var(--gr-size-md);
+  --text-sm: var(--gr-size-sm);
+  --text-xl: var(--gr-size-xl);
+  --text-xs: var(--gr-size-xs);
   --shadow-popup: var(--gr-shadow-popup);
   --font-sans: var(--gr-font-sans);
   --font-mono: var(--gr-font-mono);

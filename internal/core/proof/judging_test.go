@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// modules are the outside modules the listed folders import, and why a new
+// modules are the outside modules the listed sources import, and why a new
 // version of each could change a verdict. Their go.mod lines are in the digest.
 func modules() []struct{ path, why string } {
 	return []struct{ path, why string }{
@@ -22,11 +22,16 @@ func modules() []struct{ path, why string } {
 		{"github.com/birdtable/go-proc", "the sandbox and the process runner a tool runs under"},
 		{"github.com/birdtable/go-files", "confines and trusts the files a run reaches"},
 		{"github.com/birdtable/go-shell", "reads how a tool's command line is written"},
+		{"github.com/birdtable/go-run", "the codes and words a held run is read by"},
+		{"github.com/bmatcuk/doublestar/v4", "matches the paths a step takes"},
+		{"go.yaml.in/yaml/v3", "reads a document for its strict parse"},
+		{"github.com/Masterminds/semver/v3", "holds a tool's version to a step's range"},
+		{"golang.org/x/mod", "orders versions"},
 	}
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-1 4a4f5ce630d02365d47126e8b96f6bf3af958c537d4060180cbe834d81572571"
+const judgedAs = "judging-2 115e0036416b70a961547395632c4cedd23ccff8f58acb15fb7194a7cf09bed3"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so
@@ -93,10 +98,33 @@ func judged() []struct{ path, why string } {
 		{"host/sandbox", "decides what a tool can reach while it judges"},
 		{"host/tool", "runs the tool and reads its output and exit"},
 		{"core/api/prove_jobs.go", "builds the jobs: what is proven, at which level and with which files"},
+		{"pathglob", "picks the files a step takes"},
+		{"host/trust", "says which files and folders a run may use"},
+		{"pluginbundle", "judges a bundle and what its plugin is granted"},
+		{"canon", "decodes and encodes the documents a verdict is read from"},
+		{"ordered", "reads a document strictly and points into it"},
+		{"exit", "the words and codes a held run and a probe are read by"},
+		{"model/proof.go", "the levels and reasons of a proof"},
+		{"model/standing.go", "the truths a cell can have"},
+		{"model/samename.go", "when two names are one"},
+		{"model/unshown.go", "which runes of an answer are refused"},
+		{"model/versionrange.go", "whether a tool's version is in a range, and which is newer"},
 	}
 }
 
-// unlisted fails over an import of file from a module modules does not name.
+// excused are the packages of gragas's own that the listed sources import and
+// the digest leaves out, and why a change there needs no answer here.
+func excused() []struct{ path, why string } {
+	return []struct{ path, why string }{
+		{"model", "shared types; the files of it that work something out for a verdict are listed by name"},
+		{"port", "the ports and their errors; what answers one for a verdict is listed"},
+		{"digest", "SHA-256: a change moves every key, which ages the cells by itself"},
+		{"core/link", "writes the presets, which every cell is keyed by the bytes of"},
+	}
+}
+
+// unlisted fails over an import of file that nothing answers for: a package of
+// gragas's own neither listed nor excused, or a module modules does not name.
 func unlisted(t *testing.T, file string, data []byte) {
 	t.Helper()
 	f, err := parser.ParseFile(token.NewFileSet(), file, data, parser.ImportsOnly)
@@ -105,8 +133,14 @@ func unlisted(t *testing.T, file string, data []byte) {
 	}
 	for _, spec := range f.Imports {
 		p := strings.Trim(spec.Path.Value, `"`)
-		host, _, _ := strings.Cut(p, "/")
-		if !strings.Contains(host, ".") || strings.HasPrefix(p, "github.com/birdtable/gragas/") {
+		if inside, own := strings.CutPrefix(p, "github.com/birdtable/gragas/internal/"); own {
+			named := func(e struct{ path, why string }) bool { return e.path == inside }
+			if !slices.ContainsFunc(judged(), named) && !slices.ContainsFunc(excused(), named) {
+				t.Errorf("%s imports internal/%s: list it in judged or excuse it, with why", file, inside)
+			}
+			continue
+		}
+		if host, _, _ := strings.Cut(p, "/"); !strings.Contains(host, ".") {
 			continue
 		}
 		if !slices.ContainsFunc(modules(), func(m struct{ path, why string }) bool { return strings.HasPrefix(p+"/", m.path+"/") }) {

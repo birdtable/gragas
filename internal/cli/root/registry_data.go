@@ -64,7 +64,7 @@ func rows() []draft {
 	return []draft{
 		state(row("init", kit.Anywhere, kit.EndsPlan, "Set up a project or a rulebook").
 			with(ex("gragas init --kind rulebook", "show the plan for a rulebook"), ex("gragas init --kind rulebook --apply", "write it")).
-			says("done; declined; refused; not ready", "plan", "the pin, the lock, the .gragas/presets/<tool>/ files, the state file and the history line of a project", "the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too", "the table files (rulebook.jsonl and the rest), .gitattributes and the first line of history.jsonl of a rulebook"), kit.Built, false).at(390),
+			says("done; declined; refused; not ready", "plan", "the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore where it is missing and the history line of a project", "the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too", "the table files (rulebook.jsonl and the rest), .gitattributes and the first line of history.jsonl of a rulebook"), kit.Built, false).at(390),
 		bare("help", "Show the help of a command", "", true).at(510),
 	}
 }

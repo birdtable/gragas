@@ -6,7 +6,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--gr-space-1);
-  font-size: 0.875rem;
+  font-size: var(--gr-size-sm);
   line-height: 1.25rem;
   white-space: nowrap;
 }
@@ -81,4 +81,19 @@
   color: var(--gr-mark-unproven);
   border-style: dotted;
   border-width: 2px;
+}
+
+.gr-standing {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-1);
+  align-items: center;
+}
+
+[data-part="rule-mark"] {
+  border: 1px solid var(--gr-control-border, currentcolor);
+  border-radius: var(--gr-radius-sm);
+  padding: 0 var(--gr-space-1);
+  font-size: var(--gr-size-sm);
+  white-space: nowrap;
 }

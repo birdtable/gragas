@@ -150,7 +150,8 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 // release and the digest of each of its files; and the files the release
 // places for a tool that cannot extend an installed build, each with its
 // digest in the lock. Its yes is one line appended to the project's history,
-// the run's last step. It writes nothing else, and a project that already has
+// the run's last step. Beside them it writes the .gitignore of the state
+// file where that is missing, and nothing else, and a project that already has
 // any of the three is not this command's to change, but for a pin with no lock
 // (UnlockedPin): one written by hand to the rulebook's source, which the plan
 // names and replaces, and one of a built release, which stays as it is and gets
@@ -198,7 +199,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	record := format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(projectInitFiles(), placeScope("")), Plan: plan, Render: render, Record: record,
+		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath), Plan: plan, Render: render, Record: record,
 	}), nil
 }
 

@@ -106,7 +106,7 @@ func initRows(f model.InitForm) map[string][]any {
 			RuleFileDimensions: []string{"layer", "part", "concern"}, DocsURL: orNull(f.DocsURL),
 			Contribution: string(g.Contribution), CheckerSecondReviewer: g.CheckerSecondReviewer, CheckerProof: orNull(string(g.CheckerProof)),
 			DecisionRequired: g.DecisionRequired, TrialReleases: g.TrialReleases, ReviewDays: g.ReviewDays,
-			MinEngine:    model.FormatEngine,
+			MinEngine:    model.DocumentsEngine,
 			LicenceRules: f.Licences.Rules, LicenceCheckerCode: orNull(f.Licences.CheckerCode), LicencePresets: orNull(f.Licences.Presets),
 		}},
 		"dimensions.jsonl": {

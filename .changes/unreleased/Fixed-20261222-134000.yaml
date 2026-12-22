@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The explorer''s page of one rule left out the rule''s marks: it said "planned" of a rule that is planned and unproven. It now shows every mark, as the rules list does.'
+time: 2026-12-22T13:40:00.000000000+01:00

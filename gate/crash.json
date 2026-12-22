@@ -95,6 +95,13 @@
       "points": 4
     },
     {
+      "command": "docs",
+      "covers": ["docs"],
+      "seed": "exported",
+      "args": ["docs", "--profile", "docusaurus", "--out", "pages"],
+      "points": 6
+    },
+    {
       "command": "upgrade",
       "covers": ["upgrade"],
       "seed": "behind",

@@ -21,6 +21,8 @@ type proofAge struct {
 	stale map[model.CellKey]bool
 	// uncompared is why each tool's cells could not be compared, by tool.
 	uncompared map[string]string
+	// unknown is that reason at each cell it leaves uncompared.
+	unknown map[model.CellKey]string
 }
 
 // agedCells compares the inputs of each cell that holds a result with the
@@ -47,9 +49,12 @@ func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return proofAge{}, err
 	}
-	out := proofAge{stale: map[model.CellKey]bool{}, uncompared: uncompared}
+	out := proofAge{stale: map[model.CellKey]bool{}, uncompared: uncompared, unknown: map[model.CellKey]string{}}
 	for _, c := range held {
-		if _, ok := uncompared[toolOf[c.Binding]]; !ok && !slices.Contains(now[c.Key()], c.Inputs) {
+		switch why, ok := uncompared[toolOf[c.Binding]]; {
+		case ok:
+			out.unknown[c.Key()] = why
+		case !slices.Contains(now[c.Key()], c.Inputs):
 			out.stale[c.Key()] = true
 		}
 	}
@@ -68,7 +73,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return nil, nil, fmt.Errorf("the rulebook's folder could not be opened: %w", err)
 	}
-	pairs, err := proof.LoadPairs(p.Tree, dir, book.Rules)
+	pairs, err := proof.LoadPairs(p.Tree, p.FileNames, dir, book.Rules)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load the proof pairs: %w", err)
 	}
@@ -127,6 +132,37 @@ func inputsOf(jobs []proof.Job) map[model.CellKey][]model.Digest {
 	return out
 }
 
+// The reasons a listing shows beside a cell it cannot show as it was written.
+// They are words of the listing, not reasons the grid records.
+const (
+	shownStale      model.Reason = "older than what it was proven on"
+	shownUncompared model.Reason = "age not compared"
+)
+
+// shownCells is the cells as a listing shows them: a cell proven on other
+// inputs than today's reads as not run, as check reads it, and one whose age
+// could not be compared keeps its result and says so. A comparison that fails
+// is said on every result, never an end of the listing.
+func shownCells(ctx context.Context, p port.Ports, root model.Root, rep BookReport, cells []model.Cell) ([]model.Cell, error) {
+	aged, err := agedCells(ctx, p, root, rep, cells)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	out := slices.Clone(cells)
+	for i, c := range out {
+		switch {
+		case !hasResult(c):
+		case err != nil:
+			out[i].Reason = shownUncompared + ": " + model.Reason(err.Error())
+		case aged.stale[c.Key()]:
+			out[i].Result, out[i].Reason = model.TruthNotRun, shownStale
+		case aged.unknown[c.Key()] != "":
+			out[i].Reason = shownUncompared + ": " + model.Reason(aged.unknown[c.Key()])
+		}
+	}
+	return out, nil
+}
+
 // currentCells is the cells of cells that are not stale, for a release, and
 // sets ask.aged.
 func currentCells(ctx context.Context, p port.Ports, ask BundleAsk, rep BookReport, cells []model.Cell) ([]model.Cell, error) {
@@ -164,8 +200,7 @@ func (a proofAge) unavailable() []model.Unavailable {
 }
 
 // unproven is each binding that ships with no proof, or without one that is
-// older than what it was proven on, and each tool whose proofs' age was not
-// compared.
+// older than what it was proven on.
 func unproven(b model.Bundle, aged proofAge) []string {
 	var out []string
 	for _, r := range b.Book.Rules {
@@ -177,9 +212,6 @@ func unproven(b model.Bundle, aged proofAge) []string {
 				out = append(out, fmt.Sprintf("%s ships a binding of %s without its proof under %s %s, which is older than what it was proven on: gragas prove --apply", r.ID, x.Tool, x.Tool, v))
 			}
 		}
-	}
-	for _, u := range aged.unavailable() {
-		out = append(out, u.Name+" was "+u.Reason)
 	}
 	return out
 }

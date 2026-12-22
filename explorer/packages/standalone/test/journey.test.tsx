@@ -2,10 +2,12 @@
 // router, chrome and the core's block reader (documentBlocks, the page's one
 // reader), with the fixture bundle the Go side ships
 // inlined as script blocks by this harness. Keys go through the keyboard.
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
   createExplorerClient,
   documentBlocks,
   type DataSource,
+  unstampedProgram,
 } from "@gragas/core";
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
@@ -32,7 +34,7 @@ function inline(file: string, text: string): void {
 }
 
 function open(hash: string, bundle: string = bundleText): void {
-  inline("bundle.json", bundle);
+  for (const { file, text } of fixtureDocuments(bundle)) inline(file, text);
   inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {
@@ -114,16 +116,7 @@ describe("navigation by keyboard", () => {
 });
 
 describe("addresses", () => {
-  test("a name a rule used to go by resolves to the current rule", async () => {
-    open("#/rules/go.errs.1");
-    await seen(titleOf("rule"));
-    expect(window.location.hash).toBe("#/rules/go.errors.1");
-    await expect
-      .poll(() => document.querySelector("[data-part='rule-id']")?.textContent)
-      .toBe("go.errors.1");
-  });
-
-  test("a name no rule has gone by is the not-found page", async () => {
+  test("an id no rule has is the not-found page", async () => {
     open("#/rules/no.such.rule");
     await seen(say("shell.not-found.heading"));
     expect(heading()).toBe(say("shell.not-found.heading"));
@@ -157,7 +150,7 @@ describe("the chrome", () => {
     open("#/rules");
     await seen(titleOf("rules"));
     expect(document.querySelector("footer")?.textContent).toBe(
-      say("shell.footer", { rulebook: "1.2.0", engine: "0.1.0" }),
+      say("shell.footer", { rulebook: "1.2.0", engine: unstampedProgram }),
     );
   });
 

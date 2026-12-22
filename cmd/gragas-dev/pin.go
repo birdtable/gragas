@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -88,7 +89,7 @@ func tagUnread(model.TagInfo, string, string) (string, error) { return "", nil }
 
 // pinPlace fetches the pin's release at root into, and answers, its releases folder (pinned.Folder),
 // which the git adapter walks before it makes any of it (host/trust.Private), wherever it is.
-func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, string, error) {
+func pinPlace(ctx context.Context, root string, environ []string) (got model.Fetch, at string, err error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return model.Fetch{}, "", fmt.Errorf("resolve %s: %w", root, err)
@@ -113,7 +114,8 @@ func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, 
 		return model.Fetch{}, "", fmt.Errorf("open the git remote%s: %w", pinned.Named(abs, rels), err)
 	}
 	tree := &hostfs.Tree{}
-	got, err := project.Fetch(ctx, tree, tree, project.FetchFrom{Readers: remote.Readers(), Stated: tagUnread}, abs, pinned.PinFile)
+	defer func() { err = errors.Join(err, tree.Close()) }()
+	got, err = project.Fetch(ctx, tree, tree, project.FetchFrom{Readers: remote.Readers(), Stated: tagUnread}, abs, pinned.PinFile)
 	if err != nil {
 		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
 	}

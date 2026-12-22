@@ -2,6 +2,7 @@ package plugins_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -456,16 +457,16 @@ func TestARefusalEscapesTheManifestsWords(t *testing.T) {
 // one under and the cap itself pass, one over is
 // refused.
 //
-// boundary: maxDefaults (63 and 64 keys pass, 65 are refused)
+// boundary: maxDefaults (1023 and 1024 keys pass, 1025 are refused)
 // boundary: maxDefaultKey (127 and 128 bytes pass, 129 are refused)
 func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 	t.Parallel()
 	with := func(r plugin.PresetReadback) func(m *plugin.Tool) {
 		return func(m *plugin.Tool) { m.Preset.Readback = &r }
 	}
-	over := make([]string, 65)
+	over := make([]string, 1025)
 	for i := range over {
-		over[i] = string(rune('a'+i/26)) + string(rune('a'+i%26))
+		over[i] = fmt.Sprintf("k%04d", i)
 	}
 	for name, row := range map[string]struct {
 		plant     func(m *plugin.Tool)
@@ -473,7 +474,7 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 	}{
 		"a readback with no member":               {with(plugin.PresetReadback{}), "/preset/readback", "holds no member"},
 		"an empty defaults":                       {with(plugin.PresetReadback{Defaults: []string{}}), "/preset/readback/defaults", "is empty"},
-		"more defaults than the bound":            {with(plugin.PresetReadback{Defaults: over}), "/preset/readback/defaults", "the bound is 64"},
+		"more defaults than the bound":            {with(plugin.PresetReadback{Defaults: over}), "/preset/readback/defaults", "the bound is 1024"},
 		"an empty name":                           {with(plugin.PresetReadback{Defaults: []string{""}}), "/preset/readback/defaults/0", "is empty"},
 		"a control character in a name":           {with(plugin.PresetReadback{Defaults: []string{"a", "b\x1b[31m"}}), "/preset/readback/defaults/1", "does not show as written"},
 		"a name past 128 bytes":                   {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("b", 129)}}), "/preset/readback/defaults/1", "the bound is 128"},
@@ -496,8 +497,8 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 		"severity alone":                     {Severity: new(false)},
 		"defaults in byte order":             {Defaults: []string{"B", "a", "b"}},
 		"severity and defaults":              {Severity: new(true), Defaults: []string{"gofmt", "govet"}},
-		"one under the bound":                {Defaults: over[:63]},
-		"exactly the bound":                  {Defaults: over[:64]},
+		"one under the bound":                {Defaults: over[:1023]},
+		"exactly the bound":                  {Defaults: over[:1024]},
 		"a name of 127 bytes":                {Defaults: []string{strings.Repeat("a", 127)}},
 		"a name of 128 bytes":                {Defaults: []string{strings.Repeat("a", 128)}},
 		"a name of 64 characters, 128 bytes": {Defaults: []string{strings.Repeat("é", 64)}},

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -30,13 +31,19 @@ type ProjectWiringAsk struct {
 	Ignore string
 	// Line makes every command line.
 	Line LineMaker
+	// Source and Version are the pin's, which an install line names.
+	Source, Version string
+	// Package is the name the release is published under, as a plugin's npm
+	// locate reads it, nil or an error when no release was read.
+	Package func(modelplugin.LocateNpm) (string, error)
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
-// tool the import and the install line of its adapter, read from the plugin
-// host, then the hook lines per tier, the CI line, the pointer line for
-// AGENTS.md and the ignore line of the state file. No line names a file. It reads and
-// writes nothing of the project. A tool with no adapter on this host gets no import
+// tool the import, setting, install and run lines of its adapter, read from
+// the plugin host, then the hook lines per tier, the CI line, the pointer
+// line for AGENTS.md and, where gragas does not write it, the ignore line of
+// the state file. It reads and writes nothing of the project. A tool with no
+// adapter on this host gets no import
 // and no install line and is named in Without. A command line that the line
 // maker cannot make is an error that names the line, and none is printed.
 func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
@@ -57,16 +64,22 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 			out.Without = append(out.Without, tool)
 			continue
 		}
-		lines, lerr := toolLines(tool, pl.Manifest(), ask.Line)
+		lines, lerr := toolLines(tool, pl.Manifest(), ask)
 		if lerr != nil {
 			return model.ProjectWiring{}, errors.Join(lerr, closePresetPlugins(by))
 		}
 		out.Lines = append(out.Lines, lines...)
 	}
+	if len(out.Without) > 0 {
+		out.Without = ShownPieces(out.Without, tools)
+	}
 	if err := closePresetPlugins(by); err != nil {
 		return model.ProjectWiring{}, err
 	}
-	own, err := ownLines(ask)
+	// gragas writes the .gitignore of the state file where it is missing, so
+	// the line is the person's only where a file there does not say it
+	missing, names := stateIgnore(p.Tree, ask.Root, "")
+	own, err := ownLines(ask, !missing && !names)
 	if err != nil {
 		return model.ProjectWiring{}, err
 	}
@@ -74,52 +87,129 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	return out, nil
 }
 
-// toolLines are the import and the install line of one tool's adapter. An
-// install step that holds an address that may hold a login is said in words
-// without it, so no run ends for a plugin's own words.
-func toolLines(tool string, m modelplugin.Tool, line LineMaker) ([]model.WiringLine, error) {
-	var out []model.WiringLine
-	if m.Wiring == nil {
-		return out, nil
+// toolLines are the lines of one tool's adapter. An install step that holds an
+// address that may hold a login is said in words without it, so no run ends
+// for a plugin's own words.
+func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.WiringLine, error) {
+	w := m.Wiring
+	if w == nil {
+		w = &modelplugin.Wiring{}
 	}
-	if im := m.Wiring.Import; im != nil && m.Preset != nil {
-		out = append(out, model.WiringLine{
-			Kind: model.WiringImport, Tool: tool,
-			Text:  modelplugin.Shown(m.Preset.Path),
-			Where: "the config of " + tool + " at " + modelplugin.Shown(im.At) + ", as a " + string(im.Form),
-		})
+	out, err := importLines(tool, m, ask)
+	if err != nil {
+		return nil, err
 	}
-	if len(m.Wiring.Install) > 0 {
-		text, err := installText(tool, m.Wiring.Install, line)
+	setting, err := settingLines(tool, m.Setting, ask.Line)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, setting...)
+	if len(w.Install) > 0 {
+		text, err := installText(tool, w.Install, ask)
 		if err != nil {
 			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
 		}
-		out = append(out, model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text, Where: installPlace(tool, m.Programs)})
+		where := installPlace(tool, m.Programs)
+		if slices.Contains(w.InstallRaises, modelplugin.InstallRaiseGo) {
+			where += ". It also raises the go line of your project"
+		}
+		out = append(out, model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text, Where: where})
+	}
+	if w.RunLine != nil {
+		// printed as written: it holds a command substitution, which the line
+		// maker would quote away
+		text, err := modelplugin.Fill(*w.RunLine, map[string]string{"tool": tool})
+		if err != nil {
+			return nil, fmt.Errorf("the run line of %s: %w", tool, err)
+		}
+		out = append(out, model.WiringLine{Kind: model.WiringRun, Tool: tool, Text: modelplugin.Shown(text), Where: "a shell in the project, to run " + tool + " yourself"})
 	}
 	return out, nil
 }
 
-// installText is a tool's install step as lineOrWords says it, or, where an
-// address in it may not be shown, the tool to install and why.
-func installText(tool string, argv []string, line LineMaker) (string, error) {
-	if why := AddressTyped(argv); why != "" {
-		return "install " + tool + " by hand, as its plugin's manifest says: in that step, " + modelplugin.Shown(why), nil
+// importLines are the lines that import m's preset files into the project's
+// config: the first file's as wiring.import says it, each further file's as its
+// own import does.
+func importLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.WiringLine, error) {
+	var imports []modelplugin.PresetImport
+	if m.Wiring != nil && m.Wiring.Import != nil {
+		imports = append(imports, modelplugin.PresetImport(*m.Wiring.Import))
 	}
-	return lineOrWords(line, argv)
+	if m.Preset != nil {
+		for _, x := range m.Preset.More {
+			if x.Import != nil {
+				imports = append(imports, *x.Import)
+			}
+		}
+	}
+	var out []model.WiringLine
+	for _, im := range imports {
+		text, err := modelplugin.Fill(im.Target, map[string]string{modelplugin.HoleBuild: buildName(m.Locate, ask.Package)})
+		if err != nil {
+			return nil, fmt.Errorf("the extends line of %s: %w", tool, err)
+		}
+		out = append(out, model.WiringLine{
+			Kind: model.WiringImport, Tool: tool,
+			Text:  modelplugin.Shown(text),
+			Where: configAt(tool, im.At, im.Form),
+		})
+	}
+	return out, nil
 }
 
-// installPlace is where a tool's install line goes. A grant that names a place
-// of its own below the project is of a tool whose install lands there, and a
-// pinned find starts no program below the project: the words say so, and where
-// to name one outside it. Any other tool is installed on the machine, and the
-// short words are all it needs.
-func installPlace(tool string, programs []modelplugin.Program) string {
-	below := slices.ContainsFunc(programs, func(p modelplugin.Program) bool { return p.At != nil || p.Script != nil })
-	if !below {
-		return "a shell, run once, to get " + tool
+// buildName is what {build} stands for in an extends line: the module of a go
+// tool, or the package the release is published as. A release that was not
+// read leaves words a person fills in.
+func buildName(l *modelplugin.Locate, named func(modelplugin.LocateNpm) (string, error)) string {
+	switch {
+	case l != nil && l.GoTool != nil:
+		return l.GoTool.Module
+	case l != nil && l.Npm != nil && named != nil:
+		if name, err := named(*l.Npm); err == nil {
+			return name
+		}
 	}
-	return "a shell in the project, run once, to get " + tool + " for your own runs. gragas starts no program below the project: " +
-		"install one outside it too, and name it under tool-paths in the settings file or in the tools file"
+	return "<the release's package>"
+}
+
+// settingLines is the line that points tool at its placed file, none when its
+// plugin names no setting.
+func settingLines(tool string, s *modelplugin.Setting, line LineMaker) ([]model.WiringLine, error) {
+	placed := func(file string) string { return project.PlaceFile{Tool: tool, Name: file}.Path() }
+	switch {
+	case s == nil:
+		return nil, nil
+	case s.At != nil:
+		return []model.WiringLine{{Kind: model.WiringSetting, Tool: tool, Text: modelplugin.Shown(placed(s.At.File)), Where: configAt(tool, s.At.At, s.At.Form)}}, nil
+	case s.Argv != nil:
+		words, err := filled(s.Argv.Argv, map[string]string{modelplugin.HoleFile: placed(s.Argv.File)})
+		if err != nil {
+			return nil, fmt.Errorf("the setting of %s: %w", tool, err)
+		}
+		text, err := lineOrWords(line, words)
+		if err != nil {
+			return nil, fmt.Errorf("the setting of %s: %w", tool, err)
+		}
+		return []model.WiringLine{{Kind: model.WiringSetting, Tool: tool, Text: text, Where: "the words of the command line that runs " + tool}}, nil
+	}
+	return nil, nil
+}
+
+// configAt is where in tool's config a line goes.
+func configAt(tool, at string, form modelplugin.WiringForm) string {
+	return "the config of " + tool + " at " + modelplugin.Shown(at) + ", as a " + string(form)
+}
+
+// filled is words with each placeholder filled from vals.
+func filled(words []string, vals map[string]string) ([]string, error) {
+	out := make([]string, len(words))
+	for i, w := range words {
+		var err error
+		if out[i], err = modelplugin.Fill(w, vals); err != nil {
+			return nil, fmt.Errorf("word %d: %w", i, err)
+		}
+	}
+	return out, nil
 }
 
 // lineOrWords is argv as the line maker writes it. Where the maker gives no
@@ -139,6 +229,20 @@ func lineOrWords(line LineMaker, argv []string) (string, error) {
 	return "run the program " + strings.Join(words, " ") + " (the program, then its words), by hand", nil
 }
 
+// Releasing is ask filled with what the form's release fills the plugins'
+// placeholders with. A release that cannot be read fills no package name: the
+// plan of the form ends on why.
+func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Root, ask ProjectWiringAsk) ProjectWiringAsk {
+	if over, err := f.overPin(ctx, p, root); err == nil {
+		f = over
+	}
+	ask.Source, ask.Version = f.Source, f.Version
+	if got, err := readRelease(ctx, p, f); err == nil {
+		ask.Package = atRelease(p.Tree, "", &got).packageName
+	}
+	return ask
+}
+
 // PointerLine is the line AGENTS.md carries to point an agent at the rules:
 // the four commands that say what gragas holds the project to. It is prose an
 // agent reads, never a shell line, so it is written as it stands and no line
@@ -150,9 +254,10 @@ const PointerLine = "This project's rules are held by gragas: `gragas --help` li
 const hookSays = ", where check lists the findings and ends 0: name with --fail-on the kinds to stop on"
 
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
-// pointer and the ignore line. The CI step alone names kinds to fail on: a
-// pin moved with no lock, and an installed file that differs.
-func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
+// pointer and, when ignore says so, the ignore line. The CI step alone names
+// kinds to fail on: a pin moved with no lock, and an installed file that
+// differs.
+func ownLines(ask ProjectWiringAsk, ignore bool) ([]model.WiringLine, error) {
 	// the words the printed lines run are gragas's own, made by the line maker
 	check, err := lineOrWords(ask.Line, []string{"gragas", "check"})
 	if err != nil {
@@ -166,13 +271,16 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
-	return []model.WiringLine{
+	out := []model.WiringLine{
 		hook(model.TierPreCommit, check, "the pre-commit hook"+hookSays),
 		hook(model.TierPrePush, check, "the pre-push hook"+hookSays),
 		{Kind: model.WiringCI, Text: ci, Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
-		{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"},
-	}, nil
+	}
+	if ignore {
+		out = append(out, model.WiringLine{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"})
+	}
+	return out, nil
 }
 
 // WithoutAdapter is the one row of the plan that names the tools with no

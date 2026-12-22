@@ -12,24 +12,27 @@ import { userEvent } from "vitest/browser";
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
 
 let root: Root | undefined;
 let router: AppRouter | undefined;
 let host: HTMLElement | undefined;
-let block: HTMLScriptElement | undefined;
+let blocks: readonly HTMLScriptElement[] = [];
 const rejections: unknown[] = [];
 const onRejection = (e: PromiseRejectionEvent): void => {
   rejections.push(e.reason);
 };
 
 function open(hash: string): void {
-  block = document.createElement("script");
-  block.type = "application/json";
-  block.dataset["file"] = "bundle.json";
-  block.textContent = bundleText;
-  document.head.append(block);
+  blocks = fixtureDocuments().map(({ file, text }) => {
+    const block = document.createElement("script");
+    block.type = "application/json";
+    block.dataset["file"] = file;
+    block.textContent = text;
+    document.head.append(block);
+    return block;
+  });
   window.location.hash = hash;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",
@@ -46,11 +49,11 @@ function close(): void {
   root?.unmount();
   router?.history.destroy();
   host?.remove();
-  block?.remove();
+  for (const block of blocks) block.remove();
   root = undefined;
   router = undefined;
   host = undefined;
-  block = undefined;
+  blocks = [];
 }
 
 let errors: ReturnType<typeof vi.spyOn>;
@@ -88,7 +91,7 @@ async function press(href: string): Promise<void> {
 
 for (const theme of ["light", "dark"] as const) {
   describe(`in ${theme}`, () => {
-    test("opens from the hash, shows the eight kinds and the day, and survives a reload", async () => {
+    test("opens from the hash, shows the seven kinds and the day, and survives a reload", async () => {
       document.documentElement.dataset["theme"] = theme;
       open("#/attention");
       await expect
@@ -99,7 +102,7 @@ for (const theme of ["light", "dark"] as const) {
         [
           ...document.querySelectorAll('main [data-part="attention-group"]'),
         ].map((g) => g.getAttribute("data-kind")),
-      ).toHaveLength(8);
+      ).toHaveLength(7);
       expect(
         document.querySelector('main [data-part="attention-today"]')
           ?.textContent,

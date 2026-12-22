@@ -39,6 +39,9 @@ func TestAnAnswerOfNumbersIsReadAndAWordThatIsNoneIsNamed(t *testing.T) {
 	if got, bad := numbersOf("2, 3 5"); bad != "" || !slices.Equal(got, []int{2, 3, 5}) {
 		t.Errorf("numbers = %v, bad %q", got, bad)
 	}
+	if _, bad := numbersOf("https://someone:made,up@host.example"); bad != "(not shown)" {
+		t.Errorf("an answer cut in a login is repeated as %q", bad)
+	}
 	if _, bad := numbersOf("2, go"); bad != "go" {
 		t.Errorf("bad = %q, want go", bad)
 	}

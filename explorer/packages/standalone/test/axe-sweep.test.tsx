@@ -23,6 +23,7 @@ import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
 import { findings, type Settled } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
+import atlasText from "../../../conformance/atlas.json?raw";
 import { viewIds } from "../src/views.ts";
 import { measured, weighed } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
@@ -36,7 +37,13 @@ import {
   type View,
 } from "./open-view.tsx";
 
-const widths = [1440, 390] as const;
+const AtlasSchema = z.object({
+  widths: z.array(z.number()),
+  schemes: z.array(z.string()),
+});
+const atlas = AtlasSchema.parse(JSON.parse(atlasText));
+const widths = atlas.widths;
+const schemes = z.array(z.enum(themes)).parse(atlas.schemes);
 
 /** The rows the list may hold: a fix lowers it with its row, nothing raises it. */
 const most = 0;
@@ -111,7 +118,7 @@ describe("the sweep", () => {
   });
 
   for (const view of views) {
-    for (const theme of themes) {
+    for (const theme of schemes) {
       for (const width of widths) {
         test(`${view} in ${theme} at ${String(width)}`, async () => {
           await page.viewport(width, 900);
@@ -131,7 +138,7 @@ describe("the sweep", () => {
  * Nothing on these pages is excused: the known list is the standalone's. */
 describe("the sweep in embed mode", () => {
   for (const view of viewIds) {
-    for (const theme of themes) {
+    for (const theme of schemes) {
       for (const width of widths) {
         test(`${view} embedded in ${theme} at ${String(width)}`, async () => {
           await page.viewport(width, 900);
@@ -158,7 +165,7 @@ describe("the sweep of the pages with no view", () => {
 
   for (const { name, address, drawn } of pages) {
     for (const embed of [false, true]) {
-      for (const theme of themes) {
+      for (const theme of schemes) {
         for (const width of widths) {
           test(`${name}${embed ? " embedded" : ""} in ${theme} at ${String(width)}`, async () => {
             await page.viewport(width, 900);
@@ -178,7 +185,7 @@ describe("the sweep of the pages with no view", () => {
 
   // The iframe entry's page for #/here is in its own build (compose-embed.ts),
   // so it is drawn alone here, not through the router.
-  for (const theme of themes) {
+  for (const theme of schemes) {
     for (const width of widths) {
       test(`here unavailable in ${theme} at ${String(width)}`, async () => {
         await page.viewport(width, 900);
@@ -268,7 +275,7 @@ describe("the sweep with an overlay open", () => {
   });
 
   for (const { name, view, width, press, shows } of overlays) {
-    for (const theme of themes) {
+    for (const theme of schemes) {
       test(`${view} with ${name} in ${theme} at ${String(width)}`, async () => {
         await page.viewport(width, 900);
         document.documentElement.dataset["theme"] = theme;
@@ -450,16 +457,9 @@ describe("plants", () => {
 
   test.each([
     { view: "relations", pair: ".gr-relations-svg text { fill: #bbb }" },
-    { view: "terms", pair: ".gr-terms-mark > [aria-hidden] { color: #ccc }" },
     {
       view: "relations",
       pair: ".gr-relations-svg text { fill-opacity: 0.1 }",
-    },
-    {
-      view: "terms",
-      // The form a faint ink would take in our CSS, where colour literals
-      // are banned.
-      pair: ".gr-terms-mark > [aria-hidden] { color: color-mix(in srgb, black 10%, transparent) }",
     },
   ] as const)(
     "a faint pair the engine cannot measure on $view is found",

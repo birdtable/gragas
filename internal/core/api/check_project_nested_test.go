@@ -188,3 +188,39 @@ func TestCheckProjectFromANestedProjectHoldsItsOwnPin(t *testing.T) {
 		t.Fatalf("err = %v, want not ready naming x's manifest", err)
 	}
 }
+
+// Planted failure: a project's check judges a nested project's export against
+// its own release.
+func TestCheckProjectLeavesANestedProjectsExportToIt(t *testing.T) {
+	t.Parallel()
+	const at = "x/docs/rendering-manifest.json"
+	export := map[string]string{at: "nope\n"}
+	cases := []struct {
+		name   string
+		pin    string
+		folder string
+		want   int
+	}{
+		{"an export below a nested project is left to it", nestedPin, "", 0},
+		{"an export below a folder with no pin is judged", "", "", 1},
+		{"an export below a folder whose pin is no pin is judged", "nope\n", "", 1},
+		{"a nested project's own check judges its export", nestedPin, "x", 1},
+	}
+	for _, c := range cases {
+		files := maps.Clone(export)
+		if c.pin != "" {
+			files["x/.gragas/pin.json"] = c.pin
+		}
+		w, l := nestedProject(t, "format: 1\nparts: [go]\n", files)
+		if c.folder != "" {
+			l.Folder, l.PinPath = c.folder, c.folder+"/.gragas/pin.json"
+		}
+		got, err := checkIn(t, w, l, packages())
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if f := ofKind(got, model.GateRenderingEdited); len(f) != c.want {
+			t.Errorf("%s: findings = %+v, want %d", c.name, f, c.want)
+		}
+	}
+}

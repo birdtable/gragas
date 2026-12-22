@@ -545,7 +545,7 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 func identityRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
 		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
-			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
+			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "house-style", "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
 			int64(40), int64(0), int64(2), int64(180), true, false}}},
 		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
 		extendsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
@@ -568,10 +568,11 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	}
 	want := model.RulebookIdentity{
 		Format: model.FormatVersion, Name: "base", Version: "1.2.0", Kind: "base", Language: "de-CH", DocsURL: "https://docs.example",
-		Licences: model.Licences{Rules: "CC-BY-4.0", CheckerCode: "Apache-2.0", Presets: "MIT"},
-		Owners:   []string{"ann", "bo"},
-		Extends:  &model.Extends{Rulebook: "root", Version: "2.0.0", Source: "dir:../root", ContentHash: "sha256:aa"},
-		Imports:  []model.Import{{Rulebook: "web", Version: "1.0.0", ContentHash: "sha256:bb", Parts: []string{"go", "cli", "ui"}}},
+		DocsProfile: "house-style",
+		Licences:    model.Licences{Rules: "CC-BY-4.0", CheckerCode: "Apache-2.0", Presets: "MIT"},
+		Owners:      []string{"ann", "bo"},
+		Extends:     &model.Extends{Rulebook: "root", Version: "2.0.0", Source: "dir:../root", ContentHash: "sha256:aa"},
+		Imports:     []model.Import{{Rulebook: "web", Version: "1.0.0", ContentHash: "sha256:bb", Parts: []string{"go", "cli", "ui"}}},
 		Governance: model.Governance{Contribution: "open", CheckerPublishers: []string{"ann"}, CheckerProof: "tested",
 			CheckerSecondReviewer: true, TrialReleases: 2, ReviewDays: 180},
 		Tested: &model.Tested{MinEngine: "0.9.0", Tools: []model.Version{{Name: "lint", Version: "1.0.0"}},

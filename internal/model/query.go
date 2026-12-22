@@ -36,6 +36,8 @@ type QueryParam struct{ Name, Value string }
 // QueryUnheld is what a rulebook's files cannot answer, said to a query that
 // reads it.
 type QueryUnheld struct {
+	// Trials is why the releases of the rules on trial were not counted.
+	Trials string
 	// History says there is no history to read.
 	History bool
 }
@@ -55,12 +57,18 @@ type QueryAnswer struct {
 	// Unaged is a standing read from a grid whose results are read as written:
 	// their age is not compared.
 	Unaged bool
+	// TrialsUncounted says why the releases of the rules on trial, which the
+	// query reads, were not counted; "" where there is nothing to say.
+	TrialsUncounted string
 	// NoHistory says the query reads the history and the pinned release holds
 	// none.
 	NoHistory bool
 	// Undecided is how many rules in force could not be decided for the
 	// packages asked about, over the dimensions that warn.
 	Undecided int
+	// Nested name the files asked about that a nested project's pin answers
+	// for, one line each with what to run there. They are in no row.
+	Nested []string
 	// Refused says why the query is refused for a tag that is not declared,
 	// "" when it is answered. An answer that is refused has no rows.
 	Refused string

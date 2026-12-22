@@ -183,3 +183,10 @@ func StatHeld(tree port.Tree, root model.Root, sum map[string]string, at string)
 	_, err := (&heldTree{Tree: tree, root: root, sum: sum}).Stat(root, at)
 	return err
 }
+
+// ReadHeld reads at of the release at root as StatHeld asks for it, by a read
+// of no more than limit bytes.
+func ReadHeld(tree port.Tree, root model.Root, sum map[string]string, at string, limit int64) error {
+	_, err := (&heldTree{Tree: tree, root: root, sum: sum}).ReadWithin(root, at, limit, port.AnyName)
+	return err
+}

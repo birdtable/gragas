@@ -76,6 +76,15 @@ rule_scopes        rulebook  the scopes a rule applies in
 rule_sources       rulebook  rule_sources are what backs a rule: its statement
                              or its check.
 rule_tags          rulebook  the tags a rule is filed under
+rule_trials        rulebook  rule_trials holds one row for each release that
+                             shipped a rule that is on trial now: in a
+                             rulebook's folder, each release tag of the clone
+                             whose history left the rule on trial; in a project,
+                             what the pinned release's bundle.json lists, so it
+                             is empty where the release lists none, and where
+                             the project pins a folder. Where a rulebook's
+                             releases cannot be counted, a query that reads it
+                             says why.
 rulebook           rulebook  rulebook is the one row that says who the rulebook
                              is and how it is laid out in files.
 rulebook_extends   rulebook  rulebook_extends is the rulebook the rulebook
@@ -155,5 +164,5 @@ tag_levels              project   each tag, whether it is judged for a file or
 words                   rulebook  words are the words of an item's text, one row
                                   a word of an item, for ranked word search.
 
-  done       47 tables
+  done       48 tables
 --- stderr

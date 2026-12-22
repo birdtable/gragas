@@ -30,11 +30,17 @@ var _ port.Steps = (*tool.Tool)(nil)
 // the fake is (tests.doubles.4).
 func TestTheStepRunnerKeepsThePortsContract(t *testing.T) {
 	t.Parallel()
-	contracttest.Steps(t, func(t *testing.T, note func(context.Context, plugin.Noted) error) (port.Steps, plugin.Scope) {
+	contracttest.Steps(t, func(t *testing.T, note func(context.Context, plugin.Noted) error) (port.Steps, plugin.Scope, func(*testing.T)) {
 		t.Helper()
 		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{})
 		s.Note = note
-		return tl, s
+		return tl, s, func(t *testing.T) {
+			t.Helper()
+			dir := filepath.FromSlash(s.Scratch.Dir)
+			if err := errors.Join(os.Rename(dir, dir+"-was"), os.Mkdir(dir, 0o700)); err != nil {
+				t.Fatal(err)
+			}
+		}
 	})
 }
 

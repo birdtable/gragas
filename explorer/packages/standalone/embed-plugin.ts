@@ -5,11 +5,14 @@
 // page index.html; the scripts stay modules beside it, and the documents are
 // fetched from where the host serves them, so the page holds no data blocks.
 import { join } from "node:path";
-import type { Plugin } from "vite";
+import { normalizePath, type Plugin } from "vite";
 import { policy } from "./page-plugin.ts";
 
-const compose = join(import.meta.dirname, "src", "compose.ts");
-const composeEmbed = join(import.meta.dirname, "src", "compose-embed.ts");
+// As Vite writes a module's id, with forward slashes on every system.
+const source = (name: string): string =>
+  normalizePath(join(import.meta.dirname, "src", name));
+const compose = source("compose.ts");
+const composeEmbed = source("compose-embed.ts");
 
 export function embedComposition(): Plugin {
   return {

@@ -7,6 +7,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import * as z from "zod";
+import { ReportDocumentSectionsPerRuleObservation } from "@gragas/contract";
 import { hereView, openedFrom } from "../src/here/selectors.ts";
 import type { ReportValue } from "@gragas/core";
 import { buildPage, read } from "./page-checks.ts";
@@ -73,23 +74,21 @@ describe("the here view's selectors", () => {
     expect(asSetCount(none)).toEqual({ observation: "as-set", kind: "dash" });
   });
 
-  test("read a rule value the view does not show as not observed", () => {
-    const opened = openedFrom(
-      fixture("report-weakened").replace(
-        /"observation": "held"/,
-        '"observation": "excluded"',
-      ),
-    );
-    if (opened.kind !== "report") throw new Error("the fixture is a report");
-    const shown = hereView(opened.value, null).sections.flatMap((s) =>
-      s.rules.map((r) => r.observation),
-    );
-    const before = hereView(weakened(), null).sections.flatMap((s) =>
-      s.rules.map((r) => r.observation),
-    );
-    expect(shown).toEqual(
-      before.map((o, i) => (i === before.indexOf("held") ? "not observed" : o)),
-    );
+  test("show each rule value the report contract has as itself", () => {
+    const report = weakened();
+    const values = ReportDocumentSectionsPerRuleObservation.options;
+    const each = {
+      ...report,
+      sections: report.sections.map((s) => ({
+        ...s,
+        per_rule: values.flatMap((observation) =>
+          s.per_rule.slice(0, 1).map((r) => ({ ...r, observation })),
+        ),
+      })),
+    };
+    expect(
+      hereView(each, null).sections[0]?.rules.map((r) => r.observation),
+    ).toEqual(values);
   });
 
   test("list every entry, the edited copy among them", () => {
@@ -122,7 +121,7 @@ describe("the here view's selectors", () => {
     expect(same.otherRelease).toBeNull();
     expect(same.sections[0]?.rules.some((r) => r.otherRelease)).toBe(false);
     const other = hereView(report, { release: "1.3.0", rules });
-    expect(other.otherRelease).toEqual({ report: "1.2.0", bundle: "1.3.0" });
+    expect(other.otherRelease).toEqual({ report: "1.2.0", page: "1.3.0" });
     expect(
       other.sections[0]?.rules.filter((r) => r.otherRelease).map((r) => r.rule),
     ).toEqual(["go.errors.1"]);

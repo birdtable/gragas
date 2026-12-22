@@ -83,6 +83,9 @@ type World struct {
 	term    *term
 	trust   *trust
 	steps   map[string]plugin.Result
+	// folders is, for a scratch folder's path, how often ReplaceFolder put
+	// another folder there.
+	folders map[string]int
 	// caches is how many folders of a grant's caches the Steps keeps, which
 	// KeepCaches sets and SweepCaches removes.
 	caches  int

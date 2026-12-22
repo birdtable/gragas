@@ -7,7 +7,7 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin, type Rolldown } from "vite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -65,6 +65,17 @@ describe("the element's build", () => {
     const output = await built();
     const code = output.flatMap((o) => (o.type === "chunk" ? [o.code] : []));
     expect(code.filter((c) => c.includes("Calling `require`"))).toEqual([]);
+  });
+
+  it("carries the program's version a build is given", async () => {
+    vi.stubEnv("VITE_GRAGAS_VERSION", "v9.8.7-planted");
+    try {
+      const output = await built();
+      const code = output.map((o) => (o.type === "chunk" ? o.code : ""));
+      expect(code.join("")).toContain("v9.8.7-planted");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("holds no here module", async () => {

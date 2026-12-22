@@ -40,6 +40,9 @@ type Reader struct {
 	// FoldKeys is the row's counted.fold_keys: the tool reads a
 	// config's keys without their case.
 	FoldKeys bool
+	// sets is the row's sets: how the tool's config switches its linters on
+	// and off, nil for none.
+	sets *audit.Sets
 }
 
 // Readers is the table of tool configs the check reads, loaded once by the
@@ -117,6 +120,9 @@ func readerRow(m *ordered.Map) (Reader, error) {
 	if err := countedOf(&r, m); err != nil {
 		return Reader{}, err
 	}
+	if err := setsOf(&r, m); err != nil {
+		return Reader{}, err
+	}
 	return r, checkReader(r)
 }
 
@@ -125,7 +131,7 @@ func readerRow(m *ordered.Map) (Reader, error) {
 // at all, and only on a kind that reads the whole repository.
 func checkReader(r Reader) error {
 	if r.Kind == audit.KindNoConfig {
-		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" {
+		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || r.sets != nil {
 			return fmt.Errorf("a row of the kind %s names a tool and names no file, key or count", r.Kind)
 		}
 		return nil

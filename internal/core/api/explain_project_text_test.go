@@ -63,7 +63,7 @@ func TestLinksAppearOnlyWhereTheIdentityGivesBaseAddresses(t *testing.T) {
 		t.Errorf("links %q %q with no base address, want none", none.Page, none.Explorer)
 	}
 	some := readOfPreset("https://docs.example/rules/", "https://explore.example", b).observed("golangci-lint", model.TargetType("config"), o)
-	if some.Page != "https://docs.example/rules/go.errors.1" || some.Explorer != "https://explore.example/go.errors.1" {
+	if some.Page != "https://docs.example/rules/go.errors.1" || some.Explorer != "https://explore.example#/rules/go.errors.1" {
 		t.Errorf("links %q %q", some.Page, some.Explorer)
 	}
 }

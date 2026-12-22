@@ -431,3 +431,14 @@ func TestCommittedGeneratedWithoutTheLockIsAFinding(t *testing.T) {
 		}
 	}
 }
+
+// TestARuleFileDoesNotShowAKeyThatIsAList: the finding for its YAML holds none
+// of the key's words.
+func TestARuleFileDoesNotShowAKeyThatIsAList(t *testing.T) {
+	t.Parallel()
+	w, _ := world(t, map[string]string{IdentityFile: identityYAML})
+	_, bad, err := parse(w.Ports().Schema, "rules/a.yaml", []byte("format: 3\n? [token, made-up]\n: 1\n"), rulesSchema, migrations())
+	if err != nil || len(bad) != 1 || !strings.Contains(bad[0].Msg, "got a list, not shown") || strings.Contains(bad[0].Msg, "made-up") {
+		t.Errorf("parse = %v, %v; want the key's kind alone", bad, err)
+	}
+}

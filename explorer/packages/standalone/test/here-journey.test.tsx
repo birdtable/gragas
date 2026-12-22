@@ -15,6 +15,7 @@ import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
+import { rowsOf } from "../../core/test/rows.ts";
 import { HereRegion } from "../src/here/here.tsx";
 import { openedFrom } from "../src/here/selectors.ts";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
@@ -45,6 +46,7 @@ function mount(): void {
 
 function open(report: string = reportText): void {
   inline("bundle.json", bundleText);
+  inline("rows.json", JSON.stringify(rowsOf()));
   inline("report.json", report);
   window.location.hash = "#/here";
   const source: DataSource = {

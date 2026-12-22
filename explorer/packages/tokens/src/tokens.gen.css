@@ -44,6 +44,11 @@
   --gr-radius-lg: 0.5rem;
   --gr-radius-md: 0.375rem;
   --gr-radius-sm: 0.25rem;
+  --gr-size-lg: 1.125rem;
+  --gr-size-md: 1rem;
+  --gr-size-sm: 0.875rem;
+  --gr-size-xl: 1.5rem;
+  --gr-size-xs: 0.8125rem;
   --gr-font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --gr-font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }

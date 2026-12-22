@@ -1,0 +1,8 @@
+$ gragas preset --start-upstream golangci-lint
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    --start-upstream is for a rulebook: a project has no upstream list
+    gragas preset
+--- stderr

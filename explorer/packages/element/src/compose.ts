@@ -14,7 +14,10 @@ import {
   ChangelogPage,
   changelogSearchSchema,
 } from "@gragas/core/views/changelog";
-import { CoveragePage, coverageSearch } from "@gragas/core/views/coverage";
+import {
+  CoveragePage,
+  coverageSearchSchema,
+} from "@gragas/core/views/coverage";
 import { HealthPage } from "@gragas/core/views/health";
 import {
   RelationsPage,
@@ -91,7 +94,7 @@ export const views: Readonly<Record<ViewId, ViewEntry>> = {
   relations: entry({ search: relationsSearchSchema, Page: RelationsPage }),
   rulebooks: entry({ search: rulebooksSearchSchema, Page: RulebooksPage }),
   tools: entry(toolsManifest),
-  coverage: entry({ search: coverageSearch, Page: CoveragePage }),
+  coverage: entry({ search: coverageSearchSchema, Page: CoveragePage }),
   standing: entry(standingManifest),
   health: entry({ search: noSearchSchema, Page: HealthPage }),
   changelog: entry({ search: changelogSearchSchema, Page: ChangelogPage }),

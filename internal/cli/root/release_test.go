@@ -45,3 +45,50 @@ func TestACheckerThatNamesNoFolderIsNotShownAsAnAddress(t *testing.T) {
 		}
 	}
 }
+
+// TestReleaseSaysHowManyResultsItLeftOut: the plan's proof list counts the
+// results left out as out of date and says the pass rate does not count
+// them, and says nothing when none was. Risk: a pass rate read as covering
+// every binding.
+func TestReleaseSaysHowManyResultsItLeftOut(t *testing.T) {
+	t.Parallel()
+	for n, want := range map[int][]string{
+		0: {"0 cells"},
+		2: {"0 cells", "left out as out of date: 2 results, which proof_pass_rate does not count: gragas prove --apply"},
+	} {
+		blocks := releaseBlocks(coreapi.ReleasePlan{LeftOut: n}, "")
+		if !slices.ContainsFunc(blocks, func(b model.Block) bool {
+			l, ok := b.(model.List)
+			return ok && slices.Equal(l.Items, want)
+		}) {
+			t.Errorf("%d left out: no list of the plan is %q:\n%+v", n, want, blocks)
+		}
+	}
+}
+
+// TestReleaseShowsWhatItIsToldWith: the plan lists the bindings that ship
+// without a proof, five of them and the count of the rest, then every other
+// line, and has no such block where there is none. Risk: a person says yes to
+// a release without reading that a binding ships unproven.
+func TestReleaseShowsWhatItIsToldWith(t *testing.T) {
+	t.Parallel()
+	plan := coreapi.ReleasePlan{Unproven: []string{"a", "b", "c", "d", "e", "f", "g"}, Told: []string{"the bump is major"}}
+	want := []string{"a", "b", "c", "d", "e", "and 2 more without a proof: gragas coverage lists every rule's standing, gragas check what it finds", "the bump is major"}
+	has := func(p coreapi.ReleasePlan, items []string) bool {
+		return slices.ContainsFunc(releaseBlocks(p, ""), func(b model.Block) bool {
+			l, ok := b.(model.List)
+			return ok && slices.Equal(l.Items, items)
+		})
+	}
+	if !has(plan, want) {
+		t.Errorf("no list of the plan is %q:\n%+v", want, releaseBlocks(plan, ""))
+	}
+	if !has(coreapi.ReleasePlan{Unproven: []string{"a"}}, []string{"a"}) {
+		t.Errorf("one binding is not listed:\n%+v", releaseBlocks(coreapi.ReleasePlan{Unproven: []string{"a"}}, ""))
+	}
+	for _, b := range releaseBlocks(coreapi.ReleasePlan{}, "") {
+		if h, ok := b.(model.Heading); ok && h.Text == "told" {
+			t.Error("a release told nothing has a told block")
+		}
+	}
+}

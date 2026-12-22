@@ -9,6 +9,7 @@ licences:
 language: en
 docs_url: https://example.com/fixture-base/
 explorer_url: https://example.org/fixture-base/explorer/
+docs_profile: markdown
 extends:
   rulebook: fixture-parent
   version: 0.9.0
@@ -39,7 +40,7 @@ tested:
     - {name: fixture-kit, version: 0.2.0}
   adapters:
     - {name: golangci-lint, version: 1.0.0}
-  min_engine: 0.1.0
+  min_engine: 0.3.0
 budgets:
   statement_words: 30
   reasoning_words: 80

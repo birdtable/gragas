@@ -13,6 +13,11 @@ type UpstreamSet struct {
 	// Decides: which tool's bindings the sets are counted under.
 	// Since contract 1.0.
 	Tool Slug `json:"tool"`
+	// the tool version the list was read from; a file of version 2 names it.
+	// Decides: whether the list is older than the newest tested version of the tool.
+	// Since contract 2.1.
+	// Absent means "".
+	ToolVersion TextOrEmpty `json:"tool_version,omitempty"`
 	// the upstream presets, each with the entry keys it held at the pin.
 	// Decides: which upstream presets a rung-0 binding can adopt whole, and the entries each explains.
 	// Since contract 1.0.
@@ -28,6 +33,7 @@ func (v UpstreamSet) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["version"] = wholeOf(v.Version)
 	o["tool"] = v.Tool.ToCanon()
+	keep(o, "tool_version", v.ToolVersion.ToCanon(), v.ToolVersion != "")
 	o["sets"] = listOf(v.Sets, UpstreamSetSets.ToCanon)
 	o["observed"] = listOf(v.Observed, Text.ToCanon)
 	return o
@@ -39,13 +45,14 @@ func (v *UpstreamSet) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *UpstreamSet) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "version", "tool", "sets", "observed")
+	o, err := objectAt(c, at, "version", "tool", "tool_version", "sets", "observed")
 	if o == nil {
 		return err
 	}
 	return first(
 		field(o, at, "version", &v.Version, readWhole),
 		field(o, at, "tool", &v.Tool, readVia[Slug]),
+		field(o, at, "tool_version", &v.ToolVersion, readVia[TextOrEmpty]),
 		field(o, at, "sets", &v.Sets, listRead(readVia[UpstreamSetSets])),
 		field(o, at, "observed", &v.Observed, listRead(readVia[Text])),
 	)

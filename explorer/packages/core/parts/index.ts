@@ -50,6 +50,7 @@ export {
   type StackedStandingBarProps,
 } from "./stacked-standing-bar/stacked-standing-bar.tsx";
 export {
+  StandingMarks,
   StatusMark,
   type Mark,
   type Observation,

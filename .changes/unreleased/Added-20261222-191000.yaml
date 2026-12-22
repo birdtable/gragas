@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas check` reports a golangci-lint linter that the merge base runs and the change switches off, by `linters.default`, `linters.disable` or `linters.enable`, or by deleting or moving its config. A new config is held against the one above it, and one with none above is not held against anything."
+time: 2026-12-22T19:10:00Z

@@ -1,0 +1,3 @@
+kind: Added
+body: '**`gragas docs --profile <host> --out <folder>` writes the rulebook as pages for a docs site.** One page per rule, the guide pages, the include files, the navigation and `rendering-manifest.json`, from a project''s pinned release or from a rulebook''s own files, whose pages are marked unreleased. The next export replaces only the files the manifest names.'
+time: 2026-12-22T12:50:00.000000000+01:00

@@ -123,6 +123,8 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			d, bundle[j.Tool] = b.Locked, b.Locked
 		}
 		jobs[i].Engine, jobs[i].Checkers, jobs[i].Plugin = proof.Judging, code, d
+		takes := w.served[j.Tool].Manifest().PairTrees
+		jobs[i].Trees = takes != nil && *takes
 		if j.Level == "" {
 			jobs[i].Level = ask.Level
 		}
@@ -201,7 +203,9 @@ func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generat
 			}
 		}
 		cfgPath := ""
-		if m.Preset != nil && len(cfg) > 0 {
+		// which of several preset files a tool loads is its plugin's to
+		// say, so it is told none
+		if m.Preset != nil && len(m.Preset.More) == 0 && len(cfg) > 0 {
 			cfgPath = m.Preset.Path
 		}
 		for _, v := range versions[name] {

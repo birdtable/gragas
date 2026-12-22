@@ -44,7 +44,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; preset-files, further preset files (preset.more); a manifest that holds more needs it, and one that needs it holds more, or the opener refuses it; refusal-list, every refusal of a preset given in one error; pair-trees, the member pair_trees, each held with the other; waive-rule, {rule} in waive.comment, each held with the other"
         },
         "kind": {
           "const": "tool",
@@ -135,6 +135,10 @@
           },
           "description": "the names of the config files the tool looks for and runs as code, each a file's name alone, such as lint.config.js. A fixture of plugin record with one of these names, in whatever folder it lies, is recorded at the sandboxed level, as a config that loads code is read, and an example of prove placed at one of these names is run at the sandboxed level only. It only tightens. An empty list says that the tool runs no config file as code; absent, the record's plan says that the fixtures were not weighed, and prove runs the tool's examples only at a level given with --level"
         },
+        "pair_trees": {
+          "type": "boolean",
+          "description": "true: the plugin's run takes several fixtures that stand under one folder, so that prove may run a pair whose sides are folders of files. Held with the feature pair-trees in needs, and not without it. Left out: such a pair is not run, and prove says so. A tree can bring what a tool loads another way, such as a package.json or a file below node_modules, so a plugin that takes trees lists such names in code_configs too"
+        },
         "preset": {
           "type": "object",
           "additionalProperties": false,
@@ -167,6 +171,59 @@
               "type": "boolean",
               "description": "true: the mark stands in the first line of every preset file"
             },
+            "more": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "further preset files, each written where the engine writes what preset returns; with the feature preset-files, since contract 3. path and wiring.import say of the first file what these say of the others",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                    "description": "one more preset file, held as preset.path is",
+                    "$ref": "#/$defs/shown"
+                  },
+                  "import": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "at",
+                      "form",
+                      "target"
+                    ],
+                    "properties": {
+                      "at": {
+                        "type": "string",
+                        "maxLength": 1024,
+                        "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+                        "description": "where the project's config names the config it extends: a JSON pointer, a plain lookup with no expression's character and no control character",
+                        "$ref": "#/$defs/ascii"
+                      },
+                      "form": {
+                        "enum": [
+                          "string",
+                          "list"
+                        ]
+                      },
+                      "target": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^([A-Za-z0-9@._/:+-]|\\{build\\})+$",
+                        "description": "what the extends line names: the installed build's file or package the project's config extends. {build} is the build's package name, which gragas fills from locate; no other placeholder"
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "readback": {
               "type": "object",
               "additionalProperties": false,
@@ -180,7 +237,7 @@
                 "defaults": {
                   "type": "array",
                   "minItems": 1,
-                  "maxItems": 64,
+                  "maxItems": 1024,
                   "uniqueItems": true,
                   "description": "the keys the tool turns on by itself, which C23 leaves out of the entries it reads back and the preset does not hold, and only those. In byte order, each once; an empty list is refused, leave the key out",
                   "items": {
@@ -240,7 +297,7 @@
                 "maxLength": 256,
                 "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{source\\}|\\{version\\})+$"
               },
-              "description": "the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it"
+              "description": "the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it. Where {source} stands directly before @ in a word it is the package's module path, host/path with no scheme, user part, port or .git, and where there is no such path, or from major version 2 on, the engine prints a sentence instead of the line"
             },
             "run_line": {
               "type": "string",
@@ -411,8 +468,15 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256,
-              "pattern": "^([^{}]|\\{entry\\}|\\{waiver\\})*\\{waiver\\}([^{}]|\\{entry\\}|\\{waiver\\})*$",
-              "description": "the tool's own suppression comment, which gragas waive prints for the person to write: {entry} is the tool's entry the waived rule binds, {waiver} the waiver's id, which the comment must cite. Printed, never written",
+              "pattern": "^([^{}]|\\{entry\\}|\\{rule\\}|\\{waiver\\})*\\{waiver\\}([^{}]|\\{entry\\}|\\{rule\\}|\\{waiver\\})*$",
+              "description": "the tool's own suppression comment, which gragas waive prints for the person to write: {entry} is the tool's entry the waived rule binds, {rule} the tool's own rule name, the entry up to its last name_separator, {waiver} the waiver's id, which the comment must cite. Printed, never written",
+              "$ref": "#/$defs/shown"
+            },
+            "name_separator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8,
+              "description": "what stands between the tool's rule name and the name of one setting of it in an entry's key: {rule} is the key up to the last one, and the whole key where it holds none. Held with {rule} in comment and the feature waive-rule in needs, and not without them",
               "$ref": "#/$defs/shown"
             }
           },
@@ -661,8 +725,8 @@
                   "manifest": {
                     "type": "string",
                     "maxLength": 4096,
-                    "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
-                    "description": "an interpreted script: the package manifest that names it, relative to the project and never under a .bin folder (the opener holds the folder). Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.",
+                    "pattern": "^@?\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/@?\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                    "description": "an interpreted script: the package manifest that names it, relative to the project and never under a .bin folder (the opener holds the folder). Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /, with @ as the first character of a step alone, for a scoped npm package.",
                     "$ref": "#/$defs/shown"
                   },
                   "script_at": {

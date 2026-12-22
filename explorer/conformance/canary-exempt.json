@@ -1,0 +1,39 @@
+{
+  "exempt": [
+    {
+      "stories": [
+        "count/Large",
+        "count/Many",
+        "count/One",
+        "count/WithUnit",
+        "count/Zero",
+        "empty-frame/TitleOnly",
+        "empty-frame/WithHint",
+        "link/Internal",
+        "tabs/FirstSelected",
+        "tabs/SecondSelected",
+        "tile/Plain",
+        "tile/WithNote",
+        "tile/WithPart"
+      ],
+      "surface": "words",
+      "reason": "the part says no word of its own here: each one it draws is its caller's",
+      "ticket": "on the private tracker",
+      "end": "2027-06-30"
+    },
+    {
+      "stories": ["command-palette/Closed", "dialog/Closed"],
+      "surface": "words",
+      "reason": "closed, the part draws nothing, so there is no word to change",
+      "ticket": "on the private tracker",
+      "end": "2027-06-30"
+    },
+    {
+      "stories": ["command-palette/Closed", "dialog/Closed"],
+      "surface": "brand",
+      "reason": "closed, the part draws nothing, so there is no surface to brand",
+      "ticket": "on the private tracker",
+      "end": "2027-06-30"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ proof failing  go.errors.1: the binding of standin to no-bad: it failed under
                bad example is caught and the good one passes, then prove it
                again
 
-  findings   1 proof finding in proof/grid.json
+  findings   1 proof finding in proof/grid.json; the age of the results not
+  compared, which gragas check does
     gragas prove --apply
 --- stderr

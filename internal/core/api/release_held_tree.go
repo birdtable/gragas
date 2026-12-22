@@ -48,7 +48,7 @@ func (h *heldTree) added(at string) error {
 func (h *heldTree) judge(at string, data []byte, err error) ([]byte, error) {
 	want, walked := h.sum[at]
 	switch {
-	case err != nil && walked && errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist) && (walked || h.walkedBelow(at)):
 		return nil, h.gone(at)
 	case err != nil && !walked && !errors.Is(err, fs.ErrNotExist):
 		// the read found something all the same: whether a file is there is

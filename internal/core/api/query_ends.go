@@ -49,6 +49,9 @@ func QueryInforms(err error) bool {
 	if _, ok := errors.AsType[*project.Widened](err); ok {
 		return true
 	}
+	if _, ok := errors.AsType[*project.InNested](err); ok {
+		return true
+	}
 	return errors.Is(err, port.ErrNotFetched) || errors.Is(err, ErrNoBook)
 }
 

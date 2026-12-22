@@ -20,10 +20,13 @@ import (
 // projectWiring is the wiring of the form, made by the session's one line
 // maker. The adapters are read from the plugin host through the world's
 // ports; a tool with none is named in the value, and the plan says so.
-func (s *session) projectWiring(ctx context.Context, root model.Root, tools []string) (model.ProjectWiring, error) {
-	w, err := coreapi.ProjectWiringOf(ctx, s.p.World, coreapi.ProjectWiringAsk{
-		Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line,
-	})
+func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (model.ProjectWiring, error) {
+	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line}
+	if len(tools) > 0 {
+		// no release is read a second time for a form that names no tool
+		ask = form.Releasing(ctx, s.p.World, root, ask)
+	}
+	w, err := coreapi.ProjectWiringOf(ctx, s.p.World, ask)
 	if err != nil {
 		return w, fmt.Errorf("the wiring of the project could not be made: %w", err)
 	}

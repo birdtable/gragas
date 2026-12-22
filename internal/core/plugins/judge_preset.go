@@ -2,32 +2,70 @@ package plugins
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
+// PresetPaths are the preset files m declares, in the manifest's order:
+// preset.path, then each of preset.more. A manifest with no preset has none.
+func PresetPaths(m plugin.Tool) []string {
+	if m.Preset == nil {
+		return nil
+	}
+	out := []string{m.Preset.Path}
+	for _, x := range m.Preset.More {
+		out = append(out, x.Path)
+	}
+	return out
+}
+
 // JudgePreset holds a plugin's preset answer to its manifest: the answer is
-// exactly one file, and its path is the manifest's preset.path byte for
-// byte. A path that differs by case, by a leading ./,
+// exactly the files the manifest declares (PresetPaths), each once, each path
+// alike byte for byte. A path that differs by case, by a leading ./,
 // by a .. that resolves back to it, or that lands elsewhere is refused, as is
-// an answer with no file or with two, and so is a manifest that names no
-// preset. The refusal is an *plugin.AnswerError at the path, answered before
+// an answer short of a file or with one more, and so is a manifest that names
+// no preset. The refusal is an *plugin.AnswerError at the path, answered before
 // anything is written: the host's writer stays confined to the root whatever
 // it is handed, and this is the engine's own check of what the manifest
 // promised.
 func JudgePreset(m plugin.Tool, r plugin.PresetResponse) error {
-	if m.Preset == nil {
+	want := PresetPaths(m)
+	if want == nil {
 		return &plugin.AnswerError{Why: "the manifest names no preset, so there is no file to write"}
 	}
-	switch len(r.Files) {
-	case 1:
-	case 0:
-		return &plugin.AnswerError{Path: "/files", Why: "the answer holds no file, and the manifest's preset path is " + plugin.Shown(m.Preset.Path)}
-	default:
-		return &plugin.AnswerError{Path: "/files/1", Why: fmt.Sprintf("the answer holds %d files, and the manifest's preset is the one at %s", len(r.Files), plugin.Shown(m.Preset.Path))}
+	named := shownPaths(want)
+	switch {
+	case len(r.Files) == 0:
+		return &plugin.AnswerError{Path: "/files", Why: "the answer holds no file, and the manifest declares " + named}
+	case len(r.Files) > len(want):
+		return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d", len(want)), Why: fmt.Sprintf("the answer holds %d files, and the manifest declares %d: %s", len(r.Files), len(want), named)}
 	}
-	if got := r.Files[0].Path; got != m.Preset.Path {
-		return &plugin.AnswerError{Path: "/files/0/path", Why: fmt.Sprintf("the file is at %s, and the manifest's preset path is %s: the two are alike byte for byte", plugin.Shown(got), plugin.Shown(m.Preset.Path))}
+	seen := map[string]bool{}
+	for i, f := range r.Files {
+		at := fmt.Sprintf("/files/%d/path", i)
+		switch {
+		case !slices.Contains(want, f.Path):
+			return &plugin.AnswerError{Path: at, Why: fmt.Sprintf("the file is at %s, and the manifest declares %s: a path is alike byte for byte", plugin.Shown(f.Path), named)}
+		case seen[f.Path]:
+			return &plugin.AnswerError{Path: at, Why: fmt.Sprintf("the file %s is answered twice", plugin.Shown(f.Path))}
+		}
+		seen[f.Path] = true
+	}
+	for _, p := range want {
+		if !seen[p] {
+			return &plugin.AnswerError{Path: "/files", Why: fmt.Sprintf("the answer holds no file at %s, which the manifest declares", plugin.Shown(p))}
+		}
 	}
 	return nil
+}
+
+// shownPaths is paths as a screen shows them, in one list.
+func shownPaths(paths []string) string {
+	out := make([]string, len(paths))
+	for i, p := range paths {
+		out[i] = plugin.Shown(p)
+	}
+	return strings.Join(out, ", ")
 }

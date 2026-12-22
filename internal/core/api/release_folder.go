@@ -112,16 +112,11 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		return nil, nil, err
 	}
 	files = append(append(files, presets...), plugins...)
-	pairs, err := filesBelow(p, f.ask.Root, path.Join(f.dir, proof.PairsDir), proof.PairsDir)
+	copied, err := copiedFiles(p, f.ask.Root, f.dir)
 	if err != nil {
 		return nil, nil, err
 	}
-	files = append(files, pairs...)
-	license, err := licenseOf(p, f.ask.Root, f.dir)
-	if err != nil {
-		return nil, nil, err
-	}
-	files = append(files, license...)
+	files = append(files, copied...)
 	owned, inputs, err := ownerFiles(ctx, p, f.ask.Inputs)
 	if err != nil {
 		return nil, nil, err
@@ -137,6 +132,24 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		}
 	}
 	return files, inputs, nil
+}
+
+// copiedFiles are the files of the rulebook folder dir that the release holds
+// as they stand: the proof pairs, the upstream lists and the licence.
+func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error) {
+	pairs, err := filesBelow(p, root, path.Join(dir, proof.PairsDir), proof.PairsDir)
+	if err != nil {
+		return nil, err
+	}
+	lists, err := upstreamFiles(p.Tree, root, dir)
+	if err != nil {
+		return nil, err
+	}
+	license, err := licenseOf(p, root, dir)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(pairs, lists, license), nil
 }
 
 // presetFolder is the preset files of the plugins that write one, at

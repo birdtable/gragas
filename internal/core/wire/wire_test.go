@@ -299,7 +299,7 @@ func TestTheRequestIsCanonical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"body":{"a":2,"z":1},"contract":3,"features":["cache-vars","off-entries","tool-baseline"],"op":"entries"}`
+	const want = `{"body":{"a":2,"z":1},"contract":3,"features":["cache-vars","off-entries","pair-trees","preset-files","refusal-list","tool-baseline","waive-rule"],"op":"entries"}`
 	if string(b) != want {
 		t.Errorf("got %s\nwant %s", b, want)
 	}
@@ -397,7 +397,7 @@ func TestTheResultsOfARequestAreHeldToTheContract(t *testing.T) {
 // over is taken.
 // boundary: MaxEntriesInput
 // Risk: a plugin is asked to read a megabyte of entries and runs out its
-// call's five seconds, where it should have been refused at once.
+// call's time, where it should have been refused at once.
 func TestAnEntriesRequestIsCappedAt64KiBBeforeThePluginIsReached(t *testing.T) {
 	t.Parallel()
 	c := codec(t)

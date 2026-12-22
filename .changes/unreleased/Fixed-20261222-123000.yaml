@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas explain` gives a rule''s explorer link as the explorer answers it, `#/rules/<id>` after the rulebook''s `explorer_url`; an `explorer_url` that holds a `#` of its own gives no explorer link.'
+time: 2026-12-22T12:30:00.000000000+01:00

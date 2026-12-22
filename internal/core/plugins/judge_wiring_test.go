@@ -119,7 +119,7 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		{"a waive comment with a control", func(m *plugin.Tool) { m.Waive.Comment = "# {waiver}\u001b[2J" }, extending, "/waive/comment", "does not show as written"},
 		{"a waive comment with a line break", func(m *plugin.Tool) { m.Waive.Comment = "# {waiver}\nrm" }, extending, "/waive/comment", "does not show as written"},
 		{"a waive comment citing no waiver", func(m *plugin.Tool) { m.Waive.Comment = "// off {entry}" }, extending, "/waive/comment", "cites no {waiver}"},
-		{"a waive comment with another placeholder", func(m *plugin.Tool) { m.Waive.Comment = "{waiver} {file}" }, extending, "/waive/comment", "opens no placeholder of {entry}, {waiver}"},
+		{"a waive comment with another placeholder", func(m *plugin.Tool) { m.Waive.Comment = "{waiver} {file}" }, extending, "/waive/comment", "opens no placeholder of {entry}, {rule}, {waiver}"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -201,5 +201,81 @@ func TestJudgeHoldsWiringAtItsBounds(t *testing.T) {
 				t.Errorf("refused at %s: %s; want %s saying %q", r.Path, r.Why, c.path, c.said)
 			}
 		})
+	}
+}
+
+// TestJudgeHoldsTheRuleNamePlaceholder: {rule}, its separator and the feature
+// are held together, so an engine without the feature refuses the plugin and
+// no comment is printed with a setting's name where a rule's stands.
+func TestJudgeHoldsTheRuleNamePlaceholder(t *testing.T) {
+	t.Parallel()
+	named := func(m *plugin.Tool) {
+		sep := ":"
+		m.Waive = &plugin.Waive{Comment: "// off {rule} {waiver}", NameSeparator: &sep}
+		m.Needs = []string{plugin.FeatureWaiveRule}
+	}
+	m := extending()
+	named(&m)
+	if err := plugins.Judge(m); err != nil {
+		t.Fatalf("a manifest with all three: %v", err)
+	}
+	for _, c := range []struct {
+		name string
+		bend func(*plugin.Tool)
+		path string
+		msg  string
+	}{
+		{"no feature", func(m *plugin.Tool) { m.Needs = nil }, "/waive/name_separator", "waive-rule"},
+		{"no separator", func(m *plugin.Tool) { m.Waive.NameSeparator = nil }, "/waive/comment", "name_separator"},
+		{"no {rule}", func(m *plugin.Tool) { m.Waive.Comment = "// off {entry} {waiver}" }, "/waive/name_separator", "{rule}"},
+		{"an empty separator", func(m *plugin.Tool) { *m.Waive.NameSeparator = "" }, "/waive/name_separator", "1 to 8"},
+		{"a separator with a control", func(m *plugin.Tool) { *m.Waive.NameSeparator = "\x1b" }, "/waive/name_separator", "does not show"},
+		{"the feature alone", func(m *plugin.Tool) { m.Waive = nil }, "/needs/0", "waive-rule"},
+	} {
+		m := extending()
+		named(&m)
+		c.bend(&m)
+		err := plugins.Judge(m)
+		if err == nil || !strings.Contains(err.Error(), c.path) || !strings.Contains(err.Error(), c.msg) {
+			t.Errorf("%s: %v, want a refusal at %s holding %q", c.name, err, c.path, c.msg)
+		}
+	}
+}
+
+// pair_trees and the feature pair-trees are held together.
+func TestJudgeHoldsPairTreesToItsFeature(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		takes *bool
+		needs []string
+		path  string
+	}{
+		{"both", new(true), []string{plugin.FeaturePairTrees}, ""},
+		{"neither", nil, nil, ""},
+		{"no feature", new(true), nil, "/pair_trees"},
+		{"the feature alone", nil, []string{plugin.FeaturePairTrees}, "/needs/0"},
+		{"the feature with a no", new(false), []string{plugin.FeaturePairTrees}, "/needs/0"},
+	} {
+		m := extending()
+		m.PairTrees, m.Needs = c.takes, c.needs
+		err := plugins.Judge(m)
+		if (err == nil) != (c.path == "") || err != nil && !strings.Contains(err.Error(), c.path) {
+			t.Errorf("%s: %v, want a refusal at %q", c.name, err, c.path)
+		}
+	}
+}
+
+// boundary: maxNameSeparator (7 and 8 bytes pass, 9 are refused)
+func TestJudgeHoldsTheNameSeparatorToItsBound(t *testing.T) {
+	t.Parallel()
+	for n, ok := range map[int]bool{7: true, 8: true, 9: false} {
+		m := extending()
+		sep := strings.Repeat(":", n)
+		m.Waive = &plugin.Waive{Comment: "// off {rule} {waiver}", NameSeparator: &sep}
+		m.Needs = []string{plugin.FeatureWaiveRule}
+		if err := plugins.Judge(m); (err == nil) != ok {
+			t.Errorf("a separator of %d bytes: %v, want passed %t", n, err, ok)
+		}
 	}
 }

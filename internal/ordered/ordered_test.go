@@ -259,3 +259,27 @@ func TestAKeyWrittenTwiceIsReportedWhereItRepeats(t *testing.T) {
 		t.Errorf("each key once: %v, %v; want no repeat", once, err)
 	}
 }
+
+// TestParseYAMLDoesNotShowAKeyThatIsAMappingOrAList: such a key holds
+// whatever its file wrote there, a secret among it, so the refusal names its
+// kind and none of its words. A key of one word, as true or 3, is shown, to be
+// quoted.
+func TestParseYAMLDoesNotShowAKeyThatIsAMappingOrAList(t *testing.T) {
+	t.Parallel()
+	const head = "line 1: a mapping key must be a string, got "
+	const rest = ", not shown; quote it if it is text"
+	for _, tc := range []struct{ in, want string }{
+		{"a: {{token: made-up}: 1}\n", head + "a mapping" + rest},
+		{"? [token, made-up]\n: 1\n", head + "a list" + rest},
+		{"a: {[made-up]: 1}\n", head + "a list" + rest},
+		{"a: {{ made-up }}\n", head + "a mapping" + rest},
+		{"true: 1\n", head + "True"},
+		{"3: 1\n", head + "3"},
+	} {
+		_, err := ordered.ParseYAML([]byte(tc.in))
+		var se *ordered.SyntaxError
+		if !errors.As(err, &se) || se.Detail != tc.want {
+			t.Errorf("ParseYAML of %q: %v; want %q", tc.in, err, tc.want)
+		}
+	}
+}

@@ -13,7 +13,7 @@ import { define, defaultName } from "./define.ts";
 import { navigateEvent } from "./explorer.tsx";
 
 export interface HostedProps {
-  /** The bundle's URL (bundle.json), or the folder that holds it. */
+  /** The rulebook's folder, ending in a slash, or its bundle.json. */
   readonly src: string;
   /** The element's address, read from the host router's URL. */
   readonly location: string;

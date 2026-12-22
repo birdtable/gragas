@@ -98,3 +98,29 @@ export function StatusMark(props: StatusMarkProps): ReactElement {
     </span>
   );
 }
+
+/** A rule's standing with all its marks: the first beside the word, each other as its own chip. */
+export function StandingMarks({
+  standing,
+  marks: carried,
+}: Readonly<{
+  standing: Standing;
+  marks: readonly Mark[];
+}>): ReactElement {
+  const [first, ...rest] = carried;
+  return (
+    <span className="gr-standing">
+      {first === undefined ? (
+        <StatusMark standing={standing} />
+      ) : (
+        <StatusMark standing={standing} mark={first} />
+      )}
+      {rest.map((mark) => (
+        <span key={mark} data-part="rule-mark" data-mark={mark}>
+          <span aria-hidden="true">{markSymbols[mark]}</span>{" "}
+          <span>{say(`mark.${mark}`)}</span>
+        </span>
+      ))}
+    </span>
+  );
+}

@@ -23,6 +23,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `language` | yes | The authoritative language. A translation names its own, and a reader with none gets this language's text |
 | `docs_url` | no | The base URL of the published pages |
 | `explorer_url` | no | The base URL of an explorer the owner hosts |
+| `docs_profile` | no | The docs profile taken when none is asked for, a name as `gragas docs --profile` takes one |
 | `extends` | no | The parent of an overlay, at a pin. Absent in a base |
 | `extends.rulebook` | yes | The parent's short name or a full location |
 | `extends.version` | yes | The pin: the parent's version |

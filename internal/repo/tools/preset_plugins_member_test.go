@@ -75,7 +75,7 @@ func pluginPresetCopy(t *testing.T) string {
 }
 
 // memberCallLimit is the time limit of one plugin call the gragas each run
-// builds holds, in place of the product's 5 s, which is a wall-clock figure
+// builds holds, in place of the product's limit, which is a wall-clock figure
 // (internal/host/plugin TimeLimit). These runs are the member's behaviour,
 // not the limit's: TestWorldsHostHoldsACallToTheProductsTimeLimit and the
 // host's own rows hold the limit. On hosted runners, with go test running the

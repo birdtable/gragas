@@ -175,6 +175,9 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 	for _, r := range order {
 		proof = append(proof, fmt.Sprintf("%s: %d", r, results[r]))
 	}
+	if n := plan.LeftOut; n > 0 {
+		proof = append(proof, fmt.Sprintf("left out as out of date: %s, which proof_pass_rate does not count: gragas prove --apply", model.Plural(n, "result")))
+	}
 	for _, h := range plan.Bundle.Health {
 		// an absent number says why, so it is never read as a 0 or as left out
 		said := h.Reason
@@ -190,7 +193,7 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 	if len(inputs) == 0 {
 		inputs = []string{"none"}
 	}
-	return []model.Block{
+	blocks := []model.Block{
 		model.Heading{Text: "version"}, model.List{Items: []string{version}},
 		model.Heading{Text: "changelog"}, model.List{Items: changes},
 		model.Heading{Text: "proof"}, model.List{Items: proof},
@@ -203,6 +206,25 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 		}},
 		model.Heading{Text: "fingerprint"}, model.List{Items: []string{plan.Fingerprint}},
 	}
+	if told := releaseTold(plan); len(told) > 0 {
+		blocks = append(blocks, model.Heading{Text: "told"}, model.List{Items: told})
+	}
+	return blocks
+}
+
+// toldShown is how many lines of bindings without a proof a release shows: a
+// rulebook with no proofs has one for every binding.
+const toldShown = 5
+
+// releaseTold is what the release is listed with and not refused over: the
+// first bindings without a proof, how many more there are and where they are
+// listed, and everything else.
+func releaseTold(plan coreapi.ReleasePlan) []string {
+	out := slices.Clone(plan.Unproven)
+	if more := len(out) - toldShown; more > 0 {
+		out = append(out[:toldShown], fmt.Sprintf("and %d more without a proof: gragas coverage lists every rule's standing, gragas check what it finds", more))
+	}
+	return append(out, plan.Told...)
 }
 
 // releaseApplyLine is the dry run's line to type: the same run with

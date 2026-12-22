@@ -29,14 +29,16 @@ func TestProjectInitEndsUsageOnANameTheReleaseDoesNotHave(t *testing.T) {
 		parts, kinds []string
 		says         string // "" for a project made
 	}{
-		"a part":               {followed(t), []string{"base", "core"}, nil, "--parts gives core" + lacks + "its parts are base, std"},
-		"several parts":        {followed(t), []string{"core", "std", "web"}, nil, "--parts gives core, web" + lacks + "its parts are base, std"},
-		"no part to follow":    {standIn(t), []string{"base"}, nil, "--parts gives base" + lacks + "it has no part"},
-		"a kind":               {withKinds(t), []string{"base"}, []string{"go", "rust"}, "--kinds gives rust" + lacks + "its kinds are go, library"},
-		"parts and kinds":      {withKinds(t), []string{"core"}, []string{"rust", "c"}, "--parts gives core" + lacks + "its parts are base, std; --kinds gives rust, c" + lacks + "its kinds are go, library"},
-		"kinds it states":      {withKinds(t), []string{"base"}, []string{"library"}, ""},
-		"a kind, none stated":  {followed(t), []string{"base"}, []string{"rust"}, ""},
-		"every part it states": {followed(t), []string{"std", "base"}, nil, ""},
+		"a part":                {followed(t), []string{"base", "core"}, nil, "--parts gives core" + lacks + "its parts are base, std"},
+		"several parts":         {followed(t), []string{"core", "std", "web"}, nil, "--parts gives core, web" + lacks + "its parts are base, std"},
+		"no part to follow":     {standIn(t), []string{"base"}, nil, "--parts gives base" + lacks + "it has no part"},
+		"a kind":                {withKinds(t), []string{"base"}, []string{"go", "rust"}, "--kinds gives rust" + lacks + "its kinds are go, library"},
+		"parts and kinds":       {withKinds(t), []string{"core"}, []string{"rust", "c"}, "--parts gives core" + lacks + "its parts are base, std; --kinds gives rust, c" + lacks + "its kinds are go, library"},
+		"a part cut in a login": {followed(t), []string{"https://someone:made", "up", "too@host.example"}, nil, "--parts gives (not shown)" + lacks + "its parts are base, std"},
+		"a kind cut in a login": {withKinds(t), []string{"base"}, []string{"someone:made", "up", "too@host.example"}, "--kinds gives (not shown)" + lacks + "its kinds are go, library"},
+		"kinds it states":       {withKinds(t), []string{"base"}, []string{"library"}, ""},
+		"a kind, none stated":   {followed(t), []string{"base"}, []string{"rust"}, ""},
+		"every part it states":  {followed(t), []string{"std", "base"}, nil, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

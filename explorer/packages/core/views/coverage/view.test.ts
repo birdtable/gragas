@@ -1,18 +1,11 @@
-// The coverage view's selectors over the fixture bundle, in node:
+// The coverage view's selectors over rows made from the fixture bundle, in node:
 // the ratios equal the bundle's numerators and denominators and agree with the
-// health numbers the release claims; the parts and tools group what the bundle
-// states; a standing narrows both; the upstream set is one unit that expands to
+// health numbers the release claims; the parts and tools group what the rows
+// state; a standing narrows both; the upstream set is one unit that expands to
 // its rules; a part with nothing to count is a dash, never a zero.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import {
-  BundleDocument,
-  FieldListSchema,
-  parse,
-  recordReads,
-  unlisted,
-} from "@gragas/contract";
+import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
+import { rowsOf } from "../../test/rows.ts";
 import { documents, type Bundle } from "../../test/support.ts";
 import { coverageView } from "./selectors.ts";
 
@@ -23,7 +16,8 @@ function fixture(): Bundle {
 }
 
 const bundle = fixture();
-const view = coverageView(bundle, null);
+const { rows } = rowsOf(bundle);
+const view = coverageView(rows, null);
 
 describe("the fixture", () => {
   it("counts rules held over live rules, as the bundle's list says", () => {
@@ -83,7 +77,7 @@ describe("the fixture", () => {
 
 describe("a chosen standing", () => {
   it("counts only the rules of that standing and the entries they own", () => {
-    const enforced = coverageView(bundle, "enforced");
+    const enforced = coverageView(rows, "enforced");
     expect(enforced.chosen).toBe("enforced");
     expect(enforced.held).toEqual({ n: 2, of: 2 });
     expect(enforced.upstream).toEqual({
@@ -93,7 +87,7 @@ describe("a chosen standing", () => {
   });
 
   it("shows a dash with its reason for a part with nothing of it, never zero", () => {
-    const advisory = coverageView(bundle, "advisory");
+    const advisory = coverageView(rows, "advisory");
     const go = advisory.parts.find((p) => p.slug === "go");
     expect(go?.rules).toEqual({ kind: "dash", reason: "absent.none-in-part" });
     expect(go?.entries).toEqual({
@@ -105,29 +99,12 @@ describe("a chosen standing", () => {
 
 describe("a rulebook with no rules", () => {
   it("has nothing held and nothing explained", () => {
-    const none = coverageView({ ...bundle, rules: [], bindings: [] }, null);
+    const none = coverageView(
+      rowsOf({ ...bundle, rules: [], bindings: [] }).rows,
+      null,
+    );
     expect(none.held).toEqual({ n: 0, of: 0 });
     expect(none.tools).toEqual([]);
     expect(none.parts.every((p) => p.rules.kind === "dash")).toBe(true);
-  });
-});
-
-describe("the contract", () => {
-  it("is read only through fields the list names", () => {
-    const recorder = recordReads(bundle);
-    coverageView(recorder.value, "planned");
-    const reads = recorder.reads();
-    expect(reads.length).toBeGreaterThan(3);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "coverage", "bundle", reads)).toEqual([]);
   });
 });

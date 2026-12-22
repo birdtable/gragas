@@ -37,8 +37,9 @@ rule on trial past the merge base's window. Where the merge
 base holds one rulebook, a branch that removes it or adds a
 second is a finding. With no base ref it is not ready.
 The rulebook's proof grid is judged too: a failing cell, a
-cell not run and why, a binding with no example pair, and
-checker code proven below the governance's checker_proof.
+cell not run and why, a binding with no example pair whose
+tool the grid or the tested set names, and checker code
+proven below the governance's checker_proof.
 --sarif writes every finding as one SARIF document.`
 
 // projectLong is what the help says of a project.
@@ -93,28 +94,36 @@ func New(s kit.Session) *cobra.Command {
 			if ran, err := inProject(cmd, s); ran {
 				return err
 			}
+			kinds, ferr := failOnOf(cmd)
+			if ferr != nil {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: ferr.Error()}))
+			}
 			r, ref, err := s.CheckRulebook(cmd.Context())
 			if errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) {
 				return s.Exit(s.End(kit.Ending{Word: model.Refused, What: err.Error() + noBook, Next: "gragas init"}))
 			}
-			return s.Exit(run(s, r, ref, err))
+			return s.Exit(run(s, kinds, r, ref, err))
 		},
 	}
-	c.Flags().StringSlice(failOnFlag, nil, "end on findings when one is of this kind, below a pin ("+kindList()+")")
+	c.Flags().StringSlice(failOnFlag, nil, "end on findings when one is of this kind, below a pin or, for an exported file, in a rulebook ("+kindList()+")")
 	return c
 }
 
 // run ends check in a rulebook on what the core found.
-func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) int {
+func run(s kit.Session, failOn []model.GateKind, r model.RulebookCheck, ref *model.Refusal, err error) int {
 	switch {
 	case err != nil:
 		return notReady(s, err)
 	case ref != nil:
 		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
+	word := r.Word()
+	if word == model.Done && r.FailOn(failOn) {
+		word = model.Findings
+	}
 	if s.JSON() {
 		s.Document(coreapi.CheckDoc(r, Limit))
-		return s.End(kit.Ending{Word: r.Word(), What: said(r)}) // draws nothing under --json
+		return s.End(kit.Ending{Word: word, What: said(r)}) // draws nothing under --json
 	}
 	if s.SARIF() {
 		doc, err := coreapi.CheckSARIF(r, s.Build().Version)
@@ -122,9 +131,9 @@ func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) in
 			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		s.Encoded(doc)
-		return s.End(kit.Ending{Word: r.Word(), What: said(r)}) // on standard error under --sarif
+		return s.End(kit.Ending{Word: word, What: said(r)}) // on standard error under --sarif
 	}
-	return s.End(kit.Ending{Word: r.Word(), What: said(r), Lead: lead(r)})
+	return s.End(kit.Ending{Word: word, What: said(r), Lead: lead(r)})
 }
 
 // inProject runs the project check when the working folder holds no

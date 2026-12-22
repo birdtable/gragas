@@ -347,3 +347,34 @@ func TestAProposedRuleOfAnUnservedToolDoesNotRefuseThePreset(t *testing.T) {
 		t.Errorf("check: %v, want no refusal for the proposed rule's lint-b", err)
 	}
 }
+
+// TestAPresetShowsWhatThePluginNotes: a note of a plugin's answer is in the
+// plan under the tool's name, with a byte a terminal would act on shown.
+// Risk: a plugin says it left a setting out and nobody reads it.
+func TestAPresetShowsWhatThePluginNotes(t *testing.T) {
+	t.Parallel()
+	w, root, p := presetPluginWorld(t, false)
+	write := p.OnPreset
+	p.OnPreset = func(in plugin.PresetRequest) (plugin.PresetResponse, error) {
+		out, err := write(in)
+		out.Notes = append(out.Notes, "left a block out\x1b")
+		return out, err
+	}
+	c, ref, err := coreapi.Preset(t.Context(), w.Ports(), changeAsk(root, "gragas preset"))
+	if err != nil || ref != nil {
+		t.Fatal(ref, err)
+	}
+	shown, ok := c.Preview(t.Context())
+	if !ok {
+		t.Fatalf("preview ended %q (%v)", shown.Word, shown.Cause)
+	}
+	var notes []string
+	for _, s := range shown.Plan.Sections {
+		if s.Title == "Notes" {
+			notes = s.Lines
+		}
+	}
+	if len(notes) != 1 || !strings.HasPrefix(notes[0], "lint-a says: left a block out") || strings.Contains(notes[0], "\x1b") {
+		t.Errorf("notes %q, want the plugin's one note under the tool's name", notes)
+	}
+}

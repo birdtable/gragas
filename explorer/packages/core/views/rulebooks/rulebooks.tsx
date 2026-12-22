@@ -1,22 +1,23 @@
-// The rulebooks view: the chain this bundle
-// belongs to as boxes with their pins, its imports by part, the rule maps in and
-// out per mapped rulebook, its governance and its licences, and for an archived
-// rulebook its successor. It reads the one bundle and nothing else: gragas never
-// knows which projects pin the chain, and the withdrawn list is a separate signed
-// file, so neither is drawn here. `RulebooksRegion` is plain props: it imports no
-// data layer, so the element and the iframe mount it with a bundle in hand
+// The rulebooks view: the chain this rulebook belongs to as boxes with their
+// pins, its imports by part, the rule maps in and out per mapped rulebook, its
+// governance and its licences. It reads the page's rows and documents: gragas
+// never knows which projects pin the chain, and the withdrawn list is a
+// separate signed file, so neither is drawn here. `RulebooksRegion` is plain props: it imports no data layer
 // (react.components.1). `RulebooksPage` is the one orchestrator that asks the
 // cache. Every word is the message module's.
-import { type BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import * as z from "zod";
 import {
+  dataRegion,
+  freshness,
   keys,
   retryLoad,
   type DataState,
   type Loaded,
+  rowsFile,
 } from "../../data/index.ts";
+import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
   createSay,
@@ -24,9 +25,10 @@ import {
   noRowsFrame,
   staleBanner,
 } from "../../messages/index.ts";
+import { hasRelease } from "../../selectors/release.ts";
 import { Banner, Dash, EmptyFrame, ErrorFrame } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
 import {
+  ruleMapRows,
   rulebooksView,
   type ChainBox,
   type RuleMapRow,
@@ -35,7 +37,12 @@ import {
 import "../../parts/base.css";
 import "./rulebooks.css";
 
-type Bundle = z.output<typeof BundleDocument>;
+type Documents = RowsDocumentValue["documents"];
+
+const partsLine = (parts: readonly string[]): string =>
+  parts.length === 0
+    ? say("rulebooks.imports.parts.all")
+    : say("rulebooks.imports.parts", { parts: parts.join(", ") });
 
 export const rulebooksSearchSchema = z.strictObject({});
 
@@ -69,13 +76,7 @@ function Chain({
             </p>
             <p className="gr-rulebooks-name">{box.name}</p>
             <p>{say("rulebooks.chain.pin", { version: box.version })}</p>
-            {box.parts.length === 0 ? null : (
-              <p>
-                {say("rulebooks.imports.parts", {
-                  parts: box.parts.join(", "),
-                })}
-              </p>
-            )}
+            {box.parts === null ? null : <p>{partsLine(box.parts)}</p>}
           </li>
         ))}
       </ol>
@@ -96,11 +97,9 @@ function Imports({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
               <strong>{imp.rulebook}</strong>{" "}
               {say("rulebooks.chain.pin", { version: imp.version })}
               {". "}
-              {say("rulebooks.imports.parts", { parts: imp.parts.join(", ") })}
+              {partsLine(imp.parts)}
               <span data-part="rulebooks-hash">
-                {imp.contentHash === null
-                  ? say("rulebooks.imports.hash.unrecorded")
-                  : say("rulebooks.imports.hash", { hash: imp.contentHash })}
+                {say("rulebooks.imports.hash", { hash: imp.contentHash })}
               </span>
             </li>
           ))}
@@ -134,15 +133,20 @@ function RuleMap({ row }: Readonly<{ row: RuleMapRow }>): ReactElement {
   );
 }
 
-function Maps({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
+function Maps({ documents }: Readonly<{ documents: Documents }>): ReactElement {
+  const rows = ruleMapRows(documents.rule_maps);
   return (
     <section data-part="rulebooks-maps" aria-labelledby="rulebooks-maps">
       <h2 id="rulebooks-maps">{say("rulebooks.maps")}</h2>
-      {view.ruleMaps.length === 0 ? (
-        <p>{say("rulebooks.maps.none")}</p>
+      {rows.length === 0 ? (
+        <p>
+          {say(
+            hasRelease(documents) ? "rulebooks.maps.none" : "absent.no-release",
+          )}
+        </p>
       ) : (
         <ul className="gr-rulebooks-list">
-          {view.ruleMaps.map((row) => (
+          {rows.map((row) => (
             <RuleMap key={row.rulebook} row={row} />
           ))}
         </ul>
@@ -206,49 +210,30 @@ function Licences({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
   );
 }
 
-function Archived({
-  view,
-}: Readonly<{ view: RulebooksView }>): ReactElement | null {
-  const { archived } = view;
-  if (archived === null) return null;
-  return (
-    <section
-      data-part="rulebooks-archived"
-      aria-labelledby="rulebooks-archived"
-    >
-      <h2 id="rulebooks-archived">{say("rulebooks.archived")}</h2>
-      <dl className="gr-rulebooks-fields">
-        <dt>{say("rulebooks.archived.successor")}</dt>
-        <dd>
-          {archived.successor.kind === "dash" ? (
-            <Dash reason={say(archived.successor.reason)} />
-          ) : (
-            archived.successor.value
-          )}
-        </dd>
-      </dl>
-    </section>
-  );
-}
+type Props = Readonly<{
+  region: DataState<RowsDocumentValue>;
+  onRetry: () => void;
+}>;
 
-function Content({ bundle }: Readonly<{ bundle: Bundle }>): ReactElement {
-  const view = rulebooksView(bundle);
+function Content({
+  page,
+}: Readonly<{ page: RowsDocumentValue }>): ReactElement {
+  const view = rulebooksView(page.rows);
+  if (view === null) {
+    return <EmptyFrame title={say("rulebooks.no-rulebook")} />;
+  }
   return (
     <>
       <Chain chain={view.chain} />
       <Imports view={view} />
-      <Maps view={view} />
+      <Maps documents={page.documents} />
       <Governance view={view} />
       <Licences view={view} />
-      <Archived view={view} />
     </>
   );
 }
 
-export type RulebooksRegionProps = Readonly<{
-  region: DataState<Bundle>;
-  onRetry: () => void;
-}>;
+export type RulebooksRegionProps = Props;
 
 export function RulebooksRegion({
   region,
@@ -287,24 +272,42 @@ export function RulebooksRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} />
+        <Content page={region.value} />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle the shell loaded and hands it down. */
+/** The page: reads the cached rows. */
 export function RulebooksPage(): ReactElement {
   const client = useQueryClient();
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
+  // The route has asked for the rows before it draws the page; this only reads.
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
+    ...freshness,
   });
+  // The clock is state, not a render-time read, so a stale banner's age moves.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => {
+      setNow(Date.now());
+    }, 30_000);
+    return () => {
+      clearInterval(tick);
+    };
+  }, []);
+  const loaded = dataRegion(
+    rowsFile,
+    rows,
+    now,
+    (d) => d.rows.identity.length === 0,
+  );
   return (
     <RulebooksRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={loaded}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, rowsFile);
       }}
     />
   );

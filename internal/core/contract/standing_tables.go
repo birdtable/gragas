@@ -5,7 +5,8 @@ import "github.com/birdtable/go-sql/ddl"
 // The standing tables hold what the engine works out of a rulebook and the
 // rulebook does not state: which of its bindings are proven and which are in
 // an open conflict (core/link's StandingFacts), and the open conflicts
-// themselves. They are no part of Tables and no file of a rulebook folder,
+// themselves, and the releases that shipped each rule on trial
+// (trial_tables.go). They are no part of Tables and no file of a rulebook folder,
 // and empty the first two say nothing is proven and nothing blocked. The
 // rule_standing view reads those two by these names.
 
@@ -15,6 +16,7 @@ func StandingTables() []ddl.Table {
 		bindingFacts("binding_proofs", "binding_proofs are the bindings the proof grid records a pass for."),
 		bindingFacts("blocked_bindings", "blocked_bindings are the bindings in an open entry conflict."),
 		conflictTable(),
+		trialTable(),
 	}
 }
 

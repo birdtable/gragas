@@ -237,6 +237,20 @@ func TestAScriptGrantRunsItsScript(t *testing.T) {
 			t.Fatalf("LocateGrant = %+v, %v; want node and the script %s", f, err, script)
 		}
 	})
+	t.Run("a scoped package opens", func(t *testing.T) {
+		t.Parallel()
+		root, tl := pkg(t, body)
+		if err := os.Mkdir(root+"/node_modules/@scope", 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(root+"/node_modules/lint-a", root+"/node_modules/@scope/cli"); err != nil {
+			t.Fatal(err)
+		}
+		f, err := tool.LocateGrant(tl, t.Context(), model.Root(root), scriptGrant("node_modules/@scope/cli/package.json", "/tools/lint-a"), "lint-a", false)
+		if script := root + "/node_modules/@scope/cli/bin/lint.js"; err != nil || f.Script != script {
+			t.Fatalf("LocateGrant = %+v, %v; want the script %s", f, err, script)
+		}
+	})
 	for name, c := range map[string]struct{ manifest, pointer, link, says string }{
 		"outside the folder by its spelling": {pj, "/tools/up", "", "which lies outside the manifest's folder"},
 		"outside the folder through a link":  {pj, "/tools/lint-a", "link", "and it is a link to"},

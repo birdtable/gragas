@@ -80,6 +80,41 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	}
 }
 
+// TestAQuerySaysATableReleasesTrialsWereNotCounted: a release with tables and
+// no bundle lists no release of a rule on trial and no history, and a query of
+// rule_trials says they were not counted.
+// Risk: no row is read as a count of none.
+func TestAQuerySaysATableReleasesTrialsWereNotCounted(t *testing.T) {
+	t.Parallel()
+	p := projectOfTables(t, func(release string) {
+		rules := readIn(t, release, "rules.jsonl")
+		trial := strings.Replace(rules, `"status":"active"`, `"status":"trial"`, 1)
+		if trial == rules {
+			t.Fatal("the fixture holds no active rule")
+		}
+		writeIn(t, release, "rules.jsonl", trial)
+	})
+	for _, table := range []string{"rule_trials", "rule_history"} {
+		// The store main wires: it knows the project's tables too.
+		code, said := ranOver(t.Context(), t, p.cfg, p.dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...),
+			"query", "SELECT rule_id FROM "+table, "--json")
+		var doc struct {
+			Rows       [][]any
+			NotChecked []string `json:"not_checked"`
+		}
+		if err := json.Unmarshal([]byte(said), &doc); code != 0 || err != nil {
+			t.Fatalf("%s: exit %d, %v\n%s", table, code, err, said)
+		}
+		why := "the releases that shipped a rule on trial: not counted, since the pinned release holds no bundle"
+		if table == "rule_history" {
+			why = "the history: not read, since the pinned release holds no bundle"
+		}
+		if len(doc.Rows) != 0 || len(doc.NotChecked) != 1 || !strings.HasPrefix(doc.NotChecked[0], why) {
+			t.Errorf("%s: %d rows and %q", table, len(doc.Rows), doc.NotChecked)
+		}
+	}
+}
+
 // TestAQuerySaysATableReleasesHistoryWasNotRead: a release with tables and no
 // bundle holds no history, and a query that reads rule_history, itself or
 // through a name of its own, says it was not read; a query of another table says nothing of it.
@@ -152,7 +187,7 @@ func projectOfTables(t *testing.T, change func(release string)) fetchedProject {
 		return code, said
 	}
 	init := func(hash string) []string {
-		return []string{"init", "--kind", "project", "--rulebook", "example", "--from", versions, "--version", "1.0.0",
+		return []string{"init", "--kind", "project", "--rulebook", "example", "--from", filepath.ToSlash(versions), "--version", "1.0.0",
 			"--content-hash", hash, "--parts", "go", "--apply"}
 	}
 	// a folder states no fingerprint: the refusal of a wrong one names the folder's

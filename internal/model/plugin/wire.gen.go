@@ -623,7 +623,9 @@ type Gathered struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -635,6 +637,9 @@ func (x Gathered) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	return o
 }
@@ -691,6 +696,18 @@ func (x *Gathered) read(v canon.Value, p string) error {
 		}
 	}
 	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
+		}
+	}
+	{
 		m, ok := o["have"]
 		if !ok {
 			return fault(p, "has no member have")
@@ -733,11 +750,13 @@ type PlanRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
-	For         For      `json:"for"`
-	Target      Target   `json:"target"`
-	Round       int      `json:"round"`
-	Fixtures    []string `json:"fixtures"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
+	For        For      `json:"for"`
+	Target     Target   `json:"target"`
+	Round      int      `json:"round"`
+	Fixtures   []string `json:"fixtures"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -749,6 +768,9 @@ func (x PlanRequest) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	o["for"] = canon.String(x.For)
 	o["target"] = canon.String(x.Target)
@@ -808,6 +830,18 @@ func (x *PlanRequest) read(v canon.Value, p string) error {
 			if err := x.Config[i1].read(e1, index(pointer(p, "config"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
 		}
 	}
 	{
@@ -993,8 +1027,10 @@ type EntriesRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
-	Target      Target   `json:"target"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
+	Target     Target   `json:"target"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1006,6 +1042,9 @@ func (x EntriesRequest) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	o["target"] = canon.String(x.Target)
 	return o
@@ -1060,6 +1099,18 @@ func (x *EntriesRequest) read(v canon.Value, p string) error {
 			if err := x.Config[i1].read(e1, index(pointer(p, "config"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
 		}
 	}
 	{
@@ -1241,8 +1292,10 @@ type FindingsRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
-	Fixtures    []string `json:"fixtures"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
+	Fixtures   []string `json:"fixtures"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1254,6 +1307,9 @@ func (x FindingsRequest) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	o["fixtures"] = listOf(x.Fixtures, func(x0 string) canon.Value { return canon.String(x0) })
 	return o
@@ -1308,6 +1364,18 @@ func (x *FindingsRequest) read(v canon.Value, p string) error {
 			if err := x.Config[i1].read(e1, index(pointer(p, "config"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
 		}
 	}
 	{
@@ -2166,11 +2234,68 @@ func (e Code) Valid() bool {
 	return false
 }
 
+// Refusal is a message or part of one of plugin contract 2.
+type Refusal struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Refusal) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["path"] = canon.String(x.Path)
+	o["message"] = canon.String(x.Message)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Refusal) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Refusal) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "path", "message"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["path"]
+		if !ok {
+			return fault(p, "has no member path")
+		}
+		s1, err := text(m, pointer(p, "path"), 0, 1024, nil)
+		if err != nil {
+			return err
+		}
+		x.Path = s1
+	}
+	{
+		m, ok := o["message"]
+		if !ok {
+			return fault(p, "has no member message")
+		}
+		s1, err := text(m, pointer(p, "message"), 1, 2048, nil)
+		if err != nil {
+			return err
+		}
+		x.Message = s1
+	}
+	return nil
+}
+
 // Error is a message or part of one of plugin contract 2.
 type Error struct {
 	Code    Code    `json:"code"`
 	Message string  `json:"message"`
 	Path    *string `json:"path"`
+	// Refusals is every refusal of a preset, the first one met first, then the rest sorted by path, then message, as text (/entries/10 before /entries/2); only with code refused, of the preset op, to an engine that has the feature refusal-list. message and path are those of the first item. Past 100 the last message says how many are not listed.
+	Refusals []Refusal `json:"refusals"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -2181,6 +2306,9 @@ func (x Error) ToCanon() canon.Value {
 	o["message"] = canon.String(x.Message)
 	if x.Path != nil {
 		o["path"] = canon.String((*x.Path))
+	}
+	if x.Refusals != nil {
+		o["refusals"] = listOf(x.Refusals, func(x0 Refusal) canon.Value { return x0.ToCanon() })
 	}
 	return o
 }
@@ -2197,7 +2325,7 @@ func (x *Error) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "code", "message", "path"); err != nil {
+	if err := known(o, p, "code", "message", "path", "refusals"); err != nil {
 		return err
 	}
 	{
@@ -2235,6 +2363,21 @@ func (x *Error) read(v canon.Value, p string) error {
 			}
 			s = s1
 			x.Path = &s
+		}
+	}
+	{
+		m, ok := o["refusals"]
+		if ok {
+			a1, err := array(m, pointer(p, "refusals"), 0, 100)
+			if err != nil {
+				return err
+			}
+			x.Refusals = make([]Refusal, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.Refusals[i1].read(e1, index(pointer(p, "refusals"), i1)); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil
