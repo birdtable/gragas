@@ -105,7 +105,7 @@ func (r *projectRead) pairPlace(ctx context.Context, tested *model.Tested) pairP
 	if r.l.Records.Lock.ReleaseVersion() == "" || r.l.Pin.Version == "" {
 		return held
 	}
-	locates, err := installLocates(ctx, r.p.Tree, r.l.Rulebook, r.ask.Plugins, tested)
+	locates, err := installLocates(ctx, atRelease(r.p.Tree, r.l.Rulebook, nil), r.ask.Plugins, tested)
 	if err != nil {
 		return held // the copy is the same release: where a build lies is not needed
 	}
