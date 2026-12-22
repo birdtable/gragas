@@ -2,11 +2,13 @@ package format
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -20,7 +22,7 @@ import (
 // standing and tag rows the test gives, since the YAML has neither.
 func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.RuleTag) map[string]model.StoreRows {
 	rows := map[string]model.StoreRows{
-		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id"}},
+		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by"}},
 		reasoningQuery: {Columns: []string{"rule_id", "definition", "decision"}},
 		prosQuery:      {Columns: []string{"rule_id", "n", "pro"}},
 		consQuery:      {Columns: []string{"rule_id", "n", "con"}},
@@ -28,6 +30,8 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		relationsQuery: {Columns: []string{"rule_id", "related_rule_id", "relation"}},
 		sourcesQuery:   {Columns: []string{"rule_id", "source_id", "backs", "location", "says"}},
 		standingQuery:  {Columns: []string{"rule_id", "standing"}},
+		pairsQuery:     {Columns: []string{"rule_id", "number", "target"}},
+		bindingsQuery:  {Columns: bindingColumns()},
 	}
 	maps.Copy(rows, identityRows())
 	maps.Copy(rows, entityRows())
@@ -35,7 +39,7 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
 	for _, r := range book.Rules {
 		id := string(r.ID)
-		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)))
+		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy))
 		if w := r.Reasoning; w != nil {
 			add(reasoningQuery, id, nullable(w.Definition), nullable(w.Decision))
 			for i, p := range w.Pros {
@@ -58,9 +62,38 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		for _, c := range r.Sources {
 			add(sourcesQuery, id, c.Ref, string(c.Backs), nullable(c.Where), nullable(c.Says))
 		}
+		for _, p := range r.Pairs {
+			add(pairsQuery, id, strconv.Itoa(p.Number), string(p.Target))
+		}
+		for _, b := range r.Bindings {
+			add(bindingsQuery, bindingCells(id, b)...)
+		}
 		add(standingQuery, id, standing)
 	}
 	return rows
+}
+
+// bindingCells is a binding as the row bindingsQuery answers.
+func bindingCells(id string, b model.Binding) []any {
+	asJSON := func(v any) any {
+		if v == nil {
+			return nil
+		}
+		data, err := json.Marshal(v)
+		if err != nil {
+			panic(err)
+		}
+		return string(data)
+	}
+	var options, pair any
+	if b.Options != nil {
+		options = asJSON(b.Options)
+	}
+	if b.Pair != 0 {
+		pair = strconv.Itoa(b.Pair)
+	}
+	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason),
+		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker)}
 }
 
 func nullable(s string) any {
@@ -113,13 +146,12 @@ func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[str
 //   - Scope and Exemptions: the target names scopes by id (rule_scopes,
 //     exemptions.scope_id), which the link context's views read; no rule holds
 //     paths, parts or kinds.
-//   - Aliases, Pairs, Owner, ReviewBy, ZeroBy, Bindings: the target has no
-//     table for them.
+//   - Aliases, Owner, ZeroBy: the target has no table or column for them.
 //   - Relations: kept by kind, each kind in id order, and none when empty.
 //   - Tags and Standing: the store's rows; the YAML has neither.
 func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
 	r.Scope, r.Exemptions = nil, nil
-	r.Aliases, r.Pairs, r.Owner, r.ReviewBy, r.ZeroBy, r.Bindings = nil, nil, "", "", "", nil
+	r.Aliases, r.Owner, r.ZeroBy = nil, "", ""
 	if rel := r.Relations; rel != nil {
 		c := model.Relations{Relates: slices.Sorted(slices.Values(rel.Relates)), Conflicts: slices.Sorted(slices.Values(rel.Conflicts)),
 			Depends: slices.Sorted(slices.Values(rel.Depends)), Covers: slices.Sorted(slices.Values(rel.Covers))}
