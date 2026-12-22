@@ -187,7 +187,7 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 	if err != nil {
 		return plugin.Result{}, err
 	}
-	l := launch{name: r.Program, shape: shapeStep, path: f.Path, argv: argv, dir: scratch.Dir, root: string(b.scope.Root),
+	l := launch{name: r.Program, shape: shapeStep, path: f.Path, argv: argv, script: f.Script != "", dir: scratch.Dir, root: string(b.scope.Root),
 		env: in.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home}
 	l.wait = min(l.wait, time.Duration(scratch.Seconds)*time.Second) // Bind held Seconds to 1 or more
 	end, err := b.housed(&l, f, level)

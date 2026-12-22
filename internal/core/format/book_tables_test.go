@@ -893,3 +893,42 @@ func TestARulesOwnerIsItsOwnerTag(t *testing.T) {
 		t.Errorf("findings %v, want %v", got.Findings, want)
 	}
 }
+
+// TestARuleOfAPartNoTagNamesIsAFinding: where the tables name parts, the first
+// word of every rule's id is one of them.
+// Risk: a rule applies to no project and validate says nothing.
+func TestARuleOfAPartNoTagNamesIsAFinding(t *testing.T) {
+	t.Parallel()
+	book := model.Book{
+		Vocabulary: model.Vocabulary{Tags: []model.VocabularyTag{{ID: "go", Dimension: "part"}}},
+		Rules:      []model.Rule{{ID: "go.style.1", Statement: "a"}, {ID: "og.style.1", Statement: "b"}},
+	}
+	got := placed("rules.jsonl", book.Rules, book.Vocabulary)
+	want := []Finding{{File: "rules.jsonl", Msg: `rule og.style.1 is of the part "og", which no part tag names, so it applies to no project: give it a part of tags.jsonl`}}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings %v, want %v", got, want)
+	}
+}
+
+// TestARuleTheIDsFileLacksIsAFinding: where a rulebook of tables has ids.lock,
+// it lists every rule's id.
+// Risk: a rule whose id was never listed is removed and no check says so.
+func TestARuleTheIDsFileLacksIsAFinding(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/book", map[string]string{"ids.lock": "go.style.1\n"})
+	l := Loaded{Book: model.Book{Rules: []model.Rule{{ID: "go.style.1", Statement: "Wrap errors."}, {ID: "go.style.2", Statement: "Name returns."}}}}
+	if err := CheckTables(w.Ports().Tree, root, &l, map[string]Site{}); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range l.Findings {
+		if f.File == LockFile {
+			got = append(got, f.Msg)
+		}
+	}
+	want := []string{"go.style.2 is not in ids.lock: add it on a line of its own, so that its id is never used again"}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings %q, want %q", got, want)
+	}
+}

@@ -29,7 +29,7 @@ $ gragas
     gragas baseline <id> --count <n>           show the plan
     gragas baseline <id> --count <n> --apply   lower the count
     gragas upgrade                             show the plan
-    gragas upgrade --to 1.2.0                  plan the move to that release
+    gragas upgrade --to 1.2.0 --apply          move the project to that release
     gragas fetch                               say what it would fetch
     gragas fetch --apply                       fetch it
     gragas contract validate <file>            check a document
@@ -75,7 +75,7 @@ $ gragas
     query <select> [--flags]              Answer one question about the rules, asked in SQL
     status                                Say what applies to this project and which versions are in play
     tools                                 List the tools the rules bind to
-    upgrade [--flags]                     Show the plan of moving a project to a newer release of its rulebook
+    upgrade [--flags]                     Move a project to a newer release of its rulebook
     version                               Print this build
     waive <rule> [--flags]                Waive a rule for a path, with a reason and an end date
          

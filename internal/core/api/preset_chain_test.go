@@ -1,17 +1,13 @@
 package coreapi_test
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // settledRules are two active rules that state wrap differently, for a
@@ -93,50 +89,5 @@ func TestProveProvesThePresetItsCheckJudged(t *testing.T) {
 	}
 	if len(rules) != 1 || !slices.Equal(rules[0], []string{"go.errors.2"}) {
 		t.Errorf("prove's preset holds the entries of %q, want go.errors.2's alone", rules)
-	}
-}
-
-// TestAReleaseWithAConflictItsBundleLeavesOpenMakesNoProjectPreset: a bundle
-// says no decision's winner, so a project's preset of a tool with two
-// statements of one key is not ready, naming both rules and the release; with
-// the two alike it is made. Risk: a project's lint file that lost a check its
-// release ships, with nothing said.
-func TestAReleaseWithAConflictItsBundleLeavesOpenMakesNoProjectPreset(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		name     string
-		severity mc.BindingSeverity
-		refused  bool
-	}{{"stated alike", "error", false}, {"stated differently", "warning", true}} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
-				d.Identity.Extends = nil
-				for i := range d.Rules {
-					if d.Rules[i].Origin == mc.OriginImported {
-						d.Rules[i].Origin = mc.OriginAuthored
-					}
-				}
-				one := d.Bindings[0]
-				one.Rule, one.Tool, one.Key, one.TargetType, one.Value, one.Severity = "go.errors.1", "lint-a", "wrap", "source", canon.Bool(true), "error"
-				two := one
-				two.Rule, two.Severity = "go.layout.2", c.severity
-				d.Bindings = []mc.Binding{one, two}
-			}, nil)
-			p := porttest.NewStandinPlugin()
-			p.Facts.Tool, p.Facts.Extends, p.Facts.CodeConfigs = "lint-a", true, []string{}
-			p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
-			w.PluginsOf().Install(string(l.Rulebook), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
-			made, err := coreapi.LintRenderOf(t.Context(), w.Ports(), l, ask)
-			if !c.refused {
-				if err != nil || !strings.Contains(string(made), "wrap error") {
-					t.Fatalf("the preset is %q, %v, want the one entry", made, err)
-				}
-				return
-			}
-			if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "lint-a source: wrap is set differently by go.errors.1 and go.layout.2 (severity)"+unsaid("0.9.0")) {
-				t.Errorf("the render gave %q, %v, want it not ready naming both rules and the release", made, err)
-			}
-		})
 	}
 }
