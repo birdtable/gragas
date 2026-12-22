@@ -552,7 +552,10 @@ func (t *Tree) walk(s *store, slash string, walk int) (out []model.Entry, gone s
 		out = append(out, s.entry(p, info))
 		return nil
 	})
-	return out, gone, err //nolint:wrapcheck // List words every error of a walk
+	if err != nil {
+		err = fmt.Errorf("walk: %w", err)
+	}
+	return out, gone, err
 }
 
 // throughFile is whether name, or a folder on its way, is there and is no

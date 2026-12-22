@@ -20,7 +20,6 @@ import (
 	"os"
 	"slices"
 	"sort"
-	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -604,8 +603,8 @@ func listThroughFile(t *testing.T, tr port.Tree, root model.Root) {
 	t.Helper()
 	for _, dir := range []string{"README.md", "README.md/x", "README.md/x/y", "rules/a.yaml", "deep/x/y.txt/z"} {
 		got, err := tr.List(root, dir, model.Every)
-		if _, ok := errors.AsType[*fs.PathError](err); !ok || errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "not a folder") {
-			t.Errorf("List(%q) = %+v, %v, want a *fs.PathError that says it is not a folder", dir, got, err)
+		if e, ok := errors.AsType[*fs.PathError](err); !ok || e.Op != "list" || e.Path != dir || errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("List(%q) = %+v, %v, want the list's own *fs.PathError of that dir, no fs.ErrNotExist", dir, got, err)
 		}
 	}
 }
@@ -634,7 +633,7 @@ func treeListing(t *testing.T, open opener) {
 			t.Errorf("List(rules) = %+v, %v, want rules/a.yaml", got, err)
 		}
 	})
-	rowsOf(t, open, []treeRow{{"a dir that names a file, or goes through one, is an error that says it is not a folder", listThroughFile}})
+	rowsOf(t, open, []treeRow{{"a dir that names a file, or goes through one, is the list's own error of that dir, never a missing one", listThroughFile}})
 	t.Run("a folder that is not there is an empty list, never an error", func(t *testing.T) {
 		tr, root, _, _ := open(t)
 		for _, dir := range []string{"no-such", "no-such/deeper", "rules/no-such"} {
