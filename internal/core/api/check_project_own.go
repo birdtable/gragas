@@ -22,19 +22,16 @@ import (
 // serves. An entry the release has on that the merged file has not, or has off,
 // is a finding: the plugin's merge is to refuse that, and a plugin that lets it
 // through is not believed. What the merged file has beyond the release's is
-// listed as the project's own, and ends nothing.
+// listed as the project's own, and ends nothing. A target whose entries are not
+// read has a row and hides nothing of another's: what was found is added also
+// where the error, a run that halts the check, is given back.
 func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceFile) error {
 	var lost []string
 	var own []model.OwnEntry
+	var halt error
 	for _, target := range c.from.targets[merged.Tool] {
-		was, err := c.read(ctx, preset, target)
-		if err != nil || was == nil {
-			return err // a row says why there are none
-		}
-		is, err := c.read(ctx, merged, target)
-		if err != nil || is == nil {
-			return err
-		}
+		was, is, err := c.both(ctx, preset, merged, target)
+		halt = errors.Join(halt, err)
 		lost = append(lost, lostEntries(was, is)...)
 		own = append(own, ownEntries(merged.Own, merged.Tool, was, is)...)
 	}
@@ -49,25 +46,31 @@ func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceF
 			c.out.Own = append(c.out.Own, e)
 		}
 	}
-	return nil
+	return halt
 }
 
-// read is the entries the tool's plugin reads of f at target, nil after a row
-// that says why there are none: the plugin could not read the file, or reads
-// nothing in it, and a file with no entry is held to nothing. The error is a
+// both is the entries the tool's plugin reads at target of preset, the
+// release's file, and of merged. Both are nil after a row that says why the two
+// are not compared: the plugin could not read one of them, or reads nothing in
+// the release's, which then holds the merged file to nothing. A merged file with
+// no entry is compared: it has lost each one the release has on. The error is a
 // run that halts the check.
-func (c *placedCheck) read(ctx context.Context, f project.PlaceFile, target plugin.Target) ([]plugin.Entry, error) {
-	at := path.Join(c.l.Folder, f.Path())
-	got, err := c.ask.entriesOf(ctx, c.from.tested, f.Tool, target, at, f.Data)
-	switch {
-	case err != nil:
-		c.unchecked("the entries of " + at + " were not held to release " + c.l.Pin.Version + "'s: " + err.Error())
-		return nil, notHeld(err)
-	case len(got) == 0:
-		c.unchecked("the entries of " + at + " were not held to release " + c.l.Pin.Version + "'s: the plugin of " + f.Tool + " reads none in it")
-		return nil, nil
+func (c *placedCheck) both(ctx context.Context, preset, merged project.PlaceFile, target plugin.Target) (was, is []plugin.Entry, err error) {
+	at := path.Join(c.l.Folder, merged.Path())
+	row := "the entries of " + at + " for the target " + string(target) + " were not held to release " + c.l.Pin.Version + "'s: "
+	was, err = c.ask.entriesOf(ctx, c.from.tested, merged.Tool, target, at, preset.Data)
+	if err == nil && len(was) == 0 {
+		c.unchecked(row + "the plugin of " + merged.Tool + " reads none in the release's")
+		return nil, nil, nil
 	}
-	return got, nil
+	if err == nil {
+		is, err = c.ask.entriesOf(ctx, c.from.tested, merged.Tool, target, at, merged.Data)
+	}
+	if err != nil {
+		c.unchecked(row + err.Error())
+		return nil, nil, notHeld(err)
+	}
+	return was, is, nil
 }
 
 // entriesOf asks the installed plugin of tool for the entries of data, a
@@ -89,21 +92,32 @@ func (a ProjectAsk) entriesOf(ctx context.Context, tested *model.Tested, tool st
 	return got.Entries, err
 }
 
-// lostEntries is each key that is on in was and is not on in is: not there, or
-// off wherever it stands more than once.
+// lostEntries is each key that is on in was and is not on in is: it is nowhere
+// on there, or stands off there in an entry was does not have.
 func lostEntries(was, is []plugin.Entry) []string {
-	on := map[string]bool{}
+	on, off := map[string]bool{}, map[string]bool{}
 	for _, e := range is {
-		before, seen := on[e.Key]
-		on[e.Key] = e.On && (before || !seen)
+		switch {
+		case e.On:
+			on[e.Key] = true
+		case !slices.ContainsFunc(was, func(b plugin.Entry) bool { return sameEntry(b, e) }):
+			off[e.Key] = true
+		}
 	}
 	var out []string
 	for _, e := range was {
-		if e.On && !on[e.Key] {
+		if e.On && (!on[e.Key] || off[e.Key]) {
 			out = append(out, e.Key)
 		}
 	}
 	return out
+}
+
+// sameEntry says whether a and b are one entry: the same key, on or off alike,
+// with equal severity, value and options.
+func sameEntry(a, b plugin.Entry) bool {
+	return a.Key == b.Key && a.On == b.On && severityOf(a) == severityOf(b) &&
+		canonText(a.Value) == canonText(b.Value) && canonText(a.Options) == canonText(b.Options)
 }
 
 // ownEntries is what is has beyond was, in its order, as the project's own in
@@ -121,12 +135,9 @@ func ownEntries(file, tool string, was, is []plugin.Entry) []model.OwnEntry {
 		one := model.OwnEntry{File: file, Tool: tool, Key: e.Key, On: e.On, Word: model.OwnAdded,
 			Severity: severityOf(e), Value: canonText(e.Value), Options: canonText(e.Options)}
 		of := before[e.Key]
-		same := func(b plugin.Entry) bool {
-			return b.On == e.On && severityOf(b) == one.Severity && canonText(b.Value) == one.Value && canonText(b.Options) == one.Options
-		}
 		on := slices.ContainsFunc(of, func(b plugin.Entry) bool { return b.On })
 		switch {
-		case slices.ContainsFunc(of, same), on && !e.On:
+		case slices.ContainsFunc(of, func(b plugin.Entry) bool { return sameEntry(b, e) }), on && !e.On:
 			continue
 		case on == e.On && len(of) > 0:
 			one.Word = model.OwnDiffers

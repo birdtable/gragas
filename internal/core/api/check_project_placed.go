@@ -51,12 +51,12 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 	case len(kept) == 0 && !held:
 		return c.out, nil
 	case l.Pin.Version == "":
-		c.unread(kept, func(string, string) string {
+		c.unread(kept, func(string) string {
 			return l.PinPath + " names a folder, and only a release places a file in a project"
 		})
 		return c.out, nil
 	case rec.ReleaseVersion() == "":
-		c.unread(kept, func(string, string) string {
+		c.unread(kept, func(string) string {
 			return "the project has no lock, which holds each placed file by its digest"
 		})
 		return c.out, nil
@@ -79,7 +79,8 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 }
 
 // keptBelow is each file and folder in a tool's folder of the project's presets
-// folder, by its path from folder, the one that holds .gragas/.
+// folder, and each entry of the presets folder that is no folder, by its path
+// from folder, the one that holds .gragas/.
 func keptBelow(repo fs.FS, folder string) ([]string, error) {
 	dir := path.Join(folder, ".gragas", presetsDir)
 	tools, err := fs.ReadDir(repo, dir)
@@ -92,6 +93,7 @@ func keptBelow(repo fs.FS, folder string) ([]string, error) {
 	var out []string
 	for _, t := range tools {
 		if !t.IsDir() {
+			out = append(out, path.Join(".gragas", presetsDir, t.Name()))
 			continue
 		}
 		files, err := fs.ReadDir(repo, path.Join(dir, t.Name()))
@@ -116,21 +118,22 @@ func (c *placedCheck) differs(at, msg, fix string) {
 	c.out.Findings = append(c.out.Findings, gateFinding(model.GateInstalledFileDiffers, "file "+at, at, 0, msg, fix))
 }
 
-// unread adds a row for each file of kept that why gives a reason for, by its
-// tool and its name.
-func (c *placedCheck) unread(kept []string, why func(tool, name string) string) {
+// unread adds a row for each file of kept that why gives a reason for.
+func (c *placedCheck) unread(kept []string, why func(at string) string) {
 	for _, at := range kept {
-		if says := why(path.Base(path.Dir(at)), path.Base(at)); says != "" {
+		if says := why(at); says != "" {
 			c.unchecked("gragas reads nothing of " + plugin.Shown(path.Join(c.l.Folder, at)) + ": " + says)
 		}
 	}
 }
 
-// beside is why the file name in the folder of tool is none gragas reads, ""
-// for one the release places, one the lock holds and the project's own that is
-// merged.
-func (c *placedCheck) beside(tool, name string) string {
-	at := project.PlaceFile{Tool: tool, Name: name}.Path()
+// beside is why the file at at is none gragas reads, "" for one the release
+// places, one the lock holds and the project's own that is merged.
+func (c *placedCheck) beside(at string) string {
+	if path.Dir(at) == path.Join(".gragas", presetsDir) {
+		return "a file of a tool is read in the folder of its tool, and this is no folder"
+	}
+	tool, name := path.Base(path.Dir(at)), path.Base(at)
 	version := "release " + c.l.Pin.Version
 	merge, merges := c.from.merges[tool]
 	switch {
@@ -186,15 +189,14 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
 	}
+	var halt error
 	for i, f := range merged.files {
 		c.bytes(f)
 		if f.Own != "" {
-			if err := c.entries(ctx, one.files[i], f); err != nil {
-				return err
-			}
+			halt = errors.Join(halt, c.entries(ctx, one.files[i], f))
 		}
 	}
-	return nil
+	return halt
 }
 
 // notHeld is err when it is a run this machine could neither hold nor read,

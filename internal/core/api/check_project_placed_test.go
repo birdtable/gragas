@@ -38,6 +38,7 @@ type placedProject struct {
 	uncached  bool              // the release is not in the releases cache
 	folderPin bool              // the pin names a folder of rules, and there is no lock
 	noMerge   bool              // the release's plugin merges nothing
+	twoOf     bool              // the release's plugin serves the target config beside source
 	install   func(w *porttest.World, root model.Root) *porttest.StandinPlugin
 }
 
@@ -79,6 +80,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	spoil := mergesOwn()
 	if c.noMerge {
 		spoil = nil
+	}
+	if c.twoOf {
+		spoil = append(spoil, `"targets": ["source"]`, `"targets": ["source", "config"]`)
 	}
 	shipsPlugin(t, tree, "standin", places, spoil...)
 	tree["presets/standin/standin.conf"] = presetKeys
@@ -217,6 +221,8 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 			want: []string{"not checked : gragas reads nothing of " + ownAt, "the plugin release 1.0.0 ships for standin merges no file of a project's"}},
 		"settings of a tool the release places nothing for": {in: placedProject{files: map[string]string{".gragas/presets/other/project.json": "x\n"}},
 			want: []string{"not checked : gragas reads nothing of .gragas/presets/other/project.json", "release 1.0.0 places no file for other"}},
+		"a file beside the tools' folders": {in: placedProject{files: map[string]string{".gragas/presets/project.json": "x\n"}},
+			want: []string{"not checked : gragas reads nothing of .gragas/presets/project.json", "in the folder of its tool"}},
 		"a pin that names a folder": {in: placedProject{folderPin: true, gone: true, files: map[string]string{ownAt: "d on\n"}},
 			want: []string{"not checked : gragas reads nothing of " + ownAt, "names a folder, and only a release places a file"}},
 	} {
@@ -324,7 +330,7 @@ func TestCheckSaysWhenThePlacedEntriesAreNotRead(t *testing.T) {
 		halts  bool
 	}{
 		"an error":         {err: errors.New("the config is not read"), want: "the config is not read"},
-		"no entry":         {want: "the plugin of standin reads none in it"},
+		"no entry":         {want: "the plugin of standin reads none in the release's"},
 		"a run not held":   {err: port.ErrNotHeld, halts: true},
 		"read (a control)": {answer: plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "a", On: true}}}},
 	} {
@@ -340,6 +346,110 @@ func TestCheckSaysWhenThePlacedEntriesAreNotRead(t *testing.T) {
 			}
 			if said := placedSaid(got); !c.halts && (!strings.Contains(said, c.want) || (said == "") != (c.want == "") || strings.Contains(said, "\n")) {
 				t.Errorf("check says %q, want one row with %q", said, c.want)
+			}
+		})
+	}
+}
+
+// TestCheckNamesALostRuleWhateverElseIsNotRead: a merged file the plugin reads
+// no entry in has lost every rule the release's has on, and a rule lost at one
+// target the plugin serves is a finding though the entries at the other are not
+// read, before it or after it, and though that read halts the check. What was
+// not read keeps its row. Risk: a plugin that hides a rule turned off by
+// answering nothing, or by failing at another target.
+func TestCheckNamesALostRuleWhateverElseIsNotRead(t *testing.T) {
+	t.Parallel()
+	unread := errors.New("the config is not read")
+	failsAt := func(target plugin.Target, err error) func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		return func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+			if in.Target == target {
+				return plugin.EntriesResponse{}, err
+			}
+			return plugin.EntriesResponse{Entries: entriesIn(*in.Config[0].Data.Text)}, nil
+		}
+	}
+	for name, c := range map[string]struct {
+		own     string
+		entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error)
+		lost    []string
+		row     string // what the one row says, "" for none
+		halts   bool
+	}{
+		"the merged file reads as none": {own: "d on\n", lost: []string{"a", "b"}, entries: func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+			if text := *in.Config[0].Data.Text; text == presetKeys {
+				return plugin.EntriesResponse{Entries: entriesIn(text)}, nil
+			}
+			return plugin.EntriesResponse{}, nil
+		}},
+		"the second target not read":        {own: "a off\n", entries: failsAt(plugin.TargetConfig, unread), lost: []string{"a"}, row: unread.Error()},
+		"the first target not read":         {own: "a off\n", entries: failsAt(plugin.TargetSource, unread), lost: []string{"a"}, row: unread.Error()},
+		"the second target halts the check": {own: "a off\n", entries: failsAt(plugin.TargetConfig, port.ErrNotHeld), lost: []string{"a"}, row: "were not held", halts: true},
+		"both read (a control)":             {own: "a off\n", entries: failsAt("", nil), lost: []string{"a"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _, err := placedProject{own: c.own, twoOf: true, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.Facts.Targets = []plugin.Target{plugin.TargetSource, plugin.TargetConfig}
+				p.OnEntries = c.entries
+				return p
+			}}.check(t)
+			if errors.Is(err, port.ErrNotHeld) != c.halts || err != nil && !c.halts {
+				t.Fatalf("the check ends %v, want a halt: %v", err, c.halts)
+			}
+			var lost, rows []string
+			for line := range strings.Lines(placedSaid(got)) {
+				if says, ok := strings.CutPrefix(line, "tool-config "+ownAt+": "+ownAt+" turns off "); ok {
+					lost = append(lost, strings.Fields(says)[0])
+				} else {
+					rows = append(rows, line)
+				}
+			}
+			if !slices.Equal(lost, c.lost) {
+				t.Errorf("the rules named lost are %q, want %q; check says\n%s", lost, c.lost, placedSaid(got))
+			}
+			if (len(rows) == 1) != (c.row != "") || len(rows) > 1 || !strings.Contains(strings.Join(rows, ""), c.row) {
+				t.Errorf("the rows are %q, want one with %q", rows, c.row)
+			}
+		})
+	}
+}
+
+// TestAnOffTheReleaseHasItselfLosesNothing: a key the release's own file has on
+// and, for a part of the project, off is still on when the merged file has the
+// same two, and is lost when the merged file has an off of its own beside them.
+// Risk: a finding no project can mend, or one more exclusion taken for the
+// release's.
+func TestAnOffTheReleaseHasItselfLosesNothing(t *testing.T) {
+	t.Parallel()
+	off := func(folder string) plugin.Entry {
+		return plugin.Entry{Key: "a", Options: canon.Object{"paths": canon.Array{canon.String(folder)}}}
+	}
+	release := []plugin.Entry{{Key: "a", On: true}, off("gen/")}
+	for name, c := range map[string]struct {
+		merged []plugin.Entry
+		lost   string
+	}{
+		"the release's two":      {merged: release},
+		"an off of its own more": {merged: append(slices.Clone(release), off("src/")), lost: " turns off a of standin"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _, err := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+					if *in.Config[0].Data.Text == presetKeys {
+						return plugin.EntriesResponse{Entries: release}, nil
+					}
+					return plugin.EntriesResponse{Entries: c.merged}, nil
+				}
+				return p
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if said := placedSaid(got); (said == "") != (c.lost == "") || !strings.Contains(said, c.lost) {
+				t.Errorf("check says %q, want %q", said, c.lost)
 			}
 		})
 	}
