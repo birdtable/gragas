@@ -9,9 +9,11 @@ import (
 )
 
 // naturalKeys are the keys that are no <entity>_id because the thing is known
-// by what it is: a file by its path, a locked plugin by its name.
+// by what it is: a file by its path, a locked plugin by its name, and another
+// rulebook or a tested plugin by its own, since neither has a table here.
 func naturalKeys() []string {
-	return []string{"files.path", "lock_files.path", "lock_tools.path", "lock_plugins.name"}
+	return []string{"files.path", "lock_files.path", "lock_tools.path", "lock_plugins.name",
+		"rulebook_extends.other_rulebook", "rulebook_imports.other_rulebook", "tested_plugins.name"}
 }
 
 // oneRow is whether t holds one row, keyed by only_row.

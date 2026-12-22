@@ -99,7 +99,7 @@ func breaches(c model.Cell) []string {
 	}
 	switch {
 	case c.Result == model.TruthNotRun && !slices.Contains(model.Reasons(), c.Reason):
-		out = append(out, fmt.Sprintf("a cell that was not run says why, and %q is none of no pair, tool missing, limit hit or sandbox missing", clip(string(c.Reason))))
+		out = append(out, fmt.Sprintf("a cell that was not run says why, and %q is none of no pair, tool missing, limit hit, sandbox missing or tool failed", clip(string(c.Reason))))
 	case c.Result != model.TruthNotRun && c.Reason != "":
 		out = append(out, "a cell that has a result gives no reason")
 	}

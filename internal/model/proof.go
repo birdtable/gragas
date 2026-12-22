@@ -25,11 +25,15 @@ const (
 	// ReasonSandboxMissing is the sandboxed level asked for and the machine has
 	// no sandbox to give (port.ErrUnavailable from Prepare).
 	ReasonSandboxMissing Reason = "sandbox missing"
+	// ReasonToolFailed is a tool that is there and started, and gave no
+	// result: it rejected its config, ended with a code its plugin does not
+	// know, or did not run over the examples.
+	ReasonToolFailed Reason = "tool failed"
 )
 
 // Reasons are the reasons a cell was not run, in the order of the contract.
 func Reasons() []Reason {
-	return []Reason{ReasonNoPair, ReasonToolMissing, ReasonLimitHit, ReasonSandboxMissing}
+	return []Reason{ReasonNoPair, ReasonToolMissing, ReasonLimitHit, ReasonSandboxMissing, ReasonToolFailed}
 }
 
 // Cell is one cell of the proof grid: the result of one binding under one

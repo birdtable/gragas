@@ -4,7 +4,7 @@ package config
 // cli.config.5), and the table that says who writes each (architecture 5.5,
 // store.seams.4). A test in internal/cli/root runs every command that writes
 // over the in-memory ports and fails on a written path the table does not
-// hold; M0b-05 completes it for apply's writes.
+// hold.
 
 import (
 	"io/fs"

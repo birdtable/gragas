@@ -167,7 +167,11 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 			err = cerr
 		}
 	}()
-	gen, err := generatePresets(ctx, p, ask.Root, book, served)
+	chain, err := presetChain(ctx, p, ask.Root, book)
+	if err != nil {
+		return out, err
+	}
+	gen, err := generatePresets(ctx, p, ask.Root, book, chain, served)
 	if err != nil {
 		return out, err
 	}

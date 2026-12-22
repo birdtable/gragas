@@ -28,8 +28,8 @@ import (
 // The crash journey's settings, read from the environment, which this
 // package alone of the tests may read: the seed the points are drawn from
 // (unset or 0 draws one, which every failure names), and how many points to
-// kill at. The count is never below the short count make check runs on every
-// push, so a setting can only make a run longer; make crash sets the release
+// kill at. The count is never below the short count an ordinary run takes,
+// so a setting can only make a run longer; task crash sets the release
 // count. The seed is there to run a failure's points again.
 const (
 	seedVar     = configtest.CrashSeedVar

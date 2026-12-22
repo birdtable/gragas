@@ -1,11 +1,12 @@
 package project
 
 // gragas upgrade's plan (spec 15.3, S43, S71): what moving a project's lock
-// from the release it holds to the release its pin names changes. Every
+// from the release it holds to the release chosen changes, and the pin with it
+// where the pin names another. Every
 // field of a release's changelog and of its checker code is display only, so
 // the plan shows them and they decide nothing. What decides is the two
 // releases' own rules: a waiver is redundant only when the rule it waives is
-// retired, replaced or gone in the release the pin names.
+// retired, replaced or gone in the release moved to.
 
 import (
 	"strings"
@@ -25,24 +26,38 @@ const (
 )
 
 // UpgradeInput is what an upgrade's plan is made of: the rulebook, the
-// lock's release From and the pin's release To, a newer one; each release's
-// rules and checker code; the project's waivers; and what this machine's
-// withdrawn list says of To.
+// lock's release From and the release To it moves to, a newer one; how To was
+// chosen, and what else moves with it; each release's rules and checker code;
+// the project's waivers; and what the source's withdrawn list says of To.
 type UpgradeInput struct {
 	Rulebook, From, To string
 	Old, New           []model.Rule
 	OldCode, NewCode   []CheckerCode
 	Waivers            []model.Waiver
-	// Withdrawn is what this machine's withdrawn list says of To, in the
-	// plan's words: withdrawn, not withdrawn, or not checked and why.
+	// Withdrawn is what the withdrawn list says of To, in the plan's words.
 	Withdrawn string
+	// Chosen is how To was chosen, in the plan's words after "release <To>
+	// is the target: ".
+	Chosen string
+	// Pin is the pin's own move, nil when the pin names To already.
+	Pin *PinMove
+	// Newer is the newest release the source lists that is not withdrawn,
+	// when it is newer than To, "" when none is.
+	Newer string
 }
+
+// PinMove is the pin's move with an upgrade to a release it does not name yet:
+// the pin's file, the release and the content hash it holds, and the hash of
+// the new release. The project holds no record of that release, so the hash is
+// the one its source gives.
+type PinMove struct{ File, From, FromHash, Hash string }
 
 // CheckerCode is one checker-code artifact a release ships, by name,
 // publisher and digest. Display only.
 type CheckerCode struct{ Name, Publisher, Digest string }
 
-// PlanUpgrade is the plan of in: the lock moving from From to To, the rules
+// PlanUpgrade is the plan of in: the lock moving from From to To, how To was
+// chosen and the pin's own move, a newer release the source lists, the rules
 // that change between them, the consumer actions To's changelog names for
 // the releases after From, the waivers the move makes redundant or re-keys,
 // and the checker code that changes. It writes nothing, so what is written
@@ -50,8 +65,20 @@ type CheckerCode struct{ Name, Publisher, Digest string }
 func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
 	changes := []string{"the lock moves from release " + in.From + " to " + in.To + " of " + in.Rulebook + ": " + step(in.From, in.To)}
+	if in.Chosen != "" {
+		changes = append(changes, "release "+in.To+" is the target: "+in.Chosen)
+	}
+	if m := in.Pin; m != nil {
+		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To},
+			model.Change{Entity: "pin", Field: "content_hash", Before: m.FromHash, After: m.Hash})
+		changes = append(changes, m.File+" moves from release "+m.From+" to "+in.To+", held to content_hash "+m.Hash+
+			", which the source gives: the project holds no record of this release")
+	}
 	if in.Withdrawn != "" {
 		changes = append(changes, in.Withdrawn)
+	}
+	if in.Newer != "" {
+		changes = append(changes, NewerLine(in.Newer, in.To))
 	}
 	changes = append(changes, ruleChanges(in)...)
 	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
@@ -63,6 +90,12 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 		out = append(out, model.Section{Title: UpgradeCode, Lines: lines})
 	}
 	return delta, out
+}
+
+// NewerLine says the source lists release newer, newer than to, the one an
+// upgrade moves to or finds the project at.
+func NewerLine(newer, to string) string {
+	return "the source lists release " + newer + ", newer than " + to
 }
 
 // step names the release a move from one version to a newer one crosses: a

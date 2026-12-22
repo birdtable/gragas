@@ -753,7 +753,7 @@ tasks:
       # install places them whatever the host holds: a missing library then fails at the launch, and no launch adds a
       # file to a checked tree.
       # A pin row with a host names the platform its tree was measured as; the install passes it on.
-      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || ({{.GATE}} pnpm -C explorer --tools \"{{.TOOLS}}\" --program node --env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright\" --browsers-row {{OS}}/{{ARCH}} -- node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright-1.65.0 || ({{.GATE}} pnpm -C explorer --tools \"{{.TOOLS}}\" --program node --env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0\" --browsers-row {{OS}}/{{ARCH}} -- node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright-1.65.0\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
         timeout: 20m
       # A system whose row says unmeasured places no browser and ends here green with one line; the members
       # that run a browser call browsers without the flag and refuse it by name.
@@ -763,6 +763,10 @@ tasks:
       # content_hash; a copy already there with it is left as it is. The tests and the gate read it from there.
       - task: pin-place
         timeout: 20m
+      # The last line of the task: the browsers folder of an older Playwright pin is named, for a person to
+      # remove. Nothing reads it, and nothing here deletes it.
+      - cmd: "{{.GATE}} browsers --stale"
+        timeout: 5m
 
   pin-place:
     desc: Fetch the rulebook release .gragas/pin.json names into .tools/releases, kept only on the pin's content_hash
@@ -1252,7 +1256,7 @@ tasks:
       - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE --max-target-megabytes 0'
         timeout: 5m
       # hatch reads what the push changes as a whole; this reads each commit of it, for a home path with an account name.
-      - cmd: sh gate/home-paths.sh . gate/home-paths.allow
+      - cmd: sh gate/home-paths.sh . gate/public-text/patterns.json
         timeout: 5m
 
   # The stage is read beside the commits: a squash staged on its base (git merge --squash on a detached
@@ -1580,7 +1584,7 @@ tasks:
     cmds:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
-      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
 
   # explorer-test in two halves, CI's landing's members in its place: the explorer's own vitest run, its browser files

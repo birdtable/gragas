@@ -93,10 +93,11 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            HEAD, one a line with a tab and why it is chosen, or the one line ./...
            for the whole module, which a change that is not Go code selects; the
            tests that reach the tree's root or build a program are read from the source
-  browsers hold the folder Playwright's own install placed (.tools/playwright) to the
+  browsers hold the folder Playwright's own install placed (.tools/playwright-<version>) to the
            tree digest tools.yaml pins for --platform, refused on any difference
            and before a test starts a browser from it; with --print, print the
-           folder's digest and check nothing
+           folder's digest and check nothing; with --stale, name the folders of older
+           pins and check nothing
   preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
            the run alone (never the account's), and run gragas preset --check over root
@@ -239,13 +240,13 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 		case "shapes":
 			return runShapes(ctx, m.environ, args[1:], stdout, stderr)
 		case "fuzz":
-			return runFuzz(ctx, args[1:], stdout, stderr)
+			return runFuzz(ctx, m.environ, args[1:], stdout, stderr)
 		case "wide":
 			return runWide(ctx, m.environ, args[1:], stdout, stderr)
 		case "affected":
 			return runAffected(ctx, m.environ, args[1:], stdout, stderr)
 		case "boards":
-			return runBoards(ctx, args[1:], stdout, stderr)
+			return runBoards(ctx, m.environ, args[1:], stdout, stderr)
 		case "licences":
 			return runLicences(ctx, args[1:], stdout, stderr)
 		case "gate":

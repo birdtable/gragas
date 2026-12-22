@@ -20,15 +20,15 @@ var releaseSum = regexp.MustCompile(`(t2|sha256):[0-9a-f]{64}`)
 // releaseDay is a date of the run.
 var releaseDay = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
 
-// releasePath is a path under the test's folder as a system that joins with
-// backslashes shows it; the goldens hold every path with slashes.
-var releasePath = regexp.MustCompile(`<repo>(?:\\[\w.-]+)+`)
-
 // releaseShown is a release run as its golden holds it: the folder, the
-// sums and the day masked.
+// sums and the day masked. The run may name the folder as it was given or
+// with its links followed, which on some systems is another name.
 func releaseShown(args []string, r result, dir string) string {
-	s := scrub(transcript(args, r), dir)
-	s = releasePath.ReplaceAllStringFunc(s, func(p string) string { return strings.ReplaceAll(p, `\`, "/") })
+	dirs := []string{dir}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dirs = append(dirs, real)
+	}
+	s := scrub(shownPaths(transcript(args, r), dirs...), "")
 	s = releaseSum.ReplaceAllString(s, "$1:<sum>")
 	return releaseDay.ReplaceAllString(s, "<day>")
 }
@@ -60,6 +60,43 @@ func releasable(t *testing.T) map[string]string {
 	}
 	files["proof/grid.json"] = string(grid) + "\n"
 	return files
+}
+
+// TestAReleaseOfASettledConflictIsRefusedAndWritesNothing: two rules state one
+// key differently and a decision names the winner; release --apply ends refused,
+// names both rules and what to do, and leaves the releases folder empty. Risk: a
+// release no project can make its preset from.
+func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	book, out := filepath.Join(dir, "book"), filepath.Join(dir, "out")
+	files := releasable(t)
+	const layout, decisions = "language/go/rules/layout.yaml", "decisions.yaml"
+	const last = "    text: Every form field has a label the reader can see.\n"
+	if strings.Count(files[decisions], last) != 1 {
+		t.Fatalf("%s no longer holds the decision to settle the conflict in", decisions)
+	}
+	files[layout] = fixtureCopy(t, "base")[layout]
+	files[decisions] = strings.Replace(files[decisions], last, last+"    cites:\n      bindings: [\"go.errors.1 golangci-lint wrapcheck\"]\n", 1)
+	put(t, book, files)
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--apply")
+	// the list wraps, so the words are held without their line breaks
+	said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
+	if r.code != 5 {
+		t.Fatalf("release --apply: exit %d, want 5, refused\n%s", r.code, said)
+	}
+	for _, want := range []string{"a settled conflict", "go.errors.1 and go.layout.2", "does not say which of them ships", "or retire one binding"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the refusal does not say %q:\n%s", want, said)
+		}
+	}
+	if left, err := os.ReadDir(out); err != nil || len(left) != 0 {
+		t.Errorf("the refused release left %d entries (%v), want none", len(left), err)
+	}
 }
 
 // TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease: on

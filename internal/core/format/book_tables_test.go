@@ -2,11 +2,13 @@ package format
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -20,7 +22,7 @@ import (
 // standing and tag rows the test gives, since the YAML has neither.
 func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.RuleTag) map[string]model.StoreRows {
 	rows := map[string]model.StoreRows{
-		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id"}},
+		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by"}},
 		reasoningQuery: {Columns: []string{"rule_id", "definition", "decision"}},
 		prosQuery:      {Columns: []string{"rule_id", "n", "pro"}},
 		consQuery:      {Columns: []string{"rule_id", "n", "con"}},
@@ -28,11 +30,20 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		relationsQuery: {Columns: []string{"rule_id", "related_rule_id", "relation"}},
 		sourcesQuery:   {Columns: []string{"rule_id", "source_id", "backs", "location", "says"}},
 		standingQuery:  {Columns: []string{"rule_id", "standing"}},
+		pairsQuery:     {Columns: []string{"rule_id", "number", "target"}},
+		bindingsQuery:  {Columns: bindingColumns()},
+
+		matchersQuery:   {Columns: []string{"tag_id", "matcher_kind", "pattern"}},
+		scopesQuery:     {Columns: []string{"rule_id", "scope_id", "tag_id", "dimension_id", "excluded"}},
+		exemptionsQuery: {Columns: []string{"rule_id", "scope_id", "reason", "tag_id", "dimension_id", "excluded"}},
 	}
+	maps.Copy(rows, identityRows())
+	maps.Copy(rows, entityRows())
+	maps.Copy(rows, vocabularyRows())
 	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
 	for _, r := range book.Rules {
 		id := string(r.ID)
-		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)))
+		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy))
 		if w := r.Reasoning; w != nil {
 			add(reasoningQuery, id, nullable(w.Definition), nullable(w.Decision))
 			for i, p := range w.Pros {
@@ -55,9 +66,62 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		for _, c := range r.Sources {
 			add(sourcesQuery, id, c.Ref, string(c.Backs), nullable(c.Where), nullable(c.Says))
 		}
+		for _, p := range r.Pairs {
+			add(pairsQuery, id, strconv.Itoa(p.Number), string(p.Target))
+		}
+		for _, b := range r.Bindings {
+			add(bindingsQuery, bindingCells(id, b)...)
+		}
 		add(standingQuery, id, standing)
+		// scope is the rows of one scope: a tag a part, a kind and a set of globs.
+		scope := func(q, sid string, parts, paths, kinds []string, head ...any) {
+			row := func(tag, dimension string) {
+				add(q, append(append([]any{id, sid}, head...), tag, dimension, "false")...)
+			}
+			for _, p := range parts {
+				row(p, "part")
+			}
+			if len(paths) > 0 {
+				row(sid+"-paths", "path")
+				for _, g := range paths {
+					add(matchersQuery, sid+"-paths", "path", g)
+				}
+			}
+			for _, k := range kinds {
+				row("kind."+k, "kind")
+			}
+		}
+		if s := r.Scope; s != nil {
+			scope(scopesQuery, id+"-scope", s.Parts, s.Paths, s.Kinds)
+		}
+		for i, x := range r.Exemptions {
+			scope(exemptionsQuery, id+"-x"+strconv.Itoa(i), nil, x.Paths, x.Kinds, x.Reason)
+		}
 	}
 	return rows
+}
+
+// bindingCells is a binding as the row bindingsQuery answers.
+func bindingCells(id string, b model.Binding) []any {
+	asJSON := func(v any) any {
+		if v == nil {
+			return nil
+		}
+		data, err := json.Marshal(v)
+		if err != nil {
+			panic(err)
+		}
+		return string(data)
+	}
+	var options, pair any
+	if b.Options != nil {
+		options = asJSON(b.Options)
+	}
+	if b.Pair != 0 {
+		pair = strconv.Itoa(b.Pair)
+	}
+	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason),
+		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker)}
 }
 
 func nullable(s string) any {
@@ -101,8 +165,40 @@ func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[str
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	b, err := LoadTables(context.Background(), p.Tree, root, load, maxBytes)
-	return b, w, err
+	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON}, maxBytes)
+	return got.Book, w, err
+}
+
+// decodeJSON stands for the caller's decoder.
+func decodeJSON(text string) (any, error) {
+	d := json.NewDecoder(strings.NewReader(text))
+	d.UseNumber()
+	var v any
+	err := d.Decode(&v)
+	return wholeNumbers(v), err
+}
+
+func wholeNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		if n, err := x.Int64(); err == nil {
+			return n
+		}
+		f, err := x.Float64()
+		if err != nil {
+			return x.String()
+		}
+		return f
+	case []any:
+		for i := range x {
+			x[i] = wholeNumbers(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = wholeNumbers(x[k])
+		}
+	}
+	return v
 }
 
 // targetOf is the YAML loader's rule as the target holds it. Each change is
@@ -110,13 +206,11 @@ func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[str
 //   - Scope and Exemptions: the target names scopes by id (rule_scopes,
 //     exemptions.scope_id), which the link context's views read; no rule holds
 //     paths, parts or kinds.
-//   - Aliases, Pairs, Owner, ReviewBy, ZeroBy, Bindings: the target has no
-//     table for them.
+//   - Aliases, Owner, ZeroBy: the target has no table or column for them.
 //   - Relations: kept by kind, each kind in id order, and none when empty.
 //   - Tags and Standing: the store's rows; the YAML has neither.
 func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
-	r.Scope, r.Exemptions = nil, nil
-	r.Aliases, r.Pairs, r.Owner, r.ReviewBy, r.ZeroBy, r.Bindings = nil, nil, "", "", "", nil
+	r.Aliases, r.Owner, r.ZeroBy = nil, "", ""
 	if rel := r.Relations; rel != nil {
 		c := model.Relations{Relates: slices.Sorted(slices.Values(rel.Relates)), Conflicts: slices.Sorted(slices.Values(rel.Conflicts)),
 			Depends: slices.Sorted(slices.Values(rel.Depends)), Covers: slices.Sorted(slices.Values(rel.Covers))}
@@ -131,9 +225,8 @@ func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
 
 // TestLoadTablesGivesTheYAMLBookForTheOldFixture: the rows the tables hold of
 // fixture/base load to the YAML loader's rules, but for the differences
-// targetOf lists. The book holds nothing else: identity, structure, terms,
-// sources, decisions and the rest have no table in the target, and layers,
-// parts and concerns are tags. The store's answers are rows tablesOf builds
+// targetOf lists. What else the book holds is
+// held by the tests of the identity and of the entities. The store's answers are rows tablesOf builds
 // from the YAML book, seeded in the fake Store, so this holds how the loader
 // reads the rows, not how a store makes them.
 func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
@@ -143,6 +236,8 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 		t.Fatalf("fixture/base has %d rules: the fixture this compares moved", len(yaml.Rules))
 	}
 	first := yaml.Rules[0].ID
+	// An exemption by paths, which a tag holds in the tables.
+	yaml.Rules[0].Exemptions = []model.Exemption{{Paths: []string{"gen/**"}, Kinds: []string{}, Reason: "generated"}}
 	tags := map[model.RuleID][]model.RuleTag{first: {{Tag: "go", Dimension: "language"}, {Tag: "cli", Dimension: "kind"}}}
 	got, _, err := loadTables(t, map[string]string{"rules.jsonl": "{}\n"}, tablesOf(yaml, "in force", tags))
 	if err != nil {
@@ -157,19 +252,23 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 	}
 	for i := range want {
 		if !reflect.DeepEqual(got.Rules[i], want[i]) {
-			t.Errorf("rule %d:\n got %+v\nwant %+v", i, got.Rules[i], want[i])
+			t.Errorf("rule %d:\n got %#v %#v %#v\nwant %#v %#v %#v", i, got.Rules[i], got.Rules[i].Scope, got.Rules[i].Exemptions, want[i], want[i].Scope, want[i].Exemptions)
 		}
 	}
-	if !reflect.DeepEqual(got, model.Book{Rules: got.Rules}) {
-		t.Errorf("the book holds more than its rules: %+v", got)
+	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary, Structure: got.Structure}) {
+		t.Errorf("the book holds more than its identity, rules, terms, sources and decisions: %+v", got)
 	}
 }
 
-// TestLoadTablesHandsEveryFileOnceInPathOrder: each file under the root is
-// read once and handed to the store in path order; a folder is not a file.
-func TestLoadTablesHandsEveryFileOnceInPathOrder(t *testing.T) {
+// TestLoadTablesHandsTheTableFilesOnceInNameOrder: each .jsonl file at the
+// folder's top is read once and handed to the store in name order, so a file
+// no table names reaches the store, which refuses it. The history, the files
+// of a folder below and other files are not tables.
+// Risk: a rulebook is refused for the files it keeps beside its tables, or a
+// misspelt table file is never read.
+func TestLoadTablesHandsTheTableFilesOnceInNameOrder(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"vocabulary/tags.jsonl": "t\n", "go/errors.jsonl": "e\n", "arch.jsonl": "a\n"}
+	files := map[string]string{"tags.jsonl": "t\n", "arch.jsonl": "a\n", "history.jsonl": "h\n", "README.md": "r\n", "go/errors.jsonl": "e\n"}
 	_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
 	if err != nil {
 		t.Fatal(err)
@@ -185,8 +284,8 @@ func TestLoadTablesHandsEveryFileOnceInPathOrder(t *testing.T) {
 			t.Errorf("%s was handed as %q, want %q", f.Name, f.Data, files[f.Name])
 		}
 	}
-	if want := []string{"arch.jsonl", "go/errors.jsonl", "vocabulary/tags.jsonl"}; !slices.Equal(names, want) {
-		t.Errorf("files handed %v, want each once in path order %v", names, want)
+	if want := []string{"arch.jsonl", "tags.jsonl"}; !slices.Equal(names, want) {
+		t.Errorf("files handed %v, want each once in name order %v", names, want)
 	}
 }
 
@@ -206,7 +305,7 @@ func TestARulesTagsAreTheStoresAndNeverItsId(t *testing.T) {
 		t.Errorf("tags %v and %v, want only the store's rows %v and none", got.Rules[0].Tags, got.Rules[1].Tags, tags["go.errors.1"])
 	}
 	for _, r := range got.Rules {
-		if r.Scope != nil || r.Standing != "draft" {
+		if r.Scope != nil || r.Exemptions != nil || r.Standing != "draft" {
 			t.Errorf("rule %s: scope %v, standing %q; want no scope and the view's standing", r.ID, r.Scope, r.Standing)
 		}
 	}
@@ -239,6 +338,26 @@ func TestBadTablesAreRefused(t *testing.T) {
 		rows map[string]model.StoreRows
 		says string
 	}{
+		{"a scope with no tag", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", nil, nil, nil) }), `the scope "s" has no tag`},
+		{"a scope that excludes a tag", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", "cli", "kind", "true") }), `excludes the tag "cli"`},
+		{"a scope tag matched by a dependency", edit(func(m map[string]model.StoreRows) {
+			push(m, matchersQuery, "web", "path", "web/**")
+			push(m, matchersQuery, "web", "dependency", nil)
+			push(m, scopesQuery, "a.b.1", "s", "web", "kind", "false")
+		}), `the tag "web" of the scope "s" has a matcher that is no path`},
+		{"a scope that names a layer", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", "base", "layer", "false") }), `names the layer "base"`},
+		{"a rule with two scopes", edit(func(m map[string]model.StoreRows) {
+			push(m, scopesQuery, "a.b.1", "s", "cli", "kind", "false")
+			push(m, scopesQuery, "a.b.1", "u", "cli", "kind", "false")
+		}), `the scopes "s" and "u"`},
+		{"an exemption of paths and kinds", edit(func(m map[string]model.StoreRows) {
+			push(m, matchersQuery, "gen", "path", "gen/**")
+			push(m, exemptionsQuery, "a.b.1", "s", "why", "gen", "path", "false")
+			push(m, exemptionsQuery, "a.b.1", "s", "why", "library", "kind", "false")
+		}), "names both paths and kinds"},
+		{"an exemption of a part", edit(func(m map[string]model.StoreRows) {
+			push(m, exemptionsQuery, "a.b.1", "s", "why", "arch", "part", "false")
+		}), `names the part "arch"`},
 		{"a tag of a rule the rules table lacks", edit(func(m map[string]model.StoreRows) { push(m, tagsQuery, "x.y.9", "go", "language") }), `rule_tags has a row for the rule "x.y.9"`},
 		{"a rule with no standing", edit(func(m map[string]model.StoreRows) { r := m[standingQuery]; r.Rows = r.Rows[:1]; m[standingQuery] = r }), `gives the rule "a.b.2" no standing`},
 		{"a rule with two standings", edit(func(m map[string]model.StoreRows) { push(m, standingQuery, "a.b.1", "draft") }), `"a.b.1" a second standing`},
@@ -254,8 +373,20 @@ func TestBadTablesAreRefused(t *testing.T) {
 			r.Columns = []string{"standing", "rule_id"}
 			m[standingQuery] = r
 		}), "rule_standing answered the columns"},
+		{"a pair number that is no number", edit(func(m map[string]model.StoreRows) { push(m, pairsQuery, "a.b.1", "one", "go") }), `example_pairs has "one" in number`},
+		{"a binding of a rule the rules table lacks", edit(func(m map[string]model.StoreRows) { push(m, bindingsQuery, bindingCells("x.y.9", model.Binding{})...) }), `bindings has a row for the rule "x.y.9"`},
+		{"options that are no mapping", edit(func(m map[string]model.StoreRows) {
+			cells := bindingCells("a.b.1", model.Binding{})
+			cells[5] = "[1]"
+			push(m, bindingsQuery, cells...)
+		}), "options that are no mapping"},
+		{"a value that is not JSON", edit(func(m map[string]model.StoreRows) {
+			cells := bindingCells("a.b.1", model.Binding{})
+			cells[4] = "{"
+			push(m, bindingsQuery, cells...)
+		}), "which is not JSON"},
 		{"a rule twice", edit(func(m map[string]model.StoreRows) {
-			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil)
+			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil)
 		}), `the rule "a.b.1" twice`},
 		{"reasoning twice", edit(func(m map[string]model.StoreRows) {
 			push(m, reasoningQuery, "a.b.1", nil, nil)
@@ -307,7 +438,7 @@ func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
 	}{{"at the cap", MaxTableFiles, true}, {"one over", MaxTableFiles + 1, false}} {
 		files := make(map[string]string, c.count)
 		for i := range c.count {
-			files[fmt.Sprintf("t/%05d.jsonl", i)] = "x"
+			files[fmt.Sprintf("%05d.jsonl", i)] = "x"
 		}
 		_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
 		loads := w.StoreLoaded()
@@ -391,9 +522,219 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, load, 8)
+	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, "", TableStore{Load: load, Value: decodeJSON}, 8)
 	const want = "reading the rulebook's table file c.jsonl: read c.jsonl: it is over the 4 bytes allowed"
 	if err == nil || !strings.Contains(err.Error(), want) || len(w.StoreLoaded()) != 0 {
 		t.Errorf("%v, %d loads; want refused saying %q and nothing loaded", err, len(w.StoreLoaded()), want)
+	}
+}
+
+// identityRows is the rows the identity's tables hold for one rulebook that
+// extends one, imports one and was tested.
+func identityRows() map[string]model.StoreRows {
+	return map[string]model.StoreRows{
+		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
+			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
+			int64(40), int64(0), int64(2), int64(180), true, false}}},
+		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
+		extendsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
+		importsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"web", "1.0.0", nil, "sha256:bb"}}},
+		takesQuery:          {Columns: []string{"other_rulebook", "n", "take"}, Rows: [][]any{{"web", int64(1), "part:go"}, {"web", int64(2), "part:cli"}, {"web", int64(3), "part:ui"}}},
+		testedToolsQuery:    {Columns: []string{"tool_id", "version"}, Rows: [][]any{{"lint", "1.0.0"}}},
+		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
+		handPresetToolQuery: {Columns: []string{"tool_id"}, Rows: [][]any{{"style"}}},
+	}
+}
+
+// TestLoadTablesReadsWhoTheRulebookIs: the identity is what its tables hold,
+// with no committed list, which no table has.
+func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
+	t.Parallel()
+	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.RulebookIdentity{
+		Format: model.FormatVersion, Name: "base", Version: "1.2.0", Kind: "base", Language: "de-CH", DocsURL: "https://docs.example",
+		Licences: model.Licences{Rules: "CC-BY-4.0", CheckerCode: "Apache-2.0", Presets: "MIT"},
+		Owners:   []string{"ann", "bo"},
+		Extends:  &model.Extends{Rulebook: "root", Version: "2.0.0", Source: "dir:../root", ContentHash: "sha256:aa"},
+		Imports:  []model.Import{{Rulebook: "web", Version: "1.0.0", ContentHash: "sha256:bb", Parts: []string{"go", "cli", "ui"}}},
+		Governance: model.Governance{Contribution: "open", CheckerPublishers: []string{"ann"}, CheckerProof: "tested",
+			CheckerSecondReviewer: true, TrialReleases: 2, ReviewDays: 180},
+		Tested: &model.Tested{MinEngine: "0.9.0", Tools: []model.Version{{Name: "lint", Version: "1.0.0"}},
+			Plugins: []model.Version{{Name: "go", Version: "0.2.0"}}},
+		Budgets:            &model.Budgets{StatementWords: 40},
+		HandWrittenPresets: []string{"style"},
+	}
+	if !reflect.DeepEqual(got.Identity, want) {
+		t.Errorf("identity:\n got %+v\nwant %+v", got.Identity, want)
+	}
+}
+
+// TestAnIdentityThatDoesNotReadIsRefused: tables that do not say who the
+// rulebook is are refused, naming why.
+func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, query string
+		edit        func(model.StoreRows) model.StoreRows
+		says        string
+	}{
+		{"no rulebook row", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows = nil; return r }, "rulebook has 0 rows"},
+		{"two rulebook rows", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook has 2 rows"},
+		{"no name", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][1] = nil; return r }, "has <nil> in name"},
+		{"no language", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = ""; return r }, `language ""`},
+		{"a language that is no tag", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = "English"; return r }, `language "English"`},
+		{"two parents", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook_extends has 2 rows"},
+		{"a take that is no part", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "layer:x"; return r }, `takes "layer:x" from "web", and only a part is taken`},
+		{"a take of no import", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "other"; return r }, "names no import"},
+		{"an owner who is no text", ownersQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = int64(1); return r }, "rulebook_owners row 1"},
+	} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[c.query] = c.edit(rows[c.query])
+		_, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows)
+		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) {
+			t.Errorf("%s: %v, want ErrBadTables saying %q", c.name, err, c.says)
+		}
+	}
+}
+
+// entityRows is the rows the tables hold of one term, one source and two
+// decisions, one of them with lists.
+func entityRows() map[string]model.StoreRows {
+	return map[string]model.StoreRows{
+		termsQuery: {Columns: []string{"term_id", "definition", "literal", "status"}, Rows: [][]any{{"port", "a seam", nil, "active"}}},
+		citedQuery: {Columns: []string{"source_id", "kind", "title", "locator", "attribution", "verified"}, Rows: [][]any{{"rfc-1", "standard", "RFC 1", "rfc:1", nil, "2026-01-02"}}},
+		decisionsQuery: {Columns: []string{"decision_id", "title", "text", "who", "decided_on", "supersedes", "superseded_by"}, Rows: [][]any{
+			{"new", "New", "why", "ann", "2026-02-01", "old", nil}, {"old", "Old", "was", "bo", "2026-01-01", nil, "new"}}},
+		decisionListsQuery: {Columns: []string{"decision_id", "list", "n", "item"}, Rows: [][]any{
+			{"new", "bindings", int64(1), "a.b.1 lint max"}, {"new", "rejected", int64(1), "x"}, {"new", "rejected", int64(2), "y"},
+			{"new", "rules", int64(1), "a.b.1"}, {"new", "sources", int64(1), "rfc-1"}}},
+	}
+}
+
+// TestLoadTablesReadsTheTermsSourcesAndDecisions: each is what its table
+// holds, a decision's lists in their order and no cites where it cites nothing.
+func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
+	t.Parallel()
+	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.Book{
+		Terms:   []model.Term{{Slug: "port", Definition: "a seam", Status: "active"}},
+		Sources: []model.Source{{Slug: "rfc-1", Kind: "standard", Title: "RFC 1", Locator: "rfc:1", Verified: "2026-01-02"}},
+		Decisions: []model.Decision{
+			{Slug: "new", Title: "New", Text: "why", Who: "ann", Date: "2026-02-01", Supersedes: "old", Rejected: []string{"x", "y"},
+				Cites: &model.Cites{Sources: []string{"rfc-1"}, Rules: []model.RuleID{"a.b.1"}, Bindings: []string{"a.b.1 lint max"}}},
+			{Slug: "old", Title: "Old", Text: "was", Who: "bo", Date: "2026-01-01", SupersededBy: "new"},
+		},
+	}
+	if !reflect.DeepEqual(got.Terms, want.Terms) || !reflect.DeepEqual(got.Sources, want.Sources) || !reflect.DeepEqual(got.Decisions, want.Decisions) {
+		t.Errorf("got %+v, %+v, %+v\nwant %+v, %+v, %+v", got.Terms, got.Sources, got.Decisions, want.Terms, want.Sources, want.Decisions)
+	}
+	for _, c := range []struct {
+		name string
+		cell int
+		to   any
+	}{{"a list of no decision", 0, "gone"}, {"a list of no name", 1, "else"}, {"an item that is no text", 3, int64(1)}} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[decisionListsQuery].Rows[0][c.cell] = c.to
+		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
+			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
+		}
+	}
+}
+
+// vocabularyRows is the rows the tables hold of two dimensions, two tags of
+// which one implies the other, and the dimensions of a rule's file.
+func vocabularyRows() map[string]model.StoreRows {
+	return map[string]model.StoreRows{
+		dimensionsQuery: {Columns: []string{"dimension_id", "description", "when_missing"}, Rows: [][]any{{"alpha", "a", "refuse"}, {"beta", "b", "nothing"}}},
+		valuesQuery:     {Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"one", "alpha", "first", "One"}, {"two", "beta", "second", nil}}},
+		impliesQuery:    {Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"one", "two"}}},
+		ruleFileQuery:   {Columns: []string{"n", "dimension_id"}, Rows: [][]any{{int64(1), "beta"}, {int64(2), "alpha"}}},
+	}
+}
+
+// TestLoadTablesReadsTheVocabulary: the dimensions, the tags with what each
+// implies and the dimensions of a rule's file are the tables' rows, whatever
+// the dimensions are called.
+func TestLoadTablesReadsTheVocabulary(t *testing.T) {
+	t.Parallel()
+	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.Vocabulary{
+		Dimensions: []model.Dimension{{ID: "alpha", Description: "a", WhenMissing: "refuse"}, {ID: "beta", Description: "b", WhenMissing: "nothing"}},
+		Tags: []model.VocabularyTag{{ID: "one", Dimension: "alpha", Description: "first", Name: "One", Implies: []string{"two"}},
+			{ID: "two", Dimension: "beta", Description: "second"}},
+		RuleFileDimensions: []string{"beta", "alpha"},
+	}
+	if !reflect.DeepEqual(got.Vocabulary, want) {
+		t.Errorf("vocabulary:\n got %+v\nwant %+v", got.Vocabulary, want)
+	}
+	for _, c := range []struct {
+		name, query string
+		cell        int
+		to          any
+	}{{"a tag implying none that is there", impliesQuery, 1, "three"}, {"a file dimension that is no text", ruleFileQuery, 1, int64(1)}} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[c.query].Rows[0][c.cell] = c.to
+		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
+			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
+		}
+	}
+}
+
+// TestTheStructureIsTheTagsInTheirOrder: the layers, parts, concerns and kinds
+// of a tables book are its tags, in the order the vocabulary lists them, and a
+// tag with no place in that shape is left out.
+// Risk: a release drops a part's guide, or a command finds no part or kind by
+// its name, because the book holds no structure.
+func TestTheStructureIsTheTagsInTheirOrder(t *testing.T) {
+	t.Parallel()
+	tag := func(id, dimension string, implies ...string) model.VocabularyTag {
+		return model.VocabularyTag{ID: id, Dimension: dimension, Description: "d " + id, Implies: implies}
+	}
+	got := structureOfTags(model.Vocabulary{Tags: []model.VocabularyTag{
+		tag("web", "part", "code"), tag("go.errors", "concern", "go"), tag("go", "part", "code"), tag("go.api", "concern", "go"),
+		tag("code", "layer"), {ID: "kind.cli", Dimension: "kind", Description: "d kind.cli", Name: "Command line"}, tag("lost", "part"), tag("bare", "kind"),
+	}})
+	want := model.Structure{Format: model.FormatVersion,
+		Layers: []model.Layer{{Slug: "code", Name: "d code", Parts: []model.Part{
+			{Slug: "web", Name: "d web"},
+			{Slug: "go", Name: "d go", Concerns: []model.Concern{{Slug: "errors", Name: "d go.errors"}, {Slug: "api", Name: "d go.api"}}},
+		}}},
+		Kinds: []model.ProgramKind{{Slug: "cli", Name: "Command line", Description: "d kind.cli"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("structure:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+// TestLoadTablesReadsTheFolderItIsGiven: the tables of a
+// folder under the root are read from it alone and named from the root.
+// Risk: a file beside the folder, or in one below it, is read as a table.
+func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{Selects: tablesOf(model.Book{}, "", nil)})
+	root := w.Seed("repo", map[string]string{
+		"book/rules.jsonl": "r\n",
+		"book/tags.jsonl":  "t\n", "book/sub/terms.jsonl": "s\n", "rules.jsonl": "stray\n",
+	})
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	got, err := LoadTables(context.Background(), p.Tree, root, "book", TableStore{Load: load, Value: decodeJSON}, roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"book/rules.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
+		t.Errorf("folder %q, files %v, want book and %v", got.Dir, got.Files, want)
 	}
 }

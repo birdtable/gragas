@@ -35,9 +35,8 @@ const (
 	FileChanged Cause = "file-changed"
 	// FileMissing is a file the release does not hold.
 	FileMissing Cause = "file-missing"
-	// FileNotPlain is an entry of the tag that is no plain file with one
-	// name: a link, a device, a pipe, a file with a second name, or one past
-	// the bound a release file is read to.
+	// FileNotPlain is an entry of the tag that is no plain file: a link, a
+	// device, a pipe, or one past the bound a release file is read to.
 	FileNotPlain Cause = "file-not-plain"
 	// Outside is a fetched folder that is not below the releases cache.
 	Outside Cause = "outside"

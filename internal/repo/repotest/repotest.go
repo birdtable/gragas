@@ -7,6 +7,7 @@
 package repotest
 
 import (
+	"bytes"
 	"debug/buildinfo"
 	"fmt"
 	"os"
@@ -17,7 +18,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/gragas/internal/digest"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -148,26 +151,54 @@ func RunTaskFrom(t *testing.T, root string, inherited []string, taskfile, name s
 	}
 	bin := filepath.Join(abs, ".tools", "bin")
 	var gateDir []string // the copy has no ./cmd/gragas-dev for GATE's go run, so the gate is the repository's, by the environment
-	cmd := exec.CommandContext(t.Context(), "task")
-	cmd.Path, cmd.Err = PinnedTask(t, root, inherited), nil // the clone's own, set after the call: the constant above is what the rule reads
+	var args []string
 	if taskfile != "" {
 		// TOOLS is read by sh in a member's command, where a backslash is an
 		// escape; the real Taskfile's default is slash-separated, so this
 		// override is too. ToSlash is identity on Unix.
-		cmd.Args = append(cmd.Args, "--taskfile", taskfile, "TOOLS="+filepath.ToSlash(bin), "SMOKE_RUN=^$", `GATE=go run -C "$GATE_DIR" -trimpath ./cmd/gragas-dev`)
+		args = append(args, "--taskfile", taskfile, "TOOLS="+filepath.ToSlash(bin), "SMOKE_RUN=^$", `GATE=go run -C "$GATE_DIR" -trimpath ./cmd/gragas-dev`)
 		gateDir = append(gateDir, "GATE_DIR="+abs)
 	}
-	// The task and its setting are added after the call, as a literal of this file's.
-	cmd.Args = append(cmd.Args, name)
-	cmd.Args = append(cmd.Args, settings...)
-	cmd.Dir = abs
-	cmd.Env = append(append(slices.Clone(inherited), gateDir...), "PATH="+bin+string(os.PathListSeparator)+InheritedPath(inherited))
-	out, err := cmd.CombinedOutput()
+	args = append(args, name)
+	args = append(args, settings...)
+	env := append(append(slices.Clone(inherited), gateDir...), "PATH="+bin+string(os.PathListSeparator)+InheritedPath(inherited))
+	out, code := combined(t, proc.Cmd{Path: PinnedTask(t, root, inherited), Args: args, Dir: abs, Env: env, Timeout: runTimeout, Drain: proc.DefaultDrain})
 	// A member's tool (a formatter, node) prints a file with the host's
 	// separator, a backslash on Windows; the checks name a file with forward
 	// slashes, so a member's output is read in that one form on every system.
 	// ToSlash is identity on Unix.
-	return filepath.ToSlash(string(out)), err == nil
+	return filepath.ToSlash(out), code == 0
+}
+
+// runTimeout is how long a task or a build of these helpers may run: the Taskfile's TEST_TIMEOUT,
+// which the go test that calls them is held to as well.
+const runTimeout = 20 * time.Minute
+
+// runOutput is the most of each stream of a program these helpers run that is kept.
+const runOutput = 64 << 20
+
+// combined runs c through proc.Run and answers what it printed, both streams in the order read,
+// and its exit code. A run that did not reach its end, at its timeout or past runOutput among
+// them, fails the test: a test that expects a task to be refused must not pass on one.
+func combined(t *testing.T, c proc.Cmd) (string, int) {
+	t.Helper()
+	var out bytes.Buffer
+	c.Stdout, c.Stderr, c.MaxOutput = &out, &out, runOutput
+	res, err := proc.Run(t.Context(), c)
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", c.Path, err, out.String())
+	}
+	return out.String(), res.Code
+}
+
+// goPath is the go on this process's PATH.
+func goPath(t *testing.T) string {
+	t.Helper()
+	p, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
 
 // CopyTree copies the files under from, by path from the root, into the same
@@ -260,12 +291,9 @@ func GateBinary(t *testing.T, abs string, inherited []string) string {
 	// built with that suffix and handed back slash-separated. GoEXE and ToSlash
 	// are identity on Unix.
 	out := filepath.Join(t.TempDir(), "gragas-dev"+GoEXE(t, inherited))
-	build := exec.CommandContext(t.Context(), "go")
-	build.Args = append(build.Args, "build", "-trimpath", "-o", out, "./cmd/gragas-dev")
-	build.Dir = abs
-	build.Env = inherited
-	if msg, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build gragas-dev: %v\n%s", err, msg)
+	msg, code := combined(t, proc.Cmd{Path: goPath(t), Args: []string{"build", "-trimpath", "-o", out, "./cmd/gragas-dev"}, Dir: abs, Env: inherited, Timeout: runTimeout, Drain: proc.DefaultDrain})
+	if code != 0 {
+		t.Fatalf("go build gragas-dev: exit status %d\n%s", code, msg)
 	}
 	return filepath.ToSlash(out)
 }
@@ -332,13 +360,11 @@ func PinnedTask(t *testing.T, root string, inherited []string) string {
 // nothing elsewhere.
 func GoEXE(t *testing.T, inherited []string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "go", "env", "GOEXE")
-	cmd.Env = inherited
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("go env GOEXE: %v", err)
+	res, err := proc.Run(t.Context(), proc.Cmd{Path: goPath(t), Args: []string{"env", "GOEXE"}, Env: inherited, Timeout: runTimeout, MaxOutput: runOutput, Drain: proc.DefaultDrain})
+	if err != nil || res.Code != 0 {
+		t.Fatalf("go env GOEXE: exit status %d, %v\n%s", res.Code, err, res.Stderr)
 	}
-	return strings.TrimSpace(string(out))
+	return strings.TrimSpace(string(res.Stdout))
 }
 
 // FakeTool is one program under three names, told apart by the name it runs

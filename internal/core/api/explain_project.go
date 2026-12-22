@@ -6,7 +6,9 @@ package coreapi
 // answer as the config cache keeps it, and the words are link.Observe's. A
 // warm run reads the index and the cache and parses no bundle; only a cold one
 // reads the book, and a tool's plugin is started only for a config set the
-// cache does not hold.
+// cache does not hold. A rule asked for by its id is the exception: what it says
+// is read from the book, and its example from the release's pair files
+// (explain_rule_text.go).
 //
 // Everything is against the lock's release (S14): a pin bumped past it changes
 // nothing said here until the lock follows it.
@@ -26,7 +28,7 @@ import (
 )
 
 // ExplainProjectSchema is the schema number of ProjectExplainDoc.
-const ExplainProjectSchema = 2
+const ExplainProjectSchema = 3
 
 // ToolsProjectSchema is the schema number of ProjectToolsDoc.
 const ToolsProjectSchema = 1
@@ -60,6 +62,7 @@ func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 	if l, err = project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, rec.Lock, heldToLock(p.Tree, rec.Lock)); err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
+	l.Records = rec // the lock's commit and file digests, which the book and the pairs are held to
 	return l, nil
 }
 

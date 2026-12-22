@@ -48,7 +48,8 @@
         "no pair",
         "tool missing",
         "limit hit",
-        "sandbox missing"
+        "sandbox missing",
+        "tool failed"
       ],
       "x-introduced": "1.0",
       "default": "no pair"

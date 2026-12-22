@@ -21,7 +21,7 @@ import (
 // entries the tool's plugin was given (link.Shippable). A tool no plugin
 // serves has no preset here, as it has no adapter. A plugin that fails to
 // open, write or close ends the run (fail closed).
-func bundlePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book) (out []model.BundlePreset, err error) {
+func bundlePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (out []model.BundlePreset, err error) {
 	served, err := presetPlugins(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return nil, err
@@ -31,11 +31,11 @@ func bundlePresets(ctx context.Context, p port.Ports, root model.Root, book mode
 			out, err = nil, cerr
 		}
 	}()
-	gen, err := generatePresets(ctx, p, root, book, served)
+	gen, err := generatePresets(ctx, p, root, book, chain, served)
 	if err != nil {
 		return nil, err
 	}
-	by, _ := shippableBy(book, served)
+	by, _ := shippableBy(book, chain, served)
 	for _, f := range gen.Files {
 		out = append(out, model.BundlePreset{
 			Tool:    f.Tool,

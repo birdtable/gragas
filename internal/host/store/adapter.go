@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
@@ -124,6 +125,9 @@ func refusesTheRulebook(err error, data []byte) bool {
 	return false
 }
 
+// loader makes each line of data a row of t in tx, as load.Lines does.
+type loader func(ctx context.Context, tx *sql.Tx, d ddl.Dialect, t ddl.Table, data []byte) (int, error)
+
 // loadFiles reads each table's file into it, in one transaction, so a file with
 // a bad line leaves no row of any. A table's file is the one tableFiles names
 // for it, found by the name of a StoreFile at the folder root; the bytes are all
@@ -131,56 +135,152 @@ func refusesTheRulebook(err error, data []byte) bool {
 // and a file no table names is refused, never skipped. Each JSON line is a row, mapped by the
 // table's own definition through go-sql, and a line that does not fit is a
 // refusal naming the file and the line. Two files of one name are refused.
-func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles map[string]string, files []model.StoreFile) (err error) {
+func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles map[string]string, files []model.StoreFile) error {
 	byName, err := filesByName(tables, tableFiles, files)
 	if err != nil {
 		return err
 	}
-	tx, err := db.BeginTx(ctx, nil)
+	return loadTwice(ctx, tableData{db, tables, tableFiles, byName}, load.Bulk, load.Lines)
+}
+
+// tableData is what one load writes: the tables of db, and the bytes of the files
+// that are theirs.
+type tableData struct {
+	db     *sql.DB
+	tables []ddl.Table
+	names  map[string]string
+	byName map[string][]byte
+}
+
+// loadTwice loads the files with fast, which may send many rows a statement
+// and so need not say which line was refused. A refused row rolls that load
+// back, and every file is loaded again with exact, from the same bytes: what
+// exact answers is the result, also when it takes what fast refused. Any other
+// failure, a cancel or the engine's own, comes back at once.
+func loadTwice(ctx context.Context, in tableData, fast, exact loader) error {
+	refused, err := loadAll(ctx, in, fast)
+	if !refused {
+		return err
+	}
+	_, err = loadAll(ctx, in, exact)
+	return err
+}
+
+// loadAll is one load of every file with lines, in one transaction, and whether
+// it failed on a refused row and left nothing behind.
+func loadAll(ctx context.Context, in tableData, lines loader) (refused bool, err error) {
+	tx, err := in.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("store: the files: %w", err)
+		return false, fmt.Errorf("store: the files: %w", err)
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, tx.Rollback())
+			back := tx.Rollback()
+			refused = refused && back == nil
+			err = errors.Join(err, back)
 		}
 	}()
-	for _, t := range tables {
-		name, ok := tableFiles[t.Name]
+	for _, t := range in.tables {
+		name, ok := in.names[t.Name]
 		if !ok {
 			continue
 		}
-		data, ok := byName[name]
+		data, ok := in.byName[name]
 		if !ok {
 			continue
 		}
-		if _, err := load.Lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
-			if refusesTheRulebook(err, data) {
+		if _, err := lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
+			refused = refusesTheRulebook(err, data)
+			if refused {
 				err = errors.Join(port.ErrRulebookRefused, err)
 			}
-			return fmt.Errorf("store: the file %q: %w", name, err)
+			return refused, fmt.Errorf("store: the file %q: %w", name, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: the files: %w", err)
+		return false, fmt.Errorf("store: the files: %w", err)
 	}
-	return nil
+	return false, nil
 }
 
 // verify runs every check after the load, the dangling-key queries of the
 // tables among them: DuckDB is given no key, so the caller hands each one over
-// as a check. It refuses on the first that finds a row, naming it.
+// as a check. Every check that finds a row is named in the one refusal, with
+// its first rows. A query that fails is no refusal.
 func verify(ctx context.Context, db *sql.DB, checks []port.TableCheck) error {
+	var broken []model.BrokenCheck
 	for _, c := range checks {
-		found, err := anyRow(ctx, db, c.Query)
+		found, err := brokenBy(ctx, db, c)
 		if err != nil {
 			return fmt.Errorf("store: the check %q: %w", c.Name, err)
 		}
-		if found {
-			return fmt.Errorf("%w: the check %q found a row", ErrBroken, c.Name)
+		if len(found.Rows) > 0 {
+			broken = append(broken, found)
 		}
 	}
+	if len(broken) > 0 {
+		return fmt.Errorf("%w: %w", ErrBroken, &model.BrokenChecks{Checks: broken})
+	}
 	return nil
+}
+
+// The bounds of what a refusal holds of one check: its rows, and the bytes of a
+// value printed whole.
+const (
+	maxBrokenRows  = 20
+	maxBrokenValue = 200
+)
+
+// brokenBy is what the check c finds: its first rows, and the count of the
+// rest, which are counted as they are read and not kept.
+func brokenBy(ctx context.Context, db *sql.DB, c port.TableCheck) (found model.BrokenCheck, err error) {
+	found.Check = c.Name
+	rows, err := db.QueryContext(ctx, c.Query)
+	if err != nil {
+		return found, fmt.Errorf("store: query: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	columns, err := rows.Columns()
+	if err != nil {
+		return found, fmt.Errorf("store: columns: %w", err)
+	}
+	values, into := make([]any, len(columns)), make([]any, len(columns))
+	for i := range values {
+		into[i] = &values[i]
+	}
+	for rows.Next() {
+		if len(found.Rows) == maxBrokenRows {
+			found.More++
+			continue
+		}
+		if err := rows.Scan(into...); err != nil {
+			return found, fmt.Errorf("store: scan: %w", err)
+		}
+		row := make([]string, len(values))
+		for i, v := range values {
+			row[i] = printed(v)
+		}
+		found.Rows = append(found.Rows, row)
+	}
+	if err := rows.Err(); err != nil {
+		return found, fmt.Errorf("store: rows: %w", err)
+	}
+	return found, nil
+}
+
+// printed is a row's value as a refusal holds it: quoted, so what a file holds
+// cannot start a line, and whole, since the names mask reads the finished text
+// and would miss a name cut in two. A value too long to print is said by its
+// length.
+func printed(v any) string {
+	if v == nil {
+		return "NULL"
+	}
+	s := fmt.Sprint(v)
+	if len(s) > maxBrokenValue {
+		return fmt.Sprintf("a value of %d bytes", len(s))
+	}
+	return strconv.Quote(s)
 }
 
 // viewName is what a definition may be called: a lower-case word of letters,
@@ -212,17 +312,4 @@ func define(ctx context.Context, db *sql.DB, definitions []port.Definition) erro
 		}
 	}
 	return nil
-}
-
-func anyRow(ctx context.Context, db *sql.DB, query string) (found bool, err error) {
-	rows, err := db.QueryContext(ctx, query)
-	if err != nil {
-		return false, fmt.Errorf("store: query: %w", err)
-	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	found = rows.Next()
-	if err := rows.Err(); err != nil {
-		return false, fmt.Errorf("store: rows: %w", err)
-	}
-	return found, nil
 }

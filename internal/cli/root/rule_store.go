@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -19,6 +20,11 @@ import (
 // The rule command's three words plan their change over the store's files
 // (internal/core/api/rule_store.go) and write it only with --apply. The words
 // live in internal/cli/cmd/rule.
+//
+// The questions of rule new are asked at a terminal one by one. Each names the
+// flag that answers it in a script (cli.environment.14), and the same list is
+// the check that a flag is missing off a terminal, so a question and its flag
+// cannot drift apart.
 
 // RuleNew asks for what the request leaves out, then plans the draft rule.
 func (k kitSession) RuleNew(ctx context.Context, cmd kit.Cmd, req model.NewStoredRule) int {
@@ -89,10 +95,15 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	id, err := h.Who(ctx, root)
+	if r, ok := coreapi.AsRefusal(err); ok {
+		// git says what it lacks, and each line that sets it
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+	}
 	if err != nil {
 		return s.end(ending{word: model.NotReady, what: "git names no one to make the change as: " + err.Error(), next: "git config user.name"})
 	}
 	plan, err := mk(root, id.Name+" <"+id.Email+">", s.p.World.Clock.Now())
+	err = coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err)
 	var refused *model.RuleRefused
 	switch {
 	case errors.As(err, &refused):
@@ -106,7 +117,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	if !applyGiven(c) {
 		return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: "gragas " + plan.Command + " --apply"})
 	}
-	if err := coreapi.ApplyRuleStore(ctx, s.p.World, root, plan); err != nil {
+	if err := coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, coreapi.ApplyRuleStore(ctx, s.p.World, root, plan)); err != nil {
 		if errors.As(err, &refused) {
 			return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
 		}
@@ -115,3 +126,49 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	s.applied = true
 	return s.end(ending{word: model.Done, what: plan.Summary})
 }
+
+// A prompted is one answer a command needs: the flag that gives it, the words
+// asked at a terminal, and where the answer goes.
+type prompted struct {
+	flag, ask string
+	to        *string
+	// skip is true when the answer is not needed given the others.
+	skip func() bool
+}
+
+// asked runs the questions of c in order. A flag given on the command line is
+// its answer. A missing one is asked at a terminal, and the answer is set as
+// its flag, so the line of the yes names it and guard staged can make the plan
+// again from the line alone; off a terminal it ends the run as a usage
+// error naming the flag. ok is false when the run has ended.
+func (s *session) asked(ctx context.Context, c *cobra.Command, qs []prompted) (code int, ok bool) {
+	for _, q := range qs {
+		name := strings.TrimPrefix(q.flag, "--")
+		if (q.skip != nil && q.skip()) || c.Flags().Changed(name) {
+			continue
+		}
+		if !s.canAsk() {
+			return s.end(ending{word: model.Usage, what: fmt.Sprintf("%s is needed: %s", q.flag, q.ask), next: helpLine(c)}), false
+		}
+		if c.Flags().Lookup(name) == nil {
+			return s.die("the question %q names %s, which %s does not take", q.ask, q.flag, c.CommandPath()), false
+		}
+		answer, err := s.p.World.Terminal.Ask(ctx, q.prompt())
+		if err != nil && !errors.Is(err, io.EOF) {
+			return s.end(ending{word: model.Failed, what: "the answer could not be read: " + err.Error(), steps: model.StepsOf(err)}), false
+		}
+		answer = strings.TrimSpace(answer)
+		if answer == "" {
+			return s.end(ending{word: model.Declined, what: "no answer to: " + q.ask, next: helpLine(c)}), false
+		}
+		if err := c.Flags().Set(name, answer); err != nil {
+			return s.end(ending{word: model.Usage, what: fmt.Sprintf("%s cannot be %q: %v", q.flag, answer, err), next: helpLine(c)}), false
+		}
+		*q.to = answer
+	}
+	return 0, true
+}
+
+// prompt is the question as asked at a terminal, naming the flag that answers it
+// in a script (cli.environment.14).
+func (q prompted) prompt() string { return q.ask + " (" + q.flag + " answers it in a script)" }

@@ -17,12 +17,11 @@ import (
 // book that lists a tool; when they cannot be read the list is not weighed
 // against them, which is a notice, as for a read whose Plugins port answers
 // ErrUnavailable.
-func handWrittenFindings(ctx context.Context, p port.Ports, root model.Root, l format.Loaded) (found, notices []format.Finding) {
+func handWrittenFindings(ctx context.Context, p port.Ports, root model.Root, l format.Loaded, file string) (found, notices []format.Finding) {
 	listed := l.Book.Identity.HandWrittenPresets
 	if len(listed) == 0 {
 		return nil, nil
 	}
-	file := below(l.Dir, format.IdentityFile)
 	bound := map[string]bool{}
 	for _, r := range l.Book.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {

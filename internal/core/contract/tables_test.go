@@ -144,6 +144,7 @@ func guarded() []struct{ table, column, holds string } {
 		{"rules", "strength", "IN ("},
 		{"rule_sources", "n", "n >= 1"},
 		{"exemption_sources", "n", "n >= 1"},
+		{"tags", "position", "position >= 1"},
 	}
 }
 

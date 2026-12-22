@@ -64,7 +64,7 @@ type Section struct {
 }
 
 // A Goal is what must hold once the plan is applied: the digest each written
-// file has afterwards. M0b-06 checks it; the write path carries it.
+// file has afterwards. The write path carries it.
 type Goal struct {
 	Files []Input
 }

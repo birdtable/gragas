@@ -37,6 +37,9 @@ type Bundle struct {
 	// Proofs are the cell each binding's proof summary shows, by the binding,
 	// for the bindings the grid has a cell of. Display only.
 	Proofs map[BindingRef]Cell `json:"-"`
+	// Chain is the resolved chain of the book, as it was derived for the
+	// bundle. Decides: what the release folder's presets hold.
+	Chain Chain `json:"-"`
 	// Coverage is the rules a tool holds and the entries a rule explains.
 	// Display only.
 	Coverage Coverage `json:"coverage"`

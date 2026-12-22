@@ -14,9 +14,10 @@ import (
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
 
-// browsersFolder is where Playwright's own install places the browsers, under
-// the repository's .tools (task tools sets PLAYWRIGHT_BROWSERS_PATH to it).
-const browsersFolder = ".tools/playwright"
+// browsersName starts the name of the folder, under the repository's .tools, where Playwright's own
+// install places the browsers. The pinned version ends it, so a new pin never meets an old pin's folder.
+// task tools sets PLAYWRIGHT_BROWSERS_PATH to it.
+const browsersName = "playwright"
 
 // runBrowsers is `browsers`: the folder Playwright's own install placed held to
 // the tree digest tools.yaml pins for the platform, before a test starts a
@@ -30,12 +31,30 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 	platform := fl.String("platform", "", "the platform whose pin is read, as GOOS/GOARCH")
 	print := fl.Bool("print", false, "print the folder's digest and check nothing")
 	unmeasuredOK := fl.Bool("unmeasured-ok", false, "end green, saying so, on a system whose row says unmeasured (task tools places no browser there)")
+	stale := fl.Bool("stale", false, "name the browsers folders of older pins, which can be removed, and check nothing")
 	rest, err := parseInterspersed(fl, args)
-	if err != nil || len(rest) != 0 || *platform == "" {
+	if err != nil || len(rest) != 0 || (*platform == "" && !*stale) {
 		talk.Text(usage)
 		return exitUsage
 	}
-	folder := filepath.Join(*dir, filepath.FromSlash(browsersFolder))
+	yaml, err := os.ReadFile(filepath.Join(*dir, "tools.yaml"))
+	if err != nil {
+		talk.Text("gragas-dev browsers: " + err.Error() + "\n")
+		return exitFailed
+	}
+	version, err := readPlaywrightVersion(yaml)
+	if err != nil {
+		talk.Text("gragas-dev browsers: " + err.Error() + "\n")
+		return exitFailed
+	}
+	name := browsersName + "-" + version
+	folder := filepath.Join(*dir, ".tools", name)
+	if *stale {
+		if old := staleBrowsers(filepath.Join(*dir, ".tools"), name); len(old) > 0 {
+			(&say.Speaker{W: stdout}).Text("browsers: left from an older pin, read by nothing, and safe to remove: " + strings.Join(old, ", ") + "\n")
+		}
+		return exitDone
+	}
 	if *print {
 		sum, err := treepin.Sum(folder)
 		if err != nil {
@@ -44,11 +63,6 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 		}
 		(&say.Speaker{W: stdout}).Text(sum + "\n")
 		return exitDone
-	}
-	yaml, err := os.ReadFile(filepath.Join(*dir, "tools.yaml"))
-	if err != nil {
-		talk.Text("gragas-dev browsers: " + err.Error() + "\n")
-		return exitFailed
 	}
 	pin, err := readBrowsersPin(yaml, *platform)
 	if err == nil {
@@ -62,8 +76,36 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 		talk.Text("gragas-dev browsers: " + err.Error() + "; run task tools, and never run a browser from the folder\n")
 		return exitFailed
 	}
-	(&say.Speaker{W: stdout}).Text("browsers: " + browsersFolder + " is the tree tools.yaml pins for " + *platform + "\n")
+	(&say.Speaker{W: stdout}).Text("browsers: .tools/" + name + " is the tree tools.yaml pins for " + *platform + "\n")
 	return exitDone
+}
+
+// playwrightVersion is the browsers block's own version line. It names a folder, so it holds no separator.
+var playwrightVersion = regexp.MustCompile(`(?m)^browsers:\r?\n(?:(?:[ #].*)?\r?\n)*?  playwright: ([0-9]+\.[0-9]+\.[0-9]+[0-9a-z.-]*)\r?$`)
+
+// readPlaywrightVersion is the Playwright version tools.yaml's browsers: block pins.
+func readPlaywrightVersion(yaml []byte) (string, error) {
+	m := playwrightVersion.FindSubmatch(yaml)
+	if m == nil {
+		return "", errors.New("tools.yaml's browsers block holds no playwright: version")
+	}
+	return string(m[1]), nil
+}
+
+// staleBrowsers is the browsers folders of dir that are not the pinned one, each as .tools/<name>.
+func staleBrowsers(dir, pinned string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		n := e.Name()
+		if e.IsDir() && n != pinned && (n == browsersName || strings.HasPrefix(n, browsersName+"-")) {
+			out = append(out, ".tools/"+n)
+		}
+	}
+	return out
 }
 
 // readBrowsersPin is the tree digest of readBrowsersRow.

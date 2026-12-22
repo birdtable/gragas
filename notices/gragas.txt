@@ -1591,7 +1591,7 @@ Outside the Go standard library, the library uses one module:
   mvdan.cc/sh/v3 v3.14.1 (BSD-3-Clause), which the package shell/bash reads a line with.
 
 ========================================================================
-github.com/birdtable/go-sql v0.4.1
+github.com/birdtable/go-sql v0.5.1
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 

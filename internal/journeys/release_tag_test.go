@@ -7,12 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -23,16 +25,8 @@ import (
 var gitObject = regexp.MustCompile(`\b[0-9a-f]{40}\b`)
 
 // tagShown is a release tag run as its golden holds it: releaseShown's, with
-// the commit's object name masked. The run names the repository and the
-// folder by the paths they open at, links followed, so dir's own form with
-// its links followed is masked as dir is.
-func tagShown(t *testing.T, args []string, r result, dir string) string {
-	t.Helper()
-	real, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r.stdout, r.stderr = strings.ReplaceAll(r.stdout, real, dir), strings.ReplaceAll(r.stderr, real, dir)
+// the commit's object name masked.
+func tagShown(args []string, r result, dir string) string {
 	return gitObject.ReplaceAllString(releaseShown(args, r, dir), "<object>")
 }
 
@@ -153,9 +147,13 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 
 	plan := []string{"release", "tag", folder}
 	r = run(t, book, env, plan...)
-	uitest.Golden(t, "release-tag-plan-80", tagShown(t, plan, r, dir))
+	uitest.Golden(t, "release-tag-plan-80", tagShown(plan, r, dir))
 	ends(t, "release tag without --apply", r, 6, tag+", annotated", "fingerprint: "+fingerprint, "nothing was changed")
-	if applies := "gragas release tag " + folder + " --apply"; !strings.HasSuffix(flat(r.stdout), applies) {
+	applies, err := shell.Quote(shell.POSIX, []string{"gragas", "release", "tag", folder, "--apply"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(flat(r.stdout), applies) {
 		t.Errorf("the plan does not end on %q\n%s%s", applies, r.stdout, r.stderr)
 	}
 	if got, gotHead, gotStatus := repoState(t, book, env); !maps.Equal(got, refs) || gotHead != head || gotStatus != status {
@@ -165,14 +163,19 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	bare := maps.Clone(env)
 	bare[homeKey] = filestest.Private(t)
 	r = run(t, book, bare, "release", "tag", folder, "--apply")
-	ends(t, "release tag with no identity", r, 4, "user.name")
+	ends(t, "release tag with no identity", r, 4, "user.name and user.email")
+	for _, step := range []string{`git config --global user.name "Your Name"`, "git config --global user.email you@example.com"} {
+		if !slices.ContainsFunc(strings.Split(r.stdout+r.stderr, "\n"), func(l string) bool { return strings.TrimSpace(l) == step }) {
+			t.Errorf("release tag with no identity: no line is %q alone:\n%s%s", step, r.stdout, r.stderr)
+		}
+	}
 	if got, _, _ := repoState(t, book, env); !maps.Equal(got, refs) {
 		t.Fatalf("a run with no identity changed the refs: %v, want %v", got, refs)
 	}
 
 	apply := []string{"release", "tag", folder, "--apply"}
 	r = run(t, book, env, apply...)
-	uitest.Golden(t, "release-tag-apply-80", tagShown(t, apply, r, dir))
+	uitest.Golden(t, "release-tag-apply-80", tagShown(apply, r, dir))
 	ends(t, "release tag --apply", r, 0, "done", tag)
 	if b, err := os.ReadFile(mark); err == nil {
 		t.Errorf("the tag run fired the hooks %q", b)

@@ -52,8 +52,8 @@ func goldenWords(r *projectRead) []model.ObservedEntry {
 }
 
 // TestTheProjectExplainDocumentHasAGoldenForEachSubjectAndEachWord: the
-// document under --json for a config line, a rule (asked by an alias it had)
-// and a path, each holding one observation of every word (as-set, tighter,
+// document under --json for a config line, a rule (asked by an alias it had),
+// a rule no tool enforces and that has no example, and a path, each holding one observation of every word (as-set, tighter,
 // weaker, absent, unmapped, excluded) with its text, links and provenance, and
 // the tools document holding the same six, each against its golden
 // (cli.output.3). Risk: a word, a sentence or a link that changes in a project's
@@ -66,7 +66,16 @@ func TestTheProjectExplainDocumentHasAGoldenForEachSubjectAndEachWord(t *testing
 		e    model.ProjectExplained
 	}{
 		{"explain-project-entry", model.ProjectExplained{Asked: "golangci-lint linters.errorlint", Subject: model.SubjectEntry, Release: "1.2.0", Observations: words}},
-		{"explain-project-rule", model.ProjectExplained{Asked: "go.errors.9", Subject: model.SubjectRule, Release: "1.2.0", Rule: "go.errors.1", Observations: words}},
+		{"explain-project-rule", model.ProjectExplained{Asked: "go.errors.9", Subject: model.SubjectRule, Release: "1.2.0", Rule: "go.errors.1", Observations: words,
+			Says: &model.RuleText{Rule: "go.errors.1", Statement: "Wrap errors you return.", Status: "active",
+				Reasoning: &model.Reasoning{Definition: "An error says what failed.", Pros: []string{"The cause is kept."}, Cons: []string{"A line more."}, Decision: "d1"},
+				HeldBy:    []model.HeldBy{{Tool: "golangci-lint", Keys: []string{"linters.errorlint"}}},
+				Pair: &model.RulePair{Number: 1, Installed: "node_modules/@example/rulebook",
+					Good: model.PairText{File: "pairs/go.errors.1/1/good.go", Text: "return fmt.Errorf(\"read: %w\", err)\n"},
+					Bad:  model.PairText{File: "pairs/go.errors.1/1/bad.go", Text: "return err\n"}}}}},
+		{"explain-project-rule-untooled", model.ProjectExplained{Asked: "go.naming.2", Subject: model.SubjectRule, Release: "1.2.0", Observations: []model.ObservedEntry{},
+			Says: &model.RuleText{Rule: "go.naming.2", Statement: "Name a package for what it holds.", Status: "active", Reasoning: &model.Reasoning{}, HeldBy: []model.HeldBy{},
+				NoPair: "the release holds no example pair for the rule"}}},
 		{"explain-project-path", model.ProjectExplained{Asked: "internal/a/x.go", Subject: model.SubjectPath, Release: "1.2.0", Observations: words,
 			Rules: []model.PathRule{
 				{Rule: "go.errors.1", Statement: "Wrap errors you return.", Status: "active", HeldBy: []model.HeldBy{{Tool: "golangci-lint", Keys: []string{"linters.errorlint", "linters.errcheck"}}}},

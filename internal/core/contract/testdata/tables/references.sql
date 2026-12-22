@@ -66,3 +66,5 @@ SELECT count(*) FROM "tag_relations" AS c WHERE c."related_tag_id" IS NOT NULL A
 SELECT count(*) FROM "tag_terms" AS c WHERE c."tag_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "tags" AS p WHERE p."tag_id" = c."tag_id");
 -- tags(dimension_id) -> dimensions(dimension_id)
 SELECT count(*) FROM "tags" AS c WHERE c."dimension_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "dimensions" AS p WHERE p."dimension_id" = c."dimension_id");
+-- tested_tools(tool_id) -> tools(tool_id)
+SELECT count(*) FROM "tested_tools" AS c WHERE c."tool_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "tools" AS p WHERE p."tool_id" = c."tool_id");
