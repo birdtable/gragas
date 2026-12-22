@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -22,6 +23,7 @@ const (
 	upFrom     = "/versions"
 	upLock     = ".gragas/lock.json"
 	upState    = ".gragas/state.yaml"
+	upWaivers  = ".gragas/waivers.yaml"
 	upManifest = ".gragas/manifest.yaml"
 	noneOut    = "format: 1\nwithdrawn: []\n"
 )
@@ -36,6 +38,7 @@ type upProject struct {
 	installed string
 	given     string
 	hash      string // the content hash given on the command
+	run       string // the run's id, "dry-run" when ""
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
 	// files are laid over the project's own, and one that is "" is left out.
@@ -85,9 +88,27 @@ func withFile(files map[string]string, p, data string) map[string]string {
 // whose plan was made.
 func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Refusal, error) {
 	t.Helper()
+	w := upWorld(t, u)
+	ch, r, err := upgradeIn(t, w, u)
+	if r != nil || err != nil {
+		if ch != nil {
+			t.Fatalf("Upgrade answers a change beside %v, %v", r, err)
+		}
+		return w, model.Plan{}, r, err
+	}
+	out, ok := ch.Preview(t.Context())
+	if !ok {
+		t.Fatalf("the plan was not made: %+v", out)
+	}
+	return w, out.Plan, nil, nil
+}
+
+// upWorld is a world that holds u's project and its source.
+func upWorld(t *testing.T, u upProject) *porttest.World {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v2/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	for _, v := range u.lists {
 		if u.git {
@@ -126,9 +147,15 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 	if u.plant != nil {
 		u.plant(t, w, pl)
 	}
-	p := w.Ports()
+	return w
+}
+
+// upgradeIn asks for the upgrade of u's project in w.
+func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
+	t.Helper()
+	p, root := w.Ports(), model.Root(upRepo)
 	ask := coreapi.ProjectAsk{
-		Files:       coreapi.ProjectNames{Lock: upLock, State: upState},
+		Files:       coreapi.ProjectNames{Lock: upLock, State: upState, Waivers: upWaivers},
 		OpenHistory: func() (port.History, error) { return p.History, nil },
 		Plugins:     coreapi.AuditPlugins{Plugins: p.Plugins, Root: root},
 		Releases:    coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true},
@@ -136,19 +163,8 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 	if u.ask != nil {
 		u.ask(&ask)
 	}
-	ch, r, err := coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: "dry-run"},
+	return coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
 		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: ask})
-	if r != nil || err != nil {
-		if ch != nil {
-			t.Fatalf("Upgrade answers a change beside %v, %v", r, err)
-		}
-		return w, model.Plan{}, r, err
-	}
-	out, ok := ch.Preview(t.Context())
-	if !ok {
-		t.Fatalf("the plan was not made: %+v", out)
-	}
-	return w, out.Plan, nil, nil
 }
 
 // changesOf is the lines of the plan's first section, what changes.

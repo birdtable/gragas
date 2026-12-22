@@ -86,6 +86,13 @@
       "seed": "project",
       "args": ["baseline", "legacy-errors", "--rule", "go.errors.1", "--tool", "linter", "--count", "3", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--apply"],
       "points": 4
+    },
+    {
+      "command": "upgrade",
+      "covers": ["upgrade"],
+      "seed": "behind",
+      "args": ["upgrade", "--apply"],
+      "points": 6
     }
   ]
 }

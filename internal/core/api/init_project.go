@@ -170,7 +170,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		return pl, nil
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
-	record := format.ProjectRecord(p.Tree, p.Schema, root, format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
+	record := format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
 		Scope: projectInitFiles(), Plan: plan, Render: render, Record: record,

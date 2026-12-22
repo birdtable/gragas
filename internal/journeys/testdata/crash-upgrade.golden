@@ -1,0 +1,36 @@
+$ gragas upgrade --apply
+--- before
+1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
+019f71af7dd306a22f08bc95e832cb341e70c021db42b9c2ad2aeff5aa391ccb .gragas/lock.json
+a2367c6f03ee03b8e0a715752bd8940db77e3ee9f53d5f2f2e55beab7692a0cf .gragas/pin.json
+4e16b577e0608f2fd2133cf84710c5910e64ce6d493af4b509880f82a49b17c4 .gragas/waivers.yaml
+40ff69dfb44d33b1c2399c3bd74182a734c2becec4e9379a71d470866d3bcb4e releases/0.9.0.tag
+f78d1f22ae758b8196e9430ea59344afcddee32b677a1cb6924f06656571f55a releases/0.9.0/bundle.json
+aa87feca07e4f67a0705e2874a02dfc3f2420e6dd8d84af54ba1a40092403e8c releases/1.0.0.tag
+58424ba7b121b3022637ff86b1eefa62cf17db5f674da90ab143a141e64b7cc7 releases/1.0.0/bundle.json
+--- after
+1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
+dcb8a28fc4f14909c196a643829c7877f80e6fd5cbabb8e5fc0cc55c27f4d9e6 .gragas/history.jsonl
+0361b107f40cb875df1ea1bba0d684e45380baab657247fef2d109cf8d7c7d0f .gragas/lock.json
+3bb7a59db1e99c07814e62ee8bd5e7d2c6c1bef3f6312b091e6a82e251fbda84 .gragas/pin.json
+d414e8b6fa16c6c0c8070f56c9c663eda81a772a8b8efcca174f9d973972ee5c .gragas/state.yaml
+3689dd75ca413944cbce713cff2204c42d6d42c01990a5aa3d5090a2d32a0ef8 .gragas/waivers.yaml
+40ff69dfb44d33b1c2399c3bd74182a734c2becec4e9379a71d470866d3bcb4e releases/0.9.0.tag
+f78d1f22ae758b8196e9430ea59344afcddee32b677a1cb6924f06656571f55a releases/0.9.0/bundle.json
+aa87feca07e4f67a0705e2874a02dfc3f2420e6dd8d84af54ba1a40092403e8c releases/1.0.0.tag
+58424ba7b121b3022637ff86b1eefa62cf17db5f674da90ab143a141e64b7cc7 releases/1.0.0/bundle.json
+--- boundaries
+before-intent
+after-intent
+after-intent
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+after-record
+after-record
+after-record
