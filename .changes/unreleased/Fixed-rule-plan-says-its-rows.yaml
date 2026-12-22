@@ -1,0 +1,14 @@
+kind: Fixed
+body: >-
+  **The plan of a rule command shows the rows that change.** `gragas rule edit`
+  and `gragas rule retire` show the rule's row before and after, and the history
+  entry, in place of the whole of `rules.jsonl`; `gragas rule new` shows the row
+  it adds. The names of your names list are hidden in the plan, and a list that
+  may not be read ends the command as not ready. The command to run with
+  `--apply` is written for your shell, and the history entry keeps the command
+  in one form on every system, from `gragas` on. Entries already written stay as
+  they are. A statement with a character that no command line can hold, such as
+  a tab or a no-break space, is refused with the reason. Where git itself
+  fails, a rule command says that failure and ends failed, exit code 1, where it
+  ended not ready, exit code 4, and asked you to set a name.
+time: 2026-12-22T12:00:00.00000Z

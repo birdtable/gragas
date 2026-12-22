@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+  **The JSON of `gragas journal list` gives a run one time.** The document is `schema` 2, where it was 1. A
+  run has `began`, in place of `started` and `ended`, and the listing has no `torn` count any more. Consumer
+  action: a program that reads the document takes `began` as the run's time, and `state` for whether it ended.
+time: 2026-12-22T07:10:00.00000Z

@@ -58,7 +58,7 @@ func joinTree(t *testing.T) string {
 	}
 	put(layers.File, layers.File)
 	put("internal/cli/cmd/version/command.go", "internal/cli/cmd/version/command.go")
-	if err := os.MkdirAll(filepath.Join(dir, "internal/cli/root"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "internal", "cli", "root"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -94,17 +94,17 @@ func TestGenCommandsFollowsNoLinkOutOfTheRepository(t *testing.T) {
 	}{
 		{"the folder the join lands in", func(t *testing.T, dir, outside string) {
 			t.Helper()
-			if err := os.Remove(filepath.Join(dir, "internal/cli/root")); err != nil {
+			if err := os.Remove(filepath.Join(dir, "internal", "cli", "root")); err != nil {
 				t.Fatal(err)
 			}
-			link(t, outside, filepath.Join(dir, "internal/cli/root"))
+			link(t, outside, filepath.Join(dir, "internal", "cli", "root"))
 		}, 1, false},
 		{"the folder of the command packages", func(t *testing.T, dir, outside string) {
 			t.Helper()
-			if err := os.RemoveAll(filepath.Join(dir, "internal/cli/cmd")); err != nil {
+			if err := os.RemoveAll(filepath.Join(dir, "internal", "cli", "cmd")); err != nil {
 				t.Fatal(err)
 			}
-			link(t, outside, filepath.Join(dir, "internal/cli/cmd"))
+			link(t, outside, filepath.Join(dir, "internal", "cli", "cmd"))
 		}, 1, false},
 		{"the table", func(t *testing.T, dir, outside string) {
 			t.Helper()

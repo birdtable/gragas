@@ -26,6 +26,9 @@ import (
 // is, lies inside or holds one of apart (the work tree) is refused with an
 // *Unsafe too. Each of apart is made absolute and must be there:
 // one that is not is an *Unsafe, and an empty one is left out.
+//
+// It takes no configured mounts, unlike the folders below: its caller reads no
+// config.
 func StableTemp(apart []string) (string, error) {
 	kept, err := workTrees(apart)
 	if err != nil {
@@ -116,10 +119,11 @@ func refusal(err error) error {
 // RunHome makes a Home of its own for one run in the account's own temp folder
 // for gragas (appdirs.Temp, as StableTemp), a fresh folder at mode 0700
 // (confine.MkdirFresh) beside the runs of any other, kept apart from the folders
-// of apart. It answers the folder and the call that removes it and all it
-// holds, which the caller makes when the run ends.
-func RunHome(apart []string) (dir string, remove func() error, err error) {
-	parent, root, err := accountRoot(homeApp, apart)
+// of apart, on whose disks mounts counts as accountRoot says. It answers the
+// folder and the call that removes it and all it holds, which the caller makes
+// when the run ends.
+func RunHome(apart, mounts []string) (dir string, remove func() error, err error) {
+	parent, root, err := accountRoot(homeApp, apart, mounts)
 	if err != nil {
 		return "", nil, err
 	}
@@ -154,13 +158,15 @@ const homePrefix = "run-"
 
 // accountRoot is the account's own temp folder for app, made and judged by the
 // trust walk as accountTemp says, apart from the folders of apart, and that
-// folder opened as a root, which the caller closes.
-func accountRoot(app string, apart []string) (parent string, root *os.Root, err error) {
+// folder opened as a root, which the caller closes. mounts are config.Config's
+// Mounts, on whose disks the walk accepts a name as Who.Mounts says; a caller
+// with no config passes none.
+func accountRoot(app string, apart, mounts []string) (parent string, root *os.Root, err error) {
 	kept, err := workTrees(apart)
 	if err != nil {
 		return "", nil, err
 	}
-	parent, err = accountTemp(app, gotrust.Who{Apart: kept})
+	parent, err = accountTemp(app, gotrust.Who{Apart: kept, Mounts: mounts})
 	if err != nil {
 		return "", nil, refusal(err)
 	}
@@ -191,8 +197,8 @@ func entriesOf(root *os.Root) ([]os.DirEntry, error) {
 // a second run of gragas, may remove the same old Home at the same time:
 // go-files' confine.RemoveAllOwned counts a Home, or a name in it, that is
 // going or gone as removed.
-func SweepHomes(apart []string, older time.Duration) (err error) {
-	_, root, err := accountRoot(homeApp, apart)
+func SweepHomes(apart, mounts []string, older time.Duration) (err error) {
+	_, root, err := accountRoot(homeApp, apart, mounts)
 	if err != nil {
 		return err
 	}

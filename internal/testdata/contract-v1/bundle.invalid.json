@@ -5,5 +5,9 @@
   {"name": "a format inside versions", "patch": [{"op":"add","path":"/0/versions/format","value":3}], "problem": "Additional properties are not allowed ('format' was unexpected)"},
   {"name": "a wrong enum", "patch": [{"op":"replace","path":"/0/rules/0/strength","value":"always"}], "problem": "is not one of"},
   {"name": "a contract of another major", "patch": [{"op":"replace","path":"/0/contract","value":"1.5"}], "problem": "does not match"},
-  {"name": "a digest that is not one", "patch": [{"op":"replace","path":"/0/presets/0/digest","value":"abc"}], "problem": "does not match"}
+  {"name": "a digest that is not one", "patch": [{"op":"replace","path":"/0/presets/0/digest","value":"abc"}], "problem": "does not match"},
+  {"name": "a health number of an unknown name", "patch": [{"op":"replace","path":"/0/health/numbers/0/name","value":"coverage"}], "problem": "is not one of"},
+  {"name": "a health number with no name", "patch": [{"op":"remove","path":"/0/health/numbers/0/name"}], "problem": "'name' is a required property"},
+  {"name": "a health number absent for a reason of its own", "patch": [{"op":"replace","path":"/0/health/numbers/4/reason","value":"we forgot"}], "problem": "is not one of"},
+  {"name": "six health numbers", "patch": [{"op":"remove","path":"/0/health/numbers/0"}], "problem": "schema at health/numbers: "}
 ]

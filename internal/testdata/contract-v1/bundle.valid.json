@@ -56,32 +56,33 @@
       "health": {
         "numbers": [
           {
-            "name": "coverage",
+            "name": "rules-held",
             "value": 0
           },
           {
-            "name": "proof",
+            "name": "entries-explained",
             "value": 0.1
           },
           {
-            "name": "owners",
+            "name": "proof-pass-rate",
             "value": 0.2
           },
           {
-            "name": "reviews",
+            "name": "completeness",
             "value": 0.3
           },
           {
-            "name": "zero",
-            "value": 0.4
+            "name": "review-currency",
+            "reason": "no live rule has a review-by"
           },
           {
-            "name": "debt",
+            "name": "attention-size",
             "value": 0.5
           },
           {
-            "name": "age",
-            "value": 0.6
+            "name": "days-to-active-median",
+            "value": null,
+            "reason": "no rule went from proposed to active in the history"
           }
         ],
         "resolved": false
@@ -438,32 +439,33 @@
     "health": {
       "numbers": [
         {
-          "name": "coverage",
+          "name": "rules-held",
           "value": 0
         },
         {
-          "name": "proof",
+          "name": "entries-explained",
           "value": 0.1
         },
         {
-          "name": "owners",
+          "name": "proof-pass-rate",
           "value": 0.2
         },
         {
-          "name": "reviews",
+          "name": "completeness",
           "value": 0.3
         },
         {
-          "name": "zero",
-          "value": 0.4
+          "name": "review-currency",
+          "reason": "no live rule has a review-by"
         },
         {
-          "name": "debt",
+          "name": "attention-size",
           "value": 0.5
         },
         {
-          "name": "age",
-          "value": 0.6
+          "name": "days-to-active-median",
+          "value": null,
+          "reason": "no rule went from proposed to active in the history"
         }
       ],
       "resolved": false

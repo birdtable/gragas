@@ -103,11 +103,11 @@ func TestTheStableTempFolderIsTmpInTheTempFolderOfTheAccount(t *testing.T) {
 // leaves for good a Home a step could not remove.
 func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 	t.Parallel() // a sweep leaves every Home a run holds, so it cannot touch another test's
-	held, removeHeld, err := RunHome(nil)
+	held, removeHeld, err := RunHome(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, removeLeft, err := RunHome(nil)
+	left, removeLeft, err := RunHome(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 	}
 	// Another test's sweep may take the left Home first, so only the Home's
 	// own state is claimed, not the count.
-	if err := SweepHomes(nil, time.Hour); err != nil {
+	if err := SweepHomes(nil, nil, time.Hour); err != nil {
 		t.Fatalf("SweepHomes = %v", err)
 	}
 	if _, err := os.Stat(left); !errors.Is(err, fs.ErrNotExist) {
@@ -151,16 +151,16 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 func TestAFreshFolderIsNeverSwept(t *testing.T) {
 	t.Parallel() // a sweep leaves every folder that is not an old Home, and meets an old Home another sweep took without an error
 	for _, prefix := range []string{"run-", "run-gragas-"} {
-		if dir, _, err := FreshFolder(nil, prefix); err == nil {
+		if dir, _, err := FreshFolder(nil, nil, prefix); err == nil {
 			t.Errorf("FreshFolder(%q) = %s, want a refusal: a sweep would read it as a Home", prefix, dir)
 		}
 	}
-	home, removeHome, err := RunHome(nil)
+	home, removeHome, err := RunHome(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = removeHome() })
-	kept, removeKept, err := FreshFolder(nil, "gragas-test-")
+	kept, removeKept, err := FreshFolder(nil, nil, "gragas-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestAFreshFolderIsNeverSwept(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := SweepHomes(nil, time.Hour); err != nil {
+	if err := SweepHomes(nil, nil, time.Hour); err != nil {
 		t.Fatalf("SweepHomes = %v", err)
 	}
 	if _, err := os.Stat(home); !errors.Is(err, fs.ErrNotExist) {
@@ -217,11 +217,11 @@ func within(dir, path string) bool {
 // file the tools read, or a prefix that leaves the temp folder.
 func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 	t.Parallel()
-	one, removeOne, err := FreshFolder(nil, "gragas-test-")
+	one, removeOne, err := FreshFolder(nil, nil, "gragas-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, removeOther, err := FreshFolder(nil, "gragas-test-")
+	other, removeOther, err := FreshFolder(nil, nil, "gragas-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,11 +245,11 @@ func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 		t.Errorf("the removal of %s took %s beside it: Stat = %v", one, other, err)
 	}
 	var u *Unsafe
-	if dir, _, err := FreshFolder([]string{filepath.Dir(filepath.Dir(other))}, "gragas-test-"); !errors.As(err, &u) {
+	if dir, _, err := FreshFolder([]string{filepath.Dir(filepath.Dir(other))}, nil, "gragas-test-"); !errors.As(err, &u) {
 		t.Errorf("FreshFolder kept apart from the folder holding the temp folder = %s, %v: want an *Unsafe", dir, err)
 	}
 	for _, prefix := range []string{"../gragas-test-", "a/b-"} {
-		if dir, _, err := FreshFolder(nil, prefix); !errors.Is(err, fs.ErrInvalid) {
+		if dir, _, err := FreshFolder(nil, nil, prefix); !errors.Is(err, fs.ErrInvalid) {
 			t.Errorf("FreshFolder(%q) = %s, %v: want a refusal matching fs.ErrInvalid", prefix, dir, err)
 		}
 	}
@@ -264,7 +264,7 @@ func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 // read-only folders, one a sweep would have to find.
 func TestARunHomeWithAReadOnlyFolderIsRemovedWhole(t *testing.T) {
 	t.Parallel()
-	home, remove, err := RunHome(nil)
+	home, remove, err := RunHome(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func TestARunHomeWithAReadOnlyFolderIsRemovedWhole(t *testing.T) {
 // the Home through a link, or its content is removed.
 func TestARunHomeRemovalLeavesWhatALinkInItPointsAt(t *testing.T) {
 	t.Parallel()
-	home, remove, err := RunHome(nil)
+	home, remove, err := RunHome(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError(t *testing.T) {
 	made := make([]string, 0, homes)
 	old := time.Unix(1, 0)
 	for range homes {
-		home, remove, err := RunHome(nil)
+		home, remove, err := RunHome(nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -366,7 +366,7 @@ func TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError(t *testing.T) {
 	for range sweepers {
 		go func() {
 			<-start
-			err := SweepHomes(nil, time.Hour)
+			err := SweepHomes(nil, nil, time.Hour)
 			errs <- err
 		}()
 	}
