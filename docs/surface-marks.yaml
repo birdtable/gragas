@@ -631,3 +631,5 @@ changes:
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
   - step: "02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5"
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
+  - step: "4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a"
+    reason: "RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental."
