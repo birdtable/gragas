@@ -66,7 +66,7 @@ func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, 
 		return notReadyUpgrade(project.InitLine, "release %s of %s, which %s names, holds no bundle: %s, and %s then sets the project up on it",
 			l.Pin.Version, l.Pin.Rulebook, l.PinPath, release.MadeFirst, project.InitLine)
 	case RefusedRelease(err):
-		return refusedUpgrade(holdHint(sourceOf(l.Pin, l.PinPath)), "%v", err)
+		return refusedOver(err, holdHint(sourceOf(l.Pin, l.PinPath)), "%v", err)
 	}
 	return noLock
 }
@@ -229,7 +229,7 @@ func (r upgradeRead) changelog(to pinnedRelease) (*model.Changelog, error) {
 	}
 	data, err := listedFile(r.p.Tree, to.held, FolderChangelog, "what it asks of a project is not known")
 	if err != nil {
-		return nil, refusedUpgrade("gragas upgrade", "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
+		return nil, refusedOver(err, "gragas upgrade", "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
 	}
 	log, err := contract.ReadChangelog(data, contract.Schemas{Check: r.ask.Releases.Contracts, Files: r.p.Assets})
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {
