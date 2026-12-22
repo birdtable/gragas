@@ -50,13 +50,15 @@ var fortyHex = regexp.MustCompile(`@[0-9a-f]{40}$`)
 
 // atMain are the workflows of birdtable/ci a caller may call at @main. Every other remote workflow or action,
 // birdtable/ci's own included, is called at a full commit.
-var atMain = []string{"go-lib", "go-nightly", "go-release-proof", "go-golden-update", "content"}
+func atMain() []string {
+	return []string{"go-lib", "go-nightly", "go-release-proof", "go-golden-update", "content"}
+}
 
 // mayCall says whether uses names a full commit, or one of atMain at @main.
 func mayCall(uses string) bool {
 	rest, inCI := strings.CutPrefix(uses, "birdtable/ci/.github/workflows/")
 	name, main := strings.CutSuffix(rest, ".yml@main")
-	return fortyHex.MatchString(uses) || inCI && main && slices.Contains(atMain, name)
+	return fortyHex.MatchString(uses) || inCI && main && slices.Contains(atMain(), name)
 }
 
 // callerProblems is what is wrong with the workflow doc at path, called name, against the caller
@@ -195,7 +197,7 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 		}
 	}
 	sound := "jobs:\n  a:\n    steps:\n" + pinned + "  verdict:\n    needs: [a]\n    steps:\n" + pinned
-	for _, name := range atMain {
+	for _, name := range atMain() {
 		doc := "jobs:\n  a:\n    uses: birdtable/ci/.github/workflows/" + name + ".yml@main\n"
 		if got := callerProblems(t, "sound", doc, nil); len(got) != 0 {
 			t.Errorf("%s at main is judged unsound: %v", name, got)
