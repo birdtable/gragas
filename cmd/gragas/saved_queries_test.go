@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -70,14 +69,8 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
 		"main.go":               "package main\n",
 	})
-	p := world(nil, config.Config{})
+	p := shutWorld(t)
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
-	// main's store keeps the last rulebook until it is closed itself.
-	t.Cleanup(func() {
-		if err := p.Store.(io.Closer).Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	book := scopedBook()
 	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
 	if err != nil {

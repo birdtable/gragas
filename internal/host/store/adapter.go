@@ -49,7 +49,7 @@ func open(ctx context.Context, dsn string) (*sql.DB, error) {
 func apply(ctx context.Context, db *sql.DB, tables []ddl.Table) error {
 	stmts, err := ddl.Render(ddl.DuckDB, tables)
 	if err != nil {
-		return fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
+		return fmt.Errorf("store: the tables: %w: %w", port.ErrRulebookRefused, err)
 	}
 	return runAll(ctx, db, "the tables", stmts)
 }
@@ -198,7 +198,7 @@ func loadAll(ctx context.Context, in tableData, lines loader) (refused bool, err
 		if _, err := lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
 			refused = refusesTheRulebook(err, data)
 			if refused {
-				err = errors.Join(port.ErrRulebookRefused, err)
+				err = fmt.Errorf("%w: %w", port.ErrRulebookRefused, err)
 			}
 			return refused, fmt.Errorf("store: the file %q: %w", name, err)
 		}
@@ -303,17 +303,17 @@ func define(ctx context.Context, db *sql.DB, definitions []port.Definition) erro
 			return fmt.Errorf("store: the definition %q is not a lower-case word: %w", d.Name, port.ErrRulebookRefused)
 		}
 		if err := query.OneSelect(ctx, d.Query); errors.Is(err, query.ErrNotOneSelect) {
-			return fmt.Errorf("store: the definition %q is not one SELECT: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+			return fmt.Errorf("store: the definition %q is not one SELECT: %w: %w", d.Name, port.ErrRulebookRefused, err)
 		} else if err != nil {
 			return fmt.Errorf("store: the definition %q: %w", d.Name, err)
 		}
 		statements, err := ddl.RenderViews(ddl.DuckDB, []ddl.View{{Name: d.Name, Query: d.Query}})
 		if err != nil {
-			return fmt.Errorf("store: the definition %q: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+			return fmt.Errorf("store: the definition %q: %w: %w", d.Name, port.ErrRulebookRefused, err)
 		}
 		for _, statement := range statements {
 			if _, err := db.ExecContext(ctx, statement); err != nil {
-				return fmt.Errorf("store: the definition %q: %w", d.Name, errors.Join(port.ErrRulebookRefused, err))
+				return fmt.Errorf("store: the definition %q: %w: %w", d.Name, port.ErrRulebookRefused, err)
 			}
 		}
 	}

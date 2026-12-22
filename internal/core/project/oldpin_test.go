@@ -12,27 +12,30 @@ import (
 )
 
 // TestAYAMLPinFillsTheInitLine: the refusal of a YAML pin takes the old
-// form's files out and fills the init line from the pin, naming what init has
-// no flag for; a pin that gives no whole line makes none, and says no value of
+// form's files out and fills the init line from the pin, but for its version
+// and content hash, which are said nowhere, and names what init has no flag
+// for; a pin that gives no whole line makes none, and says no value of
 // it. Risk: a project moved on by a pasted pin with no lock, which cannot
-// upgrade, or a source's secret shown on the screen.
+// upgrade, by a line that names a release init refuses, or a source's secret
+// shown on the screen.
 func TestAYAMLPinFillsTheInitLine(t *testing.T) {
 	t.Parallel()
 	hash := "t2:" + strings.Repeat("a", 64)
 	release := "rulebook: fixture-base\nsource: https://example.com/rules.git\nversion: 1.0.0\ncontent_hash: " + hash + "\nparts: [base, go]\nformat: 3\n"
-	line := []string{"gragas", "init", "--kind", "project", "--rulebook", "fixture-base", "--from", "https://example.com/rules.git", "--version", "1.0.0", "--content-hash", hash, "--parts", "base,go"}
+	line := []string{"gragas", "init", "--kind", "project", "--rulebook", "fixture-base", "--from", "https://example.com/rules.git", "--parts", "base,go"}
 	const (
-		again = "take it out, and lock.yaml and state.yaml beside it, then set the project up again with gragas init --kind project in the repository's root"
-		key   = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+		again  = "take it out, and lock.yaml and state.yaml beside it, then set the project up again with gragas init --kind project in the repository's root"
+		newest = again + "; the version it names was made before gragas release, so init plans the newest one"
+		key    = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	)
 	for _, row := range []struct {
 		name, pin string
 		init      []string
 		says      string
 	}{
-		{"a release", release, line, again},
-		{"with kinds", release + "kinds: [cli, library]\n", append(slices.Clone(line), "--kinds", "cli,library"), again},
-		{"with a key", release + "key: " + key + "\n", line, again + "; init has no flag for key, which the line does not carry"},
+		{"a release", release, line, newest},
+		{"with kinds", release + "kinds: [cli, library]\n", append(slices.Clone(line), "--kinds", "cli,library"), newest},
+		{"with a key", release + "key: " + key + "\n", line, newest + "; init has no flag for key, which the line does not carry"},
 		{"a folder of the repository", "rulebook: fixture-base\nsource: rulebook\nparts: [base]\nformat: 1\n", nil, "it names no version"},
 		{"a secret in the source", strings.Replace(release, "https://", "https://user:hunter2@", 1), nil, "no line is filled from this file"},
 		{"a part that is no string", strings.Replace(release, "[base, go]", "[base, 7]", 1), nil, "no line is filled from this file"},
@@ -53,6 +56,9 @@ func TestAYAMLPinFillsTheInitLine(t *testing.T) {
 		}
 		if !strings.Contains(err.Error(), row.says) || strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("%s: Load = %q, want it to say %q and no value", row.name, err, row.says)
+		}
+		if said := err.Error() + strings.Join(old.Init, " "); strings.Contains(said, "1.0.0") || strings.Contains(said, hash) {
+			t.Errorf("%s: the refusal says %q, want neither the old version nor its hash", row.name, said)
 		}
 	}
 }

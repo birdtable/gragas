@@ -1,0 +1,33 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestAStoreRefusalIsSaidOnOneLine: a row the store refuses is said with the
+// store's words and the row's joined by a colon, by the command that writes
+// and by the one that reads.
+// Risk: the two are joined by a newline, which the output shows as a literal
+// backslash-n.
+func TestAStoreRefusalIsSaidOnOneLine(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	for name, row := range map[string]string{
+		"sources.jsonl":       `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}`,
+		"rule_sources.jsonl":  `{"rule_id":"base.general.1","source_id":"s1","backs":"statement","n":1}`,
+		"decisions.jsonl":     `{"decision_id":"d1","title":"t","text":"x","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"me","decided_on":"2026-12-01"}`,
+		"example_pairs.jsonl": `{"number":1,"rule_id":"base.general.1"}`,
+	} {
+		writeIn(t, dir, name, row+"\n")
+	}
+	commit()
+	const want = "the store refuses what it was handed: line 1: column target needs a value"
+	for _, args := range [][]string{{"rule", "promote", "base.general.1", "--decision", "d1"}, {"validate"}} {
+		code, said := run(args...)
+		flat := strings.Join(strings.Fields(said), " ")
+		if code == 0 || !strings.Contains(flat, want) || strings.Contains(said, `\n`) {
+			t.Errorf("gragas %v: exit %d, want %q and no backslash-n\n%s", args, code, want, said)
+		}
+	}
+}

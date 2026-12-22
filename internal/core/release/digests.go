@@ -24,6 +24,10 @@ type List struct {
 	// Files is every file of the tag but the list, in byte order of path.
 	// Decides: the tag holds these files and no other, each with its digest.
 	Files []Entry
+	// Bundle is the bundle as the tree's check parsed it, from the bytes
+	// whose digest Files gives it, so one read parses it once; nil from a list
+	// that was not made from the tree.
+	Bundle any
 }
 
 // Entry is one file of the tree: a path and its digest.

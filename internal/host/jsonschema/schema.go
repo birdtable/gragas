@@ -332,13 +332,18 @@ func (s *Schema) Check(name string, doc []byte) ([]model.Problem, error) {
 	if err != nil {
 		return nil, fmt.Errorf("check against %s: read the document: %w", name, err)
 	}
-	found := s.set.Validate(name, v)
+	return s.CheckParsed(name, v), nil
+}
+
+// CheckParsed is Check for a document already parsed as ordered reads it.
+func (s *Schema) CheckParsed(name string, doc any) []model.Problem {
+	found := s.set.Validate(name, doc)
 	if len(found) == 0 {
-		return nil, nil
+		return nil
 	}
 	out := make([]model.Problem, len(found))
 	for i, p := range found {
 		out[i] = model.Problem{Line: p.Line, Msg: p.Msg}
 	}
-	return out, nil
+	return out
 }

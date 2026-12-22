@@ -473,7 +473,7 @@ func TestShapesGivesGitNoCommandLineWindowsCannotTake(t *testing.T) {
 		msg := fmt.Sprintf("Held %s %d", id, i)
 		fmt.Fprintf(&stream, "commit refs/heads/held/%d\ncommitter t <t@example.invalid> 0 +0000\ndata %d\n%s\nfrom refs/heads/main^0\n\n", i, len(msg), msg)
 	}
-	res, err := progRun{name: "git", dir: dir, args: []string{"fast-import", "--quiet"}, env: shapesEnv(t, nil), stdin: strings.NewReader(stream.String()), timeout: time.Minute}.do(t.Context())
+	res, err := progRun{name: "git", dir: dir, args: []string{"fast-import", "--quiet"}, env: shapesEnv(t, nil), stdin: strings.NewReader(stream.String()), timeout: 4 * time.Minute}.do(t.Context())
 	if err != nil || res.Code != 0 {
 		t.Fatalf("fast-import: %v, %d: %s", err, res.Code, res.Stderr)
 	}

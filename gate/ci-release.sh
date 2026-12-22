@@ -1,7 +1,8 @@
 #!/bin/sh
 # The night's release-tier rows run this (the ci-release* targets of the Taskfile): it sets the runner up as the release tier
 # needs and then runs the tier, or one part of it, as `task --force`. It makes no tag and publishes nothing.
-#   usage: gate/ci-release.sh <task-exe> release|tests|heavy|checks CALL_LIMIT=<duration>
+#   usage: gate/ci-release.sh <task-exe> release|tests|heavy|checks CALL_LIMIT=<duration> [TEST_TIMEOUT=<m> HATCH_TIMEOUT=<m>]
+# What follows CALL_LIMIT replaces the Taskfile's own test limits for this run.
 # The setup is what a runner has not got and tools.yaml does not pin: tini and the browsers' system libraries on Linux, a short
 # temp folder on Windows, and the runner's git on the others. The Taskfile hands CALL_LIMIT down as the third argument (CI's call limit, as the landing sets it): three members
 # run at once on a hosted runner, and a plugin call that takes a person's 5 s alone goes over it there. SNAPSHOT=1 takes a detached
@@ -19,6 +20,13 @@ case "$part" in
   release | tests | heavy | checks) ;;
   *) echo "gate/ci-release.sh: $part is not release, tests, heavy or checks" >&2; exit 2 ;;
 esac
+shift 3
+for given; do
+  case "$given" in
+    TEST_TIMEOUT=?* | HATCH_TIMEOUT=?*) ;;
+    *) echo "gate/ci-release.sh: $given is not TEST_TIMEOUT=<m> or HATCH_TIMEOUT=<m>" >&2; exit 2 ;;
+  esac
+done
 
 case "$(uname -s)" in
   Linux)
@@ -53,4 +61,4 @@ case "$part" in
   heavy) target=release-heavy-part ;;
   checks) target=release-checks-part ;;
 esac
-exec "$exe" --force --output=prefixed --concurrency 3 "$target" SNAPSHOT=1 NAMES_NOT_ASKED=1 "$limit"
+exec "$exe" --force --output=prefixed --concurrency 3 "$target" SNAPSHOT=1 NAMES_NOT_ASKED=1 "$limit" "$@"

@@ -132,8 +132,8 @@ func fetchRefusal(err error, pin pinned) error {
 	if !RefusedRelease(err) {
 		return err
 	}
-	return &parentRefused{msg: err.Error(),
-		hint: "hold " + pin.field + " to the content hash the " + pin.role + "'s maintainer gives for " + pin.name() + ", then run " + FetchParentLine}
+	hint := "hold " + pin.field + " to the content hash the " + pin.role + "'s maintainer gives for " + pin.name()
+	return &parentRefused{msg: err.Error(), hint: wayOut(err, pin.rulebook, hint) + ", then run " + FetchParentLine}
 }
 
 // parentRefused is a parent's release refused by fetch's rulebook form: what

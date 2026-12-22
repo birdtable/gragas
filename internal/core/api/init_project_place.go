@@ -17,13 +17,13 @@ import (
 // file that is gone, and otherwise for nothing. o says where the project is and
 // what a refusal of a placed file says to type after.
 func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input) ([]model.Target, model.Plan, error) {
-	made, err := projectOwn(f)
+	made, err := projectOwn(f, own)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
 	// The pin and the state file come first: a folder that follows another
 	// release is refused as that, not for the files that release placed.
-	if _, err := heldAlready(own, made); err != nil {
+	if _, err := f.held(own, made); err != nil {
 		return nil, model.Plan{}, err
 	}
 	files, err := placesOf(o.tree, got)
@@ -44,7 +44,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	pl.Inputs = slices.Concat(own, inputs)
 	pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
-	same, err := heldAlready(own, targets)
+	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
