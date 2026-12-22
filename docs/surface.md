@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:21c6f4bcc4a0b00c2776d58bd31710f295a4759f47da405c871584ea627c01cf`
+Listing digest: `sha256:b11a31cb5ad7edf729c99a51d11776d912a58e53717b111688fe7eccdc41e6f9`
 
-Listing sum: `fd4b1fa50b8fb83605e2a257c45142283ccabdb7367860ad75cc13f6d660e76a`
+Listing sum: `7837049816afdedf576efce9a917003d322959712aabd81b9f5ca637407724ea`
 
 ## internal/port
 
-182 exported names.
+179 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -98,9 +98,6 @@ Listing sum: `fd4b1fa50b8fb83605e2a257c45142283ccabdb7367860ad75cc13f6d660e76a`
 - `History.Tags` (method) **experimental**: `func(ctx context.Context, root model.Root) ([]model.Tag, error)` - Tags answers every tag of the repository, sorted by name; none is an empty list, not an error.
 - `History.Who` (method) **experimental**: `func(ctx context.Context, root model.Root) (model.Identity, error)` - Who answers the name and address, as text of one line each, the repository commits as.
 - `History.WorkObjects` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string) ([]string, error)` - WorkObjects answers, for each of paths in the order given, the Object Files would give the file if the work tree's bytes at that path were staged as they are: hashed with no filter, so no attribute, no end-of-line conversion and no program the repository names runs, and nothing is written.
-- `LinkedError` (type) **experimental**: `struct{To string}` - LinkedError is the ErrLinked that Tree.Within answers: it matches ErrLinked, and carries where the link leads, so that no caller reads it from the text.
-- `LinkedError.Error` (method) **experimental**: `func() string`
-- `LinkedError.Unwrap` (method) **experimental**: `func() error` - Unwrap makes the error match ErrLinked.
 - `LinkedName` (const) **experimental** - LinkedName reads a file by any of its names, and through each link on its path that stays inside the root, as a package manager lays a package out.
 - `Lock` (type) **experimental**: `interface{}` - Lock keeps two runs that write from writing at once.
 - `Lock.Release` (method) **experimental**: `func(h model.Hold) error` - Release puts back the lock Take answered, the hold with its Since in seconds, so the next Take of it succeeds.
@@ -209,7 +206,7 @@ Listing sum: `fd4b1fa50b8fb83605e2a257c45142283ccabdb7367860ad75cc13f6d660e76a`
 
 ## internal/model
 
-849 exported names.
+852 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -617,6 +614,9 @@ Listing sum: `fd4b1fa50b8fb83605e2a257c45142283ccabdb7367860ad75cc13f6d660e76a`
 - `Link` (type) **experimental**: `struct{Path string; Dir string}` - Link is a folder outside a scratch folder that a run reaches by a link inside it: the adapter's resolve-from folder (architecture 4.1).
 - `LinkCheck` (func) **experimental**: `func(kind GateKind) string` - LinkCheck is the id a SARIF result of a link finding of kind carries, listed once in the tool's checks, and "" for a kind that is not the link's.
 - `LinkKinds` (func) **experimental**: `func() []GateKind` - LinkKinds are the kinds of the link's findings, in the order a listing groups them.
+- `LinkedError` (type) **experimental**: `struct{To string; Err error}` - LinkedError is the error a tree's Within answers for a path whose last part is a link: it matches Err, and carries where the link leads, so that no caller reads it from the text.
+- `LinkedError.Error` (method) **experimental**: `func() string`
+- `LinkedError.Unwrap` (method) **experimental**: `func() error` - Unwrap makes the error match Err.
 - `List` (type) **experimental**: `struct{Items []string}` - List is lines under one another, one item each.
 - `LiveRule` (func) **experimental**: `func(r Rule) bool` - LiveRule says whether a rule is a rule of the release: active or trial.
 - `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
@@ -2183,8 +2183,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `07176d9765e0b0fc5558aa0c6183f770b077a77318ccd470256d5f9c6a029500` A query of the history of a pinned release with no bundle says it was not read: model.QueryAnswer gains NoHistory, model.QueryUnheld is new, and the table rule_history says it in its description. Experimental.
 - step `70175ea0751a7862fd1da97532b19a38b4898a7c6008fa631c289c597e2cf970` model.Prepare gains Above, the further folders linked into a scratch folder beside Resolve, and model.Scratch gains LinkedAbove, the folders they point at, which a step at the sandboxed level is granted read-only as Linked is; experimental
 - step `b4046dc155a7d805801bb5d9438c903eb1206c6426b4b48350c1d2057078b1dd` model.Scratch gains Made, the folder Prepare made where Dir is a folder of it that a step starts in: a step at the sandboxed level may write Made whole; experimental
-- step `dbf1d1dbd4873b87050c9f662e07b8ee0e004cba85c2f0ecd11e8a29cfc83fbf` port gains LinkedError, the ErrLinked that Tree.Within answers, with where the link leads in its field To, so that no caller reads it from the text. Experimental.
 - step `60ee7e9cac6dac822d18fbfe11a8de680afa4c9084cc3e8eef9b2ab9f476613d` model gains SecretFault, which part of a source keeps it from being shown, and SourceMend, what a refusal says to write instead. Experimental.
 - step `3363ac42fc02f4f7dfd8e418bd6fa1d2995b97dde14f69d2ea5cbdfc5477fb82` model gains ShownRow, a row of a BrokenCheck as a refusal and a finding say it. Experimental.
 - step `cc5cb1e559b01d9fa934ba973bbbc76c5b79cd63dab6509e0fd9edd29b71a800` port.Remote gains SumFiles, a tree's content hash with the digest of each file it was made from, and model gains TreeSum, its answer, and TreeSumOf, which reads it from the listing the hash is made of: a pinned release is walked once in a run, and a file of it is used only with the bytes that walk judged. Experimental.
 - step `9fd2292a4f82d4a6053f3d54e61a5e17a3ead411dfc35060fda9ee18d35c2a67` port gains Seals, the digests of the files kept in the cache folder, each under the file's kind and root, and Ports its field, which a caller that fills Ports has to fill: a kept explain index or config set is used only as gragas wrote it. Experimental.
+- step `56ddb6cedfa762305698f9f812cd7703035ee87479f6685afaaf1c6a39de7d3f` model gains LinkedError, the error Tree.Within answers for a link, with where it leads in its field To and the port's ErrLinked in Err, so that no caller reads it from the text; the port package holds no method. Experimental.

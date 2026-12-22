@@ -65,18 +65,6 @@ var ErrNotClean = errors.New("the path is not clean")
 // link's own.
 var ErrLinked = errors.New("the path's last part is a link")
 
-// LinkedError is the ErrLinked that Tree.Within answers: it matches ErrLinked,
-// and carries where the link leads, so that no caller reads it from the text.
-type LinkedError struct {
-	// To is where the link leads, slash-separated and relative to the root.
-	To string
-}
-
-func (e *LinkedError) Error() string { return ErrLinked.Error() + " to " + e.To }
-
-// Unwrap makes the error match ErrLinked.
-func (e *LinkedError) Unwrap() error { return ErrLinked }
-
 // ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when
 // the file at the path has more than one name, by hard links. Such a file is changed under
 // every name it has, so a judge that read it by one name would let an edit
@@ -240,8 +228,8 @@ type Tree interface {
 	// as the host spells a path matches ErrNotClean and is placed nowhere. A
 	// path that lies outside root matches ErrOutside, and so does one that
 	// lies inside through a link that leads out. A path whose last part is a
-	// link that leads inside matches ErrLinked, naming where it leads, and is
-	// placed nowhere. A relative or empty abs is an error. It reads no file.
+	// link that leads inside matches ErrLinked, in a *model.LinkedError that
+	// names where it leads, and is placed nowhere. A relative or empty abs is an error. It reads no file.
 	Within(root model.Root, abs string) (string, error)
 	// Written answers where the file at abs lies in root as abs spells it:
 	// slash-separated and relative to root, the part of abs the host reads as

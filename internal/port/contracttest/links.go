@@ -249,8 +249,8 @@ func linkedLast(t *testing.T, build LinksMaker) {
 		if !errors.Is(err, port.ErrLinked) || got != "" {
 			t.Errorf("Within(%q) = %q, %v, want ErrLinked and no path", dir+below, got, err)
 		}
-		if at, ok := errors.AsType[*port.LinkedError](err); !ok || at.To != to {
-			t.Errorf("Within(%q) = %v, want a *port.LinkedError that leads to %s", dir+below, err, to)
+		if at, ok := errors.AsType[*model.LinkedError](err); !ok || at.To != to {
+			t.Errorf("Within(%q) = %v, want a *model.LinkedError that leads to %s", dir+below, err, to)
 		}
 	}
 	if got, err := tr.Within(root, dir+"/real/config"); err != nil || got != "real/config" {
