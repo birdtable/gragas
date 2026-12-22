@@ -25,6 +25,8 @@ type bodyWriter struct{ own map[string]bool }
 
 // write is src as the Markdown of a page, "" for an empty text.
 func (w bodyWriter) write(src string) string {
+	// a docs host ends a line at a lone CR, which the parser here does not
+	src = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\r", "\n")
 	return w.blocks(markdown.Tree([]byte(src)).Children, "\n\n")
 }
 
@@ -225,6 +227,10 @@ func codeSpan(code string, cell bool) string {
 	if code == "" {
 		return ""
 	}
+	if cell && strings.Contains(code, `\|`) {
+		// no escape keeps this pipe in its cell, so the code goes out as text
+		return bodyText(code)
+	}
 	fence := strings.Repeat("`", longestRun(code, '`')+1)
 	spaced := strings.HasPrefix(code, " ") && strings.HasSuffix(code, " ") && strings.TrimSpace(code) != ""
 	if spaced || strings.HasPrefix(code, "`") || strings.HasSuffix(code, "`") {
@@ -254,11 +260,25 @@ func codeBlock(language, code string) string {
 
 var scheme = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*):`)
 
-// link is a link or an image to dest, or only its words where dest is neither
-// relative nor an http, https or mailto address.
-func link(open, label, dest string) string {
+// linked is whether a body's target stays one. The export copies no file, so a
+// link goes to a web or mail address or to an anchor of its page, and an image
+// to a web address: any other could only miss, or have a docs host read a file
+// of the machine that builds.
+func linked(image bool, dest string) bool {
+	schemes := []string{"http", "https", "mailto"}
+	if image {
+		schemes = schemes[:2]
+	} else if strings.HasPrefix(dest, "#") {
+		return true
+	}
 	m := scheme.FindStringSubmatch(dest)
-	if dest == "" || m != nil && !slices.Contains([]string{"http", "https", "mailto"}, strings.ToLower(m[1])) {
+	return m != nil && slices.Contains(schemes, strings.ToLower(m[1]))
+}
+
+// link writes a link or an image, or its words alone where the target may not
+// stay one.
+func link(open, label, dest string) string {
+	if !linked(open == "![", dest) {
 		return label
 	}
 	const plain = "-._~:/?#@!$*+,;=%"
