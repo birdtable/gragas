@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -71,8 +72,8 @@ type Who struct {
 	Mounts []string
 }
 
-// Unsafe is a name on the way the walk does not trust. Fix is the line that
-// fixes it. Owned marks the refusal of a name an account the walk does not
+// Unsafe is a name on the way the walk does not trust. Fix is the lines that
+// fix it, one a step, in the order they are typed. Owned marks the refusal of a name an account the walk does not
 // trust owns, whose Fix is the hand-over line: a caller for whom handing the name
 // to root is not the fix, as git's fetch of another account's repository,
 // gives its own line in its place. Inside is the name on the
@@ -88,15 +89,29 @@ type Who struct {
 // (go-files's ErrNotPlain): a file where a folder is, on Windows a path that
 // names a device or a pipe, or a link where none is followed.
 type Unsafe struct {
-	Observed, Fix string
-	Owned         bool
-	Inside        string
-	Unjudged      bool
-	Entry         bool
-	NotPlain      bool
+	Observed string
+	Fix      []string
+	Owned    bool
+	Inside   string
+	Unjudged bool
+	Entry    bool
+	NotPlain bool
 }
 
 func (e *Unsafe) Error() string { return e.Observed }
+
+// Steps is the fix, one step an element, for model.StepsOf.
+func (e *Unsafe) Steps() []string { return slices.Clone(e.Fix) }
+
+// Said is why, a refusal's words, with the fix after a colon when it is one
+// step. A fix of two or more is left out of the words: Steps carries it, and the
+// ending prints each on a line of its own.
+func (e *Unsafe) Said(why string) string {
+	if len(e.Fix) > 1 {
+		return why
+	}
+	return why + ": " + strings.Join(e.Fix, "")
+}
 
 // Failed is a name the walk could not read: not an answer about the path.
 type Failed struct {
@@ -186,9 +201,9 @@ func (s Subject) unsafe(set string, u *gotrust.Unsafe, err error) *Unsafe {
 	default:
 		observed = s.Name + " at " + set + ": " + observed
 	}
-	fix := fixLine(u.Fix)
-	owned := errors.Is(err, gotrust.ErrNotOwners) && fix != ""
-	if fix == "" {
+	fix := fixSteps(u.Fix)
+	owned := errors.Is(err, gotrust.ErrNotOwners) && len(fix) > 0
+	if len(fix) == 0 {
 		fix = s.moveLine(err)
 	}
 	r := &Unsafe{Observed: observed, Fix: fix, Owned: owned, Unjudged: unjudged(err), NotPlain: errors.Is(err, gotrust.ErrNotPlain)}
@@ -228,7 +243,7 @@ const MountEntryFix = "name the folder the disk is mounted on itself, as root ma
 // MountFix's: ErrMountEntry wraps ErrMount, but the disk is not why, the
 // name the person gave is.
 func mountEntry(u *gotrust.Unsafe) *Unsafe {
-	return &Unsafe{Observed: "the mount " + u.Path + entryWords(u), Fix: MountEntryFix, Entry: true}
+	return &Unsafe{Observed: "the mount " + u.Path + entryWords(u), Fix: []string{MountEntryFix}, Entry: true}
 }
 
 // entryWords is what go-files says of the entry u refuses, after its name:
@@ -278,14 +293,14 @@ func held(f *os.File, last Kind, mounts []string) error {
 // moveLine is the fix line of a refusal err that go-files gives no fix of
 // its own: the mount's line, or the line that moves the file of s and points
 // its setting there, or none when s names no setting.
-func (s Subject) moveLine(err error) string {
+func (s Subject) moveLine(err error) []string {
 	switch {
 	case errors.Is(err, gotrust.ErrMount):
-		return MountFix
+		return []string{MountFix}
 	case s.Point != "":
-		return "move " + s.File + " to a folder of this account's, and " + s.Point
+		return []string{"move " + s.File + " to a folder of this account's, and " + s.Point}
 	}
-	return ""
+	return nil
 }
 
 // unjudged is whether go-files refused with err because it cannot judge who

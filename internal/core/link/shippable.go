@@ -58,7 +58,8 @@ type candidate struct {
 
 // An Entry is one entry a plugin is to write: the binding that stands for a key
 // at a target, the rules that hold it (every rule that states it as the binding
-// does, in canon order), and whether the rule whose binding stands is a trial.
+// does, in canon order), and whether it is a trial: every rule that holds it is
+// one.
 type Entry struct {
 	Rules   []model.RuleID
 	Trial   bool
@@ -68,12 +69,14 @@ type Entry struct {
 // Shippable is, by tool, the entries of the book that ship to the tools wanted
 // names, which a plugin serves: the bindings of the active and trial rules,
 // below the last rung, not blocked by an open entry conflict of the chain, and
-// at a target the tool serves. The bindings of a tool are taken by key, rule
-// and target in canon order; the first of a key stands, a later one that
-// states the key otherwise is dropped with a note ("is not written"), and one
-// that states it alike adds its rule to the entry of its target. So a plugin is given each key at a target once, the
-// entries in canon order of key, and never chooses between two statements of
-// one key. targets answers the targets a tool serves, and whether any plugin
+// at a target the tool serves. The bindings of a tool are taken by key, an
+// active rule's before a trial rule's, then by rule and target in canon order;
+// the first of a key stands, a later one that states the key otherwise is
+// dropped with a note ("is not written"), and one that states it alike adds its
+// rule to the entry of its target. So a plugin is given each key at a target
+// once, the entries in canon order of key, and never chooses between two
+// statements of one key, and a trial rule neither lowers an active rule's entry
+// nor takes its place. targets answers the targets a tool serves, and whether any plugin
 // holds it. The notes are those of the bindings that do not ship, and of those
 // dropped.
 func Shippable(book model.Book, chain model.Chain, wanted func(tool string) bool, targets func(tool string) ([]model.TargetType, bool)) (map[string][]Entry, []string) {
@@ -222,15 +225,27 @@ func cmpAll(cs ...int) int {
 	return 0
 }
 
-// sortCandidates is the order a tool's candidates are settled in: by key,
-// then rule, then target, in canon order. The first of a key is the one
-// written, so this order is what decides which of two bindings that state a key
-// differently stands.
+// sortCandidates is the order a tool's candidates are settled in: by key, then
+// an active rule's before a trial rule's, then by rule and target in canon
+// order. The first of a key is the one written, so this order is what decides
+// which of two bindings that state a key differently stands, and that an entry
+// an active rule holds is no trial.
 func sortCandidates(cs []candidate) {
 	slices.SortFunc(cs, func(a, b candidate) int {
-		return cmpAll(canon.Compare(a.b.Key, b.b.Key), canon.Compare(string(a.rule), string(b.rule)),
+		return cmpAll(canon.Compare(a.b.Key, b.b.Key), trialLast(a, b), canon.Compare(string(a.rule), string(b.rule)),
 			canon.Compare(string(a.b.Target), string(b.b.Target)))
 	})
+}
+
+// trialLast orders an active rule's candidate before a trial rule's.
+func trialLast(a, b candidate) int {
+	switch {
+	case a.trial == b.trial:
+		return 0
+	case b.trial:
+		return -1
+	}
+	return 1
 }
 
 // sameEntry says whether two bindings of an entry state it alike.

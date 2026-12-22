@@ -65,7 +65,7 @@ func (g gragasRun) do(ctx context.Context, environ []string, stdout, stderr io.W
 		return exitFailed
 	}
 	defer func() {
-		if err := os.RemoveAll(tmp); err != nil {
+		if err := removeTree(tmp); err != nil {
 			talk.Text("gragas-dev run-gragas: the build's folder was not removed: " + err.Error() + "\n")
 			code = exitFailed
 		}

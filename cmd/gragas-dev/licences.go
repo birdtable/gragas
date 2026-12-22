@@ -112,7 +112,7 @@ func takesRows(text string) ([]string, error) {
 // the modules of the sources file, then each module the allowlist takes one side of a choice for,
 // since go-licenses names the other side (libcap's psx, by go-landlock under
 // go-proc's sandbox, is "BSD-3-Clause OR GPL-2.0-only" and is reported GPL-2.0, as go-proc's own
-// check passes it over, go-proc#28). Joined here and never in the shell, so no empty entry, a
+// check passes it over too). Joined here and never in the shell, so no empty entry, a
 // prefix of every path, can reach --ignore. Two empty files print nothing and pass.
 func runIgnore(sources, allowlist string, stdout io.Writer, talk *say.Speaker) int {
 	data, err := os.ReadFile(sources)

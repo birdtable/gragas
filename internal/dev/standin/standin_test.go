@@ -73,6 +73,15 @@ func (p inProcess) Preset(_ context.Context, in plugin.PresetRequest) (plugin.Pr
 	return r, err
 }
 
+func (p inProcess) Merge(_ context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
+	b, err := wire.Canonical(in.ToCanon())
+	if err != nil {
+		return plugin.MergeResponse{}, err
+	}
+	r, err := p.codec.DecodeMerge(Answer(string(plugin.OpMerge), b))
+	return r, err
+}
+
 var _ port.Plugin = inProcess{}
 
 // TestTheStandinSourceAnswersTheSuiteOfCases: the Go source of standin.wasm, its

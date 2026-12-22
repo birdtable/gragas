@@ -61,6 +61,7 @@ func signalRowPlants(config string) map[string]string {
 // its files line to all of the tree, or a row denies charm.land or
 // github.com/charmbracelet.
 func TestTheLintShowsASignalUnderCmdRedAndACharmImportGreen(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	dir := writeModule(t, signalRowPlants(lintConfig(t)))
 	out, ok := lint(t, bin, dir, exec.CommandContext(t.Context(), "golangci-lint", "run",

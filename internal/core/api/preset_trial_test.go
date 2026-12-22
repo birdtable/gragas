@@ -1,0 +1,88 @@
+package coreapi_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// mustAndShould is twoRulesOneKey with go.errors.2 a should, for a may is never
+// on trial; go.errors.1 is the must.
+func mustAndShould(sev string) string {
+	return strings.Replace(twoRulesOneKey(sev), "strength: may", "strength: should", 1)
+}
+
+// trialOf is rules, of mustAndShould, with the rule of the strength on trial.
+func trialOf(rules, strength string) string {
+	return strings.Replace(rules, "strength: "+strength+"\n    status: active", "strength: "+strength+"\n    status: trial", 1)
+}
+
+// TestAPresetEntryAnActiveRuleHoldsIsNoTrial: a plugin is told an entry is a
+// trial only where no active rule holds it, whether the trial rule is before
+// or after the active one. Risk: a plugin that writes an active rule's check
+// at warning because a trial rule names it too.
+func TestAPresetEntryAnActiveRuleHoldsIsNoTrial(t *testing.T) {
+	t.Parallel()
+	both := mustAndShould("error")
+	for _, c := range []struct {
+		name, rules string
+		trial       bool
+	}{
+		{"the first rule on trial", trialOf(both, "must"), false},
+		{"the second rule on trial", trialOf(both, "should"), false},
+		{"both rules on trial", trialOf(trialOf(both, "must"), "should"), true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := presetCaptured(t, c.rules, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Entries) != 1 || got.Entries[0].Trial != c.trial || !slices.Equal(got.Entries[0].Rules, []string{"go.errors.1", "go.errors.2"}) {
+				t.Errorf("entries = %+v, want one of both rules, trial %t", got.Entries, c.trial)
+			}
+		})
+	}
+}
+
+// TestATrialRuleThatStatesAnActiveKeyOtherwiseIsAFinding: check ends on
+// findings, with one conflict that names both rules, whichever is first, and
+// the preset made meanwhile holds the active rule's statement, not as a trial.
+// Risk: an active check lost to a trial rule with a green check.
+func TestATrialRuleThatStatesAnActiveKeyOtherwiseIsAFinding(t *testing.T) {
+	t.Parallel()
+	both := mustAndShould("warning")
+	for _, c := range []struct {
+		name, rules, active string
+		severity            plugin.Severity
+	}{
+		{"the first rule on trial", trialOf(both, "must"), "go.errors.2", plugin.SeverityWarning},
+		{"the second rule on trial", trialOf(both, "should"), "go.errors.1", plugin.SeverityError},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w, root := linkCheckWorld(t, c.rules, true)
+			out, ref := check(t, w, root, "origin/main")
+			if ref != nil || out.Word() != model.Findings {
+				t.Fatalf("word %q, refused %v", out.Word(), ref)
+			}
+			if got := linkKinds(out.Gate); !slices.Equal(got, []model.GateKind{model.GateConflict}) {
+				t.Fatalf("the link's kinds %v, want one conflict: %+v", got, out.Gate)
+			}
+			if m := out.Gate[0].Msg; !strings.Contains(m, "is set differently by go.errors.1 and go.errors.2 (severity)") {
+				t.Errorf("the finding: %s", m)
+			}
+			got, err := presetCaptured(t, c.rules, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Entries) != 1 || got.Entries[0].Trial || got.Entries[0].Severity == nil || *got.Entries[0].Severity != c.severity ||
+				!slices.Equal(got.Entries[0].Rules, []string{c.active}) {
+				t.Errorf("entries = %+v, want %s's statement alone, at %s", got.Entries, c.active, c.severity)
+			}
+		})
+	}
+}
