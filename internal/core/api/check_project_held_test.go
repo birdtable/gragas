@@ -108,3 +108,31 @@ func TestCheckListsAProjectCheckOfARuleNotInPlayAsNotChecked(t *testing.T) {
 		t.Errorf("not checked = %+v", got.NotChecked)
 	}
 }
+
+// TestCheckReadsAProjectChecksFileFromTheRoot: in a project below the root the
+// checks file is the project's and the file it names is the repository's.
+// Planted failure: package.json is read from the project's folder.
+func TestCheckReadsAProjectChecksFileFromTheRoot(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"app/" + checksFile: jsonLine(`{"format":1,"checks":[{"rule":"go.errors.2","command":"node authz.js","wired":{"file":"package.json","name":"authz"}}]}`),
+		"package.json":      `{"scripts":{"authz":"node authz.js"}}`,
+		"app/package.json":  `{"scripts":{}}`,
+	}
+	w, l := projectOf(t, goRules(rule("go.errors.2", "active", "vet", "unread")), files, "go")
+	l.Folder = "app"
+	names := coreapi.ProjectNames{Checks: checksFile}
+	var err error
+	if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(names)); err != nil {
+		t.Fatalf("the checks file was refused: %v", err)
+	}
+	a := asked()
+	a.Files = names
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"go.errors.2 wired"}; !slices.Equal(heldStates(got), want) {
+		t.Errorf("states = %v, want %v: %+v", heldStates(got), want, got.ProjectChecks)
+	}
+}
