@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -363,4 +364,32 @@ func TestThePrintedExtendsLineResolvesAfterTheFixtureInstall(t *testing.T) {
 		return
 	}
 	t.Error("no extends line was printed")
+}
+
+// TestAFurtherPresetFilesImportLineIsFilled: each preset file that names an
+// import gets its extends line, filled as the first's is.
+// Risk: a line that names the file and not what the config extends.
+func TestAFurtherPresetFilesImportLineIsFilled(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("proj", map[string]string{})
+	p := wiringPlugin("vet", &plugin.Wiring{Import: &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/base.json"}})
+	p.Facts.Preset = &plugin.ManifestPreset{Path: "base.json", More: []plugin.PresetExtra{
+		{Path: "library.json", Import: &plugin.PresetImport{At: "/library", Form: plugin.WiringFormList, Target: "{build}/library.json"}},
+		{Path: "unnamed.json"},
+	}}
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "vet", Version: "1.0.0"}, p)
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{Root: root, Tools: []string{"vet"}, Line: markedLine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, l := range got.Lines {
+		if l.Kind == model.WiringImport {
+			lines = append(lines, l.Text)
+		}
+	}
+	if want := []string{"<the release's package>/base.json", "<the release's package>/library.json"}; !slices.Equal(lines, want) {
+		t.Errorf("import lines = %q, want %q", lines, want)
+	}
 }

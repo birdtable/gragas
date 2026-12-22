@@ -15,13 +15,13 @@ import (
 // line to paste.
 func TestAnInstallLineNamesAModuleNotAnAddress(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ source, version, want string }{
-		{"https://example.test/acme/book.git", "1.5.0", "line<go get -tool example.test/acme/book@v1.5.0>"},
-		{"ssh://git@example.test:2222/acme/book", "0.3.0", "line<go get -tool example.test/acme/book@v0.3.0>"},
-		{"https://example.test/acme/book", "3.0.0", "install vet from release 3.0.0 at https://example.test/acme/book by hand: from major version 2"},
-		{"/srv/releases/book", "1.5.0", "at /srv/releases/book by hand: where the release is fetched from names no module"},
-		{"https://example.test/a book", "1.5.0", "by hand: what the release fills in is no word"},
-		{"", "", "install vet by hand: gragas read no release"},
+	for _, c := range []struct{ name, source, version, want string }{
+		{"an https address", "https://example.test/acme/book.git", "1.5.0", "line<go get -tool example.test/acme/book@v1.5.0>"},
+		{"an ssh address", "ssh://git@example.test:2222/acme/book", "0.3.0", "line<go get -tool example.test/acme/book@v0.3.0>"},
+		{"a later major version", "https://example.test/acme/book", "3.0.0", "install vet from release 3.0.0 at https://example.test/acme/book by hand: from major version 2"},
+		{"a path", "/srv/releases/book", "1.5.0", "at /srv/releases/book by hand: where the release is fetched from names no module"},
+		{"a word with a space", "https://example.test/a book", "1.5.0", "by hand: what the release fills in is no word"},
+		{"no release read", "", "", "install vet by hand: gragas read no release"},
 	} {
 		w := porttest.NewWorld(t)
 		root := w.Seed("proj", map[string]string{})
