@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,10 @@ func ruleStoreWorld(t *testing.T, rules string) (*porttesting.World, port.Ports,
 	return w, w.Ports(), w.Seed("/book", files)
 }
 
+// barred is the record the tests plan with: it joins the words by a bar, so a
+// test that reads one knows the maker it handed in made it.
+func barred(argv []string) (string, error) { return strings.Join(argv, "|"), nil }
+
 func ruleApplied(t *testing.T, p port.Ports, root model.Root, plan *model.RuleStorePlan, err error) {
 	t.Helper()
 	if err != nil {
@@ -49,7 +54,7 @@ func ruleApplied(t *testing.T, p port.Ports, root model.Root, plan *model.RuleSt
 func TestRuleNewAddsOneRuleLineAndOneHistoryEntry(t *testing.T) {
 	t.Parallel()
 	w, p, root := ruleStoreWorld(t, ruleLineA+ruleLineB)
-	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me@example.org", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
 	ruleApplied(t, p, root, plan, err)
 	rules, _ := w.File(root, "rules.jsonl")
 	want := ruleLineA + ruleLineB + `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.3","statement":"Wrap errors.","status":"proposed","strength":"must"}` + "\n"
@@ -80,9 +85,9 @@ func TestRuleEditAndRetireEachAppendTheirEntryAndTouchOneLine(t *testing.T) {
 	w, p, root := ruleStoreWorld(t, ruleLineA+ruleLineB)
 	ctx := context.Background()
 	st := "Wrap every error."
-	plan, err := coreapi.PlanRuleEdit(ctx, p, root, "me", ruleStoreAt(), model.EditStoredRule{ID: "go.style.1", Statement: &st})
+	plan, err := coreapi.PlanRuleEdit(ctx, p, model.ChangeAsk{Root: root}, "me", barred, model.EditStoredRule{ID: "go.style.1", Statement: &st})
 	ruleApplied(t, p, root, plan, err)
-	plan, err = coreapi.PlanRuleRetire(ctx, p, root, "me", ruleStoreAt(), model.RetireStoredRule{ID: "go.style.2", ReplacedBy: "go.style.1"})
+	plan, err = coreapi.PlanRuleRetire(ctx, p, model.ChangeAsk{Root: root}, "me", barred, model.RetireStoredRule{ID: "go.style.2", ReplacedBy: "go.style.1"})
 	ruleApplied(t, p, root, plan, err)
 	rules, _ := w.File(root, "rules.jsonl")
 	lines := strings.SplitAfter(rules, "\n")
@@ -100,13 +105,70 @@ func TestRuleEditAndRetireEachAppendTheirEntryAndTouchOneLine(t *testing.T) {
 	}
 }
 
+// TestARulePlanSaysItsCommandAndItsRows: each plan holds its command's words
+// from gragas on, the line the maker it was handed makes of them, in the plan
+// and in the entry, and the rows it shows: the rule's before and after, or the
+// row it adds, and the entry. A name of the list is hidden in each, one that a
+// row writes with an escape too, and the files keep it.
+// Risk: a front end makes its own line from the record, or shows a row by
+// cutting a file, so a word or a name of the list is told as it should not be.
+func TestARulePlanSaysItsCommandAndItsRows(t *testing.T) {
+	t.Parallel()
+	const list, name = "/work/private/list.txt", `zor"blax`
+	w, p, root := ruleStoreWorld(t, ruleLineA+strings.Replace(ruleLineB, "Name returns.", `Ask zor\"blax.`, 1))
+	w.SeedOutside(list, name+"\n")
+	ask := model.ChangeAsk{Root: root, NamesFile: list}
+	ctx, st, may := context.Background(), "Tell "+name+".", model.May
+	made, e1 := coreapi.PlanRuleNew(ctx, p, ask, "me", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: st, Strength: model.May})
+	edited, e2 := coreapi.PlanRuleEdit(ctx, p, ask, "me", barred, model.EditStoredRule{ID: "go.style.2", Statement: &st, Strength: &may})
+	retired, e3 := coreapi.PlanRuleRetire(ctx, p, ask, "me", barred, model.RetireStoredRule{ID: "go.style.2", ReplacedBy: "go.style.1"})
+	if err := errors.Join(e1, e2, e3); err != nil {
+		t.Fatal(err)
+	}
+	row := func(id, by, statement, status, strength string) string {
+		return `{"origin":"authored","replaced_by_rule_id":` + by + `,"rule_id":"` + id + `","statement":"` + statement + `","status":"` + status + `","strength":"` + strength + `"}`
+	}
+	was := "rules.jsonl before: " + row("go.style.2", "null", "Ask <name>.", "active", "should")
+	for _, tc := range []struct {
+		name string
+		plan *model.RuleStorePlan
+		argv []string
+		rows []string
+	}{
+		{"new", made, []string{"gragas", "rule", "new", "--concern", "go.style", "--statement", st, "--strength", "may"},
+			[]string{"rules.jsonl adds: " + row("go.style.3", "null", "Tell <name>.", "proposed", "may")}},
+		{"edit", edited, []string{"gragas", "rule", "edit", "go.style.2", "--statement", st, "--strength", "may"},
+			[]string{was, "rules.jsonl after:  " + row("go.style.2", "null", "Tell <name>.", "active", "may")}},
+		{"retire", retired, []string{"gragas", "rule", "retire", "go.style.2", "--replaced-by", "go.style.1"},
+			[]string{was, "rules.jsonl after:  " + row("go.style.2", `"go.style.1"`, "Ask <name>.", "retired", "should")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			line := strings.Join(tc.argv, "|")
+			if !slices.Equal(tc.plan.Argv, tc.argv) || tc.plan.Command != line || tc.plan.Entry.Command != line {
+				t.Errorf("the plan's words are %q, its line %q and its entry's %q, want %q", tc.plan.Argv, tc.plan.Command, tc.plan.Entry.Command, tc.argv)
+			}
+			n := len(tc.plan.Shown) - 1
+			if n < 0 || !slices.Equal(tc.plan.Shown[:n], tc.rows) || !strings.HasPrefix(tc.plan.Shown[n], "history.jsonl adds: {") {
+				t.Errorf("the plan shows\n%s\nwant\n%s\nand the entry", strings.Join(tc.plan.Shown, "\n"), strings.Join(tc.rows, "\n"))
+			}
+			if shown := strings.Join(tc.plan.Shown, "\n"); strings.Contains(shown, "blax") {
+				t.Errorf("the plan shows a name of the list:\n%s", shown)
+			}
+			if !strings.Contains(string(tc.plan.Writes[0].Data), "blax") {
+				t.Errorf("the write lost what the row holds: %s", tc.plan.Writes[0].Data)
+			}
+		})
+	}
+}
+
 // TestARulePlanIsAppliedOnlyToTheFilesItRead: a file that changed after the
 // plan was made refuses the apply and nothing is written.
 // Risk: the apply writes over a person's edit made since the plan.
 func TestARulePlanIsAppliedOnlyToTheFilesItRead(t *testing.T) {
 	t.Parallel()
 	w, p, root := ruleStoreWorld(t, ruleLineA)
-	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "S.", Strength: model.May})
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: "S.", Strength: model.May})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,14 +190,18 @@ func TestRuleRequestsTheStateDoesNotAllowAreRefused(t *testing.T) {
 	t.Parallel()
 	_, p, root := ruleStoreWorld(t, strings.Replace(ruleLineA, `"active"`, `"retired"`, 1))
 	ctx := context.Background()
-	_, e1 := coreapi.PlanRuleNew(ctx, p, root, "me", ruleStoreAt(), model.NewStoredRule{Part: "Go!", Concern: "style", Statement: "S.", Strength: model.May})
-	_, e2 := coreapi.PlanRuleRetire(ctx, p, root, "me", ruleStoreAt(), model.RetireStoredRule{ID: "go.style.9"})
-	_, e3 := coreapi.PlanRuleRetire(ctx, p, root, "me", ruleStoreAt(), model.RetireStoredRule{ID: "go.style.1"})
+	_, e1 := coreapi.PlanRuleNew(ctx, p, model.ChangeAsk{Root: root}, "me", barred, model.NewStoredRule{Part: "Go!", Concern: "style", Statement: "S.", Strength: model.May})
+	_, e2 := coreapi.PlanRuleRetire(ctx, p, model.ChangeAsk{Root: root}, "me", barred, model.RetireStoredRule{ID: "go.style.9"})
+	_, e3 := coreapi.PlanRuleRetire(ctx, p, model.ChangeAsk{Root: root}, "me", barred, model.RetireStoredRule{ID: "go.style.1"})
 	for i, err := range []error{e1, e2, e3} {
 		var r *model.RuleRefused
 		if !errors.As(err, &r) || r.Hint == "" {
 			t.Errorf("request %d answered %v, want a refusal with a hint", i+1, err)
 		}
+	}
+	// the hint names the one flag rule new takes both by
+	if r, ok := errors.AsType[*model.RuleRefused](e1); !ok || !strings.HasSuffix(r.Hint, ", as --concern part.concern") {
+		t.Errorf("a part that is no slug answered %v, want the hint to name --concern part.concern", e1)
 	}
 }
 
@@ -147,7 +213,7 @@ func TestRuleRequestsTheStateDoesNotAllowAreRefused(t *testing.T) {
 func TestAFailedSecondWritePutsTheRuleLineBack(t *testing.T) {
 	t.Parallel()
 	w, p, root := ruleStoreWorld(t, ruleLineA)
-	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me@example.org", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +238,7 @@ func TestAFailedSecondWritePutsTheRuleLineBack(t *testing.T) {
 func TestARuleApplyIsOneRunOfTheFileJournal(t *testing.T) {
 	t.Parallel()
 	_, p, root := ruleStoreWorld(t, ruleLineA)
-	plan, err := coreapi.PlanRuleNew(context.Background(), p, root, "me@example.org", ruleStoreAt(), model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
 	ruleApplied(t, p, root, plan, err)
 	runs, err := p.FileJournal.Runs(root)
 	if err != nil {

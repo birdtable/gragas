@@ -459,6 +459,7 @@ layers:
     holds: "main of the engine's own generators: the flags, the files, the exit"
     template: "`cmd/gragas-dev`: dev only, not shipped"
     may:
+      - internal/canon
       - internal/config
       - internal/core/project
       - internal/dev/census
@@ -479,7 +480,9 @@ layers:
       - internal/host/treepin
       - internal/host/trust
       - internal/model
-    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place)"
+      - internal/model/plugin
+      - internal/pluginbundle
+    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's manifest.json as the engine reads it"
 
   - layer: new-entry
     kind: edge

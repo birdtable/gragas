@@ -432,6 +432,31 @@ func with(t *testing.T, old, new string) []byte {
 	return bytes.Replace(b, []byte(old), []byte(new), 1)
 }
 
+// withRelease is the minimal bundle whose release has one member more.
+func withRelease(t *testing.T, member string) []byte {
+	t.Helper()
+	return with(t, `"release": {`, `"release": {`+member)
+}
+
+// TestReadBundleReadsAnAbsentHealthNumberWithItsReason: the reader takes a
+// number with a reason and no value, and it comes back absent, never 0, as the
+// writer wrote it.
+func TestReadBundleReadsAnAbsentHealthNumberWithItsReason(t *testing.T) {
+	t.Parallel()
+	_, s := world(t, schemaFiles(t))
+	doc := with(t, `"name": "review-currency",
+        "value": 0`, `"name": "review-currency",
+        "reason": "no live rule has a review-by"`)
+	got, err := ReadBundle(doc, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := got.Health.Numbers[4]
+	if n.Name != "review-currency" || n.Value != nil || n.Reason == nil || *n.Reason != "no live rule has a review-by" {
+		t.Errorf("the absent number is read as %+v", n)
+	}
+}
+
 // TestReadBundleRefusesEachPlantedInputAtItsStep: each step of ReadBundle
 // refuses the input planted for it, with the schema passing everything but
 // the input planted for it, so each step is held alone.
@@ -463,6 +488,17 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 		// check could not tell it from the field's own empty value.
 		{"a lone empty key that differs only in case", "4 the decode", with(t, `"released": false,`, `"released": false, "Exclusions": [],`), `the document has no field "Exclusions"`},
 		{"a member of another JSON type than its field", "4 the decode", with(t, `"released": false,`, `"released": "no",`), `/released: want a boolean, found a string`},
+		{"a health number with both", "6 the health", with(t, `"name": "rules-held",`, `"name": "rules-held", "reason": "no rules",`), "its health holds the health number rules-held, which has both a value and a reason"},
+		{"a health number with an empty reason", "6 the health", with(t, `"name": "rules-held",`, `"name": "rules-held", "reason": "",`), `its health holds the health number "rules-held", whose reason is empty`},
+		{"a health number with neither", "6 the health", with(t, `"name": "attention-size",
+        "value": 0`, `"name": "attention-size"`), "its health holds the health number attention-size, which has no value and no reason"},
+		{"a health number of null", "6 the health", with(t, `"name": "attention-size",
+        "value": 0`, `"name": "attention-size", "value": null`), "its health holds the health number attention-size, which has no value and no reason"},
+		{"a health number twice and one missing", "6 the health", with(t, `"name": "attention-size"`, `"name": "rules-held"`), "its health holds the health number rules-held a second time; health numbers without attention-size"},
+		{"a health number of an unknown name", "6 the health", with(t, `"name": "attention-size"`, `"name": "coverage"`), `its health holds the health number "coverage", which is none of the seven; health numbers without attention-size`},
+		{"a health number with another's reason", "6 the health", with(t, `"name": "proof-pass-rate",
+        "value": 0`, `"name": "proof-pass-rate", "reason": "no rule is active"`), `its health holds the health number proof-pass-rate, whose reason "no rule is active" is none it has`},
+		{"the release's health with one number", "6 the health", withRelease(t, `"health": {"numbers": [{"name": "rules-held", "value": 1}]},`), "its release's health holds health numbers without entries-explained"},
 	}
 	for _, c := range cases {
 		got, err := ReadBundle(c.doc, s)

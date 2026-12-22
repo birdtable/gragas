@@ -279,7 +279,7 @@ func runRecover(c *cobra.Command, s kit.Session) int {
 		got.Word, got.Why = model.Failed, fmt.Sprintf("the recovery ended on %q, a word this command has no ending for", got.Word)
 	}
 	s.Data(got)
-	return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(got.Why)})
+	return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(got.Why), Steps: got.Steps})
 }
 
 // recovered ends a recovery that is done: the runs it rolled back, or that

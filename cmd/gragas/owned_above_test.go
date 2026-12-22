@@ -125,11 +125,20 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 					return
 				}
 				p, ok := errors.AsType[*config.Problem](problem)
+				// A fix of one step ends What; a fix of more is Steps.
+				var why, fix string
+				if ok {
+					var said bool
+					why, fix, said = strings.Cut(p.What, "Fix it with")
+					if !said {
+						fix = strings.Join(p.Steps, "\n")
+					}
+				}
 				switch {
 				case !ok || p.Kind != config.Refused:
 					t.Errorf("%v; want the run refused", problem)
-				case !strings.Contains(p.What, what) || strings.Count(p.What, named) < 2 || !strings.Contains(p.What, "Fix it with"):
-					t.Errorf("%q; want %s refused, its folder %s named in why and in the fix", p.What, what, named)
+				case !strings.Contains(why, what) || !strings.Contains(why, named) || !strings.Contains(fix, named):
+					t.Errorf("%q, steps %q; want %s refused, its folder %s named in why and in the fix", p.What, p.Steps, what, named)
 				}
 			})
 		}

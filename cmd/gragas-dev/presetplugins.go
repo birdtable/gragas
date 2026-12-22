@@ -19,12 +19,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 )
 
 const presetPluginsUsage = `usage: gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
@@ -203,14 +206,14 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 		i := slices.IndexFunc(pins, func(p pluginPin) bool { return p.ref() == ref })
 		switch {
 		case i < 0:
-			problems = append(problems, "plugins/lock.yaml holds "+ref+", and tools.yaml's plugins: block pins no such plugin")
+			problems = append(problems, hostfs.PluginLockPath+" holds "+ref+", and tools.yaml's plugins: block pins no such plugin")
 		case string(e.Digest) != pins[i].digest:
-			problems = append(problems, "plugins/lock.yaml holds "+ref+" at "+string(e.Digest)+", and tools.yaml pins "+pins[i].digest+", the digest its release "+pins[i].tag+" recorded")
+			problems = append(problems, hostfs.PluginLockPath+" holds "+ref+" at "+string(e.Digest)+", and tools.yaml pins "+pins[i].digest+", the digest its release "+pins[i].tag+" recorded")
 		}
 	}
 	for _, p := range pins {
 		if !slices.ContainsFunc(lock, func(e hostfs.LockEntry) bool { return e.Ref.Name+"@"+e.Ref.Version == p.ref() }) {
-			problems = append(problems, "tools.yaml pins "+p.ref()+", and plugins/lock.yaml does not hold it: add it with gragas plugin add from "+p.tag+" at "+p.commit)
+			problems = append(problems, "tools.yaml pins "+p.ref()+", and "+hostfs.PluginLockPath+" does not hold it: add it with gragas plugin add from "+p.tag+" at "+p.commit)
 		}
 	}
 	return problems
@@ -358,7 +361,7 @@ func writePresets(root, made string, pins []pluginPin, rep *presetChecked) (int,
 func pinnedPresetPaths(root string, pins []pluginPin) (map[string]bool, error) {
 	names := map[string]bool{}
 	for _, p := range pins {
-		manifest := path.Join("plugins", p.name, p.version, "plugin.yaml")
+		manifest := path.Join("plugins", p.name, p.version, pluginbundle.ManifestFile)
 		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(manifest)))
 		if err != nil {
 			return nil, fmt.Errorf("%s's manifest could not be read, so no preset is written: %w", p.ref(), err)
@@ -425,7 +428,7 @@ func ranFor(took, limit time.Duration) string {
 // run alone: a state folder its approvals are kept in, a settings file of its
 // own that names no file of the account's, and, for a member that fetches, a
 // cache folder the release is placed in. pins are the plugins tools.yaml pins,
-// held to plugins/lock.yaml; approve approves each by its pinned digest. done
+// held to plugins/lock.json; approve approves each by its pinned digest. done
 // takes the run's folder away.
 type approvedRun struct {
 	gragas, tmp string
@@ -442,7 +445,7 @@ type runOpts struct {
 	st         stamps
 }
 
-// newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.yaml
+// newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.json
 // to them, then makes the run's folders under a new folder named by prefix and
 // builds gragas from the module at src into it. cache moves the cache folder
 // too; where one variable moves both, the state folder already holds it. st
@@ -790,7 +793,7 @@ func markedPresets(root string, pins []pluginPin, rep *presetChecked) (int, []st
 	n := 0
 	var problems, skipped []string
 	for _, p := range pins {
-		manifest := path.Join("plugins", p.name, p.version, "plugin.yaml")
+		manifest := path.Join("plugins", p.name, p.version, pluginbundle.ManifestFile)
 		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(manifest)))
 		if err != nil {
 			return 0, nil, fmt.Errorf("%s's manifest could not be read, so its preset is held to nothing: %w", p.ref(), err)
@@ -857,121 +860,22 @@ func presetThere(root, rel string) (bool, error) {
 	}
 }
 
-var (
-	// presetTool is a tool's name as a plugin's manifest gives it, and so the
-	// folder of presets/ its preset is written in.
-	presetTool = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
-	// presetFile is the preset's path in the tool's folder as the manifest
-	// schema holds it: slash-separated steps of letters, digits, ., _ and -,
-	// and no step . or .. (presetPath).
-	presetFile = regexp.MustCompile(`^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$`)
-	// bareKey is a line that is a bare key and its value, the one form of a key
-	// the member reads; a quoted key is the same key to YAML, and the member
-	// would pass over it.
-	bareKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*:(?:[ \t]|$)`)
-)
-
-// presetPath is whether p is a path of the tool's folder: presetFile, and no
-// step that is . or .., so it names no file outside the folder.
-func presetPath(p string) bool {
-	return presetFile.MatchString(p) && !slices.ContainsFunc(strings.Split(p, "/"), func(s string) bool { return s == "." || s == ".." })
-}
-
-// readPluginPreset reads plugin.yaml by lines, as tools.yaml is read: the
-// top-level tool: line, and the path: and mark: lines of the preset: block,
-// each indented two spaces; a deeper line of the block is not its own. It
-// answers false where the manifest has no preset: block. A preset: block in
-// another form, a key given twice, a tool that is not one name, a path that
-// leaves the tool's folder, and a mark that is not true or false are
-// refused, naming the line: a manifest the member cannot read holds nothing,
+// readPluginPreset reads a plugin's manifest.json as the engine reads it: one
+// strict JSON document that is a manifest of contract 3. It answers the
+// tool, the preset's path and the mark, and false where the manifest makes no
+// preset. A manifest the member cannot read holds nothing, so it is an error
 // and the member is red.
 func readPluginPreset(manifest []byte) (pluginPreset, bool, error) {
-	var r presetReader
-	for i, line := range strings.Split(string(manifest), "\n") {
-		if err := r.line(strings.TrimSuffix(line, "\r")); err != nil {
-			return pluginPreset{}, false, fmt.Errorf("line %d: %w", i+1, err)
-		}
+	v, err := canon.Decode(manifest)
+	if err != nil {
+		return pluginPreset{}, false, fmt.Errorf("is not one JSON document: %s", plugin.Shown(err.Error()))
 	}
-	return r.done()
-}
-
-// presetReader is readPluginPreset's state over the lines of one manifest:
-// what it has read, whether a line is in the preset: block, and which keys
-// it has seen.
-type presetReader struct {
-	pre                        pluginPreset
-	in, seen, tool, file, mark bool
-}
-
-// line is one line of the manifest: a comment or a blank is nothing, a
-// top-level line is top's, and a line two spaces into the preset: block is
-// key's. Either is a bare key, or an item of a list in the block; any other
-// form is refused, so no key the member passes over can hold the preset.
-func (r *presetReader) line(line string) error {
-	k, v, _ := strings.Cut(line, ":")
-	v = strings.Trim(strings.TrimSpace(v), `"'`)
-	switch {
-	case strings.TrimSpace(line) == "" || strings.HasPrefix(strings.TrimSpace(line), "#"):
-		return nil
-	case line[0] != ' ':
-		r.in = false
-		if !bareKey.MatchString(line) {
-			return fmt.Errorf("%q is not a bare key and its value, the one form of a top-level line the member reads", line)
-		}
-		return r.top(line, k, v)
-	case !r.in || strings.HasPrefix(line, "   "):
-		return nil
-	case !bareKey.MatchString(line[2:]) && !strings.HasPrefix(line[2:], "-"):
-		return fmt.Errorf("%q is not a bare key and its value, the one form of a line of the preset block the member reads", line)
+	var m plugin.Manifest
+	if err := m.FromCanon(v); err != nil {
+		return pluginPreset{}, false, fmt.Errorf("is not a manifest of this contract: %w", err)
 	}
-	return r.key(line, strings.TrimSpace(k), v)
-}
-
-// top is a top-level line: tool: once, and preset: once with nothing after it.
-func (r *presetReader) top(line, k, v string) error {
-	switch k {
-	case "tool":
-		if r.tool {
-			return errors.New("a second tool key")
-		}
-		r.tool, r.pre.tool = true, v
-	case "preset":
-		if r.seen || v != "" {
-			return fmt.Errorf("%q is not the one preset block, its keys on the lines below it", line)
-		}
-		r.in, r.seen = true, true
-	}
-	return nil
-}
-
-// key is a line of the preset: block: path: once, and mark: once, true or
-// false.
-func (r *presetReader) key(line, k, v string) error {
-	switch k {
-	case "path":
-		if r.file {
-			return errors.New("a second path key in the preset block")
-		}
-		r.file, r.pre.path = true, v
-	case "mark":
-		if r.mark || (v != "true" && v != "false") {
-			return fmt.Errorf("%q is not the one mark of the preset block, true or false", line)
-		}
-		r.mark, r.pre.mark = true, v == "true"
-	}
-	return nil
-}
-
-// done is what the lines read: no preset where there was no preset: block,
-// and the tool and the path held where there was one.
-func (r *presetReader) done() (pluginPreset, bool, error) {
-	switch {
-	case !r.seen:
+	if m.Tool == nil || m.Tool.Preset == nil {
 		return pluginPreset{}, false, nil
-	case !presetTool.MatchString(r.pre.tool):
-		return pluginPreset{}, false, fmt.Errorf("the tool is %q, and a manifest with a preset block names its tool by one name", r.pre.tool)
-	case !presetPath(r.pre.path):
-		return pluginPreset{}, false, fmt.Errorf("the preset's path is %q, and it is a path in the tool's folder: slash-separated steps, none of them . or .. alone", r.pre.path)
 	}
-	return r.pre, true, nil
+	return pluginPreset{tool: m.Tool.Tool, path: m.Tool.Preset.Path, mark: m.Tool.Preset.Mark}, true, nil
 }

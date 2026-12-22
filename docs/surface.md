@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:e183158e869b527501acf5360cdef7289981d3cf478c6d7f55117b689c6eaa6a`
+Listing digest: `sha256:bdc4905bcd0781c606a120479d6b55454cf512b20817585d86b96557e96adf99`
 
-Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
+Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 
 ## internal/model
 
-756 exported names.
+772 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -512,6 +512,22 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `Grid` (type) **experimental**: `map[BindingRef]Truth` - Grid is the proof grid as a value: the truth of each binding it names.
 - `GuideRef` (type) **experimental**: `struct{Slug string; Title string; URL string; Tag string; Attribution string}` - GuideRef names a guide at one release.
 - `Heading` (type) **experimental**: `struct{Text string}` - Heading is a line that names the screen: the command and what it is about.
+- `HealthAttentionSize` (const) **experimental**: `= "attention-size"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthCompleteness` (const) **experimental**: `= "completeness"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthDaysToActive` (const) **experimental**: `= "days-to-active-median"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthEntriesExplained` (const) **experimental**: `= "entries-explained"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthNames` (func) **experimental**: `func() []string` - HealthNames are the names of the seven numbers, in S29's order.
+- `HealthNoActivation` (const) **experimental**: `= "no rule went from proposed to active in the history"` - HealthNoActivation is days-to-active-median's.
+- `HealthNoActiveRule` (const) **experimental**: `= "no rule is active"` - HealthNoActiveRule is completeness's.
+- `HealthNoEntries` (const) **experimental**: `= "the rulebook has no entries"` - HealthNoEntries is entries-explained's.
+- `HealthNoLiveRule` (const) **experimental**: `= "no rule is active or trial"` - HealthNoLiveRule is rules-held's: every rule is proposed or retired.
+- `HealthNoProof` (const) **experimental**: `= "no proof ran"` - HealthNoProof is proof-pass-rate's: no cell of the grid passed or failed.
+- `HealthNoReviewBy` (const) **experimental**: `= "no live rule has a review-by"` - HealthNoReviewBy is review-currency's.
+- `HealthNoRules` (const) **experimental**: `= "no rules"` - HealthNoRules is every number's reason in a rulebook with no rule.
+- `HealthProofPassRate` (const) **experimental**: `= "proof-pass-rate"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthReasons` (func) **experimental**: `func(name string) []string` - HealthReasons are the reasons the number name may be absent for, and none for a name that is not one of the seven.
+- `HealthReviewCurrency` (const) **experimental**: `= "review-currency"` - The seven health numbers of a release (docs/spec.md S29), in its order.
+- `HealthRulesHeld` (const) **experimental**: `= "rules-held"` - The seven health numbers of a release (docs/spec.md S29), in its order.
 - `Held` (type) **experimental**: `struct{Rule RuleID; Standing Standing; Marks []Mark}` - Held is a rule's derived standing and its marks, in the order of Marks.
 - `Held.Has` (method) **experimental**: `func(m Mark) bool` - Has says whether the mark is shown beside the standing.
 - `Held.String` (method) **experimental**: `func() string` - String is the words as a person reads them: "enforced, trial".
@@ -721,7 +737,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; ValueFile string; Severity *Severity; Reason *string; Remedy *string; Pair *int; PairPath *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
 - `RecoverAsk` (type) **experimental**: `struct{Run, Engine string}` - RecoverAsk is the run id the recovery is filed under and the engine's version, for the journal.
 - `Recovered` (type) **experimental**: `` struct{Run string `json:"run"`; Command string `json:"command"`; Completed bool `json:"completed"`} `` - Recovered is one open run a recovery settled.
-- `Recovery` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Run string `json:"run"`; Recovered []Recovered `json:"recovered"`; Observed string `json:"observed,omitempty"`; Hint string `json:"hint,omitempty"`; Why string `json:"why,omitempty"`} `` - Recovery is how a recover ended.
+- `Recovery` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Run string `json:"run"`; Recovered []Recovered `json:"recovered"`; Observed string `json:"observed,omitempty"`; Hint string `json:"hint,omitempty"`; Why string `json:"why,omitempty"`; Steps []string `json:"-"`} `` - Recovery is how a recover ended.
 - `Refusal` (type) **experimental**: `struct{}` - A Refusal is a run that did nothing and says why: the word, what was observed, the valid choices when the set is closed, and the line to type (cli.errors.6), or the lines, one a step, when the fix takes more than one.
 - `Refusal.Hint` (method) **experimental**: `func() string` - Hint is the steps as the one string a JSON document holds, joined by newlines.
 - `Refusal.Observed` (method) **experimental**: `func() string` - Observed is what was seen that made the run stop.
@@ -766,7 +782,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `RuleRefused` (type) **experimental**: `struct{Msg, Hint string}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
 - `RuleRefused.Error` (method) **experimental**: `func() string`
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
-- `RuleStorePlan` (type) **experimental**: `struct{Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
+- `RuleStorePlan` (type) **experimental**: `struct{Argv []string; Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Shown []string; Notice string; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
 - `RuleTag` (type) **experimental**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
 - `RuleText` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; HeldBy []HeldBy `json:"held_by"`; Pair *RulePair `json:"pair,omitempty"`; NoPair string `json:"no_pair,omitempty"`} `` - RuleText is what a release says of one rule.
 - `RuleWrite` (type) **experimental**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
@@ -960,7 +976,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 
 ## internal/model/contract
 
-578 exported names.
+598 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1051,9 +1067,29 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `Health` (type) **experimental**: `` struct{Numbers []HealthNumbers `json:"numbers"`; Resolved bool `json:"resolved,omitempty"`} `` - Health is The seven health numbers of a release (entity, spec 16.1).
 - `Health.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Health has no field for, under its exact name, is refused.
 - `Health.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Health.
-- `HealthNumbers` (type) **experimental**: `` struct{Name Slug `json:"name"`; Value float64 `json:"value"`} `` - HealthNumbers is has the shape the schema gives it.
+- `HealthNumbers` (type) **experimental**: `` struct{Name HealthNumbersName `json:"name"`; Value *float64 `json:"value,omitempty"`; Reason *HealthNumbersReason `json:"reason,omitempty"`} `` - HealthNumbers is has the shape the schema gives it.
 - `HealthNumbers.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HealthNumbers has no field for, under its exact name, is refused.
 - `HealthNumbers.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbers.
+- `HealthNumbersName` (type) **experimental**: `string` - HealthNumbersName is has the shape the schema gives it.
+- `HealthNumbersName.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HealthNumbersName has no field for, under its exact name, is refused.
+- `HealthNumbersName.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbersName.
+- `HealthNumbersNameAttentionSize` (const) **experimental**: `HealthNumbersName = "attention-size"` - The values of HealthNumbersName.
+- `HealthNumbersNameCompleteness` (const) **experimental**: `HealthNumbersName = "completeness"` - The values of HealthNumbersName.
+- `HealthNumbersNameDaysToActiveMedian` (const) **experimental**: `HealthNumbersName = "days-to-active-median"` - The values of HealthNumbersName.
+- `HealthNumbersNameEntriesExplained` (const) **experimental**: `HealthNumbersName = "entries-explained"` - The values of HealthNumbersName.
+- `HealthNumbersNameProofPassRate` (const) **experimental**: `HealthNumbersName = "proof-pass-rate"` - The values of HealthNumbersName.
+- `HealthNumbersNameReviewCurrency` (const) **experimental**: `HealthNumbersName = "review-currency"` - The values of HealthNumbersName.
+- `HealthNumbersNameRulesHeld` (const) **experimental**: `HealthNumbersName = "rules-held"` - The values of HealthNumbersName.
+- `HealthNumbersReason` (type) **experimental**: `string` - HealthNumbersReason is has the shape the schema gives it.
+- `HealthNumbersReason.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HealthNumbersReason has no field for, under its exact name, is refused.
+- `HealthNumbersReason.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbersReason.
+- `HealthNumbersReasonNoLiveRuleHasAReviewBy` (const) **experimental**: `HealthNumbersReason = "no live rule has a review-by"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoProofRan` (const) **experimental**: `HealthNumbersReason = "no proof ran"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRuleIsActive` (const) **experimental**: `HealthNumbersReason = "no rule is active"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRuleIsActiveOrTrial` (const) **experimental**: `HealthNumbersReason = "no rule is active or trial"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRuleWentFromProposedToActiveInTheHistory` (const) **experimental**: `HealthNumbersReason = "no rule went from proposed to active in the history"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonNoRules` (const) **experimental**: `HealthNumbersReason = "no rules"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonTheRulebookHasNoEntries` (const) **experimental**: `HealthNumbersReason = "the rulebook has no entries"` - The values of HealthNumbersReason.
 - `HistoryEntry` (type) **experimental**: `` struct{Number int `json:"number"`; Kind Slug `json:"kind"`; Entity Text `json:"entity"`; Before canon.Object `json:"before,omitempty"`; After canon.Object `json:"after"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`; Command *Text `json:"command,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Status *Status `json:"status,omitempty"`} `` - HistoryEntry is History entry (entity, spec 16.1).
 - `HistoryEntry.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HistoryEntry has no field for, under its exact name, is refused.
 - `HistoryEntry.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HistoryEntry.
@@ -1543,7 +1579,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 
 ## explorer/packages/contract
 
-147 exported names.
+149 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1571,6 +1607,8 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `GridDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - The proof grid, binding by tool version (document, spec S57)
 - `Health` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - The seven health numbers of a release (entity, spec 16.1)
 - `HealthNumbers` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HealthNumbersName` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HealthNumbersReason` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HistoryEntry` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - History entry (entity, spec 16.1)
 - `Id` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Language` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1969,6 +2007,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1fac0a4a59fef3ba307d2b4aa3b1b1df7415c34ec96d99609494d318604370a8` model gains Vocabulary, Dimension and VocabularyTag, and Book carries the vocabulary its tables hold, which the bundle's structure is built from. Experimental.
 - step `7f9e9a56d73dd72e65b876510314f01115fe5828e0856d6c64a331a4ec88d636` model gains BrokenCheck and BrokenChecks: the refusal of Store.Load carries every check that found a row, with the rows. Experimental.
 - step `32863c6e5f4ec43f6c022d4b2c85ee1d8e9c8760ff26a3abb657b32268a3e632` model.Validation gains Refused, the mark that the store refused the tables, hidden from the JSON, so no caller knows a refusal by the words of a finding; experimental
+- step `f2b269e830c6fc0888f72a50943adae177b03645240fbfc77643be0b3f6fcb35` a rule plan says its command word by word and the rows it shows: model.RuleStorePlan gains Argv, Shown and Notice, so a front end quotes the command for its own shell and shows no more than the rows that change. Experimental.
+- step `296ac90cacd270147a9ceaa70977004dee3e480c91305557de2c305252cbe2fa` a failed recovery carries the lines to type: model.Recovery gains Steps, which its document leaves to the ending's hint and next. Experimental.
 - step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.
 - step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.
 - step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
@@ -1977,4 +2017,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea` a proof cell that was not run may say tool failed: model.ReasonToolFailed and its contract value, for a tool that started and gave no result. Experimental.
 - step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
+- step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
