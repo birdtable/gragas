@@ -23,17 +23,17 @@ $ gragas plugin list --json
       "name": "lint-b",
       "version": "1.0.0",
       "tool": "",
-      "digest": "sha256:7a8012117bc517daae34a23ed76d8292cb4bff3803ae92f30dd9ac2107aa633a",
+      "digest": "sha256:1738493de5be5adcbe06ea33e6cf98fa91b6bb58b951462f1d5ada22411996b8",
       "approved": false,
-      "note": "the plugin's digest is not the manifest's: lint-b 1.0.0 reads as sha256:7a8012117bc517daae34a23ed76d8292cb4bff3803ae92f30dd9ac2107aa633a, and its lock holds <lint-b@1.0.0>"
+      "note": "the plugin's digest is not the manifest's: lint-b 1.0.0 reads as sha256:1738493de5be5adcbe06ea33e6cf98fa91b6bb58b951462f1d5ada22411996b8, and its lock holds <lint-b@1.0.0>"
     },
     {
       "name": "lint-c",
       "version": "1.0.0",
       "tool": "",
-      "digest": "sha256:a26b463852f1355501e58ac89b98e8e9c99c6d5492ca70ebb61c9c9d4b13bce2",
+      "digest": "sha256:6b6bccfc421e6d10f7800056bffd5c8501b53855b96770cd44da7201227fb077",
       "approved": false,
-      "note": "the plugin's digest is not the manifest's: lint-c 1.0.0 reads as sha256:a26b463852f1355501e58ac89b98e8e9c99c6d5492ca70ebb61c9c9d4b13bce2, and its lock holds <lint-c@1.0.0>"
+      "note": "the plugin's digest is not the manifest's: lint-c 1.0.0 reads as sha256:6b6bccfc421e6d10f7800056bffd5c8501b53855b96770cd44da7201227fb077, and its lock holds <lint-c@1.0.0>"
     }
   ]
 }

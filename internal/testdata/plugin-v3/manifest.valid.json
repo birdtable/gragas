@@ -19,6 +19,10 @@
   "extends": true,
   "warning": true,
   "config_loads_code": true,
+  "code_configs": [
+   "lint-a.config.js",
+   ".lint-arc.js"
+  ],
   "preset": {
    "path": "lint-a.config.js",
    "inputs": [],

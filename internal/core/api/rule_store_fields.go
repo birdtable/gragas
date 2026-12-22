@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/jsonl"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -22,7 +23,7 @@ const (
 	ruleStoreTags     = "tags.jsonl"
 	// ownerDimension is the dimension whose tag says who answers for a rule,
 	// and ownerTag what that tag's name starts with.
-	ownerDimension = "owner"
+	ownerDimension = format.OwnerDimension
 	ownerTag       = ownerDimension + "."
 )
 

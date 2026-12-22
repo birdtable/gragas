@@ -95,7 +95,8 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 }
 
 // key sets on each job what its cells are keyed by beside the tool: the
-// engine as the ask judges, the run level, the digest of the checker code the
+// engine as the ask judges, the run level, the ask's for a job that has none
+// of its own (byName), the digest of the checker code the
 // book's bindings name, read below dir, the rulebook's folder, the digest
 // of the bundle of the job's plugin, as the lock of the root names it under
 // the ref the plugin was opened by (refOf), and, for a plugin that names
@@ -121,7 +122,10 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			}
 			d, bundle[j.Tool] = b.Locked, b.Locked
 		}
-		jobs[i].Engine, jobs[i].Level, jobs[i].Checkers, jobs[i].Plugin = ask.Judge, ask.Level, code, d
+		jobs[i].Engine, jobs[i].Checkers, jobs[i].Plugin = ask.Judge, code, d
+		if j.Level == "" {
+			jobs[i].Level = ask.Level
+		}
 		jobs[i].Resolve, jobs[i].Resolved, err = provedFolder(p.Tree, ask.Root, w.served[j.Tool].Manifest())
 		if err != nil {
 			w.stuck[j.Tool] = err.Error()
@@ -209,12 +213,11 @@ func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generat
 
 // proveRead is the read of one side of a proof batch: the job's plugin's
 // findings read over the fixtures, its steps bound to the batch's scratch
-// folder at the run level and journalled under the prove run.
+// folder at the job's level and journalled under the prove run.
 type proveRead struct {
 	p      port.Ports
 	root   model.Root
 	served map[string]port.Plugin
-	level  model.Level
 }
 
 // findings is proof.Findings for r. A tool the step runner cannot find, or
@@ -230,7 +233,7 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 		return proof.Side{}, err
 	}
 	floor := plugin.LevelIsolated
-	if r.level == model.Sandboxed {
+	if j.Level == model.Sandboxed {
 		floor = plugin.LevelSandboxed
 	}
 	steps, err := r.p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: noNote})
