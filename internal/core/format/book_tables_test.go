@@ -344,7 +344,7 @@ func TestBadTablesAreRefused(t *testing.T) {
 			push(m, matchersQuery, "web", "path", "web/**")
 			push(m, matchersQuery, "web", "dependency", nil)
 			push(m, scopesQuery, "a.b.1", "s", "web", "kind", "false")
-		}), `the tag "web" of the scope "s" has a matcher that is no path`},
+		}), `the rule "a.b.1": the tag "web" of the scope "s" has a matcher that is no path`},
 		{"a scope that names a layer", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", "base", "layer", "false") }), `names the layer "base"`},
 		{"a rule with two scopes", edit(func(m map[string]model.StoreRows) {
 			push(m, scopesQuery, "a.b.1", "s", "cli", "kind", "false")
