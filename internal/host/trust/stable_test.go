@@ -144,15 +144,16 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 
 // TestAFreshFolderIsNeverSwept: SweepHomes takes an old Home and
 // leaves an older FreshFolder beside it, and a prefix that starts as a Home's is
-// refused, so no FreshFolder is ever one SweepHomes can take.
+// refused, so no FreshFolder is ever one SweepHomes can take. One that starts as
+// a pending folder's is refused too, as the sweep of FreshFolder reads it as one.
 //
 // Risk: a sweep by any gragas step on the machine that removes a pre-push
 // worktree mid-run, because its folder looks like a Home that no run holds.
 func TestAFreshFolderIsNeverSwept(t *testing.T) {
 	t.Parallel() // a sweep leaves every folder that is not an old Home, and meets an old Home another sweep took without an error
-	for _, prefix := range []string{"run-", "run-gragas-"} {
+	for _, prefix := range []string{"run-", "run-gragas-", "new-", "new-gragas-"} {
 		if dir, _, err := FreshFolder(nil, prefix); err == nil {
-			t.Errorf("FreshFolder(%q) = %s, want a refusal: SweepHomes would take it", prefix, dir)
+			t.Errorf("FreshFolder(%q) = %s, want a refusal: a sweep would read it as another kind", prefix, dir)
 		}
 	}
 	home, removeHome, err := RunHome(nil)
