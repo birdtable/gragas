@@ -41,7 +41,7 @@ func ScopeOf(tree port.Tree, l Loaded, names Names, rel string) (Scope, error) {
 	if err != nil {
 		return Scope{}, err
 	}
-	out := Scope{Parts: slices.Clone(l.Pin.Parts), Kinds: slices.Clone(l.Pin.Kinds)}
+	out := Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}
 	for ; ; dir = up(dir) {
 		file := path.Join(dir, names.Manifest)
 		e, err := tree.Stat(l.Root, file)

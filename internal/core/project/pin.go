@@ -22,16 +22,15 @@ const PinFormat = 1
 
 // pinKeys are the members every pin holds, in the order a missing one is
 // named.
-func pinKeys() []string { return []string{"rulebook", "source", "parts", "format"} }
+func pinKeys() []string { return []string{"rulebook", "source", "tags", "format"} }
 
 // releaseKeys are the members that name a release, both or neither: the
 // release a pin follows and the hash its tree must have.
 func releaseKeys() []string { return []string{"version", "content_hash"} }
 
-// declaredKeys are the members each on its own: the kinds the project
-// declares (spec 16.2) and the fingerprint of the key its releases are signed
-// with, written key as the spec's pins write it.
-func declaredKeys() []string { return []string{"kinds", "key"} }
+// declaredKeys are the members each on its own: the fingerprint of the key
+// its releases are signed with, written key as the spec's pins write it.
+func declaredKeys() []string { return []string{"key"} }
 
 // allKeys is every member a pin may hold.
 func allKeys() []string { return slices.Concat(pinKeys(), releaseKeys(), declaredKeys()) }
@@ -106,11 +105,11 @@ func RenderPin(p model.Pin) ([]byte, error) {
 // members are not this reader's to judge: one newer than PinFormat is a
 // *PinNotReady naming both, and one below 1 or not a whole number is refused.
 // Then each member a pin does not hold is refused by name, then a missing
-// one, format among them. Then each member's value: rulebook a name, parts a
-// list of at least one name, and source a folder of the repository
+// one, format among them. Then each member's value: rulebook a name, tags a
+// list of dimension:name, the dimension part or kind, none twice and at
+// least one of them a part, and source a folder of the repository
 // (sourceFault), or, with a version, where the release is fetched from
-// (releaseValues); kinds a list of names, none twice, and key a fingerprint,
-// with a version alone. Whether a path written in source is absolute on this
+// (releaseValues); key a fingerprint, with a version alone. Whether a path written in source is absolute on this
 // system is names' to answer (port.FileNames.Absolute), and names is asked
 // nothing else: no file is read.
 func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error) {
@@ -298,11 +297,7 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	parts, err := r.parts()
-	if err != nil {
-		return model.Pin{}, err
-	}
-	kinds, err := r.kinds()
+	tags, err := r.tags()
 	if err != nil {
 		return model.Pin{}, err
 	}
@@ -310,28 +305,32 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Rulebook: rulebook, Source: source, Parts: parts, Format: PinFormat, Version: version, ContentHash: hash, Kinds: kinds, KeyFingerprint: key}, nil
+	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, ContentHash: hash, KeyFingerprint: key}, nil
 }
 
-// kinds is the pin's list of kinds, nil when it names none: each a name,
-// none blank and none twice.
-func (r pinReader) kinds() ([]string, error) {
-	if _, ok := r.doc["kinds"]; !ok {
-		return nil, nil
-	}
-	kinds, bad := r.nameList("kinds", "kind")
+// tags is the pin's list of declared tags: each dimension:name, neither half
+// blank, none twice, and at least one of the part dimension.
+func (r pinReader) tags() ([]string, error) {
+	tags, bad := r.nameList("tags", "tag")
 	if bad != "" {
 		return nil, r.refuse(r.at, "%s", bad)
 	}
-	for i, k := range kinds {
-		if slices.Contains(kinds[:i], k) {
-			return nil, r.refuse(r.at, "kinds names %s twice", k)
+	for i, t := range tags {
+		dimension, name, _ := strings.Cut(t, ":")
+		if strings.TrimSpace(dimension) == "" || strings.TrimSpace(name) == "" {
+			return nil, r.refuse(r.at, "tag %s is not dimension:name, as %s:go", asJSON(t), model.PartDimension)
+		}
+		if dimension != model.PartDimension && dimension != model.KindDimension {
+			return nil, r.refuse(r.at, "tag %s is of the unknown dimension %s: the dimensions are %s and %s", asJSON(t), asJSON(dimension), model.PartDimension, model.KindDimension)
+		}
+		if slices.Contains(tags[:i], t) {
+			return nil, r.refuse(r.at, "tags names %s twice", t)
 		}
 	}
-	if len(kinds) == 0 {
-		return nil, nil
+	if len((model.Pin{Tags: tags}).Parts()) == 0 {
+		return nil, r.refuse(r.at, "tags names no part: name at least one, as %s:go", model.PartDimension)
 	}
-	return kinds, nil
+	return tags, nil
 }
 
 // key is the fingerprint of the key the pinned release is signed with, ""
@@ -474,18 +473,6 @@ func secretFault(source string) string {
 func contentHash(h string) bool {
 	hex, ok := strings.CutPrefix(h, hashPrefix)
 	return ok && len(hex) == 64 && strings.Trim(hex, "0123456789abcdef") == ""
-}
-
-// parts is the pin's list of part names: at least one, none blank.
-func (r pinReader) parts() ([]string, error) {
-	parts, bad := r.nameList("parts", "part")
-	switch {
-	case bad != "":
-		return nil, r.refuse(r.at, "%s", bad)
-	case len(parts) == 0:
-		return nil, r.refuse(r.at, "parts is empty: name at least one part")
-	}
-	return parts, nil
 }
 
 // sourceFault is why source is no folder of the repository, "" when it is

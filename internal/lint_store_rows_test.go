@@ -44,6 +44,7 @@ func storeRowPlants(config string) map[string]string {
 // Planted failure: layers.yaml drops the duckdb row, or gives it another
 // owner, so the owner is refused or a plant is not.
 func TestTheLintShowsADuckdbImportRed(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	dir := writeModule(t, storeRowPlants(lintConfig(t)))
 	out, ok := lint(t, bin, dir, exec.CommandContext(t.Context(), "golangci-lint", "run",

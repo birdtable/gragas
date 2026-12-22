@@ -48,13 +48,13 @@ func bundleReady(b model.Book, l project.Loaded) error {
 	if len(b.Rules) == 0 {
 		return fmt.Errorf("%w: the release the pin names holds no rule", ErrNotReady)
 	}
-	if lacking := partsLacking(b, l.Pin.Parts); len(lacking) > 0 {
+	if lacking := partsLacking(b, l.Pin.Parts()); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s names %s, which the release does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	if lacking := kindsLacking(b, l.Pin.Kinds); len(lacking) > 0 {
+	if lacking := kindsLacking(b, l.Pin.Kinds()); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s declares the kind %s, which the release's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	if rule, why := globsUnread(b, l.Pin.Parts); why != nil {
+	if rule, why := globsUnread(b, l.Pin.Parts()); why != nil {
 		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w", ErrNotReady, rule, why)
 	}
 	return nil

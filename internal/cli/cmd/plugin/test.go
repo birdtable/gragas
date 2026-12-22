@@ -42,7 +42,7 @@ ends not ready. It reads the bundle and writes nothing.
 func runTest(c *cobra.Command, s kit.Session, dir string) int {
 	got, err := s.PluginTest(c.Context(), dir)
 	if err != nil {
-		return s.End(kit.Ending{Word: model.Failed, What: err.Error()})
+		return s.End(kit.Ending{Word: model.Failed, What: err.Error(), Steps: model.StepsOf(err)})
 	}
 	count := map[string]int{}
 	for _, k := range got.Checks {

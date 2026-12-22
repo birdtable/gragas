@@ -65,6 +65,10 @@ func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.Pr
 	})
 }
 
+func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
+	return answer(ctx, o, plugin.OpMerge, in.ToCanon(), o.host.cfg.Codec.DecodeMerge)
+}
+
 // answer is one call of op with body, its answer read by decode, the codec's;
 // a refusal of the call or of the codec is passed on as it is.
 func answer[T any](ctx context.Context, o *opened, op plugin.Op, body canon.Value, decode func([]byte) (T, error)) (T, error) {

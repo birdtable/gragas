@@ -21,6 +21,7 @@ import {
   scriptProblems,
   tagProblems,
   tags,
+  zoomProblems,
 } from "./page-checks.ts";
 
 let out = "";
@@ -64,6 +65,12 @@ describe("the built output", () => {
     expect(tagProblems(html)).toEqual([]);
   });
 
+  test("neither the page nor the embed page disables zoom", async () => {
+    const embed = await buildPage("vite.embed.config.ts");
+    expect(zoomProblems(html)).toEqual([]);
+    expect(zoomProblems(read(embed, "index.html"))).toEqual([]);
+  }, 120_000);
+
   test("the source has no dynamic import", () => {
     expect(
       dynamicImportProblems(fileURLToPath(new URL("../src", import.meta.url))),
@@ -91,6 +98,17 @@ describe("plants: each check fails on its fault", () => {
     const planted = html.replace("<script defer", '<script type="module"');
     expect(scriptProblems(planted, out)).toContain("a module script");
   });
+
+  test.each(["maximum-scale=1", "user-scalable=no"])(
+    "a viewport with %s fails the zoom check",
+    (setting) => {
+      const planted = html.replace(
+        "initial-scale=1",
+        `initial-scale=1, ${setting}`,
+      );
+      expect(zoomProblems(planted)).toEqual([`the viewport sets ${setting}`]);
+    },
+  );
 
   test("a block named by id fails the script check", () => {
     const planted = html.replace('data-file="bundle.json"', 'id="bundle.json"');

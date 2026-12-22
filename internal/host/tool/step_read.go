@@ -63,9 +63,9 @@ func readGlob(root *os.Root, glob string) ([]plugin.File, error) {
 		return nil, fmt.Errorf("the read of %q: the scratch folder is no folder but %v, so it holds no regular file to read: %w", glob, info.Mode().Type(), port.ErrRefused)
 	}
 	var names []string
-	// The walk row of gate/shared.yaml (host/fs Tree.List) bans nothing yet,
-	// and host/tool may not import host/fs, so the scratch folder
-	// is walked here, through its os.Root, which no name leaves.
+	// host/tool may not import host/fs, whose Tree.List lists a tree elsewhere,
+	// so the walk-fs row of gate/shared.yaml allows this package, and the
+	// scratch folder is walked here, through its os.Root, which no name leaves.
 	err = fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

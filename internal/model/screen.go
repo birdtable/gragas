@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // A Screen is what a run shows a person: a list of blocks from a closed set,
@@ -54,11 +55,12 @@ type Note struct{ Text string }
 type DryRunFooter struct{ Flag string }
 
 // Closing is the last block of a screen: the word, the sentence beside it,
-// and the line to type when the word asks for one. Build it with NewClosing.
+// and the line to type when the word asks for one, or the lines, one a step.
+// Build it with NewClosing.
 type Closing struct {
 	word Word
 	what string
-	next string
+	next []string
 }
 
 func (Heading) block()      {}
@@ -90,12 +92,14 @@ var (
 
 // NewClosing builds the closing word of a screen. The word must be one of the
 // eight; a word that refuses (usage, busy, not ready, refused, declined) must
-// carry the line to type, as a Refusal does (cli.errors.2).
-func NewClosing(w Word, what, next string) (Closing, error) {
+// carry the line to type, as a Refusal does (cli.errors.2). next is that line,
+// or each step of a fix that takes several; an empty one is no line.
+func NewClosing(w Word, what string, next ...string) (Closing, error) {
 	if !Known(w) {
 		return Closing{}, fmt.Errorf("%w: %q", ErrUnknownWord, string(w))
 	}
-	if refusing(w) && next == "" {
+	next = slices.DeleteFunc(slices.Clone(next), func(line string) bool { return line == "" })
+	if refusing(w) && len(next) == 0 {
 		return Closing{}, fmt.Errorf("%w: %q", ErrNoNext, string(w))
 	}
 	return Closing{word: w, what: what, next: next}, nil
@@ -107,8 +111,8 @@ func (c Closing) Word() Word { return c.word }
 // What is the sentence beside the word.
 func (c Closing) What() string { return c.what }
 
-// Next is the line to type, empty when the word has none.
-func (c Closing) Next() string { return c.next }
+// Next is the lines to type, one a step, a copy; empty when the word has none.
+func (c Closing) Next() []string { return slices.Clone(c.next) }
 
 // NewScreen builds a screen of blocks. It must end on exactly one Closing, and
 // a DryRunFooter, when there is one, must be the one block before it. A

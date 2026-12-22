@@ -17,7 +17,7 @@ import (
 // importing host/trust.
 type refusal interface {
 	error
-	Refusal() (why, fix string)
+	Refusal() (why string, fix []string)
 }
 
 // TestReadOwnedRefusesAFileItsGroupCanWrite: a file outside the roots that
@@ -46,7 +46,7 @@ func TestReadOwnedRefusesAFileItsGroupCanWrite(t *testing.T) {
 	why, fix := r.Refusal()
 	// The words are the system's own: a group on Unix, an access list's entry on
 	// Windows. What both give is a why, and a fix that names the file.
-	if why == "" || !strings.Contains(fix, filepath.Base(path)) {
+	if why == "" || len(fix) == 0 || !strings.Contains(fix[0], filepath.Base(path)) {
 		t.Errorf("Refusal() = %q, %q; want a why and a fix naming the file", why, fix)
 	}
 }

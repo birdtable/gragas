@@ -52,7 +52,7 @@ func TestTheProjectCheckReadsAToolsConfigThroughThePluginThatServesTheTestedVers
 			Root: root, Command: "check", Engine: "v0.0.0-test"},
 		Today: today, NamesFile: "/names",
 	}
-	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Format: 1}}
+	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Tags: []string{"part:go"}, Format: 1}}
 	_, err := checkIn(t, projWorld{w, book, root}, l, ask)
 	if err != nil {
 		t.Fatal(err)

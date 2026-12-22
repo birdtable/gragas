@@ -179,7 +179,7 @@ func openRefused(t *testing.T, f PluginsFixture, want error) {
 // pluginsDeadCtx holds the cases of a ctx that has ended.
 func pluginsDeadCtx(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	t.Helper()
-	for _, name := range []string{"Open", "Plan", "Entries", "Findings", "Rank", "Preset"} {
+	for _, name := range []string{"Open", "Plan", "Entries", "Findings", "Rank", "Preset", "Merge"} {
 		for _, dead := range []string{"expired", "cancelled"} {
 			t.Run(dead+" ctx ends "+name+" with the context's own error", func(t *testing.T) {
 				f := build(t)
@@ -344,7 +344,7 @@ func failureMatches(t *testing.T, f PluginsFixture, c PluginFailure) {
 // pluginsClosing holds the cases of a plugin after Close.
 func pluginsClosing(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	t.Helper()
-	for _, name := range []string{"Plan", "Entries", "Findings", "Rank", "Preset"} {
+	for _, name := range []string{"Plan", "Entries", "Findings", "Rank", "Preset", "Merge"} {
 		t.Run("nothing is called after Close: "+name, func(t *testing.T) {
 			f := build(t)
 			p := openPlugin(t, f, f.Installed[0])
@@ -432,6 +432,8 @@ func callOp(ctx context.Context, p port.Plugin, name string) error {
 		_, err = p.Rank(ctx, plugin.RankRequest{})
 	case "Preset":
 		_, err = p.Preset(ctx, plugin.PresetRequest{})
+	case "Merge":
+		_, err = p.Merge(ctx, plugin.MergeRequest{})
 	}
 	return err
 }
