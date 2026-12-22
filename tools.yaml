@@ -602,9 +602,10 @@ browsers:
     linux/arm64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
     # Measured on a windows-latest runner: two fresh installs, each into an empty folder, printed this digest.
     # 2026-12-22, runs 51123107415, 51131228967 and 51140055888: in WebKit on Windows Tab passes over
-    # links, with Alt too, so on windows/amd64 with WebKit the 41 walks of keyboard-sweep.test.tsx are skipped; Chromium on Windows
-    # and WebKit on Linux and macOS walk them. It ends when that file's plain-page link test, expected to fail there,
-    # turns red at a new Playwright pin: the skip, that mark and this row then go together.
+    # links, with Alt too, so on windows/amd64 with WebKit the 41 tests of keyboard-sweep.test.tsx that walk the page
+    # are skipped; Chromium on Windows and WebKit on Linux and macOS run them. It ends when that file's plain-page
+    # link test, expected to fail there, turns red at a new Playwright pin: the skip, that mark and this note then
+    # go together.
     windows/amd64: {tree: browsers2:5aaee1da146ca2ff2ca754b0389d75bf28466d86460d5d414e6bd6efa0377078}
 
 # The plugins the generated-presets member installs the way a user does:

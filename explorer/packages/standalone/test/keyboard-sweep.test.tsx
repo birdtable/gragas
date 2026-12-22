@@ -180,7 +180,7 @@ afterAll(async () => {
 // The skip's own watch, on a page of nothing of ours: Tab, or Tab with Alt
 // held, reaches its one link. Expected to fail where the walks are skipped, so
 // a pin that mends either press turns it red; then the skip, this mark and the
-// row in tools.yaml go together. The button is its control: an expected failure
+// note in tools.yaml go together. The button is its control: an expected failure
 // hides any other error too, and the same presses reach a button everywhere.
 describe("a plain page", () => {
   async function reaches(tag: "a" | "button"): Promise<boolean> {
