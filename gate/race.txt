@@ -27,6 +27,7 @@ internal/cli/run
 internal/config
 internal/config/testing
 internal/core/api
+internal/core/asking
 internal/core/audit
 internal/core/contract
 internal/core/format
