@@ -405,12 +405,9 @@ const addLimit = 8 * time.Minute
 // environment gitIn gives git, under addLimit.
 func addTree(t *testing.T, dir string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), addLimit)
-	defer cancel()
-	c := exec.CommandContext(ctx, "git", "add", "--force", "--", ".", ":(exclude).tools")
-	c.Env = gittest.Git(dir)
-	if out, ok := inCopy(dir, c); !ok {
-		t.Fatalf("git add in %s: %v:\n%s", dir, ctx.Err(), out)
+	stdout, stderr, code, err := configtest.GitWithin(t, dir, gittest.Git(dir), addLimit, "add", "--force", "--", ".", ":(exclude).tools")
+	if err != nil || code != 0 {
+		t.Fatalf("git add in %s: exit %d, %v:\n%s", dir, code, err, configtest.GoSaid(string(append(stdout, stderr...))))
 	}
 }
 
