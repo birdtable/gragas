@@ -637,3 +637,5 @@ changes:
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
   - step: "4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a"
     reason: "RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental."
+  - step: "2019b044cf582929b96e2997568d947cfce3b1595e948b67153a5ab2515f06f1"
+    reason: "model.BindingPlace names a binding by its rule and number, the row of the standing tables a query and the view are filled with. Experimental."

@@ -131,6 +131,7 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Por
 func storeFiles() map[string]string {
 	out := contract.TableFiles()
 	maps.Copy(out, contract.ProjectTableFiles())
+	maps.Copy(out, contract.StandingTableFiles())
 	return out
 }
 

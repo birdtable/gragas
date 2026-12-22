@@ -23,7 +23,7 @@ func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (por
 	if err != nil {
 		return nil, err
 	}
-	return s.Load(ctx, append(contract.Tables(), contract.CopyTables()...), checks, link.StandingDefinitions(), files)
+	return s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.CopyTables()), checks, link.StandingDefinitions(), files)
 }
 
 // storeLoad binds format.StoreLoad to the Store port p holds.

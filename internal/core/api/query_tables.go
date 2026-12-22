@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -33,17 +34,36 @@ func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.
 // rules in its bundle alone.
 func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (string, []model.StoreFile, error) {
 	if l.Pin.Version == "" {
-		if _, err := pinnedBook(ctx, p, l, ask.NamesFile); err != nil {
+		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
+		if err != nil {
 			return "", nil, err
 		}
-		return bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
+		dir, files, err := bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
+		if err != nil {
+			return "", nil, err
+		}
+		g, err := proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Releases.Contracts))
+		if err != nil {
+			return "", nil, fmt.Errorf("read the proof grid: %w", err)
+		}
+		// status reads no chain in a project, so nothing is blocked here.
+		facts, err := standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), model.Chain{})
+		return dir, append(files, facts...), err
 	}
-	got, _, err := releaseAtLock(ctx, p, l, ask)
+	got, book, err := releaseAtLock(ctx, p, l, ask)
 	if err != nil {
 		return "", nil, err
 	}
 	files, err := releaseTables(p.Tree, got.held, l.Pin)
-	return "", files, err
+	if err != nil {
+		return "", nil, err
+	}
+	g, _, err := releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Releases.Contracts))
+	if err != nil {
+		return "", nil, err
+	}
+	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
+	return "", append(files, facts...), err
 }
 
 // releaseTables are the table files the held release lists at its root, each

@@ -26,7 +26,7 @@ func (e *QueryRefused) Unwrap() error { return e.Err }
 // project: a query of a project's tables is refused there. A rulebook kept in
 // the old form is ErrNotReady, since the store reads tables alone, and so is
 // one the store refuses. It writes nothing.
-func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string, q model.QueryAsk) (model.QueryAnswer, error) {
+func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string, contracts port.Schema, q model.QueryAsk) (model.QueryAnswer, error) {
 	if err := ctx.Err(); err != nil {
 		return model.QueryAnswer{}, err
 	}
@@ -34,11 +34,11 @@ func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string,
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	out, err := queryBook(ctx, p, root, q)
+	out, err := queryBook(ctx, p, root, contracts, q)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
-func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.QueryAsk) (model.QueryAnswer, error) {
+func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema, q model.QueryAsk) (model.QueryAnswer, error) {
 	files, err := queryPaths(q.Files, "", "")
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -50,7 +50,11 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, err := loadTables(ctx, p.Store, tables)
+	facts, err := bookStandingFiles(ctx, p, root, contracts)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	rb, err := loadTables(ctx, p.Store, append(tables, facts...))
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
