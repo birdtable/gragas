@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bdc4905bcd0781c606a120479d6b55454cf512b20817585d86b96557e96adf99`
+Listing digest: `sha256:f372b72421fe89eea24e5a7bb61e59669299be5ae7c44ca75ce079c1b0a0c8be`
 
-Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
+Listing sum: `42db7efbf8db96ee4f069ff9d5cc7b6741d74f898b1696882a1238ee2cca6309`
 
 ## internal/port
 
@@ -976,7 +976,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## internal/model/contract
 
-598 exported names.
+603 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1348,7 +1348,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `RuleScope` (type) **experimental**: `` struct{Parts []Slug `json:"parts,omitempty"`; Paths []Text `json:"paths,omitempty"`; Kinds []Slug `json:"kinds,omitempty"`} `` - RuleScope is has the shape the schema gives it.
 - `RuleScope.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RuleScope has no field for, under its exact name, is refused.
 - `RuleScope.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RuleScope.
-- `Rulebook` (type) **experimental**: `` struct{Name Slug `json:"name"`; Version Semver `json:"version"`; Kind RulebookKind `json:"kind"`; Licences RulebookLicences `json:"licences"`; Language Language `json:"language"`; DocsURL *URL `json:"docs_url,omitempty"`; ExplorerURL *URL `json:"explorer_url,omitempty"`; Extends *RulebookExtends `json:"extends,omitempty"`; Imports []RulebookImports `json:"imports,omitempty"`; Owners []Text `json:"owners"`; Governance RulebookGovernance `json:"governance"`; Format int `json:"format"`; Successor *Slug `json:"successor,omitempty"`} `` - Rulebook is Rulebook: the identity a document carries (entity, spec 16.1).
+- `Rulebook` (type) **experimental**: `` struct{Name Slug `json:"name"`; Version Semver `json:"version"`; Kind RulebookKind `json:"kind"`; Licences RulebookLicences `json:"licences"`; Language Language `json:"language"`; DocsURL *URL `json:"docs_url,omitempty"`; ExplorerURL *URL `json:"explorer_url,omitempty"`; Extends *RulebookExtends `json:"extends,omitempty"`; Imports []RulebookImports `json:"imports,omitempty"`; Owners []Text `json:"owners"`; Governance RulebookGovernance `json:"governance"`; Format int `json:"format"`; HandWrittenPresets []Slug `json:"hand_written_presets,omitempty"`; Successor *Slug `json:"successor,omitempty"`} `` - Rulebook is Rulebook: the identity a document carries (entity, spec 16.1).
 - `Rulebook.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Rulebook has no field for, under its exact name, is refused.
 - `Rulebook.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Rulebook.
 - `RulebookExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`} `` - RulebookExtends is has the shape the schema gives it.
@@ -1522,9 +1522,14 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `TargetTypeSource` (const) **experimental**: `TargetType = "source"` - The values of TargetType.
 - `TargetTypeTelemetryRegistry` (const) **experimental**: `TargetType = "telemetry-registry"` - The values of TargetType.
 - `TargetTypeWorkflow` (const) **experimental**: `TargetType = "workflow"` - The values of TargetType.
-- `Term` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Definition Text `json:"definition"`; Literal TextOrEmpty `json:"literal,omitempty"`; Translations []Translation `json:"translations,omitempty"`} `` - Term is Term (entity, spec 16.1).
+- `Term` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Definition Text `json:"definition"`; Literal TextOrEmpty `json:"literal,omitempty"`; Status *TermStatus `json:"status,omitempty"`; Translations []Translation `json:"translations,omitempty"`} `` - Term is Term (entity, spec 16.1).
 - `Term.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Term has no field for, under its exact name, is refused.
 - `Term.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Term.
+- `TermStatus` (type) **experimental**: `string` - TermStatus is written only for a term that is not active.
+- `TermStatus.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TermStatus has no field for, under its exact name, is refused.
+- `TermStatus.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TermStatus.
+- `TermStatusActive` (const) **experimental**: `TermStatus = "active"` - The values of TermStatus.
+- `TermStatusRetired` (const) **experimental**: `TermStatus = "retired"` - The values of TermStatus.
 - `TestedSet` (type) **experimental**: `` struct{Tools []TestedSetTools `json:"tools"`; Plugins []TestedSetPlugins `json:"plugins,omitempty"`; Kits []TestedSetKits `json:"kits,omitempty"`; Adapters []TestedSetAdapters `json:"adapters,omitempty"`; MinimumEngine Semver `json:"minimum_engine"`} `` - TestedSet is Tested set of a release (entity, spec 16.1).
 - `TestedSet.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TestedSet has no field for, under its exact name, is refused.
 - `TestedSet.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TestedSet.
@@ -1579,7 +1584,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## explorer/packages/contract
 
-149 exported names.
+150 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1713,6 +1718,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `StructurePartsConcerns` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `TargetType` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Term` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Term (entity, spec 16.1)
+- `TermStatus` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `TestedSet` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Tested set of a release (entity, spec 16.1)
 - `TestedSetAdapters` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `TestedSetKits` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2019,3 +2025,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
 - step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `60f89a891daea715a59259b9f4df761c5e073e1505afc3fe660792b34b92eb1f` a release's identity carries the tools whose presets are written by hand: the contract's Rulebook gains HandWrittenPresets. Experimental.
+- step `9c50b4ca07662cc34ee5b35848de9ea04e9c9872f53a3835ef47ef53670d2d3c` a release's term says it is retired: the contract's Term gains Status, of the new type TermStatus. Experimental.

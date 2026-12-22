@@ -595,3 +595,7 @@ changes:
     reason: "a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental."
   - step: "846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b"
     reason: "model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental."
+  - step: "60f89a891daea715a59259b9f4df761c5e073e1505afc3fe660792b34b92eb1f"
+    reason: "a release's identity carries the tools whose presets are written by hand: the contract's Rulebook gains HandWrittenPresets. Experimental."
+  - step: "9c50b4ca07662cc34ee5b35848de9ea04e9c9872f53a3835ef47ef53670d2d3c"
+    reason: "a release's term says it is retired: the contract's Term gains Status, of the new type TermStatus. Experimental."
