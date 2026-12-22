@@ -39,8 +39,11 @@ type ChangelogEntry struct {
 
 // ChangelogRelease is one release's entries.
 type ChangelogRelease struct {
-	// Version and Date are the release's. Display only.
-	Version, Date string
+	// Version is the release's. Decides: an upgrade's plan shows the entries of
+	// each release after the one the lock holds.
+	Version string
+	// Date is the day of the release. Display only.
+	Date string
 	// Bump is the release's bump kind, "" where the engine has none.
 	Bump string
 	// Note is the release note in plain words (S75). Display only.

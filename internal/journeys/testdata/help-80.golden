@@ -38,7 +38,7 @@ $ gragas --help
     gragas check                               list the findings
     gragas check --json                        as one JSON document
     gragas upgrade                             show the plan
-    gragas upgrade --to 1.2.0                  plan the move to that release
+    gragas upgrade --to 1.2.0 --apply          move the project to that release
     gragas fetch                               say what it would fetch
     gragas fetch --apply                       fetch it
     gragas contract validate <file>            check a document
@@ -97,8 +97,8 @@ $ gragas --help
                                           and print its fingerprint
     rule [command]                        Add or change a rule, with its history
     tools                                 List the tools the rules bind to
-    upgrade [--flags]                     Show the plan of moving a project to a
-                                          newer release of its rulebook
+    upgrade [--flags]                     Move a project to a newer release of
+                                          its rulebook
     validate [--flags]                    Check a rulebook and list what is
                                           wrong in it
     version                               Print this build

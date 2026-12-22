@@ -15,10 +15,8 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -198,27 +196,14 @@ func (r *projectRead) readEntries(ctx context.Context, tool string, target model
 	if err != nil {
 		return nil, err
 	}
-	call, version, why := r.ask.Plugins.entries(book.Identity.Tested)(tool)
-	if why != "" {
-		return nil, errors.New(why)
+	if len(files) == 0 {
+		return r.ask.entriesOf(ctx, book.Identity.Tested, tool, plugin.Target(target), "", nil)
 	}
-	req := plugin.PlanRequest{ToolVersion: version, Config: []plugin.Config{}, Have: []plugin.Result{}, For: plugin.ForConfig, Target: plugin.Target(target)}
-	if len(files) > 0 {
-		data, err := r.p.Tree.Read(r.l.Root, files[0].Path)
-		if err != nil {
-			return nil, fmt.Errorf("%s cannot be read: %w", files[0].Path, err)
-		}
-		text := string(data)
-		if strings.ToValidUTF8(text, "") != text {
-			return nil, fmt.Errorf("%s is not UTF-8 text, so it is not given to the plugin", files[0].Path)
-		}
-		req.Config = []plugin.Config{{Path: files[0].Path, Data: &plugin.Bytes{Text: &text}}}
-	}
-	got, err := call(ctx, req)
+	data, err := r.p.Tree.Read(r.l.Root, files[0].Path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s cannot be read: %w", files[0].Path, err)
 	}
-	return got.Entries, nil
+	return r.ask.entriesOf(ctx, book.Identity.Tested, tool, plugin.Target(target), files[0].Path, data)
 }
 
 // toolRow is tool's row: its config files and the observation of each entry,

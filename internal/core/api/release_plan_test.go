@@ -89,13 +89,12 @@ func TestAPlanOfABlockedEntryIsRefused(t *testing.T) {
 	}
 }
 
-// TestAPlanOfASettledConflictIsRefusedInTheProjectsWords: a decision that names
-// the winner makes check green, and the release is refused all the same, in the
-// words a project's preset of an older bundle is refused in
-// (TestAReleaseWithAConflictItsBundleLeavesOpenMakesNoProjectPreset). It says
-// what to do, and nothing is written. Risk: a rulebook green at its author's
-// whose every project ends not ready.
-func TestAPlanOfASettledConflictIsRefusedInTheProjectsWords(t *testing.T) {
+// TestAPlanOfASettledConflictIsRefused: a decision that names
+// the winner makes check green, and the release is refused all the same, since
+// its bundle would not say which rule ships. It says what to do, and nothing is
+// written. Risk: a rulebook green at its author's whose release holds a conflict
+// no project can settle.
+func TestAPlanOfASettledConflictIsRefused(t *testing.T) {
 	t.Parallel()
 	p, root := fixtureWorldIn(t, "repo", settledFixture(t), porttest.Repo{})
 	got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
@@ -117,8 +116,8 @@ func TestAPlanOfASettledConflictIsRefusedInTheProjectsWords(t *testing.T) {
 	}
 }
 
-// unsaid is how the release and a project's preset each say that the bundle of
-// version holds a conflict and not its winner.
+// unsaid is how the release says that the bundle of version holds a conflict and
+// not its winner.
 func unsaid(version string) string {
 	return ", and the bundle of release " + version + " does not say which of them ships"
 }

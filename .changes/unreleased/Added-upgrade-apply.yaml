@@ -1,0 +1,3 @@
+kind: Added
+body: '**`gragas upgrade --apply` moves a project to the next release.** `gragas upgrade` showed the plan and wrote nothing. With `--apply` it now writes the pin, the lock, the waivers the move re-keys or closes, this machine''s state file and one line of the project''s history, all of them or none. A file that changed after the plan was made is refused, exit code 5.'
+time: 2026-12-22T08:20:00.000000000+01:00

@@ -53,7 +53,7 @@ The list holds each path as the tag holds it and no time, so the same release is
 
 ## Fetched code
 
-A parent's and an import's checker code are read from them once they are fetched. Until then nothing is fetched, so on a live run neither the import's half nor the overlay's rule against its parent is checked; a declaration by reference, the rulebook's own file, is read and listed now. No fix sends the author back to the finding they came from.
+A parent's and an import's checker code are read from their releases in the releases cache. A release the cache does not hold is left out with a notice, so on that run neither the import's half nor the overlay's rule against its parent is checked; a declaration by reference, the rulebook's own file, is read and listed now. No fix sends the author back to the finding they came from.
 
 ## Example
 

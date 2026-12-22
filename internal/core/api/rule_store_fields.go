@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -68,8 +69,8 @@ type ruleTagRow struct {
 	TagID  string       `json:"tag_id"`
 }
 
-// ownerTags are the ids of the tags of dimension owner.
-func (b *ruleStoreBook) ownerTags() (map[string]bool, error) {
+// tagsOf are the ids of the tags of a dimension.
+func (b *ruleStoreBook) tagsOf(dimension string) (map[string]bool, error) {
 	out := map[string]bool{}
 	r := jsonl.NewReader(bytes.NewReader(b.files[ruleStoreTags]))
 	for {
@@ -81,7 +82,7 @@ func (b *ruleStoreBook) ownerTags() (map[string]bool, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", ruleStoreTags, err)
 		}
-		if id, ok := row["tag_id"].(string); ok && row["dimension_id"] == ownerDimension {
+		if id, ok := row["tag_id"].(string); ok && row["dimension_id"] == dimension {
 			out[id] = true
 		}
 	}
@@ -90,7 +91,7 @@ func (b *ruleStoreBook) ownerTags() (map[string]bool, error) {
 // ownerOf is who answers for the rule: the name in its owner tag, "" when it
 // has none, the names joined by commas when it has several.
 func (b *ruleStoreBook) ownerOf(id model.RuleID) (string, error) {
-	owners, err := b.ownerTags()
+	owners, err := b.tagsOf(ownerDimension)
 	if err != nil {
 		return "", err
 	}
@@ -115,7 +116,7 @@ func (b *ruleStoreBook) ownerOf(id model.RuleID) (string, error) {
 // retag is rule_tags.jsonl with the rule's owner tags replaced by the tag of
 // name, or taken away when name is "". The tag itself is a row a person writes.
 func (b *ruleStoreBook) retag(id model.RuleID, name string) (model.RuleWrite, []movedLine, error) {
-	owners, err := b.ownerTags()
+	owners, err := b.tagsOf(ownerDimension)
 	if err != nil {
 		return model.RuleWrite{}, nil, err
 	}
@@ -216,11 +217,28 @@ func (b *ruleStoreBook) shown(moved []movedLine, entry []byte) ([]string, error)
 	rows = append(rows, row{ruleStoreHistory, " adds: ", entry})
 	out := make([]string, 0, len(rows))
 	for _, r := range rows {
-		line, err := maskRow(b.names, r.line)
-		if err != nil {
-			return nil, maskErr(b.names, fmt.Errorf("show the row of %s: %w", r.file, err))
+		// A line of the ids file is an id and no row of a table.
+		line := b.names.Mask(strings.TrimSpace(string(r.line)))
+		if r.file != format.LockFile {
+			var err error
+			if line, err = maskRow(b.names, r.line); err != nil {
+				return nil, maskErr(b.names, fmt.Errorf("show the row of %s: %w", r.file, err))
+			}
 		}
 		out = append(out, r.file+r.says+line)
 	}
 	return out, nil
+}
+
+// hasPart refuses a part that none of the rulebook's part tags names.
+func (b *ruleStoreBook) hasPart(part string) error {
+	tags, err := b.tagsOf(format.PartDimension)
+	if err != nil {
+		return err
+	}
+	parts := slices.Sorted(maps.Keys(tags))
+	if _, none := format.NoPart(model.RuleID(part), parts); !none {
+		return nil
+	}
+	return &model.RuleRefused{Msg: b.names.Mask(fmt.Sprintf("the rulebook has no part %q", part)), Hint: b.names.Mask("give --concern a part of tags.jsonl: " + strings.Join(parts, ", "))}
 }

@@ -25,7 +25,7 @@ const (
 // identity file, or the parts table of schema v2 when the owner's rulebook
 // is still in it; a project has its pin.
 func rulebookMarks() []string {
-	return []string{"rulebook.jsonl", "rulebook.yaml", "rulebook/parts.yaml"}
+	return []string{"rulebook.jsonl", "rulebook.yaml", "rulebook/rulebook.jsonl", "rulebook/parts.yaml"}
 }
 func projectMarks() []string { return []string{pinPath, oldPinPath} }
 
