@@ -260,7 +260,7 @@ func (s *source) heading(n *ast.Heading, seen map[string]bool) (Heading, bool) {
 		return Heading{}, false
 	}
 	plain := strings.TrimSpace(s.plain(n))
-	return Heading{Level: n.Level, Text: plain, Anchor: unique(Slug(plain), seen), Line: first}, true
+	return Heading{Level: n.Level, Text: plain, Anchor: Unique(Slug(plain), seen), Line: first}, true
 }
 
 // plain is the text of a node's inline children, markup removed.
@@ -297,9 +297,9 @@ func Slug(heading string) string {
 	return b.String()
 }
 
-// unique makes an anchor unique: a second "intro" is "intro-1", a third
+// Unique is slug as an anchor no other in used is, and takes it in used: a second "intro" is "intro-1", a third
 // "intro-2", and never an anchor already taken.
-func unique(slug string, used map[string]bool) string {
+func Unique(slug string, used map[string]bool) string {
 	cand := slug
 	for i := 1; used[cand]; i++ {
 		cand = fmt.Sprintf("%s-%d", slug, i)

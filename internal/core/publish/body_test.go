@@ -48,9 +48,17 @@ func TestASectionsBodyRunsNothing(t *testing.T) {
 
 func TestEqualHeadingsGetAnchorsOfTheirOwn(t *testing.T) {
 	t.Parallel()
-	taken := map[string]bool{}
-	got := []string{anchorOf("A b", taken), anchorOf("A b", taken), anchorOf("A b", taken)}
-	if want := []string{"a-b", "a-b-2", "a-b-3"}; !slices.Equal(got, want) {
-		t.Errorf("anchors = %v, want %v", got, want)
+	for _, tc := range []struct{ headings, want []string }{
+		{[]string{"Foo", "Foo", "Foo 1"}, []string{"foo", "foo-1", "foo-1-1"}},
+		{[]string{"Foo 1", "Foo", "Foo"}, []string{"foo-1", "foo", "foo-2"}},
+	} {
+		taken := map[string]bool{}
+		got := make([]string, len(tc.headings))
+		for i, h := range tc.headings {
+			got[i] = anchorOf(h, taken)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("anchors of %v = %v, want %v", tc.headings, got, tc.want)
+		}
 	}
 }

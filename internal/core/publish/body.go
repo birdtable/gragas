@@ -15,15 +15,9 @@ import (
 // file writes can stand on the page, and every other character is escaped.
 
 // anchorOf is the anchor a heading of a page gets after those in taken: its
-// slug, and for the second of two equal headings the slug with -2.
+// slug, numbered as the docs hosts number an equal one.
 func anchorOf(heading string, taken map[string]bool) string {
-	slug := markdown.Slug(heading)
-	anchor := slug
-	for n := 2; taken[anchor]; n++ {
-		anchor = slug + "-" + strconv.Itoa(n)
-	}
-	taken[anchor] = true
-	return anchor
+	return markdown.Unique(markdown.Slug(heading), taken)
 }
 
 // bodyWriter writes a body; own holds the anchors of the page's own headings.
