@@ -167,6 +167,9 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 	for _, r := range order {
 		proof = append(proof, fmt.Sprintf("%s: %d", r, results[r]))
 	}
+	if n := plan.LeftOut; n > 0 {
+		proof = append(proof, fmt.Sprintf("left out as out of date: %s, which proof_pass_rate does not count: gragas prove --apply", model.Plural(n, "result")))
+	}
 	for _, h := range plan.Bundle.Health {
 		// an absent number says why, so it is never read as a 0 or as left out
 		said := h.Reason
