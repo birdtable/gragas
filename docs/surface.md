@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:21341ede3faf46e338cd2c9517bd0aa6536110deacd83eb5c203104c0add9c8d`
+Listing digest: `sha256:2569907c2daaf153f3b980addf273b08d1270df8e05da6d92f8bcdab42ca83b1`
 
-Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
+Listing sum: `82d2f67a35484550ac6d60bad27dea63656fe46ddd9de06a9b49c8b3c22d5319`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
 
 ## internal/model
 
-748 exported names.
+750 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -238,7 +238,7 @@ Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
 - `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
-- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
+- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Chain Chain `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
 - `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
 - `BundleGap` (type) **experimental**: `` struct{Field string `json:"field"`; Why string `json:"why"`} `` - BundleGap is one field of 16.9 the bundle cannot fill.
 - `BundleNumber` (type) **experimental**: `` struct{Name string `json:"name"`; Value *float64 `json:"value,omitempty"`; Reason string `json:"reason,omitempty"`} `` - BundleNumber is one of the release's seven health numbers.
@@ -260,8 +260,9 @@ Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
 - `Cell` (type) **experimental**: `struct{Binding string; ToolVersion string; Result Truth; Rung int; Level RunLevel; Adapter string; Reason Reason; Inputs Digest; Tool string; Reached ProofLevel}` - Cell is one cell of the proof grid: the result of one binding under one tool version.
 - `Cell.Key` (method) **experimental**: `func() CellKey` - Key is the key of c.
 - `CellKey` (type) **experimental**: `struct{Binding string; ToolVersion string}` - CellKey is what a cell is found by: its binding and its tool version.
-- `Chain` (type) **experimental**: `` struct{Conflicts []Conflict `json:"conflicts"`} `` - Chain is the resolved chain as the standing of a rule reads it (S32's third input): the conflicts of the resolved rulebook, of which the open ones block the bindings they name.
+- `Chain` (type) **experimental**: `` struct{Conflicts []Conflict `json:"conflicts"`; Tightened []BindingRef `json:"-"`} `` - Chain is the resolved chain as the standing of a rule reads it (S32's third input): the conflicts of the resolved rulebook, of which the open ones block the bindings they name.
 - `Chain.Blocks` (method) **experimental**: `func(ref BindingRef) bool` - Blocks says whether a binding is in an open conflict.
+- `Chain.Withholds` (method) **experimental**: `func(ref BindingRef) bool` - Withholds says whether no preset holds the binding: a tighter one replaces it, or it is in a conflict, open or resolved, and another statement of the entry ships or none does.
 - `ChainLayer` (type) **experimental**: `` struct{Name string `json:"name"`; Book Book `json:"-"`} `` - ChainLayer is one layer of a chain, supplied as a value: the rulebook as read, under the name the chain knows it by.
 - `Change` (type) **experimental**: `struct{Entity string; Field string; Before string; After string}` - A Change is one entity or field that a plan changes, with its value before and after as text.
 - `ChangeAdded` (const) **experimental**: `ChangeKind = "added"` - The kinds of change an entry carries.
@@ -314,9 +315,9 @@ Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
 - `ConfigRead` (type) **experimental**: `` struct{Target TargetType `json:"target"`; Argv []string `json:"argv,omitempty"`; Files *FileRead `json:"files,omitempty"`; Format ConfigFormat `json:"format"`; Entries EntryMap `json:"entries"`} `` - ConfigRead is how one target type's effective config is read.
 - `ConfigYAML` (const) **experimental**: `ConfigFormat = "yaml"` - The two config forms.
 - `ConfirmRule` (type) **experimental**: `struct{ID string; Files PlanFiles}` - ConfirmRule is the request of rule confirm: an active rule is read again by whoever runs the command, and its review-by date moves a review cadence on.
-- `Conflict` (type) **experimental**: `` struct{Entry EntryRef `json:"entry"`; Differs []string `json:"differs"`; Sides []ConflictSide `json:"sides"`; Winner RuleID `json:"winner,omitempty"`} `` - Conflict is one entry two or more bindings of the resolved rulebook set differently.
+- `Conflict` (type) **experimental**: `` struct{Entry EntryRef `json:"entry"`; Differs []string `json:"differs"`; Sides []ConflictSide `json:"sides"`; Winner RuleID `json:"winner,omitempty"`; TrialNamed RuleID `json:"-"`} `` - Conflict is one entry two or more bindings of the resolved rulebook set differently.
 - `Conflict.Open` (method) **experimental**: `func() bool` - Open says whether the conflict blocks its bindings.
-- `ConflictSide` (type) **experimental**: `` struct{Ref BindingRef `json:"-"`; Rule RuleID `json:"rule"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`} `` - ConflictSide is one binding of a conflicting entry, with the rule that holds it.
+- `ConflictSide` (type) **experimental**: `` struct{Ref BindingRef `json:"-"`; Ships bool `json:"-"`; Rule RuleID `json:"rule"`; Target TargetType `json:"target,omitempty"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`} `` - ConflictSide is one binding of a conflicting entry, with the rule that holds it.
 - `ConflictsCheck` (const) **experimental**: `= EnginePart + ".conflicts.1"` - ConflictsCheck is the id every result of conflicts carries in SARIF, listed in the tool's checks.
 - `ConflictsListing` (type) **experimental**: `` struct{Dir string `json:"dir"`; Conflicts []Conflict `json:"conflicts"`} `` - ConflictsListing is what the conflicts command lists: the entry conflicts of the rulebook, open and resolved.
 - `ConflictsListing.Open` (method) **experimental**: `func() int` - Open is how many conflicts block their bindings.
@@ -710,6 +711,7 @@ Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
 - `ReasonLimitHit` (const) **experimental**: `Reason = "limit hit"` - The reasons a cell was not run.
 - `ReasonNoPair` (const) **experimental**: `Reason = "no pair"` - The reasons a cell was not run.
 - `ReasonSandboxMissing` (const) **experimental**: `Reason = "sandbox missing"` - ReasonSandboxMissing is the sandboxed level asked for and the machine has no sandbox to give (port.ErrUnavailable from Prepare).
+- `ReasonToolFailed` (const) **experimental**: `Reason = "tool failed"` - ReasonToolFailed is a tool that is there and started, and gave no result: it rejected its config, ended with a code its plugin does not know, or did not run over the examples.
 - `ReasonToolMissing` (const) **experimental**: `Reason = "tool missing"` - The reasons a cell was not run.
 - `Reasoning` (type) **experimental**: `` struct{Definition string `json:"definition,omitempty"`; Pros []string `json:"pros,omitempty"`; Cons []string `json:"cons,omitempty"`; Decision string `json:"decision,omitempty"`} `` - Reasoning is the explanation of a rule.
 - `Reasons` (func) **experimental**: `func() []Reason` - Reasons are the reasons a cell was not run, in the order of the contract.
@@ -952,7 +954,7 @@ Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
 
 ## internal/model/contract
 
-577 exported names.
+578 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1126,6 +1128,7 @@ Listing sum: `f744abf42483b66ba608a6ade4aca358bc190796e715041a0231ce4893a67718`
 - `ProofResultReasonLimitHit` (const) **experimental**: `ProofResultReason = "limit hit"` - The values of ProofResultReason.
 - `ProofResultReasonNoPair` (const) **experimental**: `ProofResultReason = "no pair"` - The values of ProofResultReason.
 - `ProofResultReasonSandboxMissing` (const) **experimental**: `ProofResultReason = "sandbox missing"` - The values of ProofResultReason.
+- `ProofResultReasonToolFailed` (const) **experimental**: `ProofResultReason = "tool failed"` - The values of ProofResultReason.
 - `ProofResultReasonToolMissing` (const) **experimental**: `ProofResultReason = "tool missing"` - The values of ProofResultReason.
 - `ProofResultRunLevel` (type) **experimental**: `string` - ProofResultRunLevel is has the shape the schema gives it.
 - `ProofResultRunLevel.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResultRunLevel has no field for, under its exact name, is refused.
@@ -1964,3 +1967,6 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
 - step `ec9184192c3ae64220fbeea2ae2d78db62107e53c23d1b2eba6bc637be12ad52` The project's waivers, baselines, manifest and state files are JSON: their model records carry json tags, over the pin's one list of tags and the refusal rows. Experimental.
 - step `dc30736b994f96dbd7c2b9f6031ba9f9ddd4cc2322a447cf103d99916a719fd5` a project check names the record files an earlier gragas wrote: model gains GateUnreadRecord, a waivers or baselines file that is no longer read, after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental.
+- step `e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea` a proof cell that was not run may say tool failed: model.ReasonToolFailed and its contract value, for a tool that started and gave no result. Experimental.
+- step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
+- step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.

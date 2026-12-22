@@ -47,6 +47,22 @@ func PluginNext(err error) (string, bool) {
 	return "", false
 }
 
+// presetChain is the resolved chain of book, the rulebook at root, as its
+// check reads it: what its presets hold is what its check judged. A tool no
+// plugin serves ranks no value and writes no preset, so its two texts are two
+// values and the read goes on; a plugin that is refused, or fails to open,
+// rank or close, ends it (fail closed).
+func presetChain(ctx context.Context, p port.Ports, root model.Root, book model.Book) (model.Chain, error) {
+	rk := newRankers(p.Plugins, root).reading(book.Identity)
+	chain := link.ChainOf(book, rk.of(ctx))
+	if err := rk.close(); err != nil {
+		if _, ok := errors.AsType[*UnservedTools](err); !ok {
+			return model.Chain{}, err
+		}
+	}
+	return chain, nil
+}
+
 // rankers are the rank ops of the plugins installed under root, by the tool
 // each serves. Nothing is opened until a value is ranked: a read whose values
 // are all the same as text calls no plugin. The first rank opens every

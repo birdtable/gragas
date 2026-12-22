@@ -60,6 +60,7 @@ export const defaultMessages = {
   "proof.reason.tool-missing": "tool missing",
   "proof.reason.limit-hit": "limit hit",
   "proof.reason.sandbox-missing": "sandbox missing",
+  "proof.reason.tool-failed": "tool failed",
 
   "release.unreleased": "unreleased",
   "count.rules": { one: "{count} rule", other: "{count} rules" },
