@@ -27,7 +27,9 @@ func OldPinNext(err error, again string, line func([]string) (string, error)) st
 }
 
 // ProjectNext is the line to type after a project run ended not ready on
-// err, a pin that did not load, or "" when err is not one: for a pin refused
+// err, a pin that did not load, or "" when err is not one: for a cached copy
+// that is not its release (*project.CopyRefused), copyHint's line, since no
+// edit of the pin mends a copy that changed; for a pin refused otherwise
 // (*project.PinError), the edit at the pin's file and line, then again, the
 // run to type once the pin is mended; for a pin newer than this gragas reads
 // (*project.PinNotReady), the gragas to install; for a project not there to
@@ -41,6 +43,9 @@ func ProjectNext(err error, again string, line func([]string) (string, error)) s
 		if typed, lerr := line(old.Init); lerr == nil {
 			return typed
 		}
+	}
+	if next, ok := copyHint(err); ok {
+		return next
 	}
 	if pe, ok := errors.AsType[*project.PinError](err); ok {
 		at := pe.Path

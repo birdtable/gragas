@@ -52,18 +52,20 @@ func lockedHint(err error, l project.Loaded) string {
 
 // copyHint is the way on from err, a project not loaded since the cached copy
 // of its release is not the one its pin or its lock names, and whether err is
-// one. fetch puts the pin's release in the place of a copy that changed, and
-// refuses one whose source has another hash too. The lock's release, where the
-// pin was bumped past it, is fetched again by upgrade alone.
+// one: a line to type, the same for a command that ends refused on it and for
+// one that ends not ready. fetch puts the pin's release in the place of a copy
+// that changed, and refuses one whose source has another hash too, which err's
+// words name the way out of. The lock's release, where the pin was bumped past
+// it, is fetched again by upgrade alone.
 func copyHint(err error) (hint string, ok bool) {
 	c, ok := errors.AsType[*project.CopyRefused](err)
 	switch {
 	case !ok:
 		return "", false
 	case c.Locked:
-		return "run gragas upgrade", true
+		return "gragas upgrade", true
 	}
-	return "run " + project.FetchLine + ", or " + holdHint(sourceOf(c.Pin, c.Path)), true
+	return project.FetchLine, true
 }
 
 // ledgerStop is a ledger command over a release gragas refuses: it ends

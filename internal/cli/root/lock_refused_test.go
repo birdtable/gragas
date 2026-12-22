@@ -45,7 +45,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 					t.Fatal(err)
 				}
 				w.Seed(string(held.Root), map[string]string{"planted.yaml": "x: 1\n"})
-			}, model.Refused, exit.Refused, "the copy changed after it was fetched", "run gragas fetch --apply, or " + hold},
+			}, model.Refused, exit.Refused, "hold it to the one the maintainer of demo gives", "gragas fetch --apply"},
 			"not fetched": {nil, model.NotReady, exit.NotReady, "is not in the releases cache", ""},
 		} {
 			for _, asJSON := range []bool{false, true} {

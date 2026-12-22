@@ -44,7 +44,7 @@ func TestACopyThatChangedIsRefusedAndTheWayOnMendsIt(t *testing.T) {
 				fetchedInto(t, w, sum)
 				return u, w
 			},
-			next: "run gragas fetch --apply, or " + holdThePin,
+			next: "gragas fetch --apply",
 			mend: func(t *testing.T, w *porttest.World, _ upProject) error {
 				t.Helper()
 				_, err := coreapi.FetchAt(t.Context(), w.Ports(), upRepo, pinFile, coreapi.FetchAsk{})
@@ -63,7 +63,7 @@ func TestACopyThatChangedIsRefusedAndTheWayOnMendsIt(t *testing.T) {
 				}
 				return u, w
 			},
-			next: "run gragas upgrade",
+			next: "gragas upgrade",
 			mend: func(t *testing.T, w *porttest.World, u upProject) error {
 				t.Helper()
 				_, r, err := upgradeIn(t, w, u)
@@ -83,7 +83,7 @@ func TestACopyThatChangedIsRefusedAndTheWayOnMendsIt(t *testing.T) {
 				if err != nil || r == nil {
 					t.Fatalf("got %+v, %v; want a refusal", r, err)
 				}
-				if r.Word() != model.Refused || !strings.Contains(r.Observed(), "the cached release 1.0.0 of fixture-parent") || !strings.HasPrefix(r.Hint(), c.next) {
+				if r.Word() != model.Refused || !strings.Contains(r.Observed(), "the cached release 1.0.0 of fixture-parent") || r.Hint() != c.next {
 					t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), c.next)
 				}
 				if err := c.mend(t, w, u); err != nil {
@@ -135,7 +135,7 @@ func TestACopyThatChangesBeforeThePlanIsRefused(t *testing.T) {
 			plantedIn(t, w, upFrom, "1.0.0")
 			out := ch.Apply(t.Context(), "")
 			next, refused := coreapi.OverARefusedRelease(out)
-			if want := "run gragas fetch --apply, or " + holdThePin; !refused || !strings.HasPrefix(next, want) || len(out.Changes) != 0 {
+			if want := "gragas fetch --apply"; !refused || next != want || len(out.Changes) != 0 {
 				t.Errorf("a release refused %v, next %q (%+v); want true, %q", refused, next, out, want)
 			}
 		})
@@ -149,7 +149,7 @@ func TestACopyThatChangesBeforeThePlanIsRefused(t *testing.T) {
 // Planted failure: the first read taken for a project that is not ready.
 func TestASwitchOverACopyThatChangedIsRefused(t *testing.T) {
 	t.Parallel()
-	const next = "run gragas fetch --apply, or " + holdThePin
+	const next = "gragas fetch --apply"
 	asked := func(t *testing.T) (*porttest.World, func() (*coreapi.Change, *model.Refusal, error)) {
 		t.Helper()
 		w, _, toHash := switchWorld(t, "fixture-parent", "globex", true)
@@ -168,7 +168,7 @@ func TestASwitchOverACopyThatChangedIsRefused(t *testing.T) {
 		if err != nil || r == nil {
 			t.Fatalf("got %+v, %v; want a refusal", r, err)
 		}
-		if r.Word() != model.Refused || !strings.Contains(r.Observed(), "the cached release 0.9.0 of fixture-parent") || !strings.HasPrefix(r.Hint(), next) {
+		if r.Word() != model.Refused || !strings.Contains(r.Observed(), "the cached release 0.9.0 of fixture-parent") || r.Hint() != next {
 			t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), next)
 		}
 		if _, err := coreapi.FetchAt(t.Context(), w.Ports(), switchRepo, pinFile, coreapi.FetchAsk{}); err != nil {
@@ -188,7 +188,7 @@ func TestASwitchOverACopyThatChangedIsRefused(t *testing.T) {
 		plantedIn(t, w, switchFrom, "0.9.0")
 		ch.Confirm("globex")
 		out := ch.Apply(t.Context(), "")
-		if way, refused := coreapi.OverARefusedRelease(out); !refused || !strings.HasPrefix(way, next) || len(out.Changes) != 0 {
+		if way, refused := coreapi.OverARefusedRelease(out); !refused || way != next || len(out.Changes) != 0 {
 			t.Errorf("a release refused %v, next %q (%+v); want true, %q", refused, way, out, next)
 		}
 	})

@@ -1,0 +1,8 @@
+kind: Fixed
+body: >-
+  **`gragas check`, `gragas status`, `gragas explain` and `gragas tools` name the command that mends a cached release that
+  changed.** Their next step was to edit the pin, which mends no copy. It is now `gragas fetch --apply` for the release
+  the pin names, and `gragas upgrade` for the lock's release where the pin was moved past the lock. If the fetch refuses
+  the release too, the answer says to hold the pin's content_hash to the one the maintainer gives. The exit code stays 4.
+  `gragas waive`, `gragas baseline` and `gragas preset` name the same next step.
+time: 2026-12-22T16:00:00.000000000+01:00
