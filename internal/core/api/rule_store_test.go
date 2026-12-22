@@ -24,7 +24,7 @@ func ruleStoreWorld(t *testing.T, rules string) (*porttesting.World, port.Ports,
 	w := porttesting.NewWorld(t)
 	w.SeedStore(porttesting.StoreSeed{})
 	w.Instant(ruleStoreAt())
-	files := map[string]string{"history.jsonl": ""}
+	files := map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n"}
 	if rules != "" {
 		files["rules.jsonl"] = rules
 	}

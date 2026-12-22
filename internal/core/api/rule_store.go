@@ -62,7 +62,9 @@ type ruleChange struct {
 // ruleStoreBook is the rulebook as a rule command reads it: the bytes of the
 // two files it may change, and the store loaded over every file of the book.
 type ruleStoreBook struct {
-	root    model.Root
+	root model.Root
+	// dir is the rulebook's folder below root, "" for root itself.
+	dir     string
 	files   map[string][]byte
 	rules   []byte
 	history []byte
@@ -107,7 +109,7 @@ func PlanRuleNew(ctx context.Context, p port.Ports, root model.Root, who string,
 		return nil, fmt.Errorf("write the rule's line: %w", err)
 	}
 	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.RuleID), After: model.Lifecycle{Status: rule.Status}}
-	w := model.RuleWrite{Path: ruleStoreRules, Data: line, Append: true, Before: digestOrNone(b.rules)}
+	w := model.RuleWrite{Path: below(b.dir, ruleStoreRules), Data: line, Append: true, Before: digestOrNone(b.rules)}
 	return b.plan(ctx, ruleSigned{p, who, at}, ruleChange{command: "rule new --part " + req.Part + " --concern " + req.Concern + " --strength " + string(req.Strength) + " --statement " + strconv.Quote(req.Statement), summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, w: w})
 }
 

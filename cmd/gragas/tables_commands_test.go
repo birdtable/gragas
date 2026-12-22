@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -228,6 +230,50 @@ func TestCheckNamesARulePastItsZeroByDate(t *testing.T) {
 		commit()
 		if _, said := run("check"); strings.Contains(said, overdue) != c.want {
 			t.Errorf("check over %s says the date passed = %v, want %v\n%s", c.row, !c.want, c.want, said)
+		}
+	}
+}
+
+// TestTheRuleCommandsChangeTheRulebooksOwnTables: with the tables in
+// rulebook/, rule new, edit and retire read and write them there, run from the
+// repository's root or from inside the folder.
+// Risk: from the root they take the folder they run in for the rulebook, give
+// a number a rule already has and leave a second set of tables behind.
+func TestTheRuleCommandsChangeTheRulebooksOwnTables(t *testing.T) {
+	t.Parallel()
+	cfg, dir, _, _ := tablesProject(t)
+	book := filepath.Join(dir, "rulebook")
+	if err := os.Mkdir(book, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	names, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	if err != nil || len(names) == 0 {
+		t.Fatalf("the new rulebook's tables: %v, %v", names, err)
+	}
+	for _, name := range names {
+		if err := os.Rename(name, filepath.Join(book, filepath.Base(name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		from, made string
+		args       []string
+	}{
+		{dir, "base.general.2", []string{"rule", "new", "--concern", "base.general", "--statement", "Name it.", "--strength", "may", "--apply"}},
+		{book, "base.general.3", []string{"rule", "new", "--concern", "base.general", "--statement", "Test it.", "--strength", "may", "--apply"}},
+		{dir, "Say why it is so.", []string{"rule", "edit", "base.general.1", "--statement", "Say why it is so.", "--apply"}},
+		{book, "Name it well.", []string{"rule", "edit", "base.general.2", "--statement", "Name it well.", "--apply"}},
+		{dir, `"retired"`, []string{"rule", "retire", "base.general.3", "--apply"}},
+	} {
+		_, code, said := loadsOf(t, cfg, c.from, c.args...)
+		rules, err := os.ReadFile(filepath.Join(book, "rules.jsonl"))
+		if code != 0 || err != nil || !strings.Contains(string(rules), c.made) {
+			t.Errorf("gragas %v in %s: exit %d, %v, want rulebook/rules.jsonl to hold %s\n%s\n%s", c.args, c.from, code, err, c.made, rules, said)
+		}
+	}
+	for _, name := range []string{"rules.jsonl", "history.jsonl"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s beside rulebook/: %v, want none", name, err)
 		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -23,15 +24,19 @@ func digestOrNone(data []byte) model.Digest {
 	return model.Digest(digest.Prefixed(data))
 }
 
-// readRuleBook reads every file of the rulebook the tables name, and the
-// history, through the Tree.
+// readRuleBook finds the rulebook of tables below root and reads every file the
+// tables name, and the history, from its folder, through the Tree.
 func readRuleBook(p port.Ports, root model.Root) (*ruleStoreBook, error) {
-	if _, err := findBook(p.Tree, root); errors.Is(err, errBothForms) {
+	at, err := findBook(p.Tree, root)
+	switch {
+	case errors.Is(err, format.ErrNoBook), err == nil && !at.tables:
+		return nil, &model.RuleRefused{Msg: "there is no rulebook of tables here", Hint: "run it in the rulebook's repository, or give its folder with -C"}
+	case err != nil:
 		return nil, err
 	}
-	b := &ruleStoreBook{root: root, files: map[string][]byte{}}
+	b := &ruleStoreBook{root: root, dir: at.dir, files: map[string][]byte{}}
 	for _, name := range contract.TableFiles() {
-		data, err := p.Tree.Read(root, name)
+		data, err := p.Tree.Read(root, below(b.dir, name))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
@@ -41,7 +46,7 @@ func readRuleBook(p port.Ports, root model.Root) (*ruleStoreBook, error) {
 		}
 	}
 	b.rules = b.files[ruleStoreRules]
-	data, err := p.Tree.Read(root, ruleStoreHistory)
+	data, err := p.Tree.Read(root, below(b.dir, ruleStoreHistory))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", ruleStoreHistory, err)
 	}
@@ -98,7 +103,7 @@ func (b *ruleStoreBook) rewrite(ctx context.Context, sg ruleSigned, target ruleT
 			after.ReplacedBy = *row.ReplacedBy
 		}
 		entry := model.HistoryEntry{Kind: kind, Entity: "rule:" + string(id), Before: &before, After: after}
-		w := model.RuleWrite{Path: ruleStoreRules, Data: bytes.Join(lines, nil), Before: digestOrNone(b.rules)}
+		w := model.RuleWrite{Path: below(b.dir, ruleStoreRules), Data: bytes.Join(lines, nil), Before: digestOrNone(b.rules)}
 		return b.plan(ctx, sg, ruleChange{command: command(), summary: kind + " " + string(id), rule: row, entry: entry, w: w})
 	}
 	return nil, &model.RuleRefused{Msg: fmt.Sprintf("there is no rule %s", id), Hint: "list the rules with gragas status"}
@@ -118,7 +123,7 @@ func (b *ruleStoreBook) plan(ctx context.Context, sg ruleSigned, ch ruleChange) 
 	if err != nil {
 		return nil, fmt.Errorf("write the history entry: %w", err)
 	}
-	writes := []model.RuleWrite{w, {Path: ruleStoreHistory, Data: line, Append: true, Before: digestOrNone(b.history)}}
+	writes := []model.RuleWrite{w, {Path: below(b.dir, ruleStoreHistory), Data: line, Append: true, Before: digestOrNone(b.history)}}
 	if err := b.loads(ctx, p, writes); err != nil {
 		return nil, err
 	}
@@ -135,7 +140,7 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 	var files []model.StoreFile
 	for name, data := range b.files {
 		for _, w := range writes {
-			if w.Path == name {
+			if w.Path == below(b.dir, name) {
 				data = withWrite(data, w)
 			}
 		}
@@ -143,8 +148,8 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 	}
 	if _, have := b.files[ruleStoreRules]; !have {
 		for _, w := range writes {
-			if w.Path == ruleStoreRules {
-				files = append(files, model.StoreFile{Name: w.Path, Data: withWrite(nil, w)})
+			if w.Path == below(b.dir, ruleStoreRules) {
+				files = append(files, model.StoreFile{Name: ruleStoreRules, Data: withWrite(nil, w)})
 			}
 		}
 	}

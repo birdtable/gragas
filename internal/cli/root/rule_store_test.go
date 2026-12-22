@@ -14,7 +14,7 @@ const storedRule = `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"g
 
 func ruleStoreRun(t *testing.T, args ...string) *journalProcess {
 	t.Helper()
-	j := newJournal(t, map[string]string{"rules.jsonl": storedRule, "history.jsonl": ""}, append([]string{"rule"}, args...)...)
+	j := newJournal(t, map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}, append([]string{"rule"}, args...)...)
 	j.sc.out.SeedStore(porttest.StoreSeed{})
 	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
 	j.p.History = func(string) (port.History, error) { return j.p.World.History, nil }
