@@ -840,6 +840,12 @@
     "summary": "Term (entity, spec 16.1)"
   },
   {
+    "name": "TermStatus",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "TestedSet",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

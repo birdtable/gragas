@@ -55,15 +55,39 @@ func seeing(tree port.Tree) *seen {
 
 func (s *seen) Read(root model.Root, p string) ([]byte, error) {
 	data, err := s.Tree.Read(root, p)
-	if err == nil && !s.at[p] {
-		s.at[p] = true
-		s.files = append(s.files, model.File{Path: p, Data: data})
+	if err == nil {
+		s.keep(p, data)
 	}
 	return data, err
 }
 
+// ReadWithin keeps what a bounded read answers, as Read does.
+func (s *seen) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
+	data, err := s.Tree.ReadWithin(root, p, limit, names)
+	if err == nil {
+		s.keep(p, data)
+	}
+	return data, err
+}
+
+func (s *seen) keep(p string, data []byte) {
+	if !s.at[p] {
+		s.at[p] = true
+		s.files = append(s.files, model.File{Path: p, Data: data})
+	}
+}
+
 // read is the files the load read, in the order it first read each.
 func (s *seen) read() []model.File { return s.files }
+
+// Reading is tree with every file read through it kept: the answered func
+// gives them, in the order first read. A load of a rulebook's tables, and of
+// what lies beside them, goes through one, so the names check is given every
+// file that was read and none has to be named to it.
+func Reading(tree port.Tree) (port.Tree, func() []model.File) {
+	s := seeing(tree)
+	return s, s.read
+}
 
 // Literals is what the names check blanks before it reads a line, for each
 // term that is not retired: its literal, the one bare name the rulebook may

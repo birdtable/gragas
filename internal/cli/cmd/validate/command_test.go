@@ -50,6 +50,12 @@ func (s *session) Line(argv []string) (string, error) { return strings.Join(argv
 func (s *session) Validate(context.Context) (model.Validation, error) {
 	return s.got, s.err
 }
+func (s *session) ApplyFlag() *bool { return new(bool) }
+func (s *session) Applying() bool   { return false }
+func (s *session) TableRewrite(context.Context) (model.TableRewrite, error) {
+	return model.TableRewrite{}, nil
+}
+
 func (s *session) Coverage(context.Context) (model.Coverage, error) {
 	return model.Coverage{}, nil
 }

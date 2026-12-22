@@ -89,13 +89,16 @@ type Who struct {
 // (go-files's ErrNotPlain): a file where a folder is, on Windows a path that
 // names a device or a pipe, or a link where none is followed.
 type Unsafe struct {
-	Observed string
-	Fix      []string
-	Owned    bool
-	Inside   string
-	Unjudged bool
-	Entry    bool
-	NotPlain bool
+	// mount and reason are a refused entry's own path and why it is refused,
+	// said without a path.
+	mount, reason string
+	Observed      string
+	Fix           []string
+	Owned         bool
+	Inside        string
+	Unjudged      bool
+	Entry         bool
+	NotPlain      bool
 }
 
 func (e *Unsafe) Error() string { return e.Observed }
@@ -243,7 +246,27 @@ const MountEntryFix = "name the folder the disk is mounted on itself, as root ma
 // MountFix's: ErrMountEntry wraps ErrMount, but the disk is not why, the
 // name the person gave is.
 func mountEntry(u *gotrust.Unsafe) *Unsafe {
-	return &Unsafe{Observed: "the mount " + u.Path + entryWords(u), Fix: []string{MountEntryFix}, Entry: true}
+	words := entryWords(u)
+	return &Unsafe{Observed: "the mount " + u.Path + words, Fix: []string{MountEntryFix}, Entry: true, mount: u.Path, reason: entryReason(words)}
+}
+
+// entryReason is why the entry whose words these are is refused, with no
+// path: go-files quotes the entry, and may name a folder above it, and either
+// can hold a login. Words not listed here say only that it is refused.
+func entryReason(words string) string {
+	for _, r := range []struct{ starts, reason string }{
+		{", which is not an absolute, clean path", "is not an absolute, clean path"},
+		{", which names nothing", "names nothing"},
+		{", and a name above it is not one only root may change", "is below a name that is not one only root may change"},
+		{", a link", "is a link, which any account that can change it points at another disk"},
+		{", whose mount cannot be told", "is on a mount that cannot be told"},
+		{", which is no mount's root", "is no mount's root: it names the disk beneath it, and lends that disk a pass"},
+	} {
+		if strings.HasPrefix(words, r.starts) {
+			return r.reason
+		}
+	}
+	return "is refused as a mount"
 }
 
 // entryWords is what go-files says of the entry u refuses, after its name:

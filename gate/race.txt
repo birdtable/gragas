@@ -12,6 +12,7 @@ internal/cli/cmd/journal
 internal/cli/cmd/plugin
 internal/cli/cmd/preset
 internal/cli/cmd/prove
+internal/cli/cmd/query
 internal/cli/cmd/release
 internal/cli/cmd/rule
 internal/cli/cmd/schema
@@ -28,6 +29,7 @@ internal/cli/run
 internal/config
 internal/config/testing
 internal/core/api
+internal/core/asking
 internal/core/audit
 internal/core/contract
 internal/core/format

@@ -7,15 +7,15 @@ plugin        tool    approved  note
 lint-a@1.0.0  lint-a  yes
 lint-a@1.1.0  lint-a  no
 lint-b@1.0.0          no        the plugin's digest is not the manifest's: lint-b 1.0.0 reads as
-                                sha256:7a8012117bc517daae34a23ed76d8292cb4bff3803ae92f30dd9ac210
-                                7aa633a, and its lock holds
-                                sha256:5e75f1b5a1f0132e025677f508091e8b8f9bcb9c2c853d44839df99bc
-                                79b4c74
+                                sha256:1738493de5be5adcbe06ea33e6cf98fa91b6bb58b951462f1d5ada224
+                                11996b8, and its lock holds
+                                sha256:473aa47f515ce1684aea59d2a44e34d637b9d9b3a1bf0aa403096f5e7
+                                35d28d1
 lint-c@1.0.0          no        the plugin's digest is not the manifest's: lint-c 1.0.0 reads as
-                                sha256:a26b463852f1355501e58ac89b98e8e9c99c6d5492ca70ebb61c9c9d4
-                                b13bce2, and its lock holds
-                                sha256:02873bc47bfc01acc3413e566b95e5fa1c9965ae754c6e13ba84858f1
-                                1b68534
+                                sha256:6b6bccfc421e6d10f7800056bffd5c8501b53855b96770cd44da72012
+                                27fb077, and its lock holds
+                                sha256:5a7db5b1417122de7f8c29c0d9c3dcc48ba30ce8d2e4ad8163f1bd34c
+                                7c10f31
 1 column not shown: digest
 
   done       4 plugins, 1 approved

@@ -1,0 +1,70 @@
+package coreapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"path"
+
+	"github.com/birdtable/go-files/jsonl"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// PlanTableRewrite plans the canonical form of the rulebook's table files: a
+// file with a line written in another form is replaced whole, its other lines
+// byte for byte. A folder whose rulebook is not kept as tables plans nothing.
+func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model.TableRewrite, error) {
+	var plan model.TableRewrite
+	if err := ctx.Err(); err != nil {
+		return plan, fmt.Errorf("plan the rewrite: %w", err)
+	}
+	// Where there is no one rulebook, validate has said why.
+	at, found := findBook(p.Tree, root)
+	if tables := found == nil && at.tables; !tables {
+		return plan, nil
+	}
+	dir, files, err := tableFiles(p.Tree, root)
+	if err != nil {
+		return plan, fmt.Errorf("plan the rewrite: %w", err)
+	}
+	for _, f := range files {
+		data, lines := canonicalLines(f.Data)
+		if lines > 0 {
+			plan.Writes = append(plan.Writes, model.RuleWrite{Path: path.Join(dir, f.Name), Data: data, Before: digestOrNone(f.Data)})
+			plan.Lines += lines
+		}
+	}
+	return plan, nil
+}
+
+// canonicalLines is data with each line that was edited by hand in its
+// canonical form, and how many those are. A line no canonical form can hold
+// stays as it is, and stays a finding.
+func canonicalLines(data []byte) ([]byte, int) {
+	var out bytes.Buffer
+	n := 0
+	for _, line := range fileLines(data) {
+		if handEdited(line) {
+			if written, err := jsonl.Marshal(json.RawMessage(bytes.TrimSuffix(line, []byte("\n")))); err == nil {
+				out.Write(written)
+				n++
+				continue
+			}
+		}
+		out.Write(line)
+	}
+	return out.Bytes(), n
+}
+
+// ApplyTableRewrite writes a planned rewrite in one run of the file journal, as
+// a rule plan is written (ApplyRuleStore).
+func ApplyTableRewrite(ctx context.Context, p port.Ports, root model.Root, plan model.TableRewrite) error {
+	var all []byte
+	for _, w := range plan.Writes {
+		all = append(all, w.Data...)
+	}
+	return applyWrites(ctx, p, root, journalled{kind: "rewrite", command: "gragas validate", plan: digest.Hex(all)}, plan.Writes)
+}

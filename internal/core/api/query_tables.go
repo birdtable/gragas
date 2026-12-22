@@ -38,7 +38,7 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		}
 		return bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
 	}
-	got, err := releaseAtLock(ctx, p, l, ask)
+	got, _, err := releaseAtLock(ctx, p, l, ask)
 	if err != nil {
 		return "", nil, err
 	}
