@@ -1,0 +1,11 @@
+kind: Changed
+body: >-
+  **A release's health number may be absent, with a reason.** A young rulebook,
+  with no review-by date on a live rule or no rule that went from proposed to
+  active in its history, could not be released, because the bundle refused a
+  health number with no value. All seven numbers still stand in every bundle,
+  and each now has a value or a `reason`, exactly one of them. `gragas release`
+  prints the reason, and the explorer shows it in place of the number, never 0.
+  Consumer action: a reader of `health.numbers[]` in contract 2.0 takes a
+  `value` that is absent or null, and reads `reason` for why.
+time: 2026-12-22T06:30:00.00000Z

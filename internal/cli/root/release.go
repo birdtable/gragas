@@ -166,9 +166,12 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 		proof = append(proof, fmt.Sprintf("%s: %d", r, results[r]))
 	}
 	for _, h := range plan.Bundle.Health {
+		// an absent number says why, so it is never read as a 0 or as left out
+		said := h.Reason
 		if h.Value != nil {
-			proof = append(proof, fmt.Sprintf("%s: %v", h.Name, *h.Value))
+			said = fmt.Sprint(*h.Value)
 		}
+		proof = append(proof, h.Name+": "+said)
 	}
 	var inputs []string
 	for _, in := range plan.Inputs {
