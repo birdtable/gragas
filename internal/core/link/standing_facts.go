@@ -1,6 +1,10 @@
 package link
 
-import "github.com/birdtable/gragas/internal/model"
+import (
+	"cmp"
+
+	"github.com/birdtable/gragas/internal/model"
+)
 
 // StandingFacts are the bindings of rules the grid records a pass for and
 // those in an open conflict of the chain, each by its place: the rows of the
@@ -9,7 +13,7 @@ import "github.com/birdtable/gragas/internal/model"
 func StandingFacts(rules []model.Rule, grid model.Grid, chain model.Chain) (proven, blocked []model.BindingPlace) {
 	for _, r := range rules {
 		for i, b := range r.Bindings {
-			ref, at := b.Ref(r.ID), model.BindingPlace{Rule: r.ID, N: i + 1}
+			ref, at := b.Ref(r.ID), model.BindingPlace{Rule: r.ID, N: cmp.Or(b.Place, i+1)}
 			if grid[ref] == model.TruthPass {
 				proven = append(proven, at)
 			}

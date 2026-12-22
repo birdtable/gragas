@@ -73,8 +73,8 @@ func (b Binding) Ref(rule RuleID) BindingRef {
 		b.Tool, b.Target, b.Key, b.Value, b.Options, b.Severity, b.Rung, b.RunPoint, b.Pair, b.PairPath, b.Tightens, b.Checker)}
 }
 
-// BindingPlace names one binding of a rule by its place in the rule's list,
-// from 1: what a row of the standing tables holds.
+// BindingPlace names one binding of a rule by its n, its place in the rule's
+// list from 1 unless its table says another (Binding.Place): what a row of the standing tables holds.
 type BindingPlace struct {
 	Rule RuleID `json:"rule_id"`
 	N    int    `json:"n"`

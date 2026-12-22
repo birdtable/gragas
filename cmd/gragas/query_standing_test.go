@@ -13,14 +13,16 @@ import (
 // TestAQuerysStandingIsWhatStatusAndExplainSay: over a rulebook kept as tables
 // whose grid records a pass for the one binding of go.a.1, rule_standing says
 // of every rule what status says in the project that pins it, and what explain
-// says of go.a.1 in the rulebook's own folder.
-// Risk: a query reads no grid and calls a proven rule planned.
+// says of go.a.1 in the rulebook's own folder. The binding's n leaves a gap, as a
+// table may.
+// Risk: a query reads no grid and calls a proven rule planned, or places a
+// pass by the binding's position in the list and not by its n.
 func TestAQuerysStandingIsWhatStatusAndExplainSay(t *testing.T) {
 	t.Parallel()
 	dir, run := queryProject(t)
 	writeFiles(t, dir, map[string]string{
 		"book/tools.jsonl":    `{"tool_id":"linter","description":"d","hand_written_presets":false}` + "\n",
-		"book/bindings.jsonl": `{"rule_id":"go.a.1","n":1,"tool_id":"linter","target":"source","entry":"k","entry_value":"error","severity":"error","rung":1,"run_point":"edit"}` + "\n",
+		"book/bindings.jsonl": `{"rule_id":"go.a.1","n":3,"tool_id":"linter","target":"source","entry":"k","entry_value":"error","severity":"error","rung":1,"run_point":"edit"}` + "\n",
 	})
 	grid, err := contract.EncodeGrid(model.ProofGrid{Cells: []model.Cell{{
 		// A cell names the binding above by its rule and the digest of what decides it.
