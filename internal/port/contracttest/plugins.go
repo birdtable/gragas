@@ -52,6 +52,8 @@ type PluginsFixture struct {
 	// is a module that does not match its lock), the ref of a plugin installed
 	// at Root that Open refuses with it.
 	Refused map[error]model.PluginRef
+	// Unopenable is a manifest the adapter's Judge refuses for what it holds.
+	Unopenable plugin.Tool
 	// Call is a call that succeeds on a live ctx, on any plugin of Installed.
 	Call func(ctx context.Context, p port.Plugin) error
 	// Failures is a failure for each of port.ErrGrant, port.ErrStepNotReady,
@@ -84,6 +86,7 @@ func Plugins(t *testing.T, build func(t *testing.T) PluginsFixture) {
 		}
 	})
 	pluginsOpening(t, build)
+	pluginsJudging(t, build)
 	pluginsDeadCtx(t, build)
 	pluginsCalls(t, build)
 	pluginsClosing(t, build)
@@ -174,6 +177,23 @@ func openRefused(t *testing.T, f PluginsFixture, want error) {
 	if after := pluginRan(f, ref); after != before {
 		t.Errorf("a refused plugin ran %d calls of its code", after-before)
 	}
+}
+
+// pluginsJudging holds the cases of Judge.
+func pluginsJudging(t *testing.T, build func(t *testing.T) PluginsFixture) {
+	t.Helper()
+	t.Run("Judge passes the manifest of a plugin that opens", func(t *testing.T) {
+		f := build(t)
+		if err := f.Plugins.Judge(openPlugin(t, f, f.Installed[0]).Manifest()); err != nil {
+			t.Errorf("Judge of an opened plugin's manifest = %v, want nil", err)
+		}
+	})
+	t.Run("Judge refuses a manifest with ErrManifest", func(t *testing.T) {
+		f := build(t)
+		if err := f.Plugins.Judge(f.Unopenable); !errors.Is(err, port.ErrManifest) {
+			t.Errorf("Judge of a manifest the adapter refuses = %v, want ErrManifest", err)
+		}
+	})
 }
 
 // pluginsDeadCtx holds the cases of a ctx that has ended.

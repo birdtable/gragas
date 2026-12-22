@@ -69,8 +69,10 @@ C22    passed  rank has a pair each for
                answer
 C23    passed  a preset, recorded, reads
                back as the same entries
+C25    passed  the manifest is one the
+               opener takes
 
-  done       plugins/standin/1.0.0: 23
+  done       plugins/standin/1.0.0: 24
   passed, 0 failed, 0 not run, 0 not
   asked
 --- stderr

@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/model"
@@ -205,4 +206,38 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 			t.Errorf("the Trust was asked %d times over no bundles, want 0", n)
 		}
 	})
+}
+
+// TestPluginTestReportsTheOpenersRefusal: a bundle whose manifest names XDG_CACHE_HOME
+// in cache_vars passes the schema and fails plugin test's C25 with the reason world's host, the opener,
+// gives. The bundle holds no module, so none is loaded.
+func TestPluginTestReportsTheOpenersRefusal(t *testing.T) {
+	t.Parallel()
+	host, ok := world(nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
+	if !ok {
+		t.Fatal("world's plugins port is not the plugin host")
+	}
+	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
+	manifest := `{"contract": 3, "needs": ["cache-vars"], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false,
+"programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0", "cache_vars": ["XDG_CACHE_HOME"]}],
+"wasm": "` + porttest.Wasm([]byte(emptyModule)) + `"}` + "\n"
+	w := porttest.NewWorld(t)
+	w.Seed("plugins/lint-a/2.0.0", map[string]string{"manifest.json": manifest})
+	ports := w.Ports()
+	ports.Plugins = host
+	got, err := coreapi.PluginTest(t.Context(), ports, "plugins/lint-a/2.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "XDG_CACHE_HOME is a variable the step's environment sets itself"
+	for _, c := range got.Checks {
+		if c.N != model.PluginOpenerCheck {
+			continue
+		}
+		if c.Status != model.CheckFailed || !strings.Contains(strings.Join(c.What, "\n"), want) {
+			t.Errorf("C25 = %s %v, want failed, saying %q", c.Status, c.What, want)
+		}
+		return
+	}
+	t.Error("plugin test holds no C25")
 }

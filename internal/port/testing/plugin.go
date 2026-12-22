@@ -31,6 +31,8 @@ type Standin struct {
 	Trial *StandinPlugin
 	// Tried is the modules Try was handed, in order.
 	Tried [][]byte
+	// OnJudge, when set, is what Judge answers.
+	OnJudge func(m plugin.Tool) error
 }
 
 // Try answers s.Trial as the module wasm, with m as its manifest (the
@@ -54,6 +56,14 @@ func (s *Standin) Try(ctx context.Context, m plugin.Tool, wasm []byte) (port.Tri
 	p.opened++
 	p.mu.Unlock()
 	return &opened{p: p, manifest: &m}, nil
+}
+
+// Judge answers s.OnJudge of m, and nil with none set.
+func (s *Standin) Judge(m plugin.Tool) error {
+	if s.OnJudge == nil {
+		return nil
+	}
+	return s.OnJudge(m)
 }
 
 // Install puts p at root under ref, in place of any plugin already there.
