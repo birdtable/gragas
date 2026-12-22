@@ -171,6 +171,38 @@ func TestProjectInitRefusesWhatLiesWhereAFileIsPlaced(t *testing.T) {
 	})
 }
 
+// TestProjectInitNamesEveryFileInTheWayAtOnce: of three files a release places,
+// one path holds a person's file, one a link and one the release's own bytes.
+// One refusal names the first two, each with its reason and in the hint, and
+// not the third, and nothing is written. Risk: a person who runs init once for
+// each file in the way.
+func TestProjectInitNamesEveryFileInTheWayAtOnce(t *testing.T) {
+	t.Parallel()
+	const linked, same = ".gragas/presets/standin/linked.conf", ".gragas/presets/standin/same.conf"
+	tree := placingRelease(t)
+	shipsPlugin(t, tree, "standin", places, `"place": ["standin.conf"]`, `"place": ["linked.conf", "same.conf", "standin.conf"]`)
+	tree["presets/standin/linked.conf"], tree["presets/standin/same.conf"] = placedText, placedText
+	w, _, f := projectInitWorldOf(t, tree, "")
+	root := w.Seed("taken", map[string]string{placedAt: "mine\n", same: placedText, "mine.conf": "mine\n"})
+	w.Link(root, linked, "../../../mine.conf")
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word != model.Refused || out.Refusal == nil {
+		t.Fatalf("outcome = %+v, want refused", out)
+	}
+	says, hint := out.Refusal.Observed(), out.Refusal.Hint()
+	for _, want := range []string{linked + " is a link", placedAt + " is there and gragas did not place it"} {
+		if !strings.Contains(says, want) {
+			t.Errorf("the refusal says %q; want %q in it", says, want)
+		}
+	}
+	if !strings.Contains(hint, linked+" and "+placedAt) || strings.Contains(says+hint, same) {
+		t.Errorf("the refusal says %q, with the hint %q; want the two files in the way and not %s", says, hint, same)
+	}
+	if _, ok := w.File(root, ".gragas/pin.json"); ok {
+		t.Error("a refused init wrote the pin")
+	}
+}
+
 // TestASecondProjectInitWritesAPlacedFileThatIsGone: over the project the first
 // init made, a second one changes nothing; with the placed file gone it writes
 // that file and its yes, and nothing else; with it changed it is refused by name. Planted
