@@ -305,10 +305,10 @@ func TestCheckHoldsEveryInstalledCopyOfAMonorepoToTheOneLock(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			packages := map[string]string{"apps/one/.gragas/manifest.yaml": "format: 1\nparts: [go]\n", "apps/two/.gragas/manifest.yaml": "format: 1\nparts: [go]\n"}
+			packages := map[string]string{"apps/one/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"), "apps/two/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n")}
 			w, l, a := installedWorld(t, true, join(packages, c.files))
 			l.Folder = ""
-			a.Files.Manifest = ".gragas/manifest.yaml"
+			a.Files.Manifest = ".gragas/manifest.json"
 			a.OpenHistory = tracked(t, w, l, packages).OpenHistory
 			for _, at := range c.links {
 				w.Link(w.root, at, "../../../../"+store)

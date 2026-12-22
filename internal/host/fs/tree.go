@@ -250,18 +250,8 @@ func outside(base, p string) bool {
 // (systemName), so the same folder is the same root each time, however dir
 // spells it.
 func (t *Tree) Open(dir string) (model.Root, error) {
-	if dir == "" {
-		dir = "."
-	}
-	abs, err := filepath.Abs(dir)
+	real, err := realName(dir)
 	if err != nil {
-		return "", fmt.Errorf("open %s: %w", dir, err)
-	}
-	real, err := confine.Resolve(abs)
-	if err != nil {
-		return "", fmt.Errorf("open %s: %w", dir, err)
-	}
-	if real, err = systemName(real); err != nil {
 		return "", fmt.Errorf("open %s: %w", dir, err)
 	}
 	name := model.Root(filepath.ToSlash(real))
@@ -279,6 +269,23 @@ func (t *Tree) Open(dir string) (model.Root, error) {
 	}
 	t.roots[name] = s
 	return name, nil
+}
+
+// realName is the path Open names the folder at dir by, "" for the working
+// folder.
+func realName(dir string) (string, error) {
+	if dir == "" {
+		dir = "."
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("make it absolute: %w", err)
+	}
+	real, err := confine.Resolve(abs)
+	if err != nil {
+		return "", fmt.Errorf("follow its links: %w", err)
+	}
+	return systemName(real)
 }
 
 // systemName is the system's own name for the folder at real, a path
@@ -316,6 +323,33 @@ func (t *Tree) Close() error {
 		delete(t.roots, name)
 	}
 	return err
+}
+
+// LetGo lets go of the folder at dir and of every folder below it that the
+// tree opened, for whoever is about to remove dir. A root is one folder held
+// open, so one kept past the removal answers for the folder that is gone, also
+// when a new one is at the same path; and Windows does not remove a folder
+// held open. The next Open of dir opens what is there then. A folder the tree
+// never opened is nil.
+func (t *Tree) LetGo(dir string) error {
+	real, err := realName(dir)
+	if err != nil {
+		return fmt.Errorf("let go of %s: %w", dir, err)
+	}
+	gone := filepath.ToSlash(real)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for name, s := range t.roots {
+		if string(name) != gone && !strings.HasPrefix(string(name), gone+"/") {
+			continue
+		}
+		err = errors.Join(err, s.root.Close())
+		delete(t.roots, name)
+	}
+	if err != nil {
+		return fmt.Errorf("let go of %s: %w", dir, err)
+	}
+	return nil
 }
 
 // Read answers the whole content of the file at path in root. It is the

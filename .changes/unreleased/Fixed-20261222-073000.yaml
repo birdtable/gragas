@@ -1,3 +1,3 @@
 kind: Fixed
-body: A rule of a rulebook kept as tables has the owner its owner tag names, so a release says who owns it, and two owner tags on one rule are a finding.
-time: 2026-12-22T08:30:00.000000000+01:00
+body: '**A temp folder on a disk named in `GRAGAS_MOUNTS` or the `mounts` key now works for every command.** A command that loads the rulebook refused such a folder, though the setting named its disk'
+time: 2026-12-22T07:30:00.000000000Z

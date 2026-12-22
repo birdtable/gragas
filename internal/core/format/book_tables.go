@@ -53,6 +53,32 @@ const (
 //	}
 type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error)
 
+// replaced is a finding for each file or folder beside the tables that the
+// loader of the old form read and the tables stand in for: an edit to one
+// reaches no release. The rule files are those of the parts the tags give. The
+// other YAML files a rulebook keeps are none of them.
+func (r reader) replaced(s model.Structure) error {
+	r.dropped(IdentityFile, StructureFile, TermsFile, SourcesFile, DecisionsFile, ExclusionsFile, ProposalsDir, BindingsDir, TranslationsDir)
+	for _, layer := range s.Layers {
+		for _, part := range layer.Parts {
+			folder := join(r.dir, layer.Slug+"/"+part.Slug+"/rules")
+			if !r.exists(folder) {
+				continue
+			}
+			entries, err := r.tree.List(r.root, folder, model.Every)
+			if err != nil {
+				return fmt.Errorf("listing %s: %w", folder, err)
+			}
+			for _, e := range entries {
+				if !e.Dir && path.Ext(e.Path) == ".yaml" {
+					r.add(e.Path, 0, droppedByTheNextRelease)
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // JSONDecoder is the value of a JSON text, a whole number as an int64 and any
 // other as a float64. The format context reads no JSON of its own, so its
 // caller gives this.
@@ -117,6 +143,9 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "rule_tags.jsonl"), book.Rules)}
 	for _, file := range files {
 		out.Files = append(out.Files, join(dir, file.Name))
+	}
+	if err := (reader{tree: tree, root: root, dir: dir, out: &out}).replaced(book.Structure); err != nil {
+		return Loaded{}, err
 	}
 	return out, nil
 }

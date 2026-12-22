@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -93,16 +94,23 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		".git/HEAD":               "ref: refs/heads/main\n",
 		".gragas/pin.json":        `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","part:web","kind:cli","kind:library"]}` + "\n",
 		"book/README.md":          "a rulebook\n",
-		"a/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
+		"a/.gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 		"a/go.mod":                "module example.com/a\n\ngo 1.27\n\nrequire example.com/web v1.0.0\n",
 		"a/main.go":               "package main\n",
-		"b/.gragas/manifest.yaml": "format: 1\nparts: [web]\nkinds: [library]\n",
+		"b/.gragas/manifest.json": `{"format":1,"kinds":["library"],"parts":["web"]}` + "\n",
 	})
 	p := world(nil, config.Config{})
+	// Main's store keeps the last rulebook it loaded, whatever handle is closed,
+	// until it is closed itself, as runTree does at a command's end.
+	t.Cleanup(func() {
+		if err := p.Store.(io.Closer).Close(); err != nil {
+			t.Errorf("close the store: %v", err)
+		}
+	})
 	load := func() (port.Rulebook, []model.MissingTag) {
 		t.Helper()
 		before := projectPaths(t, dir)
-		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook())
+		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, factsBook())
 		if err != nil {
 			t.Fatalf("LoadFacts: %v", err)
 		}

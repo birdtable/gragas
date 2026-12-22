@@ -96,7 +96,7 @@ func loadRows(t *testing.T, c port.TableCheck, rows storeRows) error {
 	for table, lines := range rows {
 		files = append(files, model.StoreFile{Name: names[table], Data: []byte(strings.Join(lines, "\n") + "\n")})
 	}
-	rb, err := store.New(names).Load(t.Context(), contract.Tables(), []port.TableCheck{c}, nil, files)
+	rb, err := store.New(names, nil).Load(t.Context(), contract.Tables(), []port.TableCheck{c}, nil, files)
 	if err == nil {
 		t.Cleanup(func() { _ = rb.Close() })
 	}
