@@ -61,7 +61,11 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	tables = append(tables, facts...)
+	history, err := bookHistoryFiles(p.Tree, root, dir)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	tables = append(append(tables, facts...), history...)
 	rb, err := loadTables(ctx, p.Store, tables)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
@@ -77,7 +81,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 // answer, is answered once a project's tables and views are there too, with no
 // row of a project in them.
 func readsAProject(ctx context.Context, s port.Store, book []model.StoreFile, q model.QueryAsk, name string, files []string) bool {
-	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.CopyTables()), contract.TableChecks(), link.Definitions(), book)
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), contract.TableChecks(), link.Definitions(), book)
 	if err != nil {
 		return false
 	}

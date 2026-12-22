@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -111,5 +112,14 @@ func TestAPinnedReleasesStandingIsWhatStatusSays(t *testing.T) {
 	}
 	if !slices.Contains(said, "go.a.1 enforced") || !slices.Equal(got, said) {
 		t.Errorf("the query says %q, status says %q", got, said)
+	}
+	// A release lists no history.jsonl: the rows are its bundle's history, the
+	// lines the rulebook held when it was built.
+	var history struct{ Rows [][]any }
+	if err := json.Unmarshal([]byte(in(project, "query", "SELECT number, who, plan FROM rule_history ORDER BY number", "--json")), &history); err != nil {
+		t.Fatal(err)
+	}
+	if built := len(strings.Split(strings.TrimSpace(copied["history.jsonl"]), "\n")); built == 0 || len(history.Rows) != built {
+		t.Errorf("rule_history has %d rows, the release was built from %d lines", len(history.Rows), built)
 	}
 }

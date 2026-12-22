@@ -164,5 +164,6 @@ func isRecord(p string) bool { return filepath.Base(p) == recordPath }
 func tableFiles() map[string]string {
 	out := contract.TableFiles()
 	maps.Copy(out, contract.StandingTableFiles())
+	maps.Copy(out, contract.HistoryTableFiles())
 	return out
 }

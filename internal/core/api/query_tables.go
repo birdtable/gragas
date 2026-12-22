@@ -50,7 +50,11 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		}
 		// status reads no chain in a project, so nothing is blocked here.
 		facts, err := standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), model.Chain{})
-		return dir, append(files, facts...), err
+		if err != nil {
+			return "", nil, err
+		}
+		history, err := bookHistoryFiles(p.Tree, l.Rulebook, dir)
+		return dir, append(append(files, facts...), history...), err
 	}
 	got, book, err := releaseAtLock(ctx, p, l, ask)
 	if err != nil {
@@ -68,7 +72,12 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return "", nil, err
 	}
 	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
-	return "", append(files, facts...), err
+	if err != nil {
+		return "", nil, err
+	}
+	// A release lists no history.jsonl: its bundle holds the history.
+	history, err := historyFiles(bundleHistory(got.doc.History))
+	return "", append(append(files, facts...), history...), err
 }
 
 // placeBindings gives each binding of rules, read from a release's bundle, the
