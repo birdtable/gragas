@@ -3,11 +3,13 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -184,9 +186,6 @@ func releaseBuildProblems(script string, cross []string) []string {
 	}
 	if strings.Contains(script, "-Wl,-no_uuid") {
 		out = append(out, "release-build.sh links the darwin binary with -no_uuid, and macOS refuses to start a binary without an LC_UUID")
-	}
-	if !strings.Contains(script, `elif [ "${1:-}" != engine ]; then`) {
-		out = append(out, "release-build.sh asks engine for TAG, which the container go-release builds it in is not given")
 	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
@@ -389,7 +388,6 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a system dropped":           {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"a warm rebuild":             {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
 		"verify ahead of check":      {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
-		"engine asked for a tag":     {plant(script, `elif [ "${1:-}" != engine ]; then`, "else"), "asks engine for TAG"},
 		"a darwin link with no uuid": {plant(script, `darwin_*) ext=""`, `darwin_*) ext="-Wl,-no_uuid"`), "without an LC_UUID"},
 		"no engine held":             {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
 		"no verify":                  {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
@@ -484,5 +482,31 @@ func TestAJobsWithReadsABooleanAndANumberAsText(t *testing.T) {
 	bad := "jobs:\n  call:\n    with:\n      list: [a]\n"
 	if err := decodeWorkflow(bad, &w); err == nil {
 		t.Error("a job's with holding a list decodes, want it refused as not a scalar")
+	}
+}
+
+// TestTheEngineBuildNeedsNoTag runs release-build.sh up to the engine's target check, which a target no runner is
+// ends it at: go-release's container is given VERSION and no TAG, so engine passes without one, and refuses a
+// TAG that VERSION does not name. The other parts still ask for TAG.
+func TestTheEngineBuildNeedsNoTag(t *testing.T) {
+	t.Parallel()
+	// The script is read here so Go's test cache keys on it.
+	read(t, releaseBuildScript)
+	const passed = "the engine of none runs on a runner of none"
+	for name, tc := range map[string]struct {
+		part, tag, says string
+	}{
+		"no tag":             {"engine", "", passed},
+		"the tag of VERSION": {"engine", "v1.2.3", passed},
+		"another tag":        {"engine", "v9.9.9", "TAG is v9.9.9 and VERSION names v1.2.3"},
+		"prebuild, no tag":   {"prebuild", "", "TAG names no tag"},
+	} {
+		cmd := exec.CommandContext(t.Context(), "bash", releaseBuildScript, tc.part)
+		cmd.Dir = ".."
+		cmd.Env = append(configtest.Inherited(), "DRY_RUN=", "TAG="+tc.tag, "VERSION=1.2.3", "TARGET=none")
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), tc.says) {
+			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
+		}
 	}
 }
