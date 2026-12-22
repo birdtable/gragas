@@ -45,21 +45,21 @@ func TestARecordingsLinesKeepTheFolderOneWord(t *testing.T) {
 func TestARecordingsLineKeepsTheCaseItWasAskedFor(t *testing.T) {
 	t.Parallel()
 	const dir = "/repo/author/p/1.0.0"
-	for _, c := range []struct{ name, want string }{
-		{"3", "<gragas><plugin><record><" + dir + "><--op><entries><--case><3><--apply>"},
-		{"x", "<gragas><plugin><record><" + dir + "><--op><entries><--apply>"},
+	for _, c := range []struct{ name, asked, want string }{
+		{"a whole number is kept", "3", "<gragas><plugin><record><" + dir + "><--op><entries><--case><3><--apply>"},
+		{"a word is left out", "x", "<gragas><plugin><record><" + dir + "><--op><entries><--apply>"},
 	} {
 		w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) {
 			return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "other", Argv: []string{"--list"}}}}}, nil
 		})
 		w.Seed(dir, map[string]string{"plugin.wasm": "MODULE"})
-		ask := coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record author/p/1.0.0"), Dir: dir, Op: "entries", Case: c.name, Apply: true, Line: wordsLine}
+		ask := coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record author/p/1.0.0"), Dir: dir, Op: "entries", Case: c.asked, Apply: true, Line: wordsLine}
 		_, ref, err := coreapi.PluginRecord(t.Context(), w.Ports(), ask)
 		if err != nil || ref == nil {
-			t.Fatalf("--case %s: PluginRecord: %v, %+v, want a refusal", c.name, err, ref)
+			t.Fatalf("--case %s: PluginRecord: %v, %+v, want a refusal", c.asked, err, ref)
 		}
 		if ref.Hint() != c.want {
-			t.Errorf("--case %s: the hint is %q, want %q", c.name, ref.Hint(), c.want)
+			t.Errorf("--case %s: the hint is %q, want %q", c.asked, ref.Hint(), c.want)
 		}
 	}
 }

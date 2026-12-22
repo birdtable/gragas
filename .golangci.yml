@@ -2123,7 +2123,7 @@ linters:
           files: ["**/internal/wording/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7: a leaf imports nothing of gragas's; it takes a time with its zone, so it reads no clock and no zone file"
+              desc: "arch.layers.7: a leaf imports nothing of gragas's; internal/wording takes a time with its zone, so it reads no clock and no zone file"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/port/contracttest$
