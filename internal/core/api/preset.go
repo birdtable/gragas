@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -39,14 +40,16 @@ type PresetFile struct {
 }
 
 // owned is whether have, the copy of f in the tree, is a project's own: a
-// copy-once file whose first line does not hold the mark. While a copy
-// carries the mark it is the plugin's and is held to the book's bytes,
-// whatever the manifest's extends says; the project takes it by removing the
-// mark. The mark counts on the first line alone, where the plugin writes it,
-// so a later line that quotes it does not hold the file.
+// copy-once file the plugin asks a mark for, whose first line does not hold
+// it. While a copy carries the mark it is the plugin's and is held to the
+// book's bytes, whatever the manifest's extends says; the project takes it by
+// removing the mark. A file whose plugin asks for no mark cannot be taken
+// over: it is compared and written like any other. The mark counts on the
+// first line alone, where the plugin writes it, so a later line that quotes it
+// does not hold the file.
 func (f PresetFile) owned(have []byte) bool {
 	first, _, _ := bytes.Cut(have, []byte("\n"))
-	return f.CopyOnce && (f.Mark == "" || !bytes.Contains(first, []byte(f.Mark)))
+	return f.CopyOnce && f.Mark != "" && !bytes.Contains(first, []byte(f.Mark))
 }
 
 // presetsMade is what presetFiles answers: the rulebook's folder, every
@@ -119,10 +122,8 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 // Preset is the change that writes every tool's preset file of the rulebook at
 // ask.Root from its bindings: the dry run lists each file that is new or
 // differs, and --apply writes them through the one write path. The rulebook's
-// own preset is written again on every run; a file a project copied once
-// (CopyOnce) is written when it is not there, and is never overwritten once
-// the project has taken it by removing the mark; while it carries the mark it
-// is written again like any other.
+// own preset is written again on every run, save a copy-once file whose mark
+// its owner removed (owned).
 func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
 	first, err := presetPlan(ctx, p, ask.Root)
 	if err != nil {
@@ -142,7 +143,11 @@ func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *m
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
 	}
-	return NewChange(p, ask.Root, spec), nil, nil
+	c := NewChange(p, ask.Root, spec)
+	// an applied run names each file it wrote, on the screen as in --json, and
+	// says of one that was there that it differed
+	c.closing = func() (string, string) { return strings.Join(cur.wrote, "; "), "" }
+	return c, nil, nil
 }
 
 // presetPlanned is what a read of the tree decides: the targets to write, the
@@ -153,6 +158,8 @@ type presetPlanned struct {
 	delta    model.Delta
 	sections []model.Section
 	inputs   []model.Input
+	// wrote is what an applied run says of each file it writes
+	wrote []string
 }
 
 func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlanned, error) {
@@ -173,8 +180,10 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlann
 				continue
 			}
 			lines = append(lines, f.Path+": differs")
+			out.wrote = append(out.wrote, "wrote "+f.Path+", which differed")
 		case errors.Is(err, fs.ErrNotExist):
 			lines = append(lines, f.Path+": new")
+			out.wrote = append(out.wrote, "wrote "+f.Path+", which is new")
 		default:
 			return presetPlanned{}, fmt.Errorf("%s could not be read: %w", f.Path, err)
 		}
