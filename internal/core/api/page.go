@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -32,11 +33,28 @@ type pageDocument struct {
 }
 
 // PageRulebook loads files as PageRows reads them: the rulebook's tables and
-// the standing tables, with the views of standing. Empty standing tables say
-// nothing is proven and nothing blocked. The caller closes the answer.
-func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
+// the standing tables, with the views of standing. proven and blocked are what
+// link.StandingFacts answers and become the standing tables' rows. They are
+// arguments of their own because a load without them raises nothing and reads
+// every enforced rule as planned: a caller says them also when there are none.
+// The caller closes the answer.
+func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile, proven, blocked []model.BindingPlace) (port.Rulebook, error) {
+	all := slices.Clone(files)
+	for table, places := range map[string][]model.BindingPlace{"binding_proofs": proven, "blocked_bindings": blocked} {
+		var data []byte
+		for _, at := range places {
+			line, err := json.Marshal(at)
+			if err != nil {
+				return nil, fmt.Errorf("the page's standing rows: %w", err)
+			}
+			data = append(append(data, line...), '\n')
+		}
+		if len(data) > 0 {
+			all = append(all, model.StoreFile{Name: contract.StandingTableFiles()[table], Data: data})
+		}
+	}
 	tables := append(contract.Tables(), contract.StandingTables()...)
-	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.StandingDefinitions(), files)
+	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.StandingDefinitions(), all)
 	if err != nil {
 		return nil, fmt.Errorf("the page's rulebook: %w", err)
 	}

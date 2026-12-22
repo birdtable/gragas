@@ -29,6 +29,12 @@ const hostile = `</script><script>window.__ran=1</script><b>bold</b><img src=x o
 
 func pageRulebook(t *testing.T, literal string, more ...model.StoreFile) port.Rulebook {
 	t.Helper()
+	return pageRulebookWith(t, nil, nil, literal, more...)
+}
+
+// pageRulebookWith is pageRulebook with what is proven and what is blocked.
+func pageRulebookWith(t *testing.T, proven, blocked []model.BindingPlace, literal string, more ...model.StoreFile) port.Rulebook {
+	t.Helper()
 	terms := `{"term_id":"hostile","definition":"` + hostile + `","status":"active"` + literal + "}\n"
 	rulebook := `{"only_row":1,"rule_file_dimensions":["concern"],"contract":2,"language":"en","kind":"base","name":"n",` +
 		`"version":"1.0.0","min_engine":"1.0.0","statement_words":0,"reasoning_words":0,` +
@@ -51,7 +57,7 @@ func pageRulebook(t *testing.T, literal string, more ...model.StoreFile) port.Ru
 	}
 	names := contract.TableFiles()
 	maps.Copy(names, contract.StandingTableFiles())
-	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names), files)
+	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names), files, proven, blocked)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -128,29 +134,39 @@ func TestThePageReadsWhatTheEngineDerived(t *testing.T) {
 	rule := func(id, status string) string {
 		return `{"rule_id":"` + id + `","statement":"A rule.","strength":"must","status":"` + status + `","origin":"authored"}`
 	}
-	rb := pageRulebook(t, "",
+	files := []model.StoreFile{
 		lines("rules.jsonl",
 			rule("go.errors.2", "trial"), rule("go.errors.3", "active"), rule("go.errors.4", "active")),
 		lines("tools.jsonl", `{"tool_id":"t","description":"d","hand_written_presets":false}`),
 		lines("bindings.jsonl", binding("go.errors.2"), binding("go.errors.3"), binding("go.errors.4")),
-		lines("binding_proofs.jsonl", `{"rule_id":"go.errors.2","n":1}`),
-		lines("blocked_bindings.jsonl", `{"rule_id":"go.errors.3","n":1}`),
-	)
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
-	if err != nil {
-		t.Fatalf("the rows: %v", err)
 	}
-	for _, want := range []string{
-		`"rules":[{"id":"go.errors.1","standing":"planned","status":"active","strength":"must"},` +
-			`{"id":"go.errors.2","standing":"enforced","status":"trial","strength":"must"},` +
-			`{"id":"go.errors.3","standing":"planned","status":"active","strength":"must"},` +
-			`{"id":"go.errors.4","standing":"planned","status":"active","strength":"must"}]`,
-		`"marks":[{"id":"go.errors.2","mark":"trial"},{"id":"go.errors.3","mark":"blocked"},{"id":"go.errors.4","mark":"unproven"}]`,
-	} {
-		if !strings.Contains(string(doc), want) {
-			t.Errorf("the rows hold no %s:\n%s", want, doc)
+	at := func(rule string) []model.BindingPlace {
+		return []model.BindingPlace{{Rule: model.RuleID(rule), N: 1}}
+	}
+	rows := func(proven []model.BindingPlace) string {
+		rb := pageRulebookWith(t, proven, at("go.errors.3"), "", files...)
+		doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
+		if err != nil {
+			t.Fatalf("the rows: %v", err)
+		}
+		return string(doc)
+	}
+	holds := func(doc string, wants ...string) {
+		for _, want := range wants {
+			if !strings.Contains(doc, want) {
+				t.Errorf("the rows hold no %s:\n%s", want, doc)
+			}
 		}
 	}
+	holds(rows(at("go.errors.2")),
+		`"rules":[{"id":"go.errors.1","standing":"planned","status":"active","strength":"must"},`+
+			`{"id":"go.errors.2","standing":"enforced","status":"trial","strength":"must"},`+
+			`{"id":"go.errors.3","standing":"planned","status":"active","strength":"must"},`+
+			`{"id":"go.errors.4","standing":"planned","status":"active","strength":"must"}]`,
+		`"marks":[{"id":"go.errors.2","mark":"trial"},{"id":"go.errors.3","mark":"blocked"},{"id":"go.errors.4","mark":"unproven"}]`,
+	)
+	// The same rule without its proven row is planned, and nothing else says so.
+	holds(rows(nil), `{"id":"go.errors.2","standing":"planned","status":"trial","strength":"must"}`)
 }
 
 // TestThePageReadsTheKindsOfAScope: a tag of the kind dimension is a kind
