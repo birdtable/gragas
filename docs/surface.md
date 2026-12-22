@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d62c7a000d02ecf7d3c129be4f865df991f4e7a0cd78b54ff58884523ce96dd0`
+Listing digest: `sha256:5d97569988b4f056da0b08612f187f480fd8950e64961ec3b2a57718d49b5628`
 
-Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
+Listing sum: `b60dc1db383c634b4c5ea24c56d336b43fa65a41e27004b954c7cff8d5d968fd`
 
 ## internal/port
 
-170 exported names.
+171 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -116,6 +116,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `Plugin.Entries` (method) **experimental**: `func(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)` - Entries turns what the tool printed into entries, sorted by key.
 - `Plugin.Findings` (method) **experimental**: `func(ctx context.Context, in plugin.FindingsRequest) (plugin.FindingsResponse, error)` - Findings turns a run over fixtures into findings, sorted.
 - `Plugin.Manifest` (method) **experimental**: `func() plugin.Tool` - Manifest is the plugin's facts, its grants and what it provides, read at Open: it is never a call.
+- `Plugin.Merge` (method) **experimental**: `func(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error)` - Merge combines the preset with the project's own file; it answers CodeRefused for a setting it cannot take, and CodeUnsupported where the plugin merges nothing.
 - `Plugin.Plan` (method) **experimental**: `func(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error)` - Plan is what to run or read next to learn the tool's config, from the round and what the rounds before it gathered.
 - `Plugin.Preset` (method) **experimental**: `func(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)` - Preset writes the tool's file from entries; it answers CodeRefused, with the path of the option, for one it cannot write.
 - `Plugin.Rank` (method) **experimental**: `func(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)` - Rank says, for each pair, whether the found value is tighter or weaker than the preset's: one word for each pair, in order.
@@ -1940,3 +1941,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
+- step `d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e` port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental.

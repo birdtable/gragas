@@ -245,6 +245,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, l, ask.Files.Baselines, date, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
+	out = unusedProjectFiles(ctx, repo, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)

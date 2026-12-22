@@ -122,7 +122,7 @@ type StandinPlugin struct {
 	// ErrFeature or ErrModule.
 	OpenErr error
 
-	// The five operations, each the answer to a request: a value or an error
+	// The six operations, each the answer to a request: a value or an error
 	// of the host's or the plugin's (port.PluginError, port.LimitError,
 	// port.AnswerError, port.ErrTrap and the others).
 	OnPlan     func(plugin.PlanRequest) (plugin.PlanResponse, error)
@@ -130,6 +130,7 @@ type StandinPlugin struct {
 	OnFindings func(plugin.FindingsRequest) (plugin.FindingsResponse, error)
 	OnRank     func(plugin.RankRequest) (plugin.RankResponse, error)
 	OnPreset   func(plugin.PresetRequest) (plugin.PresetResponse, error)
+	OnMerge    func(plugin.MergeRequest) (plugin.MergeResponse, error)
 	// OnRaw, when set, is every raw call's answer (port.Trial.Raw): the bytes
 	// of a request in, what the module wrote out. With none scripted, a raw
 	// call is answered by the operation's own scripted answer (raw.go).
@@ -228,6 +229,10 @@ func (o *opened) Rank(ctx context.Context, in plugin.RankRequest) (plugin.RankRe
 
 func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
 	return serve(ctx, o, plugin.OpPreset, o.p.OnPreset, in)
+}
+
+func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
+	return serve(ctx, o, plugin.OpMerge, o.p.OnMerge, in)
 }
 
 // Close ends this opening; a second Close is no error.

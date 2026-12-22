@@ -561,3 +561,5 @@ changes:
     reason: "port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental."
   - step: "a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599"
     reason: "the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental"
+  - step: "d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e"
+    reason: "port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental."
