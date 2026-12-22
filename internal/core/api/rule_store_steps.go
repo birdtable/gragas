@@ -160,7 +160,7 @@ func (b *ruleStoreBook) holdsWhatAStepNeeds(r model.StoredRule, decision string)
 			return nil
 		}
 	}
-	return &model.RuleRefused{Msg: "there is no decision " + decision, Hint: "add it to decisions.jsonl, then run this again"}
+	return &model.RuleRefused{Msg: "there is no decision " + decision, Hint: "add a line to decisions.jsonl with decision_id, title, text, rejected, cited_sources, cited_rules, cited_bindings (each a list, [] when none), who and decided_on (YYYY-MM-DD), then run this again"}
 }
 
 // nextStatus is the one step up the rule takes.
