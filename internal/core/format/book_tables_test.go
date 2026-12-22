@@ -22,7 +22,7 @@ import (
 // standing and tag rows the test gives, since the YAML has neither.
 func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.RuleTag) map[string]model.StoreRows {
 	rows := map[string]model.StoreRows{
-		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by"}},
+		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by"}},
 		reasoningQuery: {Columns: []string{"rule_id", "definition", "decision"}},
 		prosQuery:      {Columns: []string{"rule_id", "n", "pro"}},
 		consQuery:      {Columns: []string{"rule_id", "n", "con"}},
@@ -43,7 +43,7 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
 	for _, r := range book.Rules {
 		id := string(r.ID)
-		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy))
+		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy), nullable(r.ZeroBy))
 		if w := r.Reasoning; w != nil {
 			add(reasoningQuery, id, nullable(w.Definition), nullable(w.Decision))
 			for i, p := range w.Pros {
@@ -206,11 +206,11 @@ func wholeNumbers(v any) any {
 //   - Scope and Exemptions: the target names scopes by id (rule_scopes,
 //     exemptions.scope_id), which the link context's views read; no rule holds
 //     paths, parts or kinds.
-//   - Aliases, Owner, ZeroBy: the target has no table or column for them.
+//   - Aliases, Owner: the target has no table or column for them.
 //   - Relations: kept by kind, each kind in id order, and none when empty.
 //   - Tags and Standing: the store's rows; the YAML has neither.
 func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
-	r.Aliases, r.Owner, r.ZeroBy = nil, "", ""
+	r.Aliases, r.Owner = nil, ""
 	if rel := r.Relations; rel != nil {
 		c := model.Relations{Relates: slices.Sorted(slices.Values(rel.Relates)), Conflicts: slices.Sorted(slices.Values(rel.Conflicts)),
 			Depends: slices.Sorted(slices.Values(rel.Depends)), Covers: slices.Sorted(slices.Values(rel.Covers))}
@@ -386,7 +386,7 @@ func TestBadTablesAreRefused(t *testing.T) {
 			push(m, bindingsQuery, cells...)
 		}), "which is not JSON"},
 		{"a rule twice", edit(func(m map[string]model.StoreRows) {
-			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil)
+			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil, nil)
 		}), `the rule "a.b.1" twice`},
 		{"reasoning twice", edit(func(m map[string]model.StoreRows) {
 			push(m, reasoningQuery, "a.b.1", nil, nil)
@@ -736,5 +736,66 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	}
 	if want := []string{"book/rules.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
 		t.Errorf("folder %q, files %v, want book and %v", got.Dir, got.Files, want)
+	}
+}
+
+// findingsBeside is the findings LoadTables makes of a tables rulebook in the
+// folder book, with one layer of one part, and files beside its tables.
+func findingsBeside(t *testing.T, files ...string) []Finding {
+	t.Helper()
+	rows := tablesOf(model.Book{}, "", nil)
+	rows[valuesQuery] = model.StoreRows{Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"base", "layer", "", nil}, {"arch", "part", "", nil}}}
+	rows[impliesQuery] = model.StoreRows{Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"arch", "base"}}}
+	tree := map[string]string{"book/rules.jsonl": "r\n"}
+	for _, f := range files {
+		tree["book/"+f] = "x\n"
+	}
+	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{Selects: rows})
+	root := w.Seed("repo", tree)
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	got, err := LoadTables(context.Background(), p.Tree, root, "book", TableStore{Load: load, Value: decodeJSON}, roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got.Findings
+}
+
+// TestAnOldFormFileBesideTheTablesIsAFinding: each file and folder the YAML
+// loader read and the tables replace is named where it is still there.
+// Risk: someone edits or keeps a file no gragas reads any more, and the next
+// release drops what it holds without a word.
+func TestAnOldFormFileBesideTheTablesIsAFinding(t *testing.T) {
+	t.Parallel()
+	for name, file := range map[string]string{
+		"rulebook.yaml": "rulebook.yaml", "structure.yaml": "structure.yaml", "terms.yaml": "terms.yaml",
+		"sources.yaml": "sources.yaml", "decisions.yaml": "decisions.yaml", "exclusions.yaml": "exclusions.yaml",
+		"proposals": "proposals/one.yaml", "bindings": "bindings/eslint.yaml", "translations": "translations/fr.yaml",
+		"base/arch/rules/layers.yaml": "base/arch/rules/layers.yaml",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := findingsBeside(t, file)
+			want := []Finding{{File: "book/" + name, Msg: droppedByTheNextRelease}}
+			if !slices.Equal(got, want) {
+				t.Errorf("findings %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestAFileTheTablesDoNotReplaceIsNoFinding: the YAML files a tables rulebook
+// keeps.
+// Risk: the finding names a file the rulebook has to keep, and it can't be
+// released.
+func TestAFileTheTablesDoNotReplaceIsNoFinding(t *testing.T) {
+	t.Parallel()
+	got := findingsBeside(t, "base/arch/tools.yaml", "parts.yaml", "products.yaml", "identity-answers.yaml",
+		"lang/go/libraries.yaml", "checkers/one/checker.yaml", "pairs/base.arch.1/1/bad.yaml", "base/arch/guide.md", "history.jsonl")
+	if len(got) != 0 {
+		t.Errorf("findings %+v, want none", got)
 	}
 }

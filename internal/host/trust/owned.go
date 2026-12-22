@@ -47,7 +47,10 @@ func rootOwners() []string { return []string{rootAccount, administrators} }
 // file, or it is larger than MaxOwned. It matches go-files' refusal, as
 // trust.ErrNotOwners.
 type Owned struct {
-	Path string
+	// place and entry are MountsEntry's.
+	place int
+	entry string
+	Path  string
 	// Why says what is wrong, as the end of "the settings file <path> ...".
 	Why string
 	// Fix is the lines that fix it, one a step, none when there is none to type.
@@ -114,6 +117,16 @@ func (o *Owned) Error() string { return o.Path + " " + o.Why }
 
 func (o *Owned) Unwrap() error { return o.err }
 
+// MountsEntry is the place, from 1, of the refused entry among the mounts
+// handed in, and why it is refused in words that hold no path; the reason is
+// "" for a refusal that is no entry's, and the place 0 for an entry not told.
+func (o *Owned) MountsEntry() (place int, reason string) { return o.place, o.entry }
+
+// entryAt records that o is the refusal of the entry mount of mounts.
+func (o *Owned) entryAt(mounts []string, mount, reason string) {
+	o.place, o.entry = slices.Index(mounts, mount)+1, reason
+}
+
 // Refusal is what is wrong and the lines that fix it, one a step, which
 // config's reader reads without importing this package.
 func (o *Owned) Refusal() (why string, fix []string) { return o.Why, slices.Clone(o.Fix) }
@@ -177,7 +190,12 @@ func readOwned(path, me string, roots []string, mounts []string) ([]byte, error)
 	if err == nil {
 		return data, nil
 	}
-	return nil, owned(path, me, err)
+	refused := owned(path, me, err)
+	var u *gotrust.Unsafe
+	if o, ok := errors.AsType[*Owned](refused); ok && errors.Is(err, gotrust.ErrMountEntry) && errors.As(err, &u) {
+		o.entryAt(mounts, u.Path, entryReason(entryWords(u)))
+	}
+	return nil, refused
 }
 
 // above judges every name on the way to the file at path, the folder that
@@ -206,7 +224,11 @@ func above(path string, mounts []string) error {
 	if !ok {
 		return err
 	}
-	return aboveOwned(path, dir, u)
+	o := aboveOwned(path, dir, u)
+	if u.Entry {
+		o.entryAt(mounts, u.mount, u.reason)
+	}
+	return o
 }
 
 // aboveOwned is the walk's refusal u of the folder dir, on the way to the

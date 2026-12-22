@@ -7,7 +7,7 @@ func TableChecks() []port.TableCheck {
 	return []port.TableCheck{
 		{
 			Name:    "a scope requires at least one tag",
-			Comment: "A scope that only excludes tags holds for every file and package, so no rule scoped by it could be told from a rule with no scope (D33).",
+			Comment: "A scope that only excludes tags holds for every file and package, so no rule scoped by it could be told from a rule with no scope.",
 			Query: `SELECT s.scope_id FROM scopes AS s ` +
 				`WHERE NOT EXISTS (SELECT 1 FROM scope_tags AS st WHERE st.scope_id = s.scope_id AND NOT st.is_excluded) ` +
 				`ORDER BY s.scope_id;`,

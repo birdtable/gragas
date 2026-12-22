@@ -177,7 +177,7 @@ func Hold(c *Census, ds []Decision, lint Lint) []string {
 		case byName && byPkg:
 			bad = append(bad, fmt.Sprintf("line %d: %s is decided by its own line and by line %d's %s: one decision an identifier", e.Line, id.Name, w.Line, w.Name))
 		case !byName && !byPkg && !settled[id.Name]:
-			bad = append(bad, fmt.Sprintf("%s differs by system (%s) and has no line in gate/os-api.txt: add one, as ban, allow or later (gragas#1750 L14)", id.Name, strings.Join(id.Why, "; ")))
+			bad = append(bad, fmt.Sprintf("%s differs by system (%s) and has no line in gate/os-api.txt: add one, as ban, allow or later", id.Name, strings.Join(id.Why, "; ")))
 		}
 		if byName {
 			used[e.Name] = true

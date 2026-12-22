@@ -272,7 +272,8 @@
         ],
         "properties": {
           "path": {
-            "$ref": "common.schema.json#/$defs/text",
+            "$ref": "common.schema.json#/$defs/path",
+            "description": "relative to the repository, with slashes",
             "x-introduced": "1.0"
           },
           "state": {

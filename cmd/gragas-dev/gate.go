@@ -60,7 +60,7 @@ type machine struct {
 	today func() string
 	// book is the rulebook folder of the release the repository at dir pins
 	// (pinnedBook); nil, or an error, reads no rule, which is a finding.
-	book func(dir string) (fs.FS, error)
+	book func(dir string) (rulesOf, error)
 }
 
 // realMachine reads the go tool and git, each started with environ, the
@@ -77,19 +77,28 @@ func realMachine(environ []string) machine {
 		},
 		bases: func(ctx context.Context, dir string) []string { return basesFor(ctx, environ, dir, "HEAD") },
 		today: clockToday,
-		book:  func(dir string) (fs.FS, error) { return pinnedBook(dir, environ) },
+		book:  func(dir string) (rulesOf, error) { return pinnedBook(dir, environ) },
 	}
 }
 
-// pinnedBook is the rulebook folder of the release the repository at dir
-// pins, read from its releases folder (pinned.Book of environ, gragas-dev's
-// own) by the pin's content hash, which task tools places.
-func pinnedBook(dir string, environ []string) (fs.FS, error) {
+// rulesOf reads the rules of one release.
+type rulesOf func() ([]gate.Rule, error)
+
+// pinnedBook is the rules of the release the repository at dir pins, read from
+// its releases folder (pinned.Book of environ, gragas-dev's own) by the pin's
+// content hash, which task tools places: the bundle's, where the release holds
+// one, and else those of its rulebook folder.
+func pinnedBook(dir string, environ []string) (rulesOf, error) {
 	rel, err := pinned.Book(dir, environ)
 	if err != nil {
 		return nil, fmt.Errorf("read the pinned release: %w", err)
 	}
-	return os.DirFS(filepath.Join(rel.Dir, "rulebook")), nil
+	stated, bundled, err := rel.Stated()
+	if err != nil {
+		return nil, fmt.Errorf("read the pinned release: %w", err)
+	}
+	source := os.DirFS(filepath.Join(rel.Dir, "rulebook"))
+	return func() ([]gate.Rule, error) { return gate.Rules(stated, bundled, source) }, nil
 }
 
 // runGate is the gate command with its flags.
@@ -157,7 +166,7 @@ func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (
 	if m.today != nil {
 		today = m.today()
 	}
-	book, berr := fs.FS(nil), errors.New("gragas-dev was made with no reader of the pinned rulebook")
+	book, berr := rulesOf(nil), errors.New("gragas-dev was made with no reader of the pinned rulebook")
 	if m.book != nil {
 		book, berr = m.book(root.Name())
 	}

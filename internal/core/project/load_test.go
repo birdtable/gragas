@@ -415,7 +415,7 @@ func TestLoadRefusesAYAMLPinByName(t *testing.T) {
 		w.Seed(repoDir, git(map[string]string{row.at: yamlPin, "rulebook/parts.yaml": "x\n", "sub/src/a.go": "package a\n", "src/a.go": "package a\n"}))
 		_, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir+"/"+row.here, pinName)
 		var pe *project.PinError
-		if !errors.As(err, &pe) || !strings.HasPrefix(err.Error(), row.at+": is the pin in YAML, which this gragas does not read: write it as ") {
+		if !errors.As(err, &pe) || !strings.HasPrefix(err.Error(), row.at+": is the pin in YAML, which this gragas does not read: it names no version") {
 			t.Errorf("%s: Load = %v, want the YAML pin refused by its name", row.name, err)
 		}
 	}

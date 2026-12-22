@@ -186,7 +186,7 @@ type RuleScope struct {
 	// Display only.
 	// Since contract 1.0.
 	// Absent means [].
-	Paths []Text `json:"paths,omitempty"`
+	Paths []Path `json:"paths,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means [].
@@ -197,7 +197,7 @@ type RuleScope struct {
 func (v RuleScope) ToCanon() canon.Value {
 	o := canon.Object{}
 	keep(o, "parts", listOf(v.Parts, Slug.ToCanon), len(v.Parts) > 0)
-	keep(o, "paths", listOf(v.Paths, Text.ToCanon), len(v.Paths) > 0)
+	keep(o, "paths", listOf(v.Paths, Path.ToCanon), len(v.Paths) > 0)
 	keep(o, "kinds", listOf(v.Kinds, Slug.ToCanon), len(v.Kinds) > 0)
 	return o
 }
@@ -214,17 +214,18 @@ func (v *RuleScope) fromAt(c canon.Value, at string) error {
 	}
 	return first(
 		field(o, at, "parts", &v.Parts, listRead(readVia[Slug])),
-		field(o, at, "paths", &v.Paths, listRead(readVia[Text])),
+		field(o, at, "paths", &v.Paths, listRead(readVia[Path])),
 		field(o, at, "kinds", &v.Kinds, listRead(readVia[Slug])),
 	)
 }
 
 // RuleExemptions is has the shape the schema gives it.
 type RuleExemptions struct {
+	// a path or a glob, relative to the repository, with slashes.
 	// Display only.
 	// Since contract 1.0.
 	// Absent means "".
-	Path TextOrEmpty `json:"path,omitempty"`
+	Path PathOrEmpty `json:"path,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means null.
@@ -254,7 +255,7 @@ func (v *RuleExemptions) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "path", &v.Path, readVia[TextOrEmpty]),
+		field(o, at, "path", &v.Path, readVia[PathOrEmpty]),
 		field(o, at, "kind", &v.Kind, ptrRead(readVia[Slug])),
 		field(o, at, "reason", &v.Reason, readVia[Reason]),
 	)
