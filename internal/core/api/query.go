@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
+	"io/fs"
 	"path"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,9 +26,17 @@ const QuerySchema = 1
 // MaxQueryPaths is the most paths one query is asked about.
 const MaxQueryPaths = 100_000
 
-// queryName is what a parameter may be called: a word the query's text can
-// hold after a $ as it stands.
-var queryName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+// queryName says whether a parameter may be called name: a word the query's
+// text can hold after a $ as it stands.
+func queryName(name string) bool {
+	for i, r := range name {
+		letter := 'a' <= r && r <= 'z'
+		if !letter && (i == 0 || r != '_' && (r < '0' || r > '9')) {
+			return false
+		}
+	}
+	return name != ""
+}
 
 // QueryUsage is a query that was not typed as one can be: it ends usage.
 type QueryUsage struct{ Msg string }
@@ -55,7 +62,7 @@ func QueryParams(typed []string) ([]model.QueryParam, error) {
 		switch {
 		case !ok:
 			return nil, &QueryUsage{Msg: fmt.Sprintf("--param takes name=value, and %q has no equals sign", t)}
-		case !queryName.MatchString(name):
+		case !queryName(name):
 			return nil, &QueryUsage{Msg: fmt.Sprintf("--param %q is not a name: a name is lower-case letters, digits and underscores, a letter first", name)}
 		case name == model.QueryFiles:
 			return nil, &QueryUsage{Msg: "--param cannot be named files: $files is the list of the paths given with --file or --files-from"}
@@ -188,9 +195,9 @@ func queryPaths(asked []string, here, folder string) ([]string, error) {
 			return nil, refuse("is empty")
 		case !utf8.ValidString(a) || strings.ContainsFunc(a, model.Unshowable):
 			return nil, refuse("holds a character that cannot be shown")
-		case path.IsAbs(a):
+		case strings.HasPrefix(a, "/"):
 			return nil, refuse("is absolute: give it from the working folder")
-		case rel == ".." || strings.HasPrefix(rel, "../"):
+		case !fs.ValidPath(rel):
 			return nil, refuse("leaves the repository")
 		}
 		if folder != "" {
@@ -380,9 +387,12 @@ func QueryDocument(a model.QueryAnswer) QueryDoc {
 		row := make([]any, len(r))
 		for i, c := range r {
 			row[i] = c
-			// JSON has no number for these
-			if f, ok := c.(float64); ok && (math.IsNaN(f) || math.IsInf(f, 0)) {
-				row[i] = strconv.FormatFloat(f, 'g', -1, 64)
+			if f, ok := c.(float64); ok {
+				// JSON has no number for these
+				switch s := strconv.FormatFloat(f, 'g', -1, 64); s {
+				case "NaN", "+Inf", "-Inf":
+					row[i] = s
+				}
 			}
 		}
 		doc.Rows = append(doc.Rows, row)

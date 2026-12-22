@@ -72,15 +72,16 @@ func queryJSON(t *testing.T, dir string, env map[string]string, stdin string, ar
 	return doc
 }
 
-// visits is a listener on this machine that counts who reaches it.
-func visits(t *testing.T) (url string, hits *atomic.Int64) {
+// visits is a listener on this machine that counts who reaches it: its address
+// and the count.
+func visits(t *testing.T) (string, *atomic.Int64) {
 	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	hits = &atomic.Int64{}
+	hits := &atomic.Int64{}
 	go func() {
 		for {
 			c, err := ln.Accept()

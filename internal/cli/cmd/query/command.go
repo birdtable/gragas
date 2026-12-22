@@ -117,7 +117,7 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 	q := model.QueryAsk{SQL: sql, Files: in.files}
 	var err error
 	if q.Params, err = coreapi.QueryParams(in.params); err != nil {
-		return q, err
+		return q, fmt.Errorf("read --%s: %w", paramFlag, err)
 	}
 	if !c.Flags().Changed(filesFlag) {
 		return q, nil
@@ -131,7 +131,7 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 	}
 	more, err := s.QueryPaths(c.Context())
 	if err != nil {
-		return q, err
+		return q, fmt.Errorf("read --%s: %w", filesFlag, err)
 	}
 	q.Files = append(append([]string{}, q.Files...), more...)
 	return q, nil
@@ -144,9 +144,9 @@ func notAnswered(s kit.Session, err error, pinned bool) int {
 	var refused *coreapi.QueryRefused
 	switch {
 	case errors.As(err, &usage):
-		return s.End(kit.Ending{Word: model.Usage, What: err.Error(), Next: "gragas query --help"})
+		return s.End(kit.Ending{Word: model.Usage, What: usage.Msg, Next: "gragas query --help"})
 	case errors.As(err, &refused):
-		return s.End(kit.Ending{Word: model.Refused, What: err.Error(), Next: "gragas query --help"})
+		return s.End(kit.Ending{Word: model.Refused, What: refused.Msg, Next: "gragas query --help"})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
