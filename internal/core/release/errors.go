@@ -62,6 +62,9 @@ type Refused struct {
 	// NotBuilt says nothing in the release shows that it was made with
 	// gragas release. Msg then holds MadeFirst.
 	NotBuilt bool
+	// Given says, of a HashMismatch, that the hash the tree does not have is
+	// the one Want gives, and not the one the tag's message states.
+	Given bool
 }
 
 // MadeFirst is the next step over a release that does not show it was made

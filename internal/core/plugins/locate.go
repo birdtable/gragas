@@ -92,6 +92,24 @@ func PackageName(t port.Tree, release model.Root, l plugin.LocateNpm) (string, e
 	if err != nil {
 		return "", err
 	}
+	return heldName(name)
+}
+
+// PackageNameIn is PackageName of a manifest the caller read, held to the same
+// bound.
+func PackageNameIn(manifest []byte, l plugin.LocateNpm) (string, error) {
+	if len(manifest) > maxLocatedManifest {
+		return "", fmt.Errorf("%w: the release's manifest at %s: %w: over %d bytes", ErrNotLocated, plugin.Shown(l.Manifest), errTooLarge, int64(maxLocatedManifest))
+	}
+	name, err := wordIn(manifest, l.Manifest, l.Name, "the release's manifest")
+	if err != nil {
+		return "", err
+	}
+	return heldName(name)
+}
+
+// heldName is name once it is a package's name.
+func heldName(name string) (string, error) {
 	if !packageName.MatchString(name) {
 		return "", fmt.Errorf("%w: the release's manifest names the package %s, which is not a package's name", ErrNotLocated, plugin.Shown(name))
 	}
@@ -131,6 +149,11 @@ func wordAt(t port.Tree, root model.Root, file, pointer, what string) (string, e
 	if err != nil {
 		return "", fmt.Errorf("%w: %s at %s: %w", ErrNotLocated, what, plugin.Shown(file), err)
 	}
+	return wordIn(b, file, pointer, what)
+}
+
+// wordIn is the string at pointer in the document b, the bytes of file.
+func wordIn(b []byte, file, pointer, what string) (string, error) {
 	doc, err := ordered.ParseStrict(b)
 	if err != nil {
 		return "", fmt.Errorf("%w: %s at %s is not a document: %w", ErrNotLocated, what, plugin.Shown(file), err)

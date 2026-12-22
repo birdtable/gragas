@@ -93,6 +93,8 @@ const (
 	ProjectHistory
 	ProjectWaivers
 	ProjectBaselines
+	// ProjectSettings is the project's own settings, over the rulebook's.
+	ProjectSettings
 	ProjectReport
 	// ProjectPresets is a folder: the preset files of one tool that gragas
 	// places, each as its release ships it.
@@ -105,7 +107,7 @@ const (
 // ProjectFiles is every file a project keeps, in the order architecture 7.2
 // names them.
 func ProjectFiles() []ProjectFile {
-	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
+	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectSettings, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
 }
 
 // ProjectPath is where f is, relative to the project root and
@@ -138,6 +140,8 @@ func ProjectPath(f ProjectFile, of string) string {
 		return path.Join(ProjectDir, "waivers.json")
 	case ProjectBaselines:
 		return path.Join(ProjectDir, "baselines.json")
+	case ProjectSettings:
+		return path.Join(ProjectDir, "settings.json")
 	case ProjectReport:
 		return path.Join(ProjectDir, "report.json")
 	case ProjectPresets:
@@ -201,6 +205,8 @@ func Persisted() []Kept {
 			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as placed, so an edit shows and is never overwritten", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectManifest, ""), ProjectPath(ProjectManifest, "**")}, Place: InProject,
 			WrittenBy: "the project plans, or a person", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
+		{Names: []string{ProjectPath(ProjectSettings, "")}, Place: InProject, WrittenBy: "nothing: a person writes it",
+			Rebuilt: "no, and it lives in the owner's git repository", Durability: "not written by gragas"},
 		{Names: []string{ProjectPath(ProjectReport, "")}, Place: InProject, WrittenBy: "report",
 			Rebuilt: "yes, by the next report", Durability: "replaced whole: a reader sees the old file or the new one"},
 		{Names: []string{StateFile}, Place: InProject, WrittenBy: "status, check, prove, upgrade",
@@ -213,6 +219,8 @@ func Persisted() []Kept {
 			Rebuilt: "yes: from the rulebook, the lock and the manifests, or the tools' config, on the next need", Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
 		{Names: []string{ReleasesFolder + "/*"}, Place: InCache, WrittenBy: "fetch, managed by cache",
 			Rebuilt: "yes", Durability: "replaced whole"},
+		{Names: []string{CopyFolder + "/*/*.duckdb", CopyFolder + "/*/*.duckdb.sha256", CopyFolder + "/*/.*.tmp"}, Place: InCache, WrittenBy: "validate, explain, coverage and tools, for a large rulebook; a new copy removes all but the 8 newest",
+			Rebuilt: "yes: from the rule files, on the next need", Durability: "replaced whole", Built: true},
 		{Names: []string{"scratch/*"}, Place: InCache, WrittenBy: "prove, one folder a run, removed when the run ends, a cancel included",
 			Rebuilt: "yes: each run makes its own", Durability: "made and removed by the run that prepared it; never read by another", Built: true},
 		{Names: []string{ToolsFolder + "/*"}, Place: InCache, WrittenBy: "a plugin's step whose grant names cache_vars: gragas makes the folders, and the grant's program writes in them",

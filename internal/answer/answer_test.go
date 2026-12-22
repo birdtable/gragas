@@ -33,23 +33,10 @@ func groups(files, pkgs int) []answer.Group {
 
 func next(offset int) string { return fmt.Sprintf("gragas query --offset %d", offset) }
 
-func TestLimitFlagWinsThenProjectThenRulebook(t *testing.T) {
+// TestTheDefaultGuardIsFourThousand: the same number the settings resolver
+// holds as its own.
+func TestTheDefaultGuardIsFourThousand(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name                string
-		flag, project, book int
-		want                int
-	}{
-		{"none set", 0, 0, 0, answer.DefaultLimit},
-		{"rulebook alone", 0, 0, 900, 900},
-		{"project over rulebook", 0, 700, 900, 700},
-		{"flag over both", 500, 700, 900, 500},
-		{"a value below one is unset", -3, 0, 900, 900},
-	} {
-		if got := answer.Limit(c.flag, c.project, c.book); got != c.want {
-			t.Errorf("%s: limit %d, want %d", c.name, got, c.want)
-		}
-	}
 	if answer.DefaultLimit != 4000 {
 		t.Errorf("the default is %d, want 4000", answer.DefaultLimit)
 	}

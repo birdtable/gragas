@@ -58,6 +58,17 @@
       "cleared_after": "30d"
     },
     {
+      "kind": "copy",
+      "holds": "the copies of a large rulebook's tables that read commands load",
+      "built": true,
+      "files": 0,
+      "size": 0,
+      "oldest": null,
+      "age": null,
+      "oldest_note": "nothing is kept",
+      "cleared_after": "30d"
+    },
+    {
       "kind": "tools",
       "holds": "the caches a plugin's grant keeps by its cache_vars, one folder for each plugin, version, grant and project",
       "built": true,

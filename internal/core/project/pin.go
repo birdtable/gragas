@@ -59,9 +59,17 @@ func (e *PinError) Error() string { return e.String() }
 // one the pin or the lock names: its tree's sum is not the pin's
 // content_hash, or the lock's digest refuses it. The copy changed after it
 // was fetched, or the file names another tree. A command that reads the
-// release says it as a pin refused; upgrade, which moves the lock, ends
-// refused on it (spec 15.4).
-type CopyRefused struct{ PinError }
+// release says it as a pin refused; upgrade and switch, which move the lock,
+// and waive, baseline and preset, which write beside it, end refused on it
+// (spec 15.4).
+type CopyRefused struct {
+	PinError
+	// Pin is the pin as its file holds it.
+	Pin model.Pin
+	// Locked is whether the copy is the lock's release, which the pin was
+	// bumped past, and not the pin's.
+	Locked bool
+}
 
 // Unwrap is the PinError, so a reader that knows only a pin refused finds it.
 func (e *CopyRefused) Unwrap() error { return &e.PinError }

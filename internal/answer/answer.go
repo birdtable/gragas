@@ -45,27 +45,41 @@ func (l Level) String() string {
 // extra columns the query named, in the query's order. A long column, such as
 // a rule's reasoning, is shown only when the query names it.
 type Row struct {
-	ID    string
-	Text  string
-	Extra []Column
+	ID     string
+	Text   string
+	Extra  []Column
+	Except []Exemption
+}
+
+// Exemption is one exemption by path of a rule that still stands in the
+// answer: the paths it is not held on, and why.
+type Exemption struct {
+	Paths  string `json:"paths"`
+	Reason string `json:"reason"`
 }
 
 // Column is one extra column of a row: its name as the query gave it, and its
 // value. Its name is a key of the row in JSON, so it is not empty, not "id" or
-// "text", and not repeated in a row.
+// "text" or "except", and not repeated in a row.
 type Column struct {
 	Name  string
 	Value string
 }
 
-// ErrBadColumn is the refusal of an extra column whose name is empty, "id" or
-// "text", or repeated in its row.
+// ErrBadColumn is the refusal of an extra column whose name is empty, "id",
+// "text" or "except", or repeated in its row, and of a control character.
 var ErrBadColumn = errors.New("answer: an extra column needs a name of its own")
 
-// checkColumns is why a row's extra columns cannot be printed, or nil.
+// checkColumns is why a row's exemptions or extra columns cannot be printed,
+// or nil.
 func checkColumns(r Row) error {
+	for _, e := range r.Except {
+		if control(e.Paths, "") || control(e.Reason, "") {
+			return fmt.Errorf("%w: the rule %q has a control character in an exemption", ErrBadColumn, r.ID)
+		}
+	}
 	for i, c := range r.Extra {
-		if c.Name == "" || c.Name == "id" || c.Name == "text" || slices.ContainsFunc(r.Extra[:i], func(d Column) bool { return d.Name == c.Name }) {
+		if c.Name == "" || c.Name == "id" || c.Name == "text" || c.Name == "except" || slices.ContainsFunc(r.Extra[:i], func(d Column) bool { return d.Name == c.Name }) {
 			return fmt.Errorf("%w: the rule %q has the column %q", ErrBadColumn, r.ID, c.Name)
 		}
 		// a name is one line; a value may run over lines, which text indents,
@@ -112,18 +126,6 @@ type Options struct {
 	// the answer, such as Grouped's closing lines: the guard counts them, and
 	// the limit is still printed as given.
 	reserve int
-}
-
-// Limit is the size guard in tokens: the flag's if it is set, else the
-// project's, else the rulebook's, else DefaultLimit. A value below 1 is
-// unset.
-func Limit(flag, project, rulebook int) int {
-	for _, v := range []int{flag, project, rulebook} {
-		if v > 0 {
-			return v
-		}
-	}
-	return DefaultLimit
 }
 
 // Estimate is the tokens of a text: its characters (runes, not bytes) over

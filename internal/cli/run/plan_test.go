@@ -2,6 +2,8 @@ package run_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/cli/run"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // host keeps what a run did instead of drawing it.
@@ -212,6 +215,67 @@ func TestAFailureWithNoRecordEndsFailedWithTheBareWords(t *testing.T) {
 	run.Run(t.Context(), h, plan(c, func(p *run.Plan) { p.Applying = true }))
 	if h.ended.Word != model.Failed || h.ended.What != "the run failed" {
 		t.Fatalf("%+v", h.ended)
+	}
+}
+
+// refusedRelease is the way on and the error of a rulebook read over a
+// parent's release that is refused, for its pin gives no content hash.
+func refusedRelease(t *testing.T) (string, error) {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	for _, name := range []string{"identity", "structure", "rules", "rule", "block", "sources", "decisions", "history", "common"} {
+		w.SeedSchemas("v3/" + name + ".schema.json")
+	}
+	root := w.Seed("book", map[string]string{
+		"rulebook.yaml": "format: 3\nname: house\nversion: 1.0.0\nkind: overlay\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\n" +
+			"extends:\n  rulebook: fixture-parent\n  version: 0.9.0\nowners: [team-a]\n",
+		"structure.yaml": "format: 3\nlayers: []\nkinds: []\n",
+	})
+	w.Seed("/releases", nil)
+	w.SeedRelease("fixture-parent", "v0.9.0", map[string]string{"README.md": "a rulebook\n"})
+	_, err := coreapi.ResolveChain(t.Context(), w.Ports(), root, coreapi.ChainAsk{Cache: "/releases", Contracts: w.Ports().Schema})
+	if !coreapi.RefusedRelease(err) {
+		t.Fatalf("got %v, want a release refused", err)
+	}
+	return coreapi.NextOf(err, ""), err
+}
+
+// TestAFailureOverAReleaseRefusedEndsRefused: a plan that a release refused
+// stopped, and a run put back whole after one, end refused naming the run, and
+// the second says every file was put back; a run not put back, and one a fault
+// stopped, end failed. The cause is said each time. Planted failure: a refused
+// run that says nothing of the files it had written, or a run left open that
+// ends refused.
+func TestAFailureOverAReleaseRefusedEndsRefused(t *testing.T) {
+	t.Parallel()
+	next, refused := refusedRelease(t)
+	over := fmt.Errorf("make the plan: %w", refused)
+	for name, c := range map[string]struct {
+		kind  model.Kind
+		cause error
+		back  bool
+		word  model.Word
+		what  string
+	}{
+		"in the plan":       {kind: "plan", cause: over, word: model.Refused, what: "run r1 was refused (plan)"},
+		"put back":          {kind: "goal", cause: over, back: true, word: model.Refused, what: "run r1 was refused (goal), and every file was put back as it was"},
+		"not put back":      {kind: "write", cause: over, word: model.Failed, what: "run r1 failed (write)"},
+		"a fault":           {kind: "plan", cause: errors.New("input/output error"), word: model.Failed, what: "run r1 failed (plan)"},
+		"a fault, put back": {kind: "write", cause: errors.New("input/output error"), back: true, word: model.Failed, what: "run r1 failed (write), and every file was put back as it was"},
+	} {
+		f, err := model.NewFailure(c.kind, "r1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := &host{}
+		run.Run(t.Context(), h, plan(&change{applied: coreapi.Outcome{Word: model.Failed, Failure: &f, Cause: c.cause, RolledBack: c.back}}, func(p *run.Plan) { p.Applying = true }))
+		way := ""
+		if c.word == model.Refused {
+			way = next
+		}
+		if h.ended.Word != c.word || h.ended.What != c.what || h.ended.Next != way || !slices.Equal(h.diag, []string{"error: " + c.cause.Error()}) {
+			t.Errorf("%s: ended %+v, said %q; want %s, %q, next %q", name, h.ended, h.diag, c.word, c.what, way)
+		}
 	}
 }
 

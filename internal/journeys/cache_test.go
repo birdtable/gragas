@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // folders are fresh state and cache folders, so a golden never holds what
@@ -76,8 +77,9 @@ func TestCacheListJSONIsOneDocumentAndNullsSayWhy(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 	}
-	// Six kinds: the tools kind of a grant's cache_vars is listed.
-	if doc.Schema != 1 || doc.Keep != "30d" || len(doc.Kinds) != 6 {
+	// Seven kinds: the tools kind of a grant's cache_vars and the store's
+	// speed copies are listed.
+	if doc.Schema != 1 || doc.Keep != "30d" || len(doc.Kinds) != 7 {
 		t.Fatalf("schema %v keep %q kinds %d", doc.Schema, doc.Keep, len(doc.Kinds))
 	}
 	for _, k := range doc.Kinds {
@@ -171,6 +173,46 @@ func TestCacheListReadsAndWritesNothing(t *testing.T) {
 	}
 	if after := snapshot(t, state, cache, absent); !slices.Equal(before, after) {
 		t.Errorf("a list changed what it read:\nbefore %v\nafter  %v", before, after)
+	}
+}
+
+// TestCacheClearRemovesEverySpeedCopy: a clear takes every copy of a
+// rulebook's tables, its digest and the file a killed write left aside, a copy
+// written just now among them, counts them in its plan, and follows no link:
+// a link at a copy's name and at a version's stay, with what they lead to.
+// Risk: a rulebook still in the cache after a person cleared it, or a clear
+// that removes a file outside it.
+func TestCacheClearRemovesEverySpeedCopy(t *testing.T) {
+	t.Parallel()
+	env, _ := folders(t)
+	cache := appFolders(t, env).Cache
+	outside := filestest.Private(t)
+	put(t, outside, map[string]string{"kept.duckdb": "not the cache's"})
+	put(t, cache, map[string]string{
+		"copy/v1/a.duckdb": "tables", "copy/v1/a.duckdb.sha256": "digest", "copy/v1/.b.duckdb.0123.tmp": "half",
+		"copy/v0/c.duckdb": "older", "copy/v1/lock": "",
+	})
+	testenv.Link(t, filepath.Join(outside, "kept.duckdb"), filepath.Join(cache, "copy", "v1", "link.duckdb"))
+	testenv.Link(t, outside, filepath.Join(cache, "copy", "v2"))
+	repo := fixture(t)
+
+	plan := run(t, repo, env, "cache", "clear", "--json")
+	if plan.code != 0 || !strings.Contains(plan.stdout, `"copies": 4`) {
+		t.Fatalf("the plan: exit %d, want 4 copies\n%s%s", plan.code, plan.stdout, plan.stderr)
+	}
+	got := run(t, repo, env, "cache", "clear", "--apply", "--json")
+	if got.code != 0 || !strings.Contains(got.stdout, `"copies": 4`) {
+		t.Fatalf("the clear: exit %d, want 4 copies removed\n%s%s", got.code, got.stdout, got.stderr)
+	}
+	for _, name := range []string{"v1/a.duckdb", "v1/a.duckdb.sha256", "v1/.b.duckdb.0123.tmp", "v0/c.duckdb"} {
+		if _, err := os.Lstat(filepath.Join(cache, "copy", name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s is still there: %v", name, err)
+		}
+	}
+	for _, p := range []string{filepath.Join(cache, "copy", "v1", "link.duckdb"), filepath.Join(cache, "copy", "v2"), filepath.Join(cache, "copy", "v1", "lock"), filepath.Join(outside, "kept.duckdb")} {
+		if _, err := os.Lstat(p); err != nil {
+			t.Errorf("%s was removed: %v", p, err)
+		}
 	}
 }
 
