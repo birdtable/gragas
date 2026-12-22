@@ -562,8 +562,9 @@ layers:
       - internal/dev/generate/pluginwire
       - internal/dev/say
       - internal/exit
+      - internal/host/store
       - internal/host/term
-    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from"
+    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from, and the columns internal/host/store says each page query gives on those empty tables, which the types of the page's rows are written from"
 
   - layer: names-entry
     kind: edge

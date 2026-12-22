@@ -17,6 +17,7 @@ import {
   viewIds,
   type NavigateDetail,
 } from "../src/index.ts";
+import { rowsOf } from "../../core/views/terms/fixture.ts";
 
 const say = createMessages("en");
 const base = `${location.origin}/hosted/`;
@@ -30,6 +31,7 @@ const hostColour = (...channels: number[]): string =>
 
 function serve(text: string): void {
   worker.use(
+    http.get(`${base}rows.json`, () => HttpResponse.json(rowsOf())),
     http.get(src, () =>
       HttpResponse.text(text, {
         headers: { "Content-Type": "application/json" },

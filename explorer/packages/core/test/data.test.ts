@@ -31,6 +31,8 @@ import {
   viewMarks,
   type DataSource,
   type DataState,
+  loadRows,
+  unstampedProgram,
 } from "../index.ts";
 import type { Json } from "@gragas/contract/fixtures";
 import {
@@ -135,6 +137,49 @@ describe("the inline script blocks", () => {
       cause: { kind: "invalid" },
     });
     expect(requests).toEqual([]);
+  });
+});
+
+describe("the page's rows", () => {
+  const file = "rows.json";
+  const rows = {
+    program: "v1.2.0",
+    rows: { rulebook: [], "rule-prose": [], terms: [] },
+  };
+  const from = (value: unknown, program?: string): DataSource => ({
+    base,
+    inline: { read: (f) => (f === file ? JSON.stringify(value) : undefined) },
+    program,
+  });
+
+  it("reads the block where the versions are the same", async () => {
+    expect(await loadRows(from(rows, "v1.2.0"))).toEqual({
+      value: rows,
+      from: "inline",
+    });
+  });
+
+  it("is not ready for rows of another version, whatever their shape", async () => {
+    for (const value of [rows, { program: "v1.2.0", tables: [] }]) {
+      await expect(loadRows(from(value))).rejects.toMatchObject({
+        failure: {
+          kind: "not-ready",
+          file,
+          documentVersion: "v1.2.0",
+          readerVersion: unstampedProgram,
+        },
+      });
+    }
+  });
+
+  it("refuses rows that lack a column", async () => {
+    const short = {
+      ...rows,
+      rows: { ...rows.rows, terms: [{ slug: "gate", literal: "" }] },
+    };
+    await expect(loadRows(from(short, "v1.2.0"))).rejects.toMatchObject({
+      failure: { kind: "invalid", file },
+    });
   });
 });
 

@@ -1,0 +1,30 @@
+// Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl; edits are lost, so edit the source and run task gen.
+import * as z from "zod";
+
+/** The page's rows.json: the version of the program that wrote it, and each page query's rows. */
+export const RowsDocument = z.strictObject({
+  program: z.string(),
+  rows: z.strictObject({
+    "rulebook": z.array(
+      z.strictObject({
+        "language": z.string(),
+      }),
+    ),
+    "rule-prose": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "statement": z.string(),
+        "reasoning": z.string(),
+      }),
+    ),
+    "terms": z.array(
+      z.strictObject({
+        "slug": z.string(),
+        "definition": z.string(),
+        "literal": z.string(),
+      }),
+    ),
+  }),
+});
+
+export type RowsDocumentValue = z.output<typeof RowsDocument>;

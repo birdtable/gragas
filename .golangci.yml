@@ -1473,7 +1473,7 @@ linters:
           files: ["**/cmd/gragas-generate/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from"
+              desc: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from, and the columns internal/host/store says each page query gives on those empty tables, which the types of the page's rows are written from"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-generate$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1483,6 +1483,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/generate/pluginwire$
             - github.com/birdtable/gragas/internal/dev/say$
             - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/host/store$
             - github.com/birdtable/gragas/internal/host/term$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$

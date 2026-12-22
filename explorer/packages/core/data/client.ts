@@ -8,6 +8,7 @@ import {
   loadBundle,
   loadProofGrid,
   loadReport,
+  loadRows,
   type BundleValue,
   type DataSource,
   type DocumentFile,
@@ -16,6 +17,7 @@ import {
   type ReportValue,
 } from "./load.ts";
 import { freshness } from "./policy.ts";
+import type { RowsDocumentValue } from "./rows.gen.ts";
 
 export type DocumentQuery<T> = QueryExecuteOptions<Loaded<T>>;
 
@@ -48,6 +50,16 @@ export function proofQuery(source: DataSource): DocumentQuery<ProofGridValue> {
   };
 }
 
+export function rowsQuery(
+  source: DataSource,
+): DocumentQuery<RowsDocumentValue> {
+  return {
+    queryKey: keys.rows(),
+    queryFn: () => loadRows(source),
+    ...freshness,
+  };
+}
+
 // A load that failed is read from the cache, so the loader itself never throws.
 async function settled(load: Promise<unknown>): Promise<void> {
   await load.then(
@@ -72,10 +84,19 @@ export async function loadRoot(
   ]);
 }
 
+/** Starts the page's rows, for the route of a view that reads them. */
+export async function startRows(
+  client: QueryClient,
+  source: DataSource,
+): Promise<void> {
+  await settled(client.query(rowsQuery(source)));
+}
+
 const nameOf: Record<DocumentFile, keyof typeof keys> = {
   "bundle.json": "bundle",
   "report.json": "report",
   "proof.json": "proof",
+  "rows.json": "rows",
 };
 
 /** Retry, offered on every failed load: asks again whatever the freshness says. */

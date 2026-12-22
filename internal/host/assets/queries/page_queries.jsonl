@@ -1,0 +1,3 @@
+{"description":"the explorer page's own: the rulebook's authoritative language","name":"rulebook","sql":"SELECT language FROM rulebook"}
+{"description":"the explorer page's own: every rule's id, statement and reasoning, which the terms view reads for usage","name":"rule-prose","sql":"SELECT r.rule_id AS id, r.statement, coalesce(rr.definition, '') AS reasoning FROM rules r LEFT JOIN rule_reasoning rr USING (rule_id) ORDER BY r.rule_id"}
+{"description":"the explorer page's own: every term, in the order of its id","name":"terms","sql":"SELECT term_id AS slug, definition, coalesce(literal, '') AS literal FROM terms ORDER BY term_id"}

@@ -211,25 +211,10 @@ export const defaultMessages = {
   "terms.question":
     "What does this word mean in this rulebook, what literal does it carry, and where is it used?",
   "terms.count": { one: "{count} term", other: "{count} terms" },
-  "terms.translations.count": {
-    one: "{count} translation, {stale} stale",
-    other: "{count} translations, {stale} stale",
-  },
-  "terms.switch": "Show definitions in",
-  "terms.switch.authoritative": "{language} (authoritative)",
   "terms.literal": "Literal",
   "terms.definition": "Definition",
-  "terms.definition.in": "Definition in {language}",
   "terms.used-by": "Used by",
   "terms.used-by.none": "No rule's statement or reasoning uses it.",
-  "terms.translations": "Translations",
-  "terms.translations.none": "No translation.",
-  "terms.translation.line": "{language}: {text}",
-  "terms.mark.stale":
-    "stale: the authoritative text changed after this translation",
-  "terms.mark.fallback":
-    "fallback: no {language} translation, the authoritative text is shown",
-  "terms.mark.translation-stale": "stale",
   "terms.no-terms": "no terms",
   "terms.handbook":
     "The rulebook defines no term yet; read the handbook to add the first.",

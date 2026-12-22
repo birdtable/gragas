@@ -8,6 +8,7 @@ import { termsUsedBy } from "../selectors/index.ts";
 import { render, type Rendered } from "../test/render.tsx";
 import { RuleRegion, termHref } from "./rule/rule.tsx";
 import { bundleOf } from "./terms/fixture.ts";
+import { rowsOf } from "./terms/fixture.ts";
 import { termsSearchSchema, TermsRegion } from "./terms/terms.tsx";
 
 let shown: Rendered | undefined;
@@ -48,7 +49,7 @@ describe("a term and a rule, linked both ways", () => {
       expect(search.term).toBeDefined();
       shown = render(
         createElement(TermsRegion, {
-          region,
+          region: { state: "ready", file: "rows.json", value: rowsOf(bundle) },
           focus: search.term,
           onRetry: retry,
         }),

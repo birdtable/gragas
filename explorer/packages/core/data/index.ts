@@ -5,5 +5,6 @@ export * from "./destination.ts";
 export * from "./keys.ts";
 export * from "./load.ts";
 export * from "./policy.ts";
+export * from "./rows.gen.ts";
 export * from "./search.ts";
 export * from "./states.ts";

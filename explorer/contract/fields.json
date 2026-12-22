@@ -223,27 +223,6 @@
       ]
     },
     {
-      "view": "terms",
-      "reads": [
-        {
-          "document": "bundle",
-          "fields": [
-            "identity.language",
-            "rules[].id",
-            "rules[].reasoning",
-            "rules[].statement",
-            "terms[].definition",
-            "terms[].literal",
-            "terms[].slug",
-            "terms[].translations[].field",
-            "terms[].translations[].language",
-            "terms[].translations[].stale",
-            "terms[].translations[].text"
-          ]
-        }
-      ]
-    },
-    {
       "view": "changelog",
       "reads": [
         {

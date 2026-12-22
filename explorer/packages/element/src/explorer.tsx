@@ -6,6 +6,7 @@
 // its own. The bundle is read from `src` only once the element is on a page.
 import {
   bundleQuery,
+  rowsQuery,
   createExplorerClient,
   createMessages,
   documentBase,
@@ -90,6 +91,12 @@ function Notices({
   const value = bundle.data?.value ?? null;
   if (value === null || !viewMarks(value).unreleased) return null;
   return <p role="note">{say("shell.unreleased")}</p>;
+}
+
+// The terms view reads the page's rows, asked for only while it is drawn.
+function Rows({ source }: Readonly<{ source: DataSource }>): null {
+  useQuery(rowsQuery(source));
+  return null;
 }
 
 function View({
@@ -217,6 +224,7 @@ export function Explorer(props: ExplorerProps): ReactElement {
     body = (
       <>
         <Notices source={source} />
+        {resolved.place.view === "terms" ? <Rows source={source} /> : null}
         <View place={resolved.place} full={full} navigate={navigate} />
       </>
     );

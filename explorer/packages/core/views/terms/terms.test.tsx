@@ -9,7 +9,7 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./terms.stories.tsx";
 import { TermsRegion, type TermsRegionProps } from "./terms.tsx";
-import { bundleOf } from "./fixture.ts";
+import { rowsOf } from "./fixture.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -22,7 +22,6 @@ const table = {
   Empty: stories.Empty,
   Error: stories.Error,
   Loading: stories.Loading,
-  French: stories.French,
   Phone390: stories.Phone390,
   Stale: stories.Stale,
 };
@@ -35,7 +34,6 @@ const args = (name: string): TermsRegionProps => {
   return {
     region: found.region,
     onRetry: found.onRetry,
-    ...(found.language === undefined ? {} : { language: found.language }),
   };
 };
 const draw = (props: TermsRegionProps): ReactElement =>
@@ -57,15 +55,7 @@ async function violations(): Promise<string[]> {
 describe("the stories", () => {
   test("name each state the view declares and no other", () => {
     expect(names.sort()).toEqual(
-      [
-        "Default",
-        "Empty",
-        "Error",
-        "French",
-        "Loading",
-        "Phone390",
-        "Stale",
-      ].sort(),
+      ["Default", "Empty", "Error", "Loading", "Phone390", "Stale"].sort(),
     );
   });
 
@@ -89,8 +79,7 @@ const terms = (): Element[] => [
 describe("the default story", () => {
   test("shows every term with its literal, its definition and its users", () => {
     shown = render(draw(args("Default")));
-    const bundle = bundleOf();
-    expect(terms()).toHaveLength(bundle.terms.length);
+    expect(terms()).toHaveLength(rowsOf().rows.terms.length);
     const gate = shown.container.querySelector("#term-gate");
     expect(gate?.textContent).toContain("make check");
     expect(gate?.textContent).toContain(
@@ -113,69 +102,33 @@ describe("the default story", () => {
     expect(link?.textContent).toBe("go.errors.1");
   });
 
-  test("a stale translation is a notice: the word and the symbol, never an alert", () => {
+  test("shows no translation and offers no language", () => {
     shown = render(draw(args("Default")));
-    const wrap = shown.container.querySelector("#term-wrap");
-    const mark = wrap?.querySelector(".gr-terms-mark");
-    expect(mark?.textContent).toContain("stale");
-    expect(mark?.textContent).toContain("≠");
-    expect(shown.container.querySelector('[role="alert"]')).toBeNull();
+    expect(shown.container.querySelector('a[href*="lang="]')).toBeNull();
+    expect(shown.container.textContent).not.toContain("ranslation");
+    expect(
+      shown.container.querySelector('#term-gate p[lang="en"]'),
+    ).not.toBeNull();
   });
 
-  test("offers each language as a link that sets it in the address", () => {
-    shown = render(draw(args("Default")));
-    const hrefs = [
-      ...shown.container.querySelectorAll('[data-part="terms-switch"] a'),
-    ].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["#/terms", "#/terms?lang=fr"]);
-  });
-});
-
-describe("the French story", () => {
-  test("shows the translation, marks the stale one, and says which language", () => {
-    shown = render(draw(args("French")));
-    const gate = shown.container.querySelector("#term-gate");
-    expect(gate?.textContent).toContain("Un contrôle qui arrête");
-    expect(
-      gate
-        ?.querySelector('[data-part="terms-definition"]')
-        ?.getAttribute("data-mark"),
-    ).toBe("translated");
-    const wrap = shown.container.querySelector("#term-wrap");
-    expect(
-      wrap
-        ?.querySelector('[data-part="terms-definition"]')
-        ?.getAttribute("data-mark"),
-    ).toBe("stale");
-    expect(
-      shown.container.querySelector('[aria-current="true"]')?.textContent,
-    ).toBe("fr");
-  });
-
-  test("a term without a French translation shows the authoritative text with the fallback mark", () => {
-    const bundle = bundleOf();
+  test("rows of another program's version say the not-ready frame", () => {
     shown = render(
       draw({
         region: {
-          state: "ready",
-          file: "bundle.json",
-          value: {
-            ...bundle,
-            terms: bundle.terms.map((t) => ({ ...t, translations: [] })),
+          state: "error",
+          file: "rows.json",
+          cause: {
+            kind: "not-ready",
+            file: "rows.json",
+            documentVersion: "v9.0.0",
+            readerVersion: "v0.0.0-dev",
           },
+          retry: true,
         },
-        language: "fr",
         onRetry: () => undefined,
       }),
     );
-    const first = shown.container.querySelector('[data-part="terms-term"]');
-    expect(
-      first
-        ?.querySelector('[data-part="terms-definition"]')
-        ?.getAttribute("data-mark"),
-    ).toBe("fallback");
-    expect(first?.textContent).toContain("fallback");
-    expect(first?.textContent).toContain("↩");
+    expect(shown.container.textContent).toContain("written by gragas v9.0.0");
   });
 });
 
@@ -191,14 +144,14 @@ describe("the other states", () => {
     expect(shown.container.textContent).toContain("no terms");
   });
 
-  test("a bundle with rules and no term says no terms", () => {
-    const bundle = bundleOf();
+  test("rows with rules and no term say no terms", () => {
+    const value = rowsOf();
     shown = render(
       draw({
         region: {
           state: "ready",
-          file: "bundle.json",
-          value: { ...bundle, terms: [] },
+          file: "rows.json",
+          value: { ...value, rows: { ...value.rows, terms: [] } },
         },
         onRetry: () => undefined,
       }),

@@ -15,6 +15,9 @@ export function notReadyFrame(
   documentVersion: string,
   readerVersion: string,
 ): string {
+  if (file === "rows.json") {
+    return `${file} was written by gragas ${documentVersion}, and this page is ${readerVersion}. Open the page that program writes.`;
+  }
   return `${file} is contract ${documentVersion}, and this explorer reads ${readerVersion}. Use the explorer that matches the bundle.`;
 }
 
