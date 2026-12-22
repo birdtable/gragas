@@ -32,6 +32,7 @@ gragas  v1.2.3 (abc1234) go<version>
   rule_scopes
   rule_sources
   rule_tags
+  rule_trials
   rulebook
   rulebook_extends
   rulebook_imports

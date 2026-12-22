@@ -6,85 +6,102 @@ $ gragas --help --all
   program checks the rulebook and writes the files made
   from it.
 
-    gragas validate                            list the
-  findings and notices
-    gragas validate --json                     as one JSON
-  document
-    gragas rule new                            add a draft
-  rule
-    gragas rule retire <id>                    retire a rule
-  and keep its id
-    gragas coverage                            list it
-    gragas coverage --json                     as one JSON
-  document
-    gragas tools                               list them
-    gragas tools --json                        as one JSON
-  document
-    gragas plugin test <folder>                run the
-  checks over one bundle
-    gragas plugin contract --json              say the
-  contract number and features, as one JSON document
-    gragas explain <id>                        say what
-  holds a rule
-    gragas explain <tool> <key>                say which
-  rules hold it
-    gragas query "SELECT rule_id FROM rules"   list the
-  rules
-    gragas query --file main.go                list the
-  rules for a file
-    gragas schema                              list the
-  tables
-    gragas schema rules                        list one
-  table's columns
-    gragas preset                              show the
-  preset files that are new or differ
-    gragas preset --check                      name each
-  file that differs, writing nothing
-    gragas prove                               show the
-  cases that would run and the file
-    gragas prove --show                        print the
-  last proof grid, running nothing
-    gragas release --releases <path>           show the plan
-    gragas release --releases <path> --apply   write the
-  folder
-    gragas withdraw <v> --reason <why>         show the plan
-    gragas withdraw <v> --apply --confirm <v>  withdraw it,
-  for good
-    gragas init --kind rulebook                show the plan
-  for a rulebook
-    gragas init --kind rulebook --apply        write it
-    gragas status                              say it
-    gragas status --json                       as one JSON
-  document
-    gragas check                               list the
-  findings
-    gragas check --json                        as one JSON
-  document
-    gragas waive <id> --path <p> ...           show the plan
-    gragas waive <id> ... --apply              record the
-  waiver
-    gragas baseline <id> --count <n>           show the plan
-    gragas baseline <id> --count <n> --apply   lower the
-  count
-    gragas upgrade                             show the plan
-    gragas upgrade --to 1.2.0 --apply          move the
-  project to that release
-    gragas fetch                               say what it
-  would fetch
-    gragas fetch --apply                       fetch it
-    gragas contract validate <file>            check a
-  document
-    gragas contract fields rule                list the rule
-  entity's fields
-    gragas version                             say which
-  build this is
-    gragas version --json                      as one JSON
-  document
-    gragas journal list                        list the runs
-    gragas journal recover --apply             roll an
-  interrupted run back
-    gragas cache list                          list it
-    gragas cache clear --apply                 clear it
+    gragas validate                                    list
+  the findings and notices
+    gragas validate --json                             as
+  one JSON document
+    gragas rule new                                    add a
+  draft rule
+    gragas rule retire <id>
+  retire a rule and keep its id
+    gragas coverage                                    list
+  it
+    gragas coverage --json                             as
+  one JSON document
+    gragas tools                                       list
+  them
+    gragas tools --json                                as
+  one JSON document
+    gragas plugin test <folder>                        run
+  the checks over one bundle
+    gragas plugin contract --json                      say
+  the contract number and features, as one JSON document
+    gragas explain <id>                                say
+  what holds a rule
+    gragas explain <tool> <key>                        say
+  which rules hold it
+    gragas query "SELECT rule_id FROM rules"           list
+  the rules
+    gragas query --file main.go                        list
+  the rules for a file
+    gragas schema                                      list
+  the tables
+    gragas schema rules                                list
+  one table's columns
+    gragas preset                                      show
+  the preset files that are new or differ
+    gragas preset --check                              name
+  each file that differs, writing nothing
+    gragas docs --profile docusaurus --out site/docs   write
+  the pages into site/docs
+    gragas docs --profile markdown --out pages --json  write
+  them, and answer as one JSON document
+    gragas prove                                       show
+  the cases that would run and the file
+    gragas prove --show                                print
+  the last proof grid, running nothing
+    gragas release --releases <path>                   show
+  the plan
+    gragas release --releases <path> --apply           write
+  the folder
+    gragas withdraw <v> --reason <why>                 show
+  the plan
+    gragas withdraw <v> --apply --confirm <v>
+  withdraw it, for good
+    gragas init --kind rulebook                        show
+  the plan for a rulebook
+    gragas init --kind rulebook --apply                write
+  it
+    gragas status                                      say
+  it
+    gragas status --json                               as
+  one JSON document
+    gragas check                                       list
+  the findings
+    gragas check --json                                as
+  one JSON document
+    gragas waive <id> --path <p> ...                   show
+  the plan
+    gragas waive <id> ... --apply
+  record the waiver
+    gragas baseline <id> --count <n>                   show
+  the plan
+    gragas baseline <id> --count <n> --apply           lower
+  the count
+    gragas upgrade                                     show
+  the plan
+    gragas upgrade --to 1.2.0 --apply                  move
+  the project to that release
+    gragas fetch                                       say
+  what it would fetch
+    gragas fetch --apply                               fetch
+  it
+    gragas contract validate <file>                    check
+  a document
+    gragas contract fields rule                        list
+  the rule entity's fields
+    gragas version                                     say
+  which build this is
+    gragas version --json                              as
+  one JSON document
+    gragas journal list                                list
+  the runs
+    gragas journal recover --apply                     roll
+  an interrupted run back
+    gragas cache list                                  list
+  it
+    gragas cache clear --apply                         clear
+  it
 
   Environment:
     GRAGAS_NAMES_FILE  a private file of names public
@@ -121,6 +138,10 @@ $ gragas --help --all
     coverage                              List the rules
                                           tools hold and
                                           those none hold
+    docs [--flags]                        Write the
+                                          rulebook's pages
+                                          for a docs site
+                                          into a folder
     explain <id> | <tool> <key> | <path>  Explain a rule or
                                           a tool entry by
                                           what holds it

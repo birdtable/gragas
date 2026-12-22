@@ -35,7 +35,7 @@ $ gragas --help
     gragas explain <tool> <key>
   say which rules hold it
     gragas query "SELECT rule_id FROM
-  rules"   list the rules
+  rules"           list the rules
     gragas query --file main.go
   list the rules for a file
     gragas schema
