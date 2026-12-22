@@ -1,2 +1,2 @@
 go test fuzz v1
-[]byte("# Every key of the tools file, at a value that is not its default.\nversion: 1\ntools:\n  golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint\n  golangci-lint@2.14.1: /opt/golangci-lint/2.14.1/golangci-lint\n  eslint@9.12.0: /home/m/tools/node_modules/.bin/eslint\n")
+[]byte("# Every key of the tools file, at a value that is not its default.\nversion: 1\ntools:\n  golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint\n  golangci-lint@2.14.1: /opt/golangci-lint/2.14.1/golangci-lint\n  eslint@9.12.0: /home/someone/tools/node_modules/.bin/eslint\n")
