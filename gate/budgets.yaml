@@ -320,8 +320,7 @@ budgets:
   # other work: at 04:50Z, 04:52Z, 04:54Z, 05:04Z and 05:06Z, under a load of 14.2, 26.6, 29.1, 32.5 and 23.0. Best and worst of
   # each ten, in that order: store-file-rules 212/234, 241/745, 221/309, 214/375 and 216/458; store-search-word 222/281,
   # 240/1392, 221/357, 221/390 and 219/483; store-search-sentence 303/331, 330/3637, 299/394, 303/527 and 304/610. The files
-  # loaded without the copy, once in each run and so not ten times, took 84.0, 87.3, 126.5, 141.7 and 109.2 seconds, and no row
-  # holds that.
+  # loaded without the copy are timed too, once in each run and so not ten times, and no row holds that figure.
   # To be measured again under a load of 20, the machine's threads: a floor taken while other work runs is too high, so until
   # then the limit is looser than it should be.
   - id: store-file-rules
