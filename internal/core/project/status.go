@@ -23,6 +23,9 @@ const NotCheckedArchived = "archived: not checked on this machine"
 // held to the release's engine minimum, before why.
 const NotCheckedEngine = "engine minimum: not checked on this machine"
 
+// NotCheckedProofs is what status says of a release that holds no proof grid.
+const NotCheckedProofs = "proofs: the release holds none, so no rule's standing is read from a proof"
+
 // StatusInput is what status is made from. Nothing is read here.
 type StatusInput struct {
 	Loaded Loaded
@@ -45,6 +48,8 @@ type StatusInput struct {
 	WithdrawnRows []string
 	// Engine is this build's version.
 	Engine string
+	// NoProofs is set for a release that holds no proof grid.
+	NoProofs bool
 }
 
 // Status says what applies to the project and which versions are in play.
@@ -95,6 +100,9 @@ func Status(in StatusInput) model.ProjectStatus {
 		case model.CompareVersions(in.Engine, t.MinEngine) < 0:
 			warn(model.WarnEngine, "this gragas is %s, below the %s the release asks for", in.Engine, t.MinEngine)
 		}
+	}
+	if in.NoProofs {
+		out.NotChecked = append(out.NotChecked, NotCheckedProofs)
 	}
 	return out
 }

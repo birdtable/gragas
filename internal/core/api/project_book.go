@@ -1,0 +1,100 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/proof"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// projectBook is the book check and status hold the project l to, with the
+// names list and the notices of its read, and the held copy of the release
+// when the book is its bundle's, else nil.
+//
+// CHOICE OF READER, made here and nowhere else: a release whose held copy has
+// a bundle.json is read from the bundle, as explain reads it (bookAtLock); a
+// release with none, and a folder pin, are read from the source files
+// (pinnedBook). Only a bundle.json that does not exist leads to the source
+// files: one that cannot be read, or cannot be decoded, is refused.
+func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (BookReport, *pinnedRelease, error) {
+	bundled, err := holdsBundle(p.Tree, l)
+	if err != nil {
+		return BookReport{}, nil, err
+	}
+	if !bundled {
+		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
+		return rep, nil, err
+	}
+	// A bundle holds the rules alone, so the names list the source's read
+	// loads with the rulebook is read here, and hidden in what is said.
+	names, notice, err := readBookNames(p.Owned, ask.NamesFile)
+	if err != nil {
+		return BookReport{}, nil, maskErr(names, err)
+	}
+	got, book, err := releaseAtLock(ctx, p, l, ask)
+	if err != nil {
+		return BookReport{}, nil, maskErr(names, err)
+	}
+	rep := BookReport{Book: book, names: names}
+	if names == nil {
+		if notice == "" {
+			notice = format.NamesUnlisted
+		}
+		rep.Notices = []model.Notice{{Entity: format.NamesNoticeFile, Msg: notice}}
+	}
+	return rep, &got, nil
+}
+
+// holdsBundle is whether l pins a release whose held copy has a bundle.json.
+func holdsBundle(tree port.Tree, l project.Loaded) (bool, error) {
+	if l.Pin.Version == "" {
+		return false, nil
+	}
+	_, err := tree.ReadWithin(l.Rulebook, BundlePath, release.MaxFile, port.AnyName)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("%w: %s of the release %s of %s: %w", ErrNotReady, BundlePath, l.Pin.Version, l.Pin.Rulebook, err)
+	}
+	return true, nil
+}
+
+// releaseGrid is the proof grid of the held release got, and whether it holds
+// one. The file is read once it has the digest the release's list gives, as
+// the bundle is: one the list does not name is refused.
+func releaseGrid(tree port.Tree, got release.Fetched, decode proof.Decode) (model.ProofGrid, bool, error) {
+	var none model.ProofGrid
+	want := ""
+	for _, e := range got.List.Files {
+		if e.Path == FolderProof {
+			want = e.Digest
+		}
+	}
+	data, err := tree.ReadWithin(got.Root, FolderProof, release.MaxFile, port.AnyName)
+	if want == "" && errors.Is(err, fs.ErrNotExist) {
+		return none, false, nil
+	}
+	if err != nil {
+		return none, false, fmt.Errorf("%w: read %s of the release: %w", ErrNotReady, FolderProof, err)
+	}
+	if digest.Hex(data) != want {
+		return none, false, fmt.Errorf("%w: %s of the release is not the file its list names, and it is not read", ErrNotReady, FolderProof)
+	}
+	grid, err := decode(data)
+	if err == nil {
+		err = proof.Validate(grid.Cells)
+	}
+	if err != nil {
+		return none, false, fmt.Errorf("%w: read %s of the release: %w", ErrNotReady, FolderProof, err)
+	}
+	return grid, true, nil
+}

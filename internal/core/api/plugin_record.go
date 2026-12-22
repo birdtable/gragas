@@ -49,6 +49,8 @@ type recordPlace struct {
 	ref  model.PluginRef
 	root model.Root // the author's folder, opened by the Tree
 	dir  string     // the folder as the command was given it
+	// notes is what both plans say of the recording besides its files.
+	notes []string
 }
 
 // PluginRecord is the change that files a recording in the author's folder.
@@ -67,6 +69,7 @@ func PluginRecord(ctx context.Context, p port.Ports, ask PluginRecordAsk) (ch *C
 			ch, refused, err = nil, nil, fmt.Errorf("the plugin %s@%s could not be closed: %w", place.ref.Name, place.ref.Version, cerr)
 		}
 	}()
+	place.notes = recordNotes(ask, pl.Manifest())
 	in, cleanup, err := recordInput(ctx, p, ask, pl.Manifest())
 	if err != nil {
 		return nil, nil, err
@@ -204,15 +207,17 @@ func guardModule(ctx context.Context, p port.Ports, ask PluginRecordAsk, place r
 type recordIn struct {
 	scratch model.Scratch
 	plan    plugin.PlanRequest
-	// floor and level are what the record's configs ask (configsFloor): the
-	// scratch folder is prepared at level and the steps bound at floor.
+	// floor and level are what the record's configs and fixtures ask
+	// (recordFloor): the scratch folder is prepared at level and the steps
+	// bound at floor.
 	floor plugin.Level
 	level model.Level
 }
 
 func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugin.Tool) (recordIn, func() error, error) {
 	var in recordIn
-	in.floor, in.level = configsFloor(ask.Config, loadsCode(m))
+	var by string
+	in.floor, in.level, by = recordFloor(p.FileNames, ask, m)
 	root := ask.Ask.Root
 	var cfg, fix []model.File
 	for _, name := range ask.Config {
@@ -254,6 +259,9 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 		}
 	}
 	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix, Resolve: resolve})
+	if err != nil && by != "" {
+		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", by, err)
+	}
 	if err != nil {
 		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", err)
 	}

@@ -149,7 +149,7 @@ jobs:
       issues: write
       actions: write
     steps:
-      - uses: birdtable/ci/actions/nightly-report@1ae000cbcb9f71585c62da8082fc7f1be0779be7 # main, 2026-12-22
+      - uses: birdtable/ci/actions/nightly-report@ec9ac08bdc23c9d88b211c0e217d1a7ad1c921bf # main, 2026-12-22
         with:
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: ${{ needs.nightly.outputs.moved }}
