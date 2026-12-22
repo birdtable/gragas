@@ -237,7 +237,8 @@ func TestAFolderThatCannotBeListedEndsOnTheRightWordWithTheRightNextLine(t *test
 		"a run writing": {&coreapi.OpenRecordError{Run: "r1", Busy: "held: run r1 (gragas x) is writing this root now"}, model.Busy, coreapi.WaitLine},
 		"an unapproved plugin": {&coreapi.UnapprovedPlugin{Ref: model.PluginRef{Name: "a-lint", Version: "1.0.0"}, Err: errors.New("not approved")},
 			model.NotReady, "gragas plugin approve a-lint@1.0.0"},
-		"anything else": {errors.New("disk"), model.Failed, ""},
+		"a tool no plugin serves": {&coreapi.UnservedTools{Tools: []string{"lint-a"}}, model.NotReady, "gragas plugin add <folder>"},
+		"anything else":           {errors.New("disk"), model.Failed, ""},
 	} {
 		s := &session{err: c.err}
 		code := run(t, s)
@@ -262,6 +263,8 @@ func (s *session) Baseline(context.Context, kit.Cmd, model.CountBaseline) int   
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
 func (s *session) RuleNew(context.Context, kit.Cmd, model.NewStoredRule) int               { return 0 }
 func (s *session) RuleEdit(context.Context, kit.Cmd, model.EditStoredRule) int             { return 0 }
+func (s *session) RulePromote(context.Context, kit.Cmd, model.PromoteStoredRule) int       { return 0 }
+func (s *session) RuleDemote(context.Context, kit.Cmd, model.DemoteStoredRule) int         { return 0 }
 func (s *session) RuleRetire(context.Context, kit.Cmd, model.RetireStoredRule) int         { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int { return 0 }
 func (s *session) Undo(context.Context, kit.Cmd) int                                       { return 0 }

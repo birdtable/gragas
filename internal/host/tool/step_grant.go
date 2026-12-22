@@ -121,13 +121,13 @@ func (t *Tool) locateGrant(ctx context.Context, root model.Root, g grant, pinned
 			continue
 		}
 		if err := note(ctx, f); err != nil {
-			return model.Found{}, fmt.Errorf("the version ask of %s at %s is not journalled, so it is not started: %w", g.id, hosttrust.Quote(f.Path), err)
+			return model.Found{}, fmt.Errorf("the version ask of %s at %s is not journalled, so it is not started: %w", g.id, hosttrust.Quote(cmp.Or(f.Script, f.Path)), err)
 		}
 		got, err := t.versionBy(ctx, root, f, versionAsk{name: g.id, want: cmp.Or(p.want, g.versions), argv: g.argv, pattern: g.pattern, env: in.path})
 		if err != nil {
 			return model.Found{}, err
 		}
-		if err := g.holds(p, f.Path, got); err != nil {
+		if err := g.holds(p, cmp.Or(f.Script, f.Path), got); err != nil {
 			return model.Found{}, err
 		}
 		f.Version, f.Step = got, string(p.step)
@@ -157,10 +157,14 @@ func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, 
 		}
 	}
 	slices.Sort(named)
+	runs := ""
+	if g.script != nil {
+		runs = g.script.Interpreter
+	}
 	switch len(named) {
 	case 0:
 	case 1:
-		out = append(out, place{step: StepSettings, path: t.cfg.Paths[string(root)][named[0]]})
+		out = append(out, place{step: StepSettings, path: t.cfg.Paths[string(root)][named[0]], runs: runs})
 	default:
 		return nil, nil, nil, refused("the settings name "+g.id+" at "+strings.Join(named, " and ")+" for "+string(root)+
 			": a project runs one version of a tool", "keep one of them under tool-paths in the settings file")
@@ -177,7 +181,7 @@ func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, 
 	newest, all := pinnedKey(t.cfg.Machine, g)
 	switch {
 	case newest != "":
-		out = append(out, place{step: StepToolsFile, path: t.cfg.Machine[g.id+"@"+newest], want: newest})
+		out = append(out, place{step: StepToolsFile, path: t.cfg.Machine[g.id+"@"+newest], runs: runs, want: newest})
 	case len(all) > 0:
 		late = notReady("the tools file pins "+g.id+" at "+strings.Join(all, ", ")+", and none is inside the grant's versions "+hosttrust.Quote(g.versions),
 			"pin "+g.id+" at a version inside "+g.versions+" in the tools file")
@@ -239,7 +243,7 @@ func pinnedKey(machine map[string]string, g grant) (newest string, all []string)
 	return newest, all
 }
 
-// holds judges the version got that the program at target printed against
+// holds judges the version got that the program, or the script, at target printed against
 // what the place it was found at says:
 // a pinned program that prints another version than the tools file's key it
 // was chosen by is not what it says it is, a trust failure, and refused; a

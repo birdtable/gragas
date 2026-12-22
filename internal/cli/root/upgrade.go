@@ -11,13 +11,11 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// Upgrade shows the plan of moving the project around the working folder
-// from the release its lock holds to a newer one: the installed build's, the
-// one --to gives, a moved pin's or the newest its source lists. Both are
-// fetched into the releases cache. This build shows the plan and applies
-// nothing, so the form asks nothing (run.Plan's Shown), and the declined run
-// names gragas status, since there is no --apply to type. The words live in
-// internal/cli/cmd/upgrade.
+// Upgrade moves the project around the working folder from the release its
+// lock holds to a newer one, through the one form every plan ends in: the
+// installed build's, the one --to gives, a moved pin's or the newest its
+// source lists. Both are fetched into the releases cache, for the plan too.
+// The words live in internal/cli/cmd/upgrade.
 func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	s := k.s
 	c, ok := cmd.(*cobra.Command)
@@ -44,11 +42,12 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	}
 	pask := k.projectAsk(string(here))
 	pask.Releases = s.releases(true, "")
-	return s.changeRun(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+	s.applied = applyGiven(c)
+	return s.ruleChange(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, "upgrade")
 		if err != nil {
 			return nil, nil, err
 		}
 		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, Version: given["to"], ContentHash: given["content-hash"], Project: pask})
-	}, planRun{shown: true, next: "gragas status"})
+	})
 }
