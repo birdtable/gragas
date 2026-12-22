@@ -92,11 +92,15 @@ func (f ProjectInit) releaseProblem() string {
 // CheckRelease judges the answers that name the release alone, as Check does
 // and before the parts are chosen: a question that reads the release is asked
 // only once they hold.
-func (f ProjectInit) CheckRelease() error {
+func (f ProjectInit) CheckRelease(p port.Ports) error {
 	if problem := f.releaseProblem(); problem != "" {
 		return errors.New(problem)
 	}
-	return nil
+	if len(f.Parts) == 0 {
+		// a pin names a part: a stand-in, as no part is chosen yet
+		f.Parts = []string{"any"}
+	}
+	return f.checkPin(p)
 }
 
 // Check judges the form as InitProject does, and writes and fetches nothing: a
@@ -107,13 +111,17 @@ func (f ProjectInit) Check(p port.Ports) error {
 	if problem := f.problem(); problem != "" {
 		return errors.New(problem)
 	}
-	checked := f
-	if checked.ContentHash == "" {
+	return f.checkPin(p)
+}
+
+// checkPin reads the pin the form would write as a pin file is read.
+func (f ProjectInit) checkPin(p port.Ports) error {
+	if f.ContentHash == "" {
 		// the tag's message states the hash: a stand-in is rendered here
 		// so the rest of the pin is still checked.
-		checked.ContentHash = release.TreeHash + strings.Repeat("0", 64)
+		f.ContentHash = release.TreeHash + strings.Repeat("0", 64)
 	}
-	pin, err := project.RenderPin(checked.pin())
+	pin, err := project.RenderPin(f.pin())
 	if err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}

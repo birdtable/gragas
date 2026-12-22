@@ -107,7 +107,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
 		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds}
 		form.Releases = s.releases(true, "")
-		if err := form.CheckRelease(); err != nil {
+		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
 		}
 		return coreapi.ReadProjectChoices(ctx, world, form, kinds)
