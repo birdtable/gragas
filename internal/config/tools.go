@@ -2,15 +2,13 @@ package config
 
 // The per-machine tools file, <config>/gragas/tools.yaml or the file the
 // settings' tools key names: one YAML document a person writes, saying where
-// each tool version and sandbox runtime lives on this machine. host/fs
+// each tool version lives on this machine. host/fs
 // reads it after it checked who may write it, and Load parses it here.
 // The tool adapter tries it last, after the settings and the adapter's paths.
 
 import (
 	"path/filepath"
 	"slices"
-	"strings"
-	"unicode"
 
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -26,22 +24,6 @@ type Machine struct {
 	Version int
 	// Tools is each tool@version to the absolute path of its program.
 	Tools map[string]string
-	// Container is the container runtime and the image it runs.
-	Container Container
-	// Sandbox is the sandbox programs, by the sandbox they serve.
-	Sandbox SandboxPrograms
-}
-
-// Container is the container runtime's absolute path and the image it runs,
-// named by its digest, "" where the file names none.
-type Container struct {
-	Runtime, Image string
-}
-
-// SandboxPrograms are the absolute paths of the user-namespace and the macOS
-// sandbox programs, "" where the file names none.
-type SandboxPrograms struct {
-	Userns, Macos string
 }
 
 // ToolsKeys are the keys of the tools file, in the order the doc lists them.
@@ -67,10 +49,6 @@ func toolsKeys() []toolsKey {
 		{"version", "the tools file's version, 1", "missing, not a whole number, or below 1; a newer one is not ready, naming both versions", readToolsVersion},
 		{"tools", "a table: tool@version to the absolute path of that tool's program on this machine",
 			"not a table, a name that is not tool@version, or a path that is not absolute and clean", readMachineTools},
-		{"container", "a table: runtime, the container runtime's absolute path, and image, the image it runs as name@sha256: and its 64 hex digits",
-			"not a table, a key that is not one of the two, a path that is not absolute and clean, or an image not named by its digest", readContainer},
-		{"sandbox", "a table: the absolute path of the userns and the macos sandbox programs",
-			"not a table, a key that is not one of the two, or a path that is not absolute and clean", readSandboxPrograms},
 	}
 }
 
@@ -150,71 +128,4 @@ func readMachineTools(m *Machine, p place, v any) *Problem {
 	}
 	m.Tools = out
 	return nil
-}
-
-func readContainer(m *Machine, p place, v any) *Problem {
-	t, prob := table(p, v)
-	if prob != nil {
-		return prob
-	}
-	for _, k := range t.Keys() {
-		q := within(p, t, k)
-		val, _ := t.Get(k)
-		switch k {
-		case "runtime":
-			str, prob := pathAt(q, val)
-			if prob != nil {
-				return prob
-			}
-			m.Container.Runtime = str
-		case "image":
-			str, ok := val.(string)
-			if !ok || !byDigest(str) {
-				return q.refuse("must be an image named by its digest: a name that starts with a letter or digit and holds no space, control character or @, then @sha256: and 64 lower-case hex digits, and it is %s", ordered.Repr(val))
-			}
-			m.Container.Image = str
-		default:
-			return unknown(q, []string{"runtime", "image"})
-		}
-	}
-	return nil
-}
-
-func readSandboxPrograms(m *Machine, p place, v any) *Problem {
-	t, prob := table(p, v)
-	if prob != nil {
-		return prob
-	}
-	fields := map[string]*string{"userns": &m.Sandbox.Userns, "macos": &m.Sandbox.Macos}
-	for _, k := range t.Keys() {
-		q := within(p, t, k)
-		field, ok := fields[k]
-		if !ok {
-			return unknown(q, []string{"userns", "macos"})
-		}
-		val, _ := t.Get(k)
-		str, prob := pathAt(q, val)
-		if prob != nil {
-			return prob
-		}
-		*field = str
-	}
-	return nil
-}
-
-// byDigest is whether s names an image by its digest: a name that starts
-// with a letter or digit and holds no space, control character or @, then
-// @sha256: and 64 lower-case hex digits. A tag alone could name other bytes
-// tomorrow, so it is refused. The image is an argument of the container
-// runtime, so a name that starts with "-" would be an option, and one with a
-// space or a second @ is not one name.
-func byDigest(s string) bool {
-	name, digest, ok := strings.Cut(s, "@sha256:")
-	if !ok || name == "" || !isAlnum(rune(name[0])) || len(digest) != 64 {
-		return false
-	}
-	if strings.IndexFunc(name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) || r == '@' }) >= 0 {
-		return false
-	}
-	return strings.Trim(digest, "0123456789abcdef") == ""
 }

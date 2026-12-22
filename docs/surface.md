@@ -780,7 +780,7 @@ Listing sum: `f38de4c7af40568c9985b6c021b3fa6840b8233acc9b0ec68dd963c637f59b92`
 - `RunRolledBack` (const) **experimental**: `= "rolled back"` - The outcomes of a run of the file journal; an open run has none.
 - `Rung` (type) **experimental**: `int` - Rung is how a binding holds its rule: 0 upstream preset, 1 configured built-in, 2 pattern, 3 own plugin or analyzer, 4 fact held by a policy tool, 5 test or kit, 6 review.
 - `SameName` (func) **experimental**: `func(a, b string) bool` - SameName says whether two names of one step of a path name the same file on some file system gragas runs on: equal once ASCII letters are folded to one case and trailing dots are dropped.
-- `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same inside a container or the OS sandbox, denying network and file access beyond the folder.
+- `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same behind the block of go-proc's sandbox package, denying network and file access beyond the folder.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
 - `Scratch` (type) **experimental**: `struct{Dir string; Level Level; Seconds int; MemoryMiB int; Linked string}` - Scratch is a prepared folder and the level it reached.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).

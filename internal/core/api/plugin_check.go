@@ -120,6 +120,8 @@ func rulesOf(c *wire.Codec) func(r plugin.Request, answer []byte, grants []strin
 				}
 				_, err = c.DecodePreset(answer, mark)
 			}
+		case plugin.OpMerge:
+			_, err = c.DecodeMerge(answer)
 		default:
 			err = fmt.Errorf("the request asks for %s, which is no operation", plugin.Shown(string(r.Op)))
 		}

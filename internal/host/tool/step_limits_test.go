@@ -57,7 +57,7 @@ func TestAStepsRunPastItsMemoryLimitIsNotRunWithTheLimitNamed(t *testing.T) {
 		var r *tool.Refused
 		if !errors.Is(err, port.ErrRefused) || !errors.Is(err, port.ErrNotHeld) || !errors.As(err, &r) ||
 			!strings.Contains(r.Observed(), "is held to the memory limit of 8 MiB, and this system can neither hold the run's tree to it nor read its peak memory after it") ||
-			!strings.Contains(r.Hint(), "Delegate=yes and DelegateSubgroup=app (docs/checks.md, The delegated cgroup)") || len(tl.Ran()) != 1 {
+			!strings.Contains(r.Hint(), "Delegate=yes and DelegateSubgroup=app (docs/checks.md, The delegated cgroup)") || strings.Contains(r.Hint(), "sandboxed") || len(tl.Ran()) != 1 {
 			t.Fatalf("held to a limit this system neither holds nor reads: %v, runs %+v; want refused before the start by name, with the fix", err, tl.Ran())
 		}
 	} else {
