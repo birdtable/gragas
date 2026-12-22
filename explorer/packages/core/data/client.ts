@@ -2,11 +2,7 @@
 // the two documents, keys from keys.ts and freshness from policy.ts. The root
 // route's loader is `loadRoot`, a plain function that asks the client; no
 // component fetches, and no effect does.
-import {
-  QueryClient,
-  type QueryExecuteOptions,
-  type QueryKey,
-} from "@tanstack/react-query";
+import { QueryClient, type QueryExecuteOptions } from "@tanstack/react-query";
 import { keys } from "./keys.ts";
 import {
   loadBundle,
@@ -76,10 +72,10 @@ export async function loadRoot(
   ]);
 }
 
-const keyOf: Record<DocumentFile, () => QueryKey> = {
-  "bundle.json": keys.bundle,
-  "report.json": keys.report,
-  "proof.json": keys.proof,
+const nameOf: Record<DocumentFile, keyof typeof keys> = {
+  "bundle.json": "bundle",
+  "report.json": "report",
+  "proof.json": "proof",
 };
 
 /** Retry, offered on every failed load: asks again whatever the freshness says. */
@@ -87,5 +83,5 @@ export async function retryLoad(
   client: QueryClient,
   file: DocumentFile,
 ): Promise<void> {
-  await client.refetchQueries({ queryKey: keyOf[file](), exact: true });
+  await client.refetchQueries({ queryKey: keys[nameOf[file]](), exact: true });
 }

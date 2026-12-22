@@ -4,9 +4,10 @@ package model
 // here reads a disk, a clock or a process. Every field says its unit.
 
 // Root names one root the engine reads or writes: a rulebook's repository, a
-// project, or the engine's own state folder. It is the absolute folder the
-// Tree opened it at, slash-separated, and is only ever a value Tree.Open or
-// Tree.Locate answered with; a path built by hand is not a root.
+// project, the engine's own state folder, or a folder an adapter placed. It is
+// absolute and slash-separated, and is only ever a value an adapter answered
+// with (Tree.Open, Tree.Locate, Medium.Release, Medium.Held, Sandbox.Prepare);
+// a path built by hand is not a root.
 type Root string
 
 // Digest is a digest as canon writes it: "sha256:" and sixty-four lower-case
@@ -110,8 +111,8 @@ type Level string
 const (
 	// Isolated is a scratch folder with a scrubbed environment and limits.
 	Isolated Level = "isolated"
-	// Sandboxed is the same inside a container or the OS sandbox, denying
-	// network and file access beyond the folder.
+	// Sandboxed is the same behind the block of go-proc's sandbox package,
+	// denying network and file access beyond the folder.
 	Sandboxed Level = "sandboxed"
 )
 
@@ -119,6 +120,10 @@ const (
 type Scratch struct {
 	// Dir is the absolute folder, slash-separated.
 	Dir string
+	// Root names Dir for an adapter that opens and closes the folder itself,
+	// as Remote.Sum does. The Tree never opened it, so nothing holds the
+	// folder open when it is released.
+	Root Root
 	// Level is the level reached, which may be lower than the one asked.
 	Level Level
 	// Seconds is the deadline a run in the folder is held to: the one

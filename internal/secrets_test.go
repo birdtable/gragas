@@ -17,6 +17,8 @@ package internal
 // output with every body line replaced.
 
 import (
+	"bytes"
+	"cmp"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -25,6 +27,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -73,8 +76,7 @@ func runSecrets(t *testing.T, dir, name string, settings ...string) (string, boo
 // secrets-scan reads from the Taskfile's folder. The pinned tools stay the
 // repository's, and the variables that read the repository's files with sh
 // are given on the command line, so the copy needs no file but the configs.
-// The copy's gate is the repository's built gragas-dev, the program the
-// repository's own Taskfile runs, unless the settings give GATE.
+// The settings may give TOOLS, in place of the repository's.
 func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string) (string, bool) {
 	t.Helper()
 	abs, err := filepath.Abs(root)
@@ -82,16 +84,18 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 		t.Fatal(err)
 	}
 	bin := filepath.Join(abs, ".tools", "bin")
-	if _, err := os.Stat(pinnedPath(t, "gitleaks")); err != nil {
-		t.Fatal("the pinned gitleaks is not installed: run task tools")
+	for _, tool := range []string{"gitleaks", "hatch"} {
+		if _, err := os.Stat(pinnedPath(t, tool)); err != nil {
+			t.Fatalf("the pinned %s is not installed: run task tools", tool)
+		}
 	}
 	cmd := exec.CommandContext(t.Context(), "task")
 	cmd.Path, cmd.Err = pinnedTask(t), nil // the clone's own, set after the call: the constant above is what the rule reads
 	if taskfile != "" {
-		// TOOLS is slash-separated, as the Taskfile's own default is, since sh reads a member's command.
-		copied := []string{"--taskfile", taskfile, "TOOLS=" + filepath.ToSlash(bin), "SMOKE_RUN=^$"}
-		if !slices.ContainsFunc(settings, func(s string) bool { return strings.HasPrefix(s, "GATE=") }) {
-			copied = append(copied, `GATE="`+filepath.ToSlash(builtGate(t))+`"`)
+		copied := []string{"--taskfile", taskfile, "SMOKE_RUN=^$"}
+		if !slices.ContainsFunc(settings, func(s string) bool { return strings.HasPrefix(s, "TOOLS=") }) {
+			// TOOLS is slash-separated, as the Taskfile's own default is, since sh reads a member's command.
+			copied = append(copied, "TOOLS="+filepath.ToSlash(bin))
 		}
 		cmd.Args = append(cmd.Args, copied...)
 	}
@@ -103,23 +107,8 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	return string(out), err == nil
 }
 
-// builtGate is the repository's gragas-dev, which task tools builds from the
-// tree (gate-build): the one program every gate call of a copy's Taskfile
-// runs. It is never go run: each go run links gragas-dev into Go's shared
-// build cache and execs it there, and Windows refuses a run of that file
-// while another test's go run holds it open, so the run fails before the scan
-// starts (the gate once ran that way).
-func builtGate(t *testing.T) string {
-	t.Helper()
-	gate := pinnedPath(t, "gragas-dev")
-	if _, err := os.Stat(gate); err != nil {
-		t.Fatal("the gate's gragas-dev is not built: run task tools")
-	}
-	return gate
-}
-
 // scanPass runs task secrets-scan over dir with SCAN set to scan: HEAD,
-// tree or a revision range.
+// tree, all or a revision range.
 func scanPass(t *testing.T, dir, scan string) (string, bool) {
 	t.Helper()
 	return runSecrets(t, dir, "secrets-scan", "SCAN="+scan)
@@ -164,6 +153,10 @@ type secretsPlant struct {
 	// green is what every pass must say; red ones must also name want.
 	green bool
 	want  string
+	// whole is what the two passes over all that HEAD holds say, the history
+	// and the tree, where it is not want: hatch refuses a path there by name
+	// that it reads as a config in the stage and the commits.
+	whole string
 }
 
 func put(t *testing.T, dir, rel string, data []byte) {
@@ -185,7 +178,11 @@ func secretsPlants() []secretsPlant {
 	// The paths: build output git ignores here, files gitleaks'
 	// default allow-list exempts by name or extension, and its own config.
 	for _, p := range []string{"tool", "site/dist/x", "go.sum", "a.svg", "a.png", ".gitleaks.toml"} {
-		plants = append(plants, secretsPlant{name: p, path: p, want: "private-key"})
+		plant := secretsPlant{name: p, path: p, want: "private-key"}
+		if p == ".gitleaks.toml" {
+			plant.whole = `".gitleaks.toml" holds gitleaks.toml`
+		}
+		plants = append(plants, plant)
 	}
 	plants[len(plants)-1].write = func(t *testing.T, dir string, private, _ []byte) {
 		t.Helper()
@@ -209,6 +206,11 @@ func secretsPlants() []secretsPlant {
 		secretsPlant{name: "NUL byte", path: "k.txt", want: "private-key", write: func(t *testing.T, dir string, private, _ []byte) {
 			t.Helper()
 			put(t, dir, "k.txt", append([]byte("\x00\n"), private...))
+		}},
+		// 12 MB of clean lines, past the size hatch leaves a file unread by default
+		secretsPlant{name: "a large file", path: "k.txt", want: "private-key", write: func(t *testing.T, dir string, private, _ []byte) {
+			t.Helper()
+			put(t, dir, "k.txt", append(bytes.Repeat([]byte("a clean line of text\n"), 12_000_000/21), private...))
 		}},
 		secretsPlant{name: "merge", path: "k.txt", want: "private-key", merge: true},
 		secretsPlant{name: "gitleaksignore", path: "k.txt", want: ".gitleaksignore", write: func(t *testing.T, dir string, private, _ []byte) {
@@ -274,7 +276,7 @@ func TestTheSecretScanIsRedOnAThrowawayKeyAtEveryPathInEveryPass(t *testing.T) {
 				put(t, dir, p.path, private)
 			}
 			wideGit(t, dir, "add", "-A")
-			check := func(pass string, out string, ok bool) {
+			check := func(pass, want, out string, ok bool) {
 				t.Helper()
 				for _, b := range body {
 					if strings.Contains(out, b) {
@@ -287,20 +289,42 @@ func TestTheSecretScanIsRedOnAThrowawayKeyAtEveryPathInEveryPass(t *testing.T) {
 					t.Errorf("%s: red, want green:\n%s", pass, scrub(out, body))
 				case !p.green && ok:
 					t.Errorf("%s: green, want red:\n%s", pass, scrub(out, body))
-				case !p.green && !strings.Contains(out, p.want):
-					t.Errorf("%s: red without naming %s:\n%s", pass, p.want, scrub(out, body))
+				case !p.green && !strings.Contains(out, want):
+					t.Errorf("%s: red without naming %s:\n%s", pass, want, scrub(out, body))
 				}
 			}
 			out, ok := runSecrets(t, dir, "secrets-staged")
-			check("the stage", out, ok)
+			check("the stage", p.want, out, ok)
 			wideGit(t, dir, "commit", "-q", "--allow-empty", "-m", "plant")
 			out, ok = runSecrets(t, dir, "secrets")
-			check("the commits past origin/main", out, ok)
+			check("the commits past origin/main", p.want, out, ok)
+			whole := cmp.Or(p.whole, p.want)
 			out, ok = scanPass(t, dir, "HEAD")
-			check("the history", out, ok)
+			check("the history", whole, out, ok)
 			out, ok = scanPass(t, dir, "tree")
-			check("the tracked tree", out, ok)
+			check("the tracked tree", whole, out, ok)
 		})
+	}
+}
+
+// hatch leaves a file over 10 MB unread by default and stays green, so each
+// line of the Taskfile that runs one of its scans for secrets sets the cap to
+// 0, no cap. The large file above holds secrets-scan to it; the leak member's
+// text step is red on a text diff past 4 MiB before its cap matters, so its
+// setting is held here alone.
+func TestEveryScanForSecretsReadsAFileOfAnySize(t *testing.T) {
+	t.Parallel()
+	scan := regexp.MustCompile(`hatch\{\{exeExt\}\}'? (?:secrets|leak) `)
+	noCap := regexp.MustCompile(` --max-target-megabytes 0(?:[ ']|$)`)
+	for _, member := range []string{"secrets-scan", "leak"} {
+		if !scan.MatchString(taskSection(t, member)) {
+			t.Errorf("%s runs no scan of hatch's: this test reads the wrong line", member)
+		}
+	}
+	for line := range strings.Lines(read(t, "Taskfile.yml")) {
+		if line = strings.TrimSpace(line); !strings.HasPrefix(line, "#") && scan.MatchString(line) && !noCap.MatchString(line) {
+			t.Errorf("a scan for secrets keeps hatch's size cap, and a file past it goes unread:\n%s", line)
+		}
 	}
 }
 
@@ -332,8 +356,7 @@ func TestTheSecretScanReadsAnUnstagedEditAndADeletedKey(t *testing.T) {
 }
 
 // A pass that cannot read the whole history is red, not an empty green: a
-// shallow clone, a grafts file, and a range git cannot read, whose error
-// gitleaks logs and then exits 0 on.
+// shallow clone, a grafts file, and a range whose base git cannot read.
 func TestTheSecretScanIsRedOnAHistoryItCannotReadWhole(t *testing.T) {
 	t.Parallel()
 	base := secretsBase(t)
@@ -342,7 +365,7 @@ func TestTheSecretScanIsRedOnAHistoryItCannotReadWhole(t *testing.T) {
 	wideGit(t, filepath.Dir(shallow), "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(base), shallow)
 	gittest.SetConfig(t, shallow, "gc.auto", "0")
 	gittest.SetConfig(t, shallow, "maintenance.auto", "false")
-	if out, ok := scanPass(t, shallow, "HEAD"); ok || !strings.Contains(out, "shallow clone") {
+	if out, ok := scanPass(t, shallow, "HEAD"); ok || !strings.Contains(out, "the clone is shallow") {
 		t.Errorf("a shallow clone: ok %v, want red naming it:\n%s", ok, out)
 	}
 	grafts := filepath.Join(t.TempDir(), "grafts")
@@ -350,27 +373,19 @@ func TestTheSecretScanIsRedOnAHistoryItCannotReadWhole(t *testing.T) {
 	gittest.SetConfig(t, grafts, "gc.auto", "0")
 	gittest.SetConfig(t, grafts, "maintenance.auto", "false")
 	put(t, grafts, ".git/info/grafts", []byte{})
-	if out, ok := scanPass(t, grafts, "HEAD"); ok || !strings.Contains(out, "grafts file") {
+	if out, ok := scanPass(t, grafts, "HEAD"); ok || !strings.Contains(out, "info/grafts in the git folder") {
 		t.Errorf("a grafts file: ok %v, want red naming it:\n%s", ok, out)
 	}
-	if out, ok := scanPass(t, base, "no-such-ref..HEAD"); ok || !strings.Contains(out, "cannot be trusted") {
-		t.Errorf("a range git cannot read: ok %v, want red saying the pass cannot be trusted:\n%s", ok, out)
+	if out, ok := scanPass(t, base, "no-such-ref..HEAD"); ok || !strings.Contains(out, `"no-such-ref" names no commit`) {
+		t.Errorf("a range git cannot read: ok %v, want red naming the base it cannot read:\n%s", ok, out)
 	}
 }
 
-// The count main's internal/dev/scan held: gitleaks must say it scanned as
-// many commits as git's own log of the range holds with a hunk. A history of
-// commits gitleaks does not count (an empty commit, an empty file, a mode
-// change, a delete) stays green. A repository whose config sets
-// format.pretty is red in every pass with no key in it: gitleaks then
-// counts no commit, writes no error and exits 0, so only the count can say
-// the pass did not scan what git holds.
 // The full scan reads HEAD's history, not every ref of the clone: a key on a
 // local branch and a tag that HEAD does not hold leaves it green, as a
-// runner's unrelated branches must (gitleaks with no --log-opts reads git
-// log --all). Two controls: the same clone read over --all is red, so the
-// plant is one the scan finds, and once HEAD merges the branch, the full
-// scan is red.
+// runner's unrelated branches must. Two controls: the same clone read over
+// every ref is red, so the plant is one the scan finds, and once HEAD merges
+// the branch, the full scan is red.
 func TestTheFullSecretScanReadsHeadsHistoryAndNoOtherRef(t *testing.T) {
 	t.Parallel()
 	base := secretsBase(t)
@@ -391,8 +406,8 @@ func TestTheFullSecretScanReadsHeadsHistoryAndNoOtherRef(t *testing.T) {
 	if out, ok := runSecrets(t, dir, "secrets-full"); !ok {
 		t.Errorf("a key only on a branch and a tag HEAD does not hold: red, want green:\n%s", scrub(out, body))
 	}
-	if out, ok := scanPass(t, dir, "--all"); ok || !strings.Contains(out, "plant.pem") {
-		t.Errorf("the same clone read over every ref, as gitleaks reads it with no --log-opts: ok %v, want red naming plant.pem:\n%s", ok, scrub(out, body))
+	if out, ok := scanPass(t, dir, "all"); ok || !strings.Contains(out, "plant.pem") {
+		t.Errorf("the same clone read over every ref, as SCAN=all reads it: ok %v, want red naming plant.pem:\n%s", ok, scrub(out, body))
 	}
 	wideGit(t, dir, "merge", "-q", "--no-edit", "elsewhere")
 	out, ok := runSecrets(t, dir, "secrets-full")
@@ -407,6 +422,12 @@ func TestTheFullSecretScanReadsHeadsHistoryAndNoOtherRef(t *testing.T) {
 	}
 }
 
+// gitleaks must say it scanned as many commits as git's own log of the range
+// holds with a hunk. A history of commits gitleaks does not count (an empty
+// commit, an empty file, a mode change, a delete) stays green. A repository
+// whose config sets format.pretty is red in every pass with no key in it:
+// gitleaks then counts no commit, writes no error and exits 0, so the pass
+// refuses the setting by name.
 func TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds(t *testing.T) {
 	t.Parallel()
 	base := secretsBase(t)
@@ -433,11 +454,11 @@ func TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds(t *test
 	wideGit(t, dir, "config", "format.pretty", "oneline")
 	for _, scan := range []string{"HEAD", "tree"} {
 		out, ok := scanPass(t, dir, scan)
-		if ok || !strings.Contains(out, "commits git's log holds") {
-			t.Errorf("SCAN=%s under format.pretty: ok %v, want red on the count:\n%s", scan, ok, out)
+		if ok || !strings.Contains(out, "sets format.pretty") {
+			t.Errorf("SCAN=%s under format.pretty: ok %v, want red naming the setting:\n%s", scan, ok, out)
 		}
 		if strings.Contains(out, "leaks found:") {
-			t.Errorf("SCAN=%s under format.pretty holds a finding, so it is not red on the count alone:\n%s", scan, out)
+			t.Errorf("SCAN=%s under format.pretty holds a finding, so it is not red on the setting alone:\n%s", scan, out)
 		}
 	}
 }

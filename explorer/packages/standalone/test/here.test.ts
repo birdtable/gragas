@@ -25,20 +25,71 @@ function weakened(): ReportValue {
 }
 
 describe("the here view's selectors", () => {
-  test("count the kinds drift[] carries and dash the two v1 cannot say", () => {
+  test("count the four kinds from drift[] and as-set from per_rule", () => {
     const counts = hereView(weakened(), null).counts.map((c) =>
       c.kind === "count"
         ? `${c.observation} ${String(c.count)}`
         : `${c.observation} -`,
     );
     expect(counts).toEqual([
-      "as-set -",
+      "as-set 0",
       "tighter 0",
       "weaker 1",
       "absent 2",
       "unmapped 1",
-      "excluded -",
     ]);
+  });
+
+  const asSetCount = (report: ReportValue): unknown =>
+    hereView(report, null).counts.find((c) => c.observation === "as-set");
+
+  test("count the rules per_rule reports as-set", () => {
+    const report = weakened();
+    const set = {
+      ...report,
+      sections: report.sections.map((s) => ({
+        ...s,
+        per_rule: s.per_rule.map((r, i) =>
+          i < 2 ? { ...r, observation: "as-set" as const } : r,
+        ),
+      })),
+    };
+    expect(asSetCount(set)).toEqual({
+      observation: "as-set",
+      kind: "count",
+      count: 2,
+    });
+    expect(
+      hereView(set, null).sections[0]?.rules.map((r) => r.observation),
+    ).toContain("as-set");
+  });
+
+  test("dash as-set only for a report with no per_rule", () => {
+    const report = weakened();
+    const none = {
+      ...report,
+      sections: report.sections.map((s) => ({ ...s, per_rule: [] })),
+    };
+    expect(asSetCount(none)).toEqual({ observation: "as-set", kind: "dash" });
+  });
+
+  test("read a rule value the view does not show as not observed", () => {
+    const opened = openedFrom(
+      fixture("report-weakened").replace(
+        /"observation": "held"/,
+        '"observation": "excluded"',
+      ),
+    );
+    if (opened.kind !== "report") throw new Error("the fixture is a report");
+    const shown = hereView(opened.value, null).sections.flatMap((s) =>
+      s.rules.map((r) => r.observation),
+    );
+    const before = hereView(weakened(), null).sections.flatMap((s) =>
+      s.rules.map((r) => r.observation),
+    );
+    expect(shown).toEqual(
+      before.map((o, i) => (i === before.indexOf("held") ? "not observed" : o)),
+    );
   });
 
   test("list every entry, the edited copy among them", () => {

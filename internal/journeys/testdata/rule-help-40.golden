@@ -20,9 +20,7 @@ gragas  v1.2.3 (abc1234) go<version>
 
   USAGE
 
-
     gragas rule [command] [--flags]
-
 
   COMMANDS
 

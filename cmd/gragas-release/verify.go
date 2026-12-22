@@ -28,25 +28,26 @@ func carried() []string { return []string{"LICENSE", "NOTICE", "notices/gragas.t
 
 // readSums reads a checksum file: one line per archive, a digest, two spaces
 // and a name that stays in its folder, no name twice. It answers the digests
-// by name and the names in the file's order.
-func readSums(raw []byte) (map[string]string, []string, error) {
-	sums, names := map[string]string{}, []string{}
+// by name. compare and draft read their files with it: the second build's,
+// which hatch release check never reads, and the one the draft is held to
+// after the release's jobs. verify reads no line of one: hatch did, before it.
+func readSums(raw []byte) (map[string]string, error) {
+	sums := map[string]string{}
 	text := strings.TrimSuffix(string(raw), "\n")
 	if text == "" {
-		return nil, nil, errors.New("it lists no archive")
+		return nil, errors.New("it lists no archive")
 	}
 	for l := range strings.SplitSeq(text, "\n") {
 		d, name, ok := strings.Cut(l, "  ")
 		if !ok || len(d) != 64 || strings.Trim(d, "0123456789abcdef") != "" || !safeName(name) || strings.Contains(name, "/") {
-			return nil, nil, fmt.Errorf("%w: %q", errNoLine, l)
+			return nil, fmt.Errorf("%w: %q", errNoLine, l)
 		}
 		if _, twice := sums[name]; twice {
-			return nil, nil, fmt.Errorf("it lists %s twice", name)
+			return nil, fmt.Errorf("it lists %s twice", name)
 		}
 		sums[name] = d
-		names = append(names, name)
 	}
-	return sums, names, nil
+	return sums, nil
 }
 
 // archiveName is goreleaser's name for the archive of s at the tag, from
@@ -61,28 +62,26 @@ func folderName(tag string, s system) string {
 }
 
 // verifyStep is the unpack step (supply.release.6). hatch release check runs
-// before it over the same folder (the Taskfile's release-build): it holds the
-// folder to the checksum file both ways, and each archive's entries to plain
-// files with safe names under one folder. This step reads the checksum file
-// back, holds each system's archive to its line, unpacks it, holds what it carries, the binary stamped with no call
-// report (timesNoCall), and holds the binary it unpacks to
+// before it over the same folder and the same archives (the Taskfile's
+// release-build, and release-build.sh's check): it holds the folder to the
+// checksum file both ways, each archive's bytes to its line, and each
+// archive's entries to plain files with safe names under one folder. This
+// step unpacks each system's archive, holds what it carries, the binary
+// stamped with no call report (timesNoCall), and holds the binary it unpacks to
 // against the binary goreleaser built for that system, read from the build's
 // folder as artifacts.json names it and never from the archive. For the
 // archive of the host it also runs the binary, in a folder of its own with its
 // own home and temp folder, behind go-proc's block, and refused where the
 // system gives none: version, which must print the tag, help, and
 // contract fixture, which writes the fixture rulebook. An archive for another system is checked and not run.
-// What it found goes in rec, pass or fail.
+// What it found goes in rec, pass or fail, with the digests of the checksum
+// file and of each archive as this step read them.
 func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker, rec *record) error {
 	raw, err := os.ReadFile(filepath.Join(req.dist, sumsName))
 	if err != nil {
 		return fmt.Errorf("read checksums: %w", err)
 	}
 	rec.Sums = sum(raw)
-	sums, names, err := readSums(raw)
-	if err != nil {
-		return fmt.Errorf("%s: %w", sumsName, err)
-	}
 	built, err := builtBinaries(req)
 	if err != nil {
 		return err
@@ -101,14 +100,18 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 	ran := false
 	for _, s := range req.systems {
 		name := archiveName(req.tag, s)
-		bin, err := checkArchive(req, s, sums[name], want)
+		data, err := os.ReadFile(filepath.Join(req.dist, name))
+		if err != nil {
+			return fmt.Errorf("read archive: %w", err)
+		}
+		bin, err := checkArchive(req.tag, s, data, want)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		if err := heldToBuild(bin.Data, built[s], req.engine, s); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		rec.Checked = append(rec.Checked, recordArchive{Name: name, System: s.String(), SHA256: sums[name], Binary: sum(bin.Data)})
+		rec.Checked = append(rec.Checked, recordArchive{Name: name, System: s.String(), SHA256: sum(data), Binary: sum(bin.Data)})
 		if s == host {
 			rec.Network = tc.Network()
 			if err := start(ctx, tc, req.tag, s, bin, rec); err != nil {
@@ -117,7 +120,7 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 			ran = true
 		}
 	}
-	line := fmt.Sprintf("verify: %d archives hold to %s, each with its licence and notices, and each binary is the one built", len(names), sumsName)
+	line := fmt.Sprintf("verify: %d archives unpacked, each with its licence and notices, and each binary is the one built", len(rec.Checked))
 	if ran {
 		line += "; the " + host.String() + " binary printed " + req.tag + ", started and wrote the fixture, " + rec.Network
 	} else {
@@ -142,23 +145,16 @@ func timesNoCall(bin []byte) error {
 	return nil
 }
 
-// checkArchive holds one archive to its digest, unpacks it, and holds what it
+// checkArchive unpacks one archive's bytes and holds what it
 // carries in its one folder: the binary of its system, stamped with no call
 // report, and each carried file the same bytes as the tree's. It answers the
 // binary.
-func checkArchive(req request, s system, digest string, want map[string][]byte) (entry, error) {
-	data, err := os.ReadFile(filepath.Join(req.dist, archiveName(req.tag, s)))
-	if err != nil {
-		return entry{}, fmt.Errorf("read archive: %w", err)
-	}
-	if got := sum(data); got != digest {
-		return entry{}, fmt.Errorf("the bytes differ from the checksum line: %s says %s, the archive is %s", sumsName, digest, got)
-	}
+func checkArchive(tag string, s system, data []byte, want map[string][]byte) (entry, error) {
 	entries, err := ReadArchive(data)
 	if err != nil {
 		return entry{}, err
 	}
-	folder, binName := folderName(req.tag, s)+"/", proc.FileName(s.OS, "gragas")
+	folder, binName := folderName(tag, s)+"/", proc.FileName(s.OS, "gragas")
 	held := map[string]entry{}
 	for _, e := range entries {
 		// an entry outside the folder keeps its whole name, which is none a
@@ -196,7 +192,8 @@ func checkArchive(req request, s system, digest string, want map[string][]byte) 
 // folder and must leave it there. Each test that passes is added to rec.
 func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, rec *record) (err error) {
 	// host/trust's FreshFolder: fresh at 0700 in the account's
-	// own temp folder, which no other account can write, and never swept.
+	// own temp folder, which no other account can write, and held until
+	// remove, so no other run takes it away.
 	dir, remove, err := hosttrust.FreshFolder(nil, "gragas-release-run-")
 	if err != nil {
 		return fmt.Errorf("make run folder: %w", err)

@@ -298,7 +298,7 @@ func TestTheUnpackStepPassesAGoodReleaseAndRunsOnlyTheHostsBinary(t *testing.T) 
 	if code != exit.Done {
 		t.Fatalf("verify = %d, want %d\n%s", code, exit.Done, errs)
 	}
-	if want := "verify: 3 archives hold to checksums.txt, each with its licence and notices, and each binary is the one built; the linux/amd64 binary printed v1.2.3, started and wrote the fixture, behind the fake's block\n"; out != want {
+	if want := "verify: 3 archives unpacked, each with its licence and notices, and each binary is the one built; the linux/amd64 binary printed v1.2.3, started and wrote the fixture, behind the fake's block\n"; out != want {
 		t.Errorf("verify said %q, want %q", out, want)
 	}
 	if !slices.Equal(tc.ran, []string{builtName, builtName, builtName}) || !slices.Equal(tc.tests, []startTest{startVersion, startHelp, startFixture}) {
@@ -313,7 +313,6 @@ func TestTheUnpackStepPassesAGoodReleaseAndRunsOnlyTheHostsBinary(t *testing.T) 
 func TestTheUnpackStepRefusesEachPlantByName(t *testing.T) {
 	t.Parallel()
 	linux := archiveName(testTag, system{"linux", "amd64"})
-	darwin := archiveName(testTag, system{"darwin", "arm64"})
 	lf := folderName(testTag, system{"linux", "amd64"}) + "/"
 	replace := func(fx *fixture, name string, files []file) {
 		fx.archives[name] = tarGz(fx.t, files)
@@ -326,10 +325,6 @@ func TestTheUnpackStepRefusesEachPlantByName(t *testing.T) {
 		plant func(*fixture)
 		says  string
 	}{
-		"bytes that differ from the checksum line": {func(fx *fixture) {
-			t := fx.t
-			write(t, filepath.Join(fx.dist, darwin), string(tarGz(t, []file{{name: "x"}})))
-		}, darwin + ": the bytes differ from the checksum line"},
 		"no NOTICE": {withLinux(func(f []file) []file {
 			return slices.DeleteFunc(f, func(e file) bool { return e.name == lf+"NOTICE" })
 		}), linux + ": the archive holds no NOTICE"},
@@ -356,27 +351,6 @@ func TestTheUnpackStepRefusesEachPlantByName(t *testing.T) {
 			files[1].name = folderName(testTag, w) + "/gragas"
 			replace(fx, archiveName(testTag, w), files)
 		}, archiveName(testTag, system{"windows", "amd64"}) + ": the archive holds no " + proc.FileName("windows", "gragas") + " binary"},
-		"a checksum line that is no digest": {func(fx *fixture) {
-			t := fx.t
-			write(t, filepath.Join(fx.dist, sumsName), "abc  "+linux+"\n")
-		}, `checksums.txt: a line that is not a digest and a name: "abc  ` + linux + `"`},
-		"a checksum line whose name leaves the folder": {func(fx *fixture) {
-			t := fx.t
-			write(t, filepath.Join(fx.dist, sumsName), sum(nil)+"  ../"+linux+"\n")
-		}, "checksums.txt: a line that is not a digest and a name"},
-		"a checksum line whose name holds a colon, which names a drive or a stream on one system": {func(fx *fixture) {
-			t := fx.t
-			write(t, filepath.Join(fx.dist, sumsName), sum(nil)+"  gragas:x\n")
-		}, "checksums.txt: a line that is not a digest and a name"},
-		"an archive listed twice": {func(fx *fixture) {
-			t := fx.t
-			raw, _ := os.ReadFile(filepath.Join(fx.dist, sumsName))
-			write(t, filepath.Join(fx.dist, sumsName), string(raw)+sum(fx.archives[linux])+"  "+linux+"\n")
-		}, "checksums.txt: it lists " + linux + " twice"},
-		"an empty checksum file": {func(fx *fixture) {
-			t := fx.t
-			write(t, filepath.Join(fx.dist, sumsName), "")
-		}, "checksums.txt: it lists no archive"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -483,10 +457,33 @@ func TestAnArchiveOnlyOneBuildMadeFailsTheCompare(t *testing.T) {
 	if code, _, errs := runCompare(t, b, a); code != exit.Failed || !strings.Contains(errs, "the first build made gragas_1.2.3_plan9_amd64.tar.gz and the second did not") {
 		t.Errorf("compare = %d, %q", code, errs)
 	}
-	bad := filepath.Join(t.TempDir(), sumsName)
-	write(t, bad, "not a line\n")
-	if code, _, errs := runCompare(t, a, bad); code != exit.Failed || !strings.Contains(errs, bad+": a line that is not a digest and a name") {
-		t.Errorf("compare of a bad file = %d, %q", code, errs)
+}
+
+// A checksum file compare cannot read whole is refused, named, whichever of
+// the two it is: a line that is no digest and name, a name that leaves the
+// folder or names a drive, an archive listed twice, and no line at all.
+func TestAChecksumFileThatIsNotOneLinePerArchiveFailsTheCompare(t *testing.T) {
+	t.Parallel()
+	const linux = "gragas_1.2.3_linux_amd64.tar.gz"
+	good := writeSums(t, map[string][]byte{linux: []byte("a")})
+	line := sum([]byte("a")) + "  "
+	const noLine = "a line that is not a digest and a name"
+	for name, c := range map[string]struct{ text, says string }{
+		"no digest":                    {"abc  " + linux + "\n", noLine + `: "abc  ` + linux + `"`},
+		"one space":                    {sum([]byte("a")) + " " + linux + "\n", noLine},
+		"a name that leaves":           {line + "../" + linux + "\n", noLine},
+		"a name with a colon, a drive": {line + "gragas:x\n", noLine},
+		"an archive listed twice":      {line + linux + "\n" + line + linux + "\n", "it lists " + linux + " twice"},
+		"an empty file":                {"", "it lists no archive"},
+	} {
+		bad := filepath.Join(t.TempDir(), sumsName)
+		write(t, bad, c.text)
+		for _, files := range [][2]string{{good, bad}, {bad, good}} {
+			code, out, errs := runCompare(t, files[0], files[1])
+			if code != exit.Failed || out != "" || !strings.Contains(errs, bad+": "+c.says) {
+				t.Errorf("%s: compare = %d, %q, %q; want it refused with %q", name, code, out, errs, c.says)
+			}
+		}
 	}
 }
 
