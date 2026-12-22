@@ -26,7 +26,7 @@ func NewStandinPlugin() *StandinPlugin {
 			Provides: []plugin.Op{
 				plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset,
 			},
-			Extends: true, Warning: true,
+			Extends: true, Warning: true, ConfigLoadsCode: new(false),
 		},
 		OnPlan: standinPlan, OnEntries: standinEntries, OnFindings: standinFindings,
 		OnRank: standinRank, OnPreset: standinPreset,

@@ -148,16 +148,17 @@ func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 	}
 }
 
-// swapped is a Tree that answers other bytes for the bundle from its second
-// read on: a bundle that changed between the release's check and the read.
+// swapped is a Tree that answers other bytes for the file at from its second
+// read on: one that changed between the release's check and the read.
 type swapped struct {
 	port.Tree
+	at    string // the file that changes
 	reads atomic.Int32
 }
 
 func (s *swapped) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
 	data, err := s.Tree.ReadWithin(root, p, limit, names)
-	if p == coreapi.BundlePath && s.reads.Add(1) > 1 && err == nil {
+	if p == s.at && s.reads.Add(1) > 1 && err == nil {
 		data = append(data, '\n')
 	}
 	return data, err
@@ -173,7 +174,7 @@ func TestABundleThatChangesAfterItsDigestIsCheckedIsRefused(t *testing.T) {
 	ctx := context.Background()
 	w, root := completed(t)
 	p := w.Ports()
-	tree := &swapped{Tree: p.Tree}
+	tree := &swapped{Tree: p.Tree, at: coreapi.BundlePath}
 	p.Tree = tree
 	v, err := coreapi.ValidateReleased(ctx, p, root, "", coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true, Again: "gragas validate"})
 	if err != nil {

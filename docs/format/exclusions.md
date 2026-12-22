@@ -8,6 +8,8 @@ as-of: 2026-11-09
 
 An overlay may drop a rule of its parent. Each drop is an exclusion: it names the rule, the decision that allows it, and who did it and when. An exclusion is lifted by a later decision, and the lifted record stays, marked lifted (S4). The index of [the format](README.md) says how to read a table.
 
+No build of gragas reads this file: a rulebook that holds `exclusions.yaml` gets a finding, so that a release never drops its rows without a word. The page describes the schema.
+
 Schema: [exclusions.schema.json](../../internal/host/assets/format/schema/v3/exclusions.schema.json)
 
 | Field | Required | Meaning |
