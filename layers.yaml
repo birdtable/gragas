@@ -1263,7 +1263,7 @@ external:
     also:
       - {owner: internal, why: "the taskfile test's wide git runs in gitenv.Env over the inherited environment, every GIT_ name stripped, with its global and system configuration named null, not a hand-filtered copy", files: [tests]}
       - {owner: internal/repo/docs, why: "the docs tests run git in gitenv.Env over the inherited environment, no GIT_ of this process reaching it and the global and system configuration named null", files: [tests]}
-      - {owner: cmd/gragas-dev, why: "landing run's read of the clone's top level runs through gitenv.ReadArgs, and the secrets pass names the global configuration null through gitenv.NoGlobalConfig, keeping the index git handed pre-commit, not a hand list of GIT_ names or a hand -c line", files: [taskrun.go, secrets.go]}
+      - {owner: cmd/gragas-dev, why: "landing run's read of the clone's top level runs through gitenv.ReadArgs, and the push's text check names the global configuration null through gitenv.NoGlobalConfig, not a hand list of GIT_ names or a hand -c line", files: [taskrun.go, shapes.go]}
       - {owner: cmd/gragas-new, why: "check's copy lists the tree's files through gitenv.ReadArgs in gitenv.Env with the global configuration named null, not a hand filter of three GIT_ names", files: [check.go]}
       - {owner: cmd/gragas-release, why: "the build's git, its clone of the commit and the tree it lists, runs in gitenv.Env with the global configuration named null, so no GIT_ name of the shell that runs the build points it at another repository, index or config", files: [toolchain.go]}
   - path: github.com/birdtable/go-gitrun/gitenv/gittest

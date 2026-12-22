@@ -46,7 +46,7 @@ func shapeExceptions() map[string]map[string]string {
 		"release-undraft": {
 			"gh": "the release recipe publishes with the GitHub CLI of the machine that releases (not Windows)",
 		},
-		// secrets-scan needs none: the pass is gragas-dev secrets.
+		// secrets-scan needs none: the pass is the pinned hatch secrets.
 		// hooks and armed spell the folder out: a template is a place a command line could
 		// steer which program arms the clone.
 		"hooks": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
