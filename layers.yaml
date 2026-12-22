@@ -1200,7 +1200,7 @@ external:
     # The frames of the plan form and of the terminal's look are held to
     # goldens through the console's test driver.
     also:
-      - {owner: internal/cli/root, why: "its tests hold the plan frames to goldens, written with the one -update"}
+      - {owner: internal/cli/root, why: "its tests hold the plan frames to goldens, written with the one -update", files: [tests]}
       - {owner: internal/config/testing, why: "Golden calls uitest/golden.File, the one exact compare, and links its -update into every test binary"}
   - path: github.com/birdtable/go-run/version
     owner: internal/cli/root
