@@ -84,6 +84,9 @@ type commandRoot struct {
 	// tags are the tags the child's one commit carries (gragas-crash run
 	// -tag): the child starts no git, so a git tag in the root is not read.
 	tags []string
+	// releases is the folder, from the root, the child reads every rulebook
+	// source from (gragas-crash run -releases), "" for none.
+	releases string
 	// judged is whether the last recovery's check found a run in the
 	// journal to judge.
 	judged bool
@@ -97,6 +100,11 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
+	case "tables":
+		// init makes the tables, in the crash child below
+		dir = newFolder(t)
+	case "tables-by-hand":
+		dir = newFolder(t)
 	case "tagged":
 		dir = historyRepo(t, "")
 	case "unwritten":
@@ -108,16 +116,37 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		// no waivers or baselines file yet: waive adds the first waiver and
 		// baseline records the first baseline
 		dir = projectRepo(t, "gate")
+	case "behind":
+		dir = behindRepo(t)
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
+	if w.Seed == "behind" {
+		root.releases = "releases"
+	}
+	if w.Seed == "tables" {
+		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
+			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+	}
 	if w.Seed == "tagged" {
 		// a rulebook that tagged its release v1.0.0, which withdraw holds
 		// a release to
 		root.tags = []string{"v1.0.0"}
+	}
+	if w.Seed == "tables-by-hand" {
+		// a rulebook init writes as tables in the crash child, so each root
+		// holds the same history, then a line written by hand in two files:
+		// validate --apply has both to rewrite
+		if res := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); res.code != 0 {
+			t.Fatalf("init --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
+		}
+		for _, name := range []string{"rulebook.jsonl", "tags.jsonl"} {
+			byHand(t, filepath.Join(dir, name))
+		}
 	}
 	if w.Seed == "unwritten" {
 		// the plugin that writes golangci-lint's preset, installed in the
@@ -137,6 +166,36 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		}
 	}
 	return root
+}
+
+// behindRepo is a project whose pin and lock are at release 0.9.0 of the
+// parent stand-in, with a waiver of the rule release 1.0.0 retires. The
+// pin names a URL, the same in every root, and the crash child answers it from
+// the folder releases.
+func behindRepo(t *testing.T) string {
+	t.Helper()
+	old := parentBundle(t)
+	dir := t.TempDir()
+	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.json": waiverOf("std.errors.3")}
+	for v, bundle := range map[string]string{"0.9.0": old, "1.0.0": nextBundle(t, old)} {
+		files["releases/"+v+"/bundle.json"] = bundle
+		files["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, map[string]string{"bundle.json": bundle}) + "\n"
+	}
+	put(t, dir, files)
+	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, map[string]string{"bundle.json": old}))
+	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
+	return dir
+}
+
+// byHand rewrites the first line of the table file at path as a person would,
+// with a space the canonical form has not.
+func byHand(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filestest.WriteFile(t, path, []byte(strings.Replace(string(data), `{"`, `{ "`, 1)))
 }
 
 // boundRepo is the promote book with go.errors.2 active and bound to
@@ -174,6 +233,9 @@ func (r *commandRoot) run() []string {
 	out := []string{"run"}
 	for _, n := range r.tags {
 		out = append(out, "-tag", n)
+	}
+	if r.releases != "" {
+		out = append(out, "-releases", r.releases)
 	}
 	return out
 }
@@ -588,7 +650,10 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		// a root put back before init or migrate holds no rulebook to read:
 		// the reader refuses (exit 5) saying so, and names no open run
 		noBook := read.code == 5 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
-		if read.code != 0 && !noBook {
+		// a root put back before validate --apply holds its lines written by
+		// hand again: the reader reads it and ends on findings (exit 1)
+		byHandStill := read.code == 1 && strings.Contains(said, "edited by hand")
+		if read.code != 0 && !noBook && !byHandStill {
 			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s exited %d, want it read\n%s", stage, reader, read.code, said))
 		}
 	}

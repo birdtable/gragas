@@ -1,6 +1,7 @@
 package explain
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -47,13 +48,16 @@ func inProject(c *cobra.Command, s kit.Session, args []string) (bool, int) {
 // that is not ready, or a folder that cannot be read.
 func projectRefused(s kit.Session, err error) int {
 	var unknown *coreapi.UnknownRule
+	next, byPlugin := coreapi.PluginNext(err)
 	switch {
+	case byPlugin:
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
 	case errors.As(err, &unknown):
 		return s.End(kit.Ending{Word: model.Usage, What: fmt.Sprintf("no rule, path or tool entry %s in this project", unknown.Asked), Next: "gragas tools"})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.ProjectNext(err, "gragas version", s.Line)})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check", s.Line), coreapi.NextOf(err, "gragas check"))})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the explanation could not be made: " + err.Error(), Steps: model.StepsOf(err)})
 }

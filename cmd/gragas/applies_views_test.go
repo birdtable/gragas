@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"maps"
 	"path"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/scaletest"
 )
 
@@ -207,7 +209,7 @@ func rowsHeldToCheck(t *testing.T, tables map[string][]any, rules []appliesRule,
 	if err != nil {
 		t.Fatal(err)
 	}
-	rb, err := book.Load(t.Context(), world(nil, config.Config{}).Store)
+	rb, err := book.Load(t.Context(), shutWorld(t).Store)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -316,7 +318,7 @@ func TestTheViewsSayWhatCheckSaysOfTheFixtureBooks(t *testing.T) {
 	} {
 		t.Run(path.Base(path.Dir(dir))+"/"+path.Base(dir), func(t *testing.T) {
 			t.Parallel()
-			p := world(nil, config.Config{})
+			p := shutWorld(t)
 			root, err := p.Tree.Open(dir)
 			if err != nil {
 				t.Fatal(err)
@@ -354,4 +356,19 @@ func TestTheViewsSayWhatCheckSaysOfTheFixtureBooks(t *testing.T) {
 			heldToCheck(t, rules, packages, files)
 		})
 	}
+}
+
+// shutWorld is world with its store closed when t ends: the store keeps a
+// rulebook it loaded until then.
+func shutWorld(t *testing.T) port.Ports {
+	t.Helper()
+	p := world(nil, config.Config{})
+	t.Cleanup(func() {
+		if c, ok := p.Store.(io.Closer); ok {
+			if err := c.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	return p
 }

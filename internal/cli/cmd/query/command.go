@@ -77,15 +77,21 @@ The rulebook has to be
 kept as tables: a pinned release that holds its rules only as a built
 bundle is not ready. It reads and changes nothing.
 
+In place of a SELECT, a saved query is run by its name: one gragas
+ships, or one of the rulebook's. --param gives the values it reads. The
+query find takes words and answers the five rules that apply here and
+match them best.
+
   gragas query "SELECT rule_id, statement FROM rules"
   gragas query "SELECT path FROM files WHERE list_contains($files, path)" --file a/x.go
-  gragas query "SELECT rule_id FROM rules WHERE strength = $s" --param s=must`
+  gragas query "SELECT rule_id FROM rules WHERE strength = $s" --param s=must
+  gragas query find --param words="auth integration"`
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	var in typed
 	c := &cobra.Command{
-		Use: "query <select>", Short: Row().Summary, Long: long, Args: cobra.ExactArgs(1),
+		Use: "query <select or name>", Short: Row().Summary, Long: long, Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args[0], in)) },
 	}
 	c.Flags().StringArrayVar(&in.files, fileFlag, nil, "A path the query reads in $files (repeatable)")

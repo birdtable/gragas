@@ -139,7 +139,7 @@ func TestInitJSONCarriesTheIgnoreLine(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("not one JSON document: %v\n%s", err, r.stdout)
 	}
-	if d.Data.Ignore != ".gragas/state.yaml" {
+	if d.Data.Ignore != ".gragas/state.json" {
 		t.Errorf("data = %+v", d.Data)
 	}
 	uitest.Golden(t, "json-init-declined", r.stdout)

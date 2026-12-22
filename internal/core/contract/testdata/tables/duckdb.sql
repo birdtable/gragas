@@ -292,6 +292,8 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required BOOLEAN NOT NULL,
   trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
+  size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
+  copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   licence_rules VARCHAR NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code VARCHAR CHECK (licence_checker_code <> ''),
   licence_presets VARCHAR CHECK (licence_presets <> ''),
@@ -316,6 +318,8 @@ COMMENT ON COLUMN rulebook.checker_proof IS 'the level checker code is asked to 
 COMMENT ON COLUMN rulebook.decision_required IS 'true: a change of a rule names a decision';
 COMMENT ON COLUMN rulebook.trial_releases IS 'the releases a rule is on trial for';
 COMMENT ON COLUMN rulebook.review_days IS 'the days between reviews of a rule';
+COMMENT ON COLUMN rulebook.size_guard_tokens IS 'the size guard of an answer, in tokens; left out: gragas''s own';
+COMMENT ON COLUMN rulebook.copy_threshold_rows IS 'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.licence_rules IS 'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS 'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS 'the licence of the presets';
@@ -358,9 +362,10 @@ CREATE TABLE IF NOT EXISTS rules (
   statement VARCHAR NOT NULL CHECK (statement <> ''),
   strength VARCHAR NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status VARCHAR NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
-  origin VARCHAR NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  origin VARCHAR NOT NULL CHECK (origin IN ('authored', 'imported', 'migrated')),
   replaced_by_rule_id VARCHAR CHECK (replaced_by_rule_id <> ''),
   review_by VARCHAR CHECK (review_by <> ''),
+  zero_by VARCHAR CHECK (zero_by <> ''),
   PRIMARY KEY (rule_id)
 );
 COMMENT ON TABLE rules IS 'rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.';
@@ -368,9 +373,10 @@ COMMENT ON COLUMN rules.rule_id IS 'the rule''s own name';
 COMMENT ON COLUMN rules.statement IS 'what the rule says';
 COMMENT ON COLUMN rules.strength IS 'how binding the rule is';
 COMMENT ON COLUMN rules.status IS 'where it is in its life';
-COMMENT ON COLUMN rules.origin IS 'written for this rulebook, or carried from an older one';
+COMMENT ON COLUMN rules.origin IS 'written for this rulebook, carried from an older one, or borrowed from an import';
 COMMENT ON COLUMN rules.replaced_by_rule_id IS 'the rule that replaces this one, when it is retired';
 COMMENT ON COLUMN rules.review_by IS 'the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding';
+COMMENT ON COLUMN rules.zero_by IS 'the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding';
 CREATE TABLE IF NOT EXISTS saved_queries (
   name VARCHAR NOT NULL CHECK (name <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
@@ -399,14 +405,6 @@ CREATE TABLE IF NOT EXISTS scopes (
 COMMENT ON TABLE scopes IS 'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
 COMMENT ON COLUMN scopes.scope_id IS 'the scope''s own name, assigned in the rulebook';
 COMMENT ON COLUMN scopes.description IS 'where it applies';
-CREATE TABLE IF NOT EXISTS settings (
-  name VARCHAR NOT NULL CHECK (name IN ('copy_threshold_rows', 'size_guard_tokens')),
-  value BIGINT NOT NULL CHECK (value >= 1),
-  PRIMARY KEY (name)
-);
-COMMENT ON TABLE settings IS 'settings are the settings a rulebook sets for the projects it judges, each over gragas''s own value.';
-COMMENT ON COLUMN settings.name IS 'the setting';
-COMMENT ON COLUMN settings.value IS 'the setting''s value: a number of 1 or more';
 CREATE TABLE IF NOT EXISTS sources (
   source_id VARCHAR NOT NULL CHECK (source_id <> ''),
   kind VARCHAR NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
@@ -482,6 +480,14 @@ COMMENT ON COLUMN terms.term_id IS 'the term''s slug';
 COMMENT ON COLUMN terms.definition IS 'what the word means';
 COMMENT ON COLUMN terms.literal IS 'the header name, package or other literal it stands for';
 COMMENT ON COLUMN terms.status IS 'a retired term stays in the file and no statement may use it';
+CREATE TABLE IF NOT EXISTS tested_adapters (
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE tested_adapters IS 'tested_adapters are the adapters, and their versions, the rulebook was tested on.';
+COMMENT ON COLUMN tested_adapters.name IS 'the adapter';
+COMMENT ON COLUMN tested_adapters.version IS 'the version it was tested at';
 CREATE TABLE IF NOT EXISTS tested_plugins (
   name VARCHAR NOT NULL CHECK (name <> ''),
   version VARCHAR NOT NULL CHECK (version <> ''),

@@ -76,15 +76,23 @@ func installedChecks(ctx context.Context, tree port.Tree, l project.Loaded, unit
 // digests: the lock, or the release an upgrade moves to. Each is read by any of
 // its names, and through a link that stays inside root, as a package manager
 // lays files out: how a file came to its place decides nothing, its bytes do.
+// A file gragas placed is in the project's repository, and a checkout may give
+// it other line ends, which are no change of it (project.AsPlaced).
 func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.LockFile, by string) []model.GateFinding {
 	var out []model.GateFinding
 	for _, f := range files {
 		at := path.Join(dir, f.Path)
-		why := ""
+		why, what, fix := "", "the installed file ", installedFix
+		if project.Placed(f.Path) {
+			what, fix = "the placed file ", takeRelease
+		}
 		data, err := tree.ReadWithin(root, at, release.MaxFile, port.LinkedName)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			why = "is gone, and " + by + " holds " + f.Digest + " for it"
+			if project.Placed(f.Path) {
+				fix = placeAgain
+			}
 		case errors.Is(err, port.ErrOutside):
 			why = "is reached by a link that leads out of the project, so it was not read"
 		case errors.Is(err, pluginbundle.ErrOverBound):
@@ -92,12 +100,13 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 		case err != nil:
 			why = "could not be read"
 		default:
-			if got := digest.Prefixed(data); got != f.Digest {
+			got := digest.Prefixed(data)
+			if placed := project.Placed(f.Path) && project.AsPlaced(data, f.Digest); got != f.Digest && !placed {
 				why = "has the digest " + got + ", and " + by + " holds " + f.Digest
 			}
 		}
 		if why != "" {
-			out = append(out, gateFinding(model.GateInstalledFileDiffers, "file "+f.Path, at, 0, "the installed file "+at+" "+why, installedFix))
+			out = append(out, gateFinding(model.GateInstalledFileDiffers, "file "+f.Path, at, 0, what+at+" "+why, fix))
 		}
 	}
 	return out

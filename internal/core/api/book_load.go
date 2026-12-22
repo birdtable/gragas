@@ -60,6 +60,8 @@ type BookReport struct {
 	// Held is how many migrated rules the prose lint holds, each statement
 	// still with the digest its conversion recorded.
 	Held int
+	// files are the table files of a rulebook kept as tables, as they were read.
+	files []model.StoreFile
 	// Refused is whether the store refused the rulebook's tables. Book is
 	// then empty and one finding says why, so nothing is planned from it.
 	Refused bool

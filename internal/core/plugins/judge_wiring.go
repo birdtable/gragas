@@ -42,6 +42,9 @@ var placeName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?
 //     that are empty, past 16, or name no {file};
 //   - no setting where place is held and extends is false: the placed file
 //     would be pointed at by nothing;
+//   - a merge whose file is not one of place, whose project is not one step of
+//     the schema's form, or whose project is a name of place, on a disk that
+//     folds names too: the person's file would be written over;
 //   - an import whose target is empty or holds a placeholder but {build};
 //   - an install word that holds a placeholder but {source} and {version};
 //   - a locate that holds neither form or both, and an npm locate where
@@ -54,6 +57,9 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	if err := judgeSetting(m); err != nil {
+		return err
+	}
+	if err := judgeMerge(m); err != nil {
 		return err
 	}
 	if w := m.Wiring; w != nil {
@@ -97,6 +103,25 @@ func judgePlace(place []string) error {
 		if j := slices.IndexFunc(place[:i], func(p string) bool { return model.SameName(p, name) }); j >= 0 {
 			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is place %d's name, %s, on a disk that folds names, and each placed file is its own", plugin.Shown(name), j, plugin.Shown(place[j]))}
 		}
+	}
+	return nil
+}
+
+// judgeMerge holds the merge to place: the merged file is one gragas places,
+// and the project's own file never is.
+func judgeMerge(m plugin.Tool) error {
+	if m.Merge == nil {
+		return nil
+	}
+	if file := m.Merge.File; !slices.Contains(m.Place, file) {
+		return &ManifestError{Path: "/merge/file", Why: fmt.Sprintf("%s is not one of place, and the merged file is one gragas places", plugin.Shown(file))}
+	}
+	own := m.Merge.Project
+	if len(own) > maxPlaceName || !placeName.MatchString(own) {
+		return &ManifestError{Path: "/merge/project", Why: fmt.Sprintf("%s is not one name below the tool's presets folder, as a name of place is", plugin.Shown(own))}
+	}
+	if j := slices.IndexFunc(m.Place, func(p string) bool { return model.SameName(p, own) }); j >= 0 {
+		return &ManifestError{Path: "/merge/project", Why: fmt.Sprintf("%s is place %d's name, %s, and the project's own file is never written", plugin.Shown(own), j, plugin.Shown(m.Place[j]))}
 	}
 	return nil
 }

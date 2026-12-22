@@ -1,6 +1,15 @@
 package project
 
 import (
+	"bytes"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -17,104 +26,233 @@ const (
 // model.Found.Step names them.
 func locateSteps() []string { return []string{"settings", "adapter", "tools-file"} }
 
+// maxFileLine is the longest line read of one of these files, in bytes.
+const maxFileLine = 16 << 20
+
+// readFile reads data as one of the project's JSON files into out: one
+// canonical line, as go-files' jsonl writes it, its format member judged
+// first, then every member out does not hold refused. It answers the line's
+// members, so a caller can tell a member that is missing from one that is
+// zero. Each judge sees the members before out does, and says why it refuses
+// them, "" when it does not.
+func readFile(file, name string, reads int, data []byte, out any, judge ...func(format int, members map[string]any) string) (map[string]any, error) {
+	r := reader{file: file, name: name}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, r.refuse(0, "is empty: %s is one JSON object on one line", name)
+	}
+	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.Canonical(), jsonl.MaxLine(maxFileLine))
+	var members map[string]any
+	if err := rd.Next(&members); err != nil {
+		line := 0
+		if le, ok := errors.AsType[*jsonl.LineError](err); ok {
+			line, err = le.Line, le.Err
+		}
+		return nil, r.refuse(line, "%s is not one canonical line of JSON: %v", name, err)
+	}
+	var more map[string]any
+	if err := rd.Next(&more); !errors.Is(err, io.EOF) {
+		return nil, r.refuse(2, "%s holds more than one line: it is one record", name)
+	}
+	v, has := members["format"]
+	if !has {
+		return nil, r.refuse(1, "has no format key: write \"format\":%d", reads)
+	}
+	n, whole := v.(float64)
+	switch {
+	case !whole || n != float64(int64(n)):
+		return nil, r.refuse(1, "format must be a whole number, %d", reads)
+	case n < 1:
+		return nil, r.refuse(1, "format %d is not a format of %s, whose first is 1: write \"format\":%d", int64(n), name, reads)
+	case n > float64(reads):
+		return nil, &NewerFile{Path: file, Line: 1, Name: name, Found: int64(n), Reads: reads}
+	}
+	for _, j := range judge {
+		if why := j(int(n), members); why != "" {
+			return nil, r.refuse(1, "%s", why)
+		}
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(data), out, json.RejectUnknownMembers(true)); err != nil {
+		return nil, r.refuse(1, "is not %s: %v", name, err)
+	}
+	return members, nil
+}
+
+// faults holds the first refusal of a file's values; every check after it
+// does nothing. A file is one line, so the refusal is at line 1.
+type faults struct {
+	file string
+	err  error
+}
+
+// fail refuses, naming what holds the value, "" for the file's top.
+func (c *faults) fail(what, format string, args ...any) {
+	if c.err != nil {
+		return
+	}
+	msg := fmt.Sprintf(format, args...)
+	if what != "" {
+		msg = what + ": " + msg
+	}
+	c.err = reader{file: c.file}.refuse(1, "%s", msg)
+}
+
+// str refuses the string at k when it is missing or blank.
+func (c *faults) str(what, k, s string) {
+	if strings.TrimSpace(s) == "" {
+		c.fail(what, "has no %s: write it", k)
+	}
+}
+
+// date refuses the day at k when it is not YYYY-MM-DD and a real day.
+func (c *faults) date(what, k, s string) {
+	c.str(what, k, s)
+	if !isDate(s) {
+		c.fail(what, "%s %q is not a date: write it YYYY-MM-DD, a real day", k, s)
+	}
+}
+
+// oneOf refuses the string at k when it is not one of allowed.
+func (c *faults) oneOf(what, k, s string, allowed []string) {
+	c.str(what, k, s)
+	if !slices.Contains(allowed, s) {
+		c.fail(what, "%s %q is not one of %s", k, s, listOf(allowed))
+	}
+}
+
+// path refuses the path at k when it leaves the project (inProject), as a
+// path from a file is confined before use (store.state-files.8).
+func (c *faults) path(what, k, s string) {
+	if !inProject(s) {
+		c.fail(what, "%s %q is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step", k, s)
+	}
+}
+
+// names refuses a list of names that holds a blank one or one twice.
+func (c *faults) names(what, k string, list []string) {
+	for i, s := range list {
+		switch {
+		case strings.TrimSpace(s) == "":
+			c.fail(what, "%s: item %d is empty", k, i+1)
+		case slices.Contains(list[:i], s):
+			c.fail(what, "%s names %s twice", k, s)
+		}
+	}
+}
+
+// some is list, or nil when it holds nothing: a render leaves an empty list
+// out, so it reads back as it was read.
+func some[T any](list []T) []T {
+	if len(list) == 0 {
+		return nil
+	}
+	return list
+}
+
+// named names row i of a list, from 0, by id, or by its place when it has
+// none.
+func named(what, id string, i int) string {
+	if strings.TrimSpace(id) == "" {
+		return fmt.Sprintf("%s %d", what, i+1)
+	}
+	return what + " " + id
+}
+
+// render is v as a file's bytes: one canonical line, its members in byte
+// order. The error is jsonl's: a string that is not UTF-8.
+func render(name string, v any) ([]byte, error) {
+	b, err := jsonl.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("render %s: %w", name, err)
+	}
+	return b, nil
+}
+
+// lastFetch refuses format 1's last_fetch in a later format, by name: each
+// list keeps its own day, so read and dropped it would be a day the file holds
+// and no reader says.
+func lastFetch(format int, members map[string]any) string {
+	if _, has := members["last_fetch"]; !has || format < 2 {
+		return ""
+	}
+	return fmt.Sprintf("last_fetch is not a key of the state file in format %d: each withdrawn list holds the day it was read, under read. Take last_fetch out", format)
+}
+
 // ParseState reads a project's state file (spec 16.4). Every fault is a
 // *FileError naming the file and line; a newer format is a *NewerFile.
 func ParseState(file string, data []byte) (model.ProjectState, error) {
-	r := reader{file: file, name: "the state file"}
-	m, format, err := r.open(data, StateFormat, []string{"tools", "last_fetch", "withdrawn"})
-	if err != nil {
+	var out model.ProjectState
+	if _, err := readFile(file, "the state file", StateFormat, data, &out, lastFetch); err != nil {
 		return model.ProjectState{}, err
 	}
-	f := r.fields(m, "")
-	out := model.ProjectState{Format: format}
-	for _, row := range f.rows("tools", []string{"name", "version", "tested", "step"}, rowName("tool", "name")) {
-		out.Tools = append(out.Tools, model.StateTool{Name: row.str("name", true), Version: row.str("version", true), Tested: row.flag("tested"), Step: row.oneOf("step", false, locateSteps())})
-		f.done(row)
-	}
-	// Format 1 kept one withdrawn list and one last fetch for the whole file,
-	// with no word of the rulebook either was read from, so it speaks for none:
-	// it reads as no list, and the next fetch writes format 2 over it.
-	// Format 2 keeps each list's own day, so a last fetch for the whole file is
-	// refused by name: read and dropped, it would be a day the file holds and
-	// no reader says.
-	if format >= 2 {
-		if f.has("last_fetch") {
-			f.fail(f.at("last_fetch"), "last_fetch is not a key of %s in format %d: each withdrawn list holds the day it was read, under read. Take last_fetch out", f.whose(), format)
+	c := &faults{file: file}
+	for i, t := range out.Tools {
+		what := named("tool", t.Name, i)
+		c.str(what, "name", t.Name)
+		c.str(what, "version", t.Version)
+		if t.Step != "" {
+			c.oneOf(what, "step", t.Step, locateSteps())
 		}
-		parseWithdrawn(f, &out)
 	}
-	if f.err != nil {
-		return model.ProjectState{}, f.err
+	// Format 1 kept no source for a withdrawn list, so none it holds speaks
+	// for a rulebook: the next fetch writes format 2 over it.
+	if out.Format < 2 {
+		out.Withdrawn = nil
 	}
+	seen := map[string]bool{}
+	for i := range out.Withdrawn {
+		l := &out.Withdrawn[i]
+		what := named("withdrawn list", l.Source, i)
+		c.str(what, "source", l.Source)
+		c.date(what, "read", l.Read)
+		c.names(what, "releases", l.Releases)
+		if a := l.Archived; a != nil {
+			c.str("the archive", "successor", a.Successor)
+			c.date("the archive", "date", a.Date)
+		}
+		if seen[l.Source] {
+			c.fail("", "withdrawn: the source %s is listed twice: keep one list for it", l.Source)
+		}
+		seen[l.Source] = true
+		l.Releases = some(l.Releases)
+		out.LastFetch = max(out.LastFetch, l.Read)
+	}
+	if c.err != nil {
+		return model.ProjectState{}, c.err
+	}
+	out.Tools, out.Withdrawn = some(out.Tools), some(out.Withdrawn)
 	return out, nil
 }
 
-// parseWithdrawn reads format 2's withdrawn lists, one row for each source:
-// the source, the day it was read, the releases it named and, when it named
-// one, the rulebook's archive (its successor and day, both needed). The
-// file's last fetch is the latest of those days.
-func parseWithdrawn(f *fields, out *model.ProjectState) {
-	seen := map[string]bool{}
-	for _, row := range f.rows("withdrawn", []string{"source", "read", "releases", "archived"}, rowName("withdrawn list", "source")) {
-		l := model.WithdrawnList{Source: row.str("source", true), Read: row.date("read", true), Releases: row.names("releases", false)}
-		if a := row.sub("archived", false, "the archive", []string{"successor", "date"}); a != nil {
-			l.Archived = &model.StateArchive{Successor: a.str("successor", true), Date: a.date("date", true)}
-			row.done(a)
-		}
-		f.done(row)
-		if seen[l.Source] && f.err == nil {
-			f.fail(f.at("withdrawn"), "withdrawn: the source %s is listed twice: keep one list for it", l.Source)
-		}
-		seen[l.Source] = true
-		out.Withdrawn = append(out.Withdrawn, l)
-		out.LastFetch = max(out.LastFetch, l.Read)
-	}
-}
-
 // RenderState writes s as the state file's bytes.
-func RenderState(s model.ProjectState) []byte {
-	var tools []any
-	for _, t := range s.Tools {
-		tools = append(tools, newDoc().put("name", t.Name).put("version", t.Version).put("tested", t.Tested).opt("step", t.Step).m)
-	}
-	var lists []any
-	for _, l := range s.Withdrawn {
-		d := newDoc().put("source", l.Source).put("read", l.Read).list("releases", l.Releases)
-		if a := l.Archived; a != nil {
-			d.put("archived", newDoc().put("successor", a.Successor).put("date", a.Date).m)
-		}
-		lists = append(lists, d.m)
-	}
-	return newDoc().put("format", int64(s.Format)).rows("tools", tools).rows("withdrawn", lists).yaml()
-}
+func RenderState(s model.ProjectState) ([]byte, error) { return render("the state file", s) }
 
 // ParseManifest reads a package's manifest (spec 16.5): parts are required,
 // kinds and name are not. Whether its parts and kinds are within the pin's
 // is the load's to hold, not the parser's: the parser has no pin.
 func ParseManifest(file string, data []byte) (model.PackageManifest, error) {
-	r := reader{file: file, name: "the manifest"}
-	m, format, err := r.open(data, ManifestFormat, []string{"parts", "kinds", "name"})
+	var out model.PackageManifest
+	members, err := readFile(file, "the manifest", ManifestFormat, data, &out)
 	if err != nil {
 		return model.PackageManifest{}, err
 	}
-	f := r.fields(m, "")
-	out := model.PackageManifest{Format: format, Parts: f.names("parts", true), Kinds: f.names("kinds", false), Name: f.str("name", false)}
-	if f.err != nil {
-		return model.PackageManifest{}, f.err
+	c := &faults{file: file}
+	switch _, has := members["parts"]; {
+	case !has:
+		c.fail("", "has no parts: write it")
+	case len(out.Parts) == 0:
+		c.fail("", "parts is empty: name at least one")
 	}
+	c.names("", "parts", out.Parts)
+	c.names("", "kinds", out.Kinds)
+	if c.err != nil {
+		return model.PackageManifest{}, c.err
+	}
+	out.Kinds = some(out.Kinds)
 	return out, nil
 }
 
 // RenderManifest writes m as a manifest's bytes.
-func RenderManifest(m model.PackageManifest) []byte {
-	return newDoc().put("format", int64(m.Format)).list("parts", m.Parts).
-		list("kinds", m.Kinds).opt("name", m.Name).yaml()
-}
-
-// waiverKeys are a waiver's keys, in the order it is written.
-func waiverKeys() []string {
-	return []string{"id", "rule", "path", "reason", "kind", "owner", "expiry", "ticket", "created", "suppression", "state", "closed"}
-}
+func RenderManifest(m model.PackageManifest) ([]byte, error) { return render("the manifest", m) }
 
 // ParseWaivers reads a project's waivers (spec 16.6). The list is required,
 // written empty as [] when there is none. Each waiver needs its id, rule,
@@ -122,69 +260,74 @@ func waiverKeys() []string {
 // twice, and closed is there exactly when the state is closed. A project with
 // no waivers file has no waivers: the caller does not call this then.
 func ParseWaivers(file string, data []byte) (model.Waivers, error) {
-	r := reader{file: file, name: "the waivers file"}
-	m, format, err := r.open(data, WaiversFormat, []string{"waivers"})
+	var out model.Waivers
+	members, err := readFile(file, "the waivers file", WaiversFormat, data, &out)
 	if err != nil {
 		return model.Waivers{}, err
 	}
-	f := r.fields(m, "")
-	out := model.Waivers{Format: format}
+	c := &faults{file: file}
+	if members["waivers"] == nil {
+		c.fail("", "has no waivers: write it")
+	}
 	seen := map[string]bool{}
-	f.missing("waivers", true)
-	for _, row := range f.rows("waivers", waiverKeys(), rowName("waiver", "id")) {
-		w := model.Waiver{
-			ID: row.str("id", true), Rule: row.str("rule", true), Path: row.path("path", true),
-			Reason: row.str("reason", true), Kind: model.WaiverKind(row.oneOf("kind", true, strs(model.WaiverKinds()))),
-			Owner: row.str("owner", true), Expiry: row.date("expiry", true), Ticket: row.str("ticket", false),
-			Created: stamp(row, "created", true), Suppression: row.str("suppression", false),
-			State: model.WaiverState(row.oneOf("state", true, strs(model.WaiverStates()))),
-		}
-		if c := row.sub("closed", false, "waiver "+w.ID+" closed", []string{"who", "when", "why"}); c != nil {
-			w.Closed = &model.WaiverClosing{
-				By:  c.str("who", true),
-				On:  c.date("when", true),
-				Why: model.WaiverWhy(c.oneOf("why", true, strs(model.WaiverWhys()))),
-			}
-			row.done(c)
+	for i, w := range out.Waivers {
+		what := named("waiver", w.ID, i)
+		c.str(what, "id", w.ID)
+		c.str(what, "rule", w.Rule)
+		c.str(what, "path", w.Path)
+		c.path(what, "path", w.Path)
+		c.str(what, "reason", w.Reason)
+		c.oneOf(what, "kind", string(w.Kind), strs(model.WaiverKinds()))
+		c.str(what, "owner", w.Owner)
+		c.date(what, "expiry", w.Expiry)
+		c.stamp(what+" created", w.Created)
+		c.oneOf(what, "state", string(w.State), strs(model.WaiverStates()))
+		if x := w.Closed; x != nil {
+			c.stamp(what+" closed", x.Stamp)
+			c.oneOf(what+" closed", "why", string(x.Why), strs(model.WaiverWhys()))
 		}
 		switch {
-		case row.err != nil:
 		case seen[w.ID]:
-			row.fail(row.at("id"), "id %s is written twice: an id is a waiver's alone", w.ID)
+			c.fail(what, "id %s is written twice: an id is a waiver's alone", w.ID)
 		case w.State == model.WaiverClosed && w.Closed == nil:
-			row.fail(row.at("state"), "is closed and has no closed: write who closed it, on which day, and why")
+			c.fail(what, "is closed and has no closed: write who closed it, on which day, and why")
 		case w.State != model.WaiverClosed && w.Closed != nil:
-			row.fail(row.at("closed"), "has closed, and its state is %s: a closed waiver's state is closed", w.State)
+			c.fail(what, "has closed, and its state is %s: a closed waiver's state is closed", w.State)
 		}
 		seen[w.ID] = true
-		out.Waivers = append(out.Waivers, w)
-		f.done(row)
 	}
-	if f.err != nil {
-		return model.Waivers{}, f.err
+	if c.err != nil {
+		return model.Waivers{}, c.err
 	}
+	out.Waivers = some(out.Waivers)
 	return out, nil
 }
 
-// RenderWaivers writes w as the waivers file's bytes.
-func RenderWaivers(w model.Waivers) []byte {
-	var rows []any
-	for _, x := range w.Waivers {
-		d := newDoc().put("id", x.ID).put("rule", x.Rule).put("path", x.Path).put("reason", x.Reason).
-			put("kind", string(x.Kind)).put("owner", x.Owner).put("expiry", x.Expiry).opt("ticket", x.Ticket).
-			put("created", stampDoc(x.Created)).opt("suppression", x.Suppression).put("state", string(x.State))
-		if c := x.Closed; c != nil {
-			d.put("closed", newDoc().put("who", c.By).put("when", c.On).put("why", string(c.Why)).m)
-		}
-		rows = append(rows, d.m)
+// offForm says why a command that writes a records file whole, what by name,
+// does not write over data, whose form is want: "" when they are the same.
+// noun is one of the file's records.
+func offForm(file string, data, want []byte, what, noun string) string {
+	n, ok := firstLineOff(data, want)
+	if ok {
+		return ""
 	}
-	return newDoc().put("format", int64(w.Format)).put("waivers", orEmpty(rows)).yaml()
+	return fmt.Sprintf("%s is not in gragas's own form from line %d, and a %s writes the file whole, "+
+		"so it would change lines no %s of this plan owns; nothing is written", file, n, what, noun)
 }
 
-// baselineKeys are a baseline's keys, in the order it is written.
-func baselineKeys() []string {
-	return []string{"id", "rule", "tool", "count", "owner", "zero_by", "tool_file", "created", "last_counted"}
+// writesCount is whether the i-th row of the parsed list writes its count, so
+// a count left out is not read as 0.
+func writesCount(list any, i int) bool {
+	rows, ok := list.([]any)
+	if !ok || i >= len(rows) {
+		return false
+	}
+	row, ok := rows[i].(map[string]any)
+	return ok && row["count"] != nil
 }
+
+// RenderWaivers writes w as the waivers file's bytes.
+func RenderWaivers(w model.Waivers) ([]byte, error) { return render("the waivers file", w) }
 
 // ParseBaselines reads a project's baselines (spec 16.7). The list is
 // required, written empty as [] when there is none. Each baseline needs its
@@ -193,66 +336,53 @@ func baselineKeys() []string {
 // is not written twice. A project with no baselines file has no baselines: the
 // caller does not call this then.
 func ParseBaselines(file string, data []byte) (model.Baselines, error) {
-	r := reader{file: file, name: "the baselines file"}
-	m, format, err := r.open(data, BaselinesFormat, []string{"baselines"})
+	var out model.Baselines
+	members, err := readFile(file, "the baselines file", BaselinesFormat, data, &out)
 	if err != nil {
 		return model.Baselines{}, err
 	}
-	f := r.fields(m, "")
-	out := model.Baselines{Format: format}
+	c := &faults{file: file}
+	if members["baselines"] == nil {
+		c.fail("", "has no baselines: write it")
+	}
 	seen := map[string]bool{}
-	f.missing("baselines", true)
-	for _, row := range f.rows("baselines", baselineKeys(), rowName("baseline", "id")) {
-		b := model.Baseline{
-			ID: row.str("id", true), Rule: row.str("rule", true), Tool: row.str("tool", true),
-			Count: row.count("count", true), Owner: row.str("owner", true), ZeroBy: row.date("zero_by", true),
-			ToolFile: row.path("tool_file", false), Created: stamp(row, "created", true), Counted: stamp(row, "last_counted", true),
+	for i, b := range out.Baselines {
+		what := named("baseline", b.ID, i)
+		c.str(what, "id", b.ID)
+		c.str(what, "rule", b.Rule)
+		c.str(what, "tool", b.Tool)
+		if !writesCount(members["baselines"], i) {
+			c.fail(what, "has no count: write it")
 		}
-		if row.err == nil && seen[b.ID] {
-			row.fail(row.at("id"), "id %s is written twice: an id is a baseline's alone", b.ID)
+		if b.Count < 0 {
+			c.fail(what, "count must be a whole number, 0 or more, and it is %d", b.Count)
+		}
+		c.str(what, "owner", b.Owner)
+		c.date(what, "zero_by", b.ZeroBy)
+		if b.ToolFile != "" {
+			c.path(what, "tool_file", b.ToolFile)
+		}
+		c.stamp(what+" created", b.Created)
+		c.stamp(what+" last_counted", b.Counted)
+		if seen[b.ID] {
+			c.fail(what, "id %s is written twice: an id is a baseline's alone", b.ID)
 		}
 		seen[b.ID] = true
-		out.Baselines = append(out.Baselines, b)
-		f.done(row)
 	}
-	if f.err != nil {
-		return model.Baselines{}, f.err
+	if c.err != nil {
+		return model.Baselines{}, c.err
 	}
+	out.Baselines = some(out.Baselines)
 	return out, nil
 }
 
 // RenderBaselines writes b as the baselines file's bytes.
-func RenderBaselines(b model.Baselines) []byte {
-	var rows []any
-	for _, x := range b.Baselines {
-		rows = append(rows, newDoc().put("id", x.ID).put("rule", x.Rule).put("tool", x.Tool).
-			put("count", int64(x.Count)).put("owner", x.Owner).put("zero_by", x.ZeroBy).opt("tool_file", x.ToolFile).
-			put("created", stampDoc(x.Created)).put("last_counted", stampDoc(x.Counted)).m)
-	}
-	return newDoc().put("format", int64(b.Format)).put("baselines", orEmpty(rows)).yaml()
-}
+func RenderBaselines(b model.Baselines) ([]byte, error) { return render("the baselines file", b) }
 
-// stamp reads the who-and-when mapping at k: who and when, never by and
-// on, as a YAML 1.1 loader reads on as true.
-func stamp(f *fields, k string, need bool) model.Stamp {
-	s := f.sub(k, need, f.whose()+" "+k, []string{"who", "when"})
-	if s == nil {
-		return model.Stamp{}
-	}
-	out := model.Stamp{By: s.str("who", true), On: s.date("when", true)}
-	f.done(s)
-	return out
-}
-
-func stampDoc(s model.Stamp) any { return newDoc().put("who", s.By).put("when", s.On).m }
-
-// orEmpty is rows, or an empty list in its place, so a file with none still
-// says so.
-func orEmpty(rows []any) []any {
-	if rows == nil {
-		return []any{}
-	}
-	return rows
+// stamp refuses a who-and-when with either one missing or a day that is none.
+func (c *faults) stamp(what string, s model.Stamp) {
+	c.str(what, "who", s.By)
+	c.date(what, "when", s.On)
 }
 
 func strs[S ~string](xs []S) []string {

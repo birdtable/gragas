@@ -31,7 +31,7 @@ const (
 )
 
 // lifecycleScripts are the scripts pnpm runs for the workspace's own package
-// on an install (ruled on 1127).
+// on an install.
 func lifecycleScripts() []string {
 	return []string{"pnpm:devPreinstall", "preinstall", "install", "postinstall", "preprepare", "prepare", "postprepare"}
 }

@@ -11,14 +11,13 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestARulebooksSettingsRowsMoveTheSettingsInForce: the rows of a rulebook
-// load into the settings table and count, under the project's file; a row of a
-// setting there is not is refused by the store.
-func TestARulebooksSettingsRowsMoveTheSettingsInForce(t *testing.T) {
+// TestARulebooksSettingsMoveTheSettingsInForce: what a rulebook's row sets
+// counts, under the project's file; a value under 1 is refused by the store.
+func TestARulebooksSettingsMoveTheSettingsInForce(t *testing.T) {
 	t.Parallel()
-	load := func(data string) (model.Settings, error) {
+	load := func(set string) (model.Settings, error) {
 		rb, err := store.New(contract.TableFiles(), nil).Load(t.Context(), contract.Tables(), nil, nil,
-			[]model.StoreFile{{Name: "settings.jsonl", Data: []byte(data)}})
+			[]model.StoreFile{{Name: "rulebook.jsonl", Data: []byte(`{"only_row":1,"rule_file_dimensions":["part"],"contract":1,"language":"en","kind":"base","name":"b","version":"1.0.0","statement_words":0,"reasoning_words":0,"contribution":"closed","checker_second_reviewer":false,"decision_required":false,"trial_releases":1,"review_days":1,"licence_rules":"MIT"` + set + "}\n")}})
 		if err != nil {
 			return model.Settings{}, err
 		}
@@ -34,7 +33,7 @@ func TestARulebooksSettingsRowsMoveTheSettingsInForce(t *testing.T) {
 		}
 		return got, err
 	}
-	got, err := load(`{"name":"copy_threshold_rows","value":7}` + "\n" + `{"name":"size_guard_tokens","value":8000}` + "\n")
+	got, err := load(`,"copy_threshold_rows":7,"size_guard_tokens":8000`)
 	want := model.Settings{
 		SizeGuard:     model.Setting{Value: 900, From: model.FromProject},
 		CopyThreshold: model.Setting{Value: 7, From: model.FromRulebook},
@@ -42,8 +41,8 @@ func TestARulebooksSettingsRowsMoveTheSettingsInForce(t *testing.T) {
 	if err != nil || got != want {
 		t.Errorf("settings %+v, %v; want %+v", got, err, want)
 	}
-	if _, err := load(`{"name":"size_gaurd_tokens","value":7}` + "\n"); err == nil {
-		t.Error("a row naming a setting there is not was loaded")
+	if _, err := load(`,"size_guard_tokens":0`); err == nil {
+		t.Error("a size guard of nothing was loaded")
 	}
 }
 

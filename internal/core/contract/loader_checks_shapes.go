@@ -91,6 +91,7 @@ func shapeChecks() []port.TableCheck {
 		shape("a tool's id is a slug", "tools", "tool_id", slugForm, "tool_id"),
 		shape("a binding's checker is a slug", "bindings", "checker", slugForm, "rule_id, n"),
 		shape("a rule's review date is a date", "rules", "review_by", dateForm, "rule_id"),
+		shape("a rule's zero-by date is a date", "rules", "zero_by", dateForm, "rule_id"),
 		shape("a source's verified date is a date", "sources", "verified", dateForm, "source_id"),
 		shape("a decision's date is a date", "decisions", "decided_on", dateForm, "decision_id"),
 		shape("what a source says is at most 40 words", "rule_sources", "says", saysForm, "rule_id, n"),

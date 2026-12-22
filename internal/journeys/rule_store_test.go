@@ -80,7 +80,7 @@ func fixedClockRun(t *testing.T, dir, cols string, args ...string) result {
 func TestRuleNewThenValidateIsCleanAndOnlyApplyWrites(t *testing.T) {
 	t.Parallel()
 	dir := newFolder(t)
-	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+	if r := initRun(t, dir, "80", append(initFlags(), "--part", "go", "--apply")...); r.code != 0 {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	before := readTree(t, dir)
@@ -153,7 +153,7 @@ func TestTheRuleEditAndRetireGoldens(t *testing.T) {
 	dir := newFolder(t)
 	// init too runs on the fixed clock: history.jsonl's first line holds its
 	// time, and every later line names the one before it by digest.
-	if r := fixedClockRun(t, dir, "80", append([]string{"init"}, append(initFlags(), "--apply")...)...); r.code != 0 {
+	if r := fixedClockRun(t, dir, "80", append([]string{"init"}, append(initFlags(), "--part", "go", "--apply")...)...); r.code != 0 {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	for range 2 {
@@ -169,6 +169,7 @@ func TestTheRuleEditAndRetireGoldens(t *testing.T) {
 		{"rule-edit-statement-80", []string{"edit", "go.errors.1", "--statement", "Wrap every error."}},
 		{"rule-edit-strength-80", []string{"edit", "go.errors.1", "--strength", "should"}},
 		{"rule-edit-apply-80", []string{"edit", "go.errors.1", "--strength", "should", "--apply"}},
+		{"rule-edit-owner-dates-80", []string{"edit", "go.errors.1", "--rule-owner", "", "--review-by", "2027-06-01", "--zero-by", "2027-07-01"}},
 		{"rule-retire-80", []string{"retire", "go.errors.2"}},
 		{"rule-retire-replaced-by-80", []string{"retire", "go.errors.2", "--replaced-by", "go.errors.1"}},
 		{"rule-retire-apply-80", []string{"retire", "go.errors.2", "--replaced-by", "go.errors.1", "--apply"}},
@@ -185,7 +186,7 @@ func TestTheRuleEditAndRetireGoldens(t *testing.T) {
 func TestValidateNamesTheFileAndLineOfASecondRowOfOneKey(t *testing.T) {
 	t.Parallel()
 	dir := newFolder(t)
-	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+	if r := initRun(t, dir, "80", append(initFlags(), "--part", "go", "--apply")...); r.code != 0 {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	if r := ruleRun(t, dir, "new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must", "--apply"); r.code != 0 {

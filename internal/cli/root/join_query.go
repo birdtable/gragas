@@ -22,6 +22,12 @@ func (k kitSession) Query(ctx context.Context, q model.QueryAsk) (model.QueryAns
 // and the project (coreapi.QueryProject).
 func (k kitSession) QueryProject(ctx context.Context, q model.QueryAsk) (model.QueryAnswer, error) {
 	return inProjectOf(ctx, k, "query", func(ctx context.Context, p port.Ports, here string) (model.QueryAnswer, error) {
+		// The facts are of the files HEAD holds, so the project's git is read.
+		h, err := k.s.p.History("query")
+		if err != nil {
+			h = NoHistory{Err: err}
+		}
+		p.History = h
 		return coreapi.QueryProject(ctx, p, here, pinPath, q, k.projectAsk(here))
 	})
 }

@@ -103,7 +103,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	loads := ""
+	loads := `"config_loads_code": false, `
 	if o.loadsCode {
 		loads = `"config_loads_code": true, `
 	}

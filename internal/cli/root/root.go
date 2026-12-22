@@ -126,6 +126,8 @@ type session struct {
 	unhook func() bool
 	build  version.Build
 	rec    *recorder
+	// running is the command cobra is running, nil before one is.
+	running *cobra.Command
 	// json is whether the run answers in JSON: stdout then holds the document
 	// alone, and what a person reads is not drawn.
 	json bool
@@ -424,7 +426,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 	if err != nil || (c != tree && c.Name() == "version") {
 		return false
 	}
-	if slices.ContainsFunc(beforeDashes(args), func(a string) bool { return strings.HasPrefix(a, "-") && !knownFlag(c, a) }) {
+	if slices.ContainsFunc(beforeDashes(args), func(a string) bool { return a != "-" && strings.HasPrefix(a, "-") && !knownFlag(c, a) }) {
 		return false
 	}
 	return c.Args == nil || c.Args(c, positional(c, rest)) == nil
