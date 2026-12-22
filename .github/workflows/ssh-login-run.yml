@@ -230,6 +230,14 @@ jobs:
           X11Forwarding no
           LogLevel VERBOSE
           CONFIG
+          # A newer sshd turns an address away for a time after failed logins and scans. The steps make
+          # both on purpose, all from 127.0.0.1, so that is off where the sshd knows the setting.
+          if /usr/sbin/sshd -T -f "$W/sshd_config" > "$W/sshd.settings" && grep -i '^persourcepenalties' "$W/sshd.settings"; then
+            echo 'PerSourcePenalties no' >> "$W/sshd_config"
+            echo 'the sshd has penalties by address: they are off for this run'
+          else
+            echo 'the sshd names no penalties by address: nothing to turn off'
+          fi
           /usr/sbin/sshd -t -f "$W/sshd_config"
           /usr/sbin/sshd -f "$W/sshd_config" -E "$W/sshd.log"
 
