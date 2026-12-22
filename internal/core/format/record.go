@@ -50,9 +50,9 @@ const ProjectHistoryFile = ".gragas/history.jsonl"
 
 // ProjectRecord is the record function of a project's plan: given the yes, it
 // makes the one line to append to the project's history, chained as a
-// rulebook's line is. A project's line names what the yes took in its entity
-// and holds no lifecycle field. folder is the one that holds .gragas/, relative
-// to the root, "" for the root itself.
+// rulebook's line is. folder is the project's own, relative to root, "" for
+// root itself. A project's line names what the yes took in its entity and
+// holds no lifecycle field.
 func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, folder string, e Entry) func(model.Yes) (model.Target, error) {
 	return appendRecord(tree, schema, root, path.Join(folder, ProjectHistoryFile), []Entry{e})
 }
@@ -66,7 +66,16 @@ func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, folder s
 // digest and says so by having none. The same file, entry and yes give the
 // same bytes.
 func HistoryRecord(tree port.Tree, schema port.Schema, root model.Root, l Loaded, entries ...Entry) func(model.Yes) (model.Target, error) {
-	return appendRecord(tree, schema, root, join(l.Dir, HistoryFile), entries)
+	file := join(l.Dir, HistoryFile)
+	record := appendRecord(tree, schema, root, file, entries)
+	return func(y model.Yes) (model.Target, error) {
+		for _, e := range entries {
+			if len(lifecycleValue(e.After)) == 0 {
+				return model.Target{}, fmt.Errorf("%s: the entry for %s holds no lifecycle field after the change", file, e.Entity)
+			}
+		}
+		return record(y)
+	}
 }
 
 // appendRecord is HistoryRecord and ProjectRecord over the history file file.
@@ -173,9 +182,6 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 		return nil, fmt.Errorf("%s: an entry names its entity and who made it", file)
 	}
 	after := lifecycleValue(e.After)
-	if len(after) == 0 && !strings.HasSuffix("/"+file, "/"+ProjectHistoryFile) {
-		return nil, fmt.Errorf("%s: the entry for %s holds no lifecycle field after the change", file, e.Entity)
-	}
 	plan := y.Plan
 	if plan == "" {
 		plan = noPlan

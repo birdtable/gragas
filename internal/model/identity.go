@@ -172,6 +172,11 @@ type Tested struct {
 	MinEngine string `json:"min_engine"`
 }
 
+// NamesTools says t names a tool version. A set that names none, one of
+// min_engine alone among them, asks for no proof and holds no found version,
+// as no set at all.
+func (t *Tested) NamesTools() bool { return t != nil && len(t.Tools) > 0 }
+
 // Version is one named thing at one version.
 type Version struct {
 	// Name is the tool, plugin, kit or adapter, as a slug.

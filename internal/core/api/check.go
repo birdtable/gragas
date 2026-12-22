@@ -136,6 +136,9 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 	if in.History, err = readOr(head, ask.Root, hist); err != nil {
 		return in, nil, err
 	}
+	if in.WithdrawnList, err = readOr(head, ask.Root, release.WithdrawnPath); err != nil {
+		return in, nil, err
+	}
 	in.Releases, out.Releases, err = releases(ctx, p, ask.Root, hist)
 	if err == nil && out.Releases == 0 {
 		out.Unavailable = append(out.Unavailable, release.NoReleaseRead())

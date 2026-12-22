@@ -486,7 +486,8 @@ func (r *run) vet(p model.Plan) (Outcome, bool) {
 // root. What a disk does with each name in it is the port's answer, not a table
 // of this package's: a name no system holds, an end Windows strips, a code
 // point a Mac disk ignores, and the repository's own folder in any case, .git
-// and its short name, which no scope may reach.
+// and its short name, which no scope may reach. One name is refused here on top
+// of that answer: git~ and any number (gitNumbered).
 func (r *run) unsafePath(p string) string { return UnsafePath(r.p.FileNames, p) }
 
 // UnsafePath is unsafePath for a caller that holds no run: a path from a record
@@ -503,8 +504,20 @@ func UnsafePath(names port.FileNames, p string) string {
 		if _, err := names.Portable(seg); err != nil {
 			return err.Error()
 		}
+		if gitNumbered(seg) {
+			return fmt.Sprintf("%q is read as a short name of .git, the repository's own folder", seg)
+		}
 	}
 	return ""
+}
+
+// gitNumbered is whether name is git~ and digits alone, in any case. The port
+// refuses the numbers a disk gives a short name, and this the rest, as git~0
+// and git~12345: no plan has a use for one, so none is let through on the word
+// that no disk makes it.
+func gitNumbered(name string) bool {
+	n, ok := strings.CutPrefix(strings.ToLower(name), "git~")
+	return ok && n != "" && strings.Trim(n, "0123456789") == ""
 }
 
 // confirmHint is the hint of a --confirm that did not name s.Name: the command

@@ -15,7 +15,7 @@ const sandboxImport = "github.com/birdtable/go-proc/sandbox"
 // its own program, as os.Executable names it, as that child. Under go test
 // that program is the package's test binary, so its TestMain must be the
 // blocked child first, by calling blockedChild before anything else, or the
-// "blocked" member runs the package's tests in its place (PR 639, round 3).
+// "blocked" member runs the package's tests in its place.
 // Each such package with no TestMain, or one whose first statement does not
 // call blockedChild, is a finding.
 func blockedChildren(all []source) []string {

@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -21,8 +22,9 @@ const (
 	upRepo     = "/proj"
 	upFrom     = "/versions"
 	upLock     = ".gragas/lock.json"
-	upState    = ".gragas/state.yaml"
-	upManifest = ".gragas/manifest.yaml"
+	upState    = ".gragas/state.json"
+	upWaivers  = ".gragas/waivers.json"
+	upManifest = ".gragas/manifest.json"
 	noneOut    = "format: 1\nwithdrawn: []\n"
 )
 
@@ -36,6 +38,7 @@ type upProject struct {
 	installed string
 	given     string
 	hash      string // the content hash given on the command
+	run       string // the run's id, "dry-run" when ""
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
 	// places is the text of the file each version places in the project, by
@@ -97,8 +100,28 @@ func withFile(files map[string]string, p, data string) map[string]string {
 	return files
 }
 
-// world is u's project and what a run in it is asked with.
-func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectAsk) {
+// upgraded runs the upgrade of u's project and answers the world, the plan,
+// the refusal and the error, each as the run gave it. A run that plans is one
+// whose plan was made.
+func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Refusal, error) {
+	t.Helper()
+	w := upWorld(t, u)
+	ch, r, err := upgradeIn(t, w, u)
+	if r != nil || err != nil {
+		if ch != nil {
+			t.Fatalf("Upgrade answers a change beside %v, %v", r, err)
+		}
+		return w, model.Plan{}, r, err
+	}
+	out, ok := ch.Preview(t.Context())
+	if !ok {
+		t.Fatalf("the plan was not made: %+v", out)
+	}
+	return w, out.Plan, nil, nil
+}
+
+// upWorld is a world that holds u's project and its source.
+func upWorld(t *testing.T, u upProject) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
@@ -141,9 +164,21 @@ func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.Pro
 	if u.plant != nil {
 		u.plant(t, w, pl)
 	}
-	p := w.Ports()
+	return w
+}
+
+// world is u's project and what a run in it is asked with.
+func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectAsk) {
+	t.Helper()
+	w := upWorld(t, u)
+	return w, model.Root(upRepo), u.asked(w)
+}
+
+// asked is what a run in u's project in w is asked with.
+func (u upProject) asked(w *porttest.World) coreapi.ProjectAsk {
+	p, root := w.Ports(), model.Root(upRepo)
 	ask := coreapi.ProjectAsk{
-		Files:       coreapi.ProjectNames{Lock: upLock, State: upState},
+		Files:       coreapi.ProjectNames{Lock: upLock, State: upState, Waivers: upWaivers},
 		OpenHistory: func() (port.History, error) { return p.History, nil },
 		Plugins:     coreapi.AuditPlugins{Plugins: p.Plugins, Root: root},
 		Releases:    coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true},
@@ -151,28 +186,14 @@ func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.Pro
 	if u.ask != nil {
 		u.ask(&ask)
 	}
-	return w, root, ask
+	return ask
 }
 
-// upgraded runs the upgrade of u's project and answers the world, the plan,
-// the refusal and the error, each as the run gave it. A run that plans is one
-// whose plan was made.
-func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Refusal, error) {
+// upgradeIn asks for the upgrade of u's project in w.
+func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
 	t.Helper()
-	w, _, ask := u.world(t)
-	ch, r, err := coreapi.Upgrade(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: "dry-run"},
-		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: ask})
-	if r != nil || err != nil {
-		if ch != nil {
-			t.Fatalf("Upgrade answers a change beside %v, %v", r, err)
-		}
-		return w, model.Plan{}, r, err
-	}
-	out, ok := ch.Preview(t.Context())
-	if !ok {
-		t.Fatalf("the plan was not made: %+v", out)
-	}
-	return w, out.Plan, nil, nil
+	return coreapi.Upgrade(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
+		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
 }
 
 // changesOf is the lines of the plan's first section, what changes.
@@ -284,7 +305,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"installed at the lock, the pin moved": {u: upProject{lists: all, pin: "1.3.0", lock: "1.0.0", installed: "1.0.0"},
 			word: model.Refused, says: []string{"1.0.0", "1.3.0"}, hint: "install release 1.3.0 with the project's package manager"},
 		"two builds at two versions": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0",
-			files: withFile(below("sub/"+installedAt, upRelease(t, "1.3.0")), "sub/"+upManifest, "format: 1\nparts: [base]\n"),
+			files: withFile(below("sub/"+installedAt, upRelease(t, "1.3.0")), "sub/"+upManifest, jsonLine("format: 1\nparts: [base]\n")),
 			ask:   func(a *coreapi.ProjectAsk) { a.Files.Manifest, a.OpenHistory = upManifest, nil }}, word: model.Refused, says: []string{"1.2.0", "1.3.0", "sub/" + installedAt}, hint: "at one version"},
 		"withdrawn, installed": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0", withdrawn: out12},
 			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "install"},
@@ -346,7 +367,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 			files: map[string]string{installedAt + "/package.json": "{\"name\":\"@example/rulebook\"}\n"}},
 			word: model.Refused, says: []string{installedAt, "gives no version"}, hint: "package manager"},
 		"a list that takes a withdrawal back": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
-			files: map[string]string{upState: "format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n"}},
+			files: map[string]string{upState: jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n")}},
 			word: model.Refused, says: []string{"no longer withdraws 1.3.0"}, hint: "maintainer of fixture-parent"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -380,7 +401,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 func TestAnUpgradeWithNothingNewerIsDone(t *testing.T) {
 	t.Parallel()
 	all := []string{"1.0.0", "1.2.0"}
-	tracked := "format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.0.0]}\n"
+	tracked := jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.0.0]}\n")
 	for name, c := range map[string]struct {
 		u    upProject
 		says []string
@@ -437,7 +458,7 @@ func TestAnUpgradeThatCannotReadIsNotReady(t *testing.T) {
 		"no git":                            {plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { w.RemoteMissing() }},
 		"a plugin that does not open":       {plant: func(_ *testing.T, _ *porttest.World, pl *porttest.StandinPlugin) { pl.OpenErr = port.ErrNotApproved }},
 		"no plugin given to ask":            {ask: func(a *coreapi.ProjectAsk) { a.Plugins = coreapi.AuditPlugins{} }},
-		"a state file of a newer format":    {files: map[string]string{upState: "format: 99\n"}},
+		"a state file of a newer format":    {files: map[string]string{upState: jsonLine("format: 99\n")}},
 		"a cache that no release is put in": {ask: func(a *coreapi.ProjectAsk) { a.Releases.Cache = "" }},
 	} {
 		t.Run(name, func(t *testing.T) {

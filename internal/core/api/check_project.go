@@ -173,6 +173,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
+	if out, err = oldManifestChecks(ctx, p.Tree, repo, l, ask, out); err != nil {
+		return model.ProjectCheck{}, err
+	}
 	if engineRow != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: engineRow})
 	}
@@ -254,7 +257,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
-	return out, halt
+	return oldRecordChecks(p.Tree, l, ask.Files, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
@@ -290,9 +293,4 @@ func partsLacking(b model.Book, parts []string) []string {
 		}
 	}
 	return out
-}
-
-// gateFinding is a finding of the project check.
-func gateFinding(kind model.GateKind, entity, file string, line int, msg, fix string) model.GateFinding {
-	return model.GateFinding{Kind: kind, Entity: entity, Msg: msg, Fix: fix, File: file, Line: line}
 }

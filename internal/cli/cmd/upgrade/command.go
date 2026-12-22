@@ -1,7 +1,6 @@
-// Package upgrade is the upgrade command: it shows the plan of moving a
-// project from the release its lock holds to a newer one, both fetched into
-// the releases cache from the source its pin names, and writes nothing in the
-// project in this build. It lives in a package of its own below
+// Package upgrade is the upgrade command: it moves a project from the release
+// its lock holds to a newer one, both fetched into the releases cache from the
+// source its pin names. It lives in a package of its own below
 // internal/cli/cmd; the root joins it from the generated join_gen.go.
 package upgrade
 
@@ -15,17 +14,17 @@ import (
 // Order is the row's place in the table of spec 15.1.
 const Order = 440
 
-// Row is the one declaration of upgrade (cli.commands.20, .26). It writes
-// nothing in the project yet: the plan is shown and the run ends declined.
+// Row is the one declaration of upgrade (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
 		Name: "upgrade", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsPlan, State: kit.Built,
-		Summary: "Show the plan of moving a project to a newer release of its rulebook",
+		Summary: "Move a project to a newer release of its rulebook",
 		Examples: [2]kit.Example{
 			{Line: "gragas upgrade", Does: "show the plan"},
-			{Line: "gragas upgrade --to 1.2.0", Does: "plan the move to that release"},
+			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/waivers.json", "this machine's state file, .gragas/state.json", ".gragas/history.jsonl"},
 		JSONKind: "plan",
 	}
 }
@@ -34,9 +33,10 @@ func Row() kit.Command {
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "upgrade",
-		Short: "Show the plan of moving a project to a newer release of its rulebook",
-		Long: `Show the plan of moving a project from the release its lock,
-.gragas/lock.json, holds to a newer one of the same rulebook.
+		Short: "Move a project to a newer release of its rulebook",
+		Long: `Move a project from the release its lock, .gragas/lock.json, holds
+to a newer one of the same rulebook. Without --apply it shows the plan
+and writes nothing in the project.
 
 The release it moves to is the first of these:
   1. the one installed in the project, as its package manager placed it
@@ -59,22 +59,38 @@ source out of reach is not ready.
 
 The plan names the rules that change, the waivers the move re-keys or
 leaves without a rule, the checker code that changes and the pin's own
-move. The changelog's consumer actions are not shown yet.
+move. The changelog's consumer actions are not shown yet. The project's
+lint file is left as it is: gragas preset writes it from the release
+the lock then names.
 
-This build shows the plan and writes nothing in the project: the run
-ends declined. With no newer release it ends done. A release older
-than the lock's, or another rulebook, is refused; a project with no
-lock is not ready.
+With --apply it writes, in the project's .gragas folder:
+  waivers.json   a waiver of a rule with a new id names that id, and
+                 one the release leaves without a rule is marked
+                 closed and kept
+  state.json     the releases the source withdraws, when the file is
+                 this machine's own
+  pin.json       the release and its content_hash, when the pin names
+                 another
+  lock.json      the release, its commit, its fingerprint and the
+                 digest of each of its files
+  history.jsonl  one line for the yes
+Every file is written or none is. A file that changed after the plan
+was made is refused.
+
+With no newer release it ends done. A release older than the lock's,
+or another rulebook, is refused; a project with no lock is not ready.
 
   gragas upgrade
-  gragas upgrade --to 1.2.0
+  gragas upgrade --to 1.2.0 --apply
   gragas upgrade --json`,
-		Args: cobra.NoArgs,
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{kit.Writes: "with --apply"},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return s.Exit(s.Upgrade(cmd.Context(), cmd))
 		},
 	}
 	c.Flags().String("to", "", "The release to upgrade to, when no build of the rulebook is installed")
 	c.Flags().String("content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none")
+	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
 }
