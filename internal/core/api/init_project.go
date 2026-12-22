@@ -35,6 +35,8 @@ type ProjectInit struct {
 	Wiring model.ProjectWiring
 	// replaced is the pin the plan replaces, nil when there is none.
 	replaced *model.Pin
+	// unread is why AtItsHash could not read the release, nil when it could.
+	unread error
 }
 
 const (
@@ -184,8 +186,30 @@ func lockPath() string { return projectLockPath }
 // pinned release to its hash: fetched into the cache when the form's releases
 // say so, and otherwise read from it alone.
 func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedRelease, error) {
+	if f.unread != nil {
+		return pinnedRelease{}, f.unread
+	}
 	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: "--content-hash"}
 	return readPinned(ctx, p, f.Releases, pin)
+}
+
+// AtItsHash is f with the content hash of the release it names, read as the
+// plan reads it, so a command can say the hash in the lines the plan is made
+// with. A form that gives one is answered as it is. A release that could not
+// be read leaves none, and the plan of the form answered ends on that error
+// and reads no second time: a later read that went well would make a plan
+// whose lines name no hash.
+func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports) ProjectInit {
+	if f.ContentHash != "" {
+		return f
+	}
+	got, err := readRelease(ctx, p, f)
+	if err != nil {
+		f.unread = err
+		return f
+	}
+	f.ContentHash = got.held.Hash
+	return f
 }
 
 // releaseBook is the release's rules, with their scope and the bindings the
