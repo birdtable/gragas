@@ -174,11 +174,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		f, err := f.replacing(ctx, p, root)
 		if err != nil {
-			return model.Plan{}, f.refusedPlan(err)
+			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
-			return model.Plan{}, f.refusedPlan(err)
+			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash
@@ -186,7 +186,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		var pl model.Plan
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: l.Command}, f, got, inputs)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		return pl, nil
