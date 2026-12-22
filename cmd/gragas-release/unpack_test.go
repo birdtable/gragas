@@ -70,7 +70,11 @@ func TestEachBinaryIsHeldToTheOneBuilt(t *testing.T) {
 		"a binary path that climbs out of the release folder": {func(fx *fixture) {
 			write(fx.t, filepath.Join(fx.repo, "elsewhere", "gragas"), "binary for darwin/arm64")
 			binaries(fx, func(as []artifact) []artifact { as[0].Path = "dist/../elsewhere/gragas"; return as })
-		}, "artifacts.json: the binary built for darwin/arm64: dist/../elsewhere/gragas is not inside the release folder"},
+		}, `artifacts.json: the binary built for darwin/arm64: the path "dist/../elsewhere/gragas" is not a relative path`},
+		"a binary path outside the release folder": {func(fx *fixture) {
+			write(fx.t, filepath.Join(fx.repo, "elsewhere", "gragas"), "binary for darwin/arm64")
+			binaries(fx, func(as []artifact) []artifact { as[0].Path = "elsewhere/gragas"; return as })
+		}, "artifacts.json: the binary built for darwin/arm64: elsewhere/gragas is not inside the release folder"},
 		"the binary path of the release folder itself": {func(fx *fixture) {
 			binaries(fx, func(as []artifact) []artifact { as[0].Path = "dist"; return as })
 		}, "artifacts.json: the binary built for darwin/arm64: dist is not inside the release folder"},
@@ -371,5 +375,35 @@ func TestEachArchiveCarriesTheEnginesBuildOfItsTarget(t *testing.T) {
 		if code != exit.Failed || !strings.Contains(errs, c.says) {
 			t.Errorf("%s: verify = %d, %q; want it red with %q", name, code, errs, c.says)
 		}
+	}
+}
+
+// A binary's path is a clean, relative, slash-separated one with no Windows
+// volume, on every system, and the good path beside the planted ones is taken.
+func TestABuiltPathThatIsNotPlainIsRefused(t *testing.T) {
+	t.Parallel()
+	repo, dist := builtFolders(t)
+	raw, err := os.ReadFile(filepath.Join("testdata", "builtpaths.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	planted := []string{""}
+	for line := range strings.Lines(string(raw)) {
+		if line = strings.TrimRight(line, "\r\n"); line != "" && !strings.HasPrefix(line, "#") {
+			planted = append(planted, line)
+		}
+	}
+	if len(planted) < 2 {
+		t.Fatal("testdata/builtpaths.txt plants no path")
+	}
+	for _, rel := range planted {
+		says := fmt.Sprintf("the path %q is not a relative path", rel)
+		if p, err := inside(dist, repo, rel); err == nil || err.Error() != says {
+			t.Errorf("inside(%q) = %q, %v; want %q", rel, p, err, says)
+		}
+	}
+	p, err := inside(dist, repo, "dist/gragas_linux_amd64_v1/gragas")
+	if want := filepath.Join(dist, "gragas_linux_amd64_v1", "gragas"); err != nil || p != want {
+		t.Errorf("the good path reads %q, %v; want %q", p, err, want)
 	}
 }

@@ -221,7 +221,6 @@ export function HealthPage(): ReactElement {
   const bundle = useQuery<Loaded<Bundle>>({
     queryKey: keys.bundle(),
     queryFn: skipToken,
-    staleTime: Infinity,
   });
   return (
     <HealthRegion

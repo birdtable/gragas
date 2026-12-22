@@ -561,3 +561,5 @@ changes:
     reason: "port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental."
   - step: "a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599"
     reason: "the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental"
+  - step: "d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f"
+    reason: "model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental"

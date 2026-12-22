@@ -51,7 +51,7 @@ func TestARunThatGivesNoReadingOfItsPeakIsOverItsLimit(t *testing.T) {
 	if e := tool.OverMemory("lint-a", 513, "tree-charged", true, false, 512); e == nil || e.Why != tool.EndedMemory || e.Says != "held 513 MiB at its peak (tree-charged), over the memory limit of 512 MiB" {
 		t.Errorf("a peak one past the limit: %+v, want ended on memory, its kind named", e)
 	}
-	if e := tool.OverMemory("lint-a", 513, "process-resident", true, true, 512); e == nil || !strings.HasSuffix(e.Says, "; this system judges memory after the run, and only a sandboxed run caps it") {
+	if e := tool.OverMemory("lint-a", 513, "process-resident", true, true, 512); e == nil || !strings.HasSuffix(e.Says, "; this system judges memory after the run, and nothing held it while it ran") {
 		t.Errorf("a peak past the limit, judged after: %+v, want it to say nothing held it", e)
 	}
 	if e := tool.OverMemory("lint-a", 512, "tree-charged", true, false, 512); e != nil {

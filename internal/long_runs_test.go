@@ -223,7 +223,7 @@ func longRunsProblems(w longRuns) []string {
 // TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it runs off
 // the hour, its call is go-nightly at main in a job named nightly, every job's result reaches the
 // report, and only the report may write issues and actions (its keeper enables the workflow each night).
-// Plants: a schedule on the hour, a call at main, the job renamed, a job the report leaves out, a write token
+// Plants: a schedule on the hour, a call at a tag, the job renamed, a job the report leaves out, a write token
 // on the call, and a report that runs on a dispatch.
 func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	t.Parallel()
