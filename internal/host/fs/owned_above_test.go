@@ -105,7 +105,7 @@ func TestTheNamesListIsReadOnlyBelowFoldersThisAccountHolds(t *testing.T) {
 					t.Errorf("%s: the refusal %v says no why and fix through Refusal()", how, err)
 					continue
 				}
-				if why, fix := r.Refusal(); !strings.Contains(why, named) || !strings.Contains(fix, named) {
+				if why, fix := r.Refusal(); !strings.Contains(why, named) || len(fix) == 0 || !strings.Contains(fix[0], named) {
 					t.Errorf("%s: Refusal() = %q, %q; want both to name the folder %s", how, why, fix, named)
 				}
 			}

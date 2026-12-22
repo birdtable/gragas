@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -113,9 +114,9 @@ func (o *Owned) Error() string { return o.Path + " " + o.Why }
 
 func (o *Owned) Unwrap() error { return o.err }
 
-// Refusal is what is wrong and the line that fixes it, which config's
-// reader reads without importing this package.
-func (o *Owned) Refusal() (why, fix string) { return o.Why, strings.Join(o.Fix, "\n") }
+// Refusal is what is wrong and the lines that fix it, one a step, which
+// config's reader reads without importing this package.
+func (o *Owned) Refusal() (why string, fix []string) { return o.Why, slices.Clone(o.Fix) }
 
 // ReadOwned reads the whole file at path when this account owns it, or
 // root does, or on Windows the Administrators group, and neither its group
