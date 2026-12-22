@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:e183158e869b527501acf5360cdef7289981d3cf478c6d7f55117b689c6eaa6a`
+Listing digest: `sha256:668cba4eeaca48972a2fd5568ec38b11d30a29c5ea0001d974253ca9a5f1d195`
 
-Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
+Listing sum: `d4dfabd6b084ca5c2e5f8789b262adb3f63c3ee11f64c83f33490600c01c6ab8`
 
 ## internal/port
 
@@ -851,7 +851,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `StoreFile` (type) **experimental**: `struct{Name string; Data []byte}` - StoreFile is one file of a rulebook as the store takes it: its name, which says which file a refusal is about and, as its base name before ".jsonl", the table its lines are rows of, and its bytes.
 - `StoreRows` (type) **experimental**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
 - `StoreRows.Check` (method) **experimental**: `func() error` - Check answers nil when every row has a cell for each column and every cell is nil, a string, an int64, a float64 or a bool; otherwise an error naming the first row and cell that is not, and its type.
-- `StoredRule` (type) **experimental**: `` struct{RuleID RuleID `json:"rule_id"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Origin Origin `json:"origin"`; ReplacedBy *RuleID `json:"replaced_by_rule_id"`} `` - StoredRule is one row of rules.jsonl, the row a rule is in the published tables: its id, its statement and strength, where it is in its life, and where it came from.
+- `StoredRule` (type) **experimental**: `` struct{RuleID RuleID `json:"rule_id"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Origin Origin `json:"origin"`; ReplacedBy *RuleID `json:"replaced_by_rule_id"`; ReviewBy *string `json:"review_by,omitempty"`; ZeroBy *string `json:"zero_by,omitempty"`} `` - StoredRule is one row of rules.jsonl, the row a rule is in the published tables: its id, its statement and strength, where it is in its life, and where it came from.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
 - `Strengths` (func) **experimental**: `func() []Strength` - Strengths is the closed set.
 - `Structure` (type) **experimental**: `` struct{Format int `json:"format"`; Layers []Layer `json:"layers"`; Kinds []ProgramKind `json:"kinds"`} `` - Structure is structure.yaml: the layers, parts and concerns that give a rule its place, and the kinds that scope it.
@@ -1978,3 +1978,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b` model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental.

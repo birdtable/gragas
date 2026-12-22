@@ -201,3 +201,33 @@ func TestTablesAreHeldToIDsLockAndTheProseLint(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckNamesARulePastItsZeroByDate: a must rule still planned after the
+// date its row gives is a finding over the tables.
+// Risk: the date is read by nothing, and an overdue rule passes check.
+func TestCheckNamesARulePastItsZeroByDate(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	at := filepath.Join(dir, "rules.jsonl")
+	line, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const overdue = "its zero-by 2026-01-01 has passed"
+	active := strings.Replace(string(line), `"status":"proposed"`, `"status":"active"`, 1)
+	for _, c := range []struct {
+		row  string
+		want bool
+	}{
+		{active, false},
+		{strings.Replace(active, "}\n", `,"zero_by":"2026-01-01"}`+"\n", 1), true},
+	} {
+		if err := os.WriteFile(at, []byte(c.row), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		commit()
+		if _, said := run("check"); strings.Contains(said, overdue) != c.want {
+			t.Errorf("check over %s says the date passed = %v, want %v\n%s", c.row, !c.want, c.want, said)
+		}
+	}
+}

@@ -182,3 +182,20 @@ func TestARuleApplyIsOneRunOfTheFileJournal(t *testing.T) {
 		t.Fatalf("the journal holds %+v, want one run, done", runs)
 	}
 }
+
+// TestRuleEditKeepsTheDatesOfTheLine: a line's two dates are the rule's own,
+// and an edit of its words leaves them as they were.
+// Risk: the editor's row holds fewer members than the table, so a rewrite
+// drops a date, and its finding with it, or refuses the line.
+func TestRuleEditKeepsTheDatesOfTheLine(t *testing.T) {
+	t.Parallel()
+	dated := `{"origin":"authored","replaced_by_rule_id":null,"review_by":"2027-03-01","rule_id":"go.style.1","statement":"Wrap errors.","status":"active","strength":"must","zero_by":"2027-06-01"}` + "\n"
+	w, p, root := ruleStoreWorld(t, dated)
+	st := "Wrap every error."
+	plan, err := coreapi.PlanRuleEdit(context.Background(), p, root, "me", ruleStoreAt(), model.EditStoredRule{ID: "go.style.1", Statement: &st})
+	ruleApplied(t, p, root, plan, err)
+	rules, _ := w.File(root, "rules.jsonl")
+	if want := strings.Replace(dated, "Wrap errors.", st, 1); rules != want {
+		t.Errorf("rules.jsonl is\n%s\nwant\n%s", rules, want)
+	}
+}

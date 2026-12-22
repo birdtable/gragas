@@ -18,6 +18,10 @@ type StoredRule struct {
 	// ReplacedBy is the rule that replaces this one; nil, and written null,
 	// when none does.
 	ReplacedBy *RuleID `json:"replaced_by_rule_id"`
+	// ReviewBy and ZeroBy are the rule's two dates, YYYY-MM-DD; nil, and left
+	// out of the line, when it has none.
+	ReviewBy *string `json:"review_by,omitempty"`
+	ZeroBy   *string `json:"zero_by,omitempty"`
 }
 
 // NewStoredRule is the request of rule new over the store: a draft rule, the

@@ -589,3 +589,5 @@ changes:
     reason: "model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental."
   - step: "846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b"
     reason: "model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental."
+  - step: "c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b"
+    reason: "model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental."

@@ -231,6 +231,7 @@ CREATE TABLE IF NOT EXISTS rules (
   origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
+  zero_by TEXT CHECK (zero_by <> ''),
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
