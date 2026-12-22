@@ -56,10 +56,10 @@ func counted(calls *int, of loader) loader {
 	}
 }
 
-// refusedChunk is what a loader of many rows a statement answers: the
-// database's refusal, with no line of its own.
+// refusedChunk is what load.Bulk answers for rows the database refuses: a
+// range of lines, and no line of its own.
 func refusedChunk(context.Context, *sql.Tx, ddl.Dialect, ddl.Table, []byte) (int, error) {
-	return 0, fmt.Errorf("one of lines 1 to 100: %w", &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "duplicate key"})
+	return 0, &load.ChunkError{First: 1, Last: 100, Err: &duckdb.Error{Type: duckdb.ErrorTypeConstraint, Msg: "duplicate key"}}
 }
 
 func parentsIn(t *testing.T, db *sql.DB) int {
@@ -83,11 +83,7 @@ func TestARefusedLoadIsReadAgainRowByRow(t *testing.T) {
 			db := tablesIn(t)
 			data := parents(250, bad)
 			var fast, exact int
-			first := load.Lines
-			if bad != 0 {
-				first = refusedChunk
-			}
-			err := loadTwice(t.Context(), parentsData(db, data), counted(&fast, first), counted(&exact, load.Lines))
+			err := loadTwice(t.Context(), parentsData(db, data), counted(&fast, load.Bulk), counted(&exact, load.Lines))
 			if bad == 0 {
 				if err != nil || fast != 1 || exact != 0 || parentsIn(t, db) != 250 {
 					t.Fatalf("err %v, fast %d, exact %d; want one load", err, fast, exact)

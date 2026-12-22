@@ -140,7 +140,7 @@ func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles m
 	if err != nil {
 		return err
 	}
-	return loadTwice(ctx, tableData{db, tables, tableFiles, byName}, load.Lines, load.Lines)
+	return loadTwice(ctx, tableData{db, tables, tableFiles, byName}, load.Bulk, load.Lines)
 }
 
 // tableData is what one load writes: the tables of db, and the bytes of the files
