@@ -52,7 +52,7 @@ func TestAFolderTypedAsAnAddressIsNotShown(t *testing.T) {
 		"contract fixture --apply": fixture(true),
 	} {
 		w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil })
-		w.SeedAssets(map[string]string{contract.FixtureDir + "/a.json": "{}"})
+		w.SeedAssets(map[string]string{contract.FixtureDir + "/a.json": "{}", "fixture/a.json": "{}", "format/schema/a.json": "{}", "project/schema/a.json": "{}"})
 		for _, at := range []model.Root{"", w.Seed("/none", map[string]string{"keep": "k"})} {
 			if at != "" && (name == "plugin test" || strings.HasPrefix(name, "contract")) {
 				continue // a folder that is there is tested, or written into, by its name
