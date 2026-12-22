@@ -300,6 +300,11 @@ CREATE TABLE IF NOT EXISTS terms (
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
   PRIMARY KEY (term_id)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS tested_adapters (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
+) STRICT;
 CREATE TABLE IF NOT EXISTS tested_plugins (
   name TEXT NOT NULL CHECK (name <> ''),
   version TEXT NOT NULL CHECK (version <> ''),

@@ -21,20 +21,22 @@ func TestAReleaseWritesItsVersionAndTestedSetIntoTheTables(t *testing.T) {
 		"book/tested_tools.jsonl": `{"tool_id":"lint","version":"1.0.0"}` + "\n",
 	})
 	b := writtenBook{Dir: "book", tables: true}
-	tested := &model.Tested{MinEngine: "0.2.0", Tools: []model.Version{{Name: "vet", Version: "2"}, {Name: "lint", Version: "1.1.0"}}}
+	tested := &model.Tested{MinEngine: "0.2.0", Tools: []model.Version{{Name: "vet", Version: "2"}, {Name: "lint", Version: "1.1.0"}}, Adapters: []model.Version{{Name: "vet-adapter", Version: "3"}, {Name: "lint", Version: "1.0.0"}}}
 	got, err := b.releaseTargets(w.Ports().Tree, root, "1.1.0", tested)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"book/rulebook.jsonl":     `{"docs_url":null,"min_engine":"0.2.0","name":"base","review_days":90,"version":"1.1.0"}` + "\n",
-		"book/tested_tools.jsonl": `{"tool_id":"lint","version":"1.1.0"}` + "\n" + `{"tool_id":"vet","version":"2"}` + "\n",
+		"book/rulebook.jsonl":        `{"docs_url":null,"min_engine":"0.2.0","name":"base","review_days":90,"version":"1.1.0"}` + "\n",
+		"book/tested_tools.jsonl":    `{"tool_id":"lint","version":"1.1.0"}` + "\n" + `{"tool_id":"vet","version":"2"}` + "\n",
+		"book/tested_adapters.jsonl": `{"name":"lint","version":"1.0.0"}` + "\n" + `{"name":"vet-adapter","version":"3"}` + "\n",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%d writes, want the %d files that change", len(got), len(want))
 	}
 	for _, g := range got {
-		if string(g.Data) != want[g.Path] || g.Before == "" {
+		// a table with no file yet is written over nothing
+		if string(g.Data) != want[g.Path] || g.Before == "" && g.Path != "book/tested_adapters.jsonl" {
 			t.Errorf("%s over %q:\n%swant\n%s", g.Path, g.Before, g.Data, want[g.Path])
 		}
 	}

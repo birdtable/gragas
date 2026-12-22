@@ -201,3 +201,37 @@ func TestTablesAreHeldToIDsLockAndTheProseLint(t *testing.T) {
 		}
 	}
 }
+
+// TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn: the release reads the
+// tested adapters from their table, ships them, writes its records and leaves
+// the table as it was, so the next release reads the same set.
+// Risk: the folder is written and the records are not, or the set is lost.
+func TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	const row = `{"name":"lint-adapter","version":"2.0.0"}` + "\n"
+	writeIn(t, dir, "tested_adapters.jsonl", row)
+	// a release names the oldest engine that reads it, which init leaves unsaid
+	id := readIn(t, dir, "rulebook.jsonl")
+	writeIn(t, dir, "rulebook.jsonl", strings.Replace(id, "{", `{"min_engine":"0.1.0",`, 1))
+	commit()
+	releases := t.TempDir()
+	code, said := run("release", "--releases", releases, "--apply")
+	if code != 0 {
+		t.Fatalf("release --apply: exit %d\n%s", code, said)
+	}
+	if got := readIn(t, dir, "tested_adapters.jsonl"); got != row {
+		t.Errorf("tested_adapters.jsonl after the release:\n%swant\n%s", got, row)
+	}
+	bundles, err := filepath.Glob(filepath.Join(releases, "*", "bundle.json"))
+	if err != nil || len(bundles) != 1 {
+		t.Fatalf("the bundles written are %q (%v), want one", bundles, err)
+	}
+	data, err := os.ReadFile(bundles[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "lint-adapter") {
+		t.Errorf("the bundle does not ship the tested adapter:\n%s", data)
+	}
+}

@@ -63,18 +63,18 @@ func recordRelease(p port.Ports, root model.Root, l format.Loaded, r release.Rec
 }
 
 // releaseFiles are the files a release writes its version and tested set
-// into: rulebook.yaml, or the three table files that hold them.
+// into: rulebook.yaml, or the four table files that hold them.
 func (b writtenBook) releaseFiles() []string {
 	if !b.tables {
 		return []string{below(b.Dir, format.IdentityFile)}
 	}
 	files := contract.TableFiles()
-	return []string{below(b.Dir, files["rulebook"]), below(b.Dir, files["tested_tools"]), below(b.Dir, files["tested_plugins"])}
+	return []string{below(b.Dir, files["rulebook"]), below(b.Dir, files["tested_tools"]), below(b.Dir, files["tested_plugins"]), below(b.Dir, files["tested_adapters"])}
 }
 
 // releaseTargets are the writes of a release's version and tested set: the
 // version and the oldest engine into the one row of the rulebook table, and
-// the two tables of what it was tested on replaced whole. A file that would
+// the three tables of what it was tested on replaced whole. A file that would
 // not change is not written.
 func (b writtenBook) releaseTargets(tree port.Tree, root model.Root, version string, tested *model.Tested) ([]model.Target, error) {
 	if !b.tables {
@@ -101,23 +101,11 @@ func (b writtenBook) releaseTargets(tree port.Tree, root model.Root, version str
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", paths[0], err)
 	}
-	fresh := [][]byte{row, old[1], old[2]}
-	if tested != nil {
-		if len(tested.Kits) > 0 || len(tested.Adapters) > 0 {
-			return nil, errors.New("the tested set holds kits or adapters, and no table of a rulebook holds them")
-		}
-		if fresh[1], err = versionRows(tested.Tools, func(v model.Version) any {
-			return struct {
-				ToolID  string `json:"tool_id"`
-				Version string `json:"version"`
-			}{v.Name, v.Version}
-		}); err != nil {
-			return nil, err
-		}
-		if fresh[2], err = versionRows(tested.Plugins, func(v model.Version) any { return v }); err != nil {
-			return nil, err
-		}
+	fresh, err := testedRows(tested, old[1:])
+	if err != nil {
+		return nil, err
 	}
+	fresh = append([][]byte{row}, fresh...)
 	var out []model.Target
 	for i, path := range paths {
 		if !bytes.Equal(old[i], fresh[i]) {
@@ -125,6 +113,36 @@ func (b writtenBook) releaseTargets(tree port.Tree, root model.Root, version str
 		}
 	}
 	return out, nil
+}
+
+// testedRows are the files of the tested tools, plugins and adapters for
+// tested, in that order, or old where nothing was tested.
+func testedRows(tested *model.Tested, old [][]byte) ([][]byte, error) {
+	if tested == nil {
+		return old, nil
+	}
+	if len(tested.Kits) > 0 {
+		return nil, errors.New("the tested set holds kits, and no table of a rulebook holds them")
+	}
+	tools, err := versionRows(tested.Tools, func(v model.Version) any {
+		return struct {
+			ToolID  string `json:"tool_id"`
+			Version string `json:"version"`
+		}{v.Name, v.Version}
+	})
+	if err != nil {
+		return nil, err
+	}
+	named := func(v model.Version) any { return v }
+	plugins, err := versionRows(tested.Plugins, named)
+	if err != nil {
+		return nil, err
+	}
+	adapters, err := versionRows(tested.Adapters, named)
+	if err != nil {
+		return nil, err
+	}
+	return [][]byte{tools, plugins, adapters}, nil
 }
 
 // rulebookAt is the rulebook table's file with its one row at version, and at

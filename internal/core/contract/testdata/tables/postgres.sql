@@ -463,6 +463,14 @@ COMMENT ON COLUMN terms.term_id IS E'the term''s slug';
 COMMENT ON COLUMN terms.definition IS E'what the word means';
 COMMENT ON COLUMN terms.literal IS E'the header name, package or other literal it stands for';
 COMMENT ON COLUMN terms.status IS E'a retired term stays in the file and no statement may use it';
+CREATE TABLE IF NOT EXISTS tested_adapters (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE tested_adapters IS E'tested_adapters are the adapters, and their versions, the rulebook was tested on.';
+COMMENT ON COLUMN tested_adapters.name IS E'the adapter';
+COMMENT ON COLUMN tested_adapters.version IS E'the version it was tested at';
 CREATE TABLE IF NOT EXISTS tested_plugins (
   name TEXT NOT NULL CHECK (name <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
