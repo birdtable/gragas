@@ -8,8 +8,9 @@ import (
 
 var (
 	// container is the quote and list marks a line of a body begins with.
-	container  = regexp.MustCompile(`^(?:[ \t]|> ?|[-*] |\d+\. )*`)
+	container  = regexp.MustCompile(`^(?:[ \t]|> ?|[-*] |\d{1,9}\. )*`)
 	listMark   = regexp.MustCompile(`[-*]|\d+\.`)
+	numberMark = regexp.MustCompile(`(\d+)\. `)
 	moduleLine = regexp.MustCompile(`^(?:import|export)\b`)
 )
 
@@ -36,10 +37,12 @@ func FuzzASectionsBody(f *testing.F) {
 }
 
 // outsideCode is each line of page without its code. A fence holds as long as
-// each line keeps the quote and list indent it was opened at.
+// each line keeps the quote and list indent it was opened at. A number other
+// than 1 marks no new list while a paragraph is open.
 func outsideCode(page string) []string {
 	var out []string
 	fence, indent := "", ""
+	paragraph, numbered := false, map[int]bool{} // the columns of open numbered lists
 	for line := range strings.SplitSeq(page, "\n") {
 		if fence != "" {
 			if rest, in := strings.CutPrefix(line, indent); in {
@@ -55,7 +58,10 @@ func outsideCode(page string) []string {
 			fence = ""
 		}
 		lead := container.FindString(line)
-		if rest := line[len(lead):]; strings.HasPrefix(rest, "~~~") {
+		lead = lists(lead, line, paragraph, numbered)
+		rest := line[len(lead):]
+		paragraph = rest != "" && !strings.HasPrefix(rest, "~~~") && !strings.HasPrefix(rest, "#") && rest != "***"
+		if strings.HasPrefix(rest, "~~~") {
 			fence = rest[:len(rest)-len(strings.TrimLeft(rest, "~"))]
 			// a list mark is indent on the lines after it
 			indent = listMark.ReplaceAllStringFunc(lead, func(m string) string { return strings.Repeat(" ", len(m)) })
@@ -64,6 +70,30 @@ func outsideCode(page string) []string {
 		out = append(out, withoutSpans(line))
 	}
 	return out
+}
+
+// lists is lead without the numbered marks that mark nothing, and keeps
+// numbered to the lists open after line.
+func lists(lead, line string, paragraph bool, numbered map[int]bool) string {
+	var marks []int
+	for _, m := range numberMark.FindAllStringSubmatchIndex(lead, -1) {
+		if paragraph && !numbered[m[0]] && lead[m[2]:m[3]] != "1" {
+			lead = lead[:m[0]]
+			break
+		}
+		marks = append(marks, m[0])
+	}
+	if first := len(line) - len(strings.TrimLeft(line, " >")); first < len(line) {
+		for column := range numbered {
+			if column >= first {
+				delete(numbered, column)
+			}
+		}
+	}
+	for _, column := range marks {
+		numbered[column] = true
+	}
+	return lead
 }
 
 // withoutSpans is line without its code spans and its escaped marks.
