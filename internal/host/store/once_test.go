@@ -92,3 +92,72 @@ func TestOnceKeepsARefusalAndNoFailure(t *testing.T) {
 		t.Errorf("a context that is over got %v", err)
 	}
 }
+
+// shutStore answers rulebooks that count their closes and answer shut to each.
+type shutStore struct {
+	port.Store
+	shut   error
+	open   int
+	closed int
+}
+
+func (s *shutStore) Load(context.Context, []ddl.Table, []port.TableCheck, []port.Definition, []model.StoreFile) (port.Rulebook, error) {
+	s.open++
+	return &shutBook{of: s}, nil
+}
+
+type shutBook struct {
+	port.Rulebook
+	of *shutStore
+}
+
+func (b *shutBook) Close() error {
+	b.of.closed++
+	return b.of.shut
+}
+
+// TestOnceCloseLetsGoOfTheRulebookKept: a handle's Close keeps the rulebook,
+// and the store's Close closes it.
+// Risk: every command leaves its database on disk.
+func TestOnceCloseLetsGoOfTheRulebookKept(t *testing.T) {
+	t.Parallel()
+	inner := &shutStore{}
+	s := store.Once(inner)
+	rb, err := s.Load(t.Context(), nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rb.Close(); err != nil || inner.closed != 0 {
+		t.Fatalf("a handle's close: %v, %d closed, want the rulebook kept", err, inner.closed)
+	}
+	for range 2 {
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if inner.closed != 1 {
+		t.Errorf("%d closes of the rulebook kept, want 1", inner.closed)
+	}
+}
+
+// TestOnceClosesTheNewRulebookWhenTheOldOneFailsToClose: the load that evicts
+// a rulebook which does not close answers that error and leaves none open.
+// Risk: the new rulebook is dropped, open, with its folder.
+func TestOnceClosesTheNewRulebookWhenTheOldOneFailsToClose(t *testing.T) {
+	t.Parallel()
+	inner := &shutStore{shut: errors.New("not removed")}
+	s := store.Once(inner)
+	rb, err := s.Load(t.Context(), nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rb.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: "other"}}); !errors.Is(err, inner.shut) {
+		t.Fatalf("the load answered %v, want the old rulebook's error", err)
+	}
+	if inner.open != 2 || inner.closed != 2 {
+		t.Errorf("%d rulebooks loaded and %d closed, want 2 and 2", inner.open, inner.closed)
+	}
+}

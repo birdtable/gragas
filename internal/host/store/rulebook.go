@@ -259,12 +259,14 @@ func cell(v any) any {
 // when every name is: of the tables, the checks and the definitions, and of
 // the files with their bytes. A changed byte is another load. The rulebook
 // kept is closed when another takes its place and no caller holds it, and the
-// last one with the process.
-func Once(s port.Store) port.Store {
-	return &once{inner: s}
+// last one by the store's Close: without it its folder stays on disk.
+func Once(s port.Store) *OnceStore {
+	return &OnceStore{inner: s}
 }
 
-type once struct {
+// OnceStore is the store Once answers. Its Close is the caller's, when the
+// process is done with the store.
+type OnceStore struct {
 	inner port.Store
 	mu    sync.Mutex
 	last  *kept
@@ -280,7 +282,9 @@ type kept struct {
 	evicted bool
 }
 
-func (l *once) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+// Load answers a handle on the rulebook kept when it was asked for before,
+// and else loads it from the store beneath.
+func (l *OnceStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("Store.Load: %w", err)
 	}
@@ -293,6 +297,10 @@ func (l *once) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 			return nil, err
 		}
 		if err := l.evict(); err != nil {
+			// The new rulebook is nobody's yet, so it is closed here.
+			if rb != nil {
+				err = errors.Join(err, rb.Close())
+			}
 			return nil, err
 		}
 		l.last = &kept{asked: now, rb: rb, refusal: err}
@@ -304,8 +312,25 @@ func (l *once) Load(ctx context.Context, tables []ddl.Table, checks []port.Table
 	return &handle{of: l, kept: l.last}, nil
 }
 
+// Close closes the rulebook kept, whatever handles are on it, since the
+// process is done with the store: a handle closed afterwards closes it again,
+// which does nothing. A second Close does nothing either.
+func (l *OnceStore) Close() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	old := l.last
+	l.last = nil
+	if old == nil || old.rb == nil {
+		return nil
+	}
+	if err := old.rb.Close(); err != nil {
+		return fmt.Errorf("Store.Close: %w", err)
+	}
+	return nil
+}
+
 // evict lets go of the rulebook kept; the caller holds mu.
-func (l *once) evict() error {
+func (l *OnceStore) evict() error {
 	old := l.last
 	l.last = nil
 	if old == nil || old.rb == nil {
@@ -320,7 +345,7 @@ func (l *once) evict() error {
 
 // handle is one caller's hold on a kept rulebook.
 type handle struct {
-	of     *once
+	of     *OnceStore
 	kept   *kept
 	closed bool
 }
