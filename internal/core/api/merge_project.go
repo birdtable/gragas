@@ -41,13 +41,13 @@ func MergeProjectFile(ctx context.Context, tree port.Tree, root model.Root, fold
 	case err != nil:
 		return none, fmt.Errorf("read %s: %w", name, err)
 	default:
-		req.Project = []plugin.File{{Path: m.Merge.File, Data: bytesOfFile(data)}}
+		req.Project = []plugin.File{{Path: m.Merge.Project, Data: bytesOfFile(data)}}
 	}
 	out, err := pl.Merge(ctx, req)
 	var refused *plugin.CallError
 	switch {
 	case errors.As(err, &refused) && refused.Code == plugin.CodeRefused:
-		return none, fmt.Errorf("%w: %s holds a setting that cannot be merged into %s: %w", ErrNotReady, name, m.Merge.File, err)
+		return none, fmt.Errorf("%w: a setting cannot be merged into %s: %w", ErrNotReady, m.Merge.File, err)
 	case err != nil:
 		return none, fmt.Errorf("%s could not merge %s: %w", m.Tool, name, err)
 	}

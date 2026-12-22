@@ -412,7 +412,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
 		return false
 	}
-	if wantsJSON(args) || wantsSARIF(args) || wantsField(args) {
+	if wantsJSON(args) || wantsSARIF(args) {
 		return false
 	}
 	if wantsHelp(tree, args) {

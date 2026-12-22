@@ -63,7 +63,7 @@ func (p PluginTest) Word() Word {
 			// are for an operation the manifest may leave out; not asked on
 			// any other is not a pass.
 			switch {
-			case c.Status == CheckNotAsked && c.N != 13 && (c.N < 18 || c.N > PluginChecks):
+			case c.Status == CheckNotAsked && (c.N < 18 || c.N > PluginChecks):
 				notRun = true
 			case c.N >= 1 && c.N <= PluginChecks:
 				seen[c.N] = true
