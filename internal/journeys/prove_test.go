@@ -240,7 +240,19 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 	}
 	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], settings)
-	proveGolden(t, dir, env, "not-ready", 4, "prove", "--apply")
+	// The find names the places it tried, whose length is the system's, so the
+	// ending is held by what it says and not by a golden.
+	r := run(t, dir, env, "prove", "--apply")
+	said := strings.Join(strings.Fields(r.stdout), " ")
+	for _, want := range []string{
+		"standin: its cells are kept as they stand: standin >=1.0.0 <2.0.0 is not found; tried",
+		"or name it under tool-paths in the settings file or in the tools file",
+		"not ready no tool the book binds can be run on this machine: standin gragas tools",
+	} {
+		if r.code != 4 || !strings.Contains(said, want) {
+			t.Errorf("exit %d, %q does not say %q", r.code, said, want)
+		}
+	}
 	if gridAt(t, dir) != "" {
 		t.Error("a run with no tool here wrote proof/grid.json")
 	}

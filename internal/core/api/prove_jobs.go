@@ -24,14 +24,15 @@ import (
 // reach, has no version, and the tool is unserved. Unversioned are those of
 // them whose version the sandboxed level could not ask for, since the machine
 // gives no sandbox: the run says so, not that no plugin serves them.
-func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.Book, served map[string]port.Plugin) (versions map[string][]string, unversioned []string, err error) {
+func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.Book, served map[string]port.Plugin) (versions map[string][]string, unversioned []string, missing map[string]string, err error) {
 	versions = map[string][]string{}
 	if t := book.Identity.Tested; t != nil {
 		for _, v := range t.Tools {
 			versions[v.Name] = append(versions[v.Name], v.Version)
 		}
-		return versions, nil, nil
+		return versions, nil, nil, nil
 	}
+	missing = map[string]string{}
 	bound := boundTools(book)
 	for _, name := range canon.SortedKeys(served) {
 		if !bound[name] {
@@ -43,14 +44,15 @@ func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.B
 			continue
 		}
 		if errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrUnavailable) {
+			missing[name] = err.Error()
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		versions[name] = []string{v}
 	}
-	return versions, unversioned, nil
+	return versions, unversioned, missing, nil
 }
 
 // errNoSandboxToAsk is a version ask at the sandboxed level on a machine that
@@ -83,6 +85,9 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 		}
 	}()
 	steps, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: ask.Root, Scratch: sc, Floor: floor, Note: run.note})
+	if errors.Is(err, port.ErrStepNotReady) {
+		return "", err // the find's own words say what is missing and what to do
+	}
 	if err != nil {
 		return "", fmt.Errorf("%s could not be found: %w", tool, err)
 	}

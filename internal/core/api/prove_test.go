@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -532,5 +533,25 @@ func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.
 	set := got.Proposal.Set
 	if len(set.Tools) != 1 || set.Tools[0].Name != "lint-a" || set.Tools[0].Version != "2.5.0" {
 		t.Errorf("the proposed tested set is %+v, want lint-a 2.5.0", set)
+	}
+}
+
+// A tool that is not ready is named with why, in the words of the find: it
+// says where it looked and what to do.
+// Risk: "not ready" with a tool installed and nothing that says why it was
+// not taken.
+func TestProveOfAToolNotFoundSaysWhy(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity})
+	pw.plugin.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=9.0.0", VersionArgv: []string{"--version"}}}}
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.NotReady || !slices.Equal(got.Unserved, []string{"lint-a"}) {
+		t.Fatalf("got %+v, want not ready for lint-a", got)
+	}
+	if why := got.Missing["lint-a"]; !strings.Contains(why, "lint-a") || !strings.Contains(why, ">=9.0.0") {
+		t.Errorf("why is %q, want the find's own words, with the range", why)
 	}
 }

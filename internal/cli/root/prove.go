@@ -114,7 +114,11 @@ func (s *session) unserved(got coreapi.Proved) []model.Block {
 		if slices.Contains(got.Unversioned, t) {
 			why = "the sandboxed level needs a sandbox to find " + t + "'s version"
 		}
-		out = append(out, model.Note{Text: t + ": " + why + ", so its cells are kept as they stand"})
+		text := t + ": " + why + ", so its cells are kept as they stand"
+		if missing := got.Missing[t]; missing != "" {
+			text = t + ": its cells are kept as they stand: " + missing
+		}
+		out = append(out, model.Note{Text: text})
 	}
 	return out
 }
