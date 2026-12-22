@@ -366,7 +366,9 @@ func gitIn(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	stdout, stderr, code, err := configtest.GitRun(t, dir, gittest.Git(dir), args...)
 	if err != nil || code != 0 {
-		t.Fatalf("git %s in %s:\n%s", strings.Join(args, " "), dir, configtest.GoSaid(string(append(stdout, stderr...))))
+		// err is why a run was ended or never started, and git may then have
+		// written nothing.
+		t.Fatalf("git %s in %s: exit %d, %v:\n%s", strings.Join(args, " "), dir, code, err, configtest.GoSaid(string(append(stdout, stderr...))))
 	}
 }
 
