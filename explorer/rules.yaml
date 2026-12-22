@@ -8,7 +8,9 @@
 rules:
   - id: web.accessibility.1
     status: proposed
-    task: on the private tracker
+    # The plugins, the element and each view's other states are swept by their
+    # own packages' tests; every story by core's catalogue and stories tests.
+    check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.2
     status: proposed
     check: explorer/packages/standalone/test/page.test.ts
@@ -27,15 +29,18 @@ rules:
     check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.7
     status: proposed
+    # No release record of a person's screen-reader pass exists yet.
     task: on the private tracker
   - id: web.accessibility.8
     status: proposed
     check: "eslint:jsx-a11y strict"
   - id: web.accessibility.9
     status: proposed
+    # The engine holds labels and nesting; nothing refuses "click here" or a file name.
     task: on the private tracker
   - id: web.accessibility.10
     status: proposed
+    # No test holds that a change is announced, or that a notice stays.
     task: on the private tracker
   - id: web.accessibility.11
     status: proposed
@@ -45,21 +50,26 @@ rules:
     check: "eslint:jsx-a11y/interactive-supports-focus"
   - id: web.accessibility.13
     status: proposed
+    # keyboard-sweep.test.tsx holds reach, order, traps and ring, not that each control works.
     task: on the private tracker
   - id: web.accessibility.14
     status: proposed
+    # Contrast is measured on pages as drawn, not under hover, focus or press.
     task: on the private tracker
   - id: web.accessibility.15
     status: active
     check: internal/dev/tokens/tokens_test.go
   - id: web.accessibility.16
     status: proposed
+    # The shared corpus of plants is not run against this stack.
     task: on the private tracker
   - id: web.accessibility.17
     status: proposed
+    # No report prints APCA beside the ratio.
     task: on the private tracker
   - id: web.accessibility.18
     status: proposed
+    # No Lighthouse run exists.
     task: on the private tracker
   - id: web.content.1
     status: active

@@ -58,6 +58,8 @@ export const explorerReads = {
     "changelog[].sentence",
     "changelog[].consumer_action",
     "health.numbers[].name",
+    "health.numbers[].value",
+    "health.numbers[].reason",
     "rule_map[].rows[].mark",
   ],
   report: [

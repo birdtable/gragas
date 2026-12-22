@@ -17,26 +17,24 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// The seven numbers of S29, in its order.
+// The seven numbers of S29, in its order. The model holds the one list of them
+// and of the reasons each may be absent for, which the contract checks by.
 const (
-	HealthRulesHeld        = "rules-held"
-	HealthEntriesExplained = "entries-explained"
-	HealthProofPassRate    = "proof-pass-rate"
-	HealthCompleteness     = "completeness"
-	HealthReviewCurrency   = "review-currency"
-	HealthAttentionSize    = "attention-size"
-	HealthDaysToActive     = "days-to-active-median"
+	HealthRulesHeld        = model.HealthRulesHeld
+	HealthEntriesExplained = model.HealthEntriesExplained
+	HealthProofPassRate    = model.HealthProofPassRate
+	HealthCompleteness     = model.HealthCompleteness
+	HealthReviewCurrency   = model.HealthReviewCurrency
+	HealthAttentionSize    = model.HealthAttentionSize
+	HealthDaysToActive     = model.HealthDaysToActive
 )
 
 // HealthNames are the seven numbers, in S29's order.
-func HealthNames() []string {
-	return []string{HealthRulesHeld, HealthEntriesExplained, HealthProofPassRate, HealthCompleteness,
-		HealthReviewCurrency, HealthAttentionSize, HealthDaysToActive}
-}
+func HealthNames() []string { return model.HealthNames() }
 
 // NoRules is the reason every number of a rulebook with no rule carries: it is
 // shown as "no rules", never as zero.
-const NoRules = "no rules"
+const NoRules = model.HealthNoRules
 
 // HealthTruth is what other contexts derived from the rulebook and its proof,
 // handed in as values.
@@ -168,7 +166,7 @@ func count(name string, n int) HealthNumber {
 // proof has run: CoverRule.Held says a proof passed, which the proof pass
 // rate reports, not this number.
 func rulesHeld(c model.Coverage, live []model.Rule) HealthNumber {
-	return ratio(HealthRulesHeld, len(c.BoundRules(live)), len(live), "no rule is active or trial")
+	return ratio(HealthRulesHeld, len(c.BoundRules(live)), len(live), model.HealthNoLiveRule)
 }
 
 // entriesExplained: entries that map to a rule, over the entries.
@@ -179,7 +177,7 @@ func entriesExplained(c model.Coverage) HealthNumber {
 			n++
 		}
 	}
-	return ratio(HealthEntriesExplained, n, len(c.Entries)+len(c.Unmapped), "the rulebook has no entries")
+	return ratio(HealthEntriesExplained, n, len(c.Entries)+len(c.Unmapped), model.HealthNoEntries)
 }
 
 // proofPassRate: proof results pass over those that ran, pass and fail. A cell
@@ -196,7 +194,7 @@ func proofPassRate(g model.ProofGrid) HealthNumber {
 		case model.TruthNotRun, model.TruthReviewed:
 		}
 	}
-	return ratio(HealthProofPassRate, pass, ran, "no proof ran")
+	return ratio(HealthProofPassRate, pass, ran, model.HealthNoProof)
 }
 
 // completeness: active rules with a source, an example pair and a decision (a
@@ -209,7 +207,7 @@ func completeness(active []model.Rule, history []model.HistoryEntry) HealthNumbe
 			n++
 		}
 	}
-	return ratio(HealthCompleteness, n, len(active), "no rule is active")
+	return ratio(HealthCompleteness, n, len(active), model.HealthNoActiveRule)
 }
 
 // reviewCurrency: live rules whose review-by is on or after the release date,
@@ -225,7 +223,7 @@ func reviewCurrency(live []model.Rule, date string) HealthNumber {
 			current++
 		}
 	}
-	return ratio(HealthReviewCurrency, current, dated, "no live rule has a review-by")
+	return ratio(HealthReviewCurrency, current, dated, model.HealthNoReviewBy)
 }
 
 // decisions is the rules a history entry names a decision for.
@@ -290,7 +288,7 @@ func daysToActive(history []model.HistoryEntry) HealthNumber {
 		}
 	}
 	if len(days) == 0 {
-		return HealthNumber{Name: HealthDaysToActive, Reason: "no rule went from proposed to active in the history"}
+		return HealthNumber{Name: HealthDaysToActive, Reason: model.HealthNoActivation}
 	}
 	slices.Sort(days)
 	return count(HealthDaysToActive, days[(len(days)-1)/2])

@@ -1,8 +1,13 @@
 package root
 
 import (
+	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -57,6 +62,301 @@ func TestARuleWordOverTheStoreWritesNothingWithoutApply(t *testing.T) {
 			hist, _ := a.sc.out.File(a.root, "history.jsonl")
 			if strings.Count(hist, "\n") != 1 || !strings.Contains(hist, `"kind":"`+args[0]+`"`) {
 				t.Errorf("history.jsonl is not one %s entry:\n%s", args[0], hist)
+			}
+		})
+	}
+}
+
+// typedInto is the words a program is given when line is typed into the shell
+// d. cmd takes its carets off and the program splits the rest itself; a quote
+// with no caret would change what the next caret means, so it is refused. MSYS
+// is POSIX behind the assignments before the program's name. Both are read
+// here, since shell.Split reads neither.
+func typedInto(d shell.Dialect, line string) ([]string, error) {
+	switch d {
+	case shell.Cmd:
+		var bare strings.Builder
+		for i := 0; i < len(line); i++ {
+			if line[i] == '"' || line[i] == '^' && i+1 == len(line) {
+				return nil, fmt.Errorf("byte %d of the line is a quote with no caret, or a caret before nothing", i)
+			}
+			if line[i] == '^' {
+				i++
+			}
+			bare.WriteByte(line[i])
+		}
+		return windowsWords(bare.String()), nil
+	case shell.MSYS:
+		return shell.Split(shell.POSIX, line[max(strings.Index(line, "gragas "), 0):])
+	default:
+		return shell.Split(d, line)
+	}
+}
+
+// windowsWords splits a command line as a program on Windows does: a quote
+// opens and closes a part that may hold spaces, and of the backslashes before
+// a quote each two are one, with an odd one making the quote a plain one.
+func windowsWords(line string) []string {
+	var words []string
+	var word strings.Builder
+	open, slashes := false, 0
+	for _, c := range line + " " {
+		if c == '\\' {
+			slashes++
+			continue
+		}
+		kept, plain := slashes, true
+		if c == '"' {
+			kept, plain = slashes/2, slashes%2 == 1
+		}
+		word.WriteString(strings.Repeat("\\", kept))
+		slashes = 0
+		switch {
+		case c == '"' && !plain:
+			open = !open
+		case c == ' ' && !open:
+			words = append(words, word.String())
+			word.Reset()
+		default:
+			word.WriteRune(c)
+		}
+	}
+	return words
+}
+
+// TestARulesStatementComesBackAsOneWord: the line a rule plan ends on, split
+// by the rules of the shell it was printed for, is the command's own words
+// with the statement as one of them, and so is the command its history entry
+// keeps, which is one text whatever the shell. PowerShell hands a program no
+// double quote, so that statement is said there in words.
+// Risk: a statement's own characters are read by the shell a line is pasted
+// into, or the record says another command than the one that was run.
+func TestARulesStatementComesBackAsOneWord(t *testing.T) {
+	t.Parallel()
+	const quotes, double = "Say `why`, it's $name.", "Say `why`, it's \"$name\"."
+	for _, word := range []struct {
+		name string
+		args []string
+	}{
+		{"new", []string{"rule", "new", "--concern", "go.style", "--statement", "", "--strength", "should"}},
+		{"edit", []string{"rule", "edit", "go.style.1", "--statement", "", "--strength", "should"}},
+	} {
+		for _, d := range []shell.Dialect{shell.POSIX, shell.MSYS, shell.Cmd, shell.PowerShell} {
+			for _, statement := range []string{quotes, double} {
+				t.Run(word.name+", "+d.String()+", "+statement, func(t *testing.T) {
+					t.Parallel()
+					args := slices.Clone(word.args)
+					args[slices.Index(args, "")] = statement
+					var out strings.Builder
+					run := func(more ...string) *journalProcess {
+						j := ruleStoreRun(t, append(slices.Clone(args[1:]), more...)...)
+						j.p.Dialect, j.p.Stdout = d, &out
+						out.Reset()
+						j.run()
+						return j
+					}
+					want := append([]string{"gragas"}, args...)
+
+					var doc struct {
+						Next string `json:"next"`
+					}
+					dry := run("--json")
+					if err := json.Unmarshal([]byte(out.String()), &doc); err != nil {
+						t.Fatalf("the answer is no document: %v\n%s", err, dry.told())
+					}
+					if d == shell.PowerShell && statement == double {
+						if !strings.HasPrefix(doc.Next, "the same command (") {
+							t.Errorf("next = %q, want it in words, for no line carries a double quote there", doc.Next)
+						}
+					} else if got, err := typedInto(d, doc.Next); err != nil || !slices.Equal(got, append(slices.Clone(want), "--apply")) {
+						t.Errorf("next = %q, which splits into %q (%v), want %q and --apply", doc.Next, got, err, want)
+					}
+
+					var entry struct {
+						Command string `json:"command"`
+					}
+					done := run("--apply")
+					if err := json.Unmarshal([]byte(done.file("history.jsonl")), &entry); err != nil {
+						t.Fatalf("the history holds no one entry: %v\n%s", err, done.told())
+					}
+					if got, err := splitLine(entry.Command); err != nil || !slices.Equal(got, want) {
+						t.Errorf("the entry keeps %q, which splits into %q (%v), want %q", entry.Command, got, err, want)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestARulePlanShowsTheRowsThatChangeWithNoListedName: the plan of rule edit
+// and rule retire shows the rule's row before and after and the entry it adds,
+// no other row of rules.jsonl, and each name of the names list hidden; the
+// files are written with what the rows hold.
+// Risk: a private name of a rule nobody asked about reaches a screen or a log
+// that leaves the machine.
+func TestARulePlanShowsTheRowsThatChangeWithNoListedName(t *testing.T) {
+	t.Parallel()
+	const list, name = "/work/private/list.txt", "zorblax"
+	other := strings.NewReplacer("go.style.1", "go.style.2", "Wrap errors.", "Ask "+name+" first.").Replace(storedRule)
+	for _, tc := range []struct {
+		name          string
+		args          []string
+		before, after string
+	}{
+		{"edit beside a row with a name", []string{"edit", "go.style.1", "--strength", "should"}, `"strength":"must"`, `"strength":"should"`},
+		{"retire beside a row with a name", []string{"retire", "go.style.1"}, `"status":"active"`, `"status":"retired"`},
+		{"edit the row with a name", []string{"edit", "go.style.2", "--strength", "should"}, `"statement":"Ask <name> first.","status":"active","strength":"must"`, `"statement":"Ask <name> first.","status":"active","strength":"should"`},
+		{"retire the row with a name", []string{"retire", "go.style.2"}, `"statement":"Ask <name> first.","status":"active"`, `"statement":"Ask <name> first.","status":"retired"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			run := func(more ...string) (*journalProcess, string) {
+				j := ruleStoreRun(t, append(slices.Clone(tc.args), more...)...)
+				j.sc.out.Seed(".", map[string]string{"rules.jsonl": storedRule + other, "history.jsonl": "", "rulebook.jsonl": "{}\n"})
+				j.sc.out.SeedOutside(list, "\\b"+name+"\\b\n")
+				j.p.Config.NamesFile = list
+				j.run()
+				return j, j.told()
+			}
+			j, told := run()
+			if j.sc.closing() != model.Declined {
+				t.Fatalf("the plan did not end declined: %s", told)
+			}
+			if strings.Contains(told, name) {
+				t.Errorf("the plan says a name of the list:\n%s", told)
+			}
+			beside := map[string]string{"go.style.1": "go.style.2", "go.style.2": "go.style.1"}[tc.args[1]]
+			if strings.Contains(told, beside) {
+				t.Errorf("the plan shows %s, which it does not change:\n%s", beside, told)
+			}
+			was, is := strings.Index(told, tc.before), strings.Index(told, tc.after)
+			if was < 0 || is < was {
+				t.Errorf("the plan does not show the row before (%d) and then after (%d):\n%s", was, is, told)
+			}
+			a, told := run("--apply")
+			if strings.Contains(told, name) {
+				t.Errorf("the applied plan says a name of the list:\n%s", told)
+			}
+			if rules := a.file("rules.jsonl"); strings.Count(rules, "Ask "+name+" first.") != 1 || strings.Count(rules, "\n") != 2 {
+				t.Errorf("rules.jsonl is not the two rows as they were but for the change:\n%s", rules)
+			}
+		})
+	}
+}
+
+// TestANameThatQuotingSplitsIsHiddenInARulePlan: a name of the names list that
+// holds a quote or a tab is in no row a plan shows, the command of its history
+// entry included, and in no refusal of words no line can hold. The entry that
+// is written keeps the words as they were typed.
+// Risk: the list is read against a line that quoting has already changed, so a
+// private name is told.
+func TestANameThatQuotingSplitsIsHiddenInARulePlan(t *testing.T) {
+	t.Parallel()
+	const list = "/work/private/list.txt"
+	newRule := []string{"new", "--concern", "go.style", "--strength", "should", "--statement"}
+	editRule := []string{"edit", "go.style.1", "--statement"}
+	for _, tc := range []struct {
+		name, pattern, statement string
+		args                     []string
+		rows                     int // 0: the words have no line, so nothing is planned
+	}{
+		{"new, an apostrophe", "zor'blax", "Ask zor'blax first.", newRule, 2},
+		{"edit, an apostrophe", "zor'blax", "Ask zor'blax first.", editRule, 3},
+		{"new, a double quote beside a tab", `zor"blax`, "Ask zor\"blax\tfirst.", newRule, 0},
+		{"edit, a backslash beside a tab", `zor\\blax`, "Ask zor\\blax\tfirst.", editRule, 0},
+		{"edit, a tab in the name", `zor[\t]blax`, "Ask zor\tblax first.", editRule, 0},
+	} {
+		for _, apply := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, apply %v", tc.name, apply), func(t *testing.T) {
+				t.Parallel()
+				args := append(slices.Clone(tc.args), tc.statement)
+				if apply {
+					args = append(args, "--apply")
+				}
+				j := ruleStoreRun(t, args...)
+				j.sc.out.SeedOutside(list, tc.pattern+"\n")
+				j.p.Config.NamesFile = list
+				j.run()
+				want := model.Usage
+				switch {
+				case tc.rows > 0 && apply:
+					want = model.Done
+				case tc.rows > 0:
+					want = model.Declined
+				}
+				if got := j.sc.closing(); got != want {
+					t.Fatalf("the run ended %q, want %q:\n%s", got, want, j.told())
+				}
+				rows := 0
+				for line := range strings.SplitSeq(j.told(), "\n") {
+					if row := strings.Contains(line, ".jsonl "); row {
+						rows++
+					} else if want == model.Declined {
+						continue // the line to run again keeps what the person typed
+					}
+					if strings.Contains(line, "blax") {
+						t.Errorf("a name of the list is told: %s", line)
+					}
+				}
+				if rows != tc.rows {
+					t.Errorf("%d rows are shown, want %d:\n%s", rows, tc.rows, j.told())
+				}
+				if tc.rows > 0 && !strings.Contains(j.told(), "--statement 'Ask <name> first.'") {
+					t.Errorf("the entry's command is not shown with the name hidden:\n%s", j.told())
+				}
+				var entry struct {
+					Command string `json:"command"`
+				}
+				wrote := j.file("history.jsonl")
+				if want != model.Done {
+					if wrote != "" {
+						t.Errorf("an entry was written: %s", wrote)
+					}
+					return
+				}
+				if err := json.Unmarshal([]byte(wrote), &entry); err != nil {
+					t.Fatalf("the history holds no one entry: %v", err)
+				}
+				if words, err := splitLine(entry.Command); err != nil || !slices.Contains(words, tc.statement) {
+					t.Errorf("the entry keeps %q (%v), want the statement as it was typed", entry.Command, err)
+				}
+			})
+		}
+	}
+}
+
+// TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing: words no line
+// can hold end as a wrong use, a names list that may not be read ends not
+// ready, and neither writes a file, --apply or not. A names list that is not
+// there is said, and the plan goes on.
+// Risk: an entry that says another command than the one that ran, or a plan
+// shown with its names because the list that hides them could not be read.
+func TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing(t *testing.T) {
+	t.Parallel()
+	const list = "/work/private/list.txt"
+	for _, tc := range []struct {
+		name, statement string
+		seed            func(*journalProcess)
+		word            model.Word
+		says            string
+	}{
+		{"a tab in the statement", "Wrap\terrors.", func(*journalProcess) {}, model.Usage, "gragas help rule new"},
+		{"a names list another account can write", "Name returns.", func(j *journalProcess) {
+			j.p.Config.NamesFile = list
+			j.sc.out.SeedRefused(list, porttest.Refused{Why: "is writable by its group"})
+		}, model.NotReady, "another account can write it"},
+		{"a names list that is not there", "Name returns.", func(j *journalProcess) { j.p.Config.NamesFile = list }, model.Done, "the names check did not run"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			j := ruleStoreRun(t, "new", "--concern", "go.style", "--statement", tc.statement, "--strength", "should", "--apply")
+			tc.seed(j)
+			j.run()
+			if got := j.sc.closing(); got != tc.word || !strings.Contains(j.told(), tc.says) {
+				t.Errorf("the run ended %q, want %q and the words %q:\n%s", got, tc.word, tc.says, j.told())
+			}
+			if wrote := j.file("rules.jsonl") != storedRule || j.file("history.jsonl") != ""; wrote != (tc.word == model.Done) {
+				t.Errorf("the run wrote a file: %v, want %v", wrote, !wrote)
 			}
 		})
 	}

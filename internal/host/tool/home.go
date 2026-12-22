@@ -62,10 +62,10 @@ func (t *Tool) runHome(what string, apart ...string) (home string, end func(), e
 	for i, a := range apart {
 		kept[i] = filepath.FromSlash(a)
 	}
-	if serr := hosttrust.SweepHomes(kept, 2*max(t.wait, Deadline)); serr != nil {
+	if serr := hosttrust.SweepHomes(kept, t.cfg.Mounts, 2*max(t.wait, Deadline)); serr != nil {
 		t.report(fmt.Sprintf("the Homes of earlier runs could not be swept: %v", serr))
 	}
-	home, remove, err := hosttrust.RunHome(kept)
+	home, remove, err := hosttrust.RunHome(kept, t.cfg.Mounts)
 	if err != nil {
 		return "", nil, fmt.Errorf("trust run home: %w", err)
 	}

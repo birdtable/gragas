@@ -46,6 +46,8 @@ is the standalone explorer's own, and the route refuses it.
 
 The view takes the site's theme through the element's custom properties
 (`--gr-text-ink`, `--gr-font-sans` and the rest; see `@gragas/element`).
+A host that sets the ink (`--gr-text-ink`) sets the ground (`--gr-ground-page`)
+with it.
 
 Importing the plugin defines nothing and requests nothing. The element is
 defined when the route first mounts.

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -81,14 +80,18 @@ func (k kitSession) RuleRetire(ctx context.Context, cmd kit.Cmd, req model.Retir
 }
 
 // planned is the plan of one rule word over the session's ports, as ruleStore asks for it.
-func planned[R any](ctx context.Context, s *session, plan func(context.Context, port.Ports, model.Root, string, time.Time, R) (*model.RuleStorePlan, error), req R) func(model.Root, string, time.Time) (*model.RuleStorePlan, error) {
-	return func(root model.Root, who string, at time.Time) (*model.RuleStorePlan, error) {
-		return plan(ctx, s.p.World, root, who, at, req)
+func planned[R any](ctx context.Context, s *session, plan func(context.Context, port.Ports, model.ChangeAsk, string, coreapi.Liner, R) (*model.RuleStorePlan, error), req R) rulePlanner {
+	return func(ask model.ChangeAsk, who string) (*model.RuleStorePlan, error) {
+		return plan(ctx, s.p.World, ask, who, recordLine, req)
 	}
 }
 
+// A rulePlanner makes the plan of one rule word from what the session asks it
+// with and the person who makes the change.
+type rulePlanner func(ask model.ChangeAsk, who string) (*model.RuleStorePlan, error)
+
 // ruleWord is ruleStore for the command a rule word was run as.
-func (s *session) ruleWord(ctx context.Context, cmd kit.Cmd, mk func(model.Root, string, time.Time) (*model.RuleStorePlan, error)) int {
+func (s *session) ruleWord(ctx context.Context, cmd kit.Cmd, mk rulePlanner) int {
 	c, ok := cmd.(*cobra.Command)
 	if !ok {
 		return s.die("the rule command was run with %T, not a cobra command", cmd)
@@ -98,7 +101,7 @@ func (s *session) ruleWord(ctx context.Context, cmd kit.Cmd, mk func(model.Root,
 
 // ruleStore plans with mk, shows the plan and writes it only when --apply was
 // given: --apply is the only way a rule command writes.
-func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model.Root, string, time.Time) (*model.RuleStorePlan, error)) int {
+func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanner) int {
 	root, ok := s.folder()
 	if !ok {
 		return exit.Failed
@@ -120,27 +123,35 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
 	}
 	if err != nil {
-		return s.end(ending{word: model.NotReady, what: "git names no one to make the change as: " + err.Error(), next: "git config user.name"})
+		// git itself failed: no setting of a name is the fix
+		return s.end(ending{word: model.Failed, what: "git could not say who makes the change: " + err.Error(), steps: model.StepsOf(err)})
 	}
-	plan, err := mk(root, id.Name+" <"+id.Email+">", s.p.World.Clock.Now())
+	plan, err := mk(model.ChangeAsk{Root: root, NamesFile: s.p.Config.NamesFile}, id.Name+" <"+id.Email+">")
 	err = coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err)
 	if r, ok := coreapi.AsRefusal(err); ok {
 		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
 	}
 	var refused *model.RuleRefused
 	switch {
+	case errors.Is(err, coreapi.ErrRuleUnsaid): // and so no history entry can hold the words
+		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
 	case errors.As(err, &refused) && refused.NotReady:
 		return s.end(ending{word: model.NotReady, what: refused.Msg, next: refused.Hint})
 	case errors.As(err, &refused):
 		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
+	case errors.Is(err, coreapi.ErrNotReady):
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
 	case err != nil:
 		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error(), steps: model.StepsOf(err)})
 	}
-	for _, w := range plan.Writes {
-		s.say(fmt.Sprintf("%s: %s", w.Path, strings.TrimSuffix(string(w.Data), "\n")))
+	if plan.Notice != "" {
+		s.warn("%s", plan.Notice)
+	}
+	for _, line := range plan.Shown {
+		s.say(line)
 	}
 	if !applyGiven(c) {
-		return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: "gragas " + plan.Command + " --apply"})
+		return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: s.again(withApply(plan.Argv, len(plan.Argv)))})
 	}
 	if err := coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, coreapi.ApplyRuleStore(ctx, s.p.World, root, plan)); err != nil {
 		if errors.As(err, &refused) {

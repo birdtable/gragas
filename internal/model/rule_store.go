@@ -86,8 +86,12 @@ type RuleWrite struct {
 // RuleStorePlan is what a rule command shows and then does: the rule as it is
 // to be, the file it changes, and the one history entry that records it.
 type RuleStorePlan struct {
-	// Command is the command that was planned, as a person types it, without
-	// --apply.
+	// Argv is the command that was planned, word by word from gragas on,
+	// without --apply. A line to type is made from it, for the shell it is
+	// typed in.
+	Argv []string
+	// Command is Argv as the history entry and the run's journal keep it: one
+	// line, the same whatever shell the plan was made in.
 	Command string
 	// Summary says in one line what the plan does.
 	Summary string
@@ -97,6 +101,13 @@ type RuleStorePlan struct {
 	Entry HistoryEntry
 	// Writes are the files the plan changes, history.jsonl last.
 	Writes []RuleWrite
+	// Shown is what a person is shown of Writes, a line each: the row that
+	// changes before and after, and each row that is added. A name of the
+	// names list is hidden in it, and no other row is in it.
+	Shown []string
+	// Notice says why no name was hidden when a names list is set and could
+	// not be used, "" otherwise.
+	Notice string
 	// Digest is the digest of the plan: the command and the bytes it writes.
 	Digest Digest
 }

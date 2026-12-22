@@ -97,6 +97,9 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
+	case "tables":
+		// init makes the tables, in the crash child below
+		dir = newFolder(t)
 	case "tagged":
 		dir = historyRepo(t, "")
 	case "unwritten":
@@ -114,6 +117,11 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
+	if w.Seed == "tables" {
+		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); r.code != 0 {
+			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+	}
 	if w.Seed == "tagged" {
 		// a rulebook that tagged its release v1.0.0, which withdraw holds
 		// a release to
@@ -792,10 +800,17 @@ func TestTheProofGridsSumFollowsTheGridAlone(t *testing.T) {
 	}
 	planted := seeded(t, w)
 	filestest.WriteFile(t, filepath.Join(planted.dir, "pairs", "go.errors.1", "1", "bad.txt"), []byte("fine too\n"))
-	if res := planted.runTo(t, nil, w.Args...); res.code != 1 {
-		t.Fatalf("prove over a pair the stand-in does not judge exited %d, want findings (1)\n%s%s", res.code, res.stdout, res.stderr)
+	// A run that ends in error exits 1 too, so the failed proof it prints is
+	// what tells the findings from it.
+	res := planted.runTo(t, nil, w.Args...)
+	if res.code != 1 || !strings.Contains(res.stdout, "proof failing") {
+		t.Fatalf("prove over a pair the stand-in does not judge exited %d, want findings (1) naming the failed proof\n%s%s", res.code, res.stdout, res.stderr)
 	}
-	if got, ok := planted.snapshot(t)[proofGrid]; !ok || got == sum {
-		t.Errorf("a grid with a failed cell sums as the passing one (%t, %s): the sum is blind to the cells", ok, got)
+	got, ok := planted.snapshot(t)[proofGrid]
+	if !ok {
+		t.Fatalf("prove ended on findings and wrote no %s\n%s%s", proofGrid, res.stdout, res.stderr)
+	}
+	if got == sum {
+		t.Errorf("a grid with a failed cell sums as the passing one (%s): the sum is blind to the cells\n%s%s", got, res.stdout, res.stderr)
 	}
 }

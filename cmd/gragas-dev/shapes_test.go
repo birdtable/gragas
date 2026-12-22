@@ -3,11 +3,13 @@ package main
 import (
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
@@ -455,6 +457,54 @@ func shapesRemote(t *testing.T, dir string) string {
 	git(t, dir, "remote", "add", "origin", bare)
 	git(t, dir, "push", "-q", "origin", "main")
 	return bare
+}
+
+// TestShapesGivesGitNoCommandLineWindowsCannotTake runs the check where the remote holds more branches than their
+// shas fit on a Windows command line (32,767 characters). git's own trace holds each command's arguments, so the
+// length is seen on every system. HEAD stands on one of the held commits, whose message holds a plan id: green
+// says the held commits were still left out.
+func TestShapesGivesGitNoCommandLineWindowsCannotTake(t *testing.T) {
+	t.Parallel()
+	const held, windowsLimit = 900, 32767
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
+	var stream strings.Builder
+	for i := range held {
+		msg := fmt.Sprintf("Held %s %d", id, i)
+		fmt.Fprintf(&stream, "commit refs/heads/held/%d\ncommitter t <t@example.invalid> 0 +0000\ndata %d\n%s\nfrom refs/heads/main^0\n\n", i, len(msg), msg)
+	}
+	res, err := progRun{name: "git", dir: dir, args: []string{"fast-import", "--quiet"}, env: shapesEnv(t, nil), stdin: strings.NewReader(stream.String()), timeout: time.Minute}.do(t.Context())
+	if err != nil || res.Code != 0 {
+		t.Fatalf("fast-import: %v, %d: %s", err, res.Code, res.Stderr)
+	}
+	shapesRemote(t, dir)
+	git(t, dir, "push", "-q", "origin", "refs/heads/held/*:refs/heads/held/*")
+	git(t, dir, "switch", "-q", "-C", "fine-branch", "held/0")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Fine message")
+	head := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+	trace := filepath.Join(t.TempDir(), "trace")
+	env := shapesEnv(t, []string{
+		"GIT_TRACE=" + trace,
+		"HATCH_HOOK_REFS=" + head + ":" + strings.Repeat("0", 40) + ":" + hex.EncodeToString([]byte("refs/heads/fine-branch")),
+	})
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("exit %d: %.2000s%.2000s", code, stdout.String(), stderr.String())
+	}
+	raw, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"--no-walk", "--topo-order", "--format=%H"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("the trace holds no command with %s, so its length was not seen", want)
+		}
+	}
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		if len(line) >= windowsLimit {
+			t.Errorf("a command line of %d characters: %.200s", len(line), line)
+		}
+	}
 }
 
 // TestShapesDoesNotTrustAStaleTrackingRef merges a branch that only a remote-tracking ref of the clone holds (the

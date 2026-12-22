@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -25,17 +23,17 @@ import (
 // trial_releases have; a may goes straight to active. A rule with no source,
 // or with no example pair where it needs one, is refused, and what is missing
 // is named.
-func PlanRulePromote(ctx context.Context, p port.Ports, root model.Root, who string, at time.Time, req model.PromoteStoredRule) (*model.RuleStorePlan, error) {
-	b, err := readRuleBook(p, root)
+func PlanRulePromote(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.PromoteStoredRule) (*model.RuleStorePlan, error) {
+	b, err := readRuleBook(p, ask, who, record)
 	if err != nil {
 		return nil, err
 	}
-	cmd := "rule promote " + string(req.ID)
+	argv := []string{"gragas", "rule", "promote", string(req.ID)}
 	if req.Decision != "" {
-		cmd += " --decision " + commandWord(req.Decision)
+		argv = append(argv, "--decision", req.Decision)
 	}
-	target := ruleTarget{id: req.ID, kind: "promote", cmd: cmd, decision: req.Decision}
-	return b.rewrite(ctx, ruleSigned{p, who, at}, target, func(r *model.StoredRule) error {
+	target := ruleTarget{id: req.ID, kind: "promote", argv: argv, decision: req.Decision}
+	return b.rewrite(ctx, p, target, func(r *model.StoredRule) error {
 		switch r.Status {
 		case model.Retired:
 			return &model.RuleRefused{Msg: fmt.Sprintf("%s is retired, and a retired rule is not promoted", r.RuleID), Hint: "write a new rule with gragas rule new"}
@@ -49,21 +47,21 @@ func PlanRulePromote(ctx context.Context, p port.Ports, root model.Root, who str
 		next, err := b.nextStatus(ctx, p, *r)
 		r.Status = next
 		return err
-	}, func() string { return cmd })
+	})
 }
 
 // PlanRuleDemote plans an active or trial rule back to proposed, for a reason
 // on one line that the entry's command keeps.
-func PlanRuleDemote(ctx context.Context, p port.Ports, root model.Root, who string, at time.Time, req model.DemoteStoredRule) (*model.RuleStorePlan, error) {
+func PlanRuleDemote(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.DemoteStoredRule) (*model.RuleStorePlan, error) {
 	if strings.TrimSpace(req.Reason) == "" || strings.ContainsAny(req.Reason, "\r\n") {
 		return nil, &model.RuleRefused{Msg: "a demote needs a reason, on one line", Hint: "give it as --reason"}
 	}
-	b, err := readRuleBook(p, root)
+	b, err := readRuleBook(p, ask, who, record)
 	if err != nil {
 		return nil, err
 	}
-	cmd := "rule demote " + string(req.ID) + " --reason " + strconv.Quote(req.Reason)
-	return b.rewrite(ctx, ruleSigned{p, who, at}, ruleTarget{id: req.ID, kind: "demote", cmd: cmd}, func(r *model.StoredRule) error {
+	argv := []string{"gragas", "rule", "demote", string(req.ID), "--reason", req.Reason}
+	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "demote", argv: argv}, func(r *model.StoredRule) error {
 		switch r.Status {
 		case model.Retired:
 			return &model.RuleRefused{Msg: fmt.Sprintf("%s is retired, and a retired rule is not demoted", r.RuleID), Hint: "write a new rule with gragas rule new"}
@@ -73,7 +71,7 @@ func PlanRuleDemote(ctx context.Context, p port.Ports, root model.Root, who stri
 		}
 		r.Status = model.Proposed
 		return nil
-	}, func() string { return cmd })
+	})
 }
 
 // stepRow is what a step reads of the rows of the tables beside the rules.

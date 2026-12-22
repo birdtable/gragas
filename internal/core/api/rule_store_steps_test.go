@@ -44,7 +44,7 @@ func tagOf(commit, history string) porttesting.Rev {
 
 func promote(t *testing.T, p port.Ports, root model.Root) (*model.RuleStorePlan, error) {
 	t.Helper()
-	return coreapi.PlanRulePromote(context.Background(), p, root, "me", ruleStoreAt(), model.PromoteStoredRule{ID: "go.style.1", Decision: "wrap"})
+	return coreapi.PlanRulePromote(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.PromoteStoredRule{ID: "go.style.1", Decision: "wrap"})
 }
 
 // TestAPromoteNamesWhatTheRuleLacks: a rule with no source or no example pair,
@@ -68,7 +68,7 @@ func TestAPromoteNamesWhatTheRuleLacks(t *testing.T) {
 				delete(files, "example_pairs.jsonl")
 			}
 			_, p, root := stepWorld(t, files, nil)
-			_, err := coreapi.PlanRulePromote(context.Background(), p, root, "me", ruleStoreAt(), model.PromoteStoredRule{ID: "go.style.1", Decision: tc.decision})
+			_, err := coreapi.PlanRulePromote(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.PromoteStoredRule{ID: "go.style.1", Decision: tc.decision})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
@@ -161,14 +161,14 @@ func TestADemoteKeepsItsReason(t *testing.T) {
 	t.Parallel()
 	_, p, root := stepWorld(t, stepBook(stepRule(model.Must, model.Active)), nil)
 	demote := func(reason string) (*model.RuleStorePlan, error) {
-		return coreapi.PlanRuleDemote(context.Background(), p, root, "me", ruleStoreAt(), model.DemoteStoredRule{ID: "go.style.1", Reason: reason})
+		return coreapi.PlanRuleDemote(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.DemoteStoredRule{ID: "go.style.1", Reason: reason})
 	}
 	if _, err := demote(" "); err == nil || !strings.Contains(err.Error(), "needs a reason") {
 		t.Errorf("a blank reason: %v", err)
 	}
 	plan, err := demote("no source holds")
 	ruleApplied(t, p, root, plan, err)
-	if plan.Rule.Status != model.Proposed || plan.Entry.Command != `rule demote go.style.1 --reason "no source holds"` {
+	if plan.Rule.Status != model.Proposed || plan.Entry.Command != "gragas|rule|demote|go.style.1|--reason|no source holds" {
 		t.Errorf("got %q, %q", plan.Rule.Status, plan.Entry.Command)
 	}
 	if _, err := demote("again"); err == nil || !strings.Contains(err.Error(), "proposed already") {

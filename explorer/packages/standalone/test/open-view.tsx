@@ -55,9 +55,26 @@ export async function open(
   view: View,
   { embed = false }: Readonly<{ embed?: boolean }> = {},
 ): Promise<void> {
+  draw(addresses[view], { embed });
+  const drawn =
+    view === "rules" ? '[data-part="rules-view"]' : `[data-view="${view}"]`;
+  // A loaded machine takes longer than the poll's one second to draw a view.
+  await expect
+    .poll(() => document.querySelector<HTMLElement>(drawn)?.dataset["state"], {
+      timeout: 10_000,
+    })
+    .toBe("ready");
+}
+
+/** The app drawn at any address, one that draws no view too: close() ends it. */
+export function draw(
+  address: string,
+  { embed = false }: Readonly<{ embed?: boolean }> = {},
+): void {
   inline("bundle.json", bundleText);
   inline("report.json", reportText);
-  window.location.hash = embed ? `${addresses[view]}?embed=1` : addresses[view];
+  const joined = address.includes("?") ? "&" : "?";
+  window.location.hash = embed ? `${address}${joined}embed=1` : address;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
@@ -71,14 +88,6 @@ export async function open(
   document.body.append(host);
   root = createRoot(host);
   root.render(<RouterProvider router={router} />);
-  const drawn =
-    view === "rules" ? '[data-part="rules-view"]' : `[data-view="${view}"]`;
-  // A loaded machine takes longer than the poll's one second to draw a view.
-  await expect
-    .poll(() => document.querySelector<HTMLElement>(drawn)?.dataset["state"], {
-      timeout: 10_000,
-    })
-    .toBe("ready");
 }
 
 export function close(): void {
