@@ -2,12 +2,14 @@ package contract_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 const flat = `{"version":1,"tool":"lint","sets":[{"preset":"recommended","entries":["a","b"]}],"observed":["a","b","c"]}`
@@ -36,15 +38,17 @@ func TestTheUpstreamReaderReadsOneFileAndRefusesTheRestWhole(t *testing.T) {
 		"empty names":                  `{"version":1,"tool":"lint","sets":[{"preset":"","entries":[]}],"observed":[""]}`,
 		"a set with no entries member": `{"version":1,"tool":"lint","sets":[{"preset":"p"}],"observed":[]}`,
 		"an entry twice in a set":      `{"version":1,"tool":"lint","sets":[{"preset":"p","entries":["a","a"]}],"observed":[]}`,
+		"a version 1 with a version":   `{"version":1,"tool":"lint","tool_version":"1.0.0","sets":[],"observed":[]}`,
+		"a version 2 with none":        `{"version":2,"tool":"lint","sets":[],"observed":[]}`,
 		"not a slug":                   `{"version":1,"tool":"Lint","sets":[],"observed":[]}`,
 	} {
 		if _, err := contract.ReadUpstream("lint", []byte(doc)); err == nil {
 			t.Errorf("%s: read", name)
 		}
 	}
-	_, err = contract.ReadUpstream("lint", []byte(`{"version":2,"tool":"lint","sets":[],"observed":[]}`))
+	_, err = contract.ReadUpstream("lint", []byte(`{"version":3,"tool":"lint","sets":[],"observed":[]}`))
 	var newer *contract.UpstreamNotReady
-	if !errors.As(err, &newer) || newer.Found != 2 || newer.Reads != 1 {
+	if !errors.As(err, &newer) || newer.Found != 3 || newer.Reads != 2 {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -55,14 +59,40 @@ func TestTheUpstreamReaderReadsOneFileAndRefusesTheRestWhole(t *testing.T) {
 func TestANewerVersionIsNotReadyWhateverElseTheFileHolds(t *testing.T) {
 	t.Parallel()
 	for _, doc := range []string{
-		`{"version":2,"tool":"lint","sets":[],"observed":[],"pins":{}}`,
-		`{"version":2,"tool":"lint","sets":[],"observed":[{"key":"a"}]}`,
-		`{"version":3}`,
+		`{"version":3,"tool":"lint","sets":[],"observed":[],"pins":{}}`,
+		`{"version":3,"tool":"lint","sets":[],"observed":[{"key":"a"}]}`,
+		`{"version":4}`,
 	} {
 		_, err := contract.ReadUpstream("lint", []byte(doc))
 		var newer *contract.UpstreamNotReady
-		if !errors.As(err, &newer) || newer.Reads != 1 || newer.Found < 2 {
+		if !errors.As(err, &newer) || newer.Reads != 2 || newer.Found < 3 {
 			t.Errorf("%s: got %v", doc, err)
+		}
+	}
+}
+
+// TestAWrittenUpstreamListIsReadBack: the writer's bytes are read back as what
+// was written, the observed entries sorted, and a list with no tool version or
+// an entry twice is not written.
+func TestAWrittenUpstreamListIsReadBack(t *testing.T) {
+	t.Parallel()
+	in := model.Upstream{Tool: "lint", ToolVersion: "1.2.3", Observed: []string{"b", "a"},
+		Sets: []model.UpstreamSet{{Preset: "p", Entries: []string{"a"}}}}
+	data, err := contract.EncodeUpstream(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := contract.ReadUpstream("lint", data)
+	in.Observed = []string{"a", "b"}
+	if err != nil || !reflect.DeepEqual(got, in) {
+		t.Fatalf("got %+v, %v, want %+v", got, err, in)
+	}
+	for name, bad := range map[string]model.Upstream{
+		"no tool version": {Tool: "lint"},
+		"an entry twice":  {Tool: "lint", ToolVersion: "1.0.0", Observed: []string{"a", "a"}},
+	} {
+		if _, err := contract.EncodeUpstream(bad); err == nil {
+			t.Errorf("%s: written", name)
 		}
 	}
 }

@@ -32,6 +32,7 @@ C21    passed  preset has a golden, the mark on its first line and a refused
 C22    passed  rank has a pair each for tighter, weaker and same, and a swap
                swaps the answer
 C23    passed  a preset, recorded, reads back as the same entries
+C25    passed  the manifest is one the opener takes
 
-  done       plugins/standin/1.0.0: 23 passed, 0 failed, 0 not run, 0 not asked
+  done       plugins/standin/1.0.0: 24 passed, 0 failed, 0 not run, 0 not asked
 --- stderr

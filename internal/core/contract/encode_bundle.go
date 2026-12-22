@@ -134,12 +134,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		// each preset by its tool's name and its digest, under the
 		// presets' licence identity gives; a generated preset is the
 		// whole of what the tool is given and extends no other rulebook's
-		Presets: listed(mapped(b.Presets, func(x model.BundlePreset) mc.Preset {
-			return mc.Preset{
-				Tool: mc.Text(x.Tool), Name: mc.Slug(x.Tool), Release: mc.Semver(b.Release.Version),
-				Digest: mc.Digest(x.Digest), Entries: x.Entries, Licence: mc.TextOrEmpty(id.Licences.Presets),
-			}
-		})),
+		Presets: listed(presetsOf(b, mc.TextOrEmpty(id.Licences.Presets))),
 		// the engine renders nothing a release ships until export writes
 		// renderings, so the manifest lists none
 		RenderingManifest: []mc.RenderingManifest{},
@@ -169,6 +164,26 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "the contract has no place for " + strings.Join(w.refused, "; ")}
 	}
 	return doc, nil
+}
+
+// presetsOf is the preset rows of b. A tool of several preset files has a row
+// for each, which names its file; the row of a tool's one file names none, so
+// such a bundle reads as it did before the field.
+func presetsOf(b model.Bundle, licence mc.TextOrEmpty) []mc.Preset {
+	files := map[string]int{}
+	for _, x := range b.Presets {
+		files[x.Tool]++
+	}
+	return mapped(b.Presets, func(x model.BundlePreset) mc.Preset {
+		out := mc.Preset{
+			Tool: mc.Text(x.Tool), Name: mc.Slug(x.Tool), Release: mc.Semver(b.Release.Version),
+			Digest: mc.Digest(x.Digest), Entries: x.Entries, Licence: licence,
+		}
+		if files[x.Tool] > 1 {
+			out.Path = mc.PathOrEmpty(x.Path)
+		}
+		return out
+	})
 }
 
 // bundleWriter writes the parts of a bundle that read more than one of its
@@ -515,6 +530,10 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 	if id.ExplorerURL != "" {
 		u := mc.URL(id.ExplorerURL)
 		out.ExplorerURL = &u
+	}
+	if id.DocsProfile != "" {
+		s := mc.Slug(id.DocsProfile)
+		out.DocsProfile = &s
 	}
 	if e := id.Extends; e != nil {
 		out.Extends = &mc.RulebookExtends{Rulebook: mc.Text(e.Rulebook), Version: mc.Semver(e.Version), ContentHash: mc.ContentHashOrEmpty(e.ContentHash)}

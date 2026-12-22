@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "checks.schema.json",
+  "title": "A project's own checks: .gragas/checks.json, the rules a check of the project holds",
+  "description": "gragas reads where each check is wired and runs none. A rule may have several.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "checks"],
+  "properties": {
+    "format": {"const": 1, "description": "The number of the file's form, from 1."},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "command", "wired"],
+        "properties": {
+          "rule": {"type": "string", "minLength": 1, "description": "The rule the check holds."},
+          "command": {"type": "string", "minLength": 1, "description": "What the project runs, word for word as it is wired."},
+          "wired": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file"],
+            "properties": {
+              "file": {"type": "string", "minLength": 1, "description": "The file that runs the command: a package.json, a Taskfile, a lefthook file or a hook script."},
+              "name": {"type": "string", "minLength": 1, "description": "The script, task or hook in the file; a hook script has none."}
+            }
+          }
+        }
+      }
+    }
+  }
+}

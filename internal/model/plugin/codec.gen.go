@@ -205,11 +205,11 @@ func kindOf(v canon.Value) string {
 // The patterns of the schemas.
 var (
 	pattern0  = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
-	pattern1  = regexp.MustCompile(`^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$`)
-	pattern2  = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)
-	pattern3  = regexp.MustCompile(`^[\x20-\x7e]*$`)
-	pattern4  = regexp.MustCompile(`^(/([^~/{}$` + "`" + `\x5c]|~[01])*)*$`)
-	pattern5  = regexp.MustCompile(`^([A-Za-z0-9@._/:+-]|\{build\})+$`)
+	pattern1  = regexp.MustCompile(`^[\x20-\x7e]*$`)
+	pattern2  = regexp.MustCompile(`^(/([^~/{}$` + "`" + `\x5c]|~[01])*)*$`)
+	pattern3  = regexp.MustCompile(`^([A-Za-z0-9@._/:+-]|\{build\})+$`)
+	pattern4  = regexp.MustCompile(`^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$`)
+	pattern5  = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)
 	pattern6  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{source\}|\{version\})+$`)
 	pattern7  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+ -]|\{tool\}|\$\([A-Za-z0-9@._/:,=+ {}-]*\))+$`)
 	pattern8  = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)

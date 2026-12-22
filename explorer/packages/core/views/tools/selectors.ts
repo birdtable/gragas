@@ -165,9 +165,12 @@ function toolRows(bundle: Bundle, entries: readonly EntryRow[]): ToolRow[] {
         counts.set(standing, (counts.get(standing) ?? 0) + 1);
       }
     }
-    const preset = bundle.presets
-      .filter((p) => p.tool === tool)
-      .reduce((sum, p) => sum + p.entries, 0);
+    // A tool of several preset files has a row for each, every one holding the
+    // tool's whole count, so the tool is counted once.
+    const preset = Math.max(
+      0,
+      ...bundle.presets.filter((p) => p.tool === tool).map((p) => p.entries),
+    );
     return {
       tool,
       version: dashable(

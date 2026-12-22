@@ -43,14 +43,20 @@ type PluginTest struct {
 	Checks []PluginCheck `json:"checks"`
 }
 
-// PluginChecks is the number of checks C1 to C23 that `plugin test` holds a
-// bundle to; done is said only when each of them passed once. C24 holds gragas
-// itself and is the host's.
-const PluginChecks = 23
+// PluginChecks is the number of checks that `plugin test` holds a bundle to,
+// C1 to C23 and C25; done is said only when each of them passed once. C24 holds
+// gragas itself and is the host's.
+const PluginChecks = 24
+
+// PluginOpenerCheck is C25, the opener's own judgement of the manifest.
+const PluginOpenerCheck = 25
+
+// pluginEvidenceEnd is the last of the evidence checks, which begin at C18.
+const pluginEvidenceEnd = 23
 
 // Word is the closing word: findings when any check failed, not ready when
-// none failed and some did not run or the list is not C1 to C23, each once,
-// done only when each of those twenty-three passed or was not asked.
+// none failed and some did not run or the list is not C1 to C23 and C25, each
+// once, done only when each of those passed or was not asked.
 func (p PluginTest) Word() Word {
 	notRun := false
 	seen := make(map[int]bool, PluginChecks)
@@ -63,9 +69,9 @@ func (p PluginTest) Word() Word {
 			// are for an operation the manifest may leave out; not asked on
 			// any other is not a pass.
 			switch {
-			case c.Status == CheckNotAsked && c.N != 13 && (c.N < 18 || c.N > PluginChecks):
+			case c.Status == CheckNotAsked && c.N != 13 && (c.N < 18 || c.N > pluginEvidenceEnd):
 				notRun = true
-			case c.N >= 1 && c.N <= PluginChecks:
+			case c.N >= 1 && c.N <= pluginEvidenceEnd || c.N == PluginOpenerCheck:
 				seen[c.N] = true
 			}
 		default:

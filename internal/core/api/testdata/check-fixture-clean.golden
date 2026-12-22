@@ -3,5 +3,5 @@ not checked		the tier contract was not checked: no tier table is held
 not checked		the installed build was not held to the lock: this run holds no plugin, so where one lies is not known
 not checked		the placed files were not held to release 1.2.0: release not fetched: fixture-base 1.2.0: no cache folder is set, so no release is read or fetched
 not checked		names: no list named, so the names check did not run
-not checked		gragas names rules were not checked: no rule of the rulebook binds the names key, so the names check did not run
-not checked		gragas counts rules were not checked: no rule of the rulebook binds a count key, so the counts did not run
+not checked		gragas names rules were not checked: none of the rules of the parts base, go, web binds the names key, so the names check did not run
+not checked		gragas counts rules were not checked: none of the rules of the parts base, go, web binds a count key, so the counts did not run

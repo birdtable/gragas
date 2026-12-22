@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -39,9 +38,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveShow(ctx, root)
 	}
 	s.applied = applyGiven(c)
-	judge := s.build
-	judge.Go = "" // the toolchain says nothing of gragas, so a Go release stales no cell
-	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), Judge: strings.TrimSpace(judge.String()), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
+	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
 		Hint: func(line string) { s.say(line) }, Judged: s.proveProgress()}
 	got, err := coreapi.Prove(ctx, s.p.World, ask)
@@ -210,14 +207,19 @@ func (s *session) proveShow(ctx context.Context, root model.Root) int {
 		return s.proveNotReady(err)
 	}
 	s.data = coreapi.ProofReport{File: shown.File, Show: true, Cells: coreapi.ProofRows(shown.Cells, shown.Names), Findings: append([]model.GateFinding{}, shown.Findings...)}
+	// no plugin is opened here, so a pass may be of other inputs: say so
+	age := ""
+	if shown.Unaged {
+		age = "; the age of the results not compared, which gragas check does"
+	}
 	switch {
 	case !shown.Exists:
 		return s.end(ending{word: model.NotReady, what: shown.Why + " (" + shown.File + ")", next: "gragas prove --apply"})
 	case shown.Word == model.Findings:
 		lead := append(proveTable(coreapi.ProofRows(shown.Cells, shown.Names)), proofFindings(shown.Findings)...)
-		return s.end(ending{word: model.Findings, what: shown.Why + " in " + shown.File, next: "gragas prove --apply"}, lead...)
+		return s.end(ending{word: model.Findings, what: shown.Why + " in " + shown.File + age, next: "gragas prove --apply"}, lead...)
 	}
-	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File)}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File) + age}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
 }
 
 // proveTable is the grid's cells, a row each: the binding by its rule and
@@ -330,9 +332,9 @@ func (s *session) proveApplyLine(c *cobra.Command, req model.ProveRequest) strin
 }
 
 // proveProgress is the progress of a run's cases, told on each work event
-// and never on a timer (cli.commands.13): at a terminal a line each time
-// cases are judged, off one a plain line on standard error at most once a
-// minute, and nothing under --json.
+// and never on a timer (cli.commands.13): at a terminal a line as the run
+// begins and each time cases are judged, off one a plain line on standard
+// error once some are, at most once a minute, and nothing under --json.
 func (s *session) proveProgress() func(done, of int) {
 	if s.json {
 		return nil
@@ -344,6 +346,9 @@ func (s *session) proveProgress() func(done, of int) {
 	}
 	var last time.Time
 	return func(done, of int) {
+		if done == 0 {
+			return
+		}
 		now := s.p.World.Clock.Now()
 		if !last.IsZero() && now.Sub(last) < time.Minute {
 			return

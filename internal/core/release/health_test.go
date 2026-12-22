@@ -99,7 +99,7 @@ func TestRatiosAreExactToFourPlacesRoundedHalfToEven(t *testing.T) {
 	} {
 		cells := slices.Repeat([]model.Cell{{Result: model.TruthPass}}, c.pass)
 		cells = append(cells, slices.Repeat([]model.Cell{{Result: model.TruthFail}}, c.fail)...)
-		h := release.HealthOf(release.HealthTruth{}, model.ProofGrid{Cells: cells}, model.Book{Rules: []model.Rule{healthRule("a.b.1", model.Active, "", false)}}, nil, "2026-11-07")
+		h := release.HealthOf(release.HealthTruth{ProofComplete: true}, model.ProofGrid{Cells: cells}, model.Book{Rules: []model.Rule{healthRule("a.b.1", model.Active, "", false)}}, nil, "2026-11-07")
 		want(t, h, release.HealthProofPassRate, c.want)
 	}
 	// 1/32 = 0.03125 is a tie at four places: half to even gives 0.0312, and
@@ -110,7 +110,7 @@ func TestRatiosAreExactToFourPlacesRoundedHalfToEven(t *testing.T) {
 	}{{1, 31, 0.0312}, {3, 29, 0.0938}} {
 		cells := slices.Repeat([]model.Cell{{Result: model.TruthPass}}, c.pass)
 		cells = append(cells, slices.Repeat([]model.Cell{{Result: model.TruthFail}}, c.fail)...)
-		h := release.HealthOf(release.HealthTruth{}, model.ProofGrid{Cells: cells}, model.Book{Rules: []model.Rule{healthRule("a.b.1", model.Active, "", false)}}, nil, "2026-11-07")
+		h := release.HealthOf(release.HealthTruth{ProofComplete: true}, model.ProofGrid{Cells: cells}, model.Book{Rules: []model.Rule{healthRule("a.b.1", model.Active, "", false)}}, nil, "2026-11-07")
 		want(t, h, release.HealthProofPassRate, c.want)
 	}
 }
@@ -125,6 +125,7 @@ func TestEachNumberIsItsDerivation(t *testing.T) {
 		healthRule("a.b.5", model.Retired, "2020-01-01", false),
 	}
 	truth := release.HealthTruth{
+		ProofComplete: true,
 		Coverage: model.Coverage{
 			// a.b.1 and a.b.3 have a binding, a.b.1's passed; a.b.2 has none.
 			Rules:    []model.CoverRule{{Rule: "a.b.1", Held: true, Entries: []string{"t k"}}, {Rule: "a.b.3", Entries: []string{"t j"}}, {Rule: "a.b.4", Held: true, Entries: []string{"t i"}}},
@@ -283,4 +284,18 @@ func generatedHealth(rng *configtest.Draw) (release.HealthTruth, model.ProofGrid
 		grid.Cells = append(grid.Cells, model.Cell{Result: results[rng.IntN(len(results))]})
 	}
 	return truth, grid, book, history, fmt.Sprintf("2026-%02d-%02d", 1+rng.IntN(12), 1+rng.IntN(28))
+}
+
+// TestAnIncompleteGridHasNoPassRate: every cell left passed, and others were
+// left out.
+// Risk: a release claiming a full pass rate over half its proofs.
+func TestAnIncompleteGridHasNoPassRate(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{healthRule("a.b.1", model.Active, "", false)}}
+	h := release.HealthOf(release.HealthTruth{}, model.ProofGrid{Cells: []model.Cell{{Result: model.TruthPass}}}, book, nil, "2026-11-07")
+	for _, n := range h.Sets[0].Numbers {
+		if n.Name == release.HealthProofPassRate && (n.Value != nil || n.Reason != model.HealthStaleProof) {
+			t.Errorf("proof-pass-rate = %+v, want no value", n)
+		}
+	}
 }

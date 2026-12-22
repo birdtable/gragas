@@ -11,6 +11,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
+	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -26,7 +29,8 @@ import (
 // waiver of the same rule and path is a plan with nothing to do.
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, rule model.WaiveRule) (*Change, *model.Refusal, error) {
 	at := la.at(la.Project.Files.Waivers, "waive "+rule.Rule)
-	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: rule}, ledgerWrite[project.Waived]{
+	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: rule,
+		held: func(l project.Loaded) error { return waiveNested(p, l, ask.Line, rule) }}, ledgerWrite[project.Waived]{
 		plan: func(ctx context.Context, w ledgerRead[project.Waived], command string) (model.Plan, error) {
 			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got)
 			if err != nil {
@@ -39,6 +43,42 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk,
 			return "waiver " + g.Waiver.ID + " is recorded for " + g.Waiver.Rule
 		},
 	})
+}
+
+// waiveNested refuses a waiver of a path that only a nested project holds, as
+// no check of this project reads it, with the line that records it from there.
+// A pattern is judged by the folders before its first wildcard, so one that
+// can match on both sides of a nested project's folder holds here.
+func waiveNested(p port.Ports, l project.Loaded, line func([]string) (string, error), req model.WaiveRule) error {
+	steps := strings.Split(req.Path, "/")
+	literal := slices.IndexFunc(steps, func(s string) bool { return strings.ContainsAny(s, "*?[{") })
+	if literal < 0 {
+		literal = len(steps)
+	}
+	n := project.NestedAbove(p.Tree, p.FileNames, l, path.Join(l.Folder, path.Join(steps[:literal]...)))
+	if len(n.Projects) == 0 {
+		return nil
+	}
+	folder := n.Projects[len(n.Projects)-1]
+	full := path.Join(l.Folder, req.Path)
+	// the nested project's own folder is every file of it
+	inner := strings.TrimPrefix(strings.TrimPrefix(full, folder), "/")
+	if inner == "" {
+		inner = "**"
+	}
+	argv := []string{"gragas", "waive", req.Rule, "--path", inner, "--reason", req.Reason,
+		"--waiver-kind", string(req.Kind), "--waiver-owner", req.Owner, "--expiry", req.Expiry}
+	if req.Ticket != "" {
+		argv = append(argv, "--ticket", req.Ticket)
+	}
+	in := &project.InNested{Path: full, Folder: folder, Line: argv}
+	hint := "run gragas waive in " + folder
+	if line != nil {
+		if typed, err := line(argv); err == nil {
+			hint = typed
+		}
+	}
+	return &ledgerStop{msg: in.Error(), hint: hint, cause: in}
 }
 
 // planWaive is the plan of w for command, with the suppression lines: nothing to do when an active

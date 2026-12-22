@@ -23,8 +23,15 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 	if !ok {
 		return s.die("the preset command was run with %T, not a cobra command", cmd)
 	}
+	start, err := c.Flags().GetString("start-upstream")
+	if err != nil {
+		return s.die("read --start-upstream: %v", err)
+	}
 	if here, err := k.HoldsRulebook(ctx); err == nil && !here {
 		if pinned, err := k.HoldsPin(ctx); err == nil && pinned {
+			if start != "" {
+				return s.end(ending{word: model.Refused, what: "--start-upstream is for a rulebook: a project has no upstream list", next: "gragas preset"})
+			}
 			return s.presetProject(ctx, c, check)
 		}
 	}
@@ -33,7 +40,11 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 		return exit.Failed
 	}
 	rep, err := coreapi.PresetCheck(ctx, s.p.World, root)
-	if err != nil {
+	// a book that makes no preset file can still have a list to write
+	if err != nil && (!errors.Is(err, coreapi.ErrNoPresets) || start == "") {
+		return s.presetNotReady(err)
+	}
+	if err := coreapi.ReadUpstreamLists(ctx, s.p.World, root, s.listReads(string(root)), start, &rep); err != nil {
 		return s.presetNotReady(err)
 	}
 	s.data = rep
@@ -41,7 +52,7 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 		return s.presetChecked(rep, "what the rulebook makes")
 	}
 	return s.presetWritten(ctx, c, rep, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
-		return coreapi.Preset(ctx, w, ask)
+		return coreapi.PresetWithLists(ctx, w, ask, rep)
 	})
 }
 
@@ -69,6 +80,9 @@ func (s *session) presetWritten(ctx context.Context, c *cobra.Command, rep corea
 // nor counted.
 func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 	var lead []model.Block
+	for _, note := range rep.Notes {
+		lead = append(lead, model.Note{Text: note})
+	}
 	for _, tool := range rep.HandWritten {
 		lead = append(lead, model.Note{Text: tool + ": hand-written (hand_written_presets), so not compared"})
 	}
@@ -149,4 +163,11 @@ func (s *session) presetProject(ctx context.Context, c *cobra.Command, check boo
 		}
 		return coreapi.PresetProject(ctx, w, ask, string(here), pinPath, pask)
 	})
+}
+
+// listReads is auditPlugins journalled for preset.
+func (s *session) listReads(dir string) coreapi.AuditPlugins {
+	reads := s.auditPlugins(dir)
+	reads.Command = "preset"
+	return reads
 }

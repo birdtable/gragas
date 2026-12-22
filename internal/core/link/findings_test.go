@@ -102,12 +102,16 @@ func TestEachLinkFindingHasAPlantAndACleanControl(t *testing.T) {
 		{"a stale preset, and none",
 			link.Facts{Stale: []link.StalePreset{{Tool: fdTool, Path: "presets/" + fdTool + "/a.conf", First: "line 2 differs"}}}, link.Facts{},
 			model.GatePreset, "", "gragas preset --apply"},
+		{"a list read before the tested version, and one read at it",
+			oldList("0.9.0"), oldList("1.0.0"), model.GateOldList, "", "gragas preset --apply"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			for _, f := range []*link.Facts{&c.plant, &c.clean} {
+				tested := f.Book.Identity.Tested
 				f.Book, f.Today = fdBook(), today
+				f.Book.Identity.Tested = tested
 			}
 			got := link.Findings(c.plant)
 			if len(got) == 0 || got[0].Kind != c.kind || got[0].Rule != c.rule || got[0].Fix != c.fix || got[0].Msg == "" || got[0].Entity == "" {
@@ -152,6 +156,12 @@ func TestTheLinkFindingsComeInTheOrderOfTheirKinds(t *testing.T) {
 	}
 }
 
+// oldList is a list of fdTool read at version, with 1.0.0 the tested one.
+func oldList(version string) link.Facts {
+	return link.Facts{Book: model.Book{Identity: model.RulebookIdentity{Tested: &model.Tested{Tools: []model.Version{{Name: fdTool, Version: "1.0.0"}}}}},
+		Lists: map[string]model.Upstream{fdTool: {Tool: fdTool, ToolVersion: version}}}
+}
+
 // allPlanted is a fact of every kind, each naming tool.
 func allPlanted(tool string) link.Facts {
 	b := fdBook()
@@ -160,14 +170,19 @@ func allPlanted(tool string) link.Facts {
 	}
 	c := fdConflict(false)
 	c.Entry.Tool = tool
+	b.Identity.Tested = oldList("").Book.Identity.Tested
+	b.Identity.Tested.Tools[0].Name = tool
 	return link.Facts{Book: b, Today: "2026-11-17",
+		Lists:           map[string]model.Upstream{tool: {Tool: tool, ToolVersion: "0.9.0"}},
 		Stale:           []link.StalePreset{{Tool: tool, Path: "presets/" + tool + "/a.conf", First: "line 1 differs"}},
 		OutOfRange:      []link.Range{{Tool: tool, Tested: "9.0.0", Served: ">=1 <2"}},
 		Unserved:        []string{tool},
 		UnservedTargets: []link.UnservedTarget{{Rule: "x.a.2", Tool: tool, Target: "code"}},
 		Coverage: model.Coverage{Rules: []model.CoverRule{fdPlanned("x.a.3", "2025-01-01")},
 			Unmapped: []model.CoverUnmapped{{Tool: tool, Entry: "e1"}}},
-		Conflicts: []model.Conflict{c}}
+		Conflicts: []model.Conflict{c},
+		Refused: []link.PluginRefusal{{Tool: tool, Entry: link.Entry{Rules: []model.RuleID{"x.a.1"},
+			Binding: model.Binding{Tool: tool, Target: "code", Key: "e1"}}, Path: "/entries/0", Says: "no"}}}
 }
 
 // TestTheLinkListingNamesNoToolOfItsOwn (arch.ports.2): every kind planted
@@ -203,6 +218,8 @@ func TestTheLinkFindingTextsAreStable(t *testing.T) {
 		"x.a.1 binds zq-tool, and the tested set names zq-tool 9.0.0, outside the tool versions >=1 <2 its plugin serves",
 		"x.a.2 binds zq-tool, and the tested set names zq-tool 9.0.0, outside the tool versions >=1 <2 its plugin serves",
 		"presets/zq-tool/a.conf is not what the book generates for zq-tool: line 1 differs",
+		"the plugin of zq-tool refused e1 of x.a.1 at /entries/0: no (its first refusal: a call gives one, and others may follow once this one is mended)",
+		"zq-tool's upstream list was read from 0.9.0, older than the tested 1.0.0",
 	}
 	got := link.Findings(allPlanted(fdTool))
 	var msgs []string

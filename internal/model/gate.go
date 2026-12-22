@@ -75,6 +75,9 @@ const (
 	// GateUnmapped is an entry a tool's upstream set holds that no rule
 	// explains (S7, S47).
 	GateUnmapped GateKind = "unmapped tool entry"
+	// GateOldList is a tool's upstream list read from a version older than the
+	// newest the tested set names.
+	GateOldList GateKind = "upstream list older than the tested version"
 	// GateNoAdapter is a binding to a tool no installed plugin serves, which
 	// the identity does not list as hand-written.
 	GateNoAdapter GateKind = "binding with no adapter"
@@ -84,12 +87,15 @@ const (
 	// GatePreset is a committed preset file that is not what the book
 	// generates: regenerating it would leave a diff (supply.provenance.4).
 	GatePreset GateKind = "generated preset differs"
+	// GateRefused is an entry the plugin of its tool refused to write into a
+	// preset: the plugin's first refusal of the run.
+	GateRefused GateKind = "plugin refused an entry"
 )
 
 // LinkKinds are the kinds of the link's findings, in the order a listing
 // groups them.
 func LinkKinds() []GateKind {
-	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset}
+	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset, GateRefused, GateOldList}
 }
 
 // LinkCheck is the id a SARIF result of a link finding of kind carries,
@@ -231,6 +237,20 @@ const (
 	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
 	// still in the project and no longer read.
 	GateUnreadRecord GateKind = "unread-record"
+	// GateProjectCheckMissing is an entry of the checks file that holds
+	// nothing: the script or the wiring it names is not there, or the project
+	// has no such rule.
+	GateProjectCheckMissing GateKind = "project-check-missing"
+	// GateRenderingStale is an exported file the rendering manifest lists
+	// whose source moved since it was written.
+	GateRenderingStale GateKind = "rendering-stale"
+	// GateRenderingEdited is one whose hash is not the one that was written.
+	// A file that is edited and stale at once is this one finding: the
+	// person's own change has to be seen first.
+	GateRenderingEdited GateKind = "rendering-edited"
+	// GateRenderingMissing is one the manifest lists and the project does not
+	// hold.
+	GateRenderingMissing GateKind = "rendering-missing"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -239,7 +259,8 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
+		GateRenderingStale, GateRenderingEdited, GateRenderingMissing}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -344,6 +365,13 @@ type ProjectCheck struct {
 	// Own are the entries the project's own settings add to the files a release
 	// places, or change in them: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
+	// ProjectChecks are the entries of the project's checks file, nil when it
+	// has none.
+	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
+	// Nested are the folders below the pin's that are projects of their own,
+	// which the check read no manifest or config set of. The document names
+	// each in a row of NotChecked; this is what the closing line counts.
+	Nested []string `json:"-"`
 }
 
 // OwnWord is how an entry of a project's own settings stands to the release's.

@@ -220,6 +220,87 @@
       "x-decides": "which tools' entries are told apart by target and ask for no plugin, so which conflicts a release is judged to hold",
       "default": []
     },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "size_guard_tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the size guard of an answer, in tokens; absent or null: gragas's own",
+          "x-introduced": "2.1",
+          "default": null
+        },
+        "copy_threshold_rows": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the rows of a rulebook from which the store keeps a copy of it; absent or null: gragas's own",
+          "x-introduced": "2.1",
+          "default": null
+        },
+        "agents_max_file_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the most bytes of the agent index and of each rule file for agents; absent or null: gragas's own",
+          "x-introduced": "2.1",
+          "default": null
+        },
+        "review_max_file_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the most bytes of each file written for a reviewer; absent or null: gragas's own",
+          "x-introduced": "2.1",
+          "default": null
+        }
+      },
+      "description": "what the rulebook sets for the projects it judges, over gragas's own values",
+      "x-introduced": "2.1",
+      "x-decides": "the limits a project of the rulebook is run with",
+      "default": {}
+    },
+    "docs_profile": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/slug"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "the docs profile taken when none is asked for: a name, as `gragas docs --profile` takes one",
+      "x-introduced": "2.1",
+      "x-decides": "which profile the rulebook's docs are written with when none is named",
+      "default": null
+    },
     "successor": {
       "anyOf": [
         {

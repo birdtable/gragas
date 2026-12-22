@@ -857,7 +857,7 @@ layers:
     kind: pure
     packages:
       - internal/core/plugintest
-    holds: "gragas plugin test's checks C1 to C23 of the plugin design: the ones that read a bundle's bytes (the manifest, the digest of plugin.wasm, a case's request and response, the recordings) and the ones that call an opened plugin handed in as an interface, each answering its number and what is wrong; the contract number, the features and the tool version range's ends arrive as arguments, since a context never imports another"
+    holds: "gragas plugin test's checks C1 to C23 and C25 of the plugin design: the ones that read a bundle's bytes (the manifest, the digest of plugin.wasm, a case's request and response, the recordings) and the ones that call an opened plugin handed in as an interface, each answering its number and what is wrong; the contract number, the features and the tool version range's ends arrive as arguments, since a context never imports another"
     template: "a context as contract's row, with internal/model/plugin for its leaf"
     may:
       - internal/canon

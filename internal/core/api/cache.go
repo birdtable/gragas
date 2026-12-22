@@ -39,6 +39,8 @@ type CacheKind struct {
 	// file at any depth below a folder a name matches belongs to the kind:
 	// the scratch kind names a folder a run made, and its files lie below it.
 	Nested bool
+	// AnyAge is whether a clear removes an entry of the kind whatever its age.
+	AnyAge bool
 }
 
 // CacheAsk is what a listing is asked for: the kinds, and how long they are
@@ -70,6 +72,9 @@ func CacheList(ctx context.Context, ports port.Ports, ask CacheAsk) (CacheListin
 			return CacheListing{}, err
 		}
 		row := CacheKindRow{Kind: k.Name, Holds: k.Holds, Built: k.Built, ClearedAfter: ask.Keep}
+		if k.AnyAge {
+			row.ClearedAfter = "0d"
+		}
 		if err := fill(ports, ask.Root, k, &row, now); err != nil {
 			return CacheListing{}, fmt.Errorf("%s: %w", k.Name, err)
 		}

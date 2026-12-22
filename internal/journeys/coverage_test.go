@@ -74,7 +74,7 @@ func TestTheCoverageGoldens(t *testing.T) {
 		{"coverage-no-upstream-file", coverBook(""), 0, "0 rules held, 2 entries explained"},
 		{"coverage-no-binding", map[string]string{}, 0, "gragas bind"},
 		{"coverage-no-rulebook", nil, 4, "gragas init"},
-		{"coverage-newer-upstream", coverBook(`{"version":2,"tool":"golangci-lint","sets":[],"observed":[]}`), 4, "version 2"},
+		{"coverage-newer-upstream", coverBook(`{"version":3,"tool":"golangci-lint","sets":[],"observed":[]}`), 4, "version 3"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +118,7 @@ func TestTheAdoptedSetIsOneUnitInTheListingAndInTheJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 	}
-	if r.code != 0 || d.Contract != "2.0" || d.Schema != 1 || d.Command != "coverage" || d.Word != "done" || d.EntriesExplained != 2 ||
+	if r.code != 0 || d.Contract != "2.1" || d.Schema != 1 || d.Command != "coverage" || d.Word != "done" || d.EntriesExplained != 2 ||
 		len(d.Coverage.BindingsToRules) != 2 || len(d.Unmapped) != 1 || d.Unmapped[0].Entry != "unused" {
 		t.Fatalf("exit %d, doc %+v", r.code, d)
 	}

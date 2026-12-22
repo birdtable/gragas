@@ -26,20 +26,30 @@ import (
 //
 // A book whose tested set names no tool, and with no cell, has no proof findings, no pair
 // included: nothing was run and nothing was asked of it, and its standing
-// says unproven. In a book with either, a binding with
+// says unproven. No pair counts only for a tool that has a cell in the grid or
+// that the tested set names: a tool nobody has proven yet is asked for none.
+// In a book with either, a binding with
 // a pair, no cell and no tool named is not a finding either. A rung-6
 // binding runs no tool and has nothing to prove. Each finding's entity is the
 // rule (rule:<id>); its file and line are the caller's to fill.
 func Classify(book model.Book, cells []model.Cell) []model.GateFinding {
+	return ClassifyAged(book, cells, nil)
+}
+
+// ClassifyAged is Classify where the cells of stale were proven on inputs that
+// are not today's: each is one not run, whatever its result says, so neither
+// an old pass nor an old fail is read as the book's.
+func ClassifyAged(book model.Book, cells []model.Cell, stale map[model.CellKey]bool) []model.GateFinding {
 	if len(cells) == 0 && !book.Identity.Tested.NamesTools() {
 		return nil
 	}
 	byText := index(cells)
+	asked := askedTools(book, byText)
 	var out []model.GateFinding
 	for _, r := range book.Rules {
 		for _, b := range r.Bindings {
 			if b.Rung < model.MaxRung {
-				out = append(out, ofBinding(book, byText, r, b)...)
+				out = append(out, ofBinding(book, byText, stale, asked[b.Tool], r, b)...)
 			}
 		}
 	}
@@ -50,8 +60,28 @@ func Classify(book model.Book, cells []model.Cell) []model.GateFinding {
 	return out
 }
 
-// ofBinding is the findings of the binding b of the rule r.
-func ofBinding(book model.Book, byText map[string][]model.Cell, r model.Rule, b model.Binding) []model.GateFinding {
+// askedTools is the tools whose bindings are asked for a pair: those the
+// tested set names, and those with a cell of one of their bindings.
+func askedTools(book model.Book, byText map[string][]model.Cell) map[string]bool {
+	out := map[string]bool{}
+	if set := book.Identity.Tested; set != nil {
+		for _, v := range set.Tools {
+			out[v.Name] = true
+		}
+	}
+	for _, r := range book.Rules {
+		for _, b := range r.Bindings {
+			if len(byText[BindingText(b.Ref(r.ID))]) > 0 {
+				out[b.Tool] = true
+			}
+		}
+	}
+	return out
+}
+
+// ofBinding is the findings of the binding b of the rule r, asked for a pair
+// where asked.
+func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.CellKey]bool, asked bool, r model.Rule, b model.Binding) []model.GateFinding {
 	got, _ := behind(book, byText, r, b)
 	f := finder{rule: r.ID, b: b}
 	noPair := b.Pair == 0 || b.PairPath == ""
@@ -62,6 +92,8 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, r model.Rule, b 
 		case c.Rung != int(b.Rung):
 			f.add(model.GateProofNotRun, fmt.Sprintf("its cell under %s states rung %d, and the binding is rung %d", at, c.Rung, b.Rung),
 				"prove the binding again, so its cell is of its own rung")
+		case stale[c.Key()]:
+			f.add(model.GateProofNotRun, "its proof under "+at+" is older than what it was proven on", "gragas prove --apply")
 		case c.Result == model.TruthFail:
 			f.add(model.GateProofFailing, "it failed under "+at+": the tool did not catch the bad example, or caught the good one",
 				"mend the binding or the rule's pair until the bad example is caught and the good one passes, then prove it again")
@@ -70,7 +102,7 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, r model.Rule, b 
 		case c.Result == model.TruthNotRun:
 			f.add(model.GateProofNotRun, fmt.Sprintf("it was not run under %s: %s", at, c.Reason), notRunFix(c.Reason))
 		}
-		ran := c.Rung == int(b.Rung) && (c.Result == model.TruthPass || c.Result == model.TruthFail)
+		ran := !stale[c.Key()] && c.Rung == int(b.Rung) && (c.Result == model.TruthPass || c.Result == model.TruthFail)
 		if ran && b.Checker != "" && need != "" && !Meets(c.Reached, need) {
 			f.add(model.GateProofBelow, fmt.Sprintf("its checker code %s was proven under %s at %s, and the governance requires %s", clip(b.Checker), at, levelSaid(c.Reached), need),
 				"prove it again where the "+string(need)+" level can be reached")
@@ -84,7 +116,7 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, r model.Rule, b 
 		f.add(model.GateProofNotRun, "the tested set names no version of "+clip(b.Tool)+", so nothing it was proven on is tested",
 			"add the versions of "+clip(b.Tool)+" the rulebook is tested on to the tested set, then prove the binding")
 	}
-	if noPair {
+	if noPair && asked {
 		f.add(model.GateProofNoPair, "it has no example pair to be proven on",
 			"add a pair under "+PairsDir+"/"+clip(string(r.ID))+"/<n>/ and name it, with its pair_path, in the binding")
 	}

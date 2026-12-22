@@ -9,6 +9,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -29,7 +30,8 @@ const standinCallLimit = 2 * time.Minute
 // standin.wasm, built from internal/dev/standin, opened by the host main
 // makes, with the engine's codec and judgement, answers every case of
 // internal/port/contracttest as the in-memory fake and the source called in
-// process do. Risk: the module answers otherwise than the fake every core test
+// process do, and every request of the trial suite, sent as bytes, as the fake
+// does. Risk: the module answers otherwise than the fake every core test
 // uses, or the host reads its answer otherwise than the codec, so a core test
 // that passes on the fake fails, or passes wrongly, on the real plugin.
 //
@@ -60,6 +62,15 @@ func TestTheHostServesStandinWasmAsTheCasesSay(t *testing.T) {
 		p, err := host.Open(t.Context(), "/project", ref)
 		if err != nil {
 			t.Fatalf("Open of standin.wasm = %v", err)
+		}
+		t.Cleanup(func() { _ = p.Close() })
+		return p
+	})
+	contracttest.Trial(t, func(t *testing.T) port.Trial {
+		t.Helper()
+		p, err := host.Try(t.Context(), plugin.Tool{Name: "standin"}, wasm)
+		if err != nil {
+			t.Fatalf("Try of standin.wasm = %v", err)
 		}
 		t.Cleanup(func() { _ = p.Close() })
 		return p

@@ -60,6 +60,10 @@ type BundleAsk struct {
 	// Toward are the books of the rulebooks the book declares a rule map
 	// toward, by their own names; the caller reads each.
 	Toward []model.Book
+	// aged, when not nil, is set to what the age of the grid's cells came to.
+	aged *proofAge
+	// notes, when not nil, is set to what the presets' generation noted.
+	notes *[]string
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -72,7 +76,9 @@ type BundleAsk struct {
 // written, as check compares it, and has no preset. The presets are the
 // files the plugins write, as gragas preset writes them; the releases that
 // shipped a rule on trial are ask.Shipped and this release, when the history
-// in the tree left the rule on trial.
+// in the tree left the rule on trial. A cell of the grid proven on other
+// inputs than today's is left out, so the bundle and proof.json read it as not
+// proven (agedCells); ask.aged is told which.
 func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bundle, error) {
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
@@ -105,6 +111,10 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("read the proof grid: %w", err)
 	}
+	written := len(g.Cells)
+	if g.Cells, err = currentCells(ctx, p, ask, rep, g.Cells); err != nil {
+		return model.Bundle{}, err
+	}
 	// the release fixes the tested set from prove's proposal: the bundle
 	// ships it, and the yes writes it to the identity
 	book.Identity.Tested = release.FixedTested(book.Identity.Tested, g.TestedSet)
@@ -135,7 +145,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	presets, err := bundlePresets(ctx, p, ask.Root, book, chain)
+	presets, err := bundlePresets(ctx, p, ask, book, chain)
 	if err != nil {
 		return model.Bundle{}, err
 	}
@@ -144,19 +154,20 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		return model.Bundle{}, err
 	}
 	return release.AssembleBundle(release.Inputs{
-		Book:      book,
-		Contract:  model.ContractVersion,
-		Engine:    ask.Engine,
-		Release:   ask.Release,
-		Released:  ask.Released,
-		Held:      held,
-		Guides:    guides,
-		Grid:      g,
-		Proof:     cellsByBinding(g.Cells),
-		Coverage:  link.Coverage(book, held, up),
-		Conflicts: open,
-		Chain:     chain,
-		Checkers:  rep.Checkers,
+		ProofComplete: len(g.Cells) == written,
+		Book:          book,
+		Contract:      model.ContractVersion,
+		Engine:        ask.Engine,
+		Release:       ask.Release,
+		Released:      ask.Released,
+		Held:          held,
+		Guides:        guides,
+		Grid:          g,
+		Proof:         cellsByBinding(g.Cells),
+		Coverage:      link.Coverage(book, held, up),
+		Conflicts:     open,
+		Chain:         chain,
+		Checkers:      rep.Checkers,
 		// the files each own artifact is digested from, and the parent's and
 		// imports' code its references are listed against
 		CheckerFiles: code,

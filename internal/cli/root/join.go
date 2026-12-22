@@ -60,6 +60,7 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	if err != nil {
 		return model.Validation{}, err
 	}
+	world = k.s.reading(world)
 	got, err := coreapi.ValidateReleased(ctx, world, root, k.s.p.Config.NamesFile, k.s.releases(false, "gragas validate"))
 	if err != nil {
 		return got, fmt.Errorf("validate: %w", err)
@@ -360,22 +361,40 @@ func (s *session) today() string {
 // listed opens the working folder and asks the core operation list about it,
 // the one way the listings reach the core.
 func listed[T any](ctx context.Context, k kitSession, list func(context.Context, port.Ports, model.Root) (T, error)) (T, error) {
+	return listedBy(ctx, k, k.s.p.World, list)
+}
+
+// onlyRead is listed for a command that only reads the rulebook (reading).
+func onlyRead[T any](ctx context.Context, k kitSession, list func(context.Context, port.Ports, model.Root) (T, error)) (T, error) {
+	return listedBy(ctx, k, k.s.reading(k.s.p.World), list)
+}
+
+func listedBy[T any](ctx context.Context, k kitSession, p port.Ports, list func(context.Context, port.Ports, model.Root) (T, error)) (T, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		var none T
 		return none, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	return list(ctx, k.s.p.World, root)
+	return list(ctx, p, root)
+}
+
+// reading is p for a command that only reads the rulebook: its Store is the
+// run's ReadStore, outside CI, where a command may be a gate.
+func (s *session) reading(p port.Ports) port.Ports {
+	if s.p.ReadStore != nil && !s.p.Config.CI {
+		p.Store = s.p.ReadStore
+	}
+	return p
 }
 
 // Tools lists the tools the rulebook of the working folder binds rules to.
 func (k kitSession) Tools(ctx context.Context) (model.ToolsListing, error) {
-	return listed(ctx, k, coreapi.ListTools)
+	return onlyRead(ctx, k, coreapi.ListTools)
 }
 
 // Coverage lists the coverage of the rulebook of the working folder.
 func (k kitSession) Coverage(ctx context.Context) (model.Coverage, error) {
-	return listed(ctx, k, coreapi.ListCoverage)
+	return onlyRead(ctx, k, coreapi.ListCoverage)
 }
 
 // Aside writes line on standard error, under --json too: the hook hands it to
@@ -412,19 +431,19 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 
 // ExplainRule says what the rulebook of the working folder holds of a rule.
 func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explained, error) {
-	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
+	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
 		return coreapi.ExplainRule(ctx, p, r, asked, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract})
 	})
 }
 
 // ExplainEntry says which rules of the working folder's rulebook hold an entry.
 func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.Explained, error) {
-	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
+	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
 		return coreapi.ExplainEntry(ctx, p, r, tool, key, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract})
 	})
 }
 
-// PluginTest holds one plugin bundle to checks C1 to C23 of the plugin design.
+// PluginTest holds one plugin bundle to checks C1 to C23 and C25 of the plugin design.
 func (k kitSession) PluginTest(ctx context.Context, dir string) (model.PluginTest, error) {
 	got, err := coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
 	if err != nil {
@@ -495,7 +514,7 @@ func projectFiles() coreapi.ProjectNames {
 	return coreapi.ProjectNames{
 		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
 		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
-		Manifest: config.ProjectPath(config.ProjectManifest, ""),
+		Checks: config.ProjectPath(config.ProjectChecks, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
 	}
 }
 

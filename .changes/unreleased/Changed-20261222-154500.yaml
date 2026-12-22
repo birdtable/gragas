@@ -1,0 +1,3 @@
+kind: Changed
+body: '**`prove` with nothing to run says it did not compare the age of the results.** It opens no plugin, so it shows each result as written and names `gragas check`, which compares them.'
+time: 2026-12-22T15:45:00Z

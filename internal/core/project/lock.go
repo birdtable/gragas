@@ -23,8 +23,10 @@ const LockPath = ".gragas/lock.json"
 // a digest for each file of a release, and a release is bounded.
 const lockLine = 8 << 20
 
-// LockFormat is the form of the lock this gragas reads and writes.
-const LockFormat = 1
+// LockFormat is the newest form of the lock this gragas reads and writes.
+// Form 2 is form 1 and the files written, and is written only while the list
+// has an entry, so a gragas that reads form 1 alone still reads the rest.
+const LockFormat = 2
 
 // ReadLockRecord reads a project's lock in its final form: file is its path,
 // for the refusals, and data its bytes. The lock is one line of canonical
@@ -85,9 +87,20 @@ func WriteLockRecord(l model.LockRecord) ([]byte, error) {
 
 // normalLock puts every list in the order the lock holds it, and an empty
 // list as an empty one, so a record with none of a kind is written with [].
+// The files written are the exception: with none the record has no list and
+// is of form 1. A form this gragas does not know is left to be refused.
 func normalLock(l model.LockRecord) model.LockRecord {
-	if l.Format == 0 {
-		l.Format = LockFormat
+	if l.Format >= 0 && l.Format <= LockFormat {
+		l.Format = 1
+		if len(l.Written) > 0 {
+			l.Format = 2
+		}
+	}
+	if len(l.Written) == 0 {
+		l.Written = nil
+	} else {
+		l.Written = slices.Clone(l.Written)
+		slices.SortFunc(l.Written, func(a, b model.WrittenFile) int { return strings.Compare(a.Path, b.Path) })
 	}
 	l.Files = sortedFiles(l.Files)
 	l.Tools = sortedFiles(l.Tools)
@@ -106,7 +119,8 @@ var lockVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9
 
 // lockFault is what is wrong with l, or "" when it is a lock: a release, a
 // version and a fingerprint; each digest in the prefixed form; each path once,
-// in byte order, and inside the project; each plugin name once, in byte order.
+// in byte order, and inside the project; each plugin name once, in byte order;
+// the files written as writtenFault says.
 func lockFault(l model.LockRecord) string {
 	switch {
 	case l.Format < 1:
@@ -151,6 +165,31 @@ func lockFault(l model.LockRecord) string {
 			return fmt.Sprintf("plugins: %s is not after %s: write each name once, in byte order", p.Name, l.Plugins[i-1].Name)
 		}
 	}
+	return writtenFault(l)
+}
+
+// writtenFault is what is wrong with the files l says gragas wrote, or "": a
+// lock of form 1 has no list, and one of form 2 lists each path once, in byte
+// order and inside the project, with its digest and a plugin the lock names.
+func writtenFault(l model.LockRecord) string {
+	switch {
+	case l.Format == 1 && l.Written != nil:
+		return "written is a member of format 2 alone: write format 2, or take the member out"
+	case l.Format == 2 && len(l.Written) == 0:
+		return "a lock of format 2 lists the files written: name at least one in written, or write format 1"
+	}
+	for i, w := range l.Written {
+		switch {
+		case !validLockPath(w.Path):
+			return fmt.Sprintf("written: %q is not a slash path inside the project", w.Path)
+		case !isLockDigest(string(w.Digest)):
+			return fmt.Sprintf("written: %s has the digest %q, which is not %s and 64 lower-case hex digits", w.Path, w.Digest, digest.Prefix)
+		case !slices.ContainsFunc(l.Plugins, func(p model.LockPlugin) bool { return p.Name == w.Plugin }):
+			return fmt.Sprintf("written: %s names the plugin %q, which is none of plugins", w.Path, w.Plugin)
+		case i > 0 && l.Written[i-1].Path >= w.Path:
+			return fmt.Sprintf("written: %s is not after %s: write each path once, in byte order", w.Path, l.Written[i-1].Path)
+		}
+	}
 	return ""
 }
 
@@ -186,7 +225,8 @@ func validLockPath(p string) bool {
 
 // LockRows is the lock as the rows of its four tables, one JSON line a row, by
 // table name: the files the store loads. Each table holds a row for each
-// entry of the record, and the lock table the one row of its head.
+// entry of the record, and the lock table the one row of its head. The files
+// written have no table.
 func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	l = normalLock(l)
 	if msg := lockFault(l); msg != "" {

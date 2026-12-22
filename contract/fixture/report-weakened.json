@@ -10,7 +10,7 @@
       "zero_by": "2026-10-01"
     }
   ],
-  "contract": "2.0",
+  "contract": "2.1",
   "drift": [
     {
       "entry": "errorlint",
@@ -62,7 +62,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "2.0",
+    "contract": "2.1",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -138,8 +138,16 @@
   },
   "renderings": [
     {
+      "path": "AGENTS.md",
+      "state": "missing"
+    },
+    {
       "path": "REVIEW.md",
       "state": "edited"
+    },
+    {
+      "path": "docs/handbook.md",
+      "state": "stale"
     }
   ],
   "run_time": "2026-11-13T09:00:00Z",
@@ -286,7 +294,7 @@
     "signature": "verified"
   },
   "versions": {
-    "contract": "2.0",
+    "contract": "2.1",
     "engine": "0.1.0"
   },
   "waivers": [

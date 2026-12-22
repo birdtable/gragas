@@ -44,7 +44,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; preset-files, further preset files (preset.more); a manifest that holds more needs it, and one that needs it holds more, or the opener refuses it"
         },
         "kind": {
           "const": "tool",
@@ -167,6 +167,59 @@
               "type": "boolean",
               "description": "true: the mark stands in the first line of every preset file"
             },
+            "more": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "further preset files, each written where the engine writes what preset returns; with the feature preset-files, since contract 3. path and wiring.import say of the first file what these say of the others",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                    "description": "one more preset file, held as preset.path is",
+                    "$ref": "#/$defs/shown"
+                  },
+                  "import": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "at",
+                      "form",
+                      "target"
+                    ],
+                    "properties": {
+                      "at": {
+                        "type": "string",
+                        "maxLength": 1024,
+                        "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+                        "description": "where the project's config names the config it extends: a JSON pointer, a plain lookup with no expression's character and no control character",
+                        "$ref": "#/$defs/ascii"
+                      },
+                      "form": {
+                        "enum": [
+                          "string",
+                          "list"
+                        ]
+                      },
+                      "target": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^([A-Za-z0-9@._/:+-]|\\{build\\})+$",
+                        "description": "what the extends line names: the installed build's file or package the project's config extends. {build} is the build's package name, which gragas fills from locate; no other placeholder"
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "readback": {
               "type": "object",
               "additionalProperties": false,
@@ -240,7 +293,7 @@
                 "maxLength": 256,
                 "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{source\\}|\\{version\\})+$"
               },
-              "description": "the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it"
+              "description": "the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it. Where {source} stands directly before @ in a word it is the package's module path, host/path with no scheme, user part, port or .git, and where there is no such path, or from major version 2 on, the engine prints a sentence instead of the line"
             },
             "run_line": {
               "type": "string",

@@ -2,11 +2,15 @@ package root
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // helpVerbs are the commands a help text lists, by the word after "gragas " on
@@ -210,6 +214,96 @@ func TestHelpAsJSONListsTheCommandsOfThePlace(t *testing.T) {
 			}
 			if hasVerb(names, "prove") != tc.rule || !hasVerb(names, "status") {
 				t.Errorf("commands = %v, want rule listed = %v and status listed", names, tc.rule)
+			}
+		})
+	}
+}
+
+// noLocate is a tree that cannot look above the working folder.
+type noLocate struct{ port.Tree }
+
+func (noLocate) Locate(string, string) (model.Root, error) {
+	return "", errors.New("the folder above cannot be read")
+}
+
+// offered is a terminal that keeps the values of the menu it was handed.
+type offered struct {
+	port.Terminal
+	values *[]string
+}
+
+func (o offered) Pick(_ string, choices []model.Choice, _ string) (string, bool) {
+	for _, c := range choices {
+		*o.values = append(*o.values, c.Value)
+	}
+	return "", false
+}
+
+// TestAPinAboveTheFolderCountsForHelpAndTheMenu: in a subfolder of a project
+// the place is the project's, as check finds that pin, and beside a rulebook it
+// is both. A pin above the repository is another project's, and one that cannot
+// be looked for counts as none.
+// Risk: help in a project's subfolder that lists every command, where check
+// reads the project.
+func TestAPinAboveTheFolderCountsForHelpAndTheMenu(t *testing.T) {
+	t.Parallel()
+	top := map[string]string{".git": gitFile, pinPath: pinBody}
+	for _, tc := range []struct {
+		name  string
+		roots map[string]map[string]string
+		blind bool
+		want  Place
+	}{
+		{"a pin above", map[string]map[string]string{"/w/repo": top, "/w/repo/sub": nil}, false, PlaceProject},
+		{"a pin above a rulebook", map[string]map[string]string{"/w/repo": top, "/w/repo/sub": {"rulebook.jsonl": "x"}}, false, PlaceBoth},
+		{"a pin above the repository", map[string]map[string]string{"/w/repo": {pinPath: pinBody}, "/w/repo/sub": {".git": gitFile}}, false, PlaceNeither},
+		{"no pin", map[string]map[string]string{"/w/repo": {".git": gitFile}, "/w/repo/sub": nil}, false, PlaceNeither},
+		{"a pin that cannot be looked for", map[string]map[string]string{"/w/repo": top, "/w/repo/sub": nil}, true, PlaceNeither},
+		{"a pin that cannot be looked for, above a rulebook", map[string]map[string]string{"/w/repo": top, "/w/repo/sub": {"rulebook.jsonl": "x"}}, true, PlaceRulebook},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := joined(t, "/w/repo/sub", tc.roots).s
+			if tc.blind {
+				s.p.World.Tree = noLocate{s.p.World.Tree}
+			}
+			if got := s.place(t.Context()); got != tc.want {
+				t.Errorf("place = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestHelpAndTheMenuBelowAPinAreTheProjects: help, help as JSON and the menu,
+// each run in a subfolder of a project, offer the project's commands.
+// Risk: one of the three still reads the folder alone.
+func TestHelpAndTheMenuBelowAPinAreTheProjects(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, with, without string
+		args                []string
+		asking              bool
+	}{
+		{name: "help", args: []string{"--help"}, with: "gragas status", without: "gragas prove"},
+		{name: "help as JSON", args: []string{"--help", "--json"}, with: `"name":"status"`, without: `"name":"prove"`},
+		{name: "the menu", args: []string{}, asking: true, with: "check", without: "prove"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p, out := process(t, world(t), tc.args...)
+			p, sc := attach(t, p)
+			sc.out.SeedTerminal(porttest.Term{Asking: tc.asking})
+			sc.out.Seed("/w/repo", map[string]string{".git": gitFile, pinPath: pinBody})
+			sc.out.Seed("/w/repo/sub", nil)
+			var menu []string
+			p.World.Tree = inFolder{p.World.Tree, "/w/repo/sub"}
+			p.World.Terminal = offered{p.World.Terminal, &menu}
+			if code := Execute(t.Context(), p); code != exit.Done {
+				t.Fatalf("exit %d, want done", code)
+			}
+			got := strings.ReplaceAll(out.String(), `": "`, `":"`) + strings.Join(menu, " ")
+			if !strings.Contains(got, tc.with) || strings.Contains(got, tc.without) {
+				t.Errorf("want %q and not %q in\n%s", tc.with, tc.without, got)
 			}
 		})
 	}

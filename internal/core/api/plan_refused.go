@@ -1,0 +1,81 @@
+package coreapi
+
+import (
+	"errors"
+
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// OverARefusedRelease is whether out, a run that failed, ended over a release
+// gragas refuses and left every file as it was: the plan could not be made, or
+// what was written was put back. next is the way on its error names, "" for
+// none. A run that was not put back whole is a failure whatever its cause.
+func OverARefusedRelease(out Outcome) (next string, ok bool) {
+	planned := out.Failure != nil && out.Failure.Kind() == apply.FailPlan
+	if !planned && !out.RolledBack {
+		return "", false
+	}
+	_, refused := errors.AsType[*release.Refused](out.Cause)
+	if _, changed := errors.AsType[*project.CopyRefused](out.Cause); !refused && !changed {
+		return "", false
+	}
+	return refusedNext(out.Cause), true
+}
+
+// refusedNext is the way on a command's own stop in err names, or the line of
+// the release that could not be read.
+func refusedNext(err error) string {
+	if stop, ok := errors.AsType[*switchStop](err); ok {
+		return stop.hint
+	}
+	if stop, ok := errors.AsType[*upgradeStop](err); ok {
+		return stop.hint
+	}
+	if stop, ok := errors.AsType[*model.PresetStop](err); ok {
+		return stop.Next
+	}
+	if stop, ok := errors.AsType[*ledgerStop](err); ok {
+		return stop.hint
+	}
+	return NextOf(err, "")
+}
+
+// lockedHint is the way on from err, the release the project l is held to
+// refused: what to hold its pin to, or to ask for a release made with gragas
+// release.
+func lockedHint(err error, l project.Loaded) string {
+	return wayOut(err, l.Pin.Rulebook, holdHint(sourceOf(l.Pin, l.PinPath)))
+}
+
+// copyHint is the way on from err, a project not loaded since the cached copy
+// of its release is not the one its pin or its lock names, and whether err is
+// one: a line to type, the same for a command that ends refused on it and for
+// one that ends not ready. fetch puts the pin's release in the place of a copy
+// that changed, and refuses one whose source has another hash too, which err's
+// words name the way out of. The lock's release, where the pin was bumped past
+// it, is fetched again by upgrade alone.
+func copyHint(err error) (hint string, ok bool) {
+	c, ok := errors.AsType[*project.CopyRefused](err)
+	switch {
+	case !ok:
+		return "", false
+	case c.Locked:
+		return "gragas upgrade", true
+	}
+	return project.FetchLine, true
+}
+
+// ledgerStop is a ledger command over a release gragas refuses: it ends
+// refused with msg, and hint is the way on.
+type ledgerStop struct {
+	msg, hint string
+	cause     error
+}
+
+func (e *ledgerStop) Error() string { return e.msg }
+
+// Unwrap is why the release was refused.
+func (e *ledgerStop) Unwrap() error { return e.cause }

@@ -55,7 +55,8 @@ func encoded(t *testing.T, cells ...model.Cell) string {
 // unproven and the cell says so; a not run names its reason. With no grid the
 // rule reads as it always has, planned and unproven, with no cells. Risk: an
 // explain that still passes the empty grid, or that shows a truth with no
-// cell behind it.
+// cell behind it. The pass and the fail are cells of today's inputs, as prove
+// wrote them, or explain would read them as old.
 func TestExplainReadsTheRulebooksProofGridAndShowsItsCells(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -64,12 +65,6 @@ func TestExplainReadsTheRulebooksProofGridAndShowsItsCells(t *testing.T) {
 		proof    model.Truth
 	}{
 		"no grid": {nil, "planned, unproven", model.TruthNotRun},
-		"pass": {func(text string, rung int) model.Cell {
-			return model.Cell{Binding: text, ToolVersion: "1.4.0", Result: model.TruthPass, Rung: rung, Level: model.RunPair}
-		}, "enforced", model.TruthPass},
-		"fail": {func(text string, rung int) model.Cell {
-			return model.Cell{Binding: text, ToolVersion: "1.4.0", Result: model.TruthFail, Rung: rung, Level: model.RunPair}
-		}, "planned, unproven", model.TruthFail},
 		"not run": {func(text string, rung int) model.Cell {
 			return model.Cell{Binding: text, ToolVersion: "1.4.0", Result: model.TruthNotRun, Rung: rung, Level: model.RunPair, Reason: model.ReasonToolMissing}
 		}, "planned, unproven", model.TruthNotRun},
@@ -103,6 +98,27 @@ func TestExplainReadsTheRulebooksProofGridAndShowsItsCells(t *testing.T) {
 			want := tc.cell("", int(b.Rung))
 			if len(b.Cells) != 1 || b.Cells[0].ToolVersion != "1.4.0" || b.Cells[0].Result != want.Result || b.Cells[0].Reason != want.Reason || b.Cells[0].Level != model.RunPair {
 				t.Errorf("cells %+v, want the one cell %+v", b.Cells, want)
+			}
+		})
+	}
+}
+
+// TestExplainShowsAProofOfTodaysInputs: a pass makes the rule enforced, and a
+// fail leaves it unproven and says so.
+// Risk: an explain that reads every cell as old.
+func TestExplainShowsAProofOfTodaysInputs(t *testing.T) {
+	t.Parallel()
+	proved := provedGrid(t, proveRules(), nil)
+	for result, standing := range map[model.Truth]string{model.TruthPass: "enforced", model.TruthFail: "planned, unproven"} {
+		t.Run(string(result), func(t *testing.T) {
+			t.Parallel()
+			grid := strings.Replace(proved, `"pass"`, `"`+string(result)+`"`, 1)
+			pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid})
+			r := explainProved(t, pw).Rules[0]
+			h := model.Held{Rule: r.Rule, Standing: r.Standing, Marks: r.Marks}
+			b := r.Bindings[0]
+			if h.String() != standing || b.Proof != result || len(b.Cells) != 1 || b.Cells[0].Result != result || b.Cells[0].Reason != "" {
+				t.Errorf("standing %q, proof %s, cells %+v; want %q and %s as written", h.String(), b.Proof, b.Cells, standing, result)
 			}
 		})
 	}

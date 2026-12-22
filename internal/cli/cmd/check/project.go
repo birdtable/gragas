@@ -103,8 +103,16 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 
 // projectSaid is the sentence beside the closing word.
 func projectSaid(p model.ProjectCheck) string {
-	return fmt.Sprintf("%s, %s exempt, %s not checked", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
+	said := fmt.Sprintf("%s, %s exempt, %s not checked", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
 		model.Count(len(p.NotChecked)))
+	switch n := len(p.Nested); n {
+	case 0:
+		return said
+	case 1:
+		return said + ", 1 project of its own not checked here"
+	default:
+		return said + ", " + model.Count(n) + " projects of their own not checked here"
+	}
 }
 
 // unjudged names each tool that was not checked and how many of its bindings
@@ -119,13 +127,15 @@ func unjudged(p model.ProjectCheck) string {
 }
 
 // projectLead is the listing above the closing word: each finding with its
-// kind, the exempt rows, each row that says something was not checked, then
+// kind, what the project's own checks
+// hold, the exempt rows, each row that says something was not checked, then
 // what the project's own settings add to the files a release places.
 func projectLead(p model.ProjectCheck) []model.Block {
 	var out []model.Block
 	if len(p.Findings) > 0 {
 		out = append(out, model.Heading{Text: "Findings"}, gateTable(p.Findings))
 	}
+	out = append(out, heldLead(p)...)
 	if len(p.Exempt) > 0 {
 		out = append(out, model.Heading{Text: "Exempt"}, model.List{Items: slices.Clone(p.Exempt)})
 	}
@@ -145,6 +155,33 @@ func projectLead(p model.ProjectCheck) []model.Block {
 			items[i] = e.Msg
 		}
 		out = append(out, model.Heading{Text: "The project's own settings"}, model.List{Items: items})
+	}
+	return out
+}
+
+// heldLead counts and lists the rules the project's own check holds, apart
+// from those a tool holds, then names each entry that counts for nothing.
+func heldLead(p model.ProjectCheck) []model.Block {
+	var held, idle []string
+	rules := p.HeldByOwnCheck()
+	for _, r := range p.ProjectChecks {
+		at := r.File
+		if r.Name != "" {
+			at = r.Name + " in " + r.File
+		}
+		switch {
+		case slices.Contains(rules, r.Rule):
+			held = append(held, fmt.Sprintf("%s: %s, run by %s", r.Rule, r.Command, at))
+		case r.State == model.HeldIsNoEffect:
+			idle = append(idle, fmt.Sprintf("%s: the entry for %s has no effect: a tool holds the rule", r.Rule, at))
+		}
+	}
+	var out []model.Block
+	if len(held) > 0 {
+		out = append(out, model.Heading{Text: "Held by the project's own check (" + model.Plural(len(rules), "rule") + "; the wiring was read, not the result)"}, model.List{Items: held})
+	}
+	if len(idle) > 0 {
+		out = append(out, model.Heading{Text: "Checks with no effect"}, model.List{Items: idle})
 	}
 	return out
 }

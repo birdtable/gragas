@@ -171,6 +171,7 @@ export const defaultMessages = {
   "health.reason.no-live-rule": "no rule is active or trial",
   "health.reason.no-entries": "the rulebook has no entries",
   "health.reason.no-proof": "no proof ran",
+  "health.reason.stale-proof": "a proof is out of date",
   "health.reason.no-active-rule": "no rule is active",
   "health.reason.no-review-by": "no live rule has a review-by date",
   "health.reason.no-activation":

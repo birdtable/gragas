@@ -10,7 +10,7 @@
       "zero_by": "2027-03-01"
     }
   ],
-  "contract": "2.0",
+  "contract": "2.1",
   "drift": [],
   "format": 3,
   "last_change": {
@@ -38,7 +38,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "2.0",
+    "contract": "2.1",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -253,7 +253,7 @@
     "signature": "verified"
   },
   "versions": {
-    "contract": "2.0",
+    "contract": "2.1",
     "engine": "0.1.0"
   },
   "waivers": [

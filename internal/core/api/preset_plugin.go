@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -70,14 +71,14 @@ func closePresetPlugins(by map[string]port.Plugin) error {
 // of the entries the plugins were not given (link.Shippable).
 func generatePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) (link.Generated, error) {
 	files, notes, err := pluginPresetFiles(ctx, p, root, book, chain, served)
-	if err != nil {
+	if _, refused := errors.AsType[*presetsRefused](err); err != nil && !refused {
 		return link.Generated{}, err
 	}
 	slices.SortFunc(files, func(a, b link.PresetFile) int {
 		return canon.Compare(path.Join(a.Tool, a.File.Path), path.Join(b.Tool, b.File.Path))
 	})
 	slices.Sort(notes)
-	return link.Generated{Files: files, Notes: notes}, nil
+	return link.Generated{Files: files, Notes: notes}, err
 }
 
 // targetsOf answers the targets each manifest of served names, and whether the
@@ -104,12 +105,18 @@ func shippableBy(book model.Book, chain model.Chain, served map[string]port.Plug
 
 // shippedBy is each binding the presets of served ship, with the file its
 // tool's manifest names, in the order of tool, key and rule: what explain
-// says of where an entry went.
+// says of where an entry went. Only a read of the files says which of several
+// holds a key, and explain starts no tool, so a tool of several is "one of"
+// them all, in the manifest's order, never the first alone.
 func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin) []link.Shipped {
 	by, _ := shippableBy(book, chain, served)
 	var out []link.Shipped
 	for _, tool := range canon.SortedKeys(by) {
-		file := served[tool].Manifest().Preset.Path
+		files := plugins.PresetPaths(served[tool].Manifest())
+		file := strings.Join(files, ", ")
+		if len(files) > 1 {
+			file = "one of " + file
+		}
 		for _, e := range by[tool] {
 			for _, r := range e.Rules {
 				out = append(out, link.Shipped{Rule: r, Binding: e.Binding, File: file})
@@ -123,12 +130,13 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 // binds, written by the plugin's Preset over the bindings that ship: the
 // entries link.Shippable gives, the mark the manifest asks for, and the
 // inputs it names, read from the tool's folder in the rulebook's presets. The
-// answer is exactly the one file the manifest names (plugins.JudgePreset), and
-// is written at presets/<tool>/<path>, copied once where the manifest does not
+// answer is exactly the files the manifest declares (plugins.JudgePreset), each
+// written at presets/<tool>/<path>, copied once where the manifest does not
 // extend.
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
 	shipped, notes := shippableBy(book, chain, served)
 	var out []link.PresetFile
+	var refused presetsRefused
 	for _, tool := range canon.SortedKeys(shipped) {
 		pl, m := served[tool], served[tool].Manifest()
 		req, err := presetRequest(p, root, tool, m, shipped[tool])
@@ -137,7 +145,11 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		}
 		got, err := pl.Preset(ctx, req)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s could not write its preset: %w", tool, err)
+			failed := presetFailed(tool, shipped[tool], err)
+			if !refused.add(tool, shipped[tool], err, failed) {
+				return nil, nil, failed
+			}
+			continue
 		}
 		if err := plugins.JudgePreset(m, got); err != nil {
 			return nil, nil, fmt.Errorf("%s answered a preset that is refused: %w", tool, err)
@@ -146,14 +158,30 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		// preset is (generate.go, copyOnce: !ad.Extends); the mark, where the
 		// plugin was asked for one, holds a copy to these bytes while it is
 		// there
-		f := got.Files[0]
+		for _, note := range got.Notes {
+			notes = append(notes, tool+" says: "+plugin.Shown(note))
+		}
+		out = append(out, presetFilesOf(tool, m, got)...)
+	}
+	if len(refused.Refused) > 0 {
+		return out, notes, &refused
+	}
+	return out, notes, nil
+}
+
+// presetFilesOf is the files of an answer plugins.JudgePreset passed, in the
+// order the manifest declares them.
+func presetFilesOf(tool string, m plugin.Tool, got plugin.PresetResponse) []link.PresetFile {
+	var out []link.PresetFile
+	for _, p := range plugins.PresetPaths(m) {
+		f := got.Files[slices.IndexFunc(got.Files, func(f plugin.PresetFile) bool { return f.Path == p })]
 		pf := link.PresetFile{File: model.File{Path: f.Path, Data: []byte(f.Text)}, Tool: tool, CopyOnce: !m.Extends}
 		if m.Preset.Mark {
 			pf.Mark = link.Mark()
 		}
 		out = append(out, pf)
 	}
-	return out, notes, nil
+	return out
 }
 
 // presetRequest is what a plugin's Preset is asked: the tool version at the
@@ -234,4 +262,32 @@ func presetEntry(tool string, e link.Entry) (pe plugin.PresetEntry, err error) {
 		}
 	}
 	return pe, nil
+}
+
+// presetsRefused is every plugin that refused an entry of its preset, where no
+// plugin failed any other way: the files of the other tools are made with it,
+// for check to compare. Every other caller ends on it (fail closed).
+type presetsRefused struct {
+	Refused []link.PluginRefusal
+	errs    []error
+}
+
+func (e *presetsRefused) Error() string { return errors.Join(e.errs...).Error() }
+
+// Unwrap is each plugin's own error.
+func (e *presetsRefused) Unwrap() []error { return e.errs }
+
+// add keeps err, which failed wraps, where it is a refusal of one of the
+// entries asked, named by its path into the request, and says whether it is.
+func (e *presetsRefused) add(tool string, asked []link.Entry, err, failed error) bool {
+	ce, ok := errors.AsType[*plugin.CallError](err)
+	if !ok || ce.Code != plugin.CodeRefused {
+		return false
+	}
+	if _, ok := entryAt(asked, ce.Path); !ok {
+		return false
+	}
+	e.Refused = append(e.Refused, refusalsOf(tool, asked, ce)...)
+	e.errs = append(e.errs, failed)
+	return true
 }

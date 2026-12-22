@@ -14,7 +14,7 @@ import (
 // slash-separated and relative to the folder that holds .gragas/, as the
 // caller's one path function makes them. An empty name is a file not read.
 type Names struct {
-	Lock, Waivers, Baselines, State string
+	Lock, Waivers, Baselines, Checks, State string
 	// Manifest is a package's manifest, relative to the package's folder.
 	Manifest string
 }
@@ -27,9 +27,11 @@ type Records struct {
 	Lock      *model.LockRecord
 	Waivers   model.Waivers
 	Baselines model.Baselines
+	// Checks is nil when the project has no checks file.
+	Checks *model.HeldChecks
 }
 
-// ReadRecords reads the lock, the waivers and the baselines beside l's pin.
+// ReadRecords reads the lock, the waivers, the baselines and the checks beside l's pin.
 // A file that is there and refused is its parser's *FileError or
 // *NewerFile; one that cannot be read is a *FileError naming it.
 func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
@@ -48,6 +50,13 @@ func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
 		}),
 		beside(tree, l, names.Baselines, func(file string, data []byte) (err error) {
 			out.Baselines, err = ParseBaselines(file, data)
+			return err
+		}),
+		beside(tree, l, names.Checks, func(file string, data []byte) error {
+			checks, err := ParseHeldChecks(file, data)
+			if err == nil {
+				out.Checks = &checks
+			}
 			return err
 		}),
 	)

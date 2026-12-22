@@ -25,8 +25,9 @@ func BookOf(doc mc.BundleDocument) model.Book {
 		Identity: model.RulebookIdentity{
 			Name: string(doc.Identity.Name), Version: string(doc.Identity.Version), Kind: model.IdentityKind(doc.Identity.Kind),
 			DocsURL: urlText(doc.Identity.DocsURL), ExplorerURL: urlText(doc.Identity.ExplorerURL),
-			Tested:  testedOf(&doc.TestedSet),
-			Extends: extendsOf(doc.Identity.Extends),
+			DocsProfile: slugText(doc.Identity.DocsProfile),
+			Tested:      testedOf(&doc.TestedSet),
+			Extends:     extendsOf(doc.Identity.Extends),
 
 			HandWrittenPresets: mapped(doc.Identity.HandWrittenPresets, func(v mc.Slug) string { return string(v) }),
 		},
@@ -44,6 +45,14 @@ func urlText(u *mc.URL) string {
 		return ""
 	}
 	return string(*u)
+}
+
+// slugText is the name s holds, or "" for none.
+func slugText(s *mc.Slug) string {
+	if s == nil {
+		return ""
+	}
+	return string(*s)
 }
 
 func extendsOf(e *mc.RulebookExtends) *model.Extends {

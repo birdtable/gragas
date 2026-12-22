@@ -70,6 +70,7 @@ export const reasonKeys = {
   "no rule is active or trial": "health.reason.no-live-rule",
   "the rulebook has no entries": "health.reason.no-entries",
   "no proof ran": "health.reason.no-proof",
+  "a proof is out of date": "health.reason.stale-proof",
   "no rule is active": "health.reason.no-active-rule",
   "no live rule has a review-by": "health.reason.no-review-by",
   "no rule went from proposed to active in the history":

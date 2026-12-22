@@ -21,7 +21,8 @@ const (
 
 // SharedSQL is what the module is made from.
 type SharedSQL struct {
-	// Tables are the published tables and the project's, in the order they are written.
+	// Tables are those a load with a project's facts makes, in the order they
+	// are written.
 	Tables []SharedTable
 	// Views are the link context's views, each able to read the ones before it.
 	Views []SharedView
@@ -76,7 +77,7 @@ func duckType(t string) (string, bool) {
 func SharedSQLModule(s SharedSQL) ([]byte, error) {
 	var b strings.Builder
 	b.WriteString("// " + Marker + " from internal/core/contract, internal/core/link and " + SavedQueriesFile + "; edits are lost, so edit the source and run task gen.\n")
-	b.WriteString("\n/** Each table's columns and their DuckDB types, the published tables and the project's. */\n")
+	b.WriteString("\n/** Each table's columns and their DuckDB types, those of a load with a project's facts. */\n")
 	b.WriteString("export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> = {\n")
 	for _, t := range s.Tables {
 		b.WriteString("  " + t.Name + ": {\n")

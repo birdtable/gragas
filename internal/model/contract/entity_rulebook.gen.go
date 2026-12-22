@@ -52,6 +52,16 @@ type Rulebook struct {
 	// Since contract 2.0.
 	// Absent means [].
 	HandWrittenPresets []Slug `json:"hand_written_presets,omitempty"`
+	// what the rulebook sets for the projects it judges, over gragas's own values.
+	// Decides: the limits a project of the rulebook is run with.
+	// Since contract 2.1.
+	// Absent means {}.
+	Settings *RulebookSettings `json:"settings,omitempty"`
+	// the docs profile taken when none is asked for: a name, as `gragas docs --profile` takes one.
+	// Decides: which profile the rulebook's docs are written with when none is named.
+	// Since contract 2.1.
+	// Absent means null.
+	DocsProfile *Slug `json:"docs_profile,omitempty"`
 	// the name of the rulebook that replaces this one, which an archived rulebook names (S28, S38); absent or null when it names none. The release's rule map toward it, where one is published, is the bundle's rule_map, whose rulebook is this name.
 	// Display only.
 	// Since contract 1.3.
@@ -75,6 +85,8 @@ func (v Rulebook) ToCanon() canon.Value {
 	o["governance"] = v.Governance.ToCanon()
 	o["format"] = wholeOf(v.Format)
 	keep(o, "hand_written_presets", listOf(v.HandWrittenPresets, Slug.ToCanon), len(v.HandWrittenPresets) > 0)
+	keepPtr(o, "settings", v.Settings, RulebookSettings.ToCanon)
+	keepPtr(o, "docs_profile", v.DocsProfile, Slug.ToCanon)
 	keepPtr(o, "successor", v.Successor, Slug.ToCanon)
 	return o
 }
@@ -85,7 +97,7 @@ func (v *Rulebook) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Rulebook) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "name", "version", "kind", "licences", "language", "docs_url", "explorer_url", "extends", "imports", "owners", "governance", "format", "hand_written_presets", "successor")
+	o, err := objectAt(c, at, "name", "version", "kind", "licences", "language", "docs_url", "explorer_url", "extends", "imports", "owners", "governance", "format", "hand_written_presets", "settings", "docs_profile", "successor")
 	if o == nil {
 		return err
 	}
@@ -103,6 +115,8 @@ func (v *Rulebook) fromAt(c canon.Value, at string) error {
 		field(o, at, "governance", &v.Governance, readVia[RulebookGovernance]),
 		field(o, at, "format", &v.Format, readWhole),
 		field(o, at, "hand_written_presets", &v.HandWrittenPresets, listRead(readVia[Slug])),
+		field(o, at, "settings", &v.Settings, ptrRead(readVia[RulebookSettings])),
+		field(o, at, "docs_profile", &v.DocsProfile, ptrRead(readVia[Slug])),
 		field(o, at, "successor", &v.Successor, ptrRead(readVia[Slug])),
 	)
 }
@@ -336,5 +350,61 @@ func (v *RulebookGovernance) fromAt(c canon.Value, at string) error {
 		field(o, at, "decision_required", &v.DecisionRequired, readTruth),
 		field(o, at, "trial_releases", &v.TrialReleases, readWhole),
 		field(o, at, "review_days", &v.ReviewDays, readWhole),
+	)
+}
+
+// RulebookSettings is what the rulebook sets for the projects it judges, over gragas's own values.
+type RulebookSettings struct {
+	// the size guard of an answer, in tokens; absent or null: gragas's own.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means null.
+	// Constraints: at least 1.
+	SizeGuardTokens *int `json:"size_guard_tokens,omitempty"`
+	// the rows of a rulebook from which the store keeps a copy of it; absent or null: gragas's own.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means null.
+	// Constraints: at least 1.
+	CopyThresholdRows *int `json:"copy_threshold_rows,omitempty"`
+	// the most bytes of the agent index and of each rule file for agents; absent or null: gragas's own.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means null.
+	// Constraints: at least 1.
+	AgentsMaxFileBytes *int `json:"agents_max_file_bytes,omitempty"`
+	// the most bytes of each file written for a reviewer; absent or null: gragas's own.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means null.
+	// Constraints: at least 1.
+	ReviewMaxFileBytes *int `json:"review_max_file_bytes,omitempty"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote RulebookSettings.
+func (v RulebookSettings) ToCanon() canon.Value {
+	o := canon.Object{}
+	keepPtr(o, "size_guard_tokens", v.SizeGuardTokens, wholeOf)
+	keepPtr(o, "copy_threshold_rows", v.CopyThresholdRows, wholeOf)
+	keepPtr(o, "agents_max_file_bytes", v.AgentsMaxFileBytes, wholeOf)
+	keepPtr(o, "review_max_file_bytes", v.ReviewMaxFileBytes, wholeOf)
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member RulebookSettings has no
+// field for, under its exact name, is refused.
+func (v *RulebookSettings) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *RulebookSettings) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "size_guard_tokens", "copy_threshold_rows", "agents_max_file_bytes", "review_max_file_bytes")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "size_guard_tokens", &v.SizeGuardTokens, ptrRead(readWhole)),
+		field(o, at, "copy_threshold_rows", &v.CopyThresholdRows, ptrRead(readWhole)),
+		field(o, at, "agents_max_file_bytes", &v.AgentsMaxFileBytes, ptrRead(readWhole)),
+		field(o, at, "review_max_file_bytes", &v.ReviewMaxFileBytes, ptrRead(readWhole)),
 	)
 }

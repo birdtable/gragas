@@ -2,6 +2,7 @@ package link
 
 import (
 	"cmp"
+	"path"
 	"slices"
 	"strings"
 
@@ -36,6 +37,12 @@ type Facts struct {
 	// Stale are the committed preset files that are not what the book
 	// generates.
 	Stale []StalePreset
+	// Refused are the entries a plugin refused to write, one for each plugin
+	// that refused.
+	Refused []PluginRefusal
+	// Lists are the upstream lists that name the tool version they were read
+	// from, by tool.
+	Lists map[string]model.Upstream
 }
 
 // Range is a tool whose chosen plugin serves Served, a tool version range,
@@ -60,7 +67,34 @@ type StalePreset struct {
 func Findings(f Facts) []model.GateFinding {
 	return slices.Concat(conflictFindings(f.Conflicts), zeroByFindings(f.Book, f.Coverage, f.Today),
 		unmappedFindings(f.Coverage), noAdapterFindings(f.Book, f.Unserved), noTargetFindings(f.UnservedTargets),
-		rangeFindings(f.Book, f.OutOfRange), presetFindings(f.Stale))
+		rangeFindings(f.Book, f.OutOfRange), presetFindings(f.Stale), refusedFindings(f.Refused),
+		oldListFindings(f.Book, f.Coverage.Dir, f.Lists))
+}
+
+// oldListFindings are the upstream lists read from a tool version older than
+// the newest the tested set names for the tool: a rule the tool has added since
+// is not in them. A list that names no version, and a tool the set does not
+// name, give none.
+func oldListFindings(b model.Book, dir string, lists map[string]model.Upstream) []model.GateFinding {
+	if b.Identity.Tested == nil {
+		return nil
+	}
+	var out []model.GateFinding
+	for _, tool := range canon.SortedKeys(lists) {
+		read, newest := lists[tool].ToolVersion, ""
+		for _, v := range b.Identity.Tested.Tools {
+			if v.Name == tool && (newest == "" || Compare(v.Version, newest) > 0) {
+				newest = v.Version
+			}
+		}
+		if read == "" || newest == "" || Compare(read, newest) >= 0 {
+			continue
+		}
+		file := path.Join(dir, "upstream", tool+".flat.json")
+		out = append(out, gateFinding(model.GateOldList, "", file, file,
+			tool+"'s upstream list was read from "+read+", older than the tested "+newest, "gragas preset --apply"))
+	}
+	return out
 }
 
 // gateFinding is a link finding of kind about entity, concerning rule.
@@ -259,6 +293,47 @@ func presetFindings(stale []StalePreset) []model.GateFinding {
 		out = append(out, gateFinding(model.GatePreset, "", s.Path, s.Path,
 			s.Path+" is not what the book generates for "+s.Tool+": "+s.First,
 			"gragas preset --apply"))
+	}
+	return out
+}
+
+// PluginRefusal is an entry the plugin of Tool refused to write into its preset, at
+// Path of the request. Says is the plugin's own message, already escaped.
+type PluginRefusal struct {
+	Tool       string
+	Entry      Entry
+	Path, Says string
+	// Listed says the plugin sent every refusal it has, so none follows this
+	// one's mending. An entry with no rule is a refusal at no entry.
+	Listed bool
+}
+
+// refusedFindings are each refusal, concerning the first rule of its entry. A
+// plugin that sends no list answers one refusal, so its finding says others
+// may follow.
+func refusedFindings(rs []PluginRefusal) []model.GateFinding {
+	var out []model.GateFinding
+	for _, r := range rs {
+		var rules []string
+		for _, id := range r.Entry.Rules {
+			rules = append(rules, string(id))
+		}
+		b := r.Entry.Binding
+		var first model.RuleID
+		if len(r.Entry.Rules) > 0 {
+			first = r.Entry.Rules[0]
+		}
+		if first == "" {
+			out = append(out, gateFinding(model.GateRefused, "", "preset:"+r.Tool, "",
+				"the plugin of "+r.Tool+" refused its preset at "+r.Path+": "+r.Says, "gragas preset"))
+			continue
+		}
+		says := "the plugin of " + r.Tool + " refused " + b.Key + " of " + strings.Join(rules, ", ") + " at " + r.Path + ": " + r.Says
+		if !r.Listed {
+			says += " (its first refusal: a call gives one, and others may follow once this one is mended)"
+		}
+		out = append(out, gateFinding(model.GateRefused, first, entityOf(model.EntryRef{Tool: r.Tool, Target: b.Target, Key: b.Key}), "",
+			says, "gragas rebind "+string(first)))
 	}
 	return out
 }

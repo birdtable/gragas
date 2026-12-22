@@ -312,6 +312,18 @@
     "summary": ""
   },
   {
+    "name": "ReportDocumentProjectChecksState",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "ReportDocumentProjectChecks",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "ReportDocumentWiring",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
@@ -433,6 +445,18 @@
   },
   {
     "name": "SarifDocumentRuns",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "TrialsDocument",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": "The rules on trial, release by release (document)"
+  },
+  {
+    "name": "TrialsDocumentTrials",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""
@@ -787,6 +811,12 @@
   },
   {
     "name": "RulebookGovernance",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RulebookSettings",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""

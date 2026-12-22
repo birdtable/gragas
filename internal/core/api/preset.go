@@ -59,6 +59,7 @@ type presetsMade struct {
 	dir         string
 	files       []PresetFile
 	handWritten []string
+	notes       []string // the generation's, for a person to read
 }
 
 // presetFiles is every tool's preset file as the book at root generates it,
@@ -104,7 +105,7 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 	if err != nil {
 		return presetsMade{}, err
 	}
-	made.dir = in.rep.Dir
+	made.dir, made.notes = in.rep.Dir, gen.Notes
 	for _, tool := range listed {
 		// a listed tool a plugin serves is a finding of the load, so the
 		// run ended above; this keeps the answer to the tools nothing writes
@@ -125,7 +126,20 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 // own preset is written again on every run, save a copy-once file whose mark
 // its owner removed (owned).
 func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
-	first, err := presetPlan(ctx, p, ask.Root)
+	return PresetWithLists(ctx, p, ask, PresetReport{})
+}
+
+// PresetWithLists is Preset that writes too the upstream lists ReadUpstreamLists
+// read into rep.
+func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep PresetReport) (*Change, *model.Refusal, error) {
+	plan := func(ctx context.Context) (presetPlanned, error) {
+		m, err := presetPlan(ctx, p, ask.Root)
+		if err != nil {
+			return m, err
+		}
+		return m, rep.planLists(p, ask.Root, &m)
+	}
+	first, err := plan(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,7 +148,7 @@ func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *m
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
 		Scope: first.paths,
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			m, err := presetPlan(ctx, p, ask.Root)
+			m, err := plan(ctx)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -196,6 +210,9 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlann
 		lines = []string{"nothing to write: every preset file is what the book makes"}
 	}
 	out.sections = []model.Section{{Title: "Preset files", Lines: lines}}
+	if len(made.notes) > 0 {
+		out.sections = append(out.sections, model.Section{Title: "Notes", Lines: made.notes})
+	}
 	return out, nil
 }
 

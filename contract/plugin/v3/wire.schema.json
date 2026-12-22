@@ -249,6 +249,10 @@
       "$ref": "#/$defs/config"
      }
     },
+    "config_path": {
+     "$ref": "#/$defs/path",
+     "description": "one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused"
+    },
     "have": {
      "type": "array",
      "maxItems": 48,
@@ -646,6 +650,30 @@
     "path": {
      "type": "string",
      "maxLength": 1024
+    },
+    "refusals": {
+     "type": "array",
+     "description": "every refusal of a preset, the first one met first, then the rest sorted by path, then message, as text (/entries/10 before /entries/2); only with code refused, of the preset op, to an engine that has the feature refusal-list. message and path are those of the first item. Past 100 the last message says how many are not listed",
+     "maxItems": 100,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "path",
+       "message"
+      ],
+      "properties": {
+       "path": {
+        "type": "string",
+        "maxLength": 1024
+       },
+       "message": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       }
+      }
+     }
     }
    }
   },

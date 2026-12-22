@@ -112,10 +112,31 @@ type RefusedError struct {
 
 func (e *RefusedError) Error() string { return "refused: " + e.Reason }
 
+// A UsageError is a plan error a command chooses to end its run on the closing
+// word "usage", with the tree as it was: what was given names something that
+// what the plan read does not have. Run maps it as it maps a NotReadyError.
+type UsageError struct {
+	// Reason is what was given and what there is to give, as the closing line
+	// says it.
+	Reason string
+	// Hint is the line to type; empty, it is the command again.
+	Hint string
+}
+
+func (e *UsageError) Error() string { return "usage: " + e.Reason }
+
 // planFailed ends the run on what a plan or render function returned: not
-// ready for a NotReadyError, refused for a RefusedError, failed (plan) for any
-// other error, with msg saying what was being done.
+// ready for a NotReadyError, refused for a RefusedError, usage for a
+// UsageError, failed (plan) for any other error, with msg saying what was being
+// done.
 func (r *run) planFailed(err error, msg string) Outcome {
+	if use, ok := errors.AsType[*UsageError](err); ok {
+		hint := use.Hint
+		if hint == "" {
+			hint = r.s.Command
+		}
+		return r.refusal(model.Usage, use.Reason, nil, hint)
+	}
 	if ref, ok := errors.AsType[*RefusedError](err); ok {
 		hint := ref.Hint
 		if hint == "" {
