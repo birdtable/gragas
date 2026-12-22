@@ -3,7 +3,9 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -184,20 +186,10 @@ func releaseBuildProblems(script string, cross []string) []string {
 	if !strings.Contains(build, `if [ "${GITHUB_JOB:-}" = rebuild ]; then`+"\n      GOCACHE=\"$RUNNER_TEMP/cache-rebuild\"\n") {
 		out = append(out, "release-build.sh's rebuild does not build with a cache of its own")
 	}
-	if strings.Contains(script, "-Wl,-no_uuid") {
-		out = append(out, "release-build.sh links the darwin binary with -no_uuid, and macOS refuses to start a binary without an LC_UUID")
-	}
 	_, engine, _ := strings.Cut(script, "\n  engine)\n")
 	engine, _, _ = strings.Cut(engine, "\n  prebuild)\n")
-	for _, want := range []string{
-		"\n        unset CGO_LDFLAGS\n",
-		"\n        uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"\n",
-		`-ldflags "-buildid= $uuid -X main.version=`,
-		"\n    \"$out\" version\n",
-	} {
-		if !strings.Contains(engine, want) {
-			out = append(out, "release-build.sh's engine lacks "+strings.TrimSpace(want)+": macOS starts no binary without an LC_UUID")
-		}
+	if !strings.Contains(engine, "\n    \"$out\" version\n") {
+		out = append(out, "release-build.sh's engine lacks \"$out\" version: the binary it built is not started")
 	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
@@ -389,18 +381,14 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		script, says string
 	}{
-		"a snapshot build":           {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
-		"the proxy on":               {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
-		"a system dropped":           {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
-		"a warm rebuild":             {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
-		"verify ahead of check":      {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
-		"a darwin link with no uuid": {plant(script, "        ext=\"\"\n        unset", "        ext=\"-Wl,-no_uuid\"\n        unset"), "without an LC_UUID"},
-		"go-release's flags kept":    {plant(script, "        unset CGO_LDFLAGS\n", ""), "lacks unset CGO_LDFLAGS"},
-		"no uuid of the commit's":    {plant(script, "uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"", `uuid=""`), "lacks uuid="},
-		"the uuid not linked in":     {plant(script, "-buildid= $uuid ", "-buildid= "), "lacks -ldflags"},
-		"the engine never started":   {plant(script, "    \"$out\" version\n", ""), "lacks \"$out\" version"},
-		"no engine held":             {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
-		"no verify":                  {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
+		"a snapshot build":         {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
+		"the proxy on":             {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
+		"a system dropped":         {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
+		"a warm rebuild":           {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
+		"verify ahead of check":    {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
+		"the engine never started": {plant(script, "    \"$out\" version\n", ""), "lacks \"$out\" version"},
+		"no engine held":           {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
+		"no verify":                {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
 	} {
 		got := strings.Join(releaseBuildProblems(c.script, cross), "\n")
 		if !strings.Contains(got, c.says) {
@@ -522,5 +510,60 @@ func TestTheEngineBuildNeedsNoTag(t *testing.T) {
 		if err == nil || !strings.Contains(string(out), tc.says) {
 			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
 		}
+	}
+}
+
+// noUUIDProblems: no script of ours and no linker input given to go-release holds -no_uuid. macOS starts
+// no binary without an LC_UUID.
+func noUUIDProblems(scripts map[string]string, calls map[string]string) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(scripts)) {
+		if strings.Contains(scripts[name], "-no_uuid") {
+			out = append(out, name+" holds -no_uuid")
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(calls)) {
+		var w releaseWorkflow
+		if err := decodeWorkflow(calls[name], &w); err != nil {
+			return append(out, name+" does not parse: "+err.Error())
+		}
+		for _, job := range slices.Sorted(maps.Keys(w.Jobs)) {
+			for _, input := range []string{"cgo-ldflags", "cgo-ldflags-darwin"} {
+				if strings.Contains(w.Jobs[job].With[input], "-no_uuid") {
+					out = append(out, name+" gives go-release "+input+" with -no_uuid")
+				}
+			}
+		}
+	}
+	return out
+}
+
+// TestNoLinkOfOursDropsTheUUID holds the scripts under .github/scripts and the two calls of go-release to
+// noUUIDProblems. Plants: the flag in a script, and in an input.
+func TestNoLinkOfOursDropsTheUUID(t *testing.T) {
+	t.Parallel()
+	entries, err := os.ReadDir(filepath.Join(root, ".github", "scripts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scripts, calls := map[string]string{}, map[string]string{}
+	for _, e := range entries {
+		scripts[e.Name()] = read(t, ".github/scripts/"+e.Name())
+	}
+	for _, f := range []string{releaseWorkflowFile, installRunFile} {
+		calls[f] = read(t, f)
+	}
+	if p := noUUIDProblems(scripts, calls); len(p) > 0 {
+		t.Error(strings.Join(p, "\n"))
+	}
+	planted := maps.Clone(scripts)
+	planted["release-build.sh"] += "ext=-Wl,-no_uuid\n"
+	if len(noUUIDProblems(planted, calls)) == 0 {
+		t.Error("the flag in a script: judged sound")
+	}
+	input := maps.Clone(calls)
+	input[releaseWorkflowFile] = strings.Replace(input[releaseWorkflowFile], "\n    with:\n", "\n    with:\n      cgo-ldflags-darwin: -Wl,-no_uuid\n", 1)
+	if len(noUUIDProblems(scripts, input)) == 0 {
+		t.Error("the flag in an input: judged sound")
 	}
 }
