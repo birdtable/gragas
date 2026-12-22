@@ -200,6 +200,8 @@ func (r *projectRead) nestedAt(rel string, isDir bool) error {
 		if isDir {
 			inner += "/"
 		}
+		// no file name is read back as a flag or a rule id
+		inner = "./" + inner
 	}
 	return &loadNotReady{&project.InNested{Path: rel, Folder: folder, Line: []string{"gragas", "explain", inner}}}
 }

@@ -81,7 +81,10 @@ func NestedAbove(tree port.Tree, names port.FileNames, l Loaded, dir string) Nes
 	own := path.Base(path.Dir(l.PinPath))
 	var paths []string
 	for ; dir != "." && dir != ""; dir = path.Dir(dir) {
-		paths = append(paths, path.Join(dir, own))
+		// a folder that is not there has no pin to speak of
+		if _, err := tree.Stat(l.Root, path.Join(dir, own)); !errors.Is(err, fs.ErrNotExist) {
+			paths = append(paths, path.Join(dir, own))
+		}
 	}
 	return NestedOf(tree, names, l, paths)
 }
