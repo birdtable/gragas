@@ -329,7 +329,7 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 		}
 		out.Files = append(out.Files, Entry{Path: e.Path, Digest: digest.Hex(data)})
 		if e.Path == BundlePath {
-			if out.Contract, out.Format, err = contractOf(data); err != nil {
+			if err = contractOf(data, &out); err != nil {
 				return List{}, err
 			}
 		}
@@ -345,28 +345,28 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 // contract field names the contract the release is written to.
 const BundlePath = "bundle.json"
 
-// contractOf is the contract version of the bundle's bytes, its own
-// top-level "contract" member, and the rulebook format, its top-level
-// "format" member: 0 when the bundle states none yet.
-func contractOf(bundle []byte) (string, int, error) {
+// contractOf sets on out the contract version of the bundle's bytes, its own
+// top-level "contract" member, the rulebook format, its top-level "format"
+// member (0 when the bundle states none yet), and the parsed bundle.
+func contractOf(bundle []byte, out *List) error {
 	doc, err := ordered.ParseStrict(bundle)
 	head, ok := doc.(*ordered.Map)
 	if err != nil || !ok {
-		return "", 0, refuse(FileNotPlain, "%s is not a JSON document with a \"contract\" member", BundlePath)
+		return refuse(FileNotPlain, "%s is not a JSON document with a \"contract\" member", BundlePath)
 	}
 	contract, isText := head.Val("contract").(string)
 	if !isText || !contractForm(contract) {
-		return "", 0, refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
+		return refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
 	}
-	format := 0
 	if v, has := head.Get("format"); has {
 		n, ok := v.(int64)
 		if !ok || n < 0 || n >= 1<<31 {
-			return "", 0, refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, clip(ordered.Repr(v)))
+			return refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, clip(ordered.Repr(v)))
 		}
-		format = int(n)
+		out.Format = int(n)
 	}
-	return contract, format, nil
+	out.Contract, out.Bundle = contract, doc
+	return nil
 }
 
 // contractReads ends not ready on a contract of any other major than this
