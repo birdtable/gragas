@@ -657,3 +657,5 @@ changes:
     reason: "model.PresetStop gains Cause and Unwrap: a preset run that stops over a release names the error it stopped on, so its caller can tell a release refused from another stop. Experimental."
   - step: "adcaefb97fdce7426689d9d4c5c73a13b0ebac7bae0920f43b25be461400a80d"
     reason: "the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental."
+  - step: "7708e89b67b37accf1dd04584cb6ca68f7cd8e431984e7b274e2b25591488753"
+    reason: "init prints every wiring line of a plugin: model gains WiringSetting and WiringRun, both in WiringKinds; experimental"

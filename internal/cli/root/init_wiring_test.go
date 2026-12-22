@@ -24,10 +24,12 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 	}
 	return model.ProjectWiring{Schema: model.ProjectWiringSchema, Lines: []model.WiringLine{
 		{Kind: model.WiringImport, Tool: "stylist", Text: "presets/stylist.json", Where: "the config of stylist at /extends, as a list"},
+		{Kind: model.WiringSetting, Tool: "vet", Text: ".gragas/presets/vet/vet.conf", Where: "the config of vet at /files, as a list"},
 		{Kind: model.WiringInstall, Tool: "stylist", Text: line("npm", "install", "--save-dev", "stylist@latest"), Where: "a shell, run once, to get stylist"},
+		{Kind: model.WiringRun, Tool: "vet", Text: "$(go tool vet) run", Where: "a shell in the project, to run vet yourself"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: line("gragas", "check"), Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: line("gragas", "check"), Where: "the pre-push hook"},
-		{Kind: model.WiringCI, Text: line("gragas", "check"), Where: "one step of your CI"},
+		{Kind: model.WiringCI, Text: line("gragas", "check", "--fail-on", string(model.GateInstalledFileDiffers), "--fail-on", string(model.GateUpgradeOwed)), Where: "one step of your CI"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
 	}}

@@ -192,9 +192,6 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		return s.usage(err.Error(), helpLine(cmd))
 	}
 	form.Releases = s.releases(true, line)
-	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
-		return s.wiringEnded(cmd, err)
-	}
 	// a content hash nobody gave is in the lines too, so a tag moved after the
 	// plan is refused by the line to apply, not followed
 	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
@@ -203,6 +200,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 			return s.usage(err.Error(), helpLine(cmd))
 		}
 		form.Releases = s.releases(true, line)
+	}
+	if form.Wiring, err = s.projectWiring(ctx, form, root, f.tools); err != nil {
+		return s.wiringEnded(cmd, err)
 	}
 	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
 	if err != nil {
