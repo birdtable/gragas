@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"maps"
@@ -181,7 +182,7 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 	if r.closed {
 		return model.StoreRows{}, fmt.Errorf("store: select: %w", port.ErrClosed)
 	}
-	a, err := r.run.Run(ctx, q, params...)
+	a, err := r.run.Run(ctx, q, bound(params)...)
 	if errors.Is(err, query.ErrNotOneSelect) || refusedByEngine(err) {
 		return model.StoreRows{}, fmt.Errorf("store: select: %w", errors.Join(port.ErrNotSelect, err))
 	}
@@ -189,6 +190,19 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 		return model.StoreRows{}, fmt.Errorf("store: select: %w", err)
 	}
 	return answer(a), nil
+}
+
+// bound is params as the driver takes them: a port.Named is bound to the
+// placeholder of its name, and every other value to one by its place.
+func bound(params []any) []any {
+	out := make([]any, len(params))
+	for i, p := range params {
+		out[i] = p
+		if n, ok := p.(port.Named); ok {
+			out[i] = sql.Named(n.Name, n.Value)
+		}
+	}
+	return out
 }
 
 // refusedByEngine is whether err is DuckDB's refusal of a SELECT that reaches

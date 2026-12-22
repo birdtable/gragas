@@ -240,6 +240,30 @@ func TestAHostileNameIsOnlyEverABoundValue(t *testing.T) {
 	unchanged(t, rb, before)
 }
 
+// TestANamedParamIsBoundToItsPlaceholder: a text and a list reach the
+// placeholders of their names whatever order they are given in, and a hostile
+// one is only ever a value. A name the query asks and nobody gave is refused.
+// Risk: a file name from outside read as part of the query, or bound to
+// another placeholder than its own. Planted: Named handed to the driver as it is.
+func TestANamedParamIsBoundToItsPlaceholder(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	hostile := "x'); DROP TABLE children; --"
+	q := `SELECT $who AS who, len($files) AS n, list_contains($files, $who) AS held`
+	got, err := rb.Select(t.Context(), q, port.Named{Name: "files", Value: []string{"a.go", hostile}}, port.Named{Name: "who", Value: hostile})
+	if want := [][]any{{hostile, int64(2), true}}; err != nil || !reflect.DeepEqual(got.Rows, want) {
+		t.Errorf("Select(%q) = %v, %v; want %v", q, got.Rows, err, want)
+	}
+	got, err = rb.Select(t.Context(), `SELECT p.parent_id FROM parents p WHERE list_contains($files, p.parent_id)`, port.Named{Name: "files", Value: []string{}})
+	if err != nil || len(got.Rows) != 0 {
+		t.Errorf("a list of none = %v, %v; want no row", got.Rows, err)
+	}
+	if got, err := rb.Select(t.Context(), `SELECT $other`, port.Named{Name: "who", Value: "x"}); err == nil {
+		t.Errorf("a name nobody gave = %v, <nil>; want a refusal", got)
+	}
+	unchanged(t, rb, before)
+}
+
 func TestAQueryPastALimitIsRefusedAndTheNextIsAnswered(t *testing.T) {
 	t.Parallel()
 	rb, before := guarded(t)

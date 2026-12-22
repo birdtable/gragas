@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas query \"<select>\"` answers one SELECT from the rules, each table of the rulebook a table of the query; in a project it reads the rulebook the pin names, and the project's own packages and files beside it. `--file` and `--files-from -` give the paths the query reads as `$files`, `--param name=value` gives a value it reads as `$name`, and `--json` prints one document. A query that writes, reads a file or the network, loads an extension or changes a setting is refused. A rulebook that is not kept as tables is not ready."
+time: 2026-12-22T08:30:00Z

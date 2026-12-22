@@ -1,0 +1,21 @@
+package kit
+
+import (
+	"context"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Queries are the operations of query, each one operation of the core, called
+// once. They read and change nothing.
+type Queries interface {
+	// Query answers q from the rulebook of the working folder. A query the
+	// store does not run is an error the command words.
+	Query(ctx context.Context, q model.QueryAsk) (model.QueryAnswer, error)
+	// QueryProject answers q from the rulebook the project around the working
+	// folder pins, and from the project's packages and files.
+	QueryProject(ctx context.Context, q model.QueryAsk) (model.QueryAnswer, error)
+	// QueryPaths reads standard input to its end, one path to a line; no line
+	// is an empty list and not nil.
+	QueryPaths(ctx context.Context) ([]string, error)
+}

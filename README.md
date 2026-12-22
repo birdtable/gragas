@@ -51,6 +51,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
 | `gragas explain` | Explain a rule or a tool entry by what holds it |
+| `gragas query` | Answer one question about the rules, asked in SQL |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas prove` | Run every rule's pairs through its tool and write the proof grid |
 | `gragas release` | Write the rulebook's release folder and print its fingerprint. Takes tag |
