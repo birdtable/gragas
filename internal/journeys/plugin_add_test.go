@@ -85,7 +85,7 @@ func TestPluginAddDryRunApplyAndASecondRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	inFolder := filepath.ToSlash(filepath.Join(in, "lint-b", "2.0.0"))
-	lock := filepath.Join(dir, "plugins", "lock.yaml")
+	lock := filepath.Join(dir, "plugins", "lock.json")
 	steps := []struct {
 		name string
 		args []string
@@ -119,7 +119,7 @@ func TestPluginAddDryRunApplyAndASecondRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	uitest.Golden(t, "plugin-add-lock", string(body))
-	for _, p := range []string{"plugins/lint-a/1.0.0/plugin.yaml", "plugins/lint-a/1.0.0/plugin.wasm", "plugins/lint-b/2.0.0/plugin.wasm"} {
+	for _, p := range []string{"plugins/lint-a/1.0.0/manifest.json", "plugins/lint-a/1.0.0/plugin.wasm", "plugins/lint-b/2.0.0/plugin.wasm"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
 			t.Errorf("the add left no %s: %v", p, err)
 		}
@@ -185,7 +185,7 @@ func TestPluginAddRefusals(t *testing.T) {
 		{"refused-locked-at-other-bytes", dir, []string{"plugin", "add", changed, "--apply"}},
 		{"refused-a-folder-the-lock-does-not-name", other, []string{"plugin", "add", plain, "--apply"}},
 	}
-	lockBefore, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.yaml"))
+	lockBefore, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestPluginAddRefusals(t *testing.T) {
 			uitest.Golden(t, "plugin-add-"+c.name+"-"+cols, tr)
 		}
 	}
-	lockAfter, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.yaml"))
+	lockAfter, err := os.ReadFile(filepath.Join(dir, "plugins", "lock.json"))
 	if err != nil || string(lockAfter) != string(lockBefore) {
 		t.Errorf("a refused add changed the lock: %v\n%s", err, lockAfter)
 	}

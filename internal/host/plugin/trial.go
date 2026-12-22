@@ -20,7 +20,7 @@ import (
 // bundle's module bound (pluginbundle.DefaultBounds) is refused before it is
 // compiled, as Open's never reaches the compiler: Open's bytes come from a
 // read held to that bound, and Try's from whoever calls it.
-func (h *Host) Try(ctx context.Context, m plugin.Manifest, wasm []byte) (port.Trial, error) {
+func (h *Host) Try(ctx context.Context, m plugin.Tool, wasm []byte) (port.Trial, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (h *Host) Try(ctx context.Context, m plugin.Manifest, wasm []byte) (port.Tr
 // compiled is wasm compiled in the host's runtime and held by compile, as
 // the plugin of manifest m: what Open answers once the bundle is judged and
 // approved, and Try at once.
-func (h *Host) compiled(ctx context.Context, m plugin.Manifest, wasm []byte) (*opened, error) {
+func (h *Host) compiled(ctx context.Context, m plugin.Tool, wasm []byte) (*opened, error) {
 	rt, wasi, err := h.runtime(ctx)
 	if err != nil {
 		return nil, err

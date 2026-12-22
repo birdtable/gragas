@@ -3,6 +3,7 @@ package contracttest
 import (
 	"errors"
 	"io/fs"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -75,11 +76,11 @@ func Links(t *testing.T, build LinksMaker) {
 		{"a link below a real folder", "deep/via/config", "deep/via"},
 	}
 	for _, c := range cases {
-		t.Run(c.name+" is refused for Replace, Append, Remove and Read", func(t *testing.T) {
+		t.Run(c.name+" is refused for Replace, ReplaceFrom, Remove and Read", func(t *testing.T) {
 			tr, w, root := open(t)
 			refusedAt(t, "Read", c.path, c.link, func() error { _, err := tr.Read(root, c.path); return err })
 			refusedAt(t, "Replace", c.path, c.link, func() error { return w.Replace(root, c.path, []byte("x\n")) })
-			refusedAt(t, "Append", c.path, c.link, func() error { return w.Append(root, c.path, []byte("x")) })
+			refusedAt(t, "ReplaceFrom", c.path, c.link, func() error { return w.ReplaceFrom(root, c.path, strings.NewReader("x\n")) })
 			refusedAt(t, "Remove", c.path, c.link, func() error { return w.Remove(root, c.path) })
 			for p, want := range LinkFiles() {
 				holds(t, tr, root, p, want)
@@ -95,17 +96,13 @@ func Links(t *testing.T, build LinksMaker) {
 		if err := w.Replace(root, "real/HEAD", []byte("new\n")); err != nil {
 			t.Errorf("Replace(real/HEAD) = %v", err)
 		}
-		if err := w.Append(root, "real/config", []byte("more")); err != nil {
-			t.Errorf("Append(real/config) = %v", err)
-		}
 		if err := w.Replace(root, "deep/fresh/b.txt", []byte("b\n")); err != nil {
 			t.Errorf("Replace(deep/fresh/b.txt) = %v", err)
 		}
-		if err := w.Append(root, "beside.txt", []byte("more")); err != nil {
-			t.Errorf("Append(beside.txt) = %v", err)
+		if err := w.Replace(root, "beside.txt", []byte("beside\nmore\n")); err != nil {
+			t.Errorf("Replace(beside.txt) = %v", err)
 		}
 		holds(t, tr, root, "real/HEAD", "new\n")
-		holds(t, tr, root, "real/config", "config\nmore\n")
 		holds(t, tr, root, "deep/fresh/b.txt", "b\n")
 		holds(t, tr, root, "deep/a.txt", "a\n")
 		holds(t, tr, root, "beside.txt", "beside\nmore\n")

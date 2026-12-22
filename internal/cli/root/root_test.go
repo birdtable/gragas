@@ -102,7 +102,7 @@ func TestADryRunWritesNothingAndEndsOnTheApplyLine(t *testing.T) {
 func TestAFailedWriteNamesTheRun(t *testing.T) {
 	t.Parallel()
 	code, sc, _ := cacheRun(t.Context(), t, world(t), func(p *Process) {
-		p.World.Journal = sweepFails{p.World.Journal}
+		p.World.FileJournal = sweepFails{p.World.FileJournal}
 	}, "--apply")
 	said := sc.output()
 	if code != exit.Failed || !strings.Contains(said, "disk full") || !strings.Contains(said, "(run ") {
@@ -110,12 +110,10 @@ func TestAFailedWriteNamesTheRun(t *testing.T) {
 	}
 }
 
-// sweepFails is a journal whose every sweep fails, as a full disk would.
-type sweepFails struct{ port.Journal }
+// sweepFails is a file journal whose every forget fails, as a full disk would.
+type sweepFails struct{ port.FileJournal }
 
-func (sweepFails) Sweep(context.Context, model.Root) (int, error) {
-	return 0, errors.New("disk full")
-}
+func (sweepFails) Forget(model.Root, string) error { return errors.New("disk full") }
 
 func TestARunThatWritesNeedsAStateFolder(t *testing.T) {
 	t.Parallel()
@@ -165,8 +163,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "waive", "withdraw"}) {
-		t.Errorf("writing commands = %v, want [baseline clear fixture fetch init recover add approve record upgrade preset prove release tag waive withdraw]", writing)
+	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "edit", "new", "retire", "waive", "withdraw"}) {
+		t.Errorf("writing commands = %v, want [baseline clear fixture fetch init recover add approve record upgrade preset prove release tag edit new retire waive withdraw]", writing)
 	}
 }
 

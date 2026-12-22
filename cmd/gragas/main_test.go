@@ -50,21 +50,21 @@ func newTree(t *testing.T) *hostfs.Tree {
 	return tr
 }
 
-// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal and the file journal the configured
+// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock and the
+// file journal the configured
 // mounts, as it hands the sandbox and git, so their walks of the state folder
 // trust a nosuid disk GRAGAS_MOUNTS names, as every other walk does. Risk: a
 // state folder on such a disk refused, with a fix line that names the
-// setting the person already set. Planted: one of the three left without
+// setting the person already set. Planted: one of the two left without
 // them (red here).
 func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	t.Parallel()
 	cfg := config.Config{StateDir: t.TempDir(), Mounts: []string{"/work/disk"}}
 	w := world(nil, cfg)
 	l, lok := w.Lock.(*hostfs.Lock)
-	j, jok := w.Journal.(hostfs.Journal)
 	f, fok := w.FileJournal.(hostfs.FileJournal)
-	if !lok || !jok || !fok || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) {
-		t.Errorf("the lock, the journal and the file journal trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, f.Mounts}, cfg.Mounts)
+	if !lok || !fok || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) {
+		t.Errorf("the lock and the file journal trust %v; want each to trust the configured %v", [][]string{l.Mounts, f.Mounts}, cfg.Mounts)
 	}
 }
 
@@ -107,8 +107,8 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 	at, machine := path.Join(root, "lint-a"), path.Join(root, "machine", "lint-a")
 	cfg := config.Config{Settings: config.Settings{ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": at}}},
 		Machine: config.Machine{Tools: map[string]string{"lint-a@1.0.0": machine}}}
-	grant := plugin.Manifest{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{"--version"}}}}}
-	scope := func(m plugin.Manifest) plugin.Scope {
+	grant := plugin.Tool{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{"--version"}}}}}
+	scope := func(m plugin.Tool) plugin.Scope {
 		return plugin.Scope{Manifest: m, Root: model.Root(root), OwnPlace: true, Floor: plugin.LevelIsolated,
 			Note:    func(context.Context, plugin.Noted) error { return nil },
 			Scratch: model.Scratch{Dir: filepath.ToSlash(t.TempDir()), Level: model.Isolated, Seconds: 60}}
@@ -117,7 +117,7 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 	if tried := "tried settings " + at + ", tools-file " + machine; !errors.Is(err, port.ErrStepNotReady) || !strings.Contains(err.Error(), tried) {
 		t.Errorf("Bind of a tool the settings and the tools file place at nothing: %v, want not ready, naming %q", err, tried)
 	}
-	none := plugin.Manifest{Tool: "lint-a"}
+	none := plugin.Tool{Tool: "lint-a"}
 	if _, err := tools(cfg, 0).Bind(t.Context(), scope(none)); !errors.Is(err, port.ErrGrant) {
 		t.Errorf("Bind of a manifest that grants no program for its tool: %v, want port.ErrGrant", err)
 	}

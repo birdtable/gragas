@@ -92,7 +92,7 @@ func hashedPaths() []string {
 		"internal/journeys/testdata/crash-x.golden",
 		"explorer/packages/tokens/fonts/ibm-plex-mono/LICENSE.txt",
 		"explorer/packages/tokens/fonts/PROVENANCE.json",
-		"internal/host/assets/fixture/projects/clean/.gragas/lock.yaml",
+		"internal/host/assets/fixture/projects/clean/.gragas/lock.json",
 		"internal/host/assets/fixture/base/bindings/std-errors-1.yaml",
 	}
 }

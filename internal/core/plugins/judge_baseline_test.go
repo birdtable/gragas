@@ -10,7 +10,7 @@ import (
 
 // counting is the good manifest with a baseline and the feature tool-baseline
 // needed: the shape of a tool that keeps a file -> rule -> {count} file.
-func counting() plugin.Manifest {
+func counting() plugin.Tool {
 	m := good()
 	m.Needs = []string{plugin.FeatureToolBaseline}
 	m.Baseline = &plugin.ToolBaseline{Format: plugin.BaselineFormatJSON, Each: []string{"*", "*"}, Count: []string{"count"}}
@@ -27,7 +27,7 @@ func counting() plugin.Manifest {
 func TestJudgeHoldsABaselineToTheFeature(t *testing.T) {
 	t.Parallel()
 	m := counting()
-	var back plugin.Manifest
+	var back plugin.Tool
 	if err := back.FromCanon(m.ToCanon()); err != nil {
 		t.Fatalf("the generated types refuse the manifest with a baseline: %v", err)
 	}
@@ -35,15 +35,15 @@ func TestJudgeHoldsABaselineToTheFeature(t *testing.T) {
 		t.Fatalf("Judge = %v, want nil", err)
 	}
 	for name, row := range map[string]struct {
-		plant      func(m *plugin.Manifest)
+		plant      func(m *plugin.Tool)
 		path, says string
 	}{
 		"a baseline with no tool-baseline in needs": {
-			func(m *plugin.Manifest) { m.Needs = []string{} },
+			func(m *plugin.Tool) { m.Needs = []string{} },
 			"/baseline", "needs does not name tool-baseline",
 		},
 		"tool-baseline in needs with no baseline": {
-			func(m *plugin.Manifest) { m.Baseline = nil },
+			func(m *plugin.Tool) { m.Baseline = nil },
 			"/needs/0", "holds no baseline",
 		},
 	} {

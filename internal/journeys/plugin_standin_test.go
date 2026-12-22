@@ -29,8 +29,8 @@ func TestPluginOnStandinRefusesWhatTheHostWillNotOpen(t *testing.T) {
 	}{
 		{"plugin-standin-not-approved", recordOpts{unapproved: true}, false, record, 5, []string{"not approved", "gragas plugin approve standin@1.0.0"}},
 		{"plugin-standin-a-clone", recordOpts{}, true, record, 5, []string{"not approved", "gragas plugin approve standin@1.0.0"}},
-		{"plugin-standin-wrong-contract", recordOpts{contract: "1", unadded: true}, false, add, 1, []string{"of contract 1", "this gragas reads contract 2"}},
-		{"plugin-standin-missing-feature", recordOpts{needs: "[nonesuch]"}, false, record, 1, []string{"needs a feature the engine lacks", "nonesuch"}},
+		{"plugin-standin-wrong-contract", recordOpts{contract: "1", unadded: true}, false, add, 1, []string{"of contract 1", "this gragas reads contract 3"}},
+		{"plugin-standin-missing-feature", recordOpts{needs: `["nonesuch"]`}, false, record, 1, []string{"needs a feature the engine lacks", "nonesuch"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

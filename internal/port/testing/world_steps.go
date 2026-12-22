@@ -198,7 +198,7 @@ func (r stepRunner) program(ctx context.Context, round, step int, id string) (mo
 
 // grantOf is the versions and the version argv of the grant id of m;
 // ErrGrant for none.
-func grantOf(m plugin.Manifest, id string) (versions string, argv []string, err error) {
+func grantOf(m plugin.Tool, id string) (versions string, argv []string, err error) {
 	for _, p := range m.Programs {
 		switch {
 		case p.Found != nil && p.Found.ID == id:

@@ -10,8 +10,7 @@ import (
 	"github.com/birdtable/go-console/uitest"
 
 	"github.com/birdtable/go-files/filestest"
-
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // The three repository checks below a pin: the names, the
@@ -24,7 +23,7 @@ func repoBook() map[string]string {
 	rules := "format: 3\npart: go\nconcern: errors\nrules:\n"
 	for i, key := range []string{"names", "link", "fold", "debt", "directive"} {
 		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold %s.\n    strength: must\n    status: active\n    origin: authored\n"+
-			"    sources:\n      - {ref: effective-go, backs: statement}\n    bindings:\n"+
+			"    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n"+
 			"      - {tool: gragas, target: config, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, key, key)
 	}
 	b["language/go/rules/errors.yaml"] = rules
@@ -41,7 +40,7 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 	dir, env = t.TempDir(), ruleEnv(t)
 	copyTree(t, filepath.Join(moduleRoot(), "internal/core/api/testdata/tiers/clean"), dir)
 	files := map[string]string{
-		".gragas/pin.yaml": "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n",
+		".gragas/pin.json": bookPin,
 		"a.go":             "package p\n",
 		"notes.md":         "Notes of the project.\n",
 	}
@@ -53,7 +52,8 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 	filestest.WriteFile(t, list, []byte("zorbquux\n"))
 	env["GRAGAS_NAMES_FILE"], env["GRAGAS_BASE_REF"] = list, gateBase
 	gitIn(t, dir, env, "init", "-q")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
 	return dir, env

@@ -2,10 +2,11 @@
 // it (arch.ports.1, arch.ports.10): every effect a run asks for, a file read
 // or replaced, a line journalled, a tag read, a tool run, the time, a
 // question asked, is a method of an interface here, and one package under
-// internal/host fills it. There are twenty ports: the sixteen declared in
+// internal/host fills it. There are twenty-one ports: the seventeen declared in
 // this file, which include Owned, FileNames, Trust, Steps and Bundles (Tool
 // went, its finds and runs being Steps'), Plugins, declared in plugin.go,
-// FileJournal, declared in filejournal.go, and Store, declared in store.go. Each is one
+// FileJournal, declared in filejournal.go, Dependencies, declared in
+// dependencies.go, and Store, declared in store.go. Each is one
 // subject, named by a singular noun, narrow, in the core's verbs. A method
 // says nothing about how an adapter does it, and no field or name here is one
 // platform's (arch.ports.5).
@@ -19,7 +20,7 @@
 // matches fs.ErrNotExist, a path that leaves its root matches ErrOutside, a
 // host path Within or Written is handed that is not clean matches
 // ErrNotClean, one whose last part is a link matches ErrLinked, a file
-// ReadSoleWithin finds with more than one name matches ErrManyNames, a
+// ReadWithin of SoleName finds with more than one name matches ErrManyNames, a
 // lock that is held matches ErrHeld, a folder written by its path that
 // another account owns matches ErrNotOwner, and a port its platform cannot
 // serve matches ErrUnavailable. Anything else is the adapter's own failure and
@@ -29,6 +30,7 @@ package port
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"time"
 
@@ -59,8 +61,8 @@ var ErrNotClean = errors.New("the path is not clean")
 // and renames it over replaces the link itself.
 var ErrLinked = errors.New("the path's last part is a link")
 
-// ErrManyNames is what Tree.ReadSoleWithin's error matches when the file at the
-// path has more than one name, by hard links. Such a file is changed under
+// ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when
+// the file at the path has more than one name, by hard links. Such a file is changed under
 // every name it has, so a judge that read it by one name would let an edit
 // through the others go unjudged.
 var ErrManyNames = errors.New("the file has more than one name")
@@ -79,11 +81,6 @@ var ErrNoBase = errors.New("no one merge base")
 // ErrNotFetched is what Medium.Held's error matches when the releases
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
-
-// ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld
-// matches when the file does not hold what the caller named. Nothing was
-// written or removed.
-var ErrChanged = errors.New("the file changed since it was read")
 
 // ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the
 // folder they write in by its path, the root or the state folder, is owned by
@@ -116,7 +113,7 @@ var ErrNotHeld = errors.New("this system can neither hold nor read the run's mem
 // account may read whole.
 var ErrNotOwned = errors.New("another account owns the file or can write it")
 
-// ErrCarried is what each method of Trust, Journal and Lock answers, matching
+// ErrCarried is what each method of Trust, FileJournal and Lock answers, matching
 // this, when the state folder it keeps its records in lies inside a folder
 // whose files another person may have written: the working folder, the
 // repository around it, the root the call names, or gragas's cache folder,
@@ -124,7 +121,7 @@ var ErrNotOwned = errors.New("another account owns the file or can write it")
 // copy there would come with the clone to every machine it is cloned to, or be
 // the rulebook author's, and an open run planted there would be rolled back
 // into the root by the next run that writes, so nothing is read, made or taken
-// there. The Journal and the Lock judge only a state folder a variable moved:
+// there. The FileJournal and the Lock judge only a state folder a variable moved:
 // the account's own, under the home the system records, no clone and no
 // rulebook chooses.
 var ErrCarried = errors.New("the state folder lies in a folder this run works in or fetches rulebooks into")
@@ -174,19 +171,24 @@ type Tree interface {
 	// leaves the root ErrOutside, and a folder is an error. An empty file is
 	// a nil or empty slice, never an error.
 	Read(root model.Root, path string) ([]byte, error)
-	// ReadSoleWithin answers the whole content of the file at path as Read
-	// does, when that path is the file's one name and the file holds at most
-	// max bytes. It counts the file's names through the handle it then reads
-	// by, and reads no more than max+1 bytes from it, so the bytes answered are
-	// those of the file counted and a file that grew past its bound is never
-	// read whole. A file with more than one name, by hard links, matches
-	// ErrManyNames; one with more than max bytes matches
-	// pluginbundle.ErrOverBound; each answers no bytes. A count the system will
-	// not give is an error, never a sole name. A name made after the count is
-	// not seen. A max outside [0, MaxInt64) is no
-	// bound and is refused, with no bytes, before the file is opened: never read
-	// as unbounded, and max+1 never overflows.
-	ReadSoleWithin(root model.Root, path string, max int64) ([]byte, error)
+	// ReadWithin answers the whole content of the file at path as Read does,
+	// when the file holds at most max bytes, by the names names allows. It
+	// reads no more than max+1 bytes from the handle it opened, so the bytes
+	// answered are those of the file it opened, and a file that grew past its
+	// bound after its size was taken is never read whole. A file with more than
+	// max bytes matches pluginbundle.ErrOverBound and answers no bytes.
+	//
+	// With SoleName, the file is read only when path is its one name: the
+	// names are counted through the handle it then reads by, and a file with
+	// more than one name, by hard links, matches ErrManyNames and answers no
+	// bytes. A count the system will not give is an error, never a sole name,
+	// and a name made after the count is not seen. With AnyName, the file is
+	// read by any of its names, as a package manager's store links them.
+	//
+	// A max outside [0, MaxInt64) is no bound, and a names that is neither is
+	// no rule: each is refused, with no bytes, before the file is opened, never
+	// read as unbounded, and max+1 never overflows.
+	ReadWithin(root model.Root, path string, max int64, names Names) ([]byte, error)
 	// Stat answers the entry at path, slash-separated and relative to root,
 	// as Read reads it: a size in bytes, never nil. A missing path matches
 	// fs.ErrNotExist, and an empty path is the root itself.
@@ -235,6 +237,18 @@ type Tree interface {
 	// an error, never an empty view.
 	FS(root model.Root) (fs.FS, error)
 }
+
+// Names says by which names Tree.ReadWithin reads a file. The zero value is
+// SoleName, the stricter. A value that is neither is refused by every adapter,
+// which compares it to the two itself: the port holds no method.
+type Names uint8
+
+const (
+	// SoleName reads a file only by its one name, and refuses one with more.
+	SoleName Names = iota
+	// AnyName reads a file by any of its names.
+	AnyName
+)
 
 // Owned reads the one kind of file that lies outside every root: a file the
 // settings name by an absolute path, read whole, only when this account or
@@ -375,8 +389,9 @@ type Steps interface {
 	CachesLeft() (int, error)
 }
 
-// Writer replaces files inside a root, appends to them and removes one. It
-// is the only port that writes a file.
+// Writer replaces files inside a root, and removes one, where no run of the
+// file journal is wanted: a cache, a release folder, a contract's files. A
+// root's files a command changes are written through the FileJournal.
 type Writer interface {
 	// Replace makes the file at path, slash-separated and relative to root,
 	// hold data, making its folder when it is missing. A reader sees the old
@@ -386,36 +401,20 @@ type Writer interface {
 	// is refused and matches ErrNotOwner; a failed write leaves the old
 	// file whole.
 	Replace(root model.Root, path string, data []byte) error
-	// Append adds lines and one newline to the file at path, in one write,
-	// ending a torn last line first. lines is one line, or several joined by a
-	// newline, none of them empty when there are several, and no newline ends
-	// it: a plan that has several lines to add adds them together, so a write
-	// that is cut short leaves the lines it made or none of them to the
-	// journal's roll-back. The file is made when it is missing. A nil line is
-	// an empty line. A newline at either end, or two together, is an error and
-	// writes nothing.
-	Append(root model.Root, path string, lines []byte) error
+	// ReplaceFrom is Replace with the file's bytes read from src until
+	// io.EOF, so a file of any size is put in place without being held in
+	// memory whole. A src that gives no bytes makes an empty file; a nil src
+	// is refused. An error from src is returned matching it by errors.Is and
+	// leaves the old file whole, as every failed write does. The path, the
+	// root and the refusals are Replace's.
+	ReplaceFrom(root model.Root, path string, src io.Reader) error
 	// Remove takes away the one regular file at path, slash-separated and
-	// relative to root, so a roll-back undoes a file a run made. A file that
-	// is not there is no error, so a roll-back can be run again. A folder, a
-	// link or anything that is not a file is refused and stays; a link is
-	// never followed. A path that leaves the root is refused and matches
-	// ErrOutside. The folder that held the file stays.
+	// relative to root. A file that is not there is no error, so a sweep can
+	// be run again. A folder, a link or anything that is not a file is
+	// refused and stays; a link is never followed. A path that leaves the
+	// root is refused and matches ErrOutside. The folder that held the file
+	// stays.
 	Remove(root model.Root, path string) error
-	// ReplaceHeld is Replace made only while the file at path holds what
-	// holds names: the digest of its bytes, or empty for no file there. A
-	// file that holds anything else, one that is there when holds is empty
-	// and one that is gone when it is not are refused, match ErrChanged, and
-	// nothing is written over them. A roll-back puts a file back through it,
-	// so a person's edit made since the roll-back read the file stays, except
-	// in the window go-files' write.IfHolds and write.RemoveIn name, between
-	// the second look and the write.
-	ReplaceHeld(root model.Root, path string, data []byte, holds model.Digest) error
-	// RemoveHeld is Remove made only while the file at path holds what holds,
-	// the digest of its bytes, names. A file that holds anything else, and
-	// one that is not there, are refused and match ErrChanged; an empty
-	// holds is an error. A roll-back takes a file a run made away through it.
-	RemoveHeld(root model.Root, path string, holds model.Digest) error
 }
 
 // Lock keeps two runs that write from writing at once. A run takes the run
@@ -452,69 +451,6 @@ type Lock interface {
 	// A hold that is not held, or the zero model.Hold, is an error and
 	// changes nothing; a lock is never released twice without an error.
 	Release(h model.Hold) error
-}
-
-// Journal keeps the record of a run that writes: its intent before the first
-// effect, its steps, the copies of the files it replaced and its close. It
-// cannot be rebuilt: a closed record is kept for the age the settings file
-// names, and the copies with it. A journal kept in a folder a clone carries is
-// refused by every method before a record or a copy is read or written there,
-// matching ErrCarried: a run planted there would otherwise be
-// rolled back into the root.
-type Journal interface {
-	// Append writes one record to the journal of root, in one write, before
-	// the caller makes the effect the record announces, and sets its Version,
-	// At and Root. A record with an empty Run, a Run that is not 1 to 64 letters,
-	// digits, dashes or underscores, an unknown Kind, or a Detail that is not one
-	// JSON value is refused, and so is a write that could not be made: the
-	// caller then makes no effect. A record of a run already in the journal
-	// reads it first, so a cancelled ctx refuses it; a rollback
-	// or a close that must be written after a cancel passes
-	// context.WithoutCancel.
-	Append(ctx context.Context, root model.Root, r model.Record) error
-	// Keep stores old, the content of the file at path before a run replaces
-	// it, beside the journal, under run, as bytes. A nil old is an empty copy.
-	// A second copy for the same run and path is refused with an error that names
-	// both, so a retry never stores the replaced bytes as the original; Kept
-	// still answers the first. A copy that cannot be stored is an error, and then
-	// the caller does not replace the file.
-	Keep(root model.Root, run, path string, old []byte) error
-	// Kept answers the bytes of the copy Keep stored for path under run, or an
-	// error matching fs.ErrNotExist when there is none. An empty copy is an
-	// empty slice, not an error.
-	Kept(root model.Root, run, path string) ([]byte, error)
-	// KeptAt answers where the copy Kept answers lies, as an absolute path
-	// outside root that a person can copy the bytes from by hand, or an error
-	// matching fs.ErrNotExist when there is none. It is shown to a person,
-	// and decides nothing (arch.ports.19).
-	KeptAt(root model.Root, run, path string) (string, error)
-	// Records answers every record of the journal of root, the runs in the
-	// order they began and each run's records in the order they were written,
-	// and how many lines or records were torn and skipped. A root with no
-	// journal is no records, 0 torn and no error. A record of a newer Version
-	// than model.RecordVersion is an error that names both versions, a
-	// model.NewerRecordError, and a journal of the older form release 1
-	// wrote is one naming the line, a model.OlderJournalError. A cancelled
-	// ctx is an error.
-	Records(ctx context.Context, root model.Root) (records []model.Record, torn int, err error)
-	// RecordsOf answers what Records answers for a root whose journal file
-	// holds data, the bytes a caller read of it: the same records in the
-	// same order, the same torn count and the same errors, the older form's
-	// naming no path. It opens nothing. No data is no records,
-	// 0 torn and no error. A journal whose state folder lies in a folder a
-	// clone carries is refused, matching ErrCarried, whatever data holds and
-	// with none, so a caller asks with none before it reads a journal file
-	// there.
-	RecordsOf(ctx context.Context, data []byte) (records []model.Record, torn int, err error)
-	// Sweep removes every run of root whose close record is older, in seconds
-	// by the Clock, than the age the settings file names: its records and
-	// the copies Keep stored under it. A run with no close is open and is
-	// never swept, whatever its age, since it may still need rolling back.
-	// It answers how many runs it removed. A journal it cannot read whole is an error and removes
-	// nothing, and so is a link at any component of a copy's path: no link
-	// is followed. The caller holds the root lock. A cancelled ctx is an
-	// error and removes nothing.
-	Sweep(ctx context.Context, root model.Root) (int, error)
 }
 
 // History reads a repository's own history, read-only. A rev is a tag, a
@@ -670,8 +606,12 @@ type Medium interface {
 	// Versions answers the versions the source at from holds, each
 	// major.minor.patch with no v, sorted by number; none is an empty list.
 	// A folder that holds a subfolder named no version leaves it out and says
-	// so in notes, one line each. A git source answers an error that names the
-	// form to give instead, a version stated: its tags are not listed.
+	// so in notes, one line each. A git source's versions are its tags named v
+	// and major.minor.patch, and a tag named otherwise is left out and noted
+	// as a folder is, at a URL or a path alike. A from that is no absolute
+	// path and no https:// or ssh:// URL is an error, and so is a source that
+	// is neither a versions folder nor a git repository, or that cannot be
+	// read or reached; no versions and no notes come with an error.
 	Versions(ctx context.Context, from string) (versions []string, notes []string, err error)
 	// Release brings the version of the source at from into the releases
 	// cache and answers what it placed: its absolute folder and what the
@@ -807,7 +747,6 @@ type Ports struct {
 	Tree    Tree    `port:"required"`
 	Writer  Writer  `port:"required"`
 	Lock    Lock    `port:"required"`
-	Journal Journal `port:"required"`
 	History History `port:"required"`
 	Remote  Remote  `port:"required"`
 	// Medium is the storage medium a release is read through, git or a
@@ -836,14 +775,19 @@ type Ports struct {
 	// the Bundles above.
 	Plugins Plugins `port:"required"`
 	// FileJournal is the eighteenth port: the writes of a root's files as runs
-	// that end whole, declared in filejournal.go. No command writes through it
-	// yet.
+	// that end whole, declared in filejournal.go: every command that changes
+	// a root's files writes through it.
 	FileJournal FileJournal `port:"required"`
-	// Store is the twentieth port: the published tables and rule files, handed
+	// Dependencies is the twentieth port: the dependencies a root's
+	// manifests name, declared in dependencies.go. A platform that has no
+	// adapter for it fills it with one that answers ErrUnavailable.
+	Dependencies Dependencies `port:"optional"`
+	// Store is the twenty-first port: the published tables and rule files, handed
 	// to it as values and bytes and loaded into a store the core asks, declared
-	// in store.go. It reads no folder and takes no path. Optional until its
-	// adapter is filled in cmd/gragas; no command asks it yet.
-	Store Store `port:"optional"`
+	// in store.go. It reads no folder and takes no path. Required: cmd/gragas
+	// fills it, and gragas validate asks it through coreapi.ValidateTables
+	// without a test for its absence.
+	Store Store `port:"required"`
 }
 
 // Bundles is the installed bundles of one root as they lie on disk: the lock's
@@ -866,7 +810,7 @@ type Bundles interface {
 	// an error that names it.
 	List(ctx context.Context, root string) ([]model.PluginRef, error)
 	// Read is the bundle the lock of root names under ref: the lock's digest,
-	// the bytes of plugin.yaml and plugin.wasm and of every other regular file
+	// the bytes of manifest.json and plugin.wasm and of every other regular file
 	// of its folder, each whole, the others by path, and the digest of the
 	// bundle, pluginbundle.Digest of those very files, from the one read that
 	// answers them, never from a second read of the folder. A ref the lock does not

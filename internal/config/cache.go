@@ -23,8 +23,8 @@ type CacheKind struct {
 	// table of kept files writes them (Persisted).
 	Place Place
 	Names []string
-	// Journal is whether the files are journal files, whose records say how
-	// old an entry is.
+	// Journal is whether the files are file journal files, whose runs say
+	// how old an entry is.
 	Journal bool
 	// Built is whether this build fills the kind.
 	Built bool
@@ -39,7 +39,7 @@ type CacheKind struct {
 func CacheKinds() []CacheKind {
 	return []CacheKind{
 		{Name: "journal", Holds: "the copies of what a run replaced, and the closed runs they belong to",
-			Place: InState, Names: []string{"*.journal", "*.copies/*/*"}, Journal: true, Built: true},
+			Place: InState, Names: []string{"*.files/journal", "*.files/lock", "*.files/holder", "*.files/copies/*/*"}, Journal: true, Built: true},
 		{Name: "explain", Holds: "the index that explain reads, one file for each project root", Place: InCache, Names: []string{ExplainFolder + "/*"}, Built: true},
 		{Name: "config", Holds: "the tools' effective config of each config set, one file for each project root", Place: InCache, Names: []string{ConfigFolder + "/*"}, Built: true},
 		{Name: "releases", Holds: "the rulebook releases fetched", Place: InCache, Names: []string{ReleasesFolder + "/*"}},

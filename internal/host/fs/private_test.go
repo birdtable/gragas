@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/trust/trusttest"
@@ -53,8 +52,8 @@ func TestNothingIsMadeThroughAStateFolderNameTheWalkRefuses(t *testing.T) {
 		}},
 		{"the journal", func(t *testing.T, dir string) error {
 			t.Helper()
-			j, tree := journalOf(t, dir, time.Time(lockInstant()), 0)
-			return j.Append(t.Context(), openRoot(t, tree, "a"), model.Record{Run: "run-1", Kind: model.KindIntent})
+			tree := newTree(t)
+			return beginAndEnd(hostfs.FileJournal{Tree: tree, Dir: dir}, openRoot(t, tree, "a"))
 		}},
 	} {
 		for _, tc := range []struct {
@@ -140,9 +139,8 @@ func TestTheStateFolderWalkTrustsTheConfiguredMounts(t *testing.T) {
 		}},
 		{"the journal", func(t *testing.T, dir string, mounts []string) error {
 			t.Helper()
-			j, tree := journalOf(t, dir, time.Time(lockInstant()), 0)
-			j.Mounts = mounts
-			return j.Append(t.Context(), openRoot(t, tree, "a"), model.Record{Run: "run-1", Kind: model.KindIntent})
+			tree := newTree(t)
+			return beginAndEnd(hostfs.FileJournal{Tree: tree, Dir: dir, Mounts: mounts}, openRoot(t, tree, "a"))
 		}},
 	} {
 		t.Run(use.what, func(t *testing.T) {

@@ -227,28 +227,40 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.26.1) and go-files (v0.22.0) that hatch requires. It prints no version through a flag, so the build info is the read-back.
-  # go-gitrun is raised to v0.3.3, so the hook's throwaway-tree checkout refuses an index-writing git where the
+  # carries the go-proc (v0.26.1), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.19.7 requires; v0.19.7's go.mod
+  # is v0.19.6's, v0.19.6's was v0.19.5's, v0.19.5's was v0.19.4's, and v0.19.4's was v0.19.3's. It prints no version through a flag, so the build info is the read-back.
+  # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.19.3's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
-  # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are. Since v0.19.3 hatch leak
+  # v0.19.7's four sums were built on darwin/arm64 with the stated build, twice for each platform (the second with -a), the
+  # two alike: darwin/arm64 is built here, and linux/amd64, linux/arm64 and darwin/amd64 are built across from it; no run on
+  # those systems measured its own. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
   # so a plugin bundle past the 4 MiB cap of the diff read is read whole and needs no .hatch-exempt entry; a binary past
-  # 60 MiB is refused. go-gitrun stays at v0.3.9, as v0.19.3's go.mod is v0.19.2's.
+  # 60 MiB is refused. Since v0.19.4 hatch leak reads .hatch-exempt-email from the base ref: an entry is the sha256 of one
+  # exact line and its path, and only that line at that path passes the email class of public-text, so licence text that
+  # holds authors' addresses is pushed unchanged; every other class, the names step and the secrets step read it as before.
+  # Since v0.19.5 a push is read against the base: an entry it adds to .hatch-exempt or .hatch-exempt-email counts only from
+  # the push after it lands on main; hatch secrets reads its --config from the base ref and never the pushed copy; and a
+  # push that changes a gitleaks config is scanned with the base's copy as the rules and the pushed file as text.
+  # hatch hook pre-push takes git's remote and url as its first two arguments, and the Windows hang is fixed.
+  # Since v0.19.6 a push that changes the root .gitleaks.toml is scanned under the base's rules: hatch scans the whole text
+  # and refuses only a finding that touches an added line, so the file's own key lines no longer read as a secret, and
+  # hatch leak takes --secrets-config.
+  # Since v0.19.7 the secrets scan's report handling is hardened.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.19.3
+    version: v0.19.7
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 68fe36209e08c358089bf48d8d4805cc009d81d3bb80e75c84f766bbde0112f4}
-      darwin/amd64: {sha256: 5faec08a915b927f5c69c6e54409885d61ba5e72d954db760033fc3a3b2533d2}
-      linux/amd64: {sha256: a8dc884c6843a6178b426f89f144ca7cf35653814b386842425c78be92edfda6}
-      linux/arm64: {sha256: 78428cfe7bad408188c699dadb6f98714108e60b3583bd35de048d685e3f0ea9}
+      darwin/arm64: {sha256: ada42d7bcced8b79e2042e44425be0fd8caa57af0bc0562d17a5076e1b3263fd}
+      darwin/amd64: {sha256: 135e946927bd80490825f1c6cdd15cbb3494ba87cd6674a756ad7a8921bc5575}
+      linux/amd64: {sha256: 7342c46630b6694ae83522f6bf4265c73d9bf9c866d43b474d19d93a72879052}
+      linux/arm64: {sha256: 9a44a312d9f43ade8520a4927a41f9fb1bad687abf0349cb4f8d6bcffc3deaa5}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
@@ -396,37 +408,37 @@ tools:
 
   - id: node
     why: the JavaScript runtime of the explorer workspace, which the TypeScript compiler and the test runner run on
-    version: 24.22.1
-    released: "2026-10-20"
+    version: 24.22.3
+    released: "2026-11-10"
     from: release
     run: [--version]
-    says: "v24.22.1"
+    says: "v24.22.3"
     platforms:
       darwin/amd64:
-        url: https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-x64.tar.gz
-        archive: d132557e7ee2b85af08b0c8c34338e65c6430f2238d01f727728ef42dc83b035
-        member: node-v24.22.1-darwin-x64/bin/node
-        sha256: cc6f41f72e3eb4460154952e56a35afdd96b6995cea51cd25e637355a2955a51
+        url: https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-x64.tar.gz
+        archive: 977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7
+        member: node-v24.22.3-darwin-x64/bin/node
+        sha256: 796184b9a19ed300b1ba7cd0f7e49558fee9fc0f05080bb036025490a5a2edf3
       darwin/arm64:
-        url: https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-arm64.tar.gz
-        archive: 89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7
-        member: node-v24.22.1-darwin-arm64/bin/node
-        sha256: 6f32069480ec14d52b6d7b1f3c7124cfbbc46203abf5ddf5c65b127435f3f329
+        url: https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-arm64.tar.gz
+        archive: ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd
+        member: node-v24.22.3-darwin-arm64/bin/node
+        sha256: ba7073582822078d8c90bca3facacc46690bc5366fab4b815aeef9148cd6e854
       linux/amd64:
-        url: https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-x64.tar.gz
-        archive: eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c
-        member: node-v24.22.1-linux-x64/bin/node
-        sha256: e32e2d16081cf644f88392934288086e7662529d0d43277c34f7aad2207cfafb
+        url: https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.gz
+        archive: 061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2
+        member: node-v24.22.3-linux-x64/bin/node
+        sha256: a7ec1b37e6ff9d187e4198c5b6df9a4eb1c74dd31804fb3bac55cc4ceca1ac01
       linux/arm64:
-        url: https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-arm64.tar.gz
-        archive: 33c37be234ba8bee041961047b19160f4d7d0f164e8e246f78bdd10feff148b3
-        member: node-v24.22.1-linux-arm64/bin/node
-        sha256: c8c5721679d8d1a09e9987e345d5f9a64899bb85f7a384783ba8a93e6e62348a
+        url: https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.gz
+        archive: 261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8
+        member: node-v24.22.3-linux-arm64/bin/node
+        sha256: 8f9c2a55879e9705cb285b6cdd649d95df642c6720f052cb30f300d2677da99f
       windows/amd64:
-        url: https://nodejs.org/dist/v24.22.1/node-v24.22.1-win-x64.zip
-        archive: d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5
-        member: node-v24.22.1-win-x64/node.exe
-        sha256: d702daa815eabbff763c7d3808e235cf031cf2ca70211b56847bc72f51e240e5
+        url: https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip
+        archive: e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f
+        member: node-v24.22.3-win-x64/node.exe
+        sha256: 86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6
 
   - id: pnpm
     why: the one package manager of the explorer workspace, installing from the lockfile only with no install script

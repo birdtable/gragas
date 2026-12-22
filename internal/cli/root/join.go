@@ -64,6 +64,11 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	if err != nil {
 		return got, fmt.Errorf("validate: %w", err)
 	}
+	tables, err := coreapi.ValidateTables(ctx, world, root)
+	if err != nil {
+		return got, fmt.Errorf("validate: %w", err)
+	}
+	got.Findings = append(got.Findings, tables...)
 	return got, nil
 }
 
@@ -133,7 +138,7 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 }
 
 // pinPath is the project's pin, relative to the folder that holds .gragas/.
-const pinPath = ".gragas/pin.yaml"
+const pinPath = ".gragas/pin.json"
 
 // CheckProject is check below a pin: the project is found from the working
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin
@@ -300,7 +305,7 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 	if err != nil {
 		return coreapi.AuditPlugins{}
 	}
-	return coreapi.AuditPlugins{Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, Journal: w.Journal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
+	return coreapi.AuditPlugins{Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
 }
 
 // today is the date by the world's clock, YYYY-MM-DD in UTC, asked when a
@@ -413,6 +418,24 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 			})
 		}
 		return coreapi.PluginApprove(ctx, p, r, ref, d)
+	})
+}
+
+// PluginLockApprovals says what approving every locked plugin covers.
+func (k kitSession) PluginLockApprovals(ctx context.Context) ([]model.PluginApproval, error) {
+	return listed(ctx, k, coreapi.PluginLockApprovals)
+}
+
+// PluginLockApprove records the approval of every locked plugin, or of none. It
+// waits for the state folder's lock as PluginApprove does.
+func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error) {
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
+		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
+			w.OnWaiting(func() {
+				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
+			})
+		}
+		return coreapi.PluginLockApprove(ctx, p, r)
 	})
 }
 

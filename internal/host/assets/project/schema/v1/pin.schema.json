@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pin.schema.json",
-  "title": "A project's pin: .gragas/pin.yaml, the file in which a repository names its rulebook (pin formats 1 to 3)",
-  "description": "Format 1 holds four keys. Format 2 adds version and content_hash, both or neither: with them, source is where the release is fetched from and never a folder of the repository; without them, source is a folder of the repository. Format 3 adds kinds, the kinds the project declares, and key, the fingerprint of the key its releases are signed with, which comes only with a version. internal/core/project reads the pin in Go and holds it to the same rules, with the file and line of each refusal",
+  "title": "A project's pin: .gragas/pin.json, one canonical JSON line in which a repository names its rulebook (pin format 1)",
+  "description": "Four members every pin holds. version and content_hash come both or neither: with them, source is where the release is fetched from and never a folder of the repository; without them, source is a folder of the repository. kinds are the kinds the project declares, and key, the fingerprint of the key its releases are signed with, comes only with a version. format is an integer from 1, named and numbered as the lock's is. internal/core/project reads the pin in Go through go-files' jsonl, which also holds it to one line in canonical form, and holds it to the same rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -44,11 +44,7 @@
     },
     "format": {
       "type": "integer",
-      "enum": [
-        1,
-        2,
-        3
-      ],
+      "const": 1,
       "description": "the pin file's own version, not the rulebook's format"
     },
     "version": {
@@ -77,60 +73,23 @@
       "description": "the fingerprint of the key the release's signature verifies with, as gragas prints it: SHA256: and 43 characters of unpadded base64"
     }
   },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "format": {
-            "const": 1
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "version": false,
-          "content_hash": false
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "format": {
-            "enum": [
-              1,
-              2
-            ]
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "kinds": false,
-          "key": false
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "version"
-        ]
-      },
-      "then": {
-        "properties": {
-          "source": {
-            "pattern": "^(?:https://[^/@:?#%]+(?::[0-9]+)?(?:/[^:?#%]*)?|ssh://(?:[^/@:]+@)?[^/@:?#%]+(?::[0-9]+)?(?:/[^:?#%]*)?|(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))+)$"
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "source": {
-            "pattern": "^(?:\\.|(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+)(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))*)$"
-          }
-        }
+  "if": {
+    "required": [
+      "version"
+    ]
+  },
+  "then": {
+    "properties": {
+      "source": {
+        "pattern": "^(?:https://[^/@:?#%]+(?::[0-9]+)?(?:/[^:?#%]*)?|ssh://(?:[^/@:]+@)?[^/@:?#%]+(?::[0-9]+)?(?:/[^:?#%]*)?|(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))+)$"
       }
     }
-  ]
+  },
+  "else": {
+    "properties": {
+      "source": {
+        "pattern": "^(?:\\.|(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+)(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))*)$"
+      }
+    }
+  }
 }

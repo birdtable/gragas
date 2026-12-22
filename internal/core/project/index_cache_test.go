@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"path"
 	"slices"
@@ -31,6 +32,15 @@ type cacheStore struct {
 
 func (s *cacheStore) Replace(_ model.Root, p string, data []byte) error {
 	s.files[p] = slices.Clone(data)
+	return nil
+}
+
+func (s *cacheStore) ReplaceFrom(_ model.Root, p string, src io.Reader) error {
+	data, err := io.ReadAll(src)
+	if err != nil {
+		return err
+	}
+	s.files[p] = data
 	return nil
 }
 
@@ -103,7 +113,7 @@ func newCacheWorld(t testing.TB) *cacheWorld {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	files := map[string]string{
-		".gragas/lock.yaml":       "lock: 1\n",
+		".gragas/lock.json":       "lock: 1\n",
 		"a/.gragas/manifest.yaml": "a: 1\n",
 		"b/.gragas/manifest.yaml": "b: 1\n",
 		"rulebook/rules.yaml":     "rules: []\n",
@@ -172,7 +182,7 @@ func (c *cacheWorld) change(p, content string) {
 
 func (c *cacheWorld) explain(t *testing.T, version string, builds *int) (project.Index, bool) {
 	t.Helper()
-	idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(builds))
+	idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.json", c.book(t), c.build(builds))
 	if err != nil {
 		t.Fatalf("Explain = %v", err)
 	}
@@ -199,7 +209,7 @@ func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 	if !warm || builds != 1 {
 		t.Fatalf("second explain: warm %v, builds %d, want the kept index", warm, builds)
 	}
-	want := []string{".gragas/lock.yaml", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
+	want := []string{".gragas/lock.json", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
 	if !slices.Equal(c.tree.read, want) {
 		t.Errorf("a warm explain read %q, want only %q", c.tree.read, want)
 	}
@@ -224,7 +234,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 			changed := true
 			switch g.next() % 6 {
 			case 0:
-				c.change(".gragas/lock.yaml", fmt.Sprintf("lock: %d-%d\n", seed, step))
+				c.change(".gragas/lock.json", fmt.Sprintf("lock: %d-%d\n", seed, step))
 			case 1:
 				m := []string{"a", "b"}[g.next()%2] + "/.gragas/manifest.yaml"
 				c.change(m, fmt.Sprintf("m: %d-%d\n", seed, step))
@@ -238,7 +248,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 				changed = false
 			}
 			before := builds
-			idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(&builds))
+			idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.json", c.book(t), c.build(&builds))
 			if err != nil {
 				t.Fatalf("seed %d step %d: Explain = %v", seed, step, err)
 			}
@@ -380,7 +390,7 @@ func TestAVersionThatIsNotOneWordIsRefusedAtWrite(t *testing.T) {
 	for _, v := range []string{"v0.1.0 go1.27.4", "(devel) (81254d2) go1.27.4", "1.0.0\n", ""} {
 		c := newCacheWorld(t)
 		builds := 0
-		_, _, err := c.cache(v).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(&builds))
+		_, _, err := c.cache(v).Explain(c.l, ".gragas/lock.json", c.book(t), c.build(&builds))
 		if err == nil || !strings.Contains(err.Error(), "no one word") {
 			t.Errorf("version %q: Explain = %v, want the write refused", v, err)
 		}
@@ -417,7 +427,7 @@ func TestAFolderBookIsBuiltOnEachNeedAndNeverKept(t *testing.T) {
 	c := newCacheWorld(t)
 	builds := 0
 	for range 2 {
-		if _, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.yaml", "", c.build(&builds)); err != nil || warm {
+		if _, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.json", "", c.build(&builds)); err != nil || warm {
 			t.Fatalf("Explain of a folder book = warm %v, %v", warm, err)
 		}
 	}

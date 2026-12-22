@@ -1,0 +1,39 @@
+$ gragas rule
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  Every change to a rule goes through one of these words. Each
+  shows a plan and writes only with --apply: one line of
+  rules.jsonl and one entry of history.jsonl. A rule is retired,
+  never deleted, and keeps its id.
+
+    gragas rule new --concern go.errors --statement "Wrap errors." --strength
+  must
+    gragas rule edit <rule-id> --strength should --apply
+    gragas rule retire <rule-id> --apply
+
+  USAGE
+
+
+    gragas rule [command] [--flags]
+
+
+  COMMANDS
+
+    edit <id> [--flags]    Change a rule's statement or strength
+    new [--flags]          Add a draft rule to a concern
+    retire <id> [--flags]  Retire a rule and keep its id
+
+  FLAGS
+
+    --accessible           Plain questions (ACCESSIBLE)
+    --all                  Help lists every command, not only those that run
+                           here
+    --config               The settings file (GRAGAS_CONFIG)
+    -h --help              Help for rule
+    --json                 Answer in one JSON document
+    --no-color             No colour (NO_COLOR)
+    --plain                Print plainly: nothing moves
+
+--- stderr

@@ -898,7 +898,7 @@ func standInTypes(tb *layers.Table, all []source) []string {
 func TestANilTestOnACopiedPortFails(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
-	s := parse(t, "internal/cli/root", "recorder.go", "package root\n\nfunc f(p struct{ Lock, Journal any }) bool {\n\tl := p.Lock\n\tr := struct{ journal any }{journal: p.Journal}\n\treturn l == nil || nil != r.journal\n}\n")
+	s := parse(t, "internal/cli/root", "recorder.go", "package root\n\nfunc f(p struct{ Lock, FileJournal any }) bool {\n\tl := p.Lock\n\tr := struct{ journal any }{journal: p.FileJournal}\n\treturn l == nil || nil != r.journal\n}\n")
 	f := nilPorts(tb, []source{s})
 	fires(t, f, "a nil test on the port l")
 	fires(t, f, "a nil test on the port journal")

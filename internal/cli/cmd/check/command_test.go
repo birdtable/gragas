@@ -101,7 +101,7 @@ func TestAFolderWithNoOneRulebookAndNoPinIsRefused(t *testing.T) {
 		s.err = err
 		runCheck(t, s)
 		e := *s.ended
-		if !*s.asked || e.Word != model.Refused || e.Next != "gragas init" || !strings.Contains(e.What, "check reads a rulebook, or a project below a .gragas/pin.yaml") {
+		if !*s.asked || e.Word != model.Refused || e.Next != "gragas init" || !strings.Contains(e.What, "check reads a rulebook, or a project below a .gragas/pin.json") {
 			t.Errorf("%s: rulebook asked %t, ended %+v; want refused naming what check reads, and gragas init", name, *s.asked, e)
 		}
 	}

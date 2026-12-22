@@ -121,9 +121,9 @@ func buildStandin(t testing.TB, file, old, replacement string) []byte {
 
 // withArgs is cmd with args appended to its Args: the one place this package's
 // helpers hand a program its words after the Cmd is made, for the stand-in's go
-// build (the caller's flags, overlay and temp output) and GitCommand's git
-// (GitArgs, then the caller's words). Each caller makes cmd with a constant
-// program, so G204 reads the program and only the words pass it here.
+// build (the caller's flags, overlay and temp output). The caller makes cmd
+// with a constant program, so G204 reads the program and only the words pass it
+// here.
 func withArgs(cmd *exec.Cmd, args ...string) *exec.Cmd {
 	cmd.Args = append(cmd.Args, args...)
 	return cmd

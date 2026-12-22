@@ -50,14 +50,16 @@ func interfaces(f *ast.File) map[string]*ast.InterfaceType {
 // FileNames, Trust, Steps and Bundles, and without Tool, whose
 // finds and runs went to Steps.
 func theSixteen() []string {
-	return []string{"Tree", "Writer", "Lock", "Journal", "History", "Remote", "Medium",
+	return []string{"Tree", "Writer", "Lock", "History", "Remote", "Medium",
 		"Sandbox", "Schema", "Clock", "Assets", "Terminal", "Owned", "FileNames", "Trust", "Steps", "Bundles"}
 }
 
-// theTwenty is the fields of Ports: the sixteen of port.go, then Plugins
-// of plugin.go, which the core reaches the plugins through, and FileJournal
-// of filejournal.go.
-func theTwenty() []string { return append(theSixteen(), "Plugins", "FileJournal", "Store") }
+// theTwentyOne is the fields of Ports: the seventeen of port.go, then Plugins
+// of plugin.go, which the core reaches the plugins through, FileJournal of
+// filejournal.go, Dependencies of dependencies.go and Store of store.go.
+func theTwentyOne() []string {
+	return append(theSixteen(), "Plugins", "FileJournal", "Dependencies", "Store")
+}
 
 // source is the package's one file, read from disk.
 func source(t *testing.T) *ast.File {
@@ -89,11 +91,12 @@ func extra(f *ast.File) (more, lacks []string) {
 
 // TestThePackageDeclaresExactlySixteenInterfaces: the interfaces are the
 // sixteen of section 4 and nothing else, and Ports has a field for each,
-// and for Plugins of plugin.go and FileJournal of filejournal.go, each of the
+// and for Plugins of plugin.go, FileJournal of filejournal.go and Dependencies of dependencies.go, each of the
 // interface of the same name (arch.ports.15; twelve since
 // release-pin-by-hash, thirteen with Owned, which took ReadOwned out of Tree,
 // fourteen with FileNames, fifteen with Trust, sixteen with Steps, and
-// seventeen with Bundles, and sixteen again when Tool went).
+// seventeen with Bundles, sixteen again when Tool went, and fifteen when
+// Journal gave way to the FileJournal; Medium makes the count sixteen).
 // Planted: a seventeenth interface, and one of the sixteen gone.
 func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 	t.Parallel()
@@ -101,8 +104,8 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 	if len(more) > 0 || len(lacks) > 0 {
 		t.Errorf("port declares %v that section 4 does not list, and lacks %v", more, lacks)
 	}
-	if n := len(interfaces(source(t))); n != 17 {
-		t.Errorf("port declares %d interfaces, want 17", n)
+	if n := len(interfaces(source(t))); n != 16 {
+		t.Errorf("port declares %d interfaces, want 16", n)
 	}
 	ty := reflect.TypeFor[port.Ports]()
 	var fields []string
@@ -112,7 +115,7 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 			t.Errorf("Ports.%s is %v, want the interface %s", f.Name, f.Type, f.Name)
 		}
 	}
-	if want := theTwenty(); !slices.Equal(fields, want) {
+	if want := theTwentyOne(); !slices.Equal(fields, want) {
 		t.Errorf("Ports has the fields %v, want %v", fields, want)
 	}
 
@@ -127,8 +130,8 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 	t.Run("a missing one is seen", func(t *testing.T) {
 		t.Parallel()
 		_, lacks := extra(parse(t, "package port\ntype Tree interface{}\n"))
-		if len(lacks) != 16 {
-			t.Errorf("lacks = %v, want the other sixteen", lacks)
+		if len(lacks) != 15 {
+			t.Errorf("lacks = %v, want the other fifteen", lacks)
 		}
 	})
 }
@@ -273,7 +276,8 @@ func TestNoPortReadsAnother(t *testing.T) {
 
 // TestEveryPortSaysIfAPlatformMustFillIt: each field of Ports is tagged
 // required or optional, and only the sandbox, which a machine may lack, and the
-// store, whose adapter is not filled yet, are optional (arch.ports.17).
+// dependencies, which a platform may answer ErrUnavailable for, are optional
+// (arch.ports.17).
 func TestEveryPortSaysIfAPlatformMustFillIt(t *testing.T) {
 	t.Parallel()
 	var optional []string
@@ -285,7 +289,7 @@ func TestEveryPortSaysIfAPlatformMustFillIt(t *testing.T) {
 			optional = append(optional, f.Name)
 		}
 	}
-	if !slices.Equal(optional, []string{"Sandbox", "Store"}) {
-		t.Errorf("the optional ports are %v, want [Sandbox Store]", optional)
+	if !slices.Equal(optional, []string{"Sandbox", "Dependencies"}) {
+		t.Errorf("the optional ports are %v, want [Sandbox Dependencies]", optional)
 	}
 }

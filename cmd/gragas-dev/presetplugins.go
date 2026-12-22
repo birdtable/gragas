@@ -56,6 +56,10 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 		talk.Text(presetPluginsUsage)
 		return exitUsage
 	}
+	if lockWaitsForContract3(*root) {
+		talk.Text("gragas-dev preset-plugins: plugins/lock.yaml holds the plugins at contract 2, and this gragas reads plugins/lock.json; the preset step waits for the contract 3 bundles and runs nothing\n")
+		return exitDone
+	}
 	n, marked, wrote, said, err := presetPluginsRun(ctx, environ, ".", *root, presetOpts{built: *built, limit: *limit, write: *write})
 	if err != nil {
 		talk.Text("gragas-dev preset-plugins: " + err.Error() + "\n")
@@ -68,6 +72,21 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 	}
 	(&say.Speaker{W: stdout}).Text(fmt.Sprintf("preset-plugins: %d pinned plugin(s) approved in a state folder of this run, gragas preset --check holds the presets through them, and %d marked preset(s) open with the mark\n", n, marked))
 	return exitDone
+}
+
+// lockWaitsForContract3 is whether root holds the plugin lock of the contract
+// before this one (plugins/lock.yaml) and no plugins/lock.json: its bundles are
+// contract 2, which this gragas refuses to open, so the step has nothing to
+// run. With neither file, or with a lock.json at all (one that fails to
+// decode included), the step runs and is red as it was. The change that puts
+// the contract 3 bundles in plugins/ deletes this function and its branch in
+// runPresetPlugins.
+func lockWaitsForContract3(root string) bool {
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(hostfs.PluginLockPath))); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(root, filepath.FromSlash("plugins/lock.yaml")))
+	return err == nil
 }
 
 // pluginPin is what tools.yaml pins of one plugin: its name and version, the
@@ -428,7 +447,7 @@ type runOpts struct {
 // builds gragas from the module at src into it. cache moves the cache folder
 // too; where one variable moves both, the state folder already holds it. st
 // is what the build stamps (a call limit, a report); none is the product's.
-func newApprovedRun(ctx context.Context, environ []string, src, root string, o runOpts) (run *approvedRun, err error) {
+func newApprovedRun(ctx context.Context, environ []string, src, root string, o runOpts) (_ *approvedRun, err error) {
 	prefix, cache, st := o.prefix, o.cache, o.st
 	pins, err := lockedPins(root)
 	if err != nil {
@@ -448,11 +467,12 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	if err != nil {
 		return nil, fmt.Errorf("make the run folder: %w", err)
 	}
-	run = &approvedRun{tmp: tmp, pins: pins}
+	// run is a local, not a result: a return of nil, err sets the results before this runs, and a cleanup that
+	// read a result would read nil.
+	run := &approvedRun{tmp: tmp, pins: pins}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, run.done())
-			run = nil
 		}
 	}()
 	state := filepath.Join(tmp, "state")

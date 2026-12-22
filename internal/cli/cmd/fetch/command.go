@@ -128,8 +128,8 @@ func fetched(s kit.Session, f model.Fetch) int {
 			Lead: append([]model.Block{model.List{Items: items}}, withdrawn(f)...)})
 	case model.FetchFirst:
 		return s.End(kit.Ending{Word: model.Done,
-			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept: add the line above to %s, below version, and run %s", release(f), f.Sum, f.Pin, applyLine),
-			Lead: append(withdrawn(f), model.Note{Text: fmt.Sprintf("content_hash: %q", f.Sum)})})
+			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept: add the member above to %s, first after its {, since a pin's members go in byte order, and run %s", release(f), f.Sum, f.Pin, applyLine),
+			Lead: append(withdrawn(f), model.Note{Text: fmt.Sprintf(`"content_hash":%q,`, f.Sum)})})
 	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchNone:
 	}
 	return s.End(kit.Ending{Word: model.Done, What: nothing(f), Lead: withdrawn(f)})

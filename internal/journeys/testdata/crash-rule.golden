@@ -1,0 +1,22 @@
+$ gragas rule new --concern go.errors --statement Return errors, do not panic. --strength must --apply
+--- before
+a7378c2c06875a3c26c08883fb1d663d593226832fc6ff7e40c62544adccfc71 language/go/rules/errors.yaml
+93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
+7d1543288bbbe5e0ef83911768156af6f901e0611bf851dce435757f72ea996b rulebook.yaml
+860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac structure.yaml
+--- after
+a5592a2e80add9778d6911f1a0ad29e910e7d24c9637ab40c4fee1d15d45503d history.jsonl
+a7378c2c06875a3c26c08883fb1d663d593226832fc6ff7e40c62544adccfc71 language/go/rules/errors.yaml
+93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
+7d1543288bbbe5e0ef83911768156af6f901e0611bf851dce435757f72ea996b rulebook.yaml
+011bfae9ca07876aa8f02566428bb4b4d1ad36da551c2e2417d2fb41f3586ce9 rules.jsonl
+860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac structure.yaml
+--- boundaries
+before-intent
+after-intent
+after-intent
+between-files
+between-files
+after-record
+after-record
+after-record

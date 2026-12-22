@@ -77,7 +77,7 @@ func (n *notes) of(ask bool) []plugin.Noted {
 
 // stepManifest is foundGrant serving the tool lint-a: the grant the runner
 // finds and asks its version at Bind.
-func stepManifest() plugin.Manifest {
+func stepManifest() plugin.Tool {
 	m := foundGrant()
 	m.Tool = "lint-a"
 	return m

@@ -1,15 +1,19 @@
 package git
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
-	"sort"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -28,12 +32,13 @@ const maxWithdrawn = 1 << 20
 
 var _ port.Medium = (*Git)(nil)
 
-// Versions answers the versions of a versions folder, each a subfolder named
-// major.minor.patch, sorted by number, with one note for each entry it leaves
-// out. A source that is no versions folder is answered with the form to give:
-// its tags are not listed here, so its version is named, as `gragas init
-// --version 1.2.3` and `gragas upgrade --version 1.2.3` take it.
-func (g *Git) Versions(_ context.Context, from string) ([]string, []string, error) {
+// Versions answers the versions of a source, sorted by number, with one note
+// for each entry it leaves out. A versions folder's are its subfolders named
+// major.minor.patch. A git source's are its tags named v and
+// major.minor.patch: a URL's as its host advertises them, over the transport
+// its fetch runs with, and a path's from its git dir, held as a fetch holds
+// it, a work tree's or a bare repository's.
+func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, error) {
 	src, err := parseSource(from)
 	if err != nil {
 		return nil, nil, err
@@ -43,7 +48,7 @@ func (g *Git) Versions(_ context.Context, from string) ([]string, []string, erro
 		return nil, nil, err
 	}
 	if !folder {
-		return nil, nil, errNamedVersion(from)
+		return g.tagVersions(ctx, from, src)
 	}
 	entries, err := os.ReadDir(src.text)
 	if err != nil {
@@ -55,13 +60,99 @@ func (g *Git) Versions(_ context.Context, from string) ([]string, []string, erro
 			continue
 		}
 		if _, err := versionOf(value{text: "v" + e.Name()}); err != nil || !e.IsDir() {
-			notes = append(notes, fmt.Sprintf("%s is no version folder (a folder named major.minor.patch) and is left out", clip([]byte(e.Name()))))
+			notes = append(notes, fmt.Sprintf("%q is no version folder (a folder named major.minor.patch) and is left out", clip([]byte(e.Name()))))
 			continue
 		}
 		versions = append(versions, e.Name())
 	}
-	sort.Slice(versions, func(i, j int) bool { return versionLess(versions[i], versions[j]) })
+	slices.SortFunc(versions, versionCompare)
 	return versions, notes, nil
+}
+
+// tagVersions is Versions of a git source. A URL's tags are listed by
+// go-gitrun's RemoteRefsOf over the transport its fetch runs with (listing),
+// which reads no configuration of the account's, and no repository is made.
+// A path's git dir is held as a fetch holds it, so git runs in no folder
+// another account owns and never looks past it for another, before its tags
+// are listed: a work tree's by go-gitrun's Tags, and a bare repository's by
+// its TagsOf, which reads it by its git dir alone.
+func (g *Git) tagVersions(ctx context.Context, from string, src value) ([]string, []string, error) {
+	names, err := g.tagNames(ctx, from, src)
+	if err != nil {
+		return nil, nil, err
+	}
+	var versions, notes []string
+	for _, name := range names {
+		v, err := versionOf(value{text: name})
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("the tag %q is no version tag (v and major.minor.patch) and is left out", clip([]byte(name))))
+			continue
+		}
+		versions = append(versions, v)
+	}
+	slices.SortFunc(versions, versionCompare)
+	return versions, notes, nil
+}
+
+// tagNames is the name of every tag of a git source, without refs/tags/.
+func (g *Git) tagNames(ctx context.Context, from string, src value) ([]string, error) {
+	if src.kind != kindPath {
+		return g.remoteTagNames(ctx, src)
+	}
+	gitDir, err := g.holdSource(ctx, from)
+	if err != nil {
+		return nil, err
+	}
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var tags []gitrun.Tag
+	if filepath.Base(gitDir) == ".git" {
+		tags, err = r.Tags(ctx, gitDir)
+	} else {
+		tags, err = r.TagsOf(ctx, gitDir)
+	}
+	if err != nil {
+		return nil, g.answer("git for-each-ref of the source failed", err)
+	}
+	names := make([]string, len(tags))
+	for i, t := range tags {
+		names[i] = t.Name
+	}
+	return names, nil
+}
+
+// remoteTagNames lists the tags the host at the URL src advertises, each
+// annotated tag's peeled line left out, so each tag is named once. A host
+// key ssh does not know is refused with the known_hosts line that fixes it,
+// as a fetch's is.
+func (g *Git) remoteTagNames(ctx context.Context, src value) ([]string, error) {
+	t, err := g.listing(ctx, src)
+	if err != nil {
+		return nil, err
+	}
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := r.RemoteRefsOf(ctx, src.text, t, gitrun.AllTags())
+	if err != nil {
+		if strings.HasPrefix(src.text, "ssh://") && hostKeyUnknown(err) {
+			host, port := hostOf(src.text)
+			return nil, knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
+		}
+		return nil, g.answer("git ls-remote of the source's tags failed", err)
+	}
+	var names []string
+	for _, ref := range refs {
+		name, ok := strings.CutPrefix(ref.Name, "refs/tags/")
+		if !ok || strings.HasSuffix(name, "^{}") {
+			continue
+		}
+		names = append(names, name)
+	}
+	return names, nil
 }
 
 // isFolder says whether from is a versions folder: a path, never a URL.
@@ -72,31 +163,17 @@ func (g *Git) isFolder(from string, src value) (bool, error) {
 	return folderSource(from, src)
 }
 
-// errNamedVersion is the refusal of a git source's Versions: its tags are not
-// listed, so the version is named.
-func errNamedVersion(from string) error {
-	return fmt.Errorf("the versions of the git source %s are not listed: name the version, as gragas init --version 1.2.3 or gragas upgrade --version 1.2.3", clip([]byte(from)))
-}
-
-// number is the whole number s spells, 0 for one that is none: a version
-// folder's parts were read as digits before.
-func number(s string) int {
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0
+// versionCompare orders two versions versionOf took, by
+// model.ReleaseVersion's order: major, then minor, then patch, each a number.
+// Each passed versionOf, so neither parse fails; text order stands in if one
+// ever did.
+func versionCompare(a, b string) int {
+	va, errA := model.ParseReleaseVersion(a)
+	vb, errB := model.ParseReleaseVersion(b)
+	if errA != nil || errB != nil {
+		return strings.Compare(a, b)
 	}
-	return n
-}
-
-// versionLess orders two major.minor.patch versions by number.
-func versionLess(a, b string) bool {
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := range 3 {
-		if x, y := number(pa[i]), number(pb[i]); x != y {
-			return x < y
-		}
-	}
-	return false
+	return va.Compare(vb)
 }
 
 // Release places the version of from and answers it with what the source

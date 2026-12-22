@@ -67,7 +67,7 @@ func TestTheReleaseBuildFetchesNothing(t *testing.T) {
 	build := taskSection(t, "release-build")
 	for _, want := range []string{
 		"GOPROXY: \"off\"", "GOFLAGS: -mod=readonly",
-		"go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}'",
+		"go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -prebuilt '{{.ROOT_DIR}}/.tools/engine'",
 		"{{if .PUBLISH}} -publish -tag \"$('{{.TOOLS}}/changie{{exeExt}}' latest)\" -notes '{{.ROOT_DIR}}/.changes'{{end}}",
 	} {
 		if !strings.Contains(build, want) {
@@ -80,7 +80,7 @@ func TestTheReleaseBuildFetchesNothing(t *testing.T) {
 	for _, want := range []string{
 		"./cmd/gragas-release build ",
 		`'{{.TOOLS}}/hatch{{exeExt}}' release check --dist '{{.RELEASE_DIR}}/a/dist' --wrapped{{range .CROSS}} "gragas_${v}_{{replace "/" "_" .}}.tar.gz"{{end}}`,
-		`./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -record '{{.RELEASE_DIR}}/unpack.json'`,
+		`./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -engine '{{.ROOT_DIR}}/.tools/engine' -record '{{.RELEASE_DIR}}/unpack.json'`,
 	} {
 		i := strings.Index(build, want)
 		if i < last {
@@ -250,8 +250,9 @@ func TestTheReleaseConfigBuildsEverySystemWindowsAmongThem(t *testing.T) {
 // is gragas there only because the program is a native executable, which
 // goreleaser names gragas.exe on windows, and neither a batch file nor a
 // script runs in its place. So the build is the Go builder's, of
-// ./cmd/gragas, as the binary gragas, with cgo off, and no hook rewrites what
-// it places.
+// ./cmd/gragas, as the binary gragas, with cgo on (DuckDB), its binary placed by
+// engine-copy.sh from the engine's build of the system and no other tool, and no
+// hook rewrites what it places.
 func releaseNative(text string) []string {
 	v, err := ordered.ParseYAML([]byte(text))
 	if err != nil {
@@ -275,8 +276,11 @@ func releaseNative(text string) []string {
 		if _, hooked := b.Get("hooks"); hooked {
 			out = append(out, "the build of ./cmd/gragas has hooks, which may replace the native program")
 		}
-		if !slices.Contains(ordered.Strings(b.List("env")), "CGO_ENABLED=0") {
-			out = append(out, "the build of ./cmd/gragas does not turn cgo off")
+		if !slices.Contains(ordered.Strings(b.List("env")), "CGO_ENABLED=1") {
+			out = append(out, "the build of ./cmd/gragas does not turn cgo on")
+		}
+		if tool := b.Str("tool"); tool != "./.github/scripts/engine-copy.sh" {
+			out = append(out, "the build of ./cmd/gragas runs the tool '"+tool+"', not ./.github/scripts/engine-copy.sh, which places the engine's binary")
 		}
 		return out
 	}
@@ -286,13 +290,13 @@ func releaseNative(text string) []string {
 // TestTheReleaseBuildsGragasAsANativeProgram holds gragas's own
 // .goreleaser.yaml to what the line maker assumes in PowerShell and cmd, and
 // plants a build that renames the binary, one by another builder, one with a
-// hook, one with cgo on, and a config with no build of the program.
+// hook, one with cgo off, one with no tool or another, and a config with no build of the program.
 func TestTheReleaseBuildsGragasAsANativeProgram(t *testing.T) {
 	t.Parallel()
 	if f := releaseNative(read(t, ".goreleaser.yaml")); len(f) != 0 {
 		t.Errorf(".goreleaser.yaml: %q", f)
 	}
-	const ok = "builds:\n  - id: g\n    main: ./cmd/gragas\n    binary: gragas\n    env:\n      - CGO_ENABLED=0\n"
+	const ok = "builds:\n  - id: g\n    main: ./cmd/gragas\n    binary: gragas\n    tool: ./.github/scripts/engine-copy.sh\n    env:\n      - CGO_ENABLED=1\n"
 	if f := releaseNative(ok); len(f) != 0 {
 		t.Fatalf("the planted good build is refused: %q", f)
 	}
@@ -300,7 +304,9 @@ func TestTheReleaseBuildsGragasAsANativeProgram(t *testing.T) {
 		{"renamed", strings.Replace(ok, "binary: gragas", "binary: gragas-cli", 1), "not gragas"},
 		{"other builder", ok + "    builder: prebuilt\n", "not go"},
 		{"hooks", ok + "    hooks:\n      post: ./wrap.sh\n", "has hooks"},
-		{"cgo", strings.Replace(ok, "CGO_ENABLED=0", "CGO_ENABLED=1", 1), "cgo off"},
+		{"cgo", strings.Replace(ok, "CGO_ENABLED=1", "CGO_ENABLED=0", 1), "cgo on"},
+		{"go itself", strings.Replace(ok, "    tool: ./.github/scripts/engine-copy.sh\n", "", 1), "runs the tool ''"},
+		{"another tool", strings.Replace(ok, "engine-copy.sh", "other.sh", 1), "not ./.github/scripts/engine-copy.sh"},
 		{"other program", strings.Replace(ok, "./cmd/gragas", "./cmd/other", 1), "no build of ./cmd/gragas"},
 		{"not yaml", "builds: [\n", "does not parse"},
 	} {

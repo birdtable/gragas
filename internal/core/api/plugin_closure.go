@@ -8,8 +8,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/readglob"
 )
 
 // A config's set is what the plugin's plan reads: the scratch
@@ -45,7 +45,7 @@ func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugi
 // the scratch folder. A glob outside the grammar mirrors nothing: the host's
 // read step refuses it.
 func (c closing) mirror(glob string) error {
-	parts, err := readglob.Parts(glob)
+	g, err := pathglob.Parse(glob)
 	if err != nil {
 		return nil
 	}
@@ -60,7 +60,7 @@ func (c closing) mirror(glob string) error {
 		}
 		rel := strings.TrimPrefix(e.Path, c.dir)
 		rel = strings.TrimPrefix(rel, "/")
-		if rel == "" || !readglob.Match(parts, strings.Split(rel, "/")) {
+		if rel == "" || !g.Match(rel) {
 			continue
 		}
 		if e.Size > plugin.MaxFile {
@@ -70,7 +70,7 @@ func (c closing) mirror(glob string) error {
 		if total > plugin.MaxFiles {
 			return fmt.Errorf("the files the read matches hold more than the %d bytes a read gives: %w", plugin.MaxFiles, port.ErrRefused)
 		}
-		data, err := c.tree.ReadSoleWithin(c.root, e.Path, plugin.MaxFile)
+		data, err := c.tree.ReadWithin(c.root, e.Path, plugin.MaxFile, port.SoleName)
 		if err != nil {
 			return fmt.Errorf("the file %s could not be read to mirror: %w", e.Path, err)
 		}
@@ -85,7 +85,7 @@ func (c closing) mirror(glob string) error {
 // below the config's own folder the tool finds what the config imports in, and
 // whether there is one. The folder is the project's, so the path is absolute
 // and clean as the sandbox asks.
-func resolveLink(m plugin.Manifest, root model.Root, dir string) (model.Link, bool) {
+func resolveLink(m plugin.Tool, root model.Root, dir string) (model.Link, bool) {
 	if m.ResolveFrom == nil {
 		return model.Link{}, false
 	}

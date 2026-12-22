@@ -1,10 +1,10 @@
-# Writes the goldens of one test on Linux, by hand alone: never on a push, a tag or a pull request,
+# Writes the goldens of one test on Linux, by dispatch alone: never on a push, a tag or a pull request,
 # by birdtable/ci's go-golden-update, pinned by commit. It runs `go test <package> -run <pattern>
 # -update` at a branch's head and uploads what that changed: each changed or new file, and one
 # `git diff` of them all. It pushes nothing: its token reads the repository's contents alone and the
-# checkout keeps no credential. The person who dispatched it reads the diff and commits the goldens
-# themselves, with the cause, as every rewrite made with -update is. No gate passes -update, and this
-# is not a gate: internal/golden_update_test.go holds both.
+# checkout keeps no credential. The agent that builds the change dispatches it and commits the goldens
+# with the change, and the PR's body lists each golden changed and why; the team's reviewer reads every changed line.
+# No gate passes -update, and this is not a gate: internal/golden_update_test.go holds both.
 #
 # go-golden-update refuses a branch that is not a plain branch name, a package that is not a ./ path
 # (or ./...) and a pattern that is empty or more than one line, before any checkout; it resolves
@@ -32,10 +32,15 @@ on:
 
 # birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
-# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
+# group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
+# for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor
+# the body, run in a group of their own and cancel nothing. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('golden-update-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('golden-update-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('golden-update-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('golden-update-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('golden-update-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('golden-update-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('golden-update-ci-full-{0}', github.ref)
     || format('golden-update-{0}', github.run_id) }}
@@ -47,7 +52,7 @@ permissions:
 jobs:
   # birdtable/ci's go-golden-update at a commit of its main. Its job holds contents: read alone.
   update:
-    uses: birdtable/ci/.github/workflows/go-golden-update.yml@d3328abd2cc74948ca3e2ce303bdc7c6221e8713 # main
+    uses: birdtable/ci/.github/workflows/go-golden-update.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main
     permissions:
       contents: read
     with:

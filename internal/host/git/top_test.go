@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
@@ -73,7 +75,8 @@ func TestARealRepositoryBelowAnotherRealOneStillOpens(t *testing.T) {
 	t.Parallel()
 	home, outer, sub := outerWithSub(t)
 	story(t, home, string(sub), "init", "-q")
-	configtest.QuietRepo(t, string(sub))
+	gittest.SetConfig(t, string(sub), "gc.auto", "0")
+	gittest.SetConfig(t, string(sub), "maintenance.auto", "false")
 	story(t, home, string(sub), "add", "-A", ".")
 	story(t, home, string(sub), "commit", "-q", "-m", "inner")
 	g := adapter(t, configtest.Git(t), home)

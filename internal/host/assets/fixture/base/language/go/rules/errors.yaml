@@ -33,9 +33,9 @@ rules:
       covers: [go.errors.2]
     origin: authored
     sources:
-      - {ref: effective-go, where: errors, says: Errors are values., backs: statement}
+      - {ref: effective-go, where: errors, says: Errors are values., backs: rule}
       - {ref: tool-manual, where: wrapcheck, backs: check}
-      - {ref: error-study, where: table 2, says: Wrapped messages were found faster., backs: statement}
+      - {ref: error-study, where: table 2, says: Wrapped messages were found faster., backs: threshold}
     bindings:
       - tool: golangci-lint
         target: config

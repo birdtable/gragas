@@ -15,6 +15,7 @@ import (
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
 	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
 	releasecmd "github.com/birdtable/gragas/internal/cli/cmd/release"
+	rulecmd "github.com/birdtable/gragas/internal/cli/cmd/rule"
 	statuscmd "github.com/birdtable/gragas/internal/cli/cmd/status"
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
 	upgradecmd "github.com/birdtable/gragas/internal/cli/cmd/upgrade"
@@ -40,6 +41,7 @@ func built() []builtCommand {
 		{Row: presetcmd.Row(), New: presetcmd.New},
 		{Row: provecmd.Row(), New: provecmd.New},
 		{Row: releasecmd.Row(), New: releasecmd.New},
+		{Row: rulecmd.Row(), New: rulecmd.New},
 		{Row: statuscmd.Row(), New: statuscmd.New},
 		{Row: toolscmd.Row(), New: toolscmd.New},
 		{Row: upgradecmd.Row(), New: upgradecmd.New},

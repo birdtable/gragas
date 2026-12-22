@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -86,7 +87,8 @@ func skipRepo(t *testing.T) string {
 	put("internal/host/assets/a.txt", "a\n")
 	put("internal/journeys/testdata/a.golden", "g\n")
 	wideGit(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	wideGit(t, dir, "add", "-A")
 	wideGit(t, dir, "commit", "-q", "-m", "base")
 	wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -607,14 +609,8 @@ func templateReads(file, content string, tracked map[string]bool) []string {
 // that leave the folder (conformance.test.ts reads internal/testdata/contract-v1) and holds each to the
 // explorer-test inputs, with a plant of a file that reaches another folder.
 func TestTheExplorerInputsNameEveryPathItsFilesClimbOutTo(t *testing.T) {
-	list, err := inRoot(nil, "git", configtest.GitArgs("ls-files", "explorer")...).Output()
-	if err != nil {
-		t.Fatalf("git ls-files: %v", err)
-	}
-	all, err := inRoot(nil, "git", configtest.GitArgs("ls-files")...).Output()
-	if err != nil {
-		t.Fatalf("git ls-files: %v", err)
-	}
+	list := configtest.MustGit(t, root, configtest.Inherited(), "ls-files", "explorer")
+	all := configtest.MustGit(t, root, configtest.Inherited(), "ls-files")
 	tracked := map[string]bool{}
 	for f := range strings.FieldsSeq(string(all)) {
 		tracked[f] = true

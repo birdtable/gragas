@@ -19,12 +19,12 @@ import (
 
 func addAsk(root model.Root, run string) coreapi.PluginAddAsk {
 	mod := []byte("\x00asm\x01\x00\x00\x00standin")
-	man := []byte("contract: 2\nneeds: []\nname: standin\nversion: 1.0.0\ntool: standin\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries]\nextends: false\nwarning: false\nprograms:\n  - id: standin\n    path: bin/standin\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\nwasm: " + string(digest.Prefixed(mod)) + "\n")
+	man := []byte(`{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + string(digest.Prefixed(mod)) + `"}` + "\n")
 	a := changeAsk(root, "gragas plugin add")
 	a.Run = run
 	return coreapi.PluginAddAsk{
 		Ask: a, Ref: model.PluginRef{Name: "standin", Version: "1.0.0"}, Source: "file:standin",
-		Files:  []model.File{{Path: "plugin.wasm", Data: mod}, {Path: "plugin.yaml", Data: man}, {Path: "testdata/a", Data: []byte("a")}},
+		Files:  []model.File{{Path: "plugin.wasm", Data: mod}, {Path: "manifest.json", Data: man}, {Path: "testdata/a", Data: []byte("a")}},
 		Bounds: pluginbundle.Bounds{Module: 1024, File: 256, Total: 4096, Lock: 4096},
 	}
 }
@@ -46,7 +46,7 @@ func TestPluginAddWritesTheBundleAndTheLockAndASecondRunHasNothingToDo(t *testin
 	if out := c.Apply(ctx, ""); out.Word != model.Done {
 		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
 	}
-	for _, p := range []string{addFolder + "plugin.wasm", addFolder + "plugin.yaml", addFolder + "testdata/a", pluginbundle.PluginLockPath} {
+	for _, p := range []string{addFolder + "plugin.wasm", addFolder + "manifest.json", addFolder + "testdata/a", pluginbundle.PluginLockPath} {
 		if read(t, w, root, p) == "" {
 			t.Errorf("%s was not written", p)
 		}
@@ -74,7 +74,7 @@ func TestPluginAddRefusesAFolderTheLockDoesNotNameBeforeAnyPlan(t *testing.T) {
 	if !errors.Is(err, fs.ErrExist) {
 		t.Fatalf("PluginAdd over a stray folder = %v, want fs.ErrExist", err)
 	}
-	if read(t, w, root, addFolder+"mine") != "mine" || read(t, w, root, addFolder+"plugin.yaml") != "" {
+	if read(t, w, root, addFolder+"mine") != "mine" || read(t, w, root, addFolder+"manifest.json") != "" {
 		t.Error("a refused add changed the folder")
 	}
 }
@@ -148,7 +148,7 @@ func TestPluginAddFromReadsTheFolderAndNamesItsRefFromTheLayout(t *testing.T) {
 	if _, _, err := coreapi.PluginAddFrom(ctx, w.Ports(), "/standin", addAsk(root, "run-2").Ask); err == nil {
 		t.Error("a folder that is not <name>/<version> was added")
 	}
-	big := map[string]string{"plugin.yaml": src["plugin.yaml"], "plugin.wasm": src["plugin.wasm"], "huge": strings.Repeat("x", 9<<20)}
+	big := map[string]string{"manifest.json": src["manifest.json"], "plugin.wasm": src["plugin.wasm"], "huge": strings.Repeat("x", 9<<20)}
 	w.Seed("/work/big/standin/1.0.0", big)
 	if _, _, err := coreapi.PluginAddFrom(ctx, w.Ports(), "/work/big/standin/1.0.0", addAsk(root, "run-3").Ask); !errors.Is(err, pluginbundle.ErrOverBound) || !strings.Contains(err.Error(), "not read") {
 		t.Errorf("a file over its bound = %v, want ErrOverBound before the read", err)
@@ -195,7 +195,7 @@ func TestPluginAddFromRefusesABundleOverItsTotalBeforeReadingItAll(t *testing.T)
 
 // TestPluginAddFromRefusesALinkAndAFileWithASecondName: a link in the folder
 // is not followed and a file with a second name is not read. Planted: the
-// link check dropped (the link is read or listed as a file), ReadSoleWithin
+// link check dropped (the link is read or listed as a file), ReadWithin of SoleName
 // swapped for a read that counts no names.
 func TestPluginAddFromRefusesALinkAndAFileWithASecondName(t *testing.T) {
 	t.Parallel()
@@ -220,7 +220,7 @@ func TestPluginAddFromRefusesALinkAndAFileWithASecondName(t *testing.T) {
 }
 
 // guardedGrowth is the tree of a world whose files grow after they are
-// listed: Stat and List answer the size they held, and ReadSoleWithin is
+// listed: Stat and List answer the size they held, and ReadWithin of SoleName is
 // handed more than that.
 type grown struct {
 	port.Tree
@@ -228,14 +228,14 @@ type grown struct {
 	more []byte
 }
 
-func (g grown) ReadSoleWithin(r model.Root, p string, max int64) ([]byte, error) {
+func (g grown) ReadWithin(r model.Root, p string, max int64, names port.Names) ([]byte, error) {
 	if p == g.path {
 		if int64(len(g.more)) > max {
 			return nil, fmt.Errorf("read %s: over the %d bytes allowed: %w", p, max, pluginbundle.ErrOverBound)
 		}
 		return g.more, nil
 	}
-	return g.Tree.ReadSoleWithin(r, p, max)
+	return g.Tree.ReadWithin(r, p, max, names)
 }
 
 // TestPluginAddReadsTheLockAndEachFileAtTheirBoundAndNoMore: both reads are

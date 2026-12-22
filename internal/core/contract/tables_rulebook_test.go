@@ -1,7 +1,6 @@
 package contract
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -130,26 +129,5 @@ func TestATestedToolIsATool(t *testing.T) {
 		if !ok || !strings.Contains(check, g.holds) {
 			t.Errorf("%s.%s has the CHECK %q, which must hold %q", g.table, g.column, check, g.holds)
 		}
-	}
-}
-
-// TestEveryColumnOfTheRulebooksOwnTablesHasAComment: the comment rule of
-// tables.go holds for the file of the rulebook's own tables, and a plant is
-// found there as it is in tables.go.
-// Risk: a column is added to the rulebook's facts with no word on what it holds.
-func TestEveryColumnOfTheRulebooksOwnTablesHasAComment(t *testing.T) {
-	t.Parallel()
-	for _, name := range []string{"tables_rulebook.go", "tables_bindings.go"} {
-		src, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := uncommented(t, name, string(src)); len(got) != 0 {
-			t.Errorf("%s: no comment on %v", name, got)
-		}
-	}
-	plant := "package p\nimport \"github.com/birdtable/go-sql/ddl\"\nfunc bare() ddl.Table {\n\treturn ddl.Table{Columns: []ddl.Column{\n\t\t{Name: \"b\"},\n\t}}\n}\n"
-	if got := uncommented(t, "plant.go", plant); len(got) != 2 {
-		t.Errorf("the plant has a table and a column with no comment, found %v", got)
 	}
 }

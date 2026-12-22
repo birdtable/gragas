@@ -8,6 +8,8 @@ $ gragas
 
     gragas validate                            list the findings and notices
     gragas validate --json                     as one JSON document
+    gragas rule new                            add a draft rule
+    gragas rule retire <id>                    retire a rule and keep its id
     gragas coverage                            list it
     gragas coverage --json                     as one JSON document
     gragas tools                               list them
@@ -80,6 +82,7 @@ $ gragas
     preset [--flags]                      Write every tool's preset from the rulebook's bindings
     prove [<id> ...] [--flags]            Run every rule's pairs through its tool and write the proof grid
     release [command] [--flags]           Write the rulebook's release folder and print its fingerprint
+    rule [command]                        Add or change a rule, with its history
     status                                Say what applies to this project and which versions are in play
     tools                                 List the tools the rules bind to
     upgrade                               Show the plan of moving a project's lock to the release its pin names

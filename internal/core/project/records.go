@@ -24,7 +24,7 @@ type Names struct {
 // waivers, no baselines.
 type Records struct {
 	// Lock is nil when the project has none.
-	Lock      *model.ProjectLock
+	Lock      *model.LockRecord
 	Waivers   model.Waivers
 	Baselines model.Baselines
 }
@@ -36,7 +36,7 @@ func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
 	var out Records
 	err := errors.Join(
 		beside(tree, l, names.Lock, func(file string, data []byte) error {
-			lock, err := ParseLock(file, data)
+			lock, err := ReadLockRecord(file, data)
 			if err == nil {
 				out.Lock = &lock
 			}

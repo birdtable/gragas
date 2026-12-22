@@ -84,7 +84,7 @@ type EditRule struct {
 	// Relates, Conflicts, Depends and Covers add links to other rules.
 	Relates, Conflicts, Depends, Covers []RuleID
 	// Cite are the slugs of sources the book holds. Each is added to the
-	// rule's sources as a record that backs the statement, unless the rule cites it
+	// rule's sources as a record that backs the rule, unless the rule cites it
 	// so already.
 	Cite []string
 	// Uncite are the slugs of sources the rule stops citing: every citation

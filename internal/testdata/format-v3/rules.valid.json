@@ -27,8 +27,8 @@
         "relations": {"relates": ["go.errors.2"], "conflicts": ["go.errors.3"], "depends": ["go.errors.2"], "covers": ["go.errors.3"]},
         "origin": "authored",
         "sources": [
-          {"ref": "a-guide", "where": "chapter 2", "says": "Add context where the error crosses a boundary.", "backs": "statement"},
-          {"ref": "a-study", "backs": "statement"},
+          {"ref": "a-guide", "where": "chapter 2", "says": "Add context where the error crosses a boundary.", "backs": "rule"},
+          {"ref": "a-study", "backs": "threshold"},
           {"ref": "vendor-docs", "where": "the linter page", "backs": "check"}
         ],
         "bindings": [
@@ -47,7 +47,7 @@
           {"tool": "tool-b", "target": "source", "key": "other-entry", "severity": "off", "reason": "the compiler holds it", "rung": 1, "run_point": "commit"}
         ]
       },
-      {"id": "go.errors.2", "statement": "Name the error a function returns for a missing item.", "strength": "should", "status": "trial", "origin": "imported", "sources": [{"ref": "a-guide", "backs": "statement"}]},
+      {"id": "go.errors.2", "statement": "Name the error a function returns for a missing item.", "strength": "should", "status": "trial", "origin": "imported", "sources": [{"ref": "a-guide", "backs": "rule"}]},
       {"id": "go.errors.3", "statement": "Return an error instead of panicking on bad input.", "strength": "may", "status": "proposed", "origin": "migrated", "zero_by": "2027-01-01"},
       {"id": "go.errors.4", "statement": "Log an error once.", "strength": "must", "status": "retired", "origin": "authored", "replaced_by": "go.errors.1"}
     ]

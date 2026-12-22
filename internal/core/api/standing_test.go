@@ -54,7 +54,7 @@ func TestAReaderOverAnOpenRecordIsBusyWhileItsRunWritesAndNotReadyOnceItWasInter
 				t.Fatalf("a root with no open run = %v, want it read", err)
 			}
 
-			j.copied("run-open", "rulebook.yaml", "x", true, now)
+			j.openRun()
 			j.w.HoldLock(j.root, model.RootLock, 1794132000)
 			runs, writes := j.runsIn(), len(j.w.Writes)
 			err := read(ctx, j)
@@ -75,7 +75,7 @@ func TestAReaderOverAnOpenRecordIsBusyWhileItsRunWritesAndNotReadyOnceItWasInter
 				t.Errorf("the reader wrote: %d runs and %d writes after, %d and %d before", j.runsIn(), len(j.w.Writes), runs, writes)
 			}
 
-			j.closed("run-open", "rolled back", "", "", "", now+1)
+			j.recover()
 			if err := read(ctx, j); err != nil {
 				t.Errorf("a closed run still refuses: %v", err)
 			}

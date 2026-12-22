@@ -39,7 +39,7 @@ func reachesTheDisk(tree port.Tree, name string, args []reflect.Value) (reached 
 // red until this test says whether a rev tree passes it on, as it does Open
 // and Locate, which name a host folder, not a root.
 // Risk: a replay that reads the working tree through a method the rev tree
-// does not answer, as rule pair's ReadSoleWithin did.
+// does not answer, as rule pair's ReadWithin of SoleName did.
 func TestARevTreeAnswersEveryReadOfItsRootWithoutTheDisk(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
@@ -88,7 +88,7 @@ func TestARevTreeAnswersEveryReadOfItsRootWithoutTheDisk(t *testing.T) {
 	}
 }
 
-// TestARevTreeReadsWithTheDisksBoundsAndRefusals: ReadSoleWithin of a rev
+// TestARevTreeReadsWithTheDisksBoundsAndRefusals: ReadWithin of SoleName of a rev
 // tree's root answers the rev's bytes within its bound and refuses as the
 // disk's Tree does: over the bound (no bytes), no bound, a path that leaves
 // the root, a link. A file the working tree holds and the rev does not is not
@@ -110,7 +110,7 @@ func TestARevTreeReadsWithTheDisksBoundsAndRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, err := rt.ReadSoleWithin(root, "a.go", 10); err != nil || string(b) != "package a\n" {
+	if b, err := rt.ReadWithin(root, "a.go", 10, port.SoleName); err != nil || string(b) != "package a\n" {
 		t.Errorf("a.go at its bound = %q, %v; want the rev's bytes, not the disk's", b, err)
 	}
 	refused := map[string]struct {
@@ -126,7 +126,7 @@ func TestARevTreeReadsWithTheDisksBoundsAndRefusals(t *testing.T) {
 		"a negative":     {"a.go", -1, nil},
 	}
 	for name, c := range refused {
-		b, err := rt.ReadSoleWithin(root, c.p, c.max)
+		b, err := rt.ReadWithin(root, c.p, c.max, port.SoleName)
 		if err == nil || b != nil || (c.want != nil && !errors.Is(err, c.want)) {
 			t.Errorf("%s: %s within %d = %q, %v; want no bytes and an error matching %v", name, c.p, c.max, b, err, c.want)
 		}

@@ -11,7 +11,7 @@ A listing of findings is a table, one row each, the worst first. A notice is lis
 ```text
 check
 
-reading .gragas/pin.yaml in the project
+reading .gragas/pin.json in the project
 pinned to the base rulebook at 1.2.0
 
 Findings

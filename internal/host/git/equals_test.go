@@ -3,6 +3,7 @@ package git_test
 import (
 	"errors"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -31,7 +32,8 @@ func TestGitRunsInAFolderWhosePathHoldsAnEquals(t *testing.T) {
 		}
 	}
 	gitIn(t, home, repo, "init", "-q")
-	configtest.QuietRepo(t, repo)
+	gittest.SetConfig(t, repo, "gc.auto", "0")
+	gittest.SetConfig(t, repo, "maintenance.auto", "false")
 	gitIn(t, home, repo, "config", "user.name", "Ada Example")
 	gitIn(t, home, repo, "config", "user.email", "ada@example.com")
 	g := adapter(t, configtest.Git(t), home)

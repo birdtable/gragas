@@ -5,7 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
 	"github.com/birdtable/gragas/internal/dev/surface"
 )
 
@@ -27,7 +28,8 @@ func TestATagNamedOriginMainIsNeverTheBase(t *testing.T) {
 	}
 	dir := fixture(t, files("the branch's"))
 	git(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	git(t, dir, "add", "-A")
 	git(t, dir, "commit", "-q", "-m", "the branch")
 	git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")

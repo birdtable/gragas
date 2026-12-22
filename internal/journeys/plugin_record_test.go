@@ -92,7 +92,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 		o.grant = "standin"
 	}
 	if o.contract == "" {
-		o.contract = "2"
+		o.contract = "3"
 	}
 	if o.needs == "" {
 		o.needs = "[]"
@@ -103,15 +103,16 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := "contract: " + o.contract + "\nneeds: " + o.needs + "\nname: standin\nversion: 1.0.0\ntool: standin\ntool_versions: \"" + o.versions + "\"\ntargets: [source]\nprovides: [entries, findings]\nextends: false\nwarning: false\n"
+	loads := ""
 	if o.loadsCode {
-		manifest += "config_loads_code: true\n"
+		loads = `"config_loads_code": true, `
 	}
-	manifest += manifestPrograms + "\n  - id: " + o.grant + "\n    path: bin/standin\n    version_argv: [--version]\n    versions: \"" + o.versions + "\"\nwasm: " + sha256Of(module) + "\n"
+	manifest := `{"contract": ` + o.contract + `, "needs": ` + o.needs + `, "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": "` + o.versions + `", "targets": ["source"], "provides": ["entries", "findings"], "delivery": "none", "extends": false, "warning": false, ` + loads +
+		`"programs": [{"id": "` + o.grant + `", "path": "bin/standin", "version_argv": ["--version"], "versions": "` + o.versions + `"}], "wasm": "` + sha256Of(module) + `"}` + "\n"
 	if err := os.MkdirAll(filepath.Join(dir, authorFolder), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.yaml": manifest, "plugin.wasm": string(module)})
+	put(t, filepath.Join(dir, authorFolder), map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
 	put(t, dir, map[string]string{"src/a.txt": "BAD\n"})
 	// A pinned find passes over a place at or below the project, so the program
 	// is named by the settings from a folder of its own. testkit places it under

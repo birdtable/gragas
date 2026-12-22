@@ -106,7 +106,7 @@ type pluginEntry struct {
 // each fault naming its entry, in the order of the names. The folder holds
 // exactly the two schema files: any other file, a Go file and a data file
 // above all, a folder or a link is a fault. The read-glob
-// matcher that stood here is internal/readglob's.
+// matcher that stood here is internal/pathglob's.
 func pluginFolderFaults(folder map[string]pluginEntry) []string {
 	var faults, schemas []string
 	for _, name := range slices.Sorted(maps.Keys(folder)) {

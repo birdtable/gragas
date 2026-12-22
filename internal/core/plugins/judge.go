@@ -87,7 +87,7 @@ func (e *ManifestError) Error() string {
 // The folder names are compared by model.SameName, so .GIT and ".git." are
 // .git on every system. A grant that holds none of the three forms, or more
 // than one, is a value no schema read, and is refused where it stands.
-func Judge(m plugin.Manifest) error {
+func Judge(m plugin.Tool) error {
 	first := map[string]int{}
 	tool := false
 	for i, p := range m.Programs {
@@ -235,7 +235,7 @@ func judgeCounted(c *plugin.Counted) error {
 
 // judgePaths refuses a .git folder in the paths the manifest holds outside
 // its grants.
-func judgePaths(m plugin.Manifest) error {
+func judgePaths(m plugin.Tool) error {
 	for _, p := range manifestPaths(m) {
 		if step, ok := passes(p.path, gitFolder); ok {
 			return &ManifestError{Path: p.at, Why: gitWhy(p.path, step)}
@@ -250,7 +250,7 @@ type atPath struct{ at, path string }
 // manifestPaths are the paths of m a step or a read is pointed at, in the
 // order a refusal names the first: the preset and its inputs, resolve_from,
 // and the file a locator reads.
-func manifestPaths(m plugin.Manifest) []atPath {
+func manifestPaths(m plugin.Tool) []atPath {
 	var out []atPath
 	if m.Preset != nil {
 		out = append(out, atPath{"/preset/path", m.Preset.Path})
@@ -355,7 +355,7 @@ var cacheVarName = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$`)
 // refuses the plugin and never passes the names over; the feature in needs
 // when no grant gives cache_vars is refused at needs, since a feature is
 // needed only by a manifest that uses it. Each grant was judged before.
-func judgeCacheFeature(m plugin.Manifest) error {
+func judgeCacheFeature(m plugin.Tool) error {
 	need := slices.Index(m.Needs, plugin.FeatureCacheVars)
 	held := false
 	for i, p := range m.Programs {
@@ -383,7 +383,7 @@ func judgeCacheFeature(m plugin.Manifest) error {
 // refuses the plugin and never counts a file by a rule it does not read; the
 // feature in needs with no baseline is refused at needs, since a feature is
 // needed only by a manifest that uses it.
-func judgeBaselineFeature(m plugin.Manifest) error {
+func judgeBaselineFeature(m plugin.Tool) error {
 	need := slices.Index(m.Needs, plugin.FeatureToolBaseline)
 	switch {
 	case m.Baseline != nil && need < 0:

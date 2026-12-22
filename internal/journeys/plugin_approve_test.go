@@ -60,6 +60,32 @@ func TestPluginApproveShowsWhatItCoversAndWritesOnlyWithApply(t *testing.T) {
 	}
 }
 
+// TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply: --from-lock
+// takes the place of a name and a digest, the dry run shows each plugin the
+// lock names and records nothing, and --apply records every one, so a list
+// after it says yes. Each is held by a golden. Risk: a lock-wide approval that
+// records on a dry run, or one that leaves a plugin of the lock unapproved.
+func TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply(t *testing.T) {
+	t.Parallel()
+	dir, env, d := onePlugin(t)
+	steps := []struct {
+		name string
+		args []string
+	}{
+		{"plugin-approve-from-lock-dry-run", []string{"plugin", "approve", "--from-lock"}},
+		{"plugin-list-after-the-dry-run-from-lock", []string{"plugin", "list"}},
+		{"plugin-approve-from-lock-apply", []string{"plugin", "approve", "--from-lock", "--apply"}},
+		{"plugin-list-after-the-yes-from-lock", []string{"plugin", "list"}},
+	}
+	for _, s := range steps {
+		r, tr := approvalRun(t, dir, env, s.args...)
+		if r.code != 0 {
+			t.Fatalf("%s: exit %d, want 0\n%s", s.name, r.code, tr)
+		}
+		uitest.Golden(t, s.name, strings.ReplaceAll(tr, d, "<digest>"))
+	}
+}
+
 // TestPluginApproveOfOneVersionLeavesTheNextUnapproved: a new version of an
 // approved plugin is unapproved until it is approved itself, a bare name that
 // two versions hold is refused with the versions named, and a bundle changed
@@ -76,7 +102,7 @@ func TestPluginApproveOfOneVersionLeavesTheNextUnapproved(t *testing.T) {
 	env, _ := folders(t)
 	d := ds["lint-a@1.0.0"]
 	// lint-b's grants change and its module does not; lint-c's module changes.
-	b := filepath.Join(dir, "plugins", "lint-b", "1.0.0", "plugin.yaml")
+	b := filepath.Join(dir, "plugins", "lint-b", "1.0.0", "manifest.json")
 	body, err := os.ReadFile(b)
 	if err != nil {
 		t.Fatal(err)

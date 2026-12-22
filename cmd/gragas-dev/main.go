@@ -50,16 +50,17 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--build 10m] [--jobs n] [--keep-going] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
-       gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
        gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev self-check [-C root]
        gragas-dev place src dst
-       gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
+       gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev tools-cross --platforms goos/goarch,... id=package... [--bin dir] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
+       gragas-dev public-text-patterns [--apply] [-C dir]
+       gragas-dev shapes (--out file | --check [--tools dir]) [--base ref] [--branch name]... [-C dir]
        gragas-dev pin-place [-C dir]
        gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
@@ -93,10 +94,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            HEAD, one a line with a tab and why it is chosen, or the one line ./...
            for the whole module, which a change that is not Go code selects; the
            tests that reach the tree's root or build a program are read from the source
-  fetch   place the release tool id of tools.yaml (golangci-lint) in .tools/bin: its
-           archive and its program each held to the sha256 tools.yaml pins, refused
-           and never placed on a difference; with --check, fetch nothing and fail
-           unless the program there is the pinned one
   browsers hold the folder Playwright's own install placed (.tools/playwright) to the
            tree digest tools.yaml pins for --platform, refused on any difference
            and before a test starts a browser from it; with --print, print the
@@ -114,15 +111,14 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            the build holds each plugin call to that limit, for a CI run over a real
            preset; with none, to the product's
   self-check  approve the plugins tools.yaml pins and fetch the rulebook release
-           .gragas/pin.yaml names, in a state and cache folder made for the run
+           .gragas/pin.json names, in a state and cache folder made for the run
            alone (never the account's), and run gragas check in root; gragas is
            built from the module here; red unless the check ends done
   place    make dst the program src holds and remove src; dst is left alone, its
            modification time too, when it holds those bytes already, so a build
            with no change leaves bin/gragas as it was (Go's test cache reads its mtime)
-  tools-check  hold every go tool of .tools/bin to tools/go.sum (its go version -m)
-           every release tool to the sha256 tools.yaml pins, and each --pnpm
-           folder's node_modules to its pnpm-lock.yaml, and with --node-version
+  tools-check  hold every go tool of .tools/bin to tools/go.sum (its go version -m),
+           each --pnpm folder's node_modules to its pnpm-lock.yaml, and with --node-version
            node's version to that file, in one process;
            it fetches and installs nothing, names each pin that is not held, and
            names task tools as the fix
@@ -139,7 +135,14 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
            grafts file, a line git wrote to gitleaks's stderr, or a count of commits
            scanned that is not git's own log's
-  pin-place  fetch the rulebook release .gragas/pin.yaml names into .tools/releases,
+  public-text-patterns  fetch ci's public-text files at the commit public-text.yml calls and, with
+           --apply, write the copies and then the pin under gate/public-text, each by
+           Writer.Replace; a failed or empty fetch writes nothing and is red
+  shapes   write what a diff does not carry as JSON, a list of {place, text}: each commit
+           message past the base, the checked-out and each --branch name, and each ref name the hook's HATCH_HOOK_REFS publishes, (a pull request's title is public-text.yml's);
+           with --check, read by gate/public-text/check.mjs under the pinned node and end with its exit;
+           red when the base is no commit or nothing was read; prints no text
+  pin-place  fetch the rulebook release .gragas/pin.json names into .tools/releases,
            kept only on the pin's content_hash; a pin with no content_hash yet
            prints the line to add and keeps nothing
   pin-check  fail unless .tools/releases holds that release with its content_hash;
@@ -223,8 +226,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return code
 		}
 		switch args[0] {
-		case "fetch":
-			return runFetch(ctx, args[1:], stdout, stderr)
 		case "preset-plugins":
 			return runPresetPlugins(ctx, m.environ, args[1:], stdout, stderr)
 		case "run-gragas":
@@ -241,6 +242,10 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runPnpm(ctx, m.environ, args[1:], stdout, stderr)
 		case "secrets":
 			return runSecrets(ctx, m.environ, args[1:], stdout, stderr)
+		case "public-text-patterns":
+			return runPublicTextPatterns(ctx, m.environ, args[1:], stdout, stderr)
+		case "shapes":
+			return runShapes(ctx, m.environ, args[1:], stdout, stderr)
 		case "fuzz":
 			return runFuzz(ctx, args[1:], stdout, stderr)
 		case "wide":

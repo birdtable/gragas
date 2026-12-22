@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -20,7 +21,7 @@ const secondBoundRule = `  - id: go.errors.3
     origin: authored
     sources:
       - ref: effective-go
-        backs: statement
+        backs: rule
     pairs:
       - number: 1
         target: source
@@ -181,7 +182,7 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 	if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true)); err != nil {
 		t.Fatal(err)
 	}
-	journal := pw.w.JournalBytes(pw.root)
+	journal := proveRuns(t, pw)
 	got, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root)
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +190,7 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 	if got.Word != model.Findings || !got.Exists || len(got.Cells) != 1 || got.Tested == nil {
 		t.Fatalf("a show after a failing run is %+v, want findings with the one cell and the tested set", got)
 	}
-	if string(pw.w.JournalBytes(pw.root)) != string(journal) {
+	if !reflect.DeepEqual(proveRuns(t, pw), journal) {
 		t.Error("the show journalled")
 	}
 	rows := coreapi.ProofRows(got.Cells, got.Names)

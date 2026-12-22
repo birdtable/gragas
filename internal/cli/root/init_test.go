@@ -86,7 +86,7 @@ func TestInitApplyWritesTheRulebook(t *testing.T) {
 // TestInitInARulebookOrAProjectIsNotReady: the folder is already set up.
 func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 	t.Parallel()
-	for file, name := range map[string]string{"rulebook.yaml": "rulebook", ".gragas/pin.yaml": "pinned"} {
+	for file, name := range map[string]string{"rulebook.yaml": "rulebook", ".gragas/pin.json": "pinned"} {
 		j := initProcess(t, map[string]string{file: "x"}, "--kind", "rulebook", "--name", "demo", "--owner", "team-a")
 		if code := j.run(); code != exit.NotReady || j.sc.closing() != model.NotReady {
 			t.Errorf("%s: exit %d, word %q; want not ready", file, code, j.sc.closing())
@@ -99,10 +99,13 @@ func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 
 // TestInitOfAProjectNamesTheFlagItLacks: each flag the project form needs, left
 // out (the content hash is not one: the release's tag states it), ends usage naming that flag, and nothing is written.
+// The source lists its tags, and its one tag names no version, so without
+// --version there is no newest release to take and the flag is still asked for.
 // Planted failure: a project form that takes a default for the release.
 func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 	t.Parallel()
-	full := map[string]string{"--rulebook": "demo", "--from": "https://example.test/demo.git", "--version": "1.0.0", "--parts": "core"}
+	const source = "https://example.test/demo.git"
+	full := map[string]string{"--rulebook": "demo", "--from": source, "--version": "1.0.0", "--parts": "core"}
 	for omit := range full {
 		args := []string{"--kind", "project"}
 		for flag, v := range full {
@@ -111,13 +114,15 @@ func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 			}
 		}
 		j := initProcess(t, map[string]string{"a.txt": "x"}, args...)
+		j.sc.out.SeedRelease(source, "light", map[string]string{"rules.yaml": "r: 1\n"})
+		j.sc.out.CommitTip(source, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
 		if code := j.run(); code != exit.Usage || j.sc.closing() != model.Usage {
 			t.Errorf("without %s: exit %d, word %q; want usage", omit, code, j.sc.closing())
 		}
 		if said := strings.Join(j.sc.out.Said, "\n") + sayOf(j); !strings.Contains(said, omit) {
 			t.Errorf("without %s the usage does not name it:\n%s", omit, said)
 		}
-		if j.has(".gragas/pin.yaml") {
+		if j.has(".gragas/pin.json") {
 			t.Errorf("without %s a pin was written", omit)
 		}
 	}
@@ -187,7 +192,7 @@ func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testi
 	if fetches.Load() != 1 {
 		t.Errorf("a run without --apply tried %d fetches, want the one for the plan", fetches.Load())
 	}
-	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"} {
+	for _, p := range []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.yaml"} {
 		if j.has(p) {
 			t.Errorf("the dry run wrote %s", p)
 		}
@@ -219,8 +224,9 @@ func TestInitWithoutAGitInTheSettingsIsNotReady(t *testing.T) {
 
 // TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave: a person at a terminal
 // is asked each answer the flags did not give, each question names its flag,
-// and the kinds the files show are offered, an empty answer keeping them.
-// Planted failure: askProject asking what a flag already gave.
+// and the kinds question offers nothing ticked (a pre-tick comes with the
+// contexts' tags). Planted failure: askProject asking what a flag
+// already gave.
 func TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave(t *testing.T) {
 	t.Parallel()
 	j := initProcess(t, map[string]string{"go.mod": "module x\n", "migrations/1.sql": "x"}, "--kind", "project", "--rulebook", "demo")
@@ -235,8 +241,8 @@ func TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave(t *testing.T) {
 	if strings.Contains(asked, "--rulebook") {
 		t.Errorf("the rulebook was given by a flag and asked again:\n%s", asked)
 	}
-	if !strings.Contains(asked, "the files show go, database") {
-		t.Errorf("the kinds the files show are not offered:\n%s", asked)
+	if strings.Contains(asked, "the files show") {
+		t.Errorf("a kind was offered ticked, though no rulebook row has read the files yet:\n%s", asked)
 	}
 }
 

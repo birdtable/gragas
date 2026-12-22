@@ -10,7 +10,7 @@ rules:
     review_by: "2027-03-01"
     origin: authored
     sources:
-      - {ref: house-call, backs: statement}
+      - {ref: house-call, backs: rule}
     bindings:
       - tool: review
         target: prose

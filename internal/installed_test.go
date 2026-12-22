@@ -36,13 +36,7 @@ func installedOrBuilt(tracked []string) []string {
 // is that the check sees one.
 func TestNoInstalledOrBuiltFileIsTrackedInGit(t *testing.T) {
 	t.Parallel()
-	cmd := configtest.GitCommand(t.Context(), "ls-files", "-z")
-	cmd.Dir = root
-	cmd.Env = gittest.Git(t.TempDir())
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("git ls-files: %v", err)
-	}
+	out := configtest.MustGit(t, root, gittest.Git(t.TempDir()), "ls-files", "-z")
 	tracked := strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
 	if len(tracked) < 100 {
 		t.Fatalf("git lists %d files; the check could not read the tree", len(tracked))

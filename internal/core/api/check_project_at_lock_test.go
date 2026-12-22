@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -14,7 +15,7 @@ import (
 // binds key, a bundle of its own and the digest list that holds them. A
 // release fetched is placed in the releases cache. It answers the sum of the
 // cached copy ("" for one not fetched), a pin's content_hash, and the digest
-// of its bundle, a lock's bundle_digest.
+// of its bundle, which the lock's file digests are held to.
 func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (sum, bundle string) {
 	t.Helper()
 	b := "{\"release\": \"" + version + "\"}\n"
@@ -36,9 +37,23 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 }
 
 // lockOfRelease is a lock that holds release version of the book, with the
-// bundle digest given.
-func lockOfRelease(version, bundle string) string {
-	return "format: 2\nrelease: {rulebook: example, version: " + version + ", format: 1, contract: \"1.0\"}\nbundle_digest: \"" + bundle + "\"\n"
+// digest of its bundle given.
+func lockOfRelease(version, bundle, fingerprint string) string {
+	return lockJSON("example", version, bundle, "", fingerprint)
+}
+
+// lockJSON is the lock file of rulebook at version, holding the bundle's digest
+// and the release commit given, as the writer writes it.
+func lockJSON(rulebook, version, bundle, commit, fingerprint string) string {
+	data, err := project.WriteLockRecord(model.LockRecord{
+		Release: rulebook, Version: version, Commit: commit, Fingerprint: fingerprint,
+		Files: []model.LockFile{{Path: coreapi.BundlePath, Digest: bundle}}, Tools: []model.LockFile{},
+		Plugins: []model.LockPlugin{},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
 }
 
 // TestCheckReadsTheProjectAtTheReleaseItsLockNames: a project whose pin was
@@ -60,17 +75,19 @@ func lockOfRelease(version, bundle string) string {
 func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, lock     string
-		fetchLocked    bool
-		otherBundle    bool
-		otherBook      bool // the lock names another rulebook
-		config, behind bool
-		notReady       string // what a not ready names, "" for a run that ends
+		name, lock       string
+		fetchLocked      bool
+		otherBundle      bool
+		otherFingerprint bool // the lock's fingerprint is not the copy's sum: a file was added to the copy
+		otherBook        bool // the lock names another rulebook
+		config, behind   bool
+		notReady         string // what a not ready names, "" for a run that ends
 	}{
 		{name: "a pin bumped past its lock", lock: "1.0.0", fetchLocked: true, behind: true},
 		{name: "a lock at the pin", lock: "1.1.0", fetchLocked: true, config: true},
 		{name: "the lock's release not in the cache", lock: "1.0.0", notReady: "release 1.0.0 of example, which the lock names, is not in the releases cache"},
 		{name: "a copy the lock's digest does not hold", lock: "1.0.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.0.0 of example is not held to the lock"},
+		{name: "a copy the lock's fingerprint does not hold", lock: "1.0.0", fetchLocked: true, otherFingerprint: true, notReady: "the lock's fingerprint is t2:0000"},
 		{name: "a lock at the pin whose digest does not hold its copy", lock: "1.1.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.1.0 of example is not held to the lock"},
 		{name: "a lock of another rulebook at the pin's version", lock: "1.1.0", fetchLocked: true, otherBook: true, notReady: "the pin names the rulebook example, and the lock holds a release of other"},
 	} {
@@ -78,22 +95,25 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-			_, lockedBundle := seedRelease(t, w, "1.0.0", "k", c.fetchLocked)
+			lockedSum, lockedBundle := seedRelease(t, w, "1.0.0", "k", c.fetchLocked)
 			sum, pinBundle := seedRelease(t, w, "1.1.0", "absent", true)
-			bundle := lockedBundle
+			bundle, fingerprint := lockedBundle, lockedSum
 			if c.lock == "1.1.0" {
-				bundle = pinBundle
+				bundle, fingerprint = pinBundle, sum
+			}
+			if fingerprint == "" || c.otherFingerprint { // a release not fetched has no sum to hold
+				fingerprint = "t2:" + strings.Repeat("0", 64)
 			}
 			if c.otherBundle {
 				bundle = digest.Prefixed([]byte("{}\n"))
 			}
-			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
-			files[".gragas/lock.yaml"] = lockOfRelease(c.lock, bundle)
+			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"parts":["go"],"rulebook":"example","source":"` + bookFrom + `","version":"1.1.0"}` + "\n"
+			files[".gragas/lock.json"] = lockOfRelease(c.lock, bundle, fingerprint)
 			if c.otherBook {
-				files[".gragas/lock.yaml"] = strings.Replace(files[".gragas/lock.yaml"], "rulebook: example", "rulebook: other", 1)
+				files[".gragas/lock.json"] = lockJSON("other", c.lock, bundle, "", fingerprint)
 			}
 			w.Seed(string(l.Root), files)
-			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
+			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
 			if c.notReady != "" {
 				if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), c.notReady) {
 					t.Fatalf("err = %v, want not ready saying %q", err, c.notReady)
@@ -192,12 +212,12 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			}
 			bundle := digest.Prefixed([]byte(bundleJSON))
 			w.SeedTag(bookFrom, "v1.1.0", c.at, "release example 1.1.0\n\nfingerprint: "+sum+"\n")
-			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
-			files[".gragas/lock.yaml"] = strings.Replace(lockOfRelease("1.1.0", bundle), "contract: \"1.0\"}", "contract: \"1.0\", commit: \""+locked+"\"}", 1)
+			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"parts":["go"],"rulebook":"example","source":"` + bookFrom + `","version":"1.1.0"}` + "\n"
+			files[".gragas/lock.json"] = lockJSON("example", "1.1.0", bundle, locked, sum)
 			w.Seed(string(l.Root), files)
 			w.Seed(releasesCache, nil)
 			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
-			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
+			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
 			if err != nil {
 				t.Fatal(err)
 			}

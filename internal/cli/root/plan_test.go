@@ -2,7 +2,6 @@ package root
 
 import (
 	"context"
-	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -136,17 +135,16 @@ func (pw *planWorld) closing() model.Closing {
 	return c
 }
 
-// runs are the run ids of the journal, in the order they first appear,
-// with each record's kind.
-func (pw *planWorld) runs() map[string][]model.Record {
+// runs are the runs of the file journal, by run id.
+func (pw *planWorld) runs() map[string]model.FileRun {
 	pw.t.Helper()
-	recs, _, err := pw.w.Ports().Journal.Records(pw.t.Context(), pw.root)
+	runs, err := pw.w.Ports().FileJournal.Runs(pw.root)
 	if err != nil {
 		pw.t.Fatal(err)
 	}
-	out := map[string][]model.Record{}
-	for _, r := range recs {
-		out[r.Run] = append(out[r.Run], r)
+	out := map[string]model.FileRun{}
+	for _, r := range runs {
+		out[r.ID] = r
 	}
 	return out
 }
@@ -252,20 +250,15 @@ func TestAnInputChangedBetweenTheShowAndTheYesIsShownAndAskedAgain(t *testing.T)
 		if code != exit.Done || len(pw.w.Asked) != 2 || !strings.Contains(strings.Join(pw.w.Said, " "), changed) {
 			t.Fatalf("exit %d, asked %q, said %q; want done after a second question", code, pw.w.Asked, pw.w.Said)
 		}
+		// A refusal writes nothing, so the moved plan has no run of its own.
 		runs := pw.runs()
-		first, second := runs["run-1"], runs["run-1-2"]
-		if len(runs) != 2 || len(first) != 1 || first[0].Kind != model.KindClose {
-			t.Fatalf("the journal holds %v, want run-1's refusal alone and run-1-2", runs)
+		second, ok := runs["run-1-2"]
+		if len(runs) != 1 || !ok || second.Outcome != "done" {
+			t.Fatalf("the journal holds %v, want run-1-2 alone, done", runs)
 		}
-		var detail struct{ Outcome, Agreed, Planned string }
-		if err := json.Unmarshal(first[0].Detail, &detail); err != nil || detail.Outcome != "moved" || detail.Agreed == detail.Planned {
-			t.Fatalf("run-1's close is %s (%v), want moved with two digests", first[0].Detail, err)
-		}
-		if second[0].Kind != model.KindIntent || second[0].Plan != detail.Planned {
-			t.Errorf("run-1-2 applied plan %s, want the plan shown second, %s", second[0].Plan, detail.Planned)
-		}
-		if !strings.Contains(pw.file("history.jsonl"), detail.Planned) || strings.Contains(pw.file("history.jsonl"), detail.Agreed) {
-			t.Errorf("history.jsonl holds %q, want the yes of the second plan alone", pw.file("history.jsonl"))
+		planned := coreapi.ExtraOf(second).Plan
+		if planned == "" || strings.Count(pw.file("history.jsonl"), `"plan"`) != 1 || !strings.Contains(pw.file("history.jsonl"), planned) {
+			t.Errorf("history.jsonl holds %q, want the yes of the plan run-1-2 applied, %q, alone", pw.file("history.jsonl"), planned)
 		}
 	})
 
@@ -282,12 +275,8 @@ func TestAnInputChangedBetweenTheShowAndTheYesIsShownAndAskedAgain(t *testing.T)
 		if pw.file("rules/a.yaml") != "status: active\n" || pw.file("history.jsonl") != `{"n":1}`+"\n" {
 			t.Errorf("the first yes was applied: %q, %q", pw.file("rules/a.yaml"), pw.file("history.jsonl"))
 		}
-		for id, recs := range pw.runs() {
-			for _, r := range recs {
-				if r.Kind != model.KindClose {
-					t.Errorf("run %s journalled %s", id, r.Kind)
-				}
-			}
+		if runs := pw.runs(); len(runs) != 0 {
+			t.Errorf("a plan that was not applied left the runs %v", runs)
 		}
 	})
 }

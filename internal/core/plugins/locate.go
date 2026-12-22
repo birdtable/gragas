@@ -7,12 +7,10 @@ import (
 	"regexp"
 	"strings"
 
-	"golang.org/x/mod/modfile"
-	"golang.org/x/mod/module"
-
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -118,36 +116,33 @@ func wordAt(t port.Tree, root model.Root, file, pointer, what string) (string, e
 
 // LocateGoTool finds the project's Go tool by the plugin's go-tool locate:
 // the version of l.Module from its require line in the modfile at l.Modfile
-// of project, and its hash from the go.sum beside it. The modfile is parsed
-// by modfile.Parse, as go reads a main module's, so its replace lines are
-// read: a replace of the module is refused by name, since the build would
-// then be other than the version required. Each file is read by Tree.Read,
-// which follows no link. It reads and runs nothing else.
-func LocateGoTool(t port.Tree, project model.Root, l plugin.LocateGoTool) (Located, error) {
-	b, err := readBounded(t, project, l.Modfile, maxLocatedGoFile)
+// of project, as the Dependencies port reads it, and its hash from the go.sum
+// beside it. The port's row says if the modfile replaces the module, and a
+// replace of the module is refused by name, since the build would then be
+// other than the version required. The go.sum is read by Tree.Read, which
+// follows no link. A modfile is a go.mod by name: the port's adapter reads no
+// other name, and the go.sum is looked for as go.sum beside it, so a modfile
+// of another name is refused by that. It reads and runs nothing else.
+func LocateGoTool(t port.Tree, d port.Dependencies, project model.Root, l plugin.LocateGoTool) (Located, error) {
+	if path.Base(l.Modfile) != "go.mod" {
+		return Located{}, fmt.Errorf("%w: the modfile at %s is not named go.mod, the only name read", ErrNotLocated, plugin.Shown(l.Modfile))
+	}
+	rows, err := d.Read(project, l.Modfile)
 	if err != nil {
 		return Located{}, fmt.Errorf("%w: the modfile at %s: %w", ErrNotLocated, plugin.Shown(l.Modfile), err)
 	}
-	f, err := modfile.Parse(l.Modfile, b, nil)
-	if err != nil {
-		return Located{}, fmt.Errorf("%w: the modfile at %s is not one go reads: %s", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(err.Error()))
-	}
-	for _, r := range f.Replace {
-		if r.Old.Path == l.Module {
+	version := ""
+	for _, r := range rows {
+		if r.Ecosystem != model.EcosystemGo || r.Name != l.Module {
+			continue
+		}
+		if r.Replaced {
 			return Located{}, fmt.Errorf("%w: the modfile at %s replaces %s, so its build is not the version it requires", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module))
 		}
-	}
-	version := ""
-	for _, r := range f.Require {
-		if r.Mod.Path == l.Module {
-			version = r.Mod.Version
-		}
+		version = r.Version
 	}
 	if version == "" {
 		return Located{}, fmt.Errorf("%w: the modfile at %s requires no version of %s", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module))
-	}
-	if err := module.Check(l.Module, version); err != nil {
-		return Located{}, fmt.Errorf("%w: the modfile at %s requires %s at %s, which go refuses", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module), plugin.Shown(version))
 	}
 	sum := path.Join(path.Dir(l.Modfile), "go.sum")
 	s, err := readBounded(t, project, sum, maxLocatedGoFile)
@@ -166,26 +161,16 @@ func LocateGoTool(t port.Tree, project model.Root, l plugin.LocateGoTool) (Locat
 // errTooLarge is a located file over its bound.
 var errTooLarge = errors.New("the file is over its bound")
 
-// readBounded is the file at file under root, read by Tree.Read (which
-// follows no link), when it holds at most limit bytes. Tree.Read answers a
-// file whole, so its size is asked first and a file over the bound is never
-// read; one that grew between the two is refused after. ReadSoleWithin is not
-// used: a package manager's store hard-links the files it installs, and that
-// read refuses a file of more than one name.
+// readBounded is the file at file under root, read by Tree.ReadWithin (which
+// follows no link) when it holds at most limit bytes: no more than limit+1
+// bytes are read, so a file that grows while it is read is refused, never
+// read whole. It reads with port.AnyName, not SoleName: a package manager's store
+// hard-links the files it installs, and SoleName refuses a file of more than
+// one name.
 func readBounded(t port.Tree, root model.Root, file string, limit int64) ([]byte, error) {
-	e, err := t.Stat(root, file)
-	if err != nil {
-		return nil, err
+	b, err := t.ReadWithin(root, file, limit, port.AnyName)
+	if errors.Is(err, pluginbundle.ErrOverBound) {
+		return nil, fmt.Errorf("%w: over %d bytes: %w", errTooLarge, limit, err)
 	}
-	if e.Size > limit {
-		return nil, fmt.Errorf("%w: %d bytes, over %d", errTooLarge, e.Size, limit)
-	}
-	b, err := t.Read(root, file)
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("%w: over %d bytes", errTooLarge, limit)
-	}
-	return b, nil
+	return b, err
 }

@@ -43,6 +43,18 @@ const noPlan = model.Digest("sha256:00000000000000000000000000000000000000000000
 
 var kindSlug = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
+// ProjectHistoryFile is a project's history: one line for each yes, appended
+// as the run's last step, committed beside the pin. The lock holds no yes.
+const ProjectHistoryFile = ".gragas/history.jsonl"
+
+// ProjectRecord is the record function of a project's plan: given the yes, it
+// makes the one line to append to the project's history, chained as a
+// rulebook's line is. A project's line names what the yes took in its entity
+// and holds no lifecycle field.
+func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, e Entry) func(model.Yes) (model.Target, error) {
+	return appendRecord(tree, schema, root, ProjectHistoryFile, []Entry{e})
+}
+
 // HistoryRecord is the record function of a plan that ends in a yes: given the
 // yes, it makes the one line to append to history.jsonl. The line is read
 // against the file as it is when asked: its number is the highest number in
@@ -52,7 +64,11 @@ var kindSlug = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 // digest and says so by having none. The same file, entry and yes give the
 // same bytes.
 func HistoryRecord(tree port.Tree, schema port.Schema, root model.Root, l Loaded, entries ...Entry) func(model.Yes) (model.Target, error) {
-	file := join(l.Dir, HistoryFile)
+	return appendRecord(tree, schema, root, join(l.Dir, HistoryFile), entries)
+}
+
+// appendRecord is HistoryRecord and ProjectRecord over the history file file.
+func appendRecord(tree port.Tree, schema port.Schema, root model.Root, file string, entries []Entry) func(model.Yes) (model.Target, error) {
 	return func(y model.Yes) (model.Target, error) {
 		if len(entries) == 0 {
 			return model.Target{}, fmt.Errorf("%s: a plan that records itself has an entry to record", file)
@@ -155,7 +171,7 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 		return nil, fmt.Errorf("%s: an entry names its entity and who made it", file)
 	}
 	after := lifecycleValue(e.After)
-	if len(after) == 0 {
+	if len(after) == 0 && file != ProjectHistoryFile {
 		return nil, fmt.Errorf("%s: the entry for %s holds no lifecycle field after the change", file, e.Entity)
 	}
 	plan := y.Plan

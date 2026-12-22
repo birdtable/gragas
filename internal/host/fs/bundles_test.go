@@ -25,7 +25,12 @@ func testLimits() hostfs.Limits {
 func theStandin() model.PluginRef { return model.PluginRef{Name: "standin", Version: "1.0.0"} }
 
 func lockOf(d model.Digest) string {
-	return "version: 1\nplugins:\n  - name: standin\n    version: 1.0.0\n    source: file:standin\n    digest: " + string(d) + "\n"
+	return `{"contract": 3, "plugins": [` + entryOf("standin", d) + `]}` + "\n"
+}
+
+// entryOf is the lock's entry of name at 1.0.0 with digest d.
+func entryOf(name string, d model.Digest) string {
+	return `{"name": "` + name + `", "version": "1.0.0", "source": "file:` + name + `", "digest": "` + string(d) + `"}`
 }
 
 const aDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -43,7 +48,7 @@ func put(t *testing.T, dir string, ref model.PluginRef, manifest, module []byte,
 	for _, f := range files {
 		write(t, folderAt(dir, ref), map[string]string{f.Path: string(f.Data)})
 	}
-	lock := filepath.Join(dir, "plugins", "lock.yaml")
+	lock := filepath.Join(dir, "plugins", "lock.json")
 	var entries []hostfs.LockEntry
 	if raw, err := os.ReadFile(lock); err == nil {
 		if entries, err = hostfs.DecodePluginLock(raw); err != nil {
@@ -51,7 +56,7 @@ func put(t *testing.T, dir string, ref model.PluginRef, manifest, module []byte,
 		}
 	}
 	entries = append(entries, hostfs.LockEntry{Ref: ref, Source: "file:" + ref.Name, Digest: pluginbundle.Digest(files)})
-	write(t, dir, map[string]string{"plugins/lock.yaml": string(hostfs.EncodePluginLock(entries))})
+	write(t, dir, map[string]string{"plugins/lock.json": string(hostfs.EncodePluginLock(entries))})
 }
 
 // bundlesIn is the Bundles over a new tree, within limits.
@@ -87,27 +92,29 @@ func TestBundlesAreAPort(t *testing.T) {
 func TestTheLockIsStrict(t *testing.T) {
 	t.Parallel()
 	ok := lockOf(aDigest)
+	one := entryOf("standin", aDigest)
 	bad := map[string]string{
-		"an unknown key":          strings.Replace(ok, "version: 1\n", "version: 1\nextra: 1\n", 1),
-		"a version not whole":     strings.Replace(ok, "version: 1\n", "version: one\n", 1),
-		"a newer version":         strings.Replace(ok, "version: 1\n", "version: 2\n", 1),
+		"an unknown key":          strings.Replace(ok, `"contract": 3,`, `"contract": 3, "extra": 1,`, 1),
+		"a contract not whole":    strings.Replace(ok, `"contract": 3`, `"contract": "three"`, 1),
+		"a newer contract":        strings.Replace(ok, `"contract": 3`, `"contract": 4`, 1),
+		"a key twice":             strings.Replace(ok, `"contract": 3,`, `"contract": 3, "contract": 3,`, 1),
 		"a digest of a bad form":  strings.Replace(ok, aDigest, "sha256:abc", 1),
-		"a name twice":            ok + strings.SplitN(ok, "plugins:\n", 2)[1],
-		"an entry key unknown":    strings.Replace(ok, "    source", "    other: 1\n    source", 1),
-		"a name of a bad form":    strings.Replace(ok, "name: standin", "name: Stand_In", 1),
-		"a version of a bad form": strings.Replace(ok, "version: 1.0.0", "version: 1.0", 1),
-		"an unsorted list":        strings.Replace(ok, "plugins:\n", "plugins:\n  - name: zeta\n    version: 1.0.0\n    source: s\n    digest: "+aDigest+"\n", 1),
-		"an anchor":               strings.Replace(ok, "version: 1\n", "version: &a 1\n", 1),
+		"a name twice":            strings.Replace(ok, one, one+", "+one, 1),
+		"an entry key unknown":    strings.Replace(ok, `"source"`, `"other": 1, "source"`, 1),
+		"a name of a bad form":    strings.Replace(ok, `"standin"`, `"Stand_In"`, 1),
+		"a version of a bad form": strings.Replace(ok, `"1.0.0"`, `"1.0"`, 1),
+		"an unsorted list":        strings.Replace(ok, one, entryOf("zeta", aDigest)+", "+one, 1),
+		"a lock that is YAML":     "version: 1\nplugins: []\n",
 	}
 	for name, text := range bad {
 		if _, err := hostfs.DecodePluginLock([]byte(text)); err == nil {
 			t.Errorf("%s was read", name)
 		}
 	}
-	// The two refusals that read nothing again name the entry and the line.
+	// The two refusals that read nothing again name the entry.
 	for name, want := range map[string][]string{
-		"a name twice":     {"standin@1.0.0 is listed twice", "line"},
-		"an unsorted list": {"standin@1.0.0 is out of order", "line"},
+		"a name twice":     {"standin@1.0.0 is listed twice"},
+		"an unsorted list": {"standin@1.0.0 is out of order"},
 	} {
 		_, err := hostfs.DecodePluginLock([]byte(bad[name]))
 		for _, w := range want {
@@ -135,7 +142,7 @@ func TestListNamesWhatTheLockHolds(t *testing.T) {
 	dir := t.TempDir()
 	put(t, dir, theStandin(), []byte("m"), []byte("w"))
 	// A folder the lock does not name is no plugin.
-	write(t, dir, map[string]string{"plugins/other/1.0.0/plugin.yaml": "name: other\n"})
+	write(t, dir, map[string]string{"plugins/other/1.0.0/manifest.json": "name: other\n"})
 	b := bundlesIn(t, testLimits())
 	got, err := b.List(context.Background(), dir)
 	if err != nil || len(got) != 1 || got[0] != theStandin() {
@@ -143,7 +150,7 @@ func TestListNamesWhatTheLockHolds(t *testing.T) {
 	}
 	// An entry with no folder is an error that names it.
 	lone := t.TempDir()
-	write(t, lone, map[string]string{"plugins/lock.yaml": lockOf(aDigest)})
+	write(t, lone, map[string]string{"plugins/lock.json": lockOf(aDigest)})
 	_, err = b.List(context.Background(), lone)
 	if err == nil || !strings.Contains(err.Error(), "standin@1.0.0") || !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("List of an entry with no folder = %v", err)
@@ -153,8 +160,8 @@ func TestListNamesWhatTheLockHolds(t *testing.T) {
 func TestAnAmbiguousNameIsRefusedAndNoVersionIsPicked(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	two := lockOf(aDigest) + "  - name: standin\n    version: 1.0.1\n    source: file:standin\n    digest: " + aDigest + "\n"
-	write(t, dir, map[string]string{"plugins/lock.yaml": two})
+	two := `{"contract": 3, "plugins": [` + entryOf("standin", aDigest) + `, {"name": "standin", "version": "1.0.1", "source": "file:standin", "digest": "` + aDigest + `"}]}` + "\n"
+	write(t, dir, map[string]string{"plugins/lock.json": two})
 	b := bundlesIn(t, testLimits())
 	ref, err := b.Find(t.Context(), dir, "standin")
 	if err == nil || ref != (model.PluginRef{}) || !strings.Contains(err.Error(), "standin@1.0.0 and standin@1.0.1") {
@@ -164,7 +171,7 @@ func TestAnAmbiguousNameIsRefusedAndNoVersionIsPicked(t *testing.T) {
 		t.Errorf("Find of a name not held = %v", err)
 	}
 	one := t.TempDir()
-	write(t, one, map[string]string{"plugins/lock.yaml": lockOf(aDigest)})
+	write(t, one, map[string]string{"plugins/lock.json": lockOf(aDigest)})
 	if ref, err := b.Find(t.Context(), one, "standin"); err != nil || ref != theStandin() {
 		t.Errorf("Find of one version = %v, %v", ref, err)
 	}
@@ -187,8 +194,8 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		}, "plugin.wasm"},
 		"a manifest a byte over its bound": {func(t *testing.T, dir string) {
 			t.Helper()
-			write(t, folderAt(dir, ref), map[string]string{"plugin.yaml": strings.Repeat("y", pluginbundle.MaxManifest+1)})
-		}, "plugin.yaml"},
+			write(t, folderAt(dir, ref), map[string]string{"manifest.json": strings.Repeat("y", pluginbundle.MaxManifest+1)})
+		}, "manifest.json"},
 		"another file a byte over its bound": {func(t *testing.T, dir string) {
 			t.Helper()
 			write(t, folderAt(dir, ref), map[string]string{"testdata/big": strings.Repeat("o", 51)})
@@ -196,7 +203,7 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		"a bundle a byte over its total": {func(t *testing.T, dir string) {
 			t.Helper()
 			// 10 + 100 + 50 = 160 holds; one more byte of the last file does not.
-			write(t, folderAt(dir, ref), map[string]string{"plugin.yaml": strings.Repeat("y", 10), "plugin.wasm": strings.Repeat("m", 100), "testdata/a": strings.Repeat("o", 50), "testdata/b": "x"})
+			write(t, folderAt(dir, ref), map[string]string{"manifest.json": strings.Repeat("y", 10), "plugin.wasm": strings.Repeat("m", 100), "testdata/a": strings.Repeat("o", 50), "testdata/b": "x"})
 		}, "a bundle may hold"},
 		"a link to a file inside the root": func() struct {
 			edit func(t *testing.T, dir string)
@@ -224,12 +231,12 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		}, "x.txt"},
 		"the lock a hard link to a file out of the root": {func(t *testing.T, dir string) {
 			t.Helper()
-			lock := filepath.Join(dir, "plugins", "lock.yaml")
+			lock := filepath.Join(dir, "plugins", "lock.json")
 			raw, err := os.ReadFile(lock)
 			if err != nil {
 				t.Fatal(err)
 			}
-			outside := filepath.Join(t.TempDir(), "lock.yaml")
+			outside := filepath.Join(t.TempDir(), "lock.json")
 			if err := os.WriteFile(outside, raw, 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -239,11 +246,11 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 			if err := os.Link(outside, lock); err != nil {
 				t.Fatal(err)
 			}
-		}, "lock.yaml"},
+		}, "lock.json"},
 		"the version folder linked out of the root": {func(t *testing.T, dir string) {
 			t.Helper()
 			elsewhere := t.TempDir()
-			write(t, elsewhere, map[string]string{"plugin.yaml": "m", "plugin.wasm": "w"})
+			write(t, elsewhere, map[string]string{"manifest.json": "m", "plugin.wasm": "w"})
 			folder := folderAt(dir, ref)
 			if err := os.RemoveAll(folder); err != nil {
 				t.Fatal(err)

@@ -1,5 +1,5 @@
+internal/answer
 internal/apply
-internal/apply/jwrite
 internal/canon
 internal/cli/cmd/baseline
 internal/cli/cmd/cache
@@ -13,6 +13,7 @@ internal/cli/cmd/plugin
 internal/cli/cmd/preset
 internal/cli/cmd/prove
 internal/cli/cmd/release
+internal/cli/cmd/rule
 internal/cli/cmd/status
 internal/cli/cmd/tools
 internal/cli/cmd/upgrade
@@ -55,9 +56,12 @@ internal/host/assets
 internal/host/clock
 internal/host/fs
 internal/host/git
+internal/host/gomod
 internal/host/jsonschema
+internal/host/npm
 internal/host/plugin
 internal/host/sandbox
+internal/host/store
 internal/host/term
 internal/host/toml
 internal/host/tool
@@ -69,11 +73,12 @@ internal/model
 internal/model/contract
 internal/model/plugin
 internal/ordered
+internal/pathglob
 internal/pluginbundle
 internal/port
 internal/port/contracttest
 internal/port/testing
-internal/readglob
 internal/rendered
+internal/sharedrow
 internal/slots
 internal/wcag

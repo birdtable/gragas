@@ -1,12 +1,17 @@
-version: 1
-plugins:
-  -
-    name: lint-a
-    version: 1.0.0
-    source: local
-    digest: "sha256:63f05bb329ae6174f9339ef8b0ba3c42d9d5cdd6127eae85c22106be3a50fe6f"
-  -
-    name: lint-b
-    version: 2.0.0
-    source: "file:vendor/lint-b/2.0.0"
-    digest: "sha256:7983f0cbdcfa0fa8aeb2cb35c88eb8773cb94deb7208655d2b06708e37f125c0"
+{
+  "contract": 3,
+  "plugins": [
+    {
+      "digest": "sha256:5dcfdd58f8f26af0a9f4eb31212764ab9d4c177f8c9590a4c793bc69d22cc13c",
+      "name": "lint-a",
+      "source": "local",
+      "version": "1.0.0"
+    },
+    {
+      "digest": "sha256:0635fb8d2aa54879422f201c8549e8c85d42f0499b5917e2798f6b22adabf72a",
+      "name": "lint-b",
+      "source": "file:vendor/lint-b/2.0.0",
+      "version": "2.0.0"
+    }
+  ]
+}

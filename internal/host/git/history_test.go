@@ -8,7 +8,6 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/trust/trusttest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -48,17 +48,16 @@ func storyIn(t *testing.T, home, dir, stdin string, args ...string) string {
 func storyTry(t *testing.T, home, dir, stdin string, args ...string) (out, stderr string, err error) {
 	t.Helper()
 	who := contracttest.FixtureWho()
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Stdin = strings.NewReader(stdin)
-	cmd.Env = append(fixtureEnv(home), "LC_ALL=C",
+	env := append(fixtureEnv(home), "LC_ALL=C",
 		"GIT_AUTHOR_NAME="+who.Name, "GIT_AUTHOR_EMAIL="+who.Email, "GIT_AUTHOR_DATE="+contracttest.FixtureDate,
 		"GIT_COMMITTER_NAME="+who.Name, "GIT_COMMITTER_EMAIL="+who.Email, "GIT_COMMITTER_DATE="+contracttest.FixtureDate,
 	)
-	b, err := cmd.Output()
-	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
-		stderr = string(ee.Stderr)
+	b, errOut, code, err := configtest.GitPiped(t, dir, env, configtest.Pipes{Stdin: strings.NewReader(stdin)}, args...)
+	if err == nil && code != 0 {
+		err = fmt.Errorf("exit status %d", code)
+	}
+	if err != nil {
+		stderr = string(errOut)
 	}
 	return strings.TrimSpace(string(b)), stderr, err
 }
@@ -113,7 +112,8 @@ func makeHistory(t *testing.T, f contracttest.HistoryFixture) (home string, root
 		t.Fatal(err)
 	}
 	story(t, home, dir, "init", "-q", "--object-format=sha1", "-b", f.Commits[0].Branch)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	ids := map[string]string{}
 	branches := map[string]bool{f.Commits[0].Branch: true}
 	at := f.Commits[0].Branch
@@ -638,10 +638,8 @@ func TestAMergeInProgressIsNotReady(t *testing.T) {
 	story(t, home, dir, "checkout", "-q", "-f", "side")
 	write(t, dir, map[string]string{"rules/a.yaml": "side\n", "side.txt": "side\n"})
 	story(t, home, dir, "commit", "-q", "-a", "-m", "side two")
-	cmd := configtest.GitCommand(t.Context(), "merge", "-q", "main")
-	cmd.Dir = dir
-	cmd.Env = append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
-	if err := cmd.Run(); err == nil {
+	env := append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
+	if _, _, code, err := configtest.GitRun(t, dir, env, "merge", "-q", "main"); err == nil && code == 0 {
 		t.Fatal("the fixture's merge had no conflict")
 	}
 	_, err := adapter(t, configtest.Git(t), home).Files(t.Context(), root, "")
@@ -659,7 +657,8 @@ func TestAShallowCloneIsNotReady(t *testing.T) {
 	home, src := makeHistory(t, contracttest.TheHistory())
 	dir := filepath.Join(filepath.Dir(string(src)), "shallow")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--depth", "1", "--branch", "main", "file://"+string(src), dir)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	root := model.Root(dir)
 	g := adapter(t, configtest.Git(t), home)
 	_, err := g.Base(t.Context(), root, "main", "main")
@@ -695,18 +694,15 @@ func TestAPartialCloneFetchesNothing(t *testing.T) {
 	story(t, home, string(src), "config", "uploadpack.allowfilter", "true")
 	dir := filepath.Join(filepath.Dir(string(src)), "partial")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--no-checkout", "--filter=blob:none", "file://"+string(src), dir)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	g := adapter(t, configtest.Git(t), home)
 	_, err := g.Blob(t.Context(), model.Root(dir), "v1", "rules/a.yaml")
 	if f, ok := errors.AsType[*git.Failed](err); !ok || f.Run() != "run-1" {
 		t.Errorf("Blob of a blob the clone lacks: %v, want failed with the run id", err)
 	}
 	blob := story(t, home, string(src), "rev-parse", "v1:rules/a.yaml")
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, "--no-lazy-fetch", "cat-file", "-e", blob)
-	cmd.Dir = dir
-	cmd.Env = fixtureEnv(home)
-	if cmd.Run() == nil {
+	if _, _, code, err := configtest.GitRun(t, dir, fixtureEnv(home), "--no-lazy-fetch", "cat-file", "-e", blob); err == nil && code == 0 {
 		t.Error("the blob is in the clone after the read: it was fetched")
 	}
 }

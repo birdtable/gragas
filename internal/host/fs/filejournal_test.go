@@ -74,6 +74,23 @@ func TestTheFileJournalKeepsOneFolderARootInTheStateFolder(t *testing.T) {
 	}
 }
 
+// TestRunsOfARootWithNoJournalAnswerNoneAndMakeNothing: Runs of a root no
+// run has begun in answers none, and leaves the state folder as it was, not
+// there at all. With the absent journal folder no longer answered first, the
+// read makes the state folder and the root's journal folder. Risk: a read,
+// cache list or journal list, that writes the folder it lists.
+func TestRunsOfARootWithNoJournalAnswerNoneAndMakeNothing(t *testing.T) {
+	t.Parallel()
+	j, tree, dir := fileJournalOf(t)
+	runs, err := j.Runs(openRoot(t, tree, "a"))
+	if err != nil || len(runs) != 0 {
+		t.Fatalf("Runs = %+v, %v; want none", runs, err)
+	}
+	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the state folder %s is there after a read (%v), want it never made", dir, err)
+	}
+}
+
 // TestAFileJournalInACarriedFolderMakesNothingThere: a state folder inside a
 // root, or inside a folder a clone carries, is refused before anything is
 // made there. Risk: a run its author planted rolled back into the root.
@@ -109,4 +126,28 @@ func TestAFileJournalInACarriedFolderMakesNothingThere(t *testing.T) {
 	if err := c.Done(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// openRoot makes and opens a folder for a file journal to keep runs of.
+func openRoot(t *testing.T, tree *hostfs.Tree, name string) model.Root {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), name)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	root, err := tree.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// beginAndEnd begins a run on root and ends it at once, for a test of what
+// the state folder lets a journal do.
+func beginAndEnd(j hostfs.FileJournal, root model.Root) error {
+	c, err := j.Begin(root, "run-1", nil)
+	if err != nil {
+		return err
+	}
+	return c.Done()
 }

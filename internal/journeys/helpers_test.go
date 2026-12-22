@@ -13,8 +13,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/treesum"
-
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // ruleEnv is the isolated environment of a rule command: fresh state folders
@@ -107,7 +106,8 @@ func parentRepo(t *testing.T, env map[string]string, bundle string) (source, has
 	work := t.TempDir()
 	write(t, work, "bundle.json", bundle)
 	gitIn(t, work, env, "init", "-q")
-	configtest.QuietRepo(t, work)
+	gittest.SetConfig(t, work, "gc.auto", "0")
+	gittest.SetConfig(t, work, "maintenance.auto", "false")
 	// the bytes committed are the bytes hashed, whatever core.autocrlf the
 	// machine's git has
 	gitIn(t, work, env, "-c", "core.autocrlf=false", "add", "-A")
@@ -115,7 +115,8 @@ func parentRepo(t *testing.T, env map[string]string, bundle string) (source, has
 	gitIn(t, work, env, "tag", "-a", "-m", "release fixture-parent 0.9.0\n\nfingerprint: "+hash, "v0.9.0")
 	bare := filepath.Join(t.TempDir(), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
-	configtest.QuietRepo(t, bare)
+	gittest.SetConfig(t, bare, "gc.auto", "0")
+	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	return filepath.ToSlash(bare), hash
 }
 

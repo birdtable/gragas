@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,7 +77,8 @@ func twoBranches(t *testing.T, dir string, env map[string]string, onSide, onMain
 // mergeSide merges side into main, uncommitted. A conflict in history.jsonl
 // is resolved as a person resolves it, by git merge-file --union of
 // the three stages, and one in withdrawn.yaml by taking HEAD's list with what
-// the other side added, and each file of ours is taken as main holds it; any
+// the other side added, unless it is named in ours; each file of ours is taken
+// as main holds it, and is not combined first; any
 // other file left in conflict fails the journey.
 func mergeSide(t *testing.T, dir string, env map[string]string, ours ...string) {
 	t.Helper()
@@ -99,7 +101,7 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 	gitIn(t, dir, env, append([]string{"merge-file", "--union"}, paths...)...)
 	write(t, dir, "history.jsonl", read(t, stages, "2"))
 	gitIn(t, dir, env, "add", "history.jsonl")
-	if strings.Contains(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U"), "withdrawn.yaml") {
+	if strings.Contains(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U"), "withdrawn.yaml") && !slices.Contains(ours, "withdrawn.yaml") {
 		// both sides appended to the list: HEAD's, then what the other side added
 		base, mine, theirs := gitIn(t, dir, env, "show", ":1:withdrawn.yaml"), gitIn(t, dir, env, "show", ":2:withdrawn.yaml"), gitIn(t, dir, env, "show", ":3:withdrawn.yaml")
 		if !strings.HasPrefix(mine, base) || !strings.HasPrefix(theirs, base) {
@@ -152,10 +154,11 @@ func TestTwoBranchesThatEachPromoteARuleMergeAndEndDone(t *testing.T) {
 }
 
 // TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries (A38):
-// 1.0.0 withdrawn on main and on side, the two lines kept by the union, is
-// one gate finding of check that names the release and both entries. Each
-// side's withdrawn list says the same, so git merges it to one entry and
-// validate has nothing to say; only the history holds the change twice.
+// 1.0.0 withdrawn on main and on side, each for its own reason, the two lines
+// kept by the union and the withdrawn list taken as main holds it, is one gate
+// finding of check that names the release and both entries. The list holds the
+// release once, so validate has nothing to say; only the history holds the
+// change twice.
 // Risk: a withdraw made on two branches is recorded twice and passes, so the
 // history no longer says once what happened to the release.
 // Cheaper: the gate's unit test holds the finding on hand-written lines; this
@@ -164,12 +167,12 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 	t.Parallel()
 	dir, env := twoBranchRepo(t)
 	twoBranches(t, dir, env,
-		func() { withdrawApplied(t, dir, env, "1.0.0") },
-		// the side gives its own reason, so its line differs from main's
-		// whatever second each is written in: two lines that are equal are
-		// one line to git, which merges them to one entry and no finding
-		func() { withdrawBecause(t, dir, env, "1.0.0", "the same release, withdrawn again on the side") })
-	mergeSide(t, dir, env)
+		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that refuses good code") },
+		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that blocks a safe change") })
+	mergeSide(t, dir, env, "withdrawn.yaml")
+	if n := strings.Count(read(t, dir, "withdrawn.yaml"), "release: 1.0.0\n"); n != 1 {
+		t.Fatalf("the merged withdrawn list holds 1.0.0 %d times, want once:\n%s", n, read(t, dir, "withdrawn.yaml"))
+	}
 	commitAll(t, dir, env)
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))
 

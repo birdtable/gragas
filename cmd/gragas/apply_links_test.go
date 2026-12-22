@@ -85,8 +85,8 @@ func TestALinkInsideTheRootThatLeadsIntoDotGitIsRefusedByTheWritePath(t *testing
 			w := hostfs.Writer{Tree: tr}
 			ports := port.Ports{
 				Tree: tr, FileNames: tr, Writer: w,
-				Lock:    &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}},
-				Journal: &hostfs.Journal{Tree: tr, Writer: w, Clock: clock.Clock{}, Dir: t.TempDir()},
+				Lock:        &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}},
+				FileJournal: hostfs.FileJournal{Tree: tr, Dir: t.TempDir()},
 			}
 			o := apply.Run(t.Context(), ports, root, apply.Spec{
 				Command: "gragas test --apply", Engine: "v0.0.0-test", Run: "run-1", Scope: []string{"state/*", "history.jsonl"},

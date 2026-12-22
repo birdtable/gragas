@@ -163,7 +163,7 @@ var (
 
 const usage = "usage: gragas-release build -out <folder> -goreleaser <program> [-C <repository>] [-publish -tag <vX.Y.Z> -notes <folder>]\n" +
 	"       gragas-release sources [-C <clone>]\n" +
-	"       gragas-release verify -dist <folder> -tag <vX.Y.Z> -systems <os/arch,...> [-C <repository>]\n" +
+	"       gragas-release verify -dist <folder> -tag <vX.Y.Z> -systems <os/arch,...> [-C <repository>] [-engine <folder>]\n" +
 	"       gragas-release compare <checksums.txt> <checksums.txt>\n" +
 	"       gragas-release draft <releases.json> <vX.Y.Z> <checksums.txt>\n"
 
@@ -232,7 +232,9 @@ func dispatch(ctx context.Context, args []string, tc toolchain, out, diag *say.S
 type request struct {
 	repo, dist, tag string
 	// record is the file what the step found is written to, "" for none.
-	record  string
+	record string
+	// engine is the folder of the engine's builds, <os>_<arch>/gragas in it, "" for none.
+	engine  string
 	systems []system
 }
 
@@ -244,6 +246,7 @@ func verifyFlags(args []string, diag *say.Speaker) (request, bool) {
 	tag := set.String("tag", "", "the tag the archives are built for, vX.Y.Z")
 	systems := set.String("systems", "", "every system an archive is built for, os/arch, comma-separated")
 	rec := set.String("record", "", "the file the step writes what it found to, pass or fail")
+	engine := set.String("engine", "", "the folder of the engine's builds, <os>_<arch>/gragas in it: each archive's binary must be its target's build")
 	if err := set.Parse(args); err != nil {
 		return request{}, false
 	}
@@ -264,7 +267,7 @@ func verifyFlags(args []string, diag *say.Speaker) (request, bool) {
 	if err != nil {
 		return bad(err.Error())
 	}
-	return request{repo: *repo, dist: *dist, tag: *tag, record: *rec, systems: list}, true
+	return request{repo: *repo, dist: *dist, tag: *tag, record: *rec, engine: *engine, systems: list}, true
 }
 
 // parseSystems reads -systems: os/arch, comma-separated, none twice.

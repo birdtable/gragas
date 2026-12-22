@@ -2,6 +2,7 @@ package apply_test
 
 import (
 	"context"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -23,14 +24,14 @@ import (
 type diverging struct {
 	port.Tree
 	armed *bool
-	also  func(r model.Root)
+	also  func()
 }
 
 func (d diverging) Read(r model.Root, p string) ([]byte, error) {
 	b, err := d.Tree.Read(r, p)
 	if p == "history.jsonl" && !*d.armed && strings.Contains(string(b), "plan") {
 		*d.armed = true
-		d.also(r)
+		d.also()
 	}
 	return b, err
 }
@@ -48,19 +49,15 @@ func (d diverging) Read(r model.Root, p string) ([]byte, error) {
 func TestAFailedGoalEndsFailedWithTheRunIdAndARolledBackTree(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
-		also func(w port.Writer, r model.Root) error
+		also func(f *fixture)
 		// kept is the file whose other bytes stop the roll-back, "" when
 		// the run rolls back.
 		kept string
 	}{
-		"a data file put back": {also: func(w port.Writer, r model.Root) error {
-			return w.Replace(r, "rules/a.yaml", []byte("status: active\n"))
-		}},
-		"a data file that moved": {kept: "rules/a.yaml", also: func(w port.Writer, r model.Root) error {
-			return w.Replace(r, "rules/a.yaml", []byte("status: moved\n"))
-		}},
-		"a line after the record": {kept: "history.jsonl", also: func(w port.Writer, r model.Root) error {
-			return w.Append(r, "history.jsonl", []byte(`{"n":"after"}`))
+		"a data file put back":   {also: func(f *fixture) { f.change("rules/a.yaml", "status: active\n") }},
+		"a data file that moved": {kept: "rules/a.yaml", also: func(f *fixture) { f.change("rules/a.yaml", "status: moved\n") }},
+		"a line after the record": {kept: "history.jsonl", also: func(f *fixture) {
+			f.change("history.jsonl", f.content("history.jsonl")+`{"n":"after"}`+"\n")
 		}},
 	}
 	for name, c := range cases {
@@ -68,12 +65,8 @@ func TestAFailedGoalEndsFailedWithTheRunIdAndARolledBackTree(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
 			before := f.snapshot(fixturePaths()...)
-			inner, done := f.p.Writer, false
-			f.p.Tree = diverging{Tree: f.p.Tree, armed: &done, also: func(r model.Root) {
-				if err := c.also(inner, r); err != nil {
-					t.Fatal(err)
-				}
-			}}
+			done := false
+			f.p.Tree = diverging{Tree: f.p.Tree, armed: &done, also: func() { c.also(f) }}
 
 			o := f.run(f.threeFiles().spec())
 
@@ -90,11 +83,11 @@ func TestAFailedGoalEndsFailedWithTheRunIdAndARolledBackTree(t *testing.T) {
 				return
 			}
 			planted := f.content(c.kept)
-			if o.RolledBack || o.Cause == nil || !strings.Contains(o.Cause.Error(), c.kept+" changed since run "+runID) {
+			if o.RolledBack || o.Cause == nil || !strings.Contains(o.Cause.Error(), c.kept) || !errors.Is(o.Cause, port.ErrFileChanged) {
 				t.Errorf("rolled back %v, cause %v; want the record open, naming %s", o.RolledBack, o.Cause, c.kept)
 			}
 			if open := f.open(); len(open) != 1 || open[0] != runID {
-				t.Errorf("open records %v, want %s", open, runID)
+				t.Errorf("open runs %v, want %s", open, runID)
 			}
 			if f.content(c.kept) != planted || planted == before[c.kept] {
 				t.Errorf("%s = %q, want the bytes the run did not write kept", c.kept, f.content(c.kept))

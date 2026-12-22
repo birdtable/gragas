@@ -146,24 +146,24 @@ func TestACheckThatCannotReadTheProjectNeverEndsDone(t *testing.T) {
 	}{
 		{"no pin", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
-			removeAll(t, filepath.Join(dir, ".gragas", "pin.yaml"), filepath.Join(dir, "book"))
+			removeAll(t, filepath.Join(dir, ".gragas", "pin.json"), filepath.Join(dir, "book"))
 			commitAll(t, dir, env)
 			gitIn(t, dir, env, "branch", "-f", gateBase)
-		}, 5, []string{"refused", ".gragas/pin.yaml"}},
+		}, 5, []string{"refused", ".gragas/pin.json"}},
 		{"a pin that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.yaml"), []byte("rulebook: [\n"))
-		}, 4, []string{"not ready", "pin.yaml"}},
+			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte("rulebook: [\n"))
+		}, 4, []string{"not ready", "pin.json"}},
 		{"a lock that cannot be read", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.yaml"), 0o755); err != nil {
+			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.json"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-		}, 4, []string{"not ready", "lock.yaml"}},
-		{"a lock that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
+		}, 4, []string{"not ready", "lock.json"}},
+		{"a lock that is not JSON", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "lock.yaml"), []byte("rulebook: [\n"))
-		}, 4, []string{"not ready", "lock.yaml"}},
+			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "lock.json"), []byte("{\n"))
+		}, 4, []string{"not ready", "lock.json"}},
 		{"a rule file that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			filestest.WriteFile(t, filepath.Join(dir, "book", "language", "go", "rules", "errors.yaml"), []byte("format: 3\nrules: [\n"))
@@ -223,7 +223,7 @@ func auditProject(t *testing.T) (dir string, env map[string]string) {
 	}
 	put(t, dir, map[string]string{
 		"book/language/go/rules/errors.yaml": string(rules) + "  - id: go.errors.6\n    statement: Wrap each error.\n    strength: must\n    status: active\n    origin: authored\n" +
-			"    sources:\n      - {ref: effective-go, backs: statement}\n    bindings:\n" +
+			"    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n" +
 			"      - {tool: " + auditLinter + ", target: config, key: wrapcheck, severity: error, rung: 0, run_point: push}\n",
 		"book/rulebook.yaml": string(identity) + "tested:\n  tools:\n    - {name: " + auditLinter + ", version: " + auditVersion + "}\n  min_engine: 0.1.0\n",
 		".golangci.yml":      "version: \"2\"\nlinters:\n  enable: [wrapcheck]\n",

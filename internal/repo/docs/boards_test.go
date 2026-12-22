@@ -151,7 +151,7 @@ func TestTheBoardChecksFireOnAPlantedBreach(t *testing.T) {
 		{"no Ends line", strings.Replace(good, "Ends: busy, exit 3.", "", 1), "no Ends line"},
 		{"no Answered by line", strings.Replace(good, "Answered by:", "Reply:", 1), "no Answered by line"},
 		{"a command that is not one", strings.Replace(good, "reading the lock", "gragas validate withdraw 1.1.0", 1), "withdraw is a command of its own"},
-		{"a verb a group lacks", strings.Replace(good, "reading the lock", "gragas contract frobnicate", 1), "gragas contract takes one of"},
+		{"a verb a group lacks", strings.Replace(good, "reading the lock", "gragas plugin frobnicate", 1), "gragas plugin takes one of"},
 		{"a word that is no command", strings.Replace(good, "reading the lock", "gragas frobnicate", 1), "frobnicate is not a command"},
 	}
 	for _, tc := range tests {

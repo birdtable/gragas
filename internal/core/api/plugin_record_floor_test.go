@@ -51,7 +51,7 @@ func TestARecordRunsAtTheFloorItsConfigsGive(t *testing.T) {
 			t.Parallel()
 			w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) {
 				return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "t", Argv: []string{"--list"}}}}}, nil
-			}, func(m *plugin.Manifest) {
+			}, func(m *plugin.Tool) {
 				m.ConfigLoadsCode = &tc.loads
 				if tc.link {
 					m.ResolveFrom = new("node_modules")
