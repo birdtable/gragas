@@ -179,46 +179,6 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 	return presets, plugins, nil
 }
 
-// licenseOf is the LICENSE at the root of the rulebook in dir, as it is, or
-// no file where there is none. A link or a folder of that name is the read's
-// error.
-func licenseOf(p port.Ports, root model.Root, dir string) ([]model.File, error) {
-	at := below(dir, folderLicense)
-	data, err := p.Tree.Read(root, at)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, nil
-	case err != nil:
-		return nil, fmt.Errorf("read %s: %w", at, err)
-	}
-	return []model.File{{Path: folderLicense, Data: data}}, nil
-}
-
-// filesBelow is every file below dir in root, each at its path below dir
-// placed under at, as the files they are.
-func filesBelow(p port.Ports, root model.Root, dir, at string) ([]model.File, error) {
-	entries, err := p.Tree.List(root, dir, model.Every)
-	if err != nil {
-		return nil, fmt.Errorf("list %s: %w", dir, err)
-	}
-	var out []model.File
-	for _, e := range entries {
-		if e.Dir {
-			continue
-		}
-		rel := e.Path
-		if dir != "" && dir != "." {
-			rel = strings.TrimPrefix(e.Path, dir+"/")
-		}
-		data, err := p.Tree.Read(root, e.Path)
-		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", e.Path, err)
-		}
-		out = append(out, model.File{Path: path.Join(at, rel), Data: data})
-	}
-	return out, nil
-}
-
 // fingerprintOf is the treesum the folder of files has: the files are staged
 // in a scratch folder, summed by go-files' treesum through Remote.Sum, and
 // the scratch folder removed.
