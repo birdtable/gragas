@@ -42,6 +42,8 @@ type PluginRecordAsk struct {
 	// Apply says the tool is run and the files written; without it nothing
 	// but the tool's version is asked and nothing is written.
 	Apply bool
+	// Line makes the lines to paste; nil ends on a line that names no folder.
+	Line LineMaker
 }
 
 // recordPlace is where a recording is, as every refusal and plan needs it.
@@ -134,7 +136,7 @@ func openRecorded(ctx context.Context, p port.Ports, ask PluginRecordAsk) (recor
 	pl, err := p.Plugins.Open(ctx, string(ask.Ask.Root), place.ref)
 	if errors.Is(err, port.ErrNotApproved) || errors.Is(err, port.ErrNotInstalled) {
 		// The host's own words: there is no second wording of them here.
-		return place, nil, newRefusal(model.Refused, err.Error(), "gragas plugin approve "+place.ref.Name+"@"+place.ref.Version), nil
+		return place, nil, newRefusal(model.Refused, err.Error(), ask.pasted([]string{"gragas", "plugin", "approve", place.ref.Name + "@" + place.ref.Version}, "gragas plugin approve --help")), nil
 	}
 	if err != nil {
 		return place, nil, nil, fmt.Errorf("the plugin %s@%s could not be opened: %w", place.ref.Name, place.ref.Version, err)
@@ -198,7 +200,7 @@ func guardModule(ctx context.Context, p port.Ports, ask PluginRecordAsk, place r
 	}
 	return newRefusal(model.Refused,
 		fmt.Sprintf("the plugin.wasm in %s is %s and the installed %s@%s holds %s: a recording sits beside the module that made it", place.dir, folderSum, place.ref.Name, place.ref.Version, installedSum),
-		"gragas plugin add "+place.dir+" --apply")
+		ask.pasted([]string{"gragas", "plugin", "add", place.dir, "--apply"}, "gragas plugin add --help"))
 }
 
 // recordInput is what a recording reads from the project: the scratch folder

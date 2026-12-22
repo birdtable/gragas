@@ -137,6 +137,9 @@ const (
 	// type is a system's. Its one key is its own name, and its exemption rows
 	// are read by path, as os-files' are.
 	KindOSBoundary = "os-boundary"
+	// KindNoConfig is a tool that takes no config file: there is nothing to
+	// compare its bindings with, so they are never held, only not checked.
+	KindNoConfig = "no-config"
 )
 
 // Source says where one tool's config is and how it is read: Files are the
@@ -305,6 +308,10 @@ func Check(ctx context.Context, in Input) Result {
 // judgeSource reads one tool's config and adds what it says of the tool's
 // bindings to res.
 func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *Result) {
+	if src.Kind == KindNoConfig {
+		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: "it takes no config file, so there is nothing to compare them with; the flags it is run with are not read"})
+		return
+	}
 	read, ok := readerOf(src.Kind)
 	if !ok {
 		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: "no reader is known for the kind " + src.Kind})

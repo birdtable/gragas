@@ -69,7 +69,7 @@ func LoadReaders(a port.Assets) Readers {
 }
 
 // readerRows is the rows of the document: each names a tool, a kind and one or
-// more bare file names. A tool is named twice only by rows of the os-files
+// more bare file names, none for a tool that takes no config file. A tool is named twice only by rows of the os-files
 // and os-boundary kinds, whose one key is their kind, and never twice with
 // one kind.
 func readerRows(data []byte) ([]Reader, error) {
@@ -124,6 +124,12 @@ func readerRow(m *ordered.Map) (Reader, error) {
 // are names at the root, never paths; slots and a slot kind together or not
 // at all, and only on a kind that reads the whole repository.
 func checkReader(r Reader) error {
+	if r.Kind == audit.KindNoConfig {
+		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" {
+			return fmt.Errorf("a row of the kind %s names a tool and names no file, key or count", r.Kind)
+		}
+		return nil
+	}
 	if r.Tool == "" || r.Kind == "" || len(r.Files) == 0 {
 		return errors.New("it needs a tool, a kind and a list of files")
 	}

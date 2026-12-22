@@ -114,8 +114,28 @@ keep: 14d
 
 `gragas check` reads `tools` and `tool-paths` to find the pinned linter it asks for the linter
 set. `programs.git` names the git gragas runs, `keep` sets how long the journal's copies are
-kept, and `sandbox: netblock` blocks the network of a sandboxed run. `mirrors` and the other keys
-of `programs` are read and checked, and no command uses them.
+kept, and `sandbox: netblock` blocks the network of a sandboxed run. `mirrors` and
+`programs.credential` are read and checked, and no command uses them yet.
+
+An `https://` source is fetched with no login, so it works for a public repository. A rulebook in
+a private repository is fetched in one of two ways:
+
+- **From an `ssh://` source, with the version named.** `programs.ssh` names the ssh that fetches;
+  without it such a source is not ready. The host's key must be in the account's
+  `~/.ssh/known_hosts`; gragas adds none. That ssh may use the account's default key files, and
+  its agent, when `SSH_AUTH_SOCK` names one. If only the agent holds the key, give `gragas init`
+  the version with `--version`: listing the versions of a source does not ask the agent yet.
+- **From a clone.** Clone the repository yourself and give the clone's folder, an absolute path,
+  as the source.
+
+`gragas upgrade` always lists the versions of the source. Where that fails, it says why and what
+mends it, such as a host whose key isn't known. If only the agent holds the key, upgrade from a
+clone:
+
+1. Name an up-to-date clone's folder as `source` in the pin, and run `gragas upgrade`.
+2. Put the `ssh://` source back.
+3. Run `gragas fetch --apply`. Fetched releases are kept by source, so the new one is fetched
+   once more, from the `ssh://` source. This works with the agent.
 
 The `signing-key` key and the `signer` program are gone: gragas signs no release, since a
 release is pinned by its content hash ([release-pin-by-hash](reasons/release-pin-by-hash.md)).
@@ -214,6 +234,7 @@ Two things stop a node tool behind the block, and the refusal names each:
 | `HOME` | unset: not ready | the home folder, which the folders are under when no XDG variable says (Unix and macOS) | unset, or a path that is not absolute and clean, or holds a control character: not ready |
 | `USERPROFILE` | unset: not ready | the home folder on Windows, which the folders are under when LOCALAPPDATA is unset | unset, or a path that is not absolute and clean, or holds a control character: not ready |
 | `LOCALAPPDATA` | %USERPROFILE%\AppData\Local | on Windows, the folders' parent: gragas\ in it, with State and Cache under that | never; a path that is not absolute is ignored |
+| `SSH_AUTH_SOCK` | unset: no agent | the socket of the account's ssh agent, which the ssh of a fetch from an ssh:// source may ask | never; a path that is not absolute and clean, or holds a control character, is ignored |
 | `CI` | unset | set to anything: plain output, no colour, banner or question | never |
 | `NO_COLOR` | unset | set to anything: no colour, over the colour key | never |
 | `CLICOLOR_FORCE` | unset | set to anything: colour even into a pipe, over the colour key; NO_COLOR wins | never |

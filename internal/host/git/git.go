@@ -97,8 +97,9 @@ type Git struct {
 	gitrun *gitrun.Git
 	// archiving is gitrun's runner without the account's home, for Archive
 	// alone, in the place gragas has just made itself: it reads no config of
-	// the account's or the system's, so no filter or line ending of theirs
-	// reaches a release, and one set in the place's own config is refused.
+	// the account's or the system's, so no filter or line ending set there
+	// reaches a release, and a filter set in the place's own config is
+	// refused. The machine's attributes file is no config, and is still read.
 	// Nil when gitrun is.
 	archiving *gitrun.Git
 	// opening, when a test of this package sets it, runs after the last

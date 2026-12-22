@@ -65,6 +65,9 @@ type Config struct {
 	// adapter that judges a name hands them to host/trust, which holds each
 	// entry first.
 	Mounts []string
+	// Agent is the ssh agent's socket as the environment names it, "" for
+	// none, and not checked: who hands it on holds it first.
+	Agent string
 	// CI is whether a CI system runs this: plain output, no banner, no
 	// question (CI set to anything).
 	CI bool
@@ -130,6 +133,7 @@ func FromEnv(getenv func(string) string) Config {
 	c.shellEnv = getenv(ShellVar)
 	c.gitEnv = getenv(GitVar)
 	c.mountsVar = getenv(MountsVar)
+	c.Agent = getenv(AgentVar)
 	c.Columns = columnsOf(getenv("COLUMNS"))
 	c.NoColor, c.DumbTerm, c.Accessible = getenv("NO_COLOR") != "", getenv("TERM") == "dumb", getenv("ACCESSIBLE") != ""
 	c.ForceColor = getenv("CLICOLOR_FORCE") != ""
@@ -146,6 +150,9 @@ const HomeVar = appdirs.HomeVar
 // AccountHome is the account's home as getenv gives it, from HomeVar, so the
 // home git is handed is the home gragas's folders lie under.
 func AccountHome(getenv func(string) string) string { return getenv(HomeVar) }
+
+// AgentVar is the variable ssh itself reads its agent's socket from.
+const AgentVar = "SSH_AUTH_SOCK"
 
 // MeasureMachineVar names the machine a run measures the store on, as a row of
 // kind measure in gate/budgets.yaml names it. It is a setting of gragas's own
@@ -375,6 +382,7 @@ func Vars() []Var {
 		{MountsVar, "unset: the mounts key, else none", "the folders root mounted a disk on for this machine, over the mounts key, in the system's list form (: on Unix); the one source the settings and tools files are read with",
 			"an empty entry, or an entry that is not an absolute path in its own clean form, named by its place in the list and never by its path; a folder that is no mount's root, a link, or below a folder an account but root can change refuses the run"},
 	}, systemVars()...), []Var{
+		{AgentVar, "unset: no agent", "the socket of the account's ssh agent, which the ssh of a fetch from an ssh:// source may ask", "never; a path that is not absolute and clean, or holds a control character, is ignored"},
 		{"CI", "unset", "set to anything: plain output, no colour, banner or question", "never"},
 		{"NO_COLOR", "unset", "set to anything: no colour, over the colour key", "never"},
 		{"CLICOLOR_FORCE", "unset", "set to anything: colour even into a pipe, over the colour key; NO_COLOR wins", "never"},

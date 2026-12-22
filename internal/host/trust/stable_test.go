@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/confine"
 	gotrust "github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
@@ -380,5 +381,90 @@ func TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError(t *testing.T) {
 		if _, err := os.Stat(home); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("the old Home %s is there after the sweeps: Stat = %v", home, err)
 		}
+	}
+}
+
+// TestASweepRemovesAgainAHomeItsRemovalLeft: a removal that meets another
+// sweep in the same Home may answer no error with the Home still there, its
+// modification time new, so no sweep would take it again before it is old once
+// more. The sweep removes it again until it is gone. Risk: an old Home stays.
+func TestASweepRemovesAgainAHomeItsRemovalLeft(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "run-left", "a"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	calls := 0
+	err = sweepHome(root, "run-left", func(r *os.Root, name string) error {
+		if calls++; calls < 3 {
+			return nil
+		}
+		return confine.RemoveAllOwned(r, name)
+	}, lookAt)
+	if err != nil {
+		t.Errorf("sweepHome = %v, want none", err)
+	}
+	if _, err := root.Lstat("run-left"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the Home is there after %d removals: Lstat = %v", calls, err)
+	}
+}
+
+// TestASweepSaysAHomeThatStays: a removal that answers nil every time and leaves
+// the Home is an error that names it, after removeTries removals. Risk: a Home
+// that can't be removed is taken for gone.
+func TestASweepSaysAHomeThatStays(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "run-left"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	calls := 0
+	err = sweepHome(root, "run-left", func(*os.Root, string) error { calls++; return nil }, lookAt)
+	at, ok := errors.AsType[*fs.PathError](err)
+	if !ok || at.Path != filepath.Join(root.Name(), "run-left") || calls != removeTries {
+		t.Errorf("sweepHome = %v after %d removals, want an *fs.PathError naming the Home after %d", err, calls, removeTries)
+	}
+}
+
+// TestALookThatCannotTellSendsTheSweepRoundAgain: a look at the Home that fails
+// otherwise than "not there" counts as still there, and so does a later removal
+// that fails: the next look decides. A look that never can tell is in the error.
+// Risk: a sweep that did its work is reported as one that failed.
+func TestALookThatCannotTellSendsTheSweepRoundAgain(t *testing.T) {
+	t.Parallel()
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	removals, looks := 0, 0
+	err = sweepHome(root, "run-left", func(*os.Root, string) error {
+		if removals++; removals > 1 {
+			return fs.ErrPermission
+		}
+		return nil
+	}, func(*os.Root, string) error {
+		if looks++; looks == 1 {
+			return fs.ErrPermission
+		}
+		return fs.ErrNotExist
+	})
+	if err != nil || removals != 2 {
+		t.Errorf("sweepHome = %v after %d removals, want none after 2", err, removals)
+	}
+	err = sweepHome(root, "run-left", func(*os.Root, string) error { return nil },
+		func(*os.Root, string) error { return fs.ErrPermission })
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("sweepHome with no look that can tell = %v, want the look's error in it", err)
 	}
 }

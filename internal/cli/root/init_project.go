@@ -62,8 +62,11 @@ func (s *session) overPin(ctx context.Context, world port.Ports, root model.Root
 // newestVersion sets f's version, which no flag named, to the newest one its
 // source lists that its withdrawn list does not name, and reports whether it
 // did. A source that holds none, or whose versions cannot be read, is asked
-// for the version. The source is judged before it is asked for its versions:
-// one that is refused ends the run, with the code answered.
+// for the version; for an ssh:// one that could not be listed the run says the
+// listing's error and its mend first, then what an agent's key can't do yet, and
+// ends there where nobody can be asked. The source is judged before
+// it is asked for its versions: one that is refused ends the run, with the
+// code answered.
 func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags) (chosen bool, code int, ok bool) {
 	if cmd.Flags().Changed("version") || f.source == "" {
 		return false, 0, true
@@ -72,6 +75,17 @@ func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world p
 		return false, s.usage(err.Error(), helpLine(cmd)), false
 	}
 	v, notes, err := coreapi.NewestRelease(ctx, world, f.source)
+	if why := coreapi.UnlistedSSH(f.source); err != nil && why != "" {
+		said := "the versions of the source could not be listed: " + err.Error()
+		if mend := coreapi.ListingMend(err); mend != "" {
+			said += ": " + mend
+		}
+		why = said + "; " + why + ": if that is so, name the version with --version, or clone the repository and give the clone's folder with --from"
+		if !s.canAsk() {
+			return false, s.usage(why, helpLine(cmd)), false
+		}
+		s.warn("%s", why)
+	}
 	if err != nil || v == "" {
 		return false, 0, true
 	}

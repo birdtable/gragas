@@ -19,6 +19,8 @@
 //	only-first  ends it with code 0 unless its first argument is this word, so later steps are for it alone
 //	write-args  a path it writes its arguments, its first argument or its environment to
 //	run-path    a program it starts by name through PATH, its output dropped
+//	exec-instead  a program it starts with a test's words, not its own arguments, on its standard streams; a code
+//	            other than 0 of that program ends it with the same code
 //	vars-to     a path and variable names (JSON): the values of the variables joined by |, "unset" for one it has not, written to the path
 package main
 
@@ -37,15 +39,16 @@ import (
 
 func main() {
 	fake.Main(map[string]func(string, []string) (int, bool){
-		"version":    version,
-		"script":     script,
-		"empty-cwd":  emptyCwd,
-		"stdin":      stdin,
-		"under":      under,
-		"only-first": onlyFirst,
-		"write-args": writeArgs,
-		"run-path":   runPath,
-		"vars-to":    varsTo,
+		"version":      version,
+		"script":       script,
+		"empty-cwd":    emptyCwd,
+		"stdin":        stdin,
+		"under":        under,
+		"only-first":   onlyFirst,
+		"write-args":   writeArgs,
+		"run-path":     runPath,
+		"exec-instead": execInstead,
+		"vars-to":      varsTo,
 	})
 }
 
@@ -190,6 +193,23 @@ func runPath(arg string, _ []string) (int, bool) {
 	}
 	_ = exec.Command(argv[0], argv[1:]...).Run() //nolint:gosec // G204: the program a test named
 	return 0, false
+}
+
+func execInstead(arg string, _ []string) (int, bool) {
+	var argv []string
+	if err := json.Unmarshal([]byte(arg), &argv); err != nil || len(argv) == 0 {
+		return fail("its exec-instead step", fmt.Errorf("%v", err))
+	}
+	c := exec.Command(argv[0], argv[1:]...) //nolint:gosec // G204: the program a test named
+	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	err := c.Run()
+	if err == nil {
+		return 0, false
+	}
+	if c.ProcessState == nil {
+		return fail("its exec-instead step", err)
+	}
+	return c.ProcessState.ExitCode(), true
 }
 
 func varsTo(arg string, _ []string) (int, bool) {

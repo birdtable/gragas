@@ -33,6 +33,14 @@ const maxArchive = 64 << 20
 // unpacked, so the files placed are the tagged tree's.
 func exportAttrs() []string { return []string{"export-ignore", "export-subst"} }
 
+// asListed is the place's info/attributes, which git reads before any
+// .gitattributes of a tree: no file of the release is converted on its way into
+// the tar, whatever the release's own attributes ask of a work tree and
+// whatever line end the system writes, and none is left out of it, so placeTar
+// sees each entry of the tree. An encoding and a filter are made unspecified
+// with a !, since git takes no unset encoding.
+const asListed = "* -text -ident -export-ignore -export-subst !filter !working-tree-encoding\n"
+
 // verbInitPlace makes the place: an empty repository with a work tree,
 // which gitrun's Archive runs in. It is made in the run's own work folder
 // and holds no object; its alternates file names the cache's objects.
@@ -211,8 +219,8 @@ func (g *Git) writeEntry(root *os.Root, name string, exec bool, r io.Reader, siz
 }
 
 // place makes the repository Archive runs in, in w: git init with a work
-// tree, then an alternates file naming repo's objects, written new by
-// confine.Open, so the place reads the cache's commit and holds none.
+// tree, then two files of its own: alternates, naming repo's objects, so the
+// place reads the cache's commit and holds none, and info/attributes, asListed.
 func (g *Git) place(ctx context.Context, w work, repo string) (_ string, err error) {
 	top, err := os.OpenRoot(w.dir)
 	if err != nil {
@@ -226,16 +234,25 @@ func (g *Git) place(ctx context.Context, w work, repo string) (_ string, err err
 	if _, err := g.run(ctx, dir, verbInitPlace(), input{hooks: w.hooks}); err != nil {
 		return "", g.answer("git init of the place of the release failed", err)
 	}
-	alt := filepath.Join("place", ".git", "objects", "info", "alternates")
-	if err := top.MkdirAll(filepath.Dir(alt), 0o700); err != nil {
-		return "", g.failed("the place of the release could not be made", err)
-	}
-	out, err := confine.Open(top, alt, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return "", g.failed("the place of the release could not be made", err)
-	}
-	if err := writeAll(out, []byte(filepath.Join(repo, "objects")+"\n")); err != nil {
-		return "", g.failed("the place of the release could not be made", err)
+	for _, f := range []struct{ name, text string }{
+		{filepath.Join("place", ".git", "objects", "info", "alternates"), filepath.Join(repo, "objects") + "\n"},
+		{filepath.Join("place", ".git", "info", "attributes"), asListed},
+	} {
+		if err := placeFile(top, f.name, f.text); err != nil {
+			return "", g.failed("the place of the release could not be made", err)
+		}
 	}
 	return dir, nil
+}
+
+// placeFile writes text to name below top, a new file, by confine.Open.
+func placeFile(top *os.Root, name, text string) error {
+	if err := top.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		return fmt.Errorf("make the folder of %s: %w", name, err)
+	}
+	out, err := confine.Open(top, name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("make %s: %w", name, err)
+	}
+	return writeAll(out, []byte(text))
 }

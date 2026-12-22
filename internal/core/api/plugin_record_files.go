@@ -22,16 +22,31 @@ import (
 )
 
 func recordLine(ask PluginRecordAsk) string {
-	var line strings.Builder
-	line.WriteString("gragas plugin record " + ask.Dir + " --op " + ask.Op)
+	argv := []string{"gragas", "plugin", "record", ask.Dir, "--op", ask.Op}
+	// a --case that is no whole number is left out: its own refusal's line
+	// would repeat the mistake
+	if _, err := strconv.Atoi(ask.Case); err == nil {
+		argv = append(argv, "--case", ask.Case)
+	}
 	for _, c := range ask.Config {
-		line.WriteString(" --config " + c)
+		argv = append(argv, "--config", c)
 	}
 	for _, f := range ask.Fixtures {
-		line.WriteString(" --fixture " + f)
+		argv = append(argv, "--fixture", f)
 	}
-	line.WriteString(" --apply")
-	return line.String()
+	return ask.pasted(append(argv, "--apply"), "gragas plugin record --help")
+}
+
+// pasted is argv as the program's line maker writes it, so each value the
+// person or the project gave stays one word, or help, a line that holds none
+// of them, when there is no maker or no line can carry one.
+func (ask PluginRecordAsk) pasted(argv []string, help string) string {
+	if ask.Line != nil {
+		if line, err := lineOrWords(ask.Line, argv); err == nil {
+			return line
+		}
+	}
+	return help
 }
 
 // newRefusal is a refusal that is never an error of its own: the words are
