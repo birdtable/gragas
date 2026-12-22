@@ -173,8 +173,8 @@ func checkRow(r FileRule, asked, known map[string]bool) error {
 }
 
 // Text is the grouped answer as text: the groups as Text gives them, then a
-// line when no rule applies to the paths understood, a line naming the paths
-// in no package that declares a part and a line naming the paths not understood. Those lines count against the guard.
+// line when no rule applies to the paths understood and a line naming the
+// paths not understood. Those lines count against the guard.
 func (g Grouped) Text(o Options) (string, error) {
 	tail := g.textTail()
 	o.reserve = Estimate(tail)
