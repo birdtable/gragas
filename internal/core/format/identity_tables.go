@@ -13,7 +13,7 @@ import (
 // The queries that answer who the rulebook is, each in the order its rows are
 // read.
 const (
-	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, checker_second_reviewer, decision_required FROM rulebook`
+	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, checker_second_reviewer, decision_required FROM rulebook`
 	ownersQuery         = `SELECT owner_id, checker_publishers FROM rulebook_owners ORDER BY owner_id`
 	extendsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_extends ORDER BY other_rulebook`
 	importsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_imports ORDER BY other_rulebook`
@@ -28,7 +28,7 @@ const (
 // those that are text, then those that are numbers, then those that are true or
 // false.
 func rulebookColumns() (text, numbers, flags []string) {
-	return []string{"kind", "name", "version", "language", "min_engine", "docs_url", "explorer_url", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
+	return []string{"kind", "name", "version", "language", "min_engine", "docs_url", "explorer_url", "docs_profile", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
 		[]string{"statement_words", "reasoning_words", "trial_releases", "review_days"},
 		[]string{"checker_second_reviewer", "decision_required"}
 }
@@ -36,7 +36,7 @@ func rulebookColumns() (text, numbers, flags []string) {
 // rulebookNullable are the text columns of the rulebook table that may be NULL,
 // each read as "".
 func rulebookNullable() []string {
-	return []string{"min_engine", "docs_url", "explorer_url", "checker_proof", "licence_checker_code", "licence_presets"}
+	return []string{"min_engine", "docs_url", "explorer_url", "docs_profile", "checker_proof", "licence_checker_code", "licence_presets"}
 }
 
 // readIdentity is the rulebook's identity as its tables hold it. The rulebook
@@ -103,7 +103,8 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 		Format: model.FormatVersion, Name: text["name"], Version: text["version"], Kind: model.IdentityKind(text["kind"]),
 		Language: text["language"],
 		DocsURL:  text["docs_url"], ExplorerURL: text["explorer_url"],
-		Licences: model.Licences{Rules: text["licence_rules"], CheckerCode: text["licence_checker_code"], Presets: text["licence_presets"]},
+		DocsProfile: text["docs_profile"],
+		Licences:    model.Licences{Rules: text["licence_rules"], CheckerCode: text["licence_checker_code"], Presets: text["licence_presets"]},
 		Governance: model.Governance{
 			Contribution: model.Contribution(text["contribution"]), CheckerProof: model.ProofLevel(text["checker_proof"]),
 			CheckerSecondReviewer: flag["checker_second_reviewer"], DecisionRequired: flag["decision_required"],

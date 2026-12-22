@@ -133,20 +133,7 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
-			pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json", "v2/document-bundle.schema.json", "v2/document-changelog.schema.json")...)
-			assets := map[string]string{"release/actions.json": actionsTable(t)}
-			for file, body := range filesBelow(t, bundleSchemas) {
-				assets[path.Join(contract.SchemaDir, "v2", file)] = body
-			}
-			pw.w.SeedAssets(assets)
-			// a release copies the plugin, so it is read as the lock holds it
-			ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}
-			pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
-			ask := planAsk(t, pw.root, coreapi.Releases{Contracts: pw.ports.Schema})
-			got, err := coreapi.PlanRelease(t.Context(), pw.ports, ask)
-			if err != nil {
-				t.Fatal(err)
-			}
+			got := releasePlanOf(t, pw)
 			if len(got.Bundle.Grid.Cells) != tc.cells || len(got.Bundle.Proofs) != tc.cells {
 				t.Errorf("the release holds %d cells and %d proofs, want %d of each", len(got.Bundle.Grid.Cells), len(got.Bundle.Proofs), tc.cells)
 			}
@@ -158,6 +145,25 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 			}
 		})
 	}
+}
+
+// releasePlanOf is the plan of a release of pw's book.
+func releasePlanOf(t *testing.T, pw proveWorld) coreapi.ReleasePlan {
+	t.Helper()
+	pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json", "v2/document-bundle.schema.json", "v2/document-changelog.schema.json")...)
+	assets := map[string]string{"release/actions.json": actionsTable(t)}
+	for file, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v2", file)] = body
+	}
+	pw.w.SeedAssets(assets)
+	// a release copies the plugin, so it is read as the lock holds it
+	ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}
+	pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
+	got, err := coreapi.PlanRelease(t.Context(), pw.ports, planAsk(t, pw.root, coreapi.Releases{Contracts: pw.ports.Schema}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
 // TestAProofAgesWithItsOwnPluginAlone: go.errors.1 is bound in two tools and
@@ -199,5 +205,21 @@ func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 	out := proofCheck(t, aged.w, aged.root, true)
 	if len(out.Proof) != 1 || !strings.Contains(out.Proof[0].Msg, "under lint-b 2.5.0 is older") {
 		t.Errorf("proof findings %+v, want lint-b's alone", out.Proof)
+	}
+}
+
+// TestAReleaseGivesNoPassRateOverAPartGrid: after its pair changed the one
+// cell is left out, and the release has no pass rate; unchanged, it has one.
+func TestAReleaseGivesNoPassRateOverAPartGrid(t *testing.T) {
+	t.Parallel()
+	grid := provedGrid(t, proveRules(), nil)
+	for good, value := range map[string]bool{"package x\n": true, "package y\n": false} {
+		pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": good})
+		got := releasePlanOf(t, pw)
+		for _, n := range got.Bundle.Health {
+			if n.Name == "proof-pass-rate" && (n.Value != nil) != value {
+				t.Errorf("pair %q: proof-pass-rate = %+v, want a value %v", good, n, value)
+			}
+		}
 	}
 }

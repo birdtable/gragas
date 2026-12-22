@@ -469,7 +469,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| docs_profile |  | 2.1 | `null` | to be written |
+| docs_profile |  | 2.1 | `null` | the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.yaml or of the `rulebook` table, absent when the rulebook sets none |
 | docs_url |  | 1.0 | `null` | to be written |
 | explorer_url |  | 1.0 | `null` | to be written |
 | extends |  | 1.0 | `null` | to be written |

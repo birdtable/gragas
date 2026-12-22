@@ -33,7 +33,7 @@ func fixtureHealth(t *testing.T) (release.Health, model.Bundle, mc.BundleDocumen
 		}
 		held = append(held, h)
 	}
-	truth := release.HealthTruth{Coverage: b.Coverage, Held: held}
+	truth := release.HealthTruth{Coverage: b.Coverage, Held: held, ProofComplete: true}
 	return release.HealthOf(truth, grid, b.Book, b.Book.History, b.Release.Date), b, doc
 }
 

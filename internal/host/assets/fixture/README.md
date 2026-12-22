@@ -68,6 +68,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | RulebookIdentity.kind | `base/rulebook.yaml` |
 | RulebookIdentity.licences | `base/rulebook.yaml` |
 | RulebookIdentity.language | `base/rulebook.yaml` |
+| RulebookIdentity.docs_profile | `base/rulebook.yaml` |
 | RulebookIdentity.docs_url | `base/rulebook.yaml` |
 | RulebookIdentity.explorer_url | `base/rulebook.yaml` |
 | RulebookIdentity.extends | `base/rulebook.yaml` |

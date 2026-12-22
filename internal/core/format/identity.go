@@ -16,6 +16,7 @@ func identityOf(m *ordered.Map) model.RulebookIdentity {
 		Language:    m.Str("language"),
 		DocsURL:     m.Str("docs_url"),
 		ExplorerURL: m.Str("explorer_url"),
+		DocsProfile: m.Str("docs_profile"),
 		Owners:      ordered.Strings(m.List("owners")),
 
 		HandWrittenPresets: ordered.Strings(m.List("hand_written_presets")),

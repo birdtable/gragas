@@ -17,6 +17,7 @@ func Derivations() map[string]string {
 		"entity-rule/scope.paths":          "path matchers, each matched from the project's root: a `*` and a `?` stop at a `/`, and `**/` is any number of folders, none included. So `*.go` holds only a Go file at the root and `**/*.go` one at any depth, `**/go.mod` a `go.mod` at the root or below, and a root file is named literally (`go.mod`): a matcher means the depth it writes. The gate refuses one that starts with `*` but not `**/`",
 		"entity-preset/entries":            "the entries of the tool its plugin was given. A tool of several preset files has a row for each, every one with this whole count, so a reader that adds up counts a tool once",
 		"entity-preset/path":               "the file's path below the rulebook's folder, `presets/<tool>/<path>`, where the tool's plugin declares several preset files; not written for a tool of one file",
+		"entity-rulebook/docs_profile":     "the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.yaml or of the `rulebook` table, absent when the rulebook sets none",
 		"entity-upstream-set/tool_version": "the version of the tool the preset was read with, as the run that wrote the list found it; a list of version 2 names it, one of version 1 names none. A link finding says the list is older than the newest tested version of the tool",
 		"entity-health/resolved":           "true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54)",
 	}

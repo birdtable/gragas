@@ -671,3 +671,5 @@ changes:
     reason: "model.PluginApproval.PresetMore, the further preset files an approval covers. Experimental."
   - step: "6c8d8dd587f339d84c11c60947297c41ff621acdc7fc593b6d93af973e13e930"
     reason: "model.GateRenderingStale, GateRenderingEdited and GateRenderingMissing, the finding kinds of exported files. Experimental."
+  - step: "99b4be11b427649e0fd99f998c65511c81ceab8d9a67c0d059845c5b079b91e6"
+    reason: "model.WrittenFile and LockRecord.Written are the lock's form 2, and RulebookIdentity gains DocsProfile. Experimental."
