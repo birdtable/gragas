@@ -121,9 +121,9 @@ the runs that changed it since.
 // core's own.
 func failed(s kit.Session, err error) int {
 	if said, ok := errors.AsType[kit.Said](err); ok {
-		return s.End(kit.Ending{Word: model.Failed, What: said.What})
+		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: err.Error(), Steps: model.StepsOf(err)})
 }
 
 // short is the first characters of a digest, for a table.
@@ -261,9 +261,9 @@ func runRecover(c *cobra.Command, s kit.Session) int {
 	got, err := s.JournalRecover(c.Context())
 	if err != nil {
 		if said, ok := errors.AsType[kit.Said](err); ok {
-			return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(said.What)})
+			return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(said.What), Steps: said.Steps})
 		}
-		return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(err.Error())})
+		return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(err.Error()), Steps: model.StepsOf(err)})
 	}
 	switch got.Word {
 	case model.Done:

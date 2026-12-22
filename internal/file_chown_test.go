@@ -12,6 +12,7 @@ import (
 // of os.Chown is. The control is the green file in the same module, which
 // opens a file and closes it, so the lint is running and reading the row.
 func TestAFilesChownIsRefusedEverywhere(t *testing.T) {
+	t.Parallel()
 	tb := table(t)
 	const green = "package plant\n\nimport \"os\"\n\n// Close opens a file and closes it.\nfunc Close(name string) error {\n\tf, err := os.Open(name)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn f.Close()\n}\n"
 	const planted = "package plant\n\nimport \"os\"\n\n// Own gives a file away by its handle.\nfunc Own(name string) error {\n\tf, err := os.Open(name)\n\tif err != nil {\n\t\treturn err\n\t}\n\tdefer f.Close()\n\treturn f.Chown(0, 0)\n}\n"

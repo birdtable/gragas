@@ -95,3 +95,7 @@ func ReplaceRefusal(word string) (error, bool) {
 	}
 	return nil, false
 }
+
+// StateRefusal is stateRefusal, for a walk's refusal a test cannot plant on
+// this system: a fix of two steps.
+func StateRefusal(dir string, err error) error { return stateRefusal(dir, err) }

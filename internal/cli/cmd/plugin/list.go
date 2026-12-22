@@ -41,7 +41,7 @@ at two versions when none is given, and a bundle the listing has a note on.
 			}
 			l, err := s.PluginList(c.Context())
 			if err != nil {
-				return s.Exit(s.End(kit.Ending{Word: model.Failed, What: "the plugins could not be listed: " + err.Error()}))
+				return s.Exit(s.End(kit.Ending{Word: model.Failed, What: "the plugins could not be listed: " + err.Error(), Steps: model.StepsOf(err)}))
 			}
 			if one {
 				d, why := digestOf(l, args[0])

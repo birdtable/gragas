@@ -7,13 +7,12 @@ import (
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 )
 
 // runToolsGo is `tools-go --platform goos/goarch id=package...`: the go tools'
-// part of task tools in one process (X107). Each tool that is
+// part of task tools in one process. Each tool that is
 // missing from .tools/bin, is not built from tools/go.sum or is not the sha256
 // tools.yaml pins (tools-check's own judgement, goToolProblem) is removed and
 // built again with the stated build of tools.yaml's header. The file is
@@ -148,7 +147,7 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 			continue
 		}
 		target := filepath.Join(binDir, name)
-		if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := removeFile(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			problems = append(problems, "tools-go: "+name+" fails its pins and cannot be removed before its build: "+err.Error())
 			continue
 		}

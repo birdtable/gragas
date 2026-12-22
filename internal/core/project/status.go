@@ -52,8 +52,8 @@ func Status(in StatusInput) model.ProjectStatus {
 	pin := in.Loaded.Pin
 	out := model.ProjectStatus{
 		Pin: in.Loaded.PinPath, Rulebook: pin.Rulebook, Release: told(pin.Version, reasonFolder),
-		Parts: append([]string{}, pin.Parts...), Kinds: append([]string{}, pin.Kinds...),
-		Groups:   applying(in.Book, in.Held, pin.Parts, pin.Kinds),
+		Parts: append([]string{}, pin.Parts()...), Kinds: append([]string{}, pin.Kinds()...),
+		Groups:   applying(in.Book, in.Held, pin.Parts(), pin.Kinds()),
 		Tools:    toolRows(in),
 		Warnings: []model.StatusWarning{}, NotChecked: []string{},
 	}

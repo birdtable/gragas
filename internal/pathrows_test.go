@@ -1,9 +1,9 @@
 package internal
 
-// The two path rows of lint/project.yml, held by plants (gates.plants.1): a
-// test of host/fs resolves no root with filepath.EvalSymlinks, and a local
-// path is not judged with path.IsAbs or path.Clean outside the files the
-// exclusions name one by one.
+// The two path rows of lint/project.yml, held by plants (gates.plants.1):
+// neither product code nor a test of host/fs resolves a path with
+// filepath.EvalSymlinks, and a local path is not judged with path.IsAbs or
+// path.Clean outside the files the exclusions name one by one.
 
 import (
 	"go/ast"
@@ -104,15 +104,16 @@ func TestThePathRowsFireOnTheirPlants(t *testing.T) {
 		{"internal/core/proof/plant.go", "package proof" + clean, rowSlash},
 		{"internal/apply/plant.go", "package apply" + isAbs, rowSlash},
 		{"internal/port/testing/plant.go", "package testing" + clean, rowSlash},
+		{"internal/host/fs/local.go", "package fs" + resolve, rowResolve},
 	}
 	for _, p := range plants {
 		files[p.file] = p.text
 	}
 	allowed := map[string]string{
-		"internal/host/fs/local.go":   "package fs" + resolve,
-		"internal/host/store/ok.go":   "package store" + local,
-		"internal/core/proof/run.go":  "package proof" + strings.ReplaceAll(clean, "Name", "Run"),
-		"internal/host/tool/trust.go": "package tool" + strings.ReplaceAll(isAbs, "Name", "Trust"),
+		"internal/core/proof/resolve_test.go": "package proof" + resolve,
+		"internal/host/store/ok.go":           "package store" + local,
+		"internal/core/proof/run.go":          "package proof" + strings.ReplaceAll(clean, "Name", "Run"),
+		"internal/host/tool/trust.go":         "package tool" + strings.ReplaceAll(isAbs, "Name", "Trust"),
 	}
 	maps.Copy(files, allowed)
 	out, ok := lint(t, pinnedLint(t), writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",

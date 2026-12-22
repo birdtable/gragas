@@ -22,15 +22,15 @@ func (s *session) errorHandler(tree *cobra.Command, args []string) func(io.Write
 		if code, ok := errors.AsType[exitCode](err); ok && code != exit.Done {
 			return
 		}
-		msg, next := usageMessage(tree, args, err)
-		s.dieSaying(next, "%s", msg)
+		lines, next := usageMessage(tree, args, err)
+		s.dieSaying(next, lines...)
 	}
 }
 
-// usageMessage is err said for a person, with the line to type next in
-// backticks, and that line.
-func usageMessage(tree *cobra.Command, args []string, err error) (msg, next string) {
-	msg = strings.TrimSpace(strings.SplitN(err.Error(), "\n", 2)[0])
+// usageMessage is err said for a person, a line an element, with the line to
+// type next in backticks, and that line.
+func usageMessage(tree *cobra.Command, args []string, err error) (lines []string, next string) {
+	msg := strings.TrimSpace(strings.SplitN(err.Error(), "\n", 2)[0])
 	c, _, ferr := tree.Find(args)
 	switch {
 	case strings.HasPrefix(msg, "unknown command"):
@@ -53,13 +53,13 @@ func usageMessage(tree *cobra.Command, args []string, err error) (msg, next stri
 }
 
 // meant is msg with the line it nearly names, and that line.
-func meant(msg, line string) (string, string) {
-	return msg + "\ndid you mean `" + line + "`?", line
+func meant(msg, line string) ([]string, string) {
+	return []string{msg, "did you mean `" + line + "`?"}, line
 }
 
 // seeLine is msg with the line to see, and that line.
-func seeLine(msg, line string) (string, string) {
-	return msg + "\nsee `" + line + "`", line
+func seeLine(msg, line string) ([]string, string) {
+	return []string{msg, "see `" + line + "`"}, line
 }
 
 // nearestFlag is the flag of c closest to bad, if it is close enough to be a typo.

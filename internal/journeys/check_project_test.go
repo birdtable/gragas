@@ -31,7 +31,7 @@ func projectRepo(t *testing.T, tasks string) string {
 }
 
 // bookPin is the pin of the book beside the project, one JSON line.
-const bookPin = `{"format":1,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"
+const bookPin = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
 
 // pinLine is a pin's line holding the members rest, after a content_hash of
 // sum when sum is not "": a pin's members go in byte order, content_hash first.
@@ -90,7 +90,7 @@ func TestCheckBelowAPinJudgesTheProjectAgainstTheBook(t *testing.T) {
 func TestCheckOfAReleaseNotFetchedIsNotReady(t *testing.T) {
 	t.Parallel()
 	dir := projectRepo(t, "gate")
-	pin := pinLine("t2:"+strings.Repeat("0", 64), `"format":1,"parts":["go"],"rulebook":"example","source":`+strconv.Quote(filepath.ToSlash(filepath.Join(t.TempDir(), "none.git")))+`,"version":"1.0.0"`)
+	pin := pinLine("t2:"+strings.Repeat("0", 64), `"format":1,"rulebook":"example","source":`+strconv.Quote(filepath.ToSlash(filepath.Join(t.TempDir(), "none.git")))+`,"tags":["part:go"],"version":"1.0.0"`)
 	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte(pin))
 	r := run(t, dir, ruleEnv(t), "check")
 	got := flat(r.stdout + r.stderr)
@@ -153,7 +153,7 @@ func TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns(t *testing.T) {
 		name, kinds string
 		code        int
 	}{
-		{"project-kinds-exempt", `"kinds":["cli","library"],`, 0},
+		{"project-kinds-exempt", `,"kind:cli","kind:library"`, 0},
 		{"project-kinds-none", "", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,7 +161,7 @@ func TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns(t *testing.T) {
 			env := ruleEnv(t)
 			env["COLUMNS"] = "80"
 			args := []string{"check", "--fail-on", "tool-config"}
-			dir := projectRepoOf(t, kindsBook(), `{"format":1,`+tc.kinds+`"parts":["go"],"rulebook":"example","source":"book"}`+"\n", "lint")
+			dir := projectRepoOf(t, kindsBook(), `{"format":1,"rulebook":"example","source":"book","tags":["part:go"`+tc.kinds+`]}`+"\n", "lint")
 			r := run(t, dir, env, args...)
 			if r.code != tc.code {
 				t.Errorf("%s: exit %d, want %d\n%s%s", tc.name, r.code, tc.code, r.stdout, r.stderr)

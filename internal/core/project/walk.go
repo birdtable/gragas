@@ -46,7 +46,7 @@ func Gather(t port.Tree, deps port.Dependencies, root model.Root, scope model.Sc
 			return Facts{}, fmt.Errorf("read the dependencies of %s: %w", p, err)
 		}
 		for _, d := range rows {
-			f.Dependencies = append(f.Dependencies, Dependency{Name: d.Name, Version: d.Version, Ecosystem: string(d.Ecosystem)})
+			f.Dependencies = append(f.Dependencies, Dependency{Name: d.Name, Version: d.Version, Ecosystem: string(d.Ecosystem), Manifest: p})
 		}
 	}
 	return f, nil

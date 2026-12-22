@@ -263,7 +263,8 @@ type Owned interface {
 	// A missing file matches fs.ErrNotExist. A file another account owns or
 	// can write, or one below a folder another account can change, there or
 	// not, is refused: the error matches ErrNotOwned and says why and
-	// the line that fixes it through Refusal() (why, fix string), and it
+	// how to fix it through Refusal() (why string, fix []string): fix is the
+	// lines to type, one a step, empty when there is none. The error also
 	// matches the ErrOwned error of its reason, where it has one. A relative
 	// or empty path is refused, and an empty file is an empty slice.
 	ReadOwned(path string) ([]byte, error)

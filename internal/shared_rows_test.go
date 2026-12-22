@@ -55,6 +55,7 @@ func mainFile(imp string, withMain bool) string {
 // the rows. Risk: a family whose ban renders and stops nothing, or one that
 // stops its owner.
 func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
+	t.Parallel()
 	s, tb := sharedRegistry(t)
 	var rows []layers.Capability
 	for _, c := range s.Rows {
@@ -192,6 +193,7 @@ func callFile(path, name string, isType, withMain bool) string {
 // Risk: a call whose ban renders and stops nothing, a row whose render loses
 // a call, or one that stops its owner.
 func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
+	t.Parallel()
 	s, tb := sharedRegistry(t)
 	var rows []layers.Capability
 	for _, c := range s.Rows {

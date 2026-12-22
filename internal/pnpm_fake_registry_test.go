@@ -135,7 +135,7 @@ func npmTarball(t *testing.T, name string, deps, scripts map[string]string) []by
 }
 
 // pinnedPnpm is the pnpm task tools installed and a PATH that finds it and the
-// pinned node first. It sets PATH to that, so its caller runs alone.
+// pinned node first, for the run's environment alone.
 func pinnedPnpm(t *testing.T) (pnpm, path string) {
 	t.Helper()
 	abs, err := filepath.Abs(root)
@@ -148,7 +148,6 @@ func pinnedPnpm(t *testing.T) (pnpm, path string) {
 		t.Fatal("the pinned pnpm is not installed: run task tools")
 	}
 	path = bin + string(os.PathListSeparator) + inheritedPath()
-	t.Setenv("PATH", path)
 	return pnpm, path
 }
 
@@ -179,9 +178,11 @@ func (p pnpmRun) as(t *testing.T, dir string, cmd *exec.Cmd, registry, px string
 	if home == "" {
 		home = t.TempDir()
 	}
-	if cmd.Err != nil || cmd.Path != p.pnpm {
-		t.Fatalf("pnpm is %s, not the pinned %s: %v", cmd.Path, p.pnpm, cmd.Err)
+	// The caller's exec.Command looked pnpm up on this process's PATH, which is not the run's.
+	if cmd.Args[0] != "pnpm" {
+		t.Fatalf("%v is not a pnpm command", cmd.Args)
 	}
+	cmd.Path, cmd.Err = p.pnpm, nil
 	cmd.Dir = dir
 	cmd.Env = slices.DeleteFunc(configtest.Inherited(), func(kv string) bool {
 		k, _, _ := strings.Cut(strings.ToLower(kv), "=")

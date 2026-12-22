@@ -1,7 +1,7 @@
 // Command gragas-dev holds the engine's own generators. It is built and run
 // from this repository's Taskfile and is not shipped: the shipped gragas
 // links nothing of it, and a hidden command in gragas would put it in that
-// binary's closure (A30, supply.intake.2, arch.layers.13).
+// binary's closure (supply.intake.2, arch.layers.13).
 //
 // Its first command, layers, renders docs/layers.md, the ESLint boundary
 // golden and .golangci.yml, joined from the generated lint preset, lint/project.yml
@@ -97,7 +97,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            tree digest tools.yaml pins for --platform, refused on any difference
            and before a test starts a browser from it; with --print, print the
            folder's digest and check nothing
-  preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
+  preset-plugins hold root's plugins/lock.json to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
            the run alone (never the account's), and run gragas preset --check over root
            through them; gragas is built from the module here, or with -gragas is the
@@ -386,8 +386,8 @@ func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, e
 // a file beside it, then a rename, so an interrupted run leaves the old file
 // or the new one. Every step walks from root again, so a path that leaves
 // root, or a link or folder that leads out of it at any moment, is refused
-// and nothing is written outside it (amending A71's check before
-// the write). The file keeps the mode of the one it replaces, or is 0644.
+// and nothing is written outside it: a check
+// made once before the write would not hold that. The file keeps the mode of the one it replaces, or is 0644.
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
 func replaceIn(root *os.Root, path string, data []byte) error {
