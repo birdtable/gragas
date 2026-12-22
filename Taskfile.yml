@@ -13,7 +13,7 @@
 # red instead of holding the run. No member is backgrounded with &.
 #
 # In full, test runs -race, unshuffled and from Go's test cache;
-# secrets runs gitleaks over origin/main..HEAD (secrets-scan); journeys-smoke runs the list in
+# secrets runs gitleaks over origin/main..HEAD and the stage (secrets-scan); journeys-smoke runs the list in
 # internal/journeys/smoke.txt. -count=1 belongs to the release tier
 # (test-uncached, gate-tests, test-heavy and secrets-full),
 # and in the push and full to two members alone, whose tests read what Go's test cache cannot
@@ -373,9 +373,9 @@ tasks:
   # The push members, run together as go-task deps. Without --failfast a red dep does not stop the
   # others, so one run reports every red member; the tier ends red when any is. The push is the leak tier: hatch
   # leak, gofmt, the lint of the diff and the secrets scan. Nothing that builds or tests the tree is in it; full
-  # holds those, which landing and release run. secrets-staged reads the stage, which a push leaves empty, and
-  # secrets scans the pushed commits. tools-check is before them and the budget line after. task tools is no member
-  # of a push: it needs the network and installs pnpm packages, so a person runs it when tools-check names it.
+  # holds those, which landing and release run. secrets scans the pushed commits and what the stage holds beside them.
+  # tools-check is before them and the budget line after. task tools is no member of a push: it needs the network and
+  # installs pnpm packages, so a person runs it when tools-check names it.
   pre-push-members:
     internal: true
     deps:
@@ -1247,8 +1247,11 @@ tasks:
       - cmd: sh gate/home-paths.sh . gate/home-paths.allow
         timeout: 5m
 
+  # The stage is read beside the commits: a squash staged on its base (git merge --squash on a detached
+  # origin/main) is a merged tree that no commit holds, and the range alone is green there over 0 commits. With
+  # nothing staged the second scan has nothing to read and is green.
   secrets:
-    desc: gitleaks over the commits past origin/main
+    desc: gitleaks over the commits past origin/main, and over what the stage adds or changes
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
@@ -1259,6 +1262,9 @@ tasks:
       - task: secrets-scan
         vars: {SCAN: origin/main..HEAD}
         timeout: 30m
+      - task: secrets-scan
+        vars: {SCAN: staged}
+        timeout: 3m
 
   workflows:
     desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github, the workflows and the composite actions (supply.workflows.2)
