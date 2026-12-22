@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:6b58066b443e1735c6f233dd40a643035795462b98f64a8bb8c9aa06a215773f`
+Listing digest: `sha256:b37840459277c9919a98df5fc7674d7befc5bbcd2564576633036515bee69b65`
 
-Listing sum: `1d28695d60e00e429d111622a2372866ca545b56dadf91c22a3a7ac2011dccce`
+Listing sum: `06dcddb39e8a63bd78c7907b09c39bc23a9ede179b2643c32c7463ad1a8f13b8`
 
 ## internal/port
 
@@ -198,7 +198,7 @@ Listing sum: `1d28695d60e00e429d111622a2372866ca545b56dadf91c22a3a7ac2011dccce`
 
 ## internal/model
 
-743 exported names.
+744 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -706,6 +706,7 @@ Listing sum: `1d28695d60e00e429d111622a2372866ca545b56dadf91c22a3a7ac2011dccce`
 - `ReasonLimitHit` (const) **experimental**: `Reason = "limit hit"` - The reasons a cell was not run.
 - `ReasonNoPair` (const) **experimental**: `Reason = "no pair"` - The reasons a cell was not run.
 - `ReasonSandboxMissing` (const) **experimental**: `Reason = "sandbox missing"` - ReasonSandboxMissing is the sandboxed level asked for and the machine has no sandbox to give (port.ErrUnavailable from Prepare).
+- `ReasonToolFailed` (const) **experimental**: `Reason = "tool failed"` - ReasonToolFailed is a tool that is there and started, and gave no result: it rejected its config, ended with a code its plugin does not know, or did not run over the examples.
 - `ReasonToolMissing` (const) **experimental**: `Reason = "tool missing"` - The reasons a cell was not run.
 - `Reasoning` (type) **experimental**: `` struct{Definition string `json:"definition,omitempty"`; Pros []string `json:"pros,omitempty"`; Cons []string `json:"cons,omitempty"`; Decision string `json:"decision,omitempty"`} `` - Reasoning is the explanation of a rule.
 - `Reasons` (func) **experimental**: `func() []Reason` - Reasons are the reasons a cell was not run, in the order of the contract.
@@ -946,7 +947,7 @@ Listing sum: `1d28695d60e00e429d111622a2372866ca545b56dadf91c22a3a7ac2011dccce`
 
 ## internal/model/contract
 
-577 exported names.
+578 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1120,6 +1121,7 @@ Listing sum: `1d28695d60e00e429d111622a2372866ca545b56dadf91c22a3a7ac2011dccce`
 - `ProofResultReasonLimitHit` (const) **experimental**: `ProofResultReason = "limit hit"` - The values of ProofResultReason.
 - `ProofResultReasonNoPair` (const) **experimental**: `ProofResultReason = "no pair"` - The values of ProofResultReason.
 - `ProofResultReasonSandboxMissing` (const) **experimental**: `ProofResultReason = "sandbox missing"` - The values of ProofResultReason.
+- `ProofResultReasonToolFailed` (const) **experimental**: `ProofResultReason = "tool failed"` - The values of ProofResultReason.
 - `ProofResultReasonToolMissing` (const) **experimental**: `ProofResultReason = "tool missing"` - The values of ProofResultReason.
 - `ProofResultRunLevel` (type) **experimental**: `string` - ProofResultRunLevel is has the shape the schema gives it.
 - `ProofResultRunLevel.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResultRunLevel has no field for, under its exact name, is refused.
@@ -1954,3 +1956,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
 - step `d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e` port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental.
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
+- step `e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea` a proof cell that was not run may say tool failed: model.ReasonToolFailed and its contract value, for a tool that started and gave no result. Experimental.

@@ -470,10 +470,10 @@ One card per domain, and one for the terminal. "Context" says where a command ru
 - **Commands.** prove (rulebook; runs the pairs at the path each binding declares and ends in the proof grid; a show mode prints the last grid).
 - **Reads and hands over.** Reads bindings, their pair paths and plugins (3), pairs and the tested set (1), checker code by name and digest (3, 5), tool versions the gate supplies. Hands results to 3 (standing and marks), 5 (the release's grid, health and the proposed tested set), 6 (the grid rendered), 9 (pairs as eval fixtures); the explorer sees the grid through the bundle.
 - **Invariants.** A cell is pass, fail, not run or reviewed; never blank. A pass requires the bad example to be flagged and the good example to pass, at the declared path. The level of every run is recorded. Rung 6 is never pass or fail. Nothing from a project enters a run, except that verify reads the project's own dependencies the gragas plugin's grant names, read-only (S23); nothing is executed from them and nothing is written under the project. A run never executes a tool's output.
-- **States.** Cell: pass, fail, not run (no pair, tool missing, time or memory limit hit), reviewed. Run level: isolated, sandboxed.
+- **States.** Cell: pass, fail, not run (no pair, tool missing, tool failed, time or memory limit hit), reviewed. Run level: isolated, sandboxed.
 - **Findings.** A failing cell; a not-run cell; a binding with no pair; a pair whose good example also trips the bad check; a level below what governance requires for third-party checker code.
 - **Closing words.** prove: done when every cell passes or is reviewed; findings otherwise; not ready when no tool of the tested set is present; busy when another run holds the scratch directory.
-- **Empty and error states.** prove on a rulebook with no bindings ends "done, nothing to prove". A tool missing for one version leaves that column "not run" and the run continues. A limit hit is "not run" with the limit named.
+- **Empty and error states.** prove on a rulebook with no bindings ends "done, nothing to prove". A tool missing for one version leaves that column "not run" and the run continues. A tool that is there and started and gave no result (it rejected its config, ended with an unknown code, or did not run over the examples) leaves those cells "not run", tool failed, with its own words in a finding, and the run continues. A limit hit is "not run" with the limit named.
 - **Never.** Grades a reviewer's verdict; runs over a project's source; installs or updates a tool; counts a cell as passed without the bad example failing.
 
 ### Domain 5: Releases
@@ -679,7 +679,7 @@ One rule for ownership: the owning domain is the one whose commands change the e
 | Source | slug | kind (standard, guide, study, incident, decision record, vendor document, own decision), title, locator, attribution | 2 | added → edited |
 | Decision | slug | title, text, rejected options, cites (sources, rules, bindings), who, date, supersedes, superseded-by | 2 | made → superseded |
 | History entry | sequence number | kind, entity, lifecycle fields before and after, who, when, plan digest, decision | 2 | appended, never changed |
-| Proof result | binding and tool version | result (pass, fail, not run, reviewed), run level, plugin version, reason when not run (no pair, tool missing, limit hit) | 4 | recomputed when inputs change |
+| Proof result | binding and tool version | result (pass, fail, not run, reviewed), run level, plugin version, reason when not run (no pair, tool missing, tool failed, limit hit) | 4 | recomputed when inputs change |
 | Tested set | release | tool, tool-plugin, kit and gragas-plugin versions (the last under the name `adapters`); minimum engine | 5 | proposed by prove from the versions it found → fixed at the release's yes |
 | Release | version | bump kind, date, release note (plain words, S75), content hash, assets by digest, checker code by digest and publisher, tested set, health, rule map, changelog, format and contract versions | 5 | planned → tagged → withdrawn or archived |
 | Changelog entry | release and entity | change kind, a plain sentence (S75), consumer action, remedy, link to the diff | 5 | written at release |

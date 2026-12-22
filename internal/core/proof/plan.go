@@ -26,7 +26,7 @@ type Planned struct {
 //   - one with no Inputs, as every cell written before they were;
 //   - one whose pair, binding, tool, versions or config set has changed, or
 //     that another engine or another proof level made;
-//   - one not run, since tool missing and limit hit say what this machine had
+//   - one not run, since tool missing, tool failed and limit hit say what this machine had
 //     at that run, not what the inputs are, and a no-pair cell costs no run;
 //   - one whose examples are placed, when any other placed case of its job is
 //     stale. The placed cases of a job run in shared folders, so they are run

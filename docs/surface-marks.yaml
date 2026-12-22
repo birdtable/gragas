@@ -571,3 +571,5 @@ changes:
     reason: "port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental."
   - step: "d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f"
     reason: "model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental"
+  - step: "e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea"
+    reason: "a proof cell that was not run may say tool failed: model.ReasonToolFailed and its contract value, for a tool that started and gave no result. Experimental."

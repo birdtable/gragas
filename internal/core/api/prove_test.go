@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -530,5 +531,27 @@ func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.
 	set := got.Proposal.Set
 	if len(set.Tools) != 1 || set.Tools[0].Name != "lint-a" || set.Tools[0].Version != "2.5.0" {
 		t.Errorf("the proposed tested set is %+v, want lint-a 2.5.0", set)
+	}
+}
+
+// TestProveOfAToolThatCannotRunSaysSoAndIsNotDone: the tool exits with a
+// failure and reads no finding, so its cell is not run, the grid is written,
+// and the run ends on a finding that says what was said.
+func TestProveOfAToolThatCannotRunSaysSoAndIsNotDone(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.steps.bad = ""
+	pw.w.SeedStep("lint-a", plugin.Result{Kind: plugin.KindRun, Exit: new(2), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Findings || !got.Wrote || len(got.Cells) != 1 || got.Cells[0].Reason != model.ReasonToolFailed {
+		t.Fatalf("got %+v, want findings, with one cell written, not run, tool failed", got)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool {
+		return f.Entity == "lint-a" && strings.Contains(f.Msg, "did not run") && strings.Contains(f.Msg, "exited 2")
+	}) {
+		t.Errorf("findings %+v, want one of lint-a that says it did not run and why", got.Findings)
 	}
 }
