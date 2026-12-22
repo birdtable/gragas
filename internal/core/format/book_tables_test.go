@@ -104,8 +104,8 @@ func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[str
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	b, err := LoadTables(context.Background(), p.Tree, root, load, maxBytes)
-	return b, w, err
+	got, err := LoadTables(context.Background(), p.Tree, root, "", load, maxBytes)
+	return got.Book, w, err
 }
 
 // targetOf is the YAML loader's rule as the target holds it. Each change is
@@ -397,7 +397,7 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, load, 8)
+	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, "", load, 8)
 	const want = "reading the rulebook's table file c.jsonl: read c.jsonl: it is over the 4 bytes allowed"
 	if err == nil || !strings.Contains(err.Error(), want) || len(w.StoreLoaded()) != 0 {
 		t.Errorf("%v, %d loads; want refused saying %q and nothing loaded", err, len(w.StoreLoaded()), want)
@@ -558,5 +558,29 @@ func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
 			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
 		}
+	}
+}
+
+// TestLoadTablesReadsTheFolderItIsGiven: the tables of a
+// folder under the root are read from it alone and named from the root.
+// Risk: a file beside the folder, or in one below it, is read as a table.
+func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{Selects: tablesOf(model.Book{}, "", nil)})
+	root := w.Seed("repo", map[string]string{
+		"book/rules.jsonl": "r\n",
+		"book/tags.jsonl":  "t\n", "book/sub/terms.jsonl": "s\n", "rules.jsonl": "stray\n",
+	})
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	got, err := LoadTables(context.Background(), p.Tree, root, "book", load, roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"book/rules.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
+		t.Errorf("folder %q, files %v, want book and %v", got.Dir, got.Files, want)
 	}
 }
