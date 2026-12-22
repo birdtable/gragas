@@ -102,14 +102,18 @@ func releasePage(ctx context.Context, p port.Ports, root model.Root, listed map[
 	}
 	var tables []model.StoreFile
 	load := storeLoad(p)
-	held := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
-		if err := heldToList(got.List, files); err != nil {
-			return nil, err
-		}
+	keep := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		tables = files
 		return load(ctx, files)
 	}
-	if _, err := format.LoadTables(ctx, p.Tree, got.Root, "", format.TableStore{Load: held, Value: jsonValue}, contract.MaxDocument); err != nil {
+	// each table is held, as it is read, to the digest the list gives it
+	held := &heldTree{Tree: p.Tree, root: got.Root, sum: listed}
+	_, err = format.LoadTables(ctx, held, got.Root, "", format.TableStore{Load: keep, Value: jsonValue}, contract.MaxDocument)
+	if err == nil && held.refused != nil {
+		// the load answered the refused read with a finding, which is not read here
+		err = held.refused
+	}
+	if err != nil {
 		return pageMade{}, maskErr(names, fmt.Errorf("%w: read the release's tables: %w", ErrNotReady, err))
 	}
 	facts := pageFacts{root: root, names: names, book: of.book, tables: tables,
