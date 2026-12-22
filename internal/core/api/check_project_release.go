@@ -85,12 +85,12 @@ func releaseChecks(l project.Loaded, b model.Book, lockName string, found []mode
 		return out
 	}
 	tested := b.Identity.Tested
-	if tested == nil {
+	if !tested.NamesTools() {
 		names := make([]string, len(found))
 		for i, t := range found {
 			names[i] = t.Name + " " + t.Version
 		}
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "tool versions: not checked against the tested set, which the release does not hold: found " + strings.Join(names, ", ")})
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "tool versions: not checked against the tested set, in which the release names no tool: found " + strings.Join(names, ", ")})
 		return out
 	}
 	for _, t := range found {

@@ -20,6 +20,9 @@ const (
 	HistoryFile    = "history.jsonl"
 	BindingsDir    = "bindings"
 	ProposalsDir   = "proposals"
+	// TranslationsDir is a folder of the old form that only the tables loader
+	// names.
+	TranslationsDir = "translations"
 
 	rulesSchema      = "v3/rules.schema.json"
 	termsSchema      = "v3/terms.schema.json"
@@ -196,16 +199,24 @@ func readList[T any](r reader, name, schemaName, key string, conv func(*ordered.
 	return out, nil
 }
 
+// droppedByTheNextRelease is the finding of a file no loader reads any more.
+const droppedByTheNextRelease = "no longer read: its entries would be dropped by the next release; remove it, or move what it holds you want kept"
+
 // leftovers is a finding for each file or folder of the deleted authoring
 // features that a rulebook still holds: exclusions.yaml, proposals/ and
 // bindings/. They are no longer read, so the release that follows would drop
 // what they hold without a word; the finding refuses it until the person
 // removes them or moves what they want kept.
 func (r reader) leftovers() {
-	for _, name := range []string{ExclusionsFile, ProposalsDir, BindingsDir} {
+	r.dropped(ExclusionsFile, ProposalsDir, BindingsDir)
+}
+
+// dropped is a finding for each of names that the rulebook's folder holds.
+func (r reader) dropped(names ...string) {
+	for _, name := range names {
 		file := join(r.dir, name)
 		if r.exists(file) {
-			r.add(file, 0, "no longer read: its entries would be dropped by the next release; remove it, or move what it holds you want kept")
+			r.add(file, 0, droppedByTheNextRelease)
 		}
 	}
 }

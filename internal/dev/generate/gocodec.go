@@ -43,6 +43,12 @@ func goCodec(t *tree, name string, d *decl) (string, error) {
 		}
 		to = "return " + toFunc(d.T) + "(" + under + "(v))"
 		from = "x, err := " + readFunc(d.T) + "(c, at)\n\t*v = " + name + "(x)\n\treturn err"
+		// The common schema's $defs path and pathOrEmpty.
+		if name == "Path" || name == "PathOrEmpty" {
+			// Its bytes are kept, so canon refuses a name that is not UTF-8:
+			// textOf would write two such names as one.
+			to = "return canon.String(v)"
+		}
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "\n// ToCanon is v as canon's value tree, as encoding/json wrote %s.\nfunc (v %s) ToCanon() canon.Value {\n\t%s\n}\n", name, name, to)

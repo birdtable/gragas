@@ -108,6 +108,11 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	// the release fixes the tested set from prove's proposal: the bundle
 	// ships it, and the yes writes it to the identity
 	book.Identity.Tested = release.FixedTested(book.Identity.Tested, g.TestedSet)
+	if ask.Released {
+		// so is the version: the identity is its one home, and the bundle's
+		// identity and its release name the same one
+		book.Identity.Version = ask.Release.Version
+	}
 	held, err := link.Derive(book, proof.Truths(book, g.Cells), chain)
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)

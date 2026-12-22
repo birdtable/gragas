@@ -769,3 +769,64 @@ func TestATableRulebookKeepsItsRuleMaps(t *testing.T) {
 		}
 	}
 }
+
+// findingsBeside is the findings LoadTables makes of a tables rulebook in the
+// folder book, with one layer of one part, and files beside its tables.
+func findingsBeside(t *testing.T, files ...string) []Finding {
+	t.Helper()
+	rows := tablesOf(model.Book{}, "", nil)
+	rows[valuesQuery] = model.StoreRows{Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"base", "layer", "", nil}, {"arch", "part", "", nil}}}
+	rows[impliesQuery] = model.StoreRows{Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"arch", "base"}}}
+	tree := map[string]string{"book/rules.jsonl": "r\n"}
+	for _, f := range files {
+		tree["book/"+f] = "x\n"
+	}
+	w := porttest.NewWorld(t)
+	w.SeedStore(porttest.StoreSeed{Selects: rows})
+	root := w.Seed("repo", tree)
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	got, err := LoadTables(context.Background(), p.Tree, root, "book", TableStore{Load: load, Value: decodeJSON}, roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got.Findings
+}
+
+// TestAnOldFormFileBesideTheTablesIsAFinding: each file and folder the YAML
+// loader read and the tables replace is named where it is still there.
+// Risk: someone edits or keeps a file no gragas reads any more, and the next
+// release drops what it holds without a word.
+func TestAnOldFormFileBesideTheTablesIsAFinding(t *testing.T) {
+	t.Parallel()
+	for name, file := range map[string]string{
+		"rulebook.yaml": "rulebook.yaml", "structure.yaml": "structure.yaml", "terms.yaml": "terms.yaml",
+		"sources.yaml": "sources.yaml", "decisions.yaml": "decisions.yaml", "exclusions.yaml": "exclusions.yaml",
+		"proposals": "proposals/one.yaml", "bindings": "bindings/eslint.yaml", "translations": "translations/fr.yaml",
+		"base/arch/rules/layers.yaml": "base/arch/rules/layers.yaml",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := findingsBeside(t, file)
+			want := []Finding{{File: "book/" + name, Msg: droppedByTheNextRelease}}
+			if !slices.Equal(got, want) {
+				t.Errorf("findings %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestAFileTheTablesDoNotReplaceIsNoFinding: the YAML files a tables rulebook
+// keeps.
+// Risk: the finding names a file the rulebook has to keep, and it can't be
+// released.
+func TestAFileTheTablesDoNotReplaceIsNoFinding(t *testing.T) {
+	t.Parallel()
+	got := findingsBeside(t, "base/arch/tools.yaml", "parts.yaml", "products.yaml", "identity-answers.yaml",
+		"lang/go/libraries.yaml", "checkers/one/checker.yaml", "pairs/base.arch.1/1/bad.yaml", "base/arch/guide.md", "history.jsonl")
+	if len(got) != 0 {
+		t.Errorf("findings %+v, want none", got)
+	}
+}

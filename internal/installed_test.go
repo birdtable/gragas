@@ -121,8 +121,21 @@ func blockingTasks(t *testing.T) map[string]string {
 	for _, tier := range append([]string{"pre-commit", "pre-push", "full"}, wrappers...) {
 		for _, name := range calledBy(t, tier) {
 			if !slices.Contains(wrappers, name) {
-				out[name] = taskSection(t, name)
+				out[name] = explorerText(t, name)
 			}
+		}
+	}
+	return out
+}
+
+// explorerText is a task's text, and for explorer-test-parts the text of the parts it runs through gragas-dev
+// landing members, which no tier calls by "- task:".
+func explorerText(t *testing.T, name string) string {
+	t.Helper()
+	out := taskSection(t, name)
+	if name == partsTask {
+		for _, part := range []string{"explorer-test-own", "explorer-test-chromium", "explorer-test-webkit"} {
+			out += taskSection(t, part)
 		}
 	}
 	return out
@@ -239,20 +252,23 @@ func TestACoverageFlagInABlockingMemberIsSeen(t *testing.T) {
 // vitest. The type check writes its build info under .tools/cache, which git
 // ignores. The tests run whole, never vitest --changed: conformance.test.ts
 // reads the Go contract fixtures outside vitest's module graph, so a
-// changed-only run would miss a contract change. pushTasks is the tasks the
-// tier calls; text is a task's text.
+// changed-only run would miss a contract change. A pull request runs
+// explorer-test, which no tier calls, so it is held the same way. pushTasks is
+// the tasks the tier calls; text is a task's text.
 func explorerMemberProblems(pushTasks []string, text func(string) string, scripts map[string]string) []string {
 	var out []string
 	for _, w := range []struct {
-		id    string
-		must  []string
-		never []string
+		id     string
+		must   []string
+		never  []string
+		noTier bool
 	}{
-		{"explorer-typecheck", []string{`for d in explorer explorer/packages/*/`, `{{.TOOLS}}/node{{exeExt}}" "$tsc"`, "typescript/lib/tsc.js", "--noEmit", "--tsBuildInfoFile \"$cache/", ".tools/cache/tsc"}, []string{"pnpm", "run test"}},
-		{"explorer-test", []string{`-- run test`}, []string{"--changed", "run typecheck", "--passWithNoTests"}},
-		{"explorer-lint", []string{`-- run lint`}, []string{"run typecheck"}},
+		{"explorer-typecheck", []string{`for d in explorer explorer/packages/*/`, `{{.TOOLS}}/node{{exeExt}}" "$tsc"`, "typescript/lib/tsc.js", "--noEmit", "--tsBuildInfoFile \"$cache/", ".tools/cache/tsc"}, []string{"pnpm", "run test"}, false},
+		{partsTask, []string{`-- run test:own`, `-- run test:browsers`}, []string{"--changed", "run typecheck", "--passWithNoTests"}, false},
+		{"explorer-test", []string{`-- run test{{if .SHARD}}`}, []string{"--changed", "run typecheck", "--passWithNoTests"}, true},
+		{"explorer-lint", []string{`-- run lint`}, []string{"run typecheck"}, false},
 	} {
-		if !slices.Contains(pushTasks, w.id) {
+		if !w.noTier && !slices.Contains(pushTasks, w.id) {
 			out = append(out, w.id+" is no pre-push task")
 			continue
 		}
@@ -280,7 +296,7 @@ func explorerMemberProblems(pushTasks []string, text func(string) string, script
 // check half, and the lint member beside them; they left the push for full.
 func TestTheExplorersTypeCheckAndTestsAreTheirOwnFullMembers(t *testing.T) {
 	t.Parallel()
-	text := func(name string) string { return taskSection(t, name) }
+	text := func(name string) string { return explorerText(t, name) }
 	if bad := explorerMemberProblems(slices.Concat(calledBy(t, "full"), calledBy(t, "full-members"), calledBy(t, "full-checks")), text, explorerScripts(t)); len(bad) != 0 {
 		t.Errorf("the explorer's tasks (ts.cycle.5): %v", bad)
 	}
@@ -294,17 +310,24 @@ func TestTheExplorerMemberScanSeesAMissingMemberAndATypeCheckThatEmits(t *testin
 	const tsc = `tsc="{{.ROOT_DIR}}/explorer/node_modules/typescript/lib/tsc.js"; "{{.TOOLS}}/node{{exeExt}}" "$tsc" `
 	texts := map[string]string{
 		"explorer-typecheck": "cache=\"{{.ROOT_DIR}}/.tools/cache/tsc\"; for d in explorer explorer/packages/*/; do " + tsc + "--noEmit --incremental --tsBuildInfoFile \"$cache/x.tsbuildinfo\"",
-		"explorer-test":      `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test`,
-		"explorer-lint":      `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run lint --concurrency=auto`,
-		"pnpm-typecheck":     "cd explorer && pnpm run typecheck",
-		"lint-typecheck":     `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run typecheck`,
-		"in-tree":            "for d in explorer explorer/packages/*/; do " + tsc + "--noEmit --tsBuildInfoFile x.tsbuildinfo",
-		"changed":            `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test --changed`,
+		partsTask: `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:own
+{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:browsers`,
+		"explorer-lint":  `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run lint --concurrency=auto`,
+		"explorer-test":  `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}`,
+		"shard-changed":  `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}} --changed`,
+		"shard-empty":    `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}} --passWithNoTests`,
+		"shard-types":    `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}} && pnpm run typecheck`,
+		"shard-some":     `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:own`,
+		"pnpm-typecheck": "cd explorer && pnpm run typecheck",
+		"lint-typecheck": `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run typecheck`,
+		"in-tree":        "for d in explorer explorer/packages/*/; do " + tsc + "--noEmit --tsBuildInfoFile x.tsbuildinfo",
+		"changed": `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:own --changed
+{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:browsers`,
 		"lint-and-typecheck": `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run lint && {{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run typecheck`,
 		"packages-only":      "for d in explorer/packages/*/; do " + tsc + "--noEmit --tsBuildInfoFile .tools/cache/tsc/x.tsbuildinfo; done",
 	}
 	text := func(n string) string { return texts[n] }
-	both := []string{"explorer-typecheck", "explorer-test", "explorer-lint"}
+	both := []string{"explorer-typecheck", partsTask, "explorer-lint"}
 	scripts := map[string]string{"c:typecheck": "tsc --noEmit -p tsconfig.json"}
 	if got := explorerMemberProblems(both, text, scripts); len(got) != 0 {
 		t.Errorf("the split as it is: %v", got)
@@ -330,7 +353,11 @@ func TestTheExplorerMemberScanSeesAMissingMemberAndATypeCheckThatEmits(t *testin
 		"the lint run also type-checks":  {both, swap("explorer-lint", "lint-and-typecheck"), scripts},
 		"the root type check dropped":    {both, swap("explorer-typecheck", "packages-only"), scripts},
 		"build info in the tree":         {both, swap("explorer-typecheck", "in-tree"), scripts},
-		"a changed-only test run":        {both, swap("explorer-test", "changed"), scripts},
+		"a changed-only test run":        {both, swap(partsTask, "changed"), scripts},
+		"pull requests run changed only": {both, swap("explorer-test", "shard-changed"), scripts},
+		"pull requests pass with none":   {both, swap("explorer-test", "shard-empty"), scripts},
+		"pull requests also type-check":  {both, swap("explorer-test", "shard-types"), scripts},
+		"pull requests run a part":       {both, swap("explorer-test", "shard-some"), scripts},
 	}
 	for name, c := range cases {
 		if got := explorerMemberProblems(c.tasks, c.text, c.scripts); len(got) == 0 {

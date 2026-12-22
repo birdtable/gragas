@@ -24,8 +24,13 @@ func PathMatchers(rules []Rule) []string {
 			if !ok || !strings.HasPrefix(g, "*") || g == "**" || strings.HasPrefix(g, "**/") {
 				continue
 			}
-			out = append(out, Printable(fmt.Sprintf("%s:%d: %s: scope.paths %q starts with * but not **/, so it holds only a file at the root; start it with **/ for any depth, or name the root file literally",
-				r.File, r.Line, r.ID, g)))
+			// A rule read from a bundle has no file: its id names it.
+			at := r.ID
+			if r.File != "" {
+				at = fmt.Sprintf("%s:%d: %s", r.File, r.Line, r.ID)
+			}
+			out = append(out, Printable(fmt.Sprintf("%s: scope.paths %q starts with * but not **/, so it holds only a file at the root; start it with **/ for any depth, or name the root file literally",
+				at, g)))
 		}
 	}
 	return out
