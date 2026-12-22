@@ -3,6 +3,7 @@ id: where-rules-live
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Where the rules live

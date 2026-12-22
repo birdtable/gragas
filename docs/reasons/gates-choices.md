@@ -3,6 +3,7 @@ id: gates-choices
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why the gate rules are shaped as they are

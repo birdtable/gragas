@@ -3,6 +3,7 @@ id: rollout-lane
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Shared modules are few, owned and released together

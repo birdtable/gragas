@@ -4,6 +4,7 @@ type: reason
 status: current
 supersedes: common-git-dir-waits-on-go-gitrun
 as-of: 2026-12-03
+ruled-by: the maintainers
 ---
 
 # The common-git-dir row goes: the common git dir is read where it is used
@@ -15,6 +16,10 @@ The row waited for go-gitrun's gitenv to give the common git dir, so that the sw
 So no copy of the read stands where a shared row would ban it. The row banned no primitive, so removing it lets nothing in.
 
 It supersedes the wait in `common-git-dir-waits-on-go-gitrun`.
+
+## What was weighed instead
+
+- Keeping the row waiting for go-gitrun's gitenv. Nothing waits on that any more: go-gitrun reads the common git dir inside its own verbs, and gragas's one other user reads it itself.
 
 ## Rules it serves
 

@@ -3,6 +3,7 @@ id: how-the-land-run-applies
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why selection is proved and backed by a full run

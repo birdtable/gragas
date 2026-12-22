@@ -3,6 +3,7 @@ id: package-manager-test-runner-cooldown
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why one package manager, one test runner and a checked cooldown

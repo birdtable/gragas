@@ -3,6 +3,7 @@ id: repeat-runs-at-test-admission
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # A new test is admitted only after repeat runs

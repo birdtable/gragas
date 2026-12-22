@@ -1,175 +1,80 @@
-# What a record of docs/reasons/ still lacks: "<field> <id>". This list only shrinks.
-options adoption-order
-options agents-choices
-options agents-reasons-stated
-options app-token-of-two-programs
-options arch-choices
-options arch-reasons-stated
-options archive-test-helper
-options astro-choices
-options cli-choices
-options cli-reasons-stated
-options cli-scope
-options code-choices
-options code-reasons-stated
-options cognitive-complexity-line
-options common-git-dir-read-where-used
-options common-git-dir-waits-on-go-gitrun
-options component-primitives
-options daemon-choices
-options daemon-reasons-stated
-options docs-choices
-options docs-reasons-stated
-options fetch-moves-to-hatch
-options forms-router-styling
-options gate-result-on-no-input
-options gates-choices
-options gates-reasons-stated
-options go-choices
-options go-dependency-age
-options go-reasons-stated
-options how-the-land-run-applies
-options journal-copy-kept-by-the-file-journal
-options land-hardening
-options licence-and-semgrep-timing
-options liquid-reasons-stated
-options no-nightly-runs
-options non-author-weakening-a-gate
-options one-styling-standard
-options package-manager-test-runner-cooldown
-options pages-reasons-stated
-options postgres-choices
-options postgres
-options project-template-sync
-options py-reasons-stated
-options react-choices
-options react-reasons-stated
-options release-time-limit
-options release-unpacked-from-git-archive
-options repeat-runs-at-test-admission
-options rollout-lane
-options selector-oracle
-options service-choices
-options service-reasons-stated
-options shadcn
-options shared-exit-codes
-options shared-module-licence
-options shared-module-owner
-options shared-module-releases
-options small-projects
-options smaller-gate-items
-options sources
-options store-adapter-renders-the-tables
-options store-choices
-options store-reasons-stated
-options stored-reviewer-verdict
-options supply-choices
-options supply-reasons-stated
-options tests-choices
-options tests-reasons-stated
-options token-home-and-format
-options tokens-package-owner
-options transcripts-of-the-old-commands-retire
-options ts-choices
-options ts-reasons-stated
-options ui-stack-by-kind
-options visual-rubric-sign-off
-options walk-fs-ban-allows-by-name
-options walk-splits-by-what-it-walks
-options web-choices
-options web-reasons-stated
-options weekly-full-run
-options what-runs-at-land
-options where-rules-come-from
-options where-rules-live
-options which-strengths-count-as-a-rule
-ruled-by adoption-order
-ruled-by agents-choices
-ruled-by agents-reasons-stated
-ruled-by app-token-of-two-programs
-ruled-by arch-choices
-ruled-by arch-reasons-stated
-ruled-by archive-test-helper
-ruled-by astro-choices
-ruled-by cli-choices
-ruled-by cli-reasons-stated
-ruled-by cli-scope
-ruled-by code-choices
-ruled-by code-reasons-stated
-ruled-by cognitive-complexity-line
-ruled-by common-git-dir-read-where-used
-ruled-by common-git-dir-waits-on-go-gitrun
-ruled-by component-primitives
-ruled-by config-embeds-system-variables
-ruled-by daemon-choices
-ruled-by daemon-reasons-stated
-ruled-by docs-choices
-ruled-by docs-reasons-stated
-ruled-by embedded-data-folders
-ruled-by explorer-iframe-build-entry
-ruled-by fetch-moves-to-hatch
-ruled-by forms-router-styling
-ruled-by gate-result-on-no-input
-ruled-by gates-choices
-ruled-by gates-reasons-stated
-ruled-by go-choices
-ruled-by go-dependency-age
-ruled-by go-reasons-stated
-ruled-by how-the-land-run-applies
-ruled-by journal-copy-kept-by-the-file-journal
-ruled-by land-hardening
-ruled-by licence-and-semgrep-timing
-ruled-by liquid-reasons-stated
-ruled-by no-nightly-runs
-ruled-by non-author-weakening-a-gate
-ruled-by one-sandbox-adapter
-ruled-by one-styling-standard
-ruled-by package-manager-test-runner-cooldown
-ruled-by pages-reasons-stated
-ruled-by postgres-choices
-ruled-by postgres
-ruled-by project-template-sync
-ruled-by py-reasons-stated
-ruled-by react-choices
-ruled-by react-reasons-stated
-ruled-by release-pin-by-hash
-ruled-by release-time-limit
-ruled-by release-unpacked-from-git-archive
-ruled-by repeat-runs-at-test-admission
-ruled-by rollout-lane
-ruled-by selector-oracle
-ruled-by service-choices
-ruled-by service-reasons-stated
-ruled-by shadcn
-ruled-by shared-exit-codes
-ruled-by shared-module-licence
-ruled-by shared-module-owner
-ruled-by shared-module-releases
-ruled-by small-projects
-ruled-by smaller-gate-items
-ruled-by sources
-ruled-by store-adapter-renders-the-tables
-ruled-by store-choices
-ruled-by store-reasons-stated
-ruled-by stored-reviewer-verdict
-ruled-by supply-choices
-ruled-by supply-reasons-stated
-ruled-by tests-choices
-ruled-by tests-reasons-stated
-ruled-by token-home-and-format
-ruled-by tokens-package-owner
-ruled-by transcripts-of-the-old-commands-retire
-ruled-by ts-choices
-ruled-by ts-reasons-stated
-ruled-by types-only-model-leaf
-ruled-by ui-stack-by-kind
-ruled-by visual-rubric-sign-off
-ruled-by walk-fs-ban-allows-by-name
-ruled-by walk-splits-by-what-it-walks
-ruled-by web-choices
-ruled-by web-reasons-stated
-ruled-by weekly-full-run
-ruled-by what-runs-at-land
-ruled-by where-rules-come-from
-ruled-by where-rules-live
-ruled-by which-strengths-count-as-a-rule
+# The records of docs/reasons/ that name no rejected option yet, one id a
+# line. This list only shrinks.
+adoption-order
+agents-choices
+agents-reasons-stated
+app-token-of-two-programs
+arch-choices
+arch-reasons-stated
+archive-test-helper
+astro-choices
+cli-choices
+cli-reasons-stated
+cli-scope
+code-choices
+code-reasons-stated
+cognitive-complexity-line
+component-primitives
+daemon-choices
+daemon-reasons-stated
+docs-choices
+docs-reasons-stated
+fetch-moves-to-hatch
+forms-router-styling
+gate-result-on-no-input
+gates-choices
+gates-reasons-stated
+go-choices
+go-dependency-age
+go-reasons-stated
+how-the-land-run-applies
+journal-copy-kept-by-the-file-journal
+land-hardening
+licence-and-semgrep-timing
+liquid-reasons-stated
+no-nightly-runs
+non-author-weakening-a-gate
+one-styling-standard
+package-manager-test-runner-cooldown
+pages-reasons-stated
+postgres-choices
+postgres
+project-template-sync
+py-reasons-stated
+react-choices
+react-reasons-stated
+release-time-limit
+repeat-runs-at-test-admission
+rollout-lane
+selector-oracle
+service-choices
+service-reasons-stated
+shadcn
+shared-exit-codes
+shared-module-licence
+shared-module-owner
+shared-module-releases
+small-projects
+smaller-gate-items
+sources
+store-adapter-renders-the-tables
+store-choices
+store-reasons-stated
+stored-reviewer-verdict
+supply-choices
+supply-reasons-stated
+tests-choices
+tests-reasons-stated
+token-home-and-format
+tokens-package-owner
+ts-choices
+ts-reasons-stated
+ui-stack-by-kind
+visual-rubric-sign-off
+web-choices
+web-reasons-stated
+weekly-full-run
+what-runs-at-land
+where-rules-come-from
+where-rules-live
+which-strengths-count-as-a-rule

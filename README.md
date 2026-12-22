@@ -25,7 +25,7 @@ and presets a project imports into the configs of the tools it already runs.
 
 - **Owner:** `birdtable`. Its maintainers by area are in [the maintainers page](docs/maintainers.md).
 - **Home:** [this repository](https://github.com/birdtable/gragas).
-- **Version:** a release is a tag `vX.Y.Z` of this repository, and `gragas version` says which build you run. The contract has its own version, which `gragas plugin contract` prints.
+- **Version:** a release is a tag `vX.Y.Z` of this repository, and `gragas version` says which build you run. The data contract has its own version, which each document names in `contract`; `gragas version` prints the one your build writes, and [the contract's page](contract/README.md) says what each version changed.
 - **Where to ask:** [the repository's issues](https://github.com/birdtable/gragas/issues); a vulnerability goes by [the security policy](SECURITY.md). No response time is promised.
 
 A change to the format, the contract or an adapter's shape is proposed under [the proposal template](docs/process/proposal-template.md).

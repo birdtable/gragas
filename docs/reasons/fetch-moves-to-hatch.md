@@ -3,6 +3,7 @@ id: fetch-moves-to-hatch
 type: reason
 status: current
 as-of: 2026-12-14
+ruled-by: the maintainers
 ---
 
 # A pinned tool is fetched by hatch, and the fetch row's owner is the test helper

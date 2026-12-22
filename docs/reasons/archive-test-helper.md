@@ -3,6 +3,7 @@ id: archive-test-helper
 type: reason
 status: current
 as-of: 2026-12-09
+ruled-by: the maintainers
 ---
 
 # Test files build archives through one helper

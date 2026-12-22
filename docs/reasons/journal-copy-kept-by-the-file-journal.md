@@ -3,6 +3,7 @@ id: journal-copy-kept-by-the-file-journal
 type: reason
 status: current
 as-of: 2026-12-13
+ruled-by: the maintainers
 ---
 
 # The journal-copy row goes: the file journal keeps each copy and puts it back

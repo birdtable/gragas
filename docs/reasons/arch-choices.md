@@ -3,6 +3,7 @@ id: arch-choices
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # The architecture choices behind the arch rules

@@ -3,6 +3,7 @@ id: react-reasons-stated
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # React rules that carry their reason in this page

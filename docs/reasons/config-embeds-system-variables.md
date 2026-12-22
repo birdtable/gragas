@@ -3,6 +3,7 @@ id: config-embeds-system-variables
 type: reason
 status: current
 as-of: 2026-11-22
+ruled-by: the maintainers
 ---
 
 # The config package embeds its one table of system variables

@@ -3,6 +3,7 @@ id: store-adapter-renders-the-tables
 type: reason
 status: current
 as-of: 2026-12-14
+ruled-by: the maintainers
 ---
 
 # The store adapter renders the tables and the views

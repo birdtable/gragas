@@ -3,6 +3,7 @@ id: tokens-package-owner
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # A shared package needs a named owner

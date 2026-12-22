@@ -3,6 +3,7 @@ id: gates-reasons-stated
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why the gates rules are justified in one page

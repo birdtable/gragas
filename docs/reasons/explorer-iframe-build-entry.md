@@ -3,6 +3,7 @@ id: explorer-iframe-build-entry
 type: reason
 status: current
 as-of: 2026-11-08
+ruled-by: the maintainers
 ---
 
 # The explorer's iframe is a second build entry, without the here view

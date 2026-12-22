@@ -3,6 +3,7 @@ id: go-dependency-age
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why a dependency's age alone is not the supply defence

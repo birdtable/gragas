@@ -16,15 +16,14 @@ const (
 	weighed    = "## What was weighed instead"
 )
 
-// recordsOwed is what a record written before this check still lacks, one
-// "<field> <id>" a line. It only shrinks: a line whose record has the field
-// is a problem, and each field's count below is the list's own.
+// recordsOwed is the records written before this check that name no rejected
+// option, one id a line. It only shrinks: a line whose record names one is a
+// problem, and the count below is the list's own.
 //
 //go:embed testdata/records-owed.txt
 var recordsOwed string
 
-// owedCounts is how many lines the list holds of each field.
-func owedCounts() map[string]int { return map[string]int{"options": 84, "ruled-by": 90} }
+const owedCount = 78
 
 var (
 	saysReplaces = regexp.MustCompile("supersedes[^.\n]*?`([a-z0-9-]+)`")
@@ -49,13 +48,8 @@ func records(w docWorld) map[string]record {
 	return out
 }
 
-// lacks is whether a record is without a field a record written now carries.
-func (r record) lacks(field string) bool {
-	if field == "ruled-by" {
-		return r.meta["ruled-by"] == ""
-	}
-	return !strings.Contains(r.body, "\n"+weighed+"\n")
-}
+// unweighed is whether a record has no section of rejected options.
+func (r record) unweighed() bool { return !strings.Contains(r.body, "\n"+weighed+"\n") }
 
 // decisionRecords holds docs/reasons/ to being the log of decisions: each
 // record has its id, a status, who ruled it by role, the options it rejected
@@ -71,13 +65,11 @@ func decisionRecords(w docWorld, owed string) []string {
 		if r.meta["status"] != "current" && r.meta["status"] != "superseded" {
 			out = append(out, at+"status is current or superseded")
 		}
-		for field := range owedCounts() {
-			if r.lacks(field) && !spared[field+" "+id] {
-				out = append(out, at+"a record has "+field)
-			}
-		}
-		if by := r.meta["ruled-by"]; by != "" && by != "the owner" && by != "the maintainers" {
+		if by := r.meta["ruled-by"]; by != "the owner" && by != "the maintainers" {
 			out = append(out, at+"ruled-by is a role: the owner or the maintainers")
+		}
+		if r.unweighed() && !spared[id] {
+			out = append(out, at+"a record has its rejected options")
 		}
 		for _, p := range append(rejected(r.body), replacements(all, id)...) {
 			out = append(out, at+p)
@@ -87,27 +79,23 @@ func decisionRecords(w docWorld, owed string) []string {
 }
 
 // owedRecords reads the list, and reports each line that no longer spares a
-// record and each field whose count is not the pinned one.
+// record and a count that is not the pinned one.
 func owedRecords(all map[string]record, owed string) (spared map[string]bool, out []string) {
 	spared = map[string]bool{}
-	counts := map[string]int{}
+	n := 0
 	for l := range strings.Lines(owed) {
-		l = strings.TrimSpace(l)
-		if l == "" || strings.HasPrefix(l, "#") {
+		id := strings.TrimSpace(l)
+		if id == "" || strings.HasPrefix(id, "#") {
 			continue
 		}
-		field, id, _ := strings.Cut(l, " ")
-		r, ok := all[id]
-		if !ok || owedCounts()[field] == 0 || spared[l] || !r.lacks(field) {
-			out = append(out, "records-owed.txt: "+l+": no record lacks this, so the line goes")
+		if r, ok := all[id]; !ok || spared[id] || !r.unweighed() {
+			out = append(out, "records-owed.txt: "+id+": no record lacks its options here, so the line goes")
 		}
-		spared[l] = true
-		counts[field]++
+		spared[id] = true
+		n++
 	}
-	for _, field := range slices.Sorted(maps.Keys(owedCounts())) {
-		if counts[field] != owedCounts()[field] {
-			out = append(out, fmt.Sprintf("records-owed.txt: %d lines of %s, pinned at %d", counts[field], field, owedCounts()[field]))
-		}
+	if n != owedCount {
+		out = append(out, fmt.Sprintf("records-owed.txt: %d lines, pinned at %d", n, owedCount))
 	}
 	return spared, out
 }
@@ -190,17 +178,17 @@ func TestTheRecordsCheckFiresOnEachFault(t *testing.T) {
 		{"a record with no id", with("id: x\n", ""), recordsOwed, "its id is not"},
 		{"a record with another's id", with("id: x", "id: y"), recordsOwed, "its id is not"},
 		{"a status that is none of the two", with("status: current", "status: maybe"), recordsOwed, "status is"},
-		{"a new record that says nobody ruled it", with("ruled-by: the owner\n", ""), recordsOwed, "a record has ruled-by"},
+		{"a new record that says nobody ruled it", with("ruled-by: the owner\n", ""), recordsOwed, "ruled-by is a role"},
 		{"a ruler that is no role", with("the owner", "someone"), recordsOwed, "ruled-by is a role"},
-		{"a new record with no rejected option", with(weighed, "## Other"), recordsOwed, "a record has options"},
+		{"a new record with no rejected option", with(weighed, "## Other"), recordsOwed, "a record has its rejected options"},
 		{"a section with no option in it", with("- Another way. It costs more.\n", ""), recordsOwed, "no rejected option"},
 		{"an option with no reason", with(" It costs more.", ""), recordsOwed, "with no reason"},
 		{"a replacement the older does not say", with("status: current", "status: current\nsupersedes: cli-scope"), recordsOwed, "which does not say superseded-by x"},
 		{"a replaced record the newer does not say", with("status: current", "status: current\nsuperseded-by: cli-scope"), recordsOwed, "which does not say supersedes x"},
 		{"a superseded record with no successor", with("status: current", "status: superseded"), recordsOwed, "no superseded-by"},
 		{"prose that replaces with no front matter", with("# x\n", "# x\n\nIt supersedes `cli-scope`.\n"), recordsOwed, "front matter does not"},
-		{"a listed record that has the field", with("", ""), recordsOwed + "ruled-by x\n", "so the line goes"},
-		{"a list that grows", with("ruled-by: the owner\n", ""), recordsOwed + "ruled-by x\n", "91 lines of ruled-by, pinned at 90"},
+		{"a listed record that has the field", with("", ""), recordsOwed + "x\n", "so the line goes"},
+		{"a list that grows", with(weighed, "## Other"), recordsOwed + "x\n", "79 lines, pinned at 78"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

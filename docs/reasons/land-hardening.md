@@ -3,6 +3,7 @@ id: land-hardening
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why a self-reported test selection is not proof

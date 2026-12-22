@@ -3,6 +3,7 @@ id: non-author-weakening-a-gate
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why someone other than the author signs off a weakened gate

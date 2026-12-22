@@ -4,6 +4,7 @@ type: reason
 status: current
 superseded-by: walk-fs-ban-allows-by-name
 as-of: 2026-12-03
+ruled-by: the maintainers
 ---
 
 # The walk row splits by what it walks: a folder's path, or an fs.FS
@@ -20,6 +21,10 @@ No shared module owns a walk. go-files walks only inside its own sums, copies an
 The row splits in two. The folder half's ban is on, and the fs.FS half waits on its nine sites by file.
 
 The fs.FS half waits no longer: its ban is on, with ten packages allowed by name, on the record `walk-fs-ban-allows-by-name`.
+
+## What was weighed instead
+
+- Making `walk` a `shared` row. No shared module owns a walk: go-files walks only inside its own sums, copies and removals, and exports none.
 
 ## Rules it serves
 
