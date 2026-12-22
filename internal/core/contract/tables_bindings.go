@@ -44,7 +44,7 @@ func bindings() ddl.Table {
 	severity := oneOf("severity", "error, warning, info or off", "error", "warning", "info", "off")
 	reason := optional("reason", "why the entry is off")
 	// A reason is given when the entry is off, and only then.
-	reason.Check = "reason <> '' AND severity = 'off'"
+	reason.Check = "reason <> '' AND (reason IS NOT NULL) = (severity = 'off')"
 	rung := required("rung", "0 an upstream preset to 6 a review")
 	rung.Type, rung.Check = ddl.Integer, "rung >= 0 AND rung <= 6"
 	pair := optional("pair", "the number of the pair that proves the binding")

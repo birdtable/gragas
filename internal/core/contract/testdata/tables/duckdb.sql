@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   entry_value JSON,
   options JSON,
   severity VARCHAR NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
-  reason VARCHAR CHECK (reason <> '' AND severity = 'off'),
+  reason VARCHAR CHECK (reason <> '' AND (reason IS NOT NULL) = (severity = 'off')),
   rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point VARCHAR NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy VARCHAR CHECK (remedy <> ''),

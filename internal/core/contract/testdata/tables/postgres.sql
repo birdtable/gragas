@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   entry_value TEXT,
   options TEXT,
   severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
-  reason TEXT CHECK (reason <> '' AND severity = 'off'),
+  reason TEXT CHECK (reason <> '' AND (reason IS NOT NULL) = (severity = 'off')),
   rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy TEXT CHECK (remedy <> ''),
