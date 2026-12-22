@@ -36,8 +36,8 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Write every tool's preset from the rulebook's bindings",
 		Long: `Write the preset of each tool of the rulebook from its bindings: the
 dry run lists each file that is new or differs and ends on the apply
-line. The rulebook's own preset is written again on every run; a file a
-project copied once is written when it is not there and never
+line. The rulebook's own preset is written again on every run; only a
+copy-once file whose mark line you removed is yours and never
 overwritten. A second run says there is nothing to write.
 
 In a project, it writes the files the release the lock names places

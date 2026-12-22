@@ -352,6 +352,13 @@ func TestAnHTTPSFetchAsksTheNamedHelperAlone(t *testing.T) {
 	if len(rs) != 1 || rs[0].Verb != "fetch-tag-https-helper" {
 		t.Fatalf("the fetch ran %s, want fetch-tag-https-helper once", git.Shown(rs))
 	}
+	account, err := gitenv.Home(w.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(rs[0].Env, account[0]) {
+		t.Errorf("the fetch with the helper ran without the account's home: %q", rs[0].Env)
+	}
 	clear, named := slices.Index(rs[0].Argv, "credential.helper="), slices.Index(rs[0].Argv, "credential.helper=!'"+helper+"'")
 	if clear < 0 || named < clear {
 		t.Errorf("the fetch ran %q: want the helpers cleared, then the named one in single quotes", rs[0].Argv)
