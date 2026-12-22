@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
@@ -365,12 +364,11 @@ func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 // system, and fails the test with its output if it does not succeed.
 func gitIn(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	began := time.Now()
 	stdout, stderr, code, err := configtest.GitRun(t, dir, gittest.Git(dir), args...)
 	if err != nil || code != 0 {
 		// err is why a run was ended or never started, and git may then have
 		// written nothing.
-		t.Fatalf("git %s in %s: exit %d after %v, %v:\n%s", strings.Join(args, " "), dir, code, time.Since(began).Round(time.Second), err, configtest.GoSaid(string(append(stdout, stderr...))))
+		t.Fatalf("git %s in %s: exit %d, %v:\n%s", strings.Join(args, " "), dir, code, err, configtest.GoSaid(string(append(stdout, stderr...))))
 	}
 }
 
@@ -381,12 +379,12 @@ func gitIn(t *testing.T, dir string, args ...string) {
 func snapshotOf(t *testing.T, repo string) string {
 	t.Helper()
 	snap := t.TempDir()
-	// Logged so a failure after it says how long the copy took, apart from git.
-	began := time.Now()
+	// The log lines carry the run's own time stamps, so the copy and git are read apart.
+	t.Log("copying the tree")
 	if err := copyTree(t.Context(), repo, snap); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("the copy of the tree took %v", time.Since(began).Round(time.Second))
+	t.Log("the tree is copied, git starts")
 	gitIn(t, snap, "init", "--quiet")
 	gittest.SetConfig(t, snap, "gc.auto", "0")
 	gittest.SetConfig(t, snap, "maintenance.auto", "false")
