@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  **A query of the history says when it was not read.** In a project pinned to a release that holds no bundle, a query that reads
-  `rule_history` answered no row and said nothing; it now says that the history was not read, in `not_checked` with
-  `--json` and in the terminal's answer.
-time: 2026-12-22T18:55:00.000000Z

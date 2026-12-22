@@ -1,5 +1,0 @@
-kind: Fixed
-body: >-
-  **A release file changed during a check is not believed.** `gragas check` in a project reads the release's package
-  manifest and the files it ships for a counted tool only when they match the release's list, and says when one does not.
-time: 2026-12-22T12:50:00Z

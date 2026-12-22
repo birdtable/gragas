@@ -1,3 +1,0 @@
-kind: Added
-body: "`gragas query <name>` runs a saved query by its name, one gragas ships or one of the rulebook's, with `--param name=value` for what it reads. A name is a-z first, then a-z, 0-9 and hyphens; anything else is a SELECT, as before. A name that is not there, and a value the query reads that was not given, end usage. The shipped query `find`, as in `gragas query find --param words=\"auth integration\"`, answers the five rules that apply in the project and match the words best. `gragas validate` reports a rulebook's saved query whose name cannot be typed."
-time: 2026-12-22T10:38:00Z

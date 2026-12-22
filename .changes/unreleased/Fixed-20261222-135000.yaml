@@ -1,3 +1,0 @@
-kind: Fixed
-body: "The finding that says the counts had no merge base now gives its own remedy, to fetch the history or set `base-ref`, and no longer that of a counted line."
-time: 2026-12-22T13:50:00.000000000+01:00

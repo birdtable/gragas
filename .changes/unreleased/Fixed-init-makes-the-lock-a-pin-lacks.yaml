@@ -1,9 +1,0 @@
-kind: Fixed
-body: >-
-  **`gragas init` makes the lock a pinned project lacks.** In a project whose pin names a release made with
-  `gragas release` and whose `.gragas/lock.json` is gone, `gragas upgrade` named `gragas init`, and init said
-  "already pinned". Init now makes the lock and the files beside that pin, at the version and the content hash the
-  pin names, and leaves the pin as it is. It asks nothing. A flag that says something else than the pin is refused by
-  its name, with exit code 5, and so is a release that has not the pin's content hash. Consumer action: in such a
-  project run `gragas init`, read the plan, then run the line it ends on.
-time: 2026-12-22T14:30:00.000000000+01:00

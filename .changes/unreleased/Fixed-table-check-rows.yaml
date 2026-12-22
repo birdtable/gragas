@@ -1,3 +1,0 @@
-kind: Fixed
-body: "When a check of a rulebook's tables finds a row, the message says `(not shown)` for a value that a rulebook's source could not hold either: one with a `?`, a `#` or a `%`, or with an `@` that is not the user of an `ssh://` address. A path that starts at a slash or a drive is shown. The check's name and the row's other values are said as before."
-time: 2026-12-22T18:45:00Z

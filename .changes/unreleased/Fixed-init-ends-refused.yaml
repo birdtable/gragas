@@ -1,8 +1,0 @@
-kind: Fixed
-body: >-
-  **`gragas init` ends refused, with exit code 5, over a release it refuses.** A release that has not the content hash
-  given or stated, one that was not made with `gragas release`, and one whose own plugin, or a file it places, is
-  refused, ended init failed, with exit code 1. A script that reads the exit code of `gragas init` sees 5 there now. The
-  answer also says the next step: which hash to ask the rulebook's maintainer for, to ask for a built release or for a
-  mended one, or the line to run again. A fault, such as a network that broke, still ends failed, with exit code 1.
-time: 2026-12-22T14:15:00.000000000+01:00

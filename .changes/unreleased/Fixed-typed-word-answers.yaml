@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`gragas explain`, `gragas journal restore`, `gragas upgrade --to` and `--content-hash`, and `--config` don't repeat an address that may hold a login when one is typed as a rule, a path, an entry, a run, a version, a hash or the settings file. Each is refused, with the address left out."
-time: 2026-12-22T19:10:00Z

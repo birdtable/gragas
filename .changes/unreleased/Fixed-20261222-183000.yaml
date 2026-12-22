@@ -1,3 +1,0 @@
-kind: Fixed
-body: '`gragas check` no longer prints the line in the finding of a directive or a skipped test, only its file, line and kind, since a line may hold a secret, and makes no finding for a kind whose rule is not bound. A file that is new or changed and is past 8 MiB or cannot be read is left out of the counts on both sides, named as not counted, and ends the run not ready, while the other files are still counted: before, it ended every count or, in the work tree, let a new directive through. One that is unchanged is only named, as is one past 8 MiB at the merge base alone that now holds no counted line.'
-time: 2026-12-22T18:30:00.000000000+01:00

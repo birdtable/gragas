@@ -1,3 +1,0 @@
-kind: Fixed
-body: "The CI line `gragas init` prints can now fail: it is `gragas check --fail-on upgrade-owed --fail-on installed-file-differs`, where a plain `gragas check` ends 0 whatever it finds. Its place says to run it after the install: a `gragas check` run before the install reports no-build-installed, which the line does not name, so the step would pass. The two hook lines stay as they were and now say so."
-time: 2026-12-22T16:40:00.000000000+01:00

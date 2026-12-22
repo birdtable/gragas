@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**`gragas cache list --json` says which kinds are cleared whatever their age.** For the scratch folders, the copies of large rulebook tables and the tools caches, `cleared_after` is now `0d`, since `gragas cache clear` removes them at any age. It gave the keep age for them before.'
-time: 2026-12-22T16:30:00.000000000+01:00
