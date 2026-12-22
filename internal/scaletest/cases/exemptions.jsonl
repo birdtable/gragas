@@ -4,3 +4,4 @@
 {"rule_id":"ts.one-exemption-holds","scope_id":"generated","reason":"The case under test."}
 {"rule_id":"ts.one-exemption-holds","scope_id":"library","reason":"The case under test."}
 {"rule_id":"ts.judged-by-package","scope_id":"generated","reason":"The case under test."}
+{"rule_id":"ts.exempt-by-folder","scope_id":"in-library","reason":"The case under test."}

@@ -6,3 +6,4 @@
 {"rule_id":"ts.exempt-where-it-applies","scope_id":"typescript"}
 {"rule_id":"ts.one-exemption-holds","scope_id":"typescript"}
 {"rule_id":"ts.judged-by-package","scope_id":"app"}
+{"rule_id":"ts.exempt-by-folder","scope_id":"typescript"}

@@ -45,6 +45,12 @@ type Records interface {
 	// JournalRecover rolls back every run that was left open, under the
 	// folder's lock and the run record of the run.
 	JournalRecover(ctx context.Context) (model.Recovery, error)
+	// TableRewrite plans the canonical form of the rulebook's table files, for
+	// validate. It writes nothing.
+	TableRewrite(ctx context.Context) (model.TableRewrite, error)
+	// RewriteTables writes that plan, under the folder's lock and the run
+	// record of the run.
+	RewriteTables(ctx context.Context, plan model.TableRewrite) error
 	// Writing is what a command that writes shares with the run.
 	Writing
 }

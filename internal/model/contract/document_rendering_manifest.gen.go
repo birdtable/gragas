@@ -10,7 +10,7 @@ type RenderingManifestDocument struct {
 	// Since contract 2.0.
 	Contract Contract `json:"contract"`
 	// the docs profile the files were written for.
-	// Display only.
+	// Decides: whether a second export may write into the folder.
 	// Since contract 2.0.
 	Profile Slug `json:"profile"`
 	// the sets of omitted fields the portal owner has accepted.
@@ -158,15 +158,15 @@ func (v *RenderingManifestDocumentRenderingsAttribution) fromAt(c canon.Value, a
 // RenderingManifestDocumentRenderings is has the shape the schema gives it.
 type RenderingManifestDocumentRenderings struct {
 	// relative to the manifest's folder, with forward slashes.
-	// Display only.
+	// Decides: which file a re-read opens.
 	// Since contract 2.0.
 	Path Path `json:"path"`
 	// the digest of the rows the file was made from.
-	// Display only.
+	// Decides: whether the file is stale.
 	// Since contract 2.0.
 	SourceHash Digest `json:"source_hash"`
 	// the digest of the bytes written.
-	// Display only.
+	// Decides: whether the file was edited.
 	// Since contract 2.0.
 	WrittenHash Digest `json:"written_hash"`
 	// Display only.

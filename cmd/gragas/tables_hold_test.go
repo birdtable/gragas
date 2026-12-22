@@ -74,14 +74,14 @@ func TestCheckFindsABaseEntryRemoved(t *testing.T) {
 func TestTheStoreRefusesAnExclusionWrittenTwice(t *testing.T) {
 	t.Parallel()
 	_, dir, run, _ := tablesProject(t)
-	writeIn(t, dir, "scopes.jsonl", `{"scope_id":"old","description":"The old code."}`+"\n")
+	writeIn(t, dir, "scopes.jsonl", `{"description":"The old code.","scope_id":"old"}`+"\n")
 	for name, line := range map[string]string{
-		"tags.jsonl":       `{"tag_id":"kind.cli","dimension_id":"kind","description":"A command line tool."}`,
-		"scope_tags.jsonl": `{"scope_id":"old","tag_id":"kind.cli","is_excluded":false}`,
+		"tags.jsonl":       `{"description":"A command line tool.","dimension_id":"kind","tag_id":"kind.cli"}`,
+		"scope_tags.jsonl": `{"is_excluded":false,"scope_id":"old","tag_id":"kind.cli"}`,
 	} {
 		appendIn(t, dir, name, line+"\n")
 	}
-	row := `{"rule_id":"base.general.1","scope_id":"old","reason":"Not yet."}` + "\n"
+	row := `{"reason":"Not yet.","rule_id":"base.general.1","scope_id":"old"}` + "\n"
 	writeIn(t, dir, "exemptions.jsonl", row)
 	if code, said := run("validate"); code != 0 {
 		t.Fatalf("gragas validate with one row: exit %d\n%s", code, said)
@@ -108,9 +108,9 @@ func appendIn(t *testing.T, dir, name, body string) {
 func TestCheckHoldsARulesOwner(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
-	appendIn(t, dir, "dimensions.jsonl", `{"dimension_id":"owner","description":"Who answers for a rule."}`+"\n")
-	appendIn(t, dir, "tags.jsonl", `{"tag_id":"owner.ann","dimension_id":"owner","description":"Ann."}`+"\n"+
-		`{"tag_id":"owner.bo","dimension_id":"owner","description":"Bo."}`+"\n")
+	appendIn(t, dir, "dimensions.jsonl", `{"description":"Who answers for a rule.","dimension_id":"owner"}`+"\n")
+	appendIn(t, dir, "tags.jsonl", `{"description":"Ann.","dimension_id":"owner","tag_id":"owner.ann"}`+"\n"+
+		`{"description":"Bo.","dimension_id":"owner","tag_id":"owner.bo"}`+"\n")
 	own := func(name string) {
 		t.Helper()
 		if code, said := run("rule", "edit", "base.general.1", "--rule-owner", name, "--apply"); code != 0 {

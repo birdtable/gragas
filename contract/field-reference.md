@@ -480,6 +480,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | governance.decision_required | boolean | 1.0 | required | to be written |
 | governance.review_days | integer | 1.0 | required | to be written |
 | governance.trial_releases | integer | 1.0 | required | to be written |
+| hand_written_presets | array | 2.0 | `[]` | to be written |
 | imports | array | 1.0 | `[]` | to be written |
 | imports[].content_hash | contentHashOrEmpty | 1.0 | `""` | to be written |
 | imports[].parts | array | 1.0 | required | to be written |
@@ -538,6 +539,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | definition | text | 1.0 | required | to be written |
 | literal | textOrEmpty | 1.0 | `""` | to be written |
 | slug | slug | 1.0 | required | to be written |
+| status | enum | 2.0 | `"active"` | to be written |
 | translations | array | 1.0 | `[]` | to be written |
 
 ## entity-tested-set

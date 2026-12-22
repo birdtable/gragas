@@ -358,7 +358,7 @@ CREATE TABLE IF NOT EXISTS rules (
   statement TEXT NOT NULL CHECK (statement <> ''),
   strength TEXT NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status TEXT NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
-  origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  origin TEXT NOT NULL CHECK (origin IN ('authored', 'imported', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
   zero_by TEXT CHECK (zero_by <> ''),
@@ -369,10 +369,20 @@ COMMENT ON COLUMN rules.rule_id IS E'the rule''s own name';
 COMMENT ON COLUMN rules.statement IS E'what the rule says';
 COMMENT ON COLUMN rules.strength IS E'how binding the rule is';
 COMMENT ON COLUMN rules.status IS E'where it is in its life';
-COMMENT ON COLUMN rules.origin IS E'written for this rulebook, or carried from an older one';
+COMMENT ON COLUMN rules.origin IS E'written for this rulebook, carried from an older one, or borrowed from an import';
 COMMENT ON COLUMN rules.replaced_by_rule_id IS E'the rule that replaces this one, when it is retired';
 COMMENT ON COLUMN rules.review_by IS E'the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding';
 COMMENT ON COLUMN rules.zero_by IS E'the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding';
+CREATE TABLE IF NOT EXISTS saved_queries (
+  name TEXT NOT NULL CHECK (name <> ''),
+  description TEXT NOT NULL CHECK (description <> ''),
+  sql TEXT NOT NULL CHECK (sql <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE saved_queries IS E'saved_queries are the queries the rulebook adds to gragas''s own, each run by its name.';
+COMMENT ON COLUMN saved_queries.name IS E'what the query is run by';
+COMMENT ON COLUMN saved_queries.description IS E'what the query answers';
+COMMENT ON COLUMN saved_queries.sql IS E'the one SELECT that answers it';
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id TEXT NOT NULL,
   tag_id TEXT NOT NULL,
@@ -465,6 +475,14 @@ COMMENT ON COLUMN terms.term_id IS E'the term''s slug';
 COMMENT ON COLUMN terms.definition IS E'what the word means';
 COMMENT ON COLUMN terms.literal IS E'the header name, package or other literal it stands for';
 COMMENT ON COLUMN terms.status IS E'a retired term stays in the file and no statement may use it';
+CREATE TABLE IF NOT EXISTS tested_adapters (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE tested_adapters IS E'tested_adapters are the adapters, and their versions, the rulebook was tested on.';
+COMMENT ON COLUMN tested_adapters.name IS E'the adapter';
+COMMENT ON COLUMN tested_adapters.version IS E'the version it was tested at';
 CREATE TABLE IF NOT EXISTS tested_plugins (
   name TEXT NOT NULL CHECK (name <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
