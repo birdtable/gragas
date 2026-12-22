@@ -105,13 +105,14 @@ func sayNotOver(t *testing.T, c badPlace) {
 	}
 	// HEAD and the folder together runs the commands that open no rulebook,
 	// once, over the refused rows, and validate; each other place runs the rest.
-	if c.head && c.folder {
-		if c.says == rulesFile {
-			sayNotEach(t, p, true)
-		}
-		p.sayNot(t, "validate")
-	} else {
+	switch {
+	case !c.head || !c.folder:
 		sayNotEach(t, p, false)
+	case c.says == rulesFile:
+		sayNotEach(t, p, true)
+		p.sayNot(t, "validate")
+	default:
+		p.sayNot(t, "validate")
 	}
 	for _, command := range []string{"validate", "check"} {
 		p.sayNot(t, command, "--sarif")
