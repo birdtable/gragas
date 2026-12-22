@@ -5,7 +5,7 @@
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
@@ -181,6 +181,38 @@ describe("a light host page on a dark system", () => {
     const root = find(element, "[data-explorer]");
     if (root === null) throw new Error("no root");
     expect(getComputedStyle(root).backgroundColor).toBe(hostColour(4, 5, 6));
+  });
+});
+
+// A portal left to itself lands on the host's body, outside the shadow root,
+// where none of the element's styles reach it.
+describe("what the element opens", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+
+  test.each([
+    {
+      name: "a facet's list",
+      width: 1440,
+      press: ".gr-facet-trigger",
+      shows: ".gr-facet-popup",
+    },
+    {
+      name: "the filter sheet",
+      width: 390,
+      press: "[data-part='filter-sheet'] > [data-region='trigger']",
+      shows: "[data-part='filter-sheet'][data-region='sheet']",
+    },
+  ])("$name stays in its shadow root", async ({ width, press, shows }) => {
+    await page.viewport(width, 900);
+    const element = mount({ src, view: "rules" });
+    await ready(element, "rules");
+    const control = find(element, press);
+    if (control === null) throw new Error(`no ${press}`);
+    await userEvent.click(control);
+    await expect.poll(() => find(element, shows)).not.toBeNull();
+    expect(document.querySelector(shows)).toBeNull();
   });
 });
 

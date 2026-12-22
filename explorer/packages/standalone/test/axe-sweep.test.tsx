@@ -9,15 +9,17 @@ import { load } from "js-yaml";
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { page } from "vitest/browser";
-import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { viewIds } from "../src/views.ts";
 import { measured } from "../../core/test/contrast.ts";
-import { addresses, close, open, views } from "./open-view.tsx";
+import { trapped } from "../../core/test/trapped.ts";
+import { HereUnavailablePage } from "../src/here-absent.tsx";
+import { addresses, close, draw, open, views } from "./open-view.tsx";
 
 const widths = [1440, 390] as const;
 
@@ -127,6 +129,135 @@ describe("the sweep in embed mode", () => {
           expect(await findings("page", measured)).toEqual([]);
         });
       }
+    }
+  }
+});
+
+/** The pages that draw no view: an address no route has, and a search its
+ * route refuses, each in the shell and in the iframe entry's embed mode. */
+describe("the sweep of the pages with no view", () => {
+  const pages = [
+    { name: "not found", address: "#/no-such-page", drawn: "not-found" },
+    { name: "a refused search", address: "#/rules?nope=1", drawn: "error" },
+  ] as const;
+
+  for (const { name, address, drawn } of pages) {
+    for (const embed of [false, true]) {
+      for (const theme of themes) {
+        for (const width of widths) {
+          test(`${name}${embed ? " embedded" : ""} in ${theme} at ${String(width)}`, async () => {
+            await page.viewport(width, 900);
+            document.documentElement.dataset["theme"] = theme;
+            draw(address, { embed });
+            await expect
+              .poll(() => document.querySelector(`[data-view="${drawn}"]`), {
+                timeout: 10_000,
+              })
+              .not.toBe(null);
+            expect(await findings("page", measured)).toEqual([]);
+          });
+        }
+      }
+    }
+  }
+
+  // The iframe entry's page for #/here is in its own build (compose-embed.ts),
+  // so it is drawn alone here, not through the router.
+  for (const theme of themes) {
+    for (const width of widths) {
+      test(`here unavailable in ${theme} at ${String(width)}`, async () => {
+        await page.viewport(width, 900);
+        document.documentElement.dataset["theme"] = theme;
+        const main = document.createElement("main");
+        document.body.append(main);
+        const alone = createRoot(main);
+        try {
+          flushSync(() => {
+            alone.render(<HereUnavailablePage />);
+          });
+          expect(await findings("view", measured)).toEqual([]);
+        } finally {
+          alone.unmount();
+          main.remove();
+        }
+      });
+    }
+  }
+});
+
+/** Clicks what the selector names, once it is drawn. */
+async function click(selector: string): Promise<void> {
+  await expect
+    .poll(() => document.querySelector(selector), { timeout: 10_000 })
+    .not.toBe(null);
+  const control = document.querySelector(selector);
+  if (control !== null) await userEvent.click(control);
+}
+
+const sheetTrigger = "[data-part='filter-sheet'] > [data-region='trigger']";
+const sheet = "[data-part='filter-sheet'][data-region='sheet']";
+
+/** Every overlay a full page opens: what is pressed, and what then shows. The
+ * sheet's trigger is drawn only at the narrow width, the bar's facets only at
+ * the wide one. */
+const overlays = [
+  {
+    name: "a facet's list",
+    view: "rules",
+    width: 1440,
+    press: [".gr-facet-trigger"],
+    shows: ".gr-facet-popup",
+  },
+  {
+    name: "a facet's list in the sheet",
+    view: "rules",
+    width: 390,
+    press: [sheetTrigger, `${sheet} .gr-facet-trigger`],
+    shows: ".gr-facet-popup",
+  },
+  ...(["rules", "standing", "tools"] as const).map((view) => ({
+    name: "the filter sheet",
+    view,
+    width: 390,
+    press: [sheetTrigger],
+    shows: sheet,
+  })),
+  ...widths.map((width) => ({
+    name: "a tool's panel",
+    view: "tools" as const,
+    width,
+    press: ["[data-region='tools'] tbody button"],
+    shows: "[data-part='side-panel']",
+  })),
+];
+
+describe("the sweep with an overlay open", () => {
+  beforeAll(() => {
+    // Base UI waits a frame for an exit animation neither has (journey.test.tsx).
+    Reflect.set(globalThis, "BASE_UI_ANIMATIONS_DISABLED", true);
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "BASE_UI_ANIMATIONS_DISABLED");
+  });
+
+  for (const { name, view, width, press, shows } of overlays) {
+    for (const theme of themes) {
+      test(`${view} with ${name} in ${theme} at ${String(width)}`, async () => {
+        await page.viewport(width, 900);
+        document.documentElement.dataset["theme"] = theme;
+        await open(view);
+        for (const selector of press) await click(selector);
+        await expect
+          .poll(() => document.querySelector(shows), { timeout: 10_000 })
+          .not.toBe(null);
+        let found = await findings("page", measured);
+        // Behind a modal dialog the engine cannot tell whether a hidden
+        // control is still reached: Tab is pressed to decide it (trapped.ts).
+        if (found.includes("aria-hidden-focus (incomplete)")) {
+          found = await findings("page", await trapped());
+        }
+        expect(found).toEqual([]);
+      });
     }
   }
 });
