@@ -201,9 +201,9 @@ func TestProveShowsItsCasesWritesTheGridWithApplyAndShowsItAgain(t *testing.T) {
 // that has no code_configs, --apply with no level runs nothing, says why and
 // both ways on, writes no passing cell and ends findings (1); the same line
 // with --level isolated proves the pair and ends done (0); a line with no
-// level after it leaves that cell as it is, says that it stands and ends
-// findings. Risk: a rulebook whose plugins have no list yet is run with no
-// level chosen, or cannot be proven at all.
+// level after it, with nothing changed, has nothing to run: it keeps the cell
+// and ends done. Risk: a rulebook whose plugins have no list yet is run with
+// no level chosen, or cannot be proven at all.
 func TestProveRunsAPluginThatNamesNoConfigFilesOnlyAtALevelGiven(t *testing.T) {
 	t.Parallel()
 	dir, env := promoteRepo(t), ruleEnv(t)
@@ -221,7 +221,7 @@ func TestProveRunsAPluginThatNamesNoConfigFilesOnlyAtALevelGiven(t *testing.T) {
 	if !strings.Contains(grid, `"pass"`) {
 		t.Fatalf("proof/grid.json holds no passing cell:\n%s", grid)
 	}
-	ends(t, "prove --apply again", run(t, dir, env, "prove", "--apply"), 1, "findings", "Its results are from an earlier run")
+	ends(t, "prove --apply again", run(t, dir, env, "prove", "--apply"), 0, "done", "0 cases run, 1 cell kept")
 	if gridAt(t, dir) != grid {
 		t.Errorf("a run with no level changed proof/grid.json:\n%s", gridAt(t, dir))
 	}
