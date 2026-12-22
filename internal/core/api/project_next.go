@@ -8,6 +8,26 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// InRulebook is why a folder that holds a rulebook is made no project, as init
+// and an upgrade both say it: check reads the rulebook there and never a pin,
+// so a pin init wrote would be one upgrade follows and check does not.
+const InRulebook = "this folder holds a rulebook, and gragas check reads no project's pin here: a project's pin belongs in a folder that holds no rulebook"
+
+// notByInit is err, but in a folder that holds a rulebook, where err would send
+// a person to init, the stop that says why init sets no project up there.
+func (ua UpgradeAsk) notByInit(err error) error {
+	if !ua.InRulebook {
+		return err
+	}
+	_, old := errors.AsType[*project.OldPin](err)
+	stop, stopped := errors.AsType[*upgradeStop](err)
+	none, missing := errors.AsType[*project.NotReady](err)
+	if old || stopped && stop.hint == project.InitLine || missing && none.Next == project.InitLine {
+		return notReadyUpgrade("gragas validate", "%s", InRulebook)
+	}
+	return err
+}
+
 // OldPin is the refusal of the pin left in YAML that holds in the folder
 // start, as check ends on it, and nil where no such pin does.
 func OldPin(p port.Ports, start string) error {

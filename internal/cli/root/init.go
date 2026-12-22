@@ -100,16 +100,40 @@ const (
 	kindQuestion = "What is this folder? A project that follows a rulebook, or a rulebook"
 )
 
+// uncheckedFolder ends a run on a working folder that could not be asked
+// whether it holds a rulebook, in check's words.
+func (s *session) uncheckedFolder(err error) int {
+	return s.end(ending{word: model.Failed, what: "the working folder could not be checked: " + err.Error(), steps: model.StepsOf(err)})
+}
+
+// initHere is init in a folder that is a project or a rulebook already, or that
+// f says is to be a project beside its rulebook: the exit code, and false where
+// the folder is neither and init goes on to ask. check reads a rulebook in the
+// folder itself before any pin, and a pin before a rulebook in rulebook/, so a
+// project is set up only where check reads its pin.
+func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags) (int, bool) {
+	place := placeOf(s.p.World.Tree)
+	pinned := place == PlaceProject || place == PlaceBoth
+	project := f.kind == kindProject || f.kind == "" && pinned
+	book, err := kitSession{s}.HoldsRulebook(ctx)
+	switch {
+	case err != nil:
+		return s.uncheckedFolder(err), true
+	case book && f.kind == kindProject:
+		return s.end(ending{word: model.NotReady, what: coreapi.InRulebook, next: "gragas validate"}), true
+	case book, !project && (place == PlaceRulebook || place == PlaceBoth):
+		return s.end(ending{word: model.NotReady, what: "already a rulebook: this folder holds its identity file", next: "gragas validate"}), true
+	case project:
+		return s.initProject(ctx, cmd, f, pinned), true
+	case pinned:
+		return s.alreadyPinned(), true
+	}
+	return 0, false
+}
+
 func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int {
-	switch placeOf(s.p.World.Tree) {
-	case PlaceRulebook, PlaceBoth:
-		return s.end(ending{word: model.NotReady, what: "already a rulebook: this folder holds its identity file", next: "gragas validate"})
-	case PlaceProject:
-		if f.kind == "" || f.kind == kindProject {
-			return s.initProject(ctx, cmd, f, true)
-		}
-		return s.alreadyPinned()
-	case PlaceNeither:
+	if code, ended := s.initHere(ctx, cmd, f); ended {
+		return code
 	}
 	if f.kind == "" {
 		got, ok := s.askFor(ctx, cmd, kindQuestion+" (rulebook or project)", "--kind")
