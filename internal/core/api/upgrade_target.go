@@ -63,8 +63,8 @@ func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, 
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case source:
-		return notReadyUpgrade(project.InitLine, "release %s of %s, which %s names, holds no bundle: %s sets the project up on a built release",
-			l.Pin.Version, l.Pin.Rulebook, l.PinPath, project.InitLine)
+		return notReadyUpgrade(project.InitLine, "release %s of %s, which %s names, holds no bundle: %s, and %s then sets the project up on it",
+			l.Pin.Version, l.Pin.Rulebook, l.PinPath, release.MadeFirst, project.InitLine)
 	case RefusedRelease(err):
 		return refusedUpgrade(holdHint(sourceOf(l.Pin, l.PinPath)), "%v", err)
 	}

@@ -52,7 +52,7 @@ func ParseTagMessage(msg string) (TagMessage, error) {
 	lines := strings.Split(strings.ReplaceAll(msg, "\r\n", "\n"), "\n")
 	first := strings.Fields(lines[0])
 	if len(first) != 3 || first[0] != "release" || !semverRE.MatchString(first[2]) {
-		return TagMessage{}, refuse(TagMessageBad, "the tag's first line is %q, not \"release <rulebook name> <version>\" with the version major.minor.patch", clip(lines[0]))
+		return TagMessage{}, notStated(TagMessageBad, "the tag's first line is %q, not \"release <rulebook name> <version>\" with the version major.minor.patch", clip(lines[0]))
 	}
 	out := TagMessage{Rulebook: first[1], Version: first[2]}
 	for _, l := range lines[1:] {

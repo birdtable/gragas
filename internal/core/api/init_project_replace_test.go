@@ -158,7 +158,7 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 		"a folder":            {tree: sourceTree(), pin: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n", says: "already there"},
 		"a pin refused":       {tree: sourceTree(), pin: "x", says: "already there"},
 		"another rulebook":    {tree: sourceTree(), pin: handPin(sum), other: "elsewhere", says: "is a switch"},
-		"the same release":    {tree: sourceTree(), pin: handPin(sum), again: true, says: "is set up on a built release"},
+		"the same release":    {tree: sourceTree(), pin: handPin(sum), again: true, says: "is set up on a release made with gragas release"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

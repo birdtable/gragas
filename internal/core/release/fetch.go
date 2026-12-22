@@ -276,7 +276,7 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		if want.ContentHash != "" {
 			return "", nil
 		}
-		return "", refuse(TagNotAnnotated, "release %s of %s is a lightweight tag, which states no fingerprint, and %s is empty: give the fingerprint of the tree with --content-hash, or tag the release with its message", want.Version, clip(want.Source), field)
+		return "", notStated(TagNotAnnotated, "release %s of %s is a lightweight tag, which states no fingerprint, and %s is empty", want.Version, clip(want.Source), field)
 	}
 	msg, err := ParseTagMessage(info.Message)
 	if err != nil {
@@ -292,7 +292,7 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, clip(want.Source), msg.Version)
 	}
 	if msg.Fingerprint == "" && want.ContentHash == "" {
-		return "", refuse(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty: give the fingerprint of the tree with --content-hash", want.Version, clip(want.Source), field)
+		return "", notStated(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty", want.Version, clip(want.Source), field)
 	}
 	return msg.Fingerprint, nil
 }
@@ -345,7 +345,7 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 	}
 	slices.SortFunc(out.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
 	if out.Contract == "" {
-		return List{}, refuse(FileMissing, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", BundlePath)
+		return List{}, notBuilt(FileMissing, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", BundlePath)
 	}
 	return out, contractReads(out.Contract)
 }
