@@ -560,3 +560,23 @@ func TestAProjectFileOfSixteenMiBIsReadAndOneByteMoreRefused(t *testing.T) {
 		}
 	}
 }
+
+// TestAProjectFileLaidOutByHandIsRefused: a project's file is one canonical
+// line, so a space, or members out of byte order, is refused. Planted failure:
+// the reader taking any JSON, and the next write moving bytes the run did not
+// change.
+func TestAProjectFileLaidOutByHandIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, doc := range map[string]string{
+		"a space":              "{\"format\": 1,\"waivers\":[]}\n",
+		"members out of order": "{\"waivers\":[],\"format\":1}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := project.ParseWaivers("waivers.json", []byte(doc))
+			if err == nil || !strings.Contains(err.Error(), "is not one canonical line of JSON") {
+				t.Errorf("parse of %q: error %v, want it refused as not canonical", doc, err)
+			}
+		})
+	}
+}
