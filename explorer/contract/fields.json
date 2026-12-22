@@ -75,30 +75,7 @@
       "reads": [
         {
           "document": "bundle",
-          "fields": [
-            "bindings[].key",
-            "bindings[].rule",
-            "bindings[].tool",
-            "checker_code[].tool",
-            "decisions[].cites.bindings[]",
-            "decisions[].cites.rules[]",
-            "decisions[].cites.sources[]",
-            "decisions[].slug",
-            "decisions[].title",
-            "exclusions[].decision",
-            "exclusions[].rule",
-            "presets[].tool",
-            "rules[].id",
-            "rules[].reasoning",
-            "rules[].scope.parts[]",
-            "rules[].sources[]",
-            "rules[].statement",
-            "sources[].slug",
-            "sources[].title",
-            "structure.parts[].name",
-            "structure.parts[].slug",
-            "terms[].slug"
-          ]
+          "fields": ["checker_code[].tool", "presets[].tool"]
         }
       ]
     },

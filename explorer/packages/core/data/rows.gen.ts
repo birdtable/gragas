@@ -103,6 +103,44 @@ export const RowsDocument = z.strictObject({
         "mark": z.enum(["trial", "blocked", "unproven"]),
       }),
     ),
+    "sources": z.array(
+      z.strictObject({
+        "slug": z.string(),
+        "title": z.string(),
+      }),
+    ),
+    "rule-sources": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "source": z.string(),
+      }),
+    ),
+    "rule-parts": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "part": z.string(),
+      }),
+    ),
+    "bindings": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "tool": z.string(),
+        "entry": z.string(),
+      }),
+    ),
+    "decisions": z.array(
+      z.strictObject({
+        "slug": z.string(),
+        "title": z.string(),
+      }),
+    ),
+    "decision-cites": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "kind": z.string(),
+        "ref": z.string(),
+      }),
+    ),
   }),
 });
 

@@ -94,6 +94,31 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       "import-parts": bundle.identity.imports.flatMap((i) =>
         i.parts.map((part) => ({ rulebook: i.rulebook, part })),
       ),
+      sources: bundle.sources.map((s) => ({ slug: s.slug, title: s.title })),
+      "rule-sources": bundle.rules.flatMap((r) =>
+        r.sources.map((source) => ({ id: r.id, source })),
+      ),
+      "rule-parts": bundle.rules.flatMap((r) =>
+        r.scope.parts.map((part) => ({ id: r.id, part })),
+      ),
+      bindings: bundle.bindings.map((b) => ({
+        id: b.rule,
+        tool: b.tool,
+        entry: b.key,
+      })),
+      decisions: bundle.decisions.map((d) => ({
+        slug: d.slug,
+        title: d.title,
+      })),
+      "decision-cites": bundle.decisions.flatMap((d) =>
+        [
+          { kind: "source", refs: d.cites.sources },
+          { kind: "rule", refs: d.cites.rules },
+          { kind: "tool-entry", refs: d.cites.bindings },
+        ].flatMap(({ kind, refs }) =>
+          refs.map((ref) => ({ id: d.slug, kind, ref })),
+        ),
+      ),
     },
   };
 }
