@@ -18,6 +18,15 @@ type QueryAsk struct {
 	Flags map[string]int
 	// Offset is how many rows of the answer an earlier call already gave.
 	Offset int
+	// Rules asks for the rules for Files in place of a SELECT, and SQL is not
+	// read. All, JSON and Next are read with it alone.
+	Rules bool
+	// All adds the proposed rules to those in force.
+	All bool
+	// JSON asks for the rules as their document, and text where false.
+	JSON bool
+	// Next is the command that gives the rows from offset on.
+	Next func(offset int) string
 }
 
 // QueryParam is one value of a query and the name it is bound to.
@@ -41,6 +50,18 @@ type QueryAnswer struct {
 	// Cut says which rows Rows holds where the size guard left any out, nil
 	// for a whole answer.
 	Cut *QueryCut
+	// Rules is the answer to a question of files, nil for a SELECT's.
+	Rules *QueryRules
+}
+
+// QueryRules is the rules for some files, rendered and held to the size
+// guard.
+type QueryRules struct {
+	// Text is the grouped answer, as text or as its document.
+	Text []byte
+	// Rows are the rules under each scope that held, counted in every group,
+	// and Groups those scopes, both before the guard.
+	Rows, Groups int
 }
 
 // QueryCut is the part of an answer that the size guard let through.

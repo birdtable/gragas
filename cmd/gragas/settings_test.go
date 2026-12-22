@@ -17,7 +17,7 @@ import (
 func TestARulebooksSettingsRowsMoveTheSettingsInForce(t *testing.T) {
 	t.Parallel()
 	load := func(data string) (model.Settings, error) {
-		rb, err := store.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), nil, nil,
+		rb, err := store.New(contract.TableFiles(), nil).Load(t.Context(), contract.Tables(), nil, nil,
 			[]model.StoreFile{{Name: "settings.jsonl", Data: []byte(data)}})
 		if err != nil {
 			return model.Settings{}, err
@@ -86,7 +86,7 @@ func TestASettingThatCannotBeHeldIsRefusedNotDefaulted(t *testing.T) {
 // project whose settings file holds file.
 func settingsOfAProject(t *testing.T, file string, flags map[string]int) (model.Settings, []model.Finding, error) {
 	t.Helper()
-	rb, err := store.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), nil, nil, nil)
+	rb, err := store.New(contract.TableFiles(), nil).Load(t.Context(), contract.Tables(), nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

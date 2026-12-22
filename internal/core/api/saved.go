@@ -49,13 +49,14 @@ func RunSaved(ctx context.Context, assets port.Assets, rb port.Rulebook, book []
 }
 
 // RulesForFiles answers the rules in force for paths, grouped by the scope that
-// held. rb is what LoadFacts answered, which holds the project's facts.
-func RulesForFiles(ctx context.Context, assets port.Assets, rb port.Rulebook, paths []string) (answer.Grouped, error) {
+// held, the proposed rules among them only with all. rb is what LoadFacts
+// answered, which holds the project's facts.
+func RulesForFiles(ctx context.Context, assets port.Assets, rb port.Rulebook, paths []string, all bool) (answer.Grouped, error) {
 	set, _, err := SavedQueries(assets, nil)
 	if err != nil {
 		return answer.Grouped{}, err
 	}
-	out, err := asking.ForFiles(ctx, rb, set, paths)
+	out, err := asking.ForFiles(ctx, rb, set, paths, all)
 	if err != nil {
 		return answer.Grouped{}, fmt.Errorf("the rules for the files: %w", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -26,6 +27,7 @@ const (
 	paramFlag = "param"
 	guardFlag = "size-guard"
 	fromFlag  = "offset"
+	allFlag   = "all"
 )
 
 // typed are the flags as they were typed. They are bound and not asked for by
@@ -34,6 +36,7 @@ const (
 type typed struct {
 	files, params []string
 	guard, offset int
+	all           bool
 }
 
 // stdin is the one value --files-from takes: the paths come from there.
@@ -46,7 +49,7 @@ func Row() kit.Command {
 		Summary: "Answer one question about the rules, asked in SQL",
 		Examples: [2]kit.Example{
 			{Line: `gragas query "SELECT rule_id FROM rules"`, Does: "list the rules"},
-			{Line: `gragas query "SELECT * FROM rules" --json`, Does: "as one JSON document"},
+			{Line: `gragas query --file main.go`, Does: "list the rules for a file"},
 		},
 		Exits:    []model.Word{model.Done, model.Refused, model.NotReady},
 		JSONKind: "query",
@@ -55,7 +58,9 @@ func Row() kit.Command {
 
 // long is the help text of the command.
 const long = `Answers one SELECT from the rules, each table of the rulebook a table
-of the query. In a project, where a pin and no rulebook is, it reads the
+of the query. With --file or --files-from and no SELECT it answers the
+rules in force for those files of a project, under each scope that held;
+--all adds the proposed rules. In a project, where a pin and no rulebook is, it reads the
 rulebook the pin names, as the lock holds it, and the project's own
 packages, files and their tags beside it.
 
@@ -78,6 +83,7 @@ kept as tables: a pinned release that holds its rules only as a built
 bundle is not ready. It reads and changes nothing.
 
   gragas query "SELECT rule_id, statement FROM rules"
+  gragas query --file a/x.go --file a/y.go
   gragas query "SELECT path FROM files WHERE list_contains($files, path)" --file a/x.go
   gragas query "SELECT rule_id FROM rules WHERE strength = $s" --param s=must`
 
@@ -85,22 +91,35 @@ bundle is not ready. It reads and changes nothing.
 func New(s kit.Session) *cobra.Command {
 	var in typed
 	c := &cobra.Command{
-		Use: "query <select>", Short: Row().Summary, Long: long, Args: cobra.ExactArgs(1),
-		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args[0], in)) },
+		Use: "query [select]", Short: Row().Summary, Long: long, Args: cobra.MaximumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args, in)) },
 	}
 	c.Flags().StringArrayVar(&in.files, fileFlag, nil, "A path the query reads in $files (repeatable)")
 	c.Flags().String(filesFlag, "", "Read more paths for $files from standard input, one to a line: -")
 	c.Flags().StringArrayVar(&in.params, paramFlag, nil, "A value the query reads by name, as name=value (repeatable)")
 	c.Flags().IntVar(&in.guard, guardFlag, 0, "The size guard of this answer, in tokens")
 	c.Flags().IntVar(&in.offset, fromFlag, 0, "Leave out this many rows of the answer, from the top")
+	c.Flags().BoolVar(&in.all, allFlag, false, "With no SELECT, the proposed rules too")
 	return c
 }
 
-func run(c *cobra.Command, s kit.Session, sql string, in typed) int {
+func run(c *cobra.Command, s kit.Session, args []string, in typed) int {
 	ctx := c.Context()
+	rules := len(args) == 0
+	sql := ""
+	if !rules {
+		sql = args[0]
+	}
+	if err := form(c, rules, in); err != nil {
+		return notAnswered(s, err, false)
+	}
 	q, err := asked(c, s, sql, in)
 	if err != nil {
 		return notAnswered(s, err, false)
+	}
+	if rules {
+		q.Rules, q.All, q.JSON = true, in.all, s.JSON()
+		q.Next = func(offset int) string { return nextLine(c, s, sql, in, offset) }
 	}
 	book, err := s.HoldsRulebook(ctx)
 	if err != nil {
@@ -129,6 +148,9 @@ func run(c *cobra.Command, s kit.Session, sql string, in typed) int {
 // many are left out, and the command that gives the next ones.
 func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.QueryAnswer) int {
 	doc, n := coreapi.QueryDocument(a), len(a.Rows.Rows)
+	if a.Rules != nil {
+		return grouped(s, doc, a)
+	}
 	cut := a.Cut
 	if cut == nil {
 		return kit.EndListing(s, doc, model.Plural(n, "row"), lead(a))
@@ -141,14 +163,9 @@ func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.Que
 	end := kit.Ending{Word: model.Done, What: what, Lead: lead(a)}
 	if left > 0 {
 		end.What += fmt.Sprintf("; %d left out: the answer is about %d tokens, over the %d-token guard", left, cut.Tokens, cut.Limit)
-		next := fmt.Sprintf("the same command with --%s %d", fromFlag, cut.From+n)
+		next := sameFrom(cut.From + n)
 		if !cut.NextHidden {
-			line, err := s.Line(again(c, s, sql, in, cut.From+n))
-			if err == nil {
-				next = line
-			} else {
-				next += fmt.Sprintf(" (%s)", err)
-			}
+			next = nextLine(c, s, sql, in, cut.From+n)
 		}
 		end.Next, doc.Cut.Next = next, next
 	}
@@ -159,9 +176,60 @@ func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.Que
 	return s.End(end)
 }
 
+// grouped ends the run on the rules for some files. The answer says itself
+// where it is cut and what gives the next rows.
+func grouped(s kit.Session, doc coreapi.QueryDoc, a model.QueryAnswer) int {
+	what := fmt.Sprintf("%s in %s", model.Plural(a.Rules.Rows, "rule"), model.Plural(a.Rules.Groups, "group"))
+	end := kit.Ending{Word: model.Done, What: what, Lead: notes(a)}
+	if s.JSON() {
+		s.Document(doc)
+		end.Lead = nil
+		return s.End(end)
+	}
+	for line := range strings.Lines(string(a.Rules.Text)) {
+		s.Say(strings.TrimSuffix(line, "\n"))
+	}
+	return s.End(end)
+}
+
+// nextLine is the command that gives the rows from offset on, or words for it
+// where no line can be written.
+func nextLine(c *cobra.Command, s kit.Session, sql string, in typed, offset int) string {
+	line, err := s.Line(again(c, s, sql, in, offset))
+	if err != nil {
+		return fmt.Sprintf("%s (%s)", sameFrom(offset), err)
+	}
+	return line
+}
+
+func sameFrom(offset int) string {
+	return fmt.Sprintf("the same command with --%s %d", fromFlag, offset)
+}
+
+// form refuses the flags of one form of the command given with the other.
+func form(c *cobra.Command, rules bool, in typed) error {
+	switch {
+	case !rules && in.all:
+		return &coreapi.QueryUsage{Msg: "--all goes with no SELECT: a SELECT says itself which rules it reads"}
+	case !rules:
+		return nil
+	case len(in.files) == 0 && !c.Flags().Changed(filesFlag):
+		return &coreapi.QueryUsage{Msg: "give a SELECT, or the files to list the rules of with --file or --files-from"}
+	case len(in.params) != 0:
+		return &coreapi.QueryUsage{Msg: "--param names a value of a SELECT, and none is given"}
+	}
+	return nil
+}
+
 // again is this run's command, from offset on.
 func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []string {
-	argv := []string{"gragas", "query", sql}
+	argv := []string{"gragas", "query"}
+	if sql != "" {
+		argv = append(argv, sql)
+	}
+	if in.all {
+		argv = append(argv, "--"+allFlag)
+	}
 	for _, f := range in.files {
 		argv = append(argv, "--"+fileFlag, f)
 	}
@@ -256,6 +324,13 @@ func lead(a model.QueryAnswer) []model.Block {
 		}
 		out = append(out, t)
 	}
+	return append(out, notes(a)...)
+}
+
+// notes are what is said beside an answer: what the settings file holds that
+// no setting reads, and each package whose rules are not known in full.
+func notes(a model.QueryAnswer) []model.Block {
+	var out []model.Block
 	for _, f := range a.Findings {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s:%d: %s", f.File, f.Line, f.Msg)})
 	}

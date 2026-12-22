@@ -60,6 +60,9 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
 	}
+	if q.Rules {
+		return model.QueryAnswer{}, errors.Join(&QueryRefused{Msg: "the rules for a file are asked in a project, which says what its packages are; this folder holds a rulebook"}, rb.Close())
+	}
 	a, err := guarded(ctx, rb, repo, q, files)
 	a.Dir = dir
 	return a, err
@@ -78,12 +81,12 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	out, err := queryProject(ctx, p, start, pinFile, q, ask)
+	out, err := queryProject(ctx, p, start, pinFile, q, ask, names)
 	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
-func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q model.QueryAsk, ask ProjectAsk) (model.QueryAnswer, error) {
+func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q model.QueryAsk, ask ProjectAsk, names *format.Names) (model.QueryAnswer, error) {
 	l, err := loadAtLock(ctx, p, start, pinFile, ask)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -111,7 +114,12 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
 	}
-	a, err := guarded(ctx, rb, own, q, files)
+	var a model.QueryAnswer
+	if q.Rules {
+		a, err = ruled(ctx, p.Assets, rb, own, q, files, names)
+	} else {
+		a, err = guarded(ctx, rb, own, q, files)
+	}
 	a.Dir, a.Release, a.Missing = dir, l.Pin.Version, missing
 	return a, err
 }
@@ -132,11 +140,8 @@ func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
 // guarded resolves the settings of the call, runs q on rb, closes rb, and
 // holds the answer to the size guard.
 func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, q model.QueryAsk, files []string) (model.QueryAnswer, error) {
-	settings, findings, err := SettingsInForce(ctx, rb, own, q.Flags)
+	settings, findings, err := settingsOf(ctx, rb, own, q.Flags)
 	if err != nil {
-		if refused, ok := errors.AsType[*settingRefused](err); ok {
-			err = &QueryRefused{Err: err, Msg: refused.Msg}
-		}
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
 	}
 	rows, err := selected(ctx, rb, q, files)
@@ -144,7 +149,7 @@ func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, q model.QueryAsk,
 		return model.QueryAnswer{}, err
 	}
 	if q.Offset > len(rows.Rows) {
-		return model.QueryAnswer{}, &QueryUsage{Msg: fmt.Sprintf("--offset %d is past the answer, which has %s", q.Offset, model.Plural(len(rows.Rows), "row"))}
+		return model.QueryAnswer{}, pastAnswer(q.Offset, len(rows.Rows))
 	}
 	a := model.QueryAnswer{Findings: findings}
 	a.Rows, a.Cut = asking.Guard(rows, q.Offset, settings.SizeGuard.Value)
@@ -157,11 +162,31 @@ func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut) {
 	if names == nil || cut == nil {
 		return
 	}
+	cut.NextHidden = holdsName(names, q)
+}
+
+// holdsName says whether what was typed of q holds a listed name.
+func holdsName(names *format.Names, q model.QueryAsk) bool {
 	typed := append([]string{q.SQL}, q.Files...)
 	for _, v := range q.Params {
 		typed = append(typed, v.Name+"="+v.Value)
 	}
-	cut.NextHidden = slices.ContainsFunc(typed, func(s string) bool { return names.Mask(s) != s })
+	return slices.ContainsFunc(typed, func(s string) bool { return names.Mask(s) != s })
+}
+
+// settingsOf is SettingsInForce, a value that cannot be held being the
+// query's refusal.
+func settingsOf(ctx context.Context, rb port.Rulebook, own fs.FS, flags map[string]int) (model.Settings, []model.Finding, error) {
+	settings, findings, err := SettingsInForce(ctx, rb, own, flags)
+	if refused, ok := errors.AsType[*settingRefused](err); ok {
+		err = &QueryRefused{Err: err, Msg: refused.Msg}
+	}
+	return settings, findings, err
+}
+
+// pastAnswer is the usage of an offset past the rows the answer has.
+func pastAnswer(offset, rows int) error {
+	return &QueryUsage{Msg: fmt.Sprintf("--offset %d is past the answer, which has %s", offset, model.Plural(rows, "row"))}
 }
 
 // maskQueryErr is err with each name of the list hidden, also in the words of a

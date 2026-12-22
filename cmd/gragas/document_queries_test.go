@@ -27,7 +27,7 @@ func TestADocumentIsReadInSteps(t *testing.T) {
 			`{"document_id":"errors","n":1,"heading":"Wrap","body":"wrap it"}`),
 		rowsFile("document_tags",
 			`{"document_id":"errors","tag_id":"language:go"}`))
-	rb, err := store.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), nil, nil, book)
+	rb, err := store.New(contract.TableFiles(), nil).Load(t.Context(), contract.Tables(), nil, nil, book)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

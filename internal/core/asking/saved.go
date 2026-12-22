@@ -98,22 +98,32 @@ func Run(ctx context.Context, rb port.Rulebook, set []Query, name string, params
 }
 
 // ForFiles answers the rules in force for paths, grouped by the scope that held,
-// per file and per package. rb holds the project's facts and the views.
-func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string) (answer.Grouped, error) {
-	asked := strings.Join(paths, "\n")
-	got, err := Run(ctx, rb, set, RulesForFiles, asked)
+// per file and per package. With all, the proposed rules are among them, in
+// groups marked proposed; without it they are only counted. rb holds the
+// project's facts and the views. No path is an empty answer.
+func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string, all bool) (answer.Grouped, error) {
+	if len(paths) == 0 {
+		return answer.Grouped{}, nil
+	}
+	// The shipped row is asked for all, so that what is left out is counted.
+	got, err := Run(ctx, rb, set, RulesForFiles, port.Named{Name: model.QueryFiles, Value: paths}, port.Named{Name: "all", Value: true})
 	if err != nil {
 		return answer.Grouped{}, err
 	}
 	rows := make([]answer.FileRule, 0, len(got.Rows))
+	hidden := map[string]bool{}
 	for _, r := range got.Rows {
 		row, err := fileRule(r)
 		if err != nil {
 			return answer.Grouped{}, err
 		}
+		if row.Proposed && !all {
+			hidden[row.Rule] = true
+			continue
+		}
 		rows = append(rows, row)
 	}
-	known, err := rb.Select(ctx, "SELECT path FROM files WHERE list_contains(string_split(?, chr(10)), path)", asked)
+	known, err := rb.Select(ctx, "SELECT path FROM files WHERE list_contains($files, path)", port.Named{Name: model.QueryFiles, Value: paths})
 	if err != nil {
 		return answer.Grouped{}, fmt.Errorf("asking: the project's files: %w", err)
 	}
@@ -129,13 +139,15 @@ func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string
 	if err != nil {
 		return answer.Grouped{}, fmt.Errorf("asking: group the rules: %w", err)
 	}
+	out.Hidden = len(hidden)
 	return out, nil
 }
 
 // fileRule is one row of the rules-for-files query: path, rule, statement,
-// scope, level, description and the scope's required tags, one a line.
+// scope, level, description, the scope's required tags, one a line, and
+// "proposed" for a proposed rule.
 func fileRule(r []any) (answer.FileRule, error) {
-	var text [7]string
+	var text [8]string
 	if len(r) != len(text) {
 		return answer.FileRule{}, fmt.Errorf("asking: a row of %s holds %d cells, not %d", RulesForFiles, len(r), len(text))
 	}
@@ -153,5 +165,6 @@ func fileRule(r []any) (answer.FileRule, error) {
 	if text[6] != "" {
 		out.Tags = strings.Split(text[6], "\n")
 	}
+	out.Proposed = text[7] != ""
 	return out, nil
 }
