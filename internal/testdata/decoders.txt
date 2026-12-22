@@ -22,7 +22,9 @@ cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the e
 cmd/gragas-release/built.go	readBuilt	FuzzReadBuilt
 cmd/gragas-release/draft.go	readReleases	FuzzReadReleases
 internal/dev/census/census.go	FirstClass	FuzzFirstClass
+internal/dev/generate/page_rows.go	PageQueries	FuzzPageQueries
 internal/dev/generate/reads.go	parseConsumer	FuzzGenerateConsumer
+internal/dev/generate/shared_sql.go	sharedQueries	FuzzSharedSQLModule
 internal/dev/layers/usesmatrix.go	textList.UnmarshalJSON	FuzzTheReadersOfTheRegisterAndTheUsesFiles
 internal/dev/layers/usesmatrix.go	Uses.CompareMatrix	FuzzTheReadersOfTheRegisterAndTheUsesFiles
 internal/dev/standin/answer.go	Answer	FuzzServe
