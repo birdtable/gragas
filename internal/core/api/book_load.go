@@ -33,6 +33,8 @@ var (
 type BookReport struct {
 	// Dir is the folder of rulebook.yaml below the root, "" for the root.
 	Dir string
+	// tables says the rulebook is kept as tables.
+	tables bool
 	// Book is the identity and the structure; a file with a finding is the
 	// zero value.
 	Book model.Book
@@ -58,6 +60,9 @@ type BookReport struct {
 	// Held is how many migrated rules the prose lint holds, each statement
 	// still with the digest its conversion recorded.
 	Held int
+	// Refused is whether the store refused the rulebook's tables. Book is
+	// then empty and one finding says why, so nothing is planned from it.
+	Refused bool
 	// prose says, beside the finding of the same index, whether the prose
 	// lint made it: the one finding migrate's read-back counts, not refuses.
 	prose []bool
@@ -121,6 +126,13 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, err
 	}
+	at, err := bookToLoad(p.Tree, root)
+	if err != nil {
+		return BookReport{}, maskErr(names, err)
+	}
+	if at.tables {
+		return loadTableBook(ctx, p, root, at.dir, heldNames{names, notice}, compose)
+	}
 	l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names, Statements: statements})
 	if nr, ok := errors.AsType[*format.NotReady](err); ok {
 		return BookReport{Dir: l.Dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, nr))
@@ -141,7 +153,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	listed, unlisted := handWrittenFindings(ctx, p, root, l)
+	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(l.Dir, format.IdentityFile))
 	found, notices = append(found, listed...), append(notices, unlisted...)
 	tracked, untracked := trackedBuildFindings(ctx, p, root, l)
 	found, notices = append(found, tracked...), append(notices, untracked...)
@@ -176,6 +188,18 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	}
 	masked(names, &r)
 	return r, nil
+}
+
+// note adds each of notices to the report, with its fix in its words.
+func (r *BookReport) note(notices []format.Finding) {
+	for _, n := range notices {
+		msg := n.Msg
+		if n.Fix != "" {
+			msg += " (fix: " + n.Fix + ")"
+		}
+		file, line := placeOf(n)
+		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: msg, File: file, Line: line})
+	}
 }
 
 // placeOf is the file and line f is about, from its fields: "" and 0 for the

@@ -1,0 +1,78 @@
+package coreapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// storeLoad binds format.StoreLoad to the Store port p holds: the tables and
+// checks the contract context declares and the views the link context keeps,
+// which only core/api may bring together (arch.ports.6).
+func storeLoad(p port.Ports) format.StoreLoad {
+	definitions := link.StandingDefinitions()
+	return func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		checks, err := loadChecks()
+		if err != nil {
+			return nil, err
+		}
+		return p.Store.Load(ctx, contract.Tables(), checks, definitions, files)
+	}
+}
+
+// loadChecks are the checks every load of a rulebook runs: every rule of the
+// tables, and those the reader of the YAML form made that rows can hold.
+func loadChecks() ([]port.TableCheck, error) {
+	held, err := contract.LoaderChecks()
+	if err != nil {
+		return nil, fmt.Errorf("the checks of a load: %w", err)
+	}
+	return slices.Concat(contract.TableChecks(), held), nil
+}
+
+// jsonValue is the decoder of the tables' JSON cells (format.JSONDecoder).
+func jsonValue(text string) (any, error) {
+	d := json.NewDecoder(strings.NewReader(text))
+	d.UseNumber()
+	var v any
+	if err := d.Decode(&v); err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, fmt.Errorf("decode: more than one value")
+	}
+	return plainNumbers(v), nil
+}
+
+// plainNumbers is v with each number an int64, or a float64 where it is none.
+func plainNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		if n, err := x.Int64(); err == nil {
+			return n
+		}
+		f, err := x.Float64()
+		if err != nil {
+			return x.String() // past what a float64 holds: kept as written
+		}
+		return f
+	case []any:
+		for i := range x {
+			x[i] = plainNumbers(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = plainNumbers(x[k])
+		}
+	}
+	return v
+}

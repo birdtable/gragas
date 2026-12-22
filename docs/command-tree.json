@@ -537,7 +537,7 @@
           "name": "import",
           "type": "stringArray",
           "default": "[]",
-          "usage": "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=sha256:\u003chash\u003e (repeat for more)"
+          "usage": "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=t2:\u003c64 hex digits\u003e (repeat for more)"
         },
         {
           "name": "kind",
@@ -591,7 +591,7 @@
           "name": "parent-hash",
           "type": "string",
           "default": "",
-          "usage": "The content hash of the parent's pinned release, sha256:\u003c64 hex digits\u003e"
+          "usage": "The content hash of the parent's pinned release, t2:\u003c64 hex digits\u003e"
         },
         {
           "name": "parent-version",
@@ -602,7 +602,7 @@
         {
           "name": "part",
           "type": "string",
-          "default": "core",
+          "default": "base",
           "usage": "The slug of the first part"
         },
         {

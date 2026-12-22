@@ -1,0 +1,129 @@
+package contract
+
+import (
+	"github.com/birdtable/go-sql/ddl"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// The rulebook's own facts as tables: who it is, who owns it, what it extends
+// and imports, and what it was tested on.
+
+// rulebook is the one row that says who the rulebook is and how it is laid out
+// in files.
+func rulebook() ddl.Table {
+	one := "1"
+	kinds := make([]string, 0, 5)
+	for _, k := range model.IdentityKinds() {
+		kinds = append(kinds, string(k))
+	}
+	contributions := make([]string, 0, 3)
+	for _, c := range model.Contributions() {
+		contributions = append(contributions, string(c))
+	}
+	proofs := make([]string, 0, 2)
+	for _, p := range model.ProofLevels() {
+		proofs = append(proofs, string(p))
+	}
+	return ddl.Table{
+		Name:    "rulebook",
+		Comment: "rulebook is the one row that says who the rulebook is and how it is laid out in files.",
+		Columns: []ddl.Column{
+			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1", Comment: "1: there is one row"},
+			{Name: "rule_file_dimensions", Type: ddl.List, Comment: "the dimensions whose tag names a rule's folder and file, in order"},
+			{Name: "contract", Type: ddl.Integer, Check: "contract >= 1", Comment: "the contract version the files hold"},
+			required("language", "the authoritative language, a tag such as en"),
+			oneOf("kind", "what the rulebook is", kinds...),
+			required("name", "the rulebook's own name"),
+			required("version", "the release the files are"),
+			optional("min_engine", "the oldest engine that reads the release"),
+			optional("docs_url", "the base of the published pages, display only"),
+			optional("explorer_url", "the base of the explorer's pages, display only"),
+			{Name: "statement_words", Type: ddl.Integer, Check: "statement_words >= 0", Comment: "the most words a statement has, 0 for the engine's own"},
+			{Name: "reasoning_words", Type: ddl.Integer, Check: "reasoning_words >= 0", Comment: "the most words a rule's reasoning has, 0 for the engine's own"},
+			oneOf("contribution", "how it takes changes from others", contributions...),
+			{Name: "checker_second_reviewer", Type: ddl.Bool, Comment: "true: checker code needs a second reviewer"},
+			optionalOf("checker_proof", "the level checker code is asked to reach", proofs...),
+			{Name: "decision_required", Type: ddl.Bool, Comment: "true: a change of a rule names a decision"},
+			{Name: "trial_releases", Type: ddl.Integer, Check: "trial_releases >= 1", Comment: "the releases a rule is on trial for"},
+			{Name: "review_days", Type: ddl.Integer, Check: "review_days >= 1", Comment: "the days between reviews of a rule"},
+			required("licence_rules", "the licence of the rules"),
+			optional("licence_checker_code", "the licence of the checker code"),
+			optional("licence_presets", "the licence of the presets"),
+		},
+		PrimaryKey: []string{"only_row"},
+	}
+}
+
+// rulebookOwners are who owns the rulebook.
+func rulebookOwners() ddl.Table {
+	return ddl.Table{
+		Name:    "rulebook_owners",
+		Comment: "rulebook_owners are who owns the rulebook.",
+		Columns: []ddl.Column{
+			required("owner_id", "the owner's name"),
+			{Name: "checker_publishers", Type: ddl.Bool, Comment: "true: the owner may publish checker code"},
+		},
+		PrimaryKey: []string{"owner_id"},
+	}
+}
+
+// otherRulebook is the columns a rulebook the rulebook extends or imports is held by.
+func otherRulebook() []ddl.Column {
+	return []ddl.Column{
+		required("other_rulebook", "the rulebook it extends or imports"),
+		required("version", "the release of it that is read"),
+		optional("source", "where it is fetched from"),
+		required("content_hash", "the hash of its files"),
+	}
+}
+
+// rulebookExtends is the rulebook the rulebook extends, at most one row.
+func rulebookExtends() ddl.Table {
+	return ddl.Table{
+		Name:       "rulebook_extends",
+		Comment:    "rulebook_extends is the rulebook the rulebook extends, at most one row.",
+		Columns:    otherRulebook(),
+		PrimaryKey: []string{"other_rulebook"},
+	}
+}
+
+// rulebookImports are the rulebooks the rulebook imports, each with the tags it
+// takes, written dimension:name.
+func rulebookImports() ddl.Table {
+	return ddl.Table{
+		Name:       "rulebook_imports",
+		Comment:    "rulebook_imports are the rulebooks the rulebook imports, each with the tags it takes, written dimension:name.",
+		Columns:    append(otherRulebook(), ddl.Column{Name: "takes", Type: ddl.List, Comment: "the tags it takes, each dimension:name, [] for all"}),
+		PrimaryKey: []string{"other_rulebook"},
+	}
+}
+
+// testedTools are the tools, and their versions, the rulebook was tested on.
+func testedTools() ddl.Table {
+	return ddl.Table{
+		Name:    "tested_tools",
+		Comment: "tested_tools are the tools, and their versions, the rulebook was tested on.",
+		Columns: []ddl.Column{
+			required("tool_id", "the tool"),
+			required("version", "the version it was tested at"),
+		},
+		PrimaryKey:  []string{"tool_id"},
+		ForeignKeys: []ddl.ForeignKey{refer("tools", "tool_id")},
+	}
+}
+
+// testedPlugins are the plugins, and their versions, the rulebook was tested on.
+// The lock_plugins table is a project's lock, which a rulebook has not, so no
+// key points at it.
+func testedPlugins() ddl.Table {
+	return ddl.Table{
+		Name:    "tested_plugins",
+		Comment: "tested_plugins are the plugins, and their versions, the rulebook was tested on. The lock_plugins table is a project's lock, so no key points at it.",
+		Columns: []ddl.Column{
+			required("name", "the plugin"),
+			required("version", "the version it was tested at"),
+		},
+		PrimaryKey: []string{"name"},
+	}
+}
