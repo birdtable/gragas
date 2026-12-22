@@ -343,7 +343,7 @@ func TestEachExplorerMemberBuildsTheContractFirstAndTheTwoRunThroughTheGuard(t *
 			t.Errorf("explorer script %s is %q: after the build it must run through %q, so a member that writes under explorer/ is red", name, cmd, guard)
 		}
 		if name == "lint" && strings.Count(cmd, guard) != 2 {
-			t.Errorf("explorer script lint is %q: both the contract's build (run again, to show an up-to-date build writes nothing, gragas#829) and eslint must run through %q", cmd, guard)
+			t.Errorf("explorer script lint is %q: both the contract's build (run again, to show an up-to-date build writes nothing) and eslint must run through %q", cmd, guard)
 		}
 		if name == "typecheck" && strings.Count(rest, guard) != 2 {
 			t.Errorf("explorer script typecheck is %q: both its commands (tsc and the packages' typecheck) must run through %q", cmd, guard)

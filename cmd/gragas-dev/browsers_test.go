@@ -47,11 +47,15 @@ func TestTheBrowsersPinIsReadForItsPlatformAndNoOther(t *testing.T) {
 func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	folder := filepath.Join(dir, ".tools", "playwright")
+	folder := filepath.Join(dir, ".tools", "playwright-1.0.0")
 	if err := os.MkdirAll(filepath.Join(folder, "x"), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(folder, "x", "browser"), []byte("one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// --print reads the pinned version, which names the folder, from tools.yaml.
+	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("browsers:\n  playwright: 1.0.0\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errs bytes.Buffer
@@ -59,7 +63,7 @@ func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 		t.Fatalf("print: %d %s", code, errs.String())
 	}
 	pin := strings.TrimSpace(out.String())
-	yaml := "browsers:\n  platforms:\n    linux/amd64: {tree: " + pin + "}\n"
+	yaml := "browsers:\n  playwright: 1.0.0\n  platforms:\n    linux/amd64: {tree: " + pin + "}\n"
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +82,7 @@ func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 	}
 	// the pin of the older format, browsers1:, is refused by name
 	old := "browsers1:" + strings.TrimPrefix(pin, "browsers2:")
-	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("browsers:\n  platforms:\n    linux/amd64: {tree: "+old+"}\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("browsers:\n  playwright: 1.0.0\n  platforms:\n    linux/amd64: {tree: "+old+"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	errs.Reset()
@@ -124,7 +128,7 @@ func TestEverySystemToolsYamlListsHasABrowsersRow(t *testing.T) {
 func TestTheToolsStepEndsGreenOnAnUnmeasuredSystemAndTheMembersStillRefuseIt(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	yaml := "browsers:\n  platforms:\n    plan9/arm64: {unmeasured: no session of that system has run the install}\n    linux/amd64: {tree: browsers2:" + strings.Repeat("0", 64) + "}\n"
+	yaml := "browsers:\n  playwright: 1.0.0\n  platforms:\n    plan9/arm64: {unmeasured: no session of that system has run the install}\n    linux/amd64: {tree: browsers2:" + strings.Repeat("0", 64) + "}\n"
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}

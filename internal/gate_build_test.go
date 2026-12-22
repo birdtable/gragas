@@ -52,7 +52,7 @@ func TestEachTierBuildsTheGatesProgramOnceBeforeItsFirstGateCall(t *testing.T) {
 	}
 	whole := func(name string) string { return taskSection(t, name) }
 	if bad := problems(taskfile, whole); len(bad) != 0 {
-		t.Errorf("the tiers (gragas#2367): %v", bad)
+		t.Errorf("the tiers: %v", bad)
 	}
 	for _, p := range []struct{ what, from, to string }{
 		{"a go run of the gate's program", "go build -trimpath -o \"{{.TOOLS}}/gragas-dev{{exeExt}}\" ./cmd/gragas-dev", "go run -trimpath ./cmd/gragas-dev"},
