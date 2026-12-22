@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -104,4 +105,20 @@ func TestTheBuiltSeedReachesItsReader(t *testing.T) {
 	if paths, err := readBuilt([]byte(builtSeed[:len(builtSeed)-4]), dist, repo, []system{{"linux", "amd64"}}); err == nil {
 		t.Errorf("the seed cut reads %v, want an error", paths)
 	}
+}
+
+// The release build reads what the built binary printed for version --json,
+// which is foreign input to this program (tests.generated.1): whatever the
+// bytes, it does not panic, and a binary is called marked only where they are
+// one JSON object whose explorer is "marked".
+func FuzzMarked(f *testing.F) {
+	for _, s := range []string{`{"explorer":"marked"}`, `{"explorer":"placeholder"}`, ``, `{}`, `null`, `{"explorer":1}`, `{"explorer":"marked"}x`} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, said string) {
+		var v map[string]any
+		if marked(said) && (json.Unmarshal([]byte(said), &v) != nil || len(v) == 0) {
+			t.Fatalf("marked: %q", said)
+		}
+	})
 }
