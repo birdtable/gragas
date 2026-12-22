@@ -139,7 +139,7 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	// A plan for a releases folder that is not there says what --apply would.
 	nowhere := slices.Clone(plan)
 	nowhere[2] = filepath.Join(dir, "nowhere")
-	if r = run(t, book, env, nowhere...); !strings.Contains(r.stdout+r.stderr, "does not exist") {
+	if r = run(t, book, env, nowhere...); r.code != 5 || !strings.Contains(r.stdout+r.stderr, "does not exist") {
 		t.Errorf("a plan for a folder that is not there: exit %d, want it refused\n%s%s", r.code, r.stdout, r.stderr)
 	}
 
