@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -54,6 +55,9 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 	}
 	if fault := pathFault(s.Scratch.Dir); fault != "" {
 		return nil, refused("the scratch folder "+hosttrust.Quote(s.Scratch.Dir)+" "+fault, "bind the runner to a folder the Sandbox port prepared")
+	}
+	if m := s.Scratch.Made; m != "" && (pathFault(m) != "" || !strings.HasPrefix(s.Scratch.Dir, m+"/")) {
+		return nil, refused("the scratch folder "+hosttrust.Quote(s.Scratch.Dir)+" does not lie in the made folder "+hosttrust.Quote(m)+", which a step would be granted", "bind the runner to a folder the Sandbox port prepared")
 	}
 	if !plugin.Level(s.Scratch.Level).Valid() || !s.Floor.Valid() {
 		return nil, refused("a step runner is bound with the scratch folder's level "+hosttrust.Quote(string(s.Scratch.Level))+" and the floor "+hosttrust.Quote(string(s.Floor))+", and a level is "+string(plugin.LevelIsolated)+" or "+string(plugin.LevelSandboxed),

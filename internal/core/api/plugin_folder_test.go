@@ -230,6 +230,31 @@ func TestARecordOverAnUnlistedFolderIsRefused(t *testing.T) {
 	}
 }
 
+// TestTheMadeFolderIsReleasedWhenTheRunInItFails: a read that fails in the
+// config's folder of the scratch folder releases the folder Prepare made.
+// Planted: the run's folder released (red).
+func TestTheMadeFolderIsReleasedWhenTheRunInItFails(t *testing.T) {
+	t.Parallel()
+	_, a, p, sb := closureWorld(t, map[string]string{"pkg/x.js": "{}", "node_modules/a/i.js": "", "pkg/node_modules/b/i.js": ""}, nil, "*.none", model.Sandboxed)
+	rf := "node_modules"
+	p.Facts.ResolveFrom = &rf
+	a.Writer = nil
+	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) {
+		return plugin.PlanResponse{}, errors.New("Cannot find module")
+	}
+	call, _, why := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+	if call == nil {
+		t.Fatalf("no call: %q", why)
+	}
+	text := "{}"
+	if _, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: "pkg/x.js", Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig}); err == nil {
+		t.Fatal("no error")
+	}
+	if len(sb.released) != 1 || sb.released[0].Dir != "/cache/scratch/run-1" {
+		t.Errorf("released %+v, want the made folder alone", sb.released)
+	}
+}
+
 // unlisted is a tree whose folder at cannot be listed.
 type unlisted struct {
 	port.Tree
@@ -254,7 +279,8 @@ func (u unlistedFS) ReadDir(name string) ([]fs.DirEntry, error) {
 }
 
 // TestARecordLinksWhatTheCheckLinks: a record of a package's config is given
-// both dependency folders, with its files laid out as the project is.
+// both dependency folders, with its config and its fixtures, each at its given
+// name, below the config's folder, as the run finds them from there.
 // Planted: the nearest folder alone, or the files without the project's shape.
 func TestARecordLinksWhatTheCheckLinks(t *testing.T) {
 	t.Parallel()

@@ -607,3 +607,17 @@ func TestAHeldStepInAFolderOfTheMadeOneMayWriteTheMadeOne(t *testing.T) {
 		t.Errorf("read-only = %q, want exactly %q", h.ReadOnly, want)
 	}
 }
+
+// TestARunFolderOutsideTheMadeOneIsRefused: the folder a step runs in lies in
+// the folder it is granted, so a scratch folder that says another is not bound.
+// Planted: bound all the same (red).
+func TestARunFolderOutsideTheMadeOneIsRefused(t *testing.T) {
+	t.Parallel()
+	_, tl, s, _ := heldStep(t, private(t), private(t))
+	for _, made := range []string{filepath.ToSlash(private(t)), s.Scratch.Dir, s.Scratch.Dir + "-"} {
+		s.Scratch.Made = made
+		if _, err := tl.Bind(t.Context(), s); err == nil || !strings.Contains(err.Error(), "does not lie in") {
+			t.Errorf("bound with the made folder %s: %v", made, err)
+		}
+	}
+}
