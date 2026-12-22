@@ -10,8 +10,11 @@ console_allow: []
 # holds the count to the registry.
 shared_allowances: 15
 
-# The exported types of internal/core/api (gate/api-types.txt): the count only
-# falls, and a test holds it to the list.
+# The exported types of internal/core/api (gate/api-types.txt): the count falls
+# as types are deleted, and rises only by a ruling that names each new type,
+# with its reason in the list. A test holds the count to the list and the list
+# to the declared types; review holds the ruling and the reason for a rise, since
+# no test reads the merge base or asks for one.
 api_types: 118
 
 # The caps with no boundary test yet (gate/caps-owed.txt): the count only falls,
