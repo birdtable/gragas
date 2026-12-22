@@ -52,11 +52,11 @@ func extendsOf(e *mc.RulebookExtends) *model.Extends {
 	}
 	// the bundle is another party's file, and git also takes a path, so only an
 	// address a release may carry is read; any other is none
-	source := string(e.Source)
-	if !model.PortableSource(source) {
-		source = ""
+	source, refused := string(e.Source), false
+	if source != "" && !model.PortableSource(source) {
+		source, refused = "", true
 	}
-	return &model.Extends{Rulebook: string(e.Rulebook), Version: string(e.Version), Source: source, ContentHash: model.Digest(e.ContentHash)}
+	return &model.Extends{Rulebook: string(e.Rulebook), Version: string(e.Version), Source: source, SourceRefused: refused, ContentHash: model.Digest(e.ContentHash)}
 }
 
 func ruleRead(r mc.Rule) model.Rule {
@@ -171,7 +171,7 @@ func scopeRead(s *mc.RuleScope) *model.RuleScope {
 	}
 	return &model.RuleScope{
 		Parts: mapped(s.Parts, func(v mc.Slug) string { return string(v) }),
-		Paths: mapped(s.Paths, func(v mc.Text) string { return string(v) }),
+		Paths: mapped(s.Paths, func(v mc.Path) string { return string(v) }),
 		Kinds: mapped(s.Kinds, func(v mc.Slug) string { return string(v) }),
 	}
 }

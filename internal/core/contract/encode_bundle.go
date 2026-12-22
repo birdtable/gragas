@@ -147,7 +147,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 	// the release's assets are the files a project imports from it, each
 	// accepted by its digest: its presets
 	doc.Release.Assets = listed(mapped(b.Presets, func(x model.BundlePreset) mc.ReleaseAssets {
-		return mc.ReleaseAssets{Path: mc.Text(x.Path), Digest: mc.Digest(x.Digest)}
+		return mc.ReleaseAssets{Path: mc.Path(x.Path), Digest: mc.Digest(x.Digest)}
 	}))
 	doc.Release.CheckerCode = mapped(b.Code, func(c model.CheckerRecord) mc.ReleaseCheckerCode {
 		return mc.ReleaseCheckerCode{Name: mc.Slug(c.Name), Publisher: mc.Text(c.Publisher), Digest: mc.Digest(c.Digest)}
@@ -312,7 +312,7 @@ func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
 	if s := r.Scope; s != nil {
 		out.Scope = &mc.RuleScope{
 			Parts: mapped(s.Parts, func(v string) mc.Slug { return mc.Slug(v) }),
-			Paths: mapped(s.Paths, func(v string) mc.Text { return mc.Text(v) }),
+			Paths: mapped(s.Paths, func(v string) mc.Path { return mc.Path(v) }),
 			Kinds: mapped(s.Kinds, func(v string) mc.Slug { return mc.Slug(v) }),
 		}
 	}
@@ -361,7 +361,7 @@ func exemptionsOf(in []model.Exemption) []mc.RuleExemptions {
 	var out []mc.RuleExemptions
 	for _, e := range in {
 		for _, p := range e.Paths {
-			out = append(out, mc.RuleExemptions{Path: mc.TextOrEmpty(p), Reason: mc.Reason(e.Reason)})
+			out = append(out, mc.RuleExemptions{Path: mc.PathOrEmpty(p), Reason: mc.Reason(e.Reason)})
 		}
 		for _, k := range e.Kinds {
 			out = append(out, mc.RuleExemptions{Kind: slugOrNil(k), Reason: mc.Reason(e.Reason)})
@@ -440,7 +440,7 @@ func (w *bundleWriter) binding(rule model.RuleID, x model.Binding) mc.Binding {
 		Rung:       mc.Rung(x.Rung),
 		RunPoint:   mc.RunPoint(x.RunPoint),
 		Remedy:     mc.TextOrEmpty(x.Remedy),
-		PairPath:   mc.TextOrEmpty(x.PairPath),
+		PairPath:   mc.PathOrEmpty(x.PairPath),
 		Checker:    slugOrNil(x.Checker),
 	}
 	if len(x.Options) > 0 {

@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/document-report.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Contract, Digest, Id, Semver, Slug, Standing, Text, TextOrEmpty, Timestamp, Versions } from "./common.gen.js";
+import { Contract, Digest, Id, Path, Semver, Slug, Standing, Text, TextOrEmpty, Timestamp, Versions } from "./common.gen.js";
 import { Baseline } from "./entity-baseline.gen.js";
 import { Release } from "./entity-release.gen.js";
 import { Waiver } from "./entity-waiver.gen.js";
@@ -63,7 +63,7 @@ export const ReportDocumentRenderingsState = z.enum(["stale", "edited"]);
 export type ReportDocumentRenderingsState = z.infer<typeof ReportDocumentRenderingsState>;
 
 export const ReportDocumentRenderings = z.strictObject({
-  path: Text,
+  path: Path,
   state: ReportDocumentRenderingsState,
 });
 export type ReportDocumentRenderings = z.infer<typeof ReportDocumentRenderings>;

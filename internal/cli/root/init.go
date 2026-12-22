@@ -49,10 +49,11 @@ func (s *session) initCmd(ctx context.Context) *cobra.Command {
 project nor a rulebook it asks which. A rulebook gets its
 identity, its structure and a first history entry, and the
 two lines that wire the guard are printed for you to add.
-A project gets a pin, a lock that records your yes and a state
-file, for the release you name by where it is (--from), its
-version and the hash its tree must have, as the maintainer
-states it. At a terminal it then asks which parts to follow, as
+A project gets a pin, a lock, a state file and a history line
+that records your yes, for the release you name by where it is
+(--from) and its version. The hash its tree must have is read
+from the tag's message; where none states it, --content-hash
+gives it. At a terminal it then asks which parts to follow, as
 a numbered list by layer, and the plan says how many rules apply.
 
 Without --apply it prints the plan and writes nothing in the

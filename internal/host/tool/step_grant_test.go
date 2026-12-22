@@ -73,8 +73,8 @@ func TestAStepNamesItsProgramByGrant(t *testing.T) {
 
 // TestAGrantIsFoundInItsOrder (item 2): the settings before the grant's own
 // place, the grant's place before the tools file, the tools file when it is
-// the only one; a pinned find never takes the grant's place and names it as
-// not tried; a Found grant is found in the settings and the tools file alone.
+// the only one; a pinned find never takes the grant's place and names it,
+// saying whether a program is there; a Found grant is found in the settings and the tools file alone.
 func TestAGrantIsFoundInItsOrder(t *testing.T) {
 	t.Parallel()
 	root := private(t)
@@ -122,8 +122,8 @@ func TestAGrantIsFoundInItsOrder(t *testing.T) {
 		tl := over(nil, nil)
 		_, err := tool.LocateGrant(tl, t.Context(), model.Root(root), atGrant(), "lint-a", true)
 		var nf *tool.NotFound
-		if !errors.As(err, &nf) || !errors.Is(err, fs.ErrNotExist) || !strings.Contains(strings.Join(nf.Tried, "\n"), "grant "+own+" (not tried") {
-			t.Fatalf("LocateGrant = %v, want a NotFound naming the grant's place as not tried", err)
+		if !errors.As(err, &nf) || !errors.Is(err, fs.ErrNotExist) || !strings.Contains(strings.Join(nf.Tried, "\n"), "grant "+own+" (it is there, and a pinned find takes no program below") {
+			t.Fatalf("LocateGrant = %v, want a NotFound naming the grant's place as there and not taken", err)
 		}
 		if len(tl.Ran()) != 0 {
 			t.Errorf("a pinned find ran the grant's place: %+v", tl.Ran())

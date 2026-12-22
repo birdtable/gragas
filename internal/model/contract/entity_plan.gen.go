@@ -127,9 +127,10 @@ func (v *PlanChanges) fromAt(c canon.Value, at string) error {
 
 // PlanWrites is has the shape the schema gives it.
 type PlanWrites struct {
+	// relative to the repository, with slashes.
 	// Display only.
 	// Since contract 1.0.
-	Path Text `json:"path"`
+	Path Path `json:"path"`
 	// Display only.
 	// Since contract 1.0.
 	What Text `json:"what"`
@@ -154,7 +155,7 @@ func (v *PlanWrites) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "path", &v.Path, readVia[Text]),
+		field(o, at, "path", &v.Path, readVia[Path]),
 		field(o, at, "what", &v.What, readVia[Text]),
 	)
 }
@@ -277,9 +278,10 @@ func (v *PlanRenderingsWhat) fromAt(c canon.Value, at string) error {
 
 // PlanRenderings is has the shape the schema gives it.
 type PlanRenderings struct {
+	// relative to the repository, with slashes.
 	// Display only.
 	// Since contract 1.0.
-	Path Text `json:"path"`
+	Path Path `json:"path"`
 	// Display only.
 	// Since contract 1.0.
 	What PlanRenderingsWhat `json:"what"`
@@ -304,7 +306,7 @@ func (v *PlanRenderings) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "path", &v.Path, readVia[Text]),
+		field(o, at, "path", &v.Path, readVia[Path]),
 		field(o, at, "what", &v.What, readVia[PlanRenderingsWhat]),
 	)
 }

@@ -53,8 +53,10 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 			switch {
 			case named == source && err != nil:
 				t.Errorf("resolved through the named parent: %v", err)
-			case named != source && (err == nil || !strings.Contains(err.Error(), "names no source")):
+			case named == "" && (err == nil || !strings.Contains(err.Error(), "names no source")):
 				t.Errorf("resolved with no source: %v, want not ready saying the release names none", err)
+			case named != "" && named != source && (err == nil || !strings.Contains(err.Error(), "identity.extends.source") || strings.Contains(err.Error(), named)):
+				t.Errorf("resolved with a source in another form: %v, want it refused by the field's name and the value not said", err)
 			}
 		})
 	}

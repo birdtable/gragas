@@ -97,6 +97,13 @@ func CacheVersion(build string) string { return digest.Hex([]byte(build)) }
 func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book) (model.Resolved, error) {
 	var parents []model.ChainLayer
 	rel, err := parentBundle(ctx, p, ask.Releases, book)
+	// a project's commands fetch the pin's release only, so the line that
+	// fetches a rulebook's parent cannot help here and is not named
+	if pe, ok := errors.AsType[*ParentError](err); ok && pe.Next == FetchParentLine {
+		pin, _ := parentPin(book)
+		return model.Resolved{}, &ParentError{Err: pe.Err, Msg: fmt.Sprintf("the parent %s is not in the releases cache: release %s of %s from %s, held to content hash %s, is missing, and this version of gragas does not fetch a release's parent in a project",
+			pin.name(), pin.version, pin.rulebook, pin.source, pin.hash)}
+	}
 	if err != nil {
 		return model.Resolved{}, err
 	}

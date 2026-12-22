@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -60,9 +61,14 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 	ends(t, "check with no breach", run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
 	ends(t, "status", run(t, dir, env, "status"), 0, "base.errors.1")
 	// the bundle names where the parent is fetched from, so explain asks for it
-	// by name; no journey can fetch an https:// address
-	ends(t, "explain", run(t, dir, env, "explain", "base.errors.1"), 4, "not ready", "fixture-parent 0.9.0", "gragas fetch --apply")
-	ends(t, "tools", run(t, dir, env, "tools"), 4, "not ready", "fixture-parent 0.9.0", "gragas fetch --apply")
+	// by name and says it is not fetched; no journey can fetch an https:// address
+	ends(t, "explain", run(t, dir, env, "explain", "base.errors.1"), 4, "not ready", "fixture-parent 0.9.0", "does not fetch")
+	ends(t, "tools", run(t, dir, env, "tools"), 4, "not ready", "fixture-parent 0.9.0", "does not fetch")
+	for _, name := range []string{"check", "status", "explain", "tools", "coverage"} {
+		if r := run(t, dir, env, name); strings.Contains(flat(r.stdout+r.stderr), "gragas fetch") {
+			t.Errorf("%s names gragas fetch, which fetches no parent in a project:\n%s%s", name, r.stdout, r.stderr)
+		}
+	}
 	ends(t, "coverage", run(t, dir, env, "coverage"), 0, "done")
 	// the release makes no golangci-lint preset, and says so once it is read
 	ends(t, "preset", run(t, dir, env, "preset"), 4, "preset")
