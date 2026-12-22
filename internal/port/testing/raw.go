@@ -68,9 +68,15 @@ func (o *opened) Raw(ctx context.Context, request []byte) ([]byte, error) {
 }
 
 // typed is the scripted answer of r's operation to its body, as canon's
-// tree; a body the operation's schema refuses is answered bug.
+// tree; a body the operation's schema refuses is answered bug, or, where it
+// names what the plugin does not serve, as the plugin answers that.
 func (o *opened) typed(ctx context.Context, r plugin.Request) (canon.Value, error) {
 	bad := func(err error) error {
+		if o.p.unserved != nil {
+			if err := o.p.unserved(r.Body); err != nil {
+				return err
+			}
+		}
 		return &plugin.CallError{Code: plugin.CodeBug, Message: "the body of " + string(r.Op) + " " + err.Error()}
 	}
 	switch r.Op {

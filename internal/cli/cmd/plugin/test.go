@@ -15,8 +15,10 @@ func testCmd(s kit.Session) *cobra.Command {
 		Use:   "test <bundle>",
 		Short: "Hold a plugin bundle to the conformance checks",
 		Long: `Reads the bundle at plugins/<name>/<version> and holds it to the
-conformance checks of the plugin design, numbered C1 to C24 so a failure
-names its check. This run holds checks C1 to C23: the bundle (the manifest,
+conformance checks of the plugin design, numbered C1 to C25 so a failure
+names its check. C24 holds gragas itself, so this run holds checks C1 to C23
+and C25: the manifest is held to what opening an installed plugin holds it
+to. It holds the bundle (the manifest,
 its contract and needs, its name, version and digest, its grants), the
 wire (each case's request), the evidence of each operation (recordings,
 planted and clean outputs, refusals, rank pairs) and how the plugin

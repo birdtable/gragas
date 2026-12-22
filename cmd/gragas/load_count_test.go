@@ -38,6 +38,15 @@ func loadsOf(t *testing.T, cfg config.Config, dir string, args ...string) (int, 
 // store beneath as the one that loads.
 func ranOver(ctx context.Context, t *testing.T, cfg config.Config, dir string, beneath port.Store, args ...string) (int, string) {
 	t.Helper()
+	return ranReading(ctx, t, cfg, dir, runStores{plain: beneath}, args...)
+}
+
+// runStores is the store that loads for a run, and the read commands' one.
+type runStores struct{ plain, read port.Store }
+
+// ranReading is ranOver over both stores of a run.
+func ranReading(ctx context.Context, t *testing.T, cfg config.Config, dir string, stores runStores, args ...string) (int, string) {
+	t.Helper()
 	var out, diag bytes.Buffer
 	o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
 	w := world(o, cfg)
@@ -45,9 +54,9 @@ func ranOver(ctx context.Context, t *testing.T, cfg config.Config, dir string, b
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}
-	w.Store = hoststore.Once(beneath)
+	w.Store = hoststore.Once(stores.plain)
 	code := runTree(ctx, root.Process{
-		Args: args, Stdout: &out, Config: cfg, Runs: hostfs.Runs{}, TOML: toml.Reader{}, World: w,
+		Args: args, Stdout: &out, Config: cfg, Runs: hostfs.Runs{}, TOML: toml.Reader{}, World: w, ReadStore: stores.read,
 		Contract: jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:  coreapi.LoadReaders(w.Assets), Tiers: coreapi.LoadTiers(w.Assets),
 		Diagnostics: d, History: historyFor(cfg), Remote: remoteFor(cfg, host), Medium: mediumFor(cfg, host),

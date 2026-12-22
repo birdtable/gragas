@@ -103,7 +103,7 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 // resolve_from, the folder a run links and the pinned packages found in it
 // (provedFolder). A tool whose folder cannot be keyed is noted in w.stuck,
 // and the other tools go on. The jobs are planned as RunHeld
-// keys the cells it writes, so a cell is stale under another engine, another
+// keys the cells it writes, so a cell is stale under another way of judging, another
 // level, other checker code or another bundle of its plugin.
 func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]model.PluginRef, jobs []proof.Job) error {
 	p, ask := w.p, w.ask
@@ -122,7 +122,7 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			}
 			d, bundle[j.Tool] = b.Locked, b.Locked
 		}
-		jobs[i].Engine, jobs[i].Checkers, jobs[i].Plugin = ask.Judge, code, d
+		jobs[i].Engine, jobs[i].Checkers, jobs[i].Plugin = proof.Judging, code, d
 		if j.Level == "" {
 			jobs[i].Level = ask.Level
 		}

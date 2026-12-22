@@ -1,0 +1,7 @@
+kind: Changed
+body: >-
+  **A large rulebook is read faster.** From about 40 rules, `gragas validate`, `explain`, `coverage` and `tools` keep a
+  copy of the rulebook's tables in the cache folder and read that, building it again when a rule file or gragas changes.
+  `check` and every run in CI load the files as before, and so do `release` and `prove`. `gragas cache list` shows the
+  copies, and `gragas cache clear` removes them all.
+time: 2026-12-22T13:15:00Z

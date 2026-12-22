@@ -350,7 +350,9 @@ func appliedEnding(ch Changer, what string) Ending {
 }
 
 // endOutcome ends a run on an outcome that wrote nothing it kept: nothing to do,
-// a refusal, or a failure, which names the run and says what was put back.
+// a refusal, or a failure, which names the run and says what was put back. A
+// failure over a release gragas refuses ends refused, and names the run and
+// what was put back too.
 func endOutcome(h Host, out coreapi.Outcome) int {
 	switch {
 	case out.Word == model.Done:
@@ -358,9 +360,14 @@ func endOutcome(h Host, out coreapi.Outcome) int {
 	case out.Refusal != nil:
 		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Steps: out.Refusal.Steps()})
 	}
-	what := "the run failed"
+	word, ended := model.Failed, "failed"
+	next, refused := coreapi.OverARefusedRelease(out)
+	if refused {
+		word, ended = model.Refused, "was refused"
+	}
+	what := "the run " + ended
 	if out.Failure != nil {
-		what = fmt.Sprintf("run %s failed (%s)", out.Failure.Run(), out.Failure.Kind())
+		what = fmt.Sprintf("run %s %s (%s)", out.Failure.Run(), ended, out.Failure.Kind())
 		if out.RolledBack {
 			what += ", and every file was put back as it was"
 		}
@@ -368,7 +375,7 @@ func endOutcome(h Host, out coreapi.Outcome) int {
 	if out.Cause != nil {
 		h.Fault(out.Cause)
 	}
-	return h.End(Ending{Word: model.Failed, What: what, Steps: model.StepsOf(out.Cause)})
+	return h.End(Ending{Word: word, What: what, Next: next, Steps: model.StepsOf(out.Cause)})
 }
 
 // fileWord is "file" or "files" for n.

@@ -415,12 +415,15 @@ func WithoutLoosening(rows []Counted) []Counted {
 	return slices.DeleteFunc(slices.Clone(rows), func(c Counted) bool { return c.Kind == KindLoosening })
 }
 
+// NoBaseSays starts the finding NoBase makes, which has a remedy of its own.
+const NoBaseSays = "were not counted: no merge base of "
+
 // NoBase is the finding that says the counts could not be taken against a
 // merge base: the history has none for rev, as a shallow clone's has not. It
 // names the depth that cures it, so a shallow checkout ends in a finding with
 // its fix and not in "not ready".
 func NoBase(rules RepoRules, rev, why string) Finding {
-	return found(rules, KeyDebt, "", 0, fmt.Sprintf("were not counted: no merge base of %s and HEAD in this clone (%s), as in a shallow checkout; fetch the whole history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow), or set base-ref to a ref this clone has", rev, why))
+	return found(rules, KeyDebt, "", 0, fmt.Sprintf(NoBaseSays+"%s and HEAD in this clone (%s), as in a shallow checkout; fetch the whole history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow), or set base-ref to a ref this clone has", rev, why))
 }
 
 // keyOfKind is the key a kind of counted line is reported under.

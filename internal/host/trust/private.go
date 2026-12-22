@@ -50,6 +50,13 @@ func Private(dir string, s Subject, who Who) (*os.Root, error) {
 	case !errors.Is(err, fs.ErrNotExist):
 		return nil, fmt.Errorf("lstat: %w", err)
 	}
+	return Closed(dir, s, who)
+}
+
+// Closed is Private for a folder whose content no other account may read:
+// go-files's judged private make whether dir is there or not, so one that is
+// there and another account reaches is refused, with its fix, never changed.
+func Closed(dir string, s Subject, who Who) (*os.Root, error) {
 	admin, err := group()
 	if err != nil {
 		return nil, &Failed{What: "the admin group could not be read, so the path of " + s.Name + " is not trusted", Err: err}

@@ -128,6 +128,15 @@ func verbCacheBlob() verb {
 		Max:  maxListing, Objects: true, NoAccount: true, Bare: true}, kinds: []gitrun.Kind{gitrun.OID()}}
 }
 
+// verbPlaced prints the object name of each file whose path is a line on
+// stdin, of its bytes as they are, one a line and in that order. It writes
+// no object, and gitrun runs every hash-object as a write.
+func verbPlaced() verb {
+	return verb{v: gitrun.Verb{Name: "placed-files",
+		Args: words("hash-object", "--no-filters", "--stdin-paths"),
+		Max:  maxListing, Objects: true, Stdin: true, Writes: true, NoAccount: true, Bare: true}}
+}
+
 // The fetches, one tag and nothing else: no tag but it, no submodule, no
 // FETCH_HEAD and no gc, every object checked, and no configuration of the
 // account's read. gitrun resets the credential helpers, the ssh command and

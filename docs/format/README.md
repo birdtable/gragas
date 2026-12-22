@@ -84,7 +84,9 @@ What moves between them, by file:
 | a tool's `checks` | a rule's `bindings` | a binding names its tool, target, key, severity, rung and run point |
 | none | `terms.yaml`, `decisions.yaml`, `exclusions.yaml`, the translations folder, `history.jsonl` | new in v3 |
 
-The table says what moves from format 2 to format 3 and is not an algorithm. No command makes the move.
+The table says what moves from format 2 to format 3 and is not an algorithm. No command makes the move: the files are moved by hand.
+
+The table names the YAML files, and `gragas init` writes tables, each one a file of its own name that ends in .jsonl. In that form `structure.yaml` is the tables `dimensions`, `tags` and `tag_relations`; a rules file is `rules`, `rule_reasoning`, `rule_sources`, `rule_relations`, `scopes`, `scope_tags`, `exemptions` and `exemption_sources`; a rule's bindings are `tools`, `bindings` and `binding_options`; and `sources.yaml`, `terms.yaml` and `decisions.yaml` are the tables of the same names.
 
 ## The conformance suite
 

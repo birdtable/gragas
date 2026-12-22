@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  **The `--apply` line of `gragas init`'s plan says what a person answered to init's questions,** so that line, typed
+  as printed, makes the project the plan showed.
+time: 2026-12-22T13:45:00.000000000+01:00

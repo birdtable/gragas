@@ -1,0 +1,10 @@
+$ gragas query DELETE FROM rules
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    a query is one SELECT that only reads the tables: it parses, it
+  changes nothing, it opens no file and no address, and it calls no function
+  that runs other SQL
+    gragas query --help
+--- stderr

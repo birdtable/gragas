@@ -40,7 +40,7 @@ func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, c
 		if err != nil {
 			return nil, planRefusal(err, pin, rs.Again)
 		}
-		held := bundleBook(r.doc)
+		held := r.book
 		if held.Identity.Name != m.Toward {
 			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the release pinned for the rule map toward %s is the rulebook %s", m.Toward, held.Identity.Name),

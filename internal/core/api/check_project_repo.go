@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -36,14 +37,18 @@ import (
 //
 // A key of the program that a rule of the pinned parts binds and none of the
 // three judges is a row of its own after theirs (unjudgedKeys).
-func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookReport, src fs.FS, ask ProjectAsk) RepoFindings {
+func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookReport, src fs.FS, ask repoAsk) RepoFindings {
 	rules := repoRules(rep.Book, l.Pin.Parts())
+	shipped, unread := shippedRows(ask.rulebook, ask.Readers.Rows)
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
 		Root: l.Root, Src: readFS{src}, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
-		Rules: rules, Counting: Countings(ask.Readers.Rows),
-		Shipped: shippedRows(p.Tree, l.Rulebook, ask.Readers.Rows), Pin: l.PinPath,
+		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
+		Shipped: shipped, Pin: l.PinPath,
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
+	if unread != nil {
+		out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: "the files the release ships were not counted: " + unread.Error()})
+	}
 	return out
 }
 
@@ -52,8 +57,8 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAudit) RepoFindings {
 	if !slices.ContainsFunc(repoKeys(), func(k string) bool { return a.Rules[k] != "" }) {
 		r := repoRun{}
-		r.row(audit.KeyNames, noNamesRule)
-		r.row(audit.KeyCounts, noCountRule)
+		r.row(audit.KeyNames, noNamesRule(a.Parts))
+		r.row(audit.KeyCounts, noCountRule(a.Parts))
 		return r.masked(nil)
 	}
 	if open == nil {
@@ -138,18 +143,31 @@ func namesRows(namesFile string, notices []model.Notice) []model.NotChecked {
 
 // shippedRows is the config files the pinned preset ships for each counted
 // tool, each read at presets/<tool>/<name> below the rulebook. A file the
-// rulebook does not ship is none.
-func shippedRows(tree port.Tree, book model.Root, rows []Reader) []ShippedFile {
+// rulebook does not ship is none; one that is not the file the release's list
+// holds is an error, and none is answered.
+func shippedRows(rulebook releaseAt, rows []Reader) ([]ShippedFile, error) {
 	var out []ShippedFile
 	for _, r := range rows {
 		if len(Countings([]Reader{r})) == 0 {
 			continue
 		}
 		for _, name := range r.Files {
-			if b, err := tree.Read(book, path.Join(presetsDir, r.Tool, name)); err == nil {
-				out = append(out, ShippedFile{Path: name, Text: string(b)})
+			b, err := rulebook.read(path.Join(presetsDir, r.Tool, name))
+			if errors.Is(err, errNotListed) {
+				continue
 			}
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, ShippedFile{Path: name, Text: string(b)})
 		}
 	}
-	return out
+	return out, nil
+}
+
+// repoAsk is the project check's ask and the release the repository checks
+// read its shipped files from.
+type repoAsk struct {
+	ProjectAsk
+	rulebook releaseAt
 }

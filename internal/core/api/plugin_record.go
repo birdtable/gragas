@@ -242,10 +242,7 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	if in.plan.Config == nil {
 		in.plan.Config = []plugin.Config{}
 	}
-	in.plan.Target = plugin.TargetSource
-	if len(m.Targets) > 0 {
-		in.plan.Target = m.Targets[0]
-	}
+	in.plan.Target = configTarget(m)
 	// A dependency folder holds code the tool loads, so a record whose config
 	// has one runs at the sandboxed level only, as the entries call does. The
 	// first config's folder that has one is linked.

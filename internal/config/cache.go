@@ -13,6 +13,18 @@ import (
 	"strings"
 )
 
+// Clearing says whether the age of a kind's entry counts when cache clear
+// removes it. It has no value for nothing said: a kind names one.
+type Clearing int
+
+// The two ways a clear goes through a kind.
+const (
+	// ClearsPastKeep leaves an entry younger than the keep age.
+	ClearsPastKeep Clearing = iota + 1
+	// ClearsAtAnyAge removes an entry whatever its age.
+	ClearsAtAnyAge
+)
+
 // CacheKind is one kind of kept thing.
 type CacheKind struct {
 	// Name is what a person types: journal, explain, config, releases.
@@ -32,6 +44,9 @@ type CacheKind struct {
 	// files at any depth below a folder it matches are the kind's: path.Match
 	// stops at a slash.
 	Nested bool
+	// Clears is whether the age of an entry counts for cache clear; cache list
+	// says it.
+	Clears Clearing
 }
 
 // CacheKinds are the kinds, in the order they are listed. Each one's Names
@@ -39,16 +54,21 @@ type CacheKind struct {
 func CacheKinds() []CacheKind {
 	return []CacheKind{
 		{Name: "journal", Holds: "the copies of what a run replaced, and the closed runs they belong to",
-			Place: InState, Names: []string{"*.files/journal", "*.files/lock", "*.files/holder", "*.files/copies/*/*"}, Journal: true, Built: true},
-		{Name: "explain", Holds: "the index that explain reads, one file for each project root", Place: InCache, Names: []string{ExplainFolder + "/*"}, Built: true},
-		{Name: "config", Holds: "the tools' effective config of each config set, one file for each project root", Place: InCache, Names: []string{ConfigFolder + "/*"}, Built: true},
-		{Name: "releases", Holds: "the rulebook releases fetched", Place: InCache, Names: []string{ReleasesFolder + "/*"}},
-		{Name: "scratch", Holds: "the folders a proof run prepares and removes, and any a stopped run left", Place: InCache, Names: []string{"scratch/*"}, Built: true, Nested: true},
+			Place: InState, Names: []string{"*.files/journal", "*.files/lock", "*.files/holder", "*.files/copies/*/*"}, Journal: true, Built: true, Clears: ClearsPastKeep},
+		{Name: "explain", Holds: "the index that explain reads, one file for each project root", Place: InCache, Names: []string{ExplainFolder + "/*"}, Built: true, Clears: ClearsPastKeep},
+		{Name: "config", Holds: "the tools' effective config of each config set, one file for each project root", Place: InCache, Names: []string{ConfigFolder + "/*"}, Built: true, Clears: ClearsPastKeep},
+		{Name: "releases", Holds: "the rulebook releases fetched", Place: InCache, Names: []string{ReleasesFolder + "/*"}, Clears: ClearsPastKeep},
+		// A clear removes every scratch folder no run holds, whatever its age.
+		{Name: "scratch", Holds: "the folders a proof run prepares and removes, and any a stopped run left", Place: InCache, Names: []string{"scratch/*"}, Built: true, Nested: true, Clears: ClearsAtAnyAge},
+		// A clear removes every file of the copy kind, whatever its age: a
+		// copy holds a whole rulebook, a private one among them. The last
+		// pattern is the file a write that was killed left aside.
+		{Name: "copy", Holds: "the copies of a large rulebook's tables that read commands load", Place: InCache, Names: []string{CopyFolder + "/*/*.duckdb", CopyFolder + "/*/*.duckdb.sha256", CopyFolder + "/*/.*.tmp"}, Built: true, Clears: ClearsAtAnyAge},
 		// A clear removes every folder of the tools kind, whatever its age,
 		// through the step runner: a module cache a tool keeps in it holds
 		// read-only folders, which go-files' removal of this account's own
 		// tree empties, following no link.
-		{Name: "tools", Holds: "the caches a plugin's grant keeps by its cache_vars, one folder for each plugin, version, grant and project", Place: InCache, Names: []string{ToolsFolder + "/*"}, Built: true, Nested: true},
+		{Name: "tools", Holds: "the caches a plugin's grant keeps by its cache_vars, one folder for each plugin, version, grant and project", Place: InCache, Names: []string{ToolsFolder + "/*"}, Built: true, Nested: true, Clears: ClearsAtAnyAge},
 	}
 }
 
@@ -64,6 +84,11 @@ func ToolsDir(cache string) string {
 	}
 	return filepath.ToSlash(filepath.Join(cache, ToolsFolder))
 }
+
+// CopyFolder is the folder of the cache the store's speed copies live in,
+// one folder for each version of their format. The store bounds it itself,
+// to the 8 newest copies.
+const CopyFolder = "copy"
 
 // ReleasesFolder is the folder of the cache the releases kind lives in: the
 // git Remote fetches a pinned release below ReleasesDir of the cache folder,
