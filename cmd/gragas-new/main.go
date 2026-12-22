@@ -35,14 +35,15 @@ func main() {
 	// Ctrl+C and SIGTERM are the kit's: its Main cancels the context the run is
 	// given, on every system.
 	os.Exit(term.Main(context.Background(), "gragas-new", os.Stderr, func(ctx context.Context, args []string) int {
-		return run(ctx, args, os.Stdout, os.Stderr)
+		return run(ctx, os.Environ(), args, os.Stdout, os.Stderr)
 	}))
 }
 
 const usage = "usage: gragas-new command [<group>] <verb> [--apply] [-C dir]\n       gragas-new check [-C dir] [--into folder]\n"
 
-// run is the program with its streams, so a test drives it without a process.
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// run is the program with its environment and streams, so a test drives it
+// without a process.
+func run(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
 	out, diag := &say.Speaker{W: stdout}, &say.Speaker{W: stderr}
 	if len(args) == 0 || (args[0] != "command" && args[0] != "check") {
 		diag.Text(usage)
@@ -69,7 +70,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			diag.Text(usage)
 			return exit.Usage
 		}
-		err = check(ctx, *dir, *into, out)
+		err = check(ctx, environ, *dir, *into, out)
 	}
 	if err != nil {
 		diag.Text("gragas-new: " + err.Error() + "\n")

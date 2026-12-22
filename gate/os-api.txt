@@ -574,7 +574,7 @@ os.Executable allow the path of the running program on every system
 os.Exit ban go.errors.4
 os.ExpandEnv ban arch.ports.24
 os.File.Chdir ban arch.ports.24
-os.File.Chmod later #1750 L6
+os.File.Chmod ban arch.ports.24
 os.File.Close allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os.File.Fd allow a raw descriptor, usable only through syscall, which is banned
 os.File.Seek allow the file API: a file's operations mean the same on every system, and its modes are row L6's
@@ -681,11 +681,11 @@ os.rootOpenFileNolog allow the file API: a file's operations mean the same on ev
 os/exec.Cmd ban cli.process.1
 os/exec.Cmd.CombinedOutput later #1750 L5
 os/exec.Cmd.Env later #1750 L5
-os/exec.Cmd.Environ later #1750 L5
+os/exec.Cmd.Environ ban arch.ports.24
 os/exec.Cmd.ExtraFiles ban arch.ports.24
 os/exec.Cmd.Output later #1750 L5
 os/exec.Cmd.Run later #1750 L5
-os/exec.Cmd.Start later #1750 L5
+os/exec.Cmd.Start ban arch.ports.24
 os/exec.Cmd.SysProcAttr ban arch.ports.24
 os/exec.Command ban cli.process.1
 os/exec.CommandContext ban cli.process.1
