@@ -158,6 +158,7 @@ func TestADocsProfileIsRefusedNamingTheLine(t *testing.T) {
 		line     int
 		says     string
 	}{
+		{`"type":`, `type:`, 5, "a profile is JSON"},
 		{`"rules.statement"`, `"rules.title"`, 4, "rules.title is no column"},
 		{`"rules.statement"`, `"lock_nothing.title"`, 4, "is no column"},
 		{`"rules.statement"`, `"upper(rules.statement)"`, 4, "no expression"},

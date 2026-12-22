@@ -1,7 +1,9 @@
 package coreapi
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -45,8 +47,25 @@ func LoadDocsProfile(ctx context.Context, p port.Ports, rb port.Rulebook, name s
 	if err != nil {
 		return none, nil, err
 	}
+	if line, ok := notJSON(data); ok {
+		return none, []format.Finding{{File: file, Line: line, Msg: "a profile is JSON, and this is not"}}, nil
+	}
 	profile, bad := format.ReadDocsProfile(file, name, data, has)
 	return profile, bad, nil
+}
+
+// notJSON answers the line where data stops being JSON.
+func notJSON(data []byte) (int, bool) {
+	var v any
+	err := json.Unmarshal(data, &v)
+	if err == nil {
+		return 0, false
+	}
+	at := len(data)
+	if syntax, ok := errors.AsType[*json.SyntaxError](err); ok {
+		at = min(at, int(syntax.Offset))
+	}
+	return 1 + bytes.Count(data[:at], []byte("\n")), true
 }
 
 // readDocsProfile reads file from the first root that holds it, else from the
