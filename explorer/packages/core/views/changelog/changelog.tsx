@@ -5,19 +5,21 @@
 // a reload finds the same state and each is a link a keyboard reaches. Nothing
 // is applied here: upgrade in the project applies a change after a yes.
 // `ChangelogRegion` is plain props and imports no data layer, so the element and
-// the iframe mount it with a bundle in hand (react.components.1);
+// the iframe mount it with the rows in hand (react.components.1);
 // `ChangelogPage` is the one orchestrator that asks the cache. Every word is the
 // message module's, every number and date the formatter's.
-import type { BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
 import {
+  dataRegion,
   destinationPath,
+  freshness,
   keys,
   retryLoad,
   type DataState,
   type Loaded,
+  type RowsDocumentValue,
 } from "../../data/index.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
@@ -33,7 +35,7 @@ import {
   ErrorFrame,
   Link,
 } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
+import { hasRelease } from "../../selectors/index.ts";
 import {
   changeKinds,
   changelogView,
@@ -45,8 +47,6 @@ import {
 } from "./selectors.ts";
 import "../../parts/base.css";
 import "./changelog.css";
-
-type Bundle = z.output<typeof BundleDocument>;
 
 export const changelogSearchSchema = z.strictObject({
   change: z.enum(changeKinds).optional(),
@@ -183,10 +183,14 @@ function Change({ row }: Readonly<{ row: ChangeRow }>): ReactElement {
         </dd>
         <dt>{say("changelog.change")}</dt>
         <dd>
-          <span data-part="changelog-kind">
-            <span aria-hidden="true">{row.leaves ? "× " : "· "}</span>
-            {say(`changelog.change.${row.change}`)}
-          </span>
+          {row.change === undefined ? (
+            <Dash reason={say("absent.none-recorded")} />
+          ) : (
+            <span data-part="changelog-kind">
+              <span aria-hidden="true">{row.leaves ? "× " : "· "}</span>
+              {say(`changelog.change.${row.change}`)}
+            </span>
+          )}
           {row.leaves && row.ruleView ? (
             <p className="gr-changelog-mark" role="note">
               {say("changelog.retired")}
@@ -256,7 +260,7 @@ function Release({ block }: Readonly<{ block: ReleaseBlock }>): ReactElement {
       </p>
       <ul className="gr-changelog-changes">
         {block.rows.map((row) => (
-          <Change key={`${row.entity}/${row.change}`} row={row} />
+          <Change key={`${row.entity}/${row.change ?? ""}`} row={row} />
         ))}
       </ul>
     </li>
@@ -264,10 +268,13 @@ function Release({ block }: Readonly<{ block: ReleaseBlock }>): ReactElement {
 }
 
 function Content({
-  bundle,
+  page,
   filters,
-}: Readonly<{ bundle: Bundle; filters: Filters }>): ReactElement {
-  const everything = changelogView(bundle);
+}: Readonly<{ page: RowsDocumentValue; filters: Filters }>): ReactElement {
+  if (!hasRelease(page.documents)) {
+    return <EmptyFrame title={say("absent.no-release")} />;
+  }
+  const everything = changelogView(page);
   if (everything.changeCount === 0) {
     return (
       <EmptyFrame title={say("changelog.no-changes")}>
@@ -275,7 +282,7 @@ function Content({
       </EmptyFrame>
     );
   }
-  const view = changelogView(bundle, filters);
+  const view = changelogView(page, filters);
   return (
     <>
       <p data-part="changelog-counts">
@@ -311,7 +318,7 @@ function Content({
 }
 
 export type ChangelogRegionProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<RowsDocumentValue>;
   /** The filters in the URL; none when absent. */
   filters?: Filters | undefined;
   onRetry: () => void;
@@ -358,27 +365,30 @@ export function ChangelogRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} filters={filters ?? {}} />
+        <Content page={region.value} filters={filters ?? {}} />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle the shell loaded and hands it down. */
+/** The page: reads the one cached rows the shell loaded and hands them down. */
 export function ChangelogPage({
   search,
 }: Readonly<{ search: z.output<typeof changelogSearchSchema> }>): ReactElement {
   const client = useQueryClient();
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
+    ...freshness,
   });
+  // A rulebook with no rule still has its changelog, so no rows are "empty".
+  const region = dataRegion("rows.json", rows, rows.dataUpdatedAt);
   return (
     <ChangelogRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={region}
       filters={search}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, region.file);
       }}
     />
   );

@@ -18,7 +18,24 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
   return {
     program: unstampedProgram,
     documents: {
-      changelog: [],
+      changelog: [...new Set(bundle.changelog.map((e) => e.release))].map(
+        (version) => {
+          const own = bundle.changelog.filter((e) => e.release === version);
+          return {
+            version,
+            date: own.find((e) => e.date !== null)?.date ?? "",
+            bump: own.find((e) => e.bump !== null)?.bump ?? "",
+            entries: own.map((e) => ({
+              entity: e.entity,
+              change: e.change,
+              sentence: e.sentence,
+              consumer_action: e.consumer_action,
+              remedy: e.remedy,
+              diff: e.diff ?? "",
+            })),
+          };
+        },
+      ),
       health: [],
       proof: [],
       rule_maps: bundle.rule_map.map((map) => ({

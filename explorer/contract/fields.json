@@ -118,26 +118,6 @@
       ]
     },
     {
-      "view": "changelog",
-      "reads": [
-        {
-          "document": "bundle",
-          "fields": [
-            "changelog[].bump",
-            "changelog[].change",
-            "changelog[].consumer_action",
-            "changelog[].date",
-            "changelog[].diff",
-            "changelog[].entity",
-            "changelog[].release",
-            "changelog[].remedy",
-            "changelog[].sentence",
-            "rules[].id"
-          ]
-        }
-      ]
-    },
-    {
       "view": "attention",
       "reads": [
         {
