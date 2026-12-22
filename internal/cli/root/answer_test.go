@@ -41,6 +41,37 @@ func TestTheAnswersNextIsTheLineTheRunCarries(t *testing.T) {
 	}
 }
 
+// TestTheAnswerHoldsTheStepsOfAFixAsOneString: the answer's next and its
+// error's hint are one string each, the steps of a fix joined by newlines,
+// and a fix of one step is that step byte for byte, as the bytes of the
+// document show. Risk: a script that reads next finds a list, or half a fix.
+// Planted: the steps joined by a space, or the first alone given.
+func TestTheAnswerHoldsTheStepsOfAFixAsOneString(t *testing.T) {
+	t.Parallel()
+	tree := (&session{rec: &recorder{}}).newRoot(t.Context())
+	cases := []struct {
+		name  string
+		steps []string
+		want  string
+	}{
+		{"one step", []string{"chmod o-w a.txt"}, `"chmod o-w a.txt"`},
+		{"two steps", []string{"chmod o-w a.txt", "chmod o-w b.txt"}, `"chmod o-w a.txt\nchmod o-w b.txt"`},
+	}
+	for _, c := range cases {
+		s := &session{rec: &recorder{}, ended: &ending{word: model.Refused, what: "others can write it", steps: c.steps}}
+		r := result(s, tree, nil, nil, exit.Refused)
+		doc, err := renderJSON(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range []string{"next", "hint"} {
+			if want := `"` + field + `": ` + c.want; !strings.Contains(string(doc), want) {
+				t.Errorf("%s: the document is %s, want %s in it", c.name, doc, want)
+			}
+		}
+	}
+}
+
 // TestAMistypedLineCarriesTheLineItSays proves each usage message carries the
 // one line it says in backticks, so the answer's next is the line a person
 // reads on stderr.

@@ -1,0 +1,9 @@
+kind: Fixed
+body: >-
+  **A fix that takes several commands prints one command a line.** On Windows,
+  taking another account's access off a file takes two `icacls` commands, and
+  gragas printed them on one line with a literal `\n` between them, which no
+  shell runs. Each step is now a line of its own, to paste as it stands, on a
+  terminal, in a pipe and in the accessible form. `--json` is unchanged: `hint`
+  and `next` stay one string, the steps joined by newlines.
+time: 2026-12-22T10:30:00.00000Z

@@ -77,7 +77,7 @@ func (h planHost) Say(line string)        { h.s.say(line) }
 func (h planHost) Diag(label, msg string) { h.s.diag(label, msg) }
 func (h planHost) Die(msg string) int     { return h.s.die("%s", msg) }
 func (h planHost) End(e run.Ending, lead ...model.Block) int {
-	return h.s.end(ending{word: e.Word, what: e.What, next: e.Next}, lead...)
+	return h.s.end(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps}, lead...)
 }
 func (h planHost) Ask(ctx context.Context, prompt string) (string, error) {
 	return h.s.p.World.Terminal.Ask(ctx, prompt)

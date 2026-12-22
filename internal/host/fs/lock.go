@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -404,7 +405,7 @@ func stateSubject() hosttrust.Subject {
 // is its own.
 func stateRefusal(dir string, err error) error {
 	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-		return fmt.Errorf("the state folder %s is not trusted, so nothing is made or taken in it: %w: %s", dir, err, u.Fix)
+		return fmt.Errorf("the state folder %s is not trusted, so nothing is made or taken in it: %w: %s", dir, err, strings.Join(u.Fix, "\n"))
 	}
 	return err
 }

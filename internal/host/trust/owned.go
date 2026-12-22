@@ -49,8 +49,8 @@ type Owned struct {
 	Path string
 	// Why says what is wrong, as the end of "the settings file <path> ...".
 	Why string
-	// Fix is the line that fixes it, "" when there is none to type.
-	Fix string
+	// Fix is the lines that fix it, one a step, none when there is none to type.
+	Fix []string
 	// Reason is which refusal it is, told by go-files' error and never by its
 	// words, for a reader that must not print Why or Fix, which name the path.
 	Reason Reason
@@ -115,7 +115,7 @@ func (o *Owned) Unwrap() error { return o.err }
 
 // Refusal is what is wrong and the line that fixes it, which config's
 // reader reads without importing this package.
-func (o *Owned) Refusal() (why, fix string) { return o.Why, o.Fix }
+func (o *Owned) Refusal() (why, fix string) { return o.Why, strings.Join(o.Fix, "\n") }
 
 // ReadOwned reads the whole file at path when this account owns it, or
 // root does, or on Windows the Administrators group, and neither its group
@@ -217,14 +217,14 @@ func aboveOwned(path, dir string, u *Unsafe) *Owned {
 		// A mount of the variable the walk refused as an entry: the mount is
 		// why, in the words and with the fix the read gives it, since the
 		// mounts setting is in the file this refuses.
-		return &Owned{Path: path, Why: "is read with the mounts " + MountsVar + " names, and " + u.Observed, Fix: readMountEntryFix, Reason: MountEntry, err: errors.Join(gotrust.ErrMountEntry, u)}
+		return &Owned{Path: path, Why: "is read with the mounts " + MountsVar + " names, and " + u.Observed, Fix: []string{readMountEntryFix}, Reason: MountEntry, err: errors.Join(gotrust.ErrMountEntry, u)}
 	case u.Unjudged:
 		// A name whose writers the walk cannot judge: a disk whose owners
 		// go-files does not judge, or a volume that ignores ownership. The
 		// disk is why, not another account, and the read gives it OnMount
 		// and readMountFix, since the mounts setting is in the file this
 		// refuses.
-		return &Owned{Path: path, Why: "is below a name on a disk whose owners are not judged: " + u.Observed, Fix: readMountFix, Reason: OnMount, err: errors.Join(gotrust.ErrMount, u)}
+		return &Owned{Path: path, Why: "is below a name on a disk whose owners are not judged: " + u.Observed, Fix: []string{readMountFix}, Reason: OnMount, err: errors.Join(gotrust.ErrMount, u)}
 	case u.NotPlain:
 		// A name on the way that is no folder: on Windows a path that names
 		// a device or a pipe, refused before anything is opened, so the read
@@ -234,8 +234,8 @@ func aboveOwned(path, dir string, u *Unsafe) *Owned {
 		return &Owned{Path: path, Why: "is below a name that is not a folder: " + u.Observed, Reason: NotRegular, err: errors.Join(gotrust.ErrNotPlain, u)}
 	}
 	fix := u.Fix
-	if fix == "" {
-		fix = "make " + dir + " this account's only, or move the file to a folder that is"
+	if len(fix) == 0 {
+		fix = []string{"make " + dir + " this account's only, or move the file to a folder that is"}
 	}
 	return &Owned{Path: path, Why: "is below a name another account can change: " + u.Observed, Fix: fix, Reason: FolderAbove, err: errors.Join(gotrust.ErrNotOwners, u)}
 }
@@ -270,26 +270,26 @@ func owned(path, me string, err error) error {
 	if !errors.As(err, &u) || errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	o := &Owned{Path: path, Why: strings.TrimPrefix(u.Observed, path+" "), Fix: fixLine(u.Fix), Reason: reasonOf(path, err), err: err}
+	o := &Owned{Path: path, Why: strings.TrimPrefix(u.Observed, path+" "), Fix: fixSteps(u.Fix), Reason: reasonOf(path, err), err: err}
 	switch {
 	case errors.Is(err, gotrust.ErrMountEntry):
 		// go-files judged a folder of the variable before it opened the
 		// file: the mount the person named is why, not the
 		// file, so its words name the mount and the variable.
-		o.Why, o.Fix = "is read with the mounts "+MountsVar+" names, and "+mountEntry(u).Observed, readMountEntryFix
+		o.Why, o.Fix = "is read with the mounts "+MountsVar+" names, and "+mountEntry(u).Observed, []string{readMountEntryFix}
 	case errors.Is(err, gotrust.ErrMount):
 		// ErrMount wraps ErrNotOwners, and no owner is why: the disk is. The
 		// mounts setting is in the file this refuses, so only the variable
 		// can let it be read.
-		o.Fix = readMountFix
+		o.Fix = []string{readMountFix}
 	case errors.Is(err, gotrust.ErrNotOwners):
 		// go-files names only the owner it was asked for, this account.
 		by, _, _ := strings.Cut(o.Why, ", not by ")
-		o.Why, o.Fix = notMine(by, me), fixLine(gotrust.Fix{Path: path, Owner: me})
+		o.Why, o.Fix = notMine(by, me), fixSteps(gotrust.Fix{Path: path, Owner: me})
 	case errors.Is(err, gotrust.ErrNotPlain) && isLink(path):
 		// go-files opened the name with no link followed; the name is told
 		// apart from a pipe or a folder by its own entry, for the words only.
-		o.Fix = unlink
+		o.Fix = []string{unlink}
 	}
 	return o
 }

@@ -110,7 +110,7 @@ func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) in
 	case err != nil:
 		return notReady(s, err)
 	case ref != nil:
-		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Next: ref.Hint()})
+		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
 	if s.JSON() {
 		s.Document(coreapi.CheckDoc(r, Limit))

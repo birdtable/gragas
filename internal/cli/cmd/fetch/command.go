@@ -196,7 +196,7 @@ func release(f model.Fetch) string {
 // load, else gragas version.
 func ended(s kit.Session, err error) int {
 	if ref, ok := coreapi.AsRefusal(err); ok {
-		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Next: ref.Hint()})
+		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
 	if said, ok := errors.AsType[kit.Said](err); ok {
 		return s.End(kit.Ending{Word: model.Failed, What: said.What})

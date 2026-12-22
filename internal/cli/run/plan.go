@@ -63,10 +63,11 @@ type Closer interface {
 type presetsUnwritten interface{ PresetsUnwritten() []string }
 
 // An Ending is how a run ends: its closing word, what happened and the next
-// line to run.
+// line to run. Steps is a refusal's fix, one line a step, in place of Next.
 type Ending struct {
 	Word       model.Word
 	What, Next string
+	Steps      []string
 }
 
 // A Host is what the root gives a plan: the screen, the diagnostics, the
@@ -361,7 +362,7 @@ func endOutcome(h Host, out coreapi.Outcome) int {
 	case out.Word == model.Done:
 		return h.End(Ending{Word: model.Done, What: "nothing to do"})
 	case out.Refusal != nil:
-		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Next: out.Refusal.Hint()})
+		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Steps: out.Refusal.Steps()})
 	}
 	what := "the run failed"
 	if out.Failure != nil {

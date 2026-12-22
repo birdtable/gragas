@@ -38,10 +38,10 @@ func everyWord(t *testing.T) []term.Ending {
 	t.Helper()
 	var out []term.Ending
 	for _, w := range model.Words() {
-		next := ""
+		var next []string
 		switch w {
 		case model.Usage, model.Busy, model.NotReady, model.Refused, model.Declined:
-			next = "gragas " + strings.ReplaceAll(string(w), " ", "-") + " --help"
+			next = []string{"gragas " + strings.ReplaceAll(string(w), " ", "-") + " --help"}
 		}
 		out = append(out, term.Ending{Word: w, What: "what happened to the run, in its own terms", Next: next})
 	}
@@ -194,7 +194,7 @@ func TestAPaintedTableLinesUpAsAPlainOne(t *testing.T) {
 // kit's sequences when the look is rich and bare when it is not.
 func TestAColourTerminalPaintsAndAPipeDoesNot(t *testing.T) {
 	t.Parallel() // each draw is a session of its own (look.go draw)
-	e := term.Ending{Word: model.Findings, What: "2 problems", Next: ""}
+	e := term.Ending{Word: model.Findings, What: "2 problems"}
 	if plain := (term.Look{}).Closing(e); strings.Contains(plain, "\x1b") {
 		t.Errorf("a pipe was painted: %q", plain)
 	}
@@ -252,7 +252,7 @@ func TestTheCommandTreeSaysNumbersAsTheKitDoes(t *testing.T) {
 func TestADoneThatWaitsShowsTheLineToType(t *testing.T) {
 	t.Parallel() // each draw is a session of its own (look.go draw)
 	l := term.Look{Width: 80}
-	got := l.Closing(term.Ending{Word: model.Done, What: "nothing was written yet", Next: "gragas gen --apply"})
+	got := l.Closing(term.Ending{Word: model.Done, What: "nothing was written yet", Next: []string{"gragas gen --apply"}})
 	if !strings.HasSuffix(got, "nothing was written yet\n    gragas gen --apply\n") {
 		t.Errorf("Closing = %q, want the apply line under the word", got)
 	}

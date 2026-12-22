@@ -25,8 +25,11 @@ func TestTheCommandPrintsTheFolderOrTheWalksMessage(t *testing.T) {
 	}{
 		{"a trusted folder", func() (string, error) { return "/t/gragas-1/tmp", nil }, 0, "/t/gragas-1/tmp\n", ""},
 		{"a folder the walk refuses", func() (string, error) {
-			return "", &hosttrust.Unsafe{Observed: "the folder /h/.cache can be written by its group", Fix: "chmod g-w /h/.cache"}
-		}, 1, "", "the temp folder is not trusted: the folder /h/.cache can be written by its group\n  fix: chmod g-w /h/.cache"},
+			return "", &hosttrust.Unsafe{Observed: "the folder /h/.cache can be written by its group", Fix: []string{"chmod g-w /h/.cache"}}
+		}, 1, "", "the temp folder is not trusted: the folder /h/.cache can be written by its group\n  fix: chmod g-w /h/.cache\n"},
+		{"a fix of two steps, one a line", func() (string, error) {
+			return "", &hosttrust.Unsafe{Observed: "x", Fix: []string{"chmod g-w /h", "chmod o-w /h"}}
+		}, 1, "", "not trusted: x\n  fix: chmod g-w /h\n  fix: chmod o-w /h\n"},
 		{"another error", func() (string, error) { return "", errors.New("disk full") }, 1, "", "gragas-tmp: disk full"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

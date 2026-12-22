@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
@@ -59,26 +60,30 @@ var (
 
 // A Refusal is a run that did nothing and says why: the word, what was
 // observed, the valid choices when the set is closed, and the line to type
-// (cli.errors.6). The fields are private so the constructor is the only way
-// to build one with a word and a hint.
+// (cli.errors.6), or the lines, one a step, when the fix takes more than one.
+// The fields are private so the constructor is the only way to build one with
+// a word and a hint.
 type Refusal struct {
 	word     Word
 	observed string
 	valid    []string
-	hint     string
+	steps    []string
 }
 
 // NewRefusal builds a refusal. The word must be usage, busy, not ready,
-// refused or declined, and the hint, the line to type, must not be empty.
-// valid is the closed set of choices, nil when there is none.
-func NewRefusal(w Word, observed string, valid []string, hint string) (Refusal, error) {
+// refused or declined, and the hint, the line to type, must not be empty. A fix
+// of several steps gives each step as its own hint, in the order they are
+// typed, and none may be empty. A step is one line by where it stands in the
+// list, never by a newline in it, so a newline a path or a name holds starts no
+// step. valid is the closed set of choices, nil when there is none.
+func NewRefusal(w Word, observed string, valid []string, hint ...string) (Refusal, error) {
 	if !refusing(w) {
 		return Refusal{}, fmt.Errorf("%w: %q", ErrNotRefusing, string(w))
 	}
-	if hint == "" {
+	if len(hint) == 0 || slices.Contains(hint, "") {
 		return Refusal{}, ErrNoHint
 	}
-	return Refusal{word: w, observed: observed, valid: append([]string(nil), valid...), hint: hint}, nil
+	return Refusal{word: w, observed: observed, valid: append([]string(nil), valid...), steps: slices.Clone(hint)}, nil
 }
 
 // Word is the closing word the refusal ends on.
@@ -90,8 +95,12 @@ func (r Refusal) Observed() string { return r.observed }
 // Valid is the closed set of choices, a copy; empty when there is none.
 func (r Refusal) Valid() []string { return append([]string(nil), r.valid...) }
 
-// Hint is the line to type.
-func (r Refusal) Hint() string { return r.hint }
+// Steps is the lines to type, one a step, a copy: what a screen draws.
+func (r Refusal) Steps() []string { return slices.Clone(r.steps) }
+
+// Hint is the steps as the one string a JSON document holds, joined by
+// newlines. Nothing splits it again: Steps is the list.
+func (r Refusal) Hint() string { return strings.Join(r.steps, "\n") }
 
 // A Kind names how the engine failed, the "kind" of the JSON document, so a
 // script tells a failed run from a run with findings though both exit 1.

@@ -37,14 +37,14 @@ func TestTheTempFoldersRefusalsAreInTheWordsOfTheTempFolder(t *testing.T) {
 		t.Fatalf("the walk of a folder its group may write = %v: want go-files's *Unsafe with a fix", err)
 	}
 	var u *Unsafe
-	if err := refusal(fmt.Errorf("temp: %w", walked)); !errors.As(err, &u) || u.Observed != walked.Observed || u.Fix == "" {
+	if err := refusal(fmt.Errorf("temp: %w", walked)); !errors.As(err, &u) || u.Observed != walked.Observed || len(u.Fix) == 0 {
 		t.Errorf("the walk's refusal = %v: want an *Unsafe in its words with a fix", err)
 	}
-	if err := refusal(fmt.Errorf("/w/tmp: %w", gotrust.ErrInside)); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(u.Fix, "outside the work tree") {
+	if err := refusal(fmt.Errorf("/w/tmp: %w", gotrust.ErrInside)); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(strings.Join(u.Fix, "\n"), "outside the work tree") {
 		t.Errorf("ErrInside = %v: want an *Unsafe that names the work tree", err)
 	}
 	apart := gotrust.Unsafe{Path: "/w", Observed: "/w is a folder it is kept apart from"}
-	if err := refusal(fmt.Errorf("temp: %w", errors.Join(&apart, gotrust.ErrInside))); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(u.Fix, "outside the work tree") {
+	if err := refusal(fmt.Errorf("temp: %w", errors.Join(&apart, gotrust.ErrInside))); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(strings.Join(u.Fix, "\n"), "outside the work tree") {
 		t.Errorf("the walk's refusal by Who.Apart = %v: want an *Unsafe that names the work tree, with the fix of moving it", err)
 	}
 	other := errors.New("disk full")

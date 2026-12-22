@@ -67,7 +67,7 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 	case err != nil:
 		return notReady(s, err)
 	case ref != nil:
-		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Next: ref.Hint()})
+		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
 	word := p.Word()
 	if word == model.Done && p.FailOn(failOn) {

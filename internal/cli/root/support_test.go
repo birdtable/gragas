@@ -75,8 +75,8 @@ func said(s model.Screen) string {
 			b.WriteString("Add " + x.Flag + "\n")
 		case model.Closing:
 			b.WriteString(string(x.Word()) + " " + x.What() + "\n")
-			if x.Next() != "" {
-				b.WriteString(x.Next() + "\n")
+			for _, line := range x.Next() {
+				b.WriteString(line + "\n")
 			}
 		}
 	}

@@ -284,7 +284,7 @@ func TestADryRunShowsThePlanAndEndsDeclinedOnTheApplyLine(t *testing.T) {
 		t.Errorf("the block before the closing word is %T, want the dry-run footer", bl[len(bl)-2])
 	}
 	c, ok := bl[len(bl)-1].(model.Closing)
-	if !ok || c.Word() != model.Declined || c.Next() != initApply {
+	if !ok || c.Word() != model.Declined || !slices.Equal(c.Next(), []string{initApply}) {
 		t.Errorf("closing = %+v, want declined with the apply line", bl[len(bl)-1])
 	}
 }

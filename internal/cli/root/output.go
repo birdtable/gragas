@@ -17,9 +17,19 @@ import (
 // type, which is the answer's "next" whether or not the screen shows it. said
 // is the line to type when the sentence already says it, in backticks: the
 // answer's next when next is empty, and not drawn a second time under the word.
+// steps is a refusal's fix, one line a step, in place of next.
 type ending struct {
 	word             model.Word
 	what, next, said string
+	steps            []string
+}
+
+// lines is what is typed next, one line a step.
+func (e ending) lines() []string {
+	if len(e.steps) > 0 {
+		return e.steps
+	}
+	return []string{e.next}
 }
 
 // codeOf is the exit code a word ends the old commands on: the table of
@@ -34,7 +44,7 @@ func codeOf(w model.Word) int {
 // is drawn on standard error, since the SARIF document holds no closing word.
 func (s *session) end(e ending, lead ...model.Block) int {
 	s.ended = &e
-	closing, err := model.NewClosing(e.word, e.what, e.next)
+	closing, err := model.NewClosing(e.word, e.what, e.lines()...)
 	if err != nil {
 		return s.die("the run could not say how it ended: %v. %s", err, e.what)
 	}

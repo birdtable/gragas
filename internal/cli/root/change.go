@@ -66,7 +66,7 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		// a value no installed plugin ranks, or a plugin not approved
 		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
 	case ref != nil:
-		return s.end(ending{word: ref.Word(), what: ref.Observed(), next: ref.Hint()})
+		return s.end(ending{word: ref.Word(), what: ref.Observed(), steps: ref.Steps()})
 	case errors.Is(err, coreapi.ErrNotReady):
 		// validate names what is not ready: a file the engine cannot read; a
 		// parent not read at its pin names its own next line, the same
