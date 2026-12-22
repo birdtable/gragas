@@ -41,6 +41,8 @@ jobs:
           set -eu
           root=$(pwd -W)
           folder=.tools/playwright-1.65.0
+          # prepare installs a measured row's tree, which is not one of the two installs measured here
+          if test -e "$folder"; then mv "$folder" "$RUNNER_TEMP/browsers-prepared"; fi
           measure() {
             test ! -e "$folder"
             .tools/bin/gragas-dev.exe pnpm -C explorer --tools "$root/.tools/bin" --program node \
@@ -55,8 +57,6 @@ jobs:
           echo "first:  $one"
           echo "second: $two"
           test "$one" = "$two"
-          sed "s|^    windows/amd64: {unmeasured:.*|    windows/amd64: {tree: $one}|" tools.yaml > "$RUNNER_TEMP/tools.yaml"
-          cp "$RUNNER_TEMP/tools.yaml" tools.yaml
           .tools/bin/gragas-dev.exe browsers --platform windows/amd64
       - name: explorer-test-own
         if: ${{ !cancelled() && steps.measure.outcome == 'success' }}

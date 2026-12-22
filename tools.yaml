@@ -600,7 +600,8 @@ browsers:
     # which Playwright hands its own WebKit) fetches the pinned tree.
     linux/amd64: {tree: browsers2:942a55120ea2913e2b6607d095a5b81b997dc14cf2aad33f1cb373a69f1559a6, host: ubuntu26.04-x64}
     linux/arm64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
-    windows/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
+    # Measured on a windows-latest runner: two fresh installs, each into an empty folder, printed this digest.
+    windows/amd64: {tree: browsers2:5aaee1da146ca2ff2ca754b0389d75bf28466d86460d5d414e6bd6efa0377078}
 
 # The plugins the generated-presets member installs the way a user does:
 # each is a bundle a release of birdtable/gragas-plugins tagged,

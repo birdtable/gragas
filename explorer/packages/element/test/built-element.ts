@@ -7,21 +7,21 @@
 // runs beside it (the typecheck's write-nothing guard, at the landing's
 // concurrency) is a stray. Not node_modules either, whose files the test server
 // leaves unlinked to the libraries it prepares. The folder's real path is used,
-// since the server allows and serves a file by its real path, and the temp
-// folder is a link on some systems.
+// as the file system names it, since the server allows and serves a file by
+// that path: the temp folder is a link on some systems and a short name on
+// others. It is written with forward slashes, as Vite writes a module's id.
 import { realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, type Plugin } from "vite";
+import { build, normalizePath, type Plugin } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 // builtDir is the folder the build is written to, which the browser projects
 // allow their server to serve (vitest.config.ts).
-export const builtDir = join(
-  realpathSync(tmpdir()),
-  `gragas-element-build-${process.pid}`,
+export const builtDir = normalizePath(
+  join(realpathSync.native(tmpdir()), `gragas-element-build-${process.pid}`),
 );
 
 // The build leaves the host's libraries as bare imports, and the temp folder
@@ -56,7 +56,7 @@ export function builtElement(): Promise<string> {
     process.once("exit", () => {
       rmSync(builtDir, { recursive: true, force: true });
     });
-    return `/@fs${builtDir}/index.js`;
+    return `/@fs/${builtDir.replace(/^\//, "")}/index.js`;
   });
   return once;
 }
