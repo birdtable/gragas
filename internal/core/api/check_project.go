@@ -72,11 +72,11 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err := heldAtPin(p.Tree, l); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	out, err := checkProject(ctx, p, l, ask)
+	out, got, err := checkProject(ctx, p, l, ask)
 	if err != nil {
 		return out, err
 	}
-	if w := movedTagWarning(ctx, p, l, ask); w != "" {
+	if w := movedTagWarning(l, got); w != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: w})
 	}
 	return out, nil
@@ -84,22 +84,12 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 
 // movedTagWarning is the warning that the tag of the release the lock holds
 // names another commit than the lock keeps, "" when it does not, when the
-// lock holds no commit, or when the cached copy cannot be read here (the
-// check says so itself). No command fetches the lock's own release, so the
-// cache's copy is read again as init reads a fetched one (readPinned), with
-// the lock's commit in the want. The fingerprint still holds the release, so
-// this warns and ends nothing.
-func movedTagWarning(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) string {
-	commit := lockCommit(l, l.Records.Lock)
-	if commit == "" || ask.Releases.Cache == "" {
-		return ""
-	}
-	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: commit,
-		field: l.PinPath + ": content_hash"}
-	rs := ask.Releases
-	rs.Fetch = false
-	got, err := readPinned(ctx, p, rs, pin)
-	if err != nil || got.moved == nil {
+// lock holds no commit, or when no release was read from a bundle (got nil: a
+// folder pin, or a release with none). got is the copy the check read and
+// verified, with the lock's commit in the want (heldAtLock). The fingerprint
+// still holds the release, so this warns and ends nothing.
+func movedTagWarning(l project.Loaded, got *pinnedRelease) string {
+	if got == nil || got.moved == nil {
 		return ""
 	}
 	return fmt.Sprintf("warning: the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", l.Pin.Version, got.moved.Locked, got.moved.Now)
@@ -144,19 +134,22 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // not vouch for ends the run in the error it is (the run's Halt).
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
-func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
-	rep, _, err := projectBook(ctx, p, l, ask)
+//
+// The pinned release is read and verified once, by projectBook, and that copy
+// is returned: nil where the book was read from source files.
+func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, *pinnedRelease, error) {
+	rep, got, err := projectBook(ctx, p, l, ask)
 	if err != nil {
-		return model.ProjectCheck{}, err
+		return model.ProjectCheck{}, nil, err
 	}
 	engineRow, err := engineReady(rep.Book, ask.Engine)
 	if err != nil {
-		return model.ProjectCheck{}, err
+		return model.ProjectCheck{}, nil, err
 	}
 	keepIndex(ctx, p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
-		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)
+		return model.ProjectCheck{}, nil, fmt.Errorf("open the project to read: %w", err)
 	}
 	date := ""
 	if ask.Today != nil {
@@ -164,7 +157,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	units, walked, err := projectUnits(ctx, p.Tree, repo, l, ask)
 	if err != nil {
-		return model.ProjectCheck{}, projectNotReady(err)
+		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
 	sc := scopeBook(rep.Book, units, l.Pin.Kinds())
 	bs := sc.all
@@ -174,7 +167,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
 	if out, err = oldManifestChecks(ctx, p.Tree, repo, l, ask, out); err != nil {
-		return model.ProjectCheck{}, err
+		return model.ProjectCheck{}, nil, err
 	}
 	if engineRow != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: engineRow})
@@ -250,14 +243,14 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	installed, rows := installedChecks(ctx, p.Tree, l, units, ask, rep.Book.Identity.Tested)
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
-	out, unheld := placedChecks(ctx, p, repo, l, ask, out)
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got})
 	halt = errors.Join(halt, unheld)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
-	return oldRecordChecks(p.Tree, l, ask.Files, out), halt
+	return oldRecordChecks(p.Tree, l, ask.Files, out), got, halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
