@@ -269,7 +269,7 @@ export const view = {
       "The head carries the standing as a word and a symbol, and the trial mark as a hollow symbol with the word. A binding carries its observation the same way. A proof cell carries its result as a symbol and a word.",
   },
   differs: [
-    "The history section is on the rule view, as the hub ruled from the spec (S38 lists it). The canvas drew a history section only on its Changes and ProposedRule boards.",
+    "The history section is on the rule view, as the spec has it (S38 lists it). The canvas drew a history section only on its Changes and ProposedRule boards.",
     "Standing words: the spec's six, with a symbol beside each. The canvas drew a word on a coloured chip only.",
     "Marks (17.3): trial is drawn beside the standing. The canvas drew none.",
     "Tablet: drawn. The canvas had no tablet board for the rule view.",

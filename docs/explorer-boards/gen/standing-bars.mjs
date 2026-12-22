@@ -173,7 +173,7 @@ export const view = {
       "Each segment is a colour with its count, and the legend and table name every standing with its symbol and word. A standing is never told by colour alone: the segment also has a bottom rule in its own role colour and its count as text where it fits.",
   },
   differs: [
-    'This view is its own view, as the hub ruled from the spec (S38 lists standing bars as one of the twelve). The canvas folded standing into its coverage board as a "Colour by Standing" control.',
+    'This view is its own view, as the spec has it (S38 lists standing bars as one of the twelve). The canvas folded standing into its coverage board as a "Colour by Standing" control.',
     "Standing words: the spec's six (17.2). The canvas used Enforced, Planned, Advisory, Later and Proposed.",
     "Marks (17.3): counted beside the bars. The canvas drew none.",
     "Navigation: the view is under More, since the header names five of the twelve. The canvas header named Guides and Handbook, which are not explorer views.",
