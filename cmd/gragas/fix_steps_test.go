@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +10,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/term"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
@@ -95,10 +95,9 @@ func typed(t *testing.T, printed string) []string {
 	return out
 }
 
-// runLine gives line, as it was printed, to a shell it was quoted for, on the
-// shell's standard input as a person pastes it. It is first read back as one
-// command of the two that open or close a file of this account's, and never
-// sudo.
+// runLine runs the one command line holds, its words read back as the shell it
+// was quoted for reads them. It is one of the two that open or close a file of
+// this account's, and never sudo.
 func runLine(t *testing.T, line string) {
 	t.Helper()
 	d := shell.POSIX
@@ -109,17 +108,8 @@ func runLine(t *testing.T, line string) {
 	if err != nil || len(argv) == 0 {
 		t.Fatalf("the printed line %q is no one command: %v", line, err)
 	}
-	var c *exec.Cmd
-	switch argv[0] {
-	case "chmod":
-		c = exec.CommandContext(t.Context(), "sh")
-	case "icacls":
-		c = exec.CommandContext(t.Context(), "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "-")
-	default:
+	if argv[0] != "chmod" && argv[0] != "icacls" {
 		t.Fatalf("the printed line %q starts %s; want chmod or icacls, which this account may run on its own file", line, argv[0])
 	}
-	c.Stdin = strings.NewReader(line + "\n")
-	if out, err := c.CombinedOutput(); err != nil {
-		t.Fatalf("the printed line %q: %v: %s", line, err, out)
-	}
+	configtest.RunWords(t, argv)
 }
