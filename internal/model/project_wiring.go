@@ -9,6 +9,10 @@ const (
 	WiringImport WiringKind = "import"
 	// WiringInstall is the line that installs a tool.
 	WiringInstall WiringKind = "install"
+	// WiringSetting points a tool that cannot extend at a file init placed.
+	WiringSetting WiringKind = "setting"
+	// WiringRun is how a person runs a tool whose plugin says it apart.
+	WiringRun WiringKind = "run"
 	// WiringHook is a line a hook runs.
 	WiringHook WiringKind = "hook"
 	// WiringCI is the step the CI runs.
