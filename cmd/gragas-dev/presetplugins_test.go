@@ -589,7 +589,7 @@ func TestTheLockIsHeldToThePins(t *testing.T) {
 	if got := lockAgainstPins(lock, []pluginPin{other}); len(got) != 1 || !strings.Contains(got[0], "plugins/lock.json holds") || !strings.Contains(got[0], "and tools.yaml pins "+other.digest) {
 		t.Errorf("a pin of another digest: %q, want the lock's digest and the pin named", got)
 	}
-	if got := lockAgainstPins(lock, nil); len(got) != 1 || !strings.Contains(got[0], "pins no such plugin") {
+	if got := lockAgainstPins(lock, nil); len(got) != 1 || !strings.Contains(got[0], "plugins/lock.json holds") || !strings.Contains(got[0], "pins no such plugin") {
 		t.Errorf("a plugin nothing pins: %q, want it named", got)
 	}
 	missing := pin
