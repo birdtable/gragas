@@ -81,14 +81,15 @@ func (k kitSession) RuleRetire(ctx context.Context, cmd kit.Cmd, req model.Retir
 
 // planned is the plan of one rule word over the session's ports, as ruleStore asks for it.
 func planned[R any](ctx context.Context, s *session, plan func(context.Context, port.Ports, model.ChangeAsk, string, coreapi.Liner, R) (*model.RuleStorePlan, error), req R) rulePlanner {
-	return func(ask model.ChangeAsk, who string) (*model.RuleStorePlan, error) {
-		return plan(ctx, s.p.World, ask, who, recordLine, req)
+	return func(w port.Ports, ask model.ChangeAsk, who string) (*model.RuleStorePlan, error) {
+		return plan(ctx, w, ask, who, recordLine, req)
 	}
 }
 
-// A rulePlanner makes the plan of one rule word from what the session asks it
-// with and the person who makes the change.
-type rulePlanner func(ask model.ChangeAsk, who string) (*model.RuleStorePlan, error)
+// A rulePlanner makes the plan of one rule word from the session's ports, with
+// the history of this run, what the session asks it with and the person who
+// makes the change.
+type rulePlanner func(w port.Ports, ask model.ChangeAsk, who string) (*model.RuleStorePlan, error)
 
 // ruleWord is ruleStore for the command a rule word was run as.
 func (s *session) ruleWord(ctx context.Context, cmd kit.Cmd, mk rulePlanner) int {
@@ -126,7 +127,9 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 		// git itself failed: no setting of a name is the fix
 		return s.end(ending{word: model.Failed, what: "git could not say who makes the change: " + err.Error(), steps: model.StepsOf(err)})
 	}
-	plan, err := mk(model.ChangeAsk{Root: root, NamesFile: s.p.Config.NamesFile}, id.Name+" <"+id.Email+">")
+	w := s.p.World
+	w.History = h // promote counts the release tags
+	plan, err := mk(w, model.ChangeAsk{Root: root, NamesFile: s.p.Config.NamesFile}, id.Name+" <"+id.Email+">")
 	err = coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err)
 	if r, ok := coreapi.AsRefusal(err); ok {
 		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})

@@ -95,9 +95,12 @@ func (b *ruleStoreBook) tableRows(name string) ([]stepRow, error) {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		var s stepRow
-		id, _ := row["rule_id"].(string)
-		s.RuleID = model.RuleID(id)
-		s.DecisionID, _ = row["decision_id"].(string)
+		if id, ok := row["rule_id"].(string); ok {
+			s.RuleID = model.RuleID(id)
+		}
+		if d, ok := row["decision_id"].(string); ok {
+			s.DecisionID = d
+		}
 		if n, ok := row["trial_releases"].(float64); ok {
 			s.TrialReleases = int(n)
 		}

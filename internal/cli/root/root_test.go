@@ -163,7 +163,7 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "edit", "new", "retire", "waive", "withdraw"}) {
+	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "demote", "edit", "new", "promote", "retire", "waive", "withdraw"}) {
 		t.Errorf("writing commands = %v, want [baseline clear fixture fetch init recover add approve record upgrade preset prove release tag edit new retire waive withdraw]", writing)
 	}
 }

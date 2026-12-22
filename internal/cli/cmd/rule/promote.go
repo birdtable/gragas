@@ -36,8 +36,7 @@ what is missing.
 
 // demoteCmd is gragas rule demote.
 func demoteCmd(s kit.Session) *cobra.Command {
-	var reason string
-	c := &cobra.Command{
+	return reasonedCmd(s, &cobra.Command{
 		Use:   "demote <id>",
 		Short: "Take an active or trial rule back to proposed",
 		Long: `Take an active or trial rule back to proposed, its id kept, for
@@ -46,11 +45,19 @@ command it records. A proposed or a retired rule is refused.
 
   gragas rule demote <rule-id> --reason "no source holds"
   gragas rule demote <rule-id> --reason "no source holds" --apply`,
-		Args:        cobra.ExactArgs(1),
-		Annotations: map[string]string{"writes": "with --apply"},
-	}
+	}, func(cmd *cobra.Command, id model.RuleID, reason string) int {
+		return s.RuleDemote(cmd.Context(), cmd, model.DemoteStoredRule{ID: id, Reason: reason})
+	})
+}
+
+// reasonedCmd completes c as a change of one rule that is given its reason:
+// the rule's id, --reason and --apply.
+func reasonedCmd(s kit.Session, c *cobra.Command, run func(*cobra.Command, model.RuleID, string) int) *cobra.Command {
+	var reason string
+	c.Args = cobra.ExactArgs(1)
+	c.Annotations = map[string]string{"writes": "with --apply"}
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		return s.Exit(s.RuleDemote(cmd.Context(), cmd, model.DemoteStoredRule{ID: model.RuleID(args[0]), Reason: reason}))
+		return s.Exit(run(cmd, model.RuleID(args[0]), reason))
 	}
 	c.Flags().StringVar(&reason, "reason", "", "Why it is done, on one line, as the record keeps it")
 	c.Flags().Bool("apply", false, "Write the files")
