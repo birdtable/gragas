@@ -2,6 +2,7 @@ package publish
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -154,6 +155,7 @@ type tagSource struct {
 type tagRule struct {
 	Rule, Statement, Strength string
 	Standing                  docsStanding
+	Credits                   []string
 }
 
 // tagPages are the pages of every tag, a part's among them, each with the rules
@@ -173,7 +175,8 @@ ORDER BY t.tag_id, r.rule_id`,
 	}
 	filed := map[string][]tagRule{}
 	for _, r := range rows {
-		filed[r[0]] = append(filed[r[0]], tagRule{Rule: r[1], Statement: r[2], Strength: r[3], Standing: standingOf(r[4:])})
+		filed[r[0]] = append(filed[r[0]], tagRule{Rule: r[1], Statement: r[2], Strength: r[3], Standing: standingOf(r[4:]),
+			Credits: b.credits[r[1]]})
 	}
 	title := ""
 	for _, f := range b.profile.Fields {
@@ -195,7 +198,7 @@ ORDER BY t.tag_id, r.rule_id`,
 func (s tagSource) rows() []any {
 	rules := make([]any, len(s.Rules))
 	for i, r := range s.Rules {
-		rules[i] = []any{r.Rule, r.Statement, r.Strength, docsValues(r.Standing.words())}
+		rules[i] = []any{r.Rule, r.Statement, r.Strength, docsValues(r.Standing.words()), docsValues(r.Credits)}
 	}
 	return []any{s.Tag, s.Description, s.TitlePlace, rules}
 }
@@ -212,7 +215,9 @@ func (b *docsBook) tagPage(src tagSource) (model.DocsPage, error) {
 		text.WriteString("\n| Rule | Statement | Strength | Standing |\n| --- | --- | --- | --- |\n")
 	}
 	listed := model.Rendering{Rules: []model.RenderingRule{}}
+	var credits []string
 	for _, r := range src.Rules {
+		credits = append(credits, r.Credits...)
 		to, err := docsPath("rules", r.Rule)
 		if err != nil {
 			return model.DocsPage{}, err
@@ -221,5 +226,6 @@ func (b *docsBook) tagPage(src tagSource) (model.DocsPage, error) {
 			docsInline(r.Strength) + " | " + r.Standing.shown() + " |\n")
 		listed.Rules = append(listed.Rules, model.RenderingRule{Rule: r.Rule, Standing: r.Standing.Word})
 	}
-	return b.page("tags", src.Tag, text.String(), src.rows(), listed, nil)
+	slices.Sort(credits)
+	return b.page("tags", src.Tag, text.String(), src.rows(), listed, slices.Compact(credits))
 }
