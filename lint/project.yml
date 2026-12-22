@@ -190,6 +190,12 @@ forbid-extra: |
   - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
     pkg: ^os$
     msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
+  - pattern: ^os\.(Link|Chmod)$
+    pkg: ^os$
+    msg: "arch.ports.24: outside a test, no hard link is made and no mode is set by name, which differ by system"
+  - pattern: ^os\.Readlink$
+    pkg: ^os$
+    msg: "arch.ports.24: outside a test, a link's target is read with go-files' confine.Readlink"
   - pattern: ^os\.File\.Chown$
     pkg: ^os$
     msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
@@ -254,6 +260,13 @@ overrides: |
         - path-except: ^(internal/dev/gate|internal/repo|cmd/gragas-dev)/
           linters: [forbidigo]
           text: "gates\\.readers\\.1:"
+        # A test may make these calls; product code and a shared test helper may not.
+        - path: _test\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: outside a test, no hard link is made and no mode is set by name"
+        - path: _test\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: outside a test, a link's target is read with go-files' confine\\.Readlink"
         # filepath.EvalSymlinks is banned in the tests of host/fs only.
         - path-except: ^internal/host/fs/[^/]*_test\.go$
           linters: [forbidigo]

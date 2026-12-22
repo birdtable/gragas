@@ -563,7 +563,7 @@ os..readFrom allow the file API: a file's operations mean the same on every syst
 os..readdir allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..writeTo allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.Chdir ban arch.ports.24
-os.Chmod later the tests' move to go-files' mode helpers
+os.Chmod ban arch.ports.24
 os.Chown ban arch.ports.24
 os.Chtimes allow a file's access and change times, which every system keeps, set the same way
 os.Clearenv ban arch.ports.24
@@ -592,18 +592,18 @@ os.Getpagesize allow the memory page's size, which every system has and a progra
 os.Getpid allow the process's own id, which every system gives it
 os.Getppid allow the parent process's id, which every system gives it
 os.Getuid ban arch.ports.24
-os.Getwd later the callers' move to a folder they are given
+os.Getwd allow portable std: every system answers the folder the program was started in, in its own path form
 os.Hostname ban arch.ports.24
 os.Interrupt allow a program's stop: go.concurrency.4 takes it through signal.NotifyContext on every system
 os.IsPathSeparator ban arch.ports.24
 os.Kill ban arch.ports.24
 os.Lchown ban arch.ports.24
-os.Link later the tests' move to a go-files link helper
+os.Link ban arch.ports.24
 os.LookupEnv ban cli.config.3
 os.Lstat allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.Mkdir allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.MkdirAll allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
-os.MkdirTemp later the callers' move to go-files' confine.MkdirFresh
+os.MkdirTemp allow a new folder of a random name, for its owner alone on Unix; code that needs a checked parent uses confine.MkdirFresh
 os.NewFile allow a raw descriptor, usable only through syscall, which is banned
 os.O_APPEND allow the file API: an open flag means the same on every system
 os.O_CREATE allow the file API: an open flag means the same on every system
@@ -616,7 +616,7 @@ os.O_WRONLY allow the file API: an open flag means the same on every system
 os.OpenFile allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.OpenInRoot allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.OpenRoot allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
-os.PathListSeparator later the callers' move to go-proc's PathList and LocalPathList
+os.PathListSeparator allow portable std: it is the separator of the system's own path list, which is the list a program reads and writes
 os.PathSeparator ban arch.ports.24
 os.Pipe allow a pipe inside the process, the same on every system
 os.ProcAttr ban arch.ports.24
@@ -635,7 +635,7 @@ os.ProcessState.SysUsage ban arch.ports.24
 os.ProcessState.SystemTime ban arch.ports.24
 os.ProcessState.UserTime ban arch.ports.24
 os.ReadDir allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
-os.Readlink later the callers' move to go-files' confine.Readlink
+os.Readlink ban arch.ports.24
 os.Remove later the callers' move to go-files' confine.Remove
 os.RemoveAll later the callers' move to go-files' confine.RemoveAll
 os.Rename ban arch.shared.8
@@ -659,7 +659,7 @@ os.Root.Stat allow the file API: a file's operations mean the same on every syst
 os.Root.Symlink ban arch.ports.24
 os.Root.WriteFile allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.SameFile allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
-os.Setenv later the sandbox child's environment being handed to it, not set
+os.Setenv allow portable std: it sets one variable of this process the same way on every system
 os.Signal allow the type os.Interrupt is, which go.concurrency.4 takes as a program's stop on every system
 os.StartProcess ban cli.process.1
 os.Stat allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
@@ -698,16 +698,16 @@ path/filepath.Abs allow the system's path form is filepath's job: it is the port
 path/filepath.Clean allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.EvalSymlinks later the callers' move to go-files' confine.Resolve
 path/filepath.FromSlash allow the system's path form is filepath's job: it is the portable spelling of a host path
-path/filepath.Glob later the callers' move to a match that reads no system's pattern
+path/filepath.Glob allow portable std: it reads a host path pattern in the system's own path form
 path/filepath.HasPrefix ban arch.ports.24
 path/filepath.IsAbs allow whether a host path is absolute, asked the same way on every system
 path/filepath.Join allow the system's path form is filepath's job: it is the portable spelling of a host path
-path/filepath.ListSeparator later the callers' move to go-proc's PathList and LocalPathList
+path/filepath.ListSeparator allow portable std: it is the separator of the system's own path list, which is the list a program reads and writes
 path/filepath.Localize allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.Match ban arch.ports.24
 path/filepath.Rel allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.Separator ban arch.ports.24
-path/filepath.SplitList later a platform call that splits a PATH value
+path/filepath.SplitList allow portable std: it splits a path list by the system's own rule
 path/filepath.VolumeName ban arch.ports.24
 path/filepath.WalkDir allow the system's path form is filepath's job: it is the portable spelling of a host path
 runtime.Caller allow the runtime's own frames: a file name with forward slashes on every system
