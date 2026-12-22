@@ -28,7 +28,8 @@
               "attention-size",
               "days-to-active-median"
             ],
-            "x-introduced": "1.0"
+            "x-introduced": "1.0",
+            "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused"
           },
           "value": {
             "anyOf": [
@@ -41,6 +42,7 @@
             ],
             "description": "absent, or null, for a number that cannot be established, which then has a reason",
             "x-introduced": "1.0",
+            "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused",
             "default": null
           },
           "reason": {
@@ -63,6 +65,7 @@
             ],
             "description": "why the number has no value",
             "x-introduced": "2.0",
+            "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused",
             "default": null
           }
         },
@@ -103,7 +106,8 @@
       },
       "minItems": 7,
       "maxItems": 7,
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused"
     },
     "resolved": {
       "type": "boolean",

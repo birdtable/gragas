@@ -6,7 +6,7 @@ import "github.com/birdtable/gragas/internal/canon"
 
 // Health is The seven health numbers of a release (entity, spec 16.1).
 type Health struct {
-	// Display only.
+	// Decides: whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused.
 	// Since contract 1.0.
 	// Constraints: at least 7 items, at most 7 items.
 	Numbers []HealthNumbers `json:"numbers"`
@@ -103,16 +103,16 @@ func (v *HealthNumbersReason) fromAt(c canon.Value, at string) error {
 
 // HealthNumbers is has the shape the schema gives it.
 type HealthNumbers struct {
-	// Display only.
+	// Decides: whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused.
 	// Since contract 1.0.
 	Name HealthNumbersName `json:"name"`
 	// absent, or null, for a number that cannot be established, which then has a reason.
-	// Display only.
+	// Decides: whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused.
 	// Since contract 1.0.
 	// Absent means null.
 	Value *float64 `json:"value,omitempty"`
 	// why the number has no value.
-	// Display only.
+	// Decides: whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused.
 	// Since contract 2.0.
 	// Absent means null.
 	Reason *HealthNumbersReason `json:"reason,omitempty"`
