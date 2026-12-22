@@ -310,7 +310,7 @@ func TestCountsAreAFindingOnlyWhenTheyRiseAndShowTheNewLine(t *testing.T) {
 	}
 	grown := append(moved, lines(kindDirective(), audit.Counted{File: "c.go", Line: 7, Text: "y() //nolint:gosec // new"})...)
 	got := audit.CheckCounts(rules(), base, grown)
-	if len(got) != 1 || got[0].String() != "c.go:7: gates.exemptions.2 (gragas directive): is a new nolint directive (2 against 1 at the merge base): y() //nolint:gosec // new" {
+	if len(got) != 1 || got[0].String() != "c.go:7: gates.exemptions.2 (gragas directive): is a new nolint directive (2 against 1 at the merge base)" {
 		t.Fatalf("findings = %v", got)
 	}
 	// a swap of one for another keeps the count, so it is not a rise
@@ -375,5 +375,33 @@ func TestTwoEqualExclusionPathsEachHaveTheirOwnLine(t *testing.T) {
 	rows := audit.CountOf(audit.Doc{Path: ".golangci.yml", Text: "version: \"2\"\nlinters:\n  exclusions:\n    paths:\n      - vendor\n      - vendor\n"}, configs())
 	if len(rows) != 2 || rows[0].Line != 5 || rows[1].Line != 6 {
 		t.Errorf("rows %v, want two at lines 5 and 6", rows)
+	}
+}
+
+// TestAKindWithNoRuleBoundIsNoFinding: a repository whose rulebook binds the
+// debt key alone says nothing of a directive, and the other way round.
+// Planted failure: the finding made with an empty rule.
+func TestAKindWithNoRuleBoundIsNoFinding(t *testing.T) {
+	t.Parallel()
+	added := append(lines(kindDirective(), audit.Counted{File: "a.go", Line: 1, Text: "x() //nolint"}),
+		lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 2, Text: "t.Skip()"})...)
+	for _, key := range []string{audit.KeyDebt, audit.KeyDirective} {
+		got := audit.CheckCounts(audit.RepoRules{key: "gates.x.1"}, nil, added)
+		if len(got) != 1 || got[0].Key != key || got[0].Rule != "gates.x.1" {
+			t.Errorf("with %s alone bound: %v", key, got)
+		}
+	}
+}
+
+// TestASkipFindingHoldsNoLineAndAConfigFindingItsValue: a skip's line may hold
+// a secret as a directive's may; a loosening or an exclusion row prints the
+// value, which the person needs to find it.
+func TestASkipFindingHoldsNoLineAndAConfigFindingItsValue(t *testing.T) {
+	t.Parallel()
+	head := append(lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 2, Text: "t.Skip(\"pass-word\")"}),
+		lines(audit.KindExclusion, audit.Counted{File: "lint.yml", Line: 3, Text: "path: gen"})...)
+	got := audit.CheckCounts(rules(), nil, head)
+	if len(got) != 2 || strings.Contains(got[0].String(), "pass-word") || !strings.HasSuffix(got[1].String(), ": path: gen") {
+		t.Errorf("findings = %v", got)
 	}
 }

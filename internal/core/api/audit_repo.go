@@ -166,7 +166,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	out.Findings = append(out.Findings, found...)
 	out.unfolded(unchecked)
 
-	takes, skipped, unread := a.readTracked(tracked)
+	takes, skipped, unread, lost := a.readTracked(tracked)
 	for _, p := range skipped {
 		out.part(audit.KeyNames, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB and was not read")
 	}
@@ -182,7 +182,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	}
 	base, baseErr := a.mergeBase(ctx)
 	out.names(ctx, a, namesIn{tracked: tracked, takes: takes, refused: refused}, base, baseErr)
-	out.counts(ctx, a, takes, base, baseErr)
+	out.counts(ctx, a, takes, lost, base, baseErr)
 	return out
 }
 

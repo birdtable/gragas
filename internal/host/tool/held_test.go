@@ -379,12 +379,15 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 // TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt: the folder linked into
 // the scratch folder, a project's installed packages, is granted read-only
 // and never read-write. Risk: a tool behind the block that changes the
-// packages a project runs.
+// packages a project runs. With folders linked at two levels, each is granted
+// by name and no folder around them.
+// Planted: the first alone (red: the upper one is not read-only).
 func TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt(t *testing.T) {
 	t.Parallel()
-	deps := private(t)
-	r, _, s, _ := heldStep(t, private(t), deps)
-	if _, err := stepRunOf(t, r); err != nil {
+	deps, above := private(t), private(t)
+	_, tl, s, _ := heldStep(t, private(t), deps)
+	s.Scratch.LinkedAbove = []string{filepath.ToSlash(above)}
+	if _, err := stepRunOf(t, bind(t, tl, s)); err != nil {
 		t.Fatalf("an armed held run = %v", err)
 	}
 	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Dir), fakeHeld))
@@ -398,6 +401,10 @@ func TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt(t *testing.T) {
 	linked := filepath.FromSlash(deps) // the held child is given its folders in the system's form
 	if !slices.Contains(h.ReadOnly, linked) || slices.Contains(h.ReadWrite, linked) {
 		t.Errorf("read-only = %q, read-write = %q; want the linked folder %s read-only alone", h.ReadOnly, h.ReadWrite, linked)
+	}
+	up := filepath.FromSlash(above)
+	if !slices.Contains(h.ReadOnly, up) || slices.Contains(h.ReadWrite, up) || slices.Contains(h.ReadOnly, filepath.Dir(up)) {
+		t.Errorf("read-only = %q, read-write = %q; want the folder above %s read-only and nothing around it", h.ReadOnly, h.ReadWrite, up)
 	}
 }
 
@@ -532,4 +539,84 @@ func TestTheStartCheckPassesOnlyOnAControlReachedAndABlockDenied(t *testing.T) {
 func fileThere(p string) bool {
 	_, err := os.Lstat(filepath.FromSlash(p))
 	return err == nil
+}
+
+// TestTheReadOnlyListIsExactlyTheProgramAndTheLinks: nothing else is granted
+// beside the linked folders, the project's root least of all.
+// Planted: the root granted beside the links (red).
+func TestTheReadOnlyListIsExactlyTheProgramAndTheLinks(t *testing.T) {
+	t.Parallel()
+	deps, above := private(t), private(t)
+	_, tl, s, _ := heldStep(t, private(t), deps)
+	s.Scratch.LinkedAbove = []string{filepath.ToSlash(above)}
+	if _, err := stepRunOf(t, bind(t, tl, s)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Dir), fakeHeld))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h exit.Held
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(filepath.FromSlash(tl.Ran()[len(tl.Ran())-1].Argv[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{filepath.Dir(real), filepath.FromSlash(deps), filepath.FromSlash(above)}
+	if !slices.Equal(h.ReadOnly, want) {
+		t.Errorf("read-only = %q, want exactly %q", h.ReadOnly, want)
+	}
+}
+
+// TestAHeldStepInAFolderOfTheMadeOneWritesThatFolderAlone: a step bound to a
+// config two folders down starts there and writes there alone. The made folder
+// is read-only, so a link at its top lies beneath a grant.
+// Planted: the made folder granted read-write (red).
+func TestAHeldStepInAFolderOfTheMadeOneWritesThatFolderAlone(t *testing.T) {
+	t.Parallel()
+	deps, above, home := private(t), private(t), private(t)
+	_, tl, s, _ := heldStep(t, home, deps)
+	s.Scratch.LinkedAbove = []string{filepath.ToSlash(above)}
+	s.Scratch.Made = s.Scratch.Dir
+	s.Scratch.Dir += "/pkg/sub"
+	if err := os.MkdirAll(filepath.FromSlash(s.Scratch.Dir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stepRunOf(t, bind(t, tl, s)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Dir), fakeHeld))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h exit.Held
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(filepath.FromSlash(tl.Ran()[len(tl.Ran())-1].Argv[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{filepath.FromSlash(s.Scratch.Dir), home}; !slices.Equal(h.ReadWrite, want) {
+		t.Errorf("read-write = %q, want exactly %q", h.ReadWrite, want)
+	}
+	if want := []string{filepath.Dir(real), filepath.FromSlash(s.Scratch.Made), filepath.FromSlash(deps), filepath.FromSlash(above)}; !slices.Equal(h.ReadOnly, want) {
+		t.Errorf("read-only = %q, want exactly %q", h.ReadOnly, want)
+	}
+}
+
+// TestARunFolderOutsideTheMadeOneIsRefused: the folder a step runs in lies in
+// the folder it is granted, so a scratch folder that says another is not bound.
+// Planted: bound all the same (red).
+func TestARunFolderOutsideTheMadeOneIsRefused(t *testing.T) {
+	t.Parallel()
+	_, tl, s, _ := heldStep(t, private(t), private(t))
+	for _, made := range []string{filepath.ToSlash(private(t)), s.Scratch.Dir, s.Scratch.Dir + "-"} {
+		s.Scratch.Made = made
+		if _, err := tl.Bind(t.Context(), s); err == nil || !strings.Contains(err.Error(), "does not lie in") {
+			t.Errorf("bound with the made folder %s: %v", made, err)
+		}
+	}
 }

@@ -34,6 +34,11 @@ type closing struct {
 
 func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
 	if s.Read != nil && c.tree != nil && c.writer != nil {
+		// The runner reads first: its read is refused when the folder is not
+		// the bound one.
+		if res, err := c.StepRunner.Run(ctx, round, step, s); err != nil {
+			return res, err
+		}
 		if err := c.mirror(s.Read.Glob); err != nil {
 			return plugin.Result{}, err
 		}

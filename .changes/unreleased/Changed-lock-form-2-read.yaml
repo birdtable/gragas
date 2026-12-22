@@ -1,0 +1,3 @@
+kind: Changed
+body: "gragas reads a lock of format 2, which a newer gragas writes to list the files it wrote into a project. `gragas init`, `gragas preset` and `gragas upgrade` change nothing where they would write over such a lock, and say so."
+time: 2026-12-22T18:35:00Z

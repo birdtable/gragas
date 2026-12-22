@@ -215,7 +215,11 @@ func (r *projectRead) nestedAt(rel string, isDir bool) error {
 		// no file name is read back as a flag or a rule id
 		inner = "./" + inner
 	}
-	return &loadNotReady{&project.InNested{Path: rel, Folder: folder, Line: []string{"gragas", "explain", inner}}}
+	in, err := maskNested(r.p.Owned, r.ask.NamesFile, &project.InNested{Path: rel, Folder: folder, Line: []string{"gragas", "explain", inner}})
+	if err != nil {
+		return err
+	}
+	return &loadNotReady{in}
 }
 
 // ToolsProject is the tools of the project around start against the release

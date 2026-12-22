@@ -161,3 +161,11 @@ func ResolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 
 // Told is what a release of b is listed with and not refused over.
 func Told(b model.Bundle) []string { return told(b, proofAge{}, release.Bumped{}, nil) }
+
+// NestedNamedAt is what an explain of the path asked, from the root, says with
+// the names list at names.
+func NestedNamedAt(p port.Ports, root model.Root, names, asked string) error {
+	r := &projectRead{p: p, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json"}, ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}, NamesFile: names}}
+	_, _, err := r.rowsAt(asked)
+	return err
+}

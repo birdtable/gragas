@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,8 +39,10 @@ type bound struct {
 	t     *Tool
 	scope plugin.Scope
 	tool  model.Found
-	mu    sync.Mutex
-	found map[string]model.Found
+	// folder is the scratch folder as Bind found it (boundFolder).
+	folder fs.FileInfo
+	mu     sync.Mutex
+	found  map[string]model.Found
 }
 
 // Bind is the runner of the steps of one read under s (port.Steps). A scope
@@ -55,6 +58,9 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 	if fault := pathFault(s.Scratch.Dir); fault != "" {
 		return nil, refused("the scratch folder "+hosttrust.Quote(s.Scratch.Dir)+" "+fault, "bind the runner to a folder the Sandbox port prepared")
 	}
+	if m := s.Scratch.Made; m != "" && (pathFault(m) != "" || !strings.HasPrefix(s.Scratch.Dir, m+"/")) {
+		return nil, refused("the scratch folder "+hosttrust.Quote(s.Scratch.Dir)+" does not lie in the made folder "+hosttrust.Quote(m)+", which a step would be granted", "bind the runner to a folder the Sandbox port prepared")
+	}
 	if !plugin.Level(s.Scratch.Level).Valid() || !s.Floor.Valid() {
 		return nil, refused("a step runner is bound with the scratch folder's level "+hosttrust.Quote(string(s.Scratch.Level))+" and the floor "+hosttrust.Quote(string(s.Floor))+", and a level is "+string(plugin.LevelIsolated)+" or "+string(plugin.LevelSandboxed),
 			"bind it to a prepared folder's level and the engine's floor")
@@ -66,7 +72,14 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 		return nil, refused("a step runner is bound with the scratch folder's deadline "+strconv.Itoa(s.Scratch.Seconds)+" s and memory limit "+strconv.Itoa(s.Scratch.MemoryMiB)+" MiB, and a deadline is 1 s or more and a limit 0 (none) or more",
 			"bind it to a folder the Sandbox port prepared, with its deadline and limit as it set them")
 	}
-	b := &bound{t: t, scope: s, found: map[string]model.Found{}}
+	root, folder, err := boundFolder(s.Scratch.Dir, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := root.Close(); err != nil {
+		return nil, fmt.Errorf("the scratch folder %s: %w", hosttrust.Quote(s.Scratch.Dir), err)
+	}
+	b := &bound{t: t, scope: s, folder: folder, found: map[string]model.Found{}}
 	f, err := b.program(ctx, 0, 0, s.Manifest.Tool)
 	if err != nil {
 		return nil, err
@@ -175,9 +188,9 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 	if err := b.scope.Note(ctx, n); err != nil {
 		return plugin.Result{}, fmt.Errorf("step %d of round %d is not journalled, so nothing of it is placed or started: %w", step, round, err)
 	}
-	root, err := os.OpenRoot(filepath.FromSlash(scratch.Dir))
+	root, _, err := boundFolder(scratch.Dir, b.folder)
 	if err != nil {
-		return plugin.Result{}, fmt.Errorf("the scratch folder %s: %w", hosttrust.Quote(scratch.Dir), err)
+		return plugin.Result{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	if err := placeAll(root, places); err != nil {
@@ -222,7 +235,7 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func(), err error) {
 	end = func() {}
 	if b.t.cfg.Home == "" {
-		home, ended, herr := b.t.runHome("step", string(b.scope.Root), b.scope.Scratch.Dir)
+		home, ended, herr := b.t.runHome("step", string(b.scope.Root), made(b.scope.Scratch))
 		if herr != nil {
 			return end, herr
 		}
@@ -266,9 +279,9 @@ func rank(l plugin.Level) int {
 // read is one read step: the files its glob matches in the scratch folder,
 // held to the caps at the read (readGlob).
 func (b *bound) read(glob string) (_ plugin.Result, err error) {
-	root, err := os.OpenRoot(filepath.FromSlash(b.scope.Scratch.Dir))
+	root, _, err := boundFolder(b.scope.Scratch.Dir, b.folder)
 	if err != nil {
-		return plugin.Result{}, fmt.Errorf("the scratch folder %s: %w", hosttrust.Quote(b.scope.Scratch.Dir), err)
+		return plugin.Result{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	files, err := readGlob(root, glob)

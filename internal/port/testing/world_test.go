@@ -891,3 +891,16 @@ func TestTheFakeHistoryNamesTheCommitWhoseMessageItCannotGiveWhole(t *testing.T)
 type mergeBases interface {
 	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
 }
+
+// TestAListThroughAFileIsRefusedAsNotAFolder: the fake gives a path through a
+// file its own reason, held by value, as host/fs does.
+func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/book", map[string]string{"a": "x", "d/b": "x"})
+	for _, p := range []string{"a", "a/x", "a/x/y", "d/b", "d/b/z"} {
+		if got, err := w.Ports().Tree.List(root, p, model.Every); !errors.Is(err, porttest.ErrNotFolder) {
+			t.Errorf("List(%q) = %+v, %v, want the not-a-folder refusal", p, got, err)
+		}
+	}
+}

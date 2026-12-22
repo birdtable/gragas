@@ -51,6 +51,9 @@ func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 	if a.Unaged {
 		doc.NotChecked = []string{NotCheckedQueryProofAge}
 	}
+	if a.NoHistory {
+		doc.NotChecked = append(doc.NotChecked, notCheckedNoHistory)
+	}
 	if a.Refused != "" {
 		doc.Word, doc.Error = string(model.Refused), &model.Error{Kind: string(model.Refused), Msg: a.Refused, Hint: QueryHelp}
 	}

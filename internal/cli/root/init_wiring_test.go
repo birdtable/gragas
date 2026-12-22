@@ -9,28 +9,30 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
-// wiringOfTheGolden is the wiring of a project that names one tool, every
-// command in it made by the one line maker, as a POSIX shell takes it.
+// wiringOfTheGolden is the wiring of a project that names one tool. The tool's
+// two lines are built here; gragas's own lines are the ones init prints, from
+// ProjectWiringOf, every command made by the one line maker, as a POSIX shell
+// takes it.
 func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 	t.Helper()
-	line := func(argv ...string) string {
-		l, err := pasteLine(shell.POSIX, argv)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return l
+	line := func(argv []string) (string, error) { return pasteLine(shell.POSIX, argv) }
+	install, err := line([]string{"npm", "install", "--save-dev", "stylist@latest"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	return model.ProjectWiring{Schema: model.ProjectWiringSchema, Lines: []model.WiringLine{
+	// a form that names no tool opens no plugin, so it asks no port
+	own, err := coreapi.ProjectWiringOf(t.Context(), port.Ports{}, coreapi.ProjectWiringAsk{Ignore: ".gragas/state.json", Line: line})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own.Lines = append([]model.WiringLine{
 		{Kind: model.WiringImport, Tool: "stylist", Text: "presets/stylist.json", Where: "the config of stylist at /extends, as a list"},
-		{Kind: model.WiringInstall, Tool: "stylist", Text: line("npm", "install", "--save-dev", "stylist@latest"), Where: "a shell, run once, to get stylist"},
-		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: line("gragas", "check"), Where: "the pre-commit hook"},
-		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: line("gragas", "check"), Where: "the pre-push hook"},
-		{Kind: model.WiringCI, Text: line("gragas", "check"), Where: "one step of your CI"},
-		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
-		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
-	}}
+		{Kind: model.WiringInstall, Tool: "stylist", Text: install, Where: "a shell, run once, to get stylist"},
+	}, own.Lines...)
+	return own
 }
 
 // TestTheWiringBlockOfAProjectInitIsAGolden: the block init prints names every

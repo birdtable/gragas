@@ -204,7 +204,11 @@ const (
 // says what the book makes of a rule in the unit of the file at a slash path,
 // and a nil UnitOf judges every file.
 type Input struct {
-	Repo     fs.FS
+	Repo fs.FS
+	// Dir is the folder of the project Repo is rooted at, "" for the project's
+	// own. An entries read is told it with the config's name, so a plugin reads
+	// a package's config from the package's folder.
+	Dir      string
 	Sources  []Source
 	Bindings []Binding
 	Exempt   func(rule string) (until string, ok bool)

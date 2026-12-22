@@ -24,6 +24,8 @@ type releaseContent struct {
 	maps []model.BundleRuleMap
 	// history is the bundle's; a release read from its table files holds none.
 	history []mc.HistoryEntry
+	// fromTables says the release has no bundle.
+	fromTables bool
 }
 
 // bundleContent is the content a release's bundle says.
@@ -80,5 +82,5 @@ func tableContent(ctx context.Context, p port.Ports, got release.Fetched) (relea
 	if err != nil {
 		return releaseContent{}, fmt.Errorf("read the release's tables: %w", err)
 	}
-	return releaseContent{book: l.Book}, nil
+	return releaseContent{book: l.Book, fromTables: true}, nil
 }

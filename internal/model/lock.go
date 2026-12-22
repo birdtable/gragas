@@ -32,6 +32,21 @@ type LockRecord struct {
 	// Plugins are the plugin entries the release resolved, in byte order of
 	// the name.
 	Plugins []LockPlugin `json:"plugins"`
+	// Written are the files gragas wrote into the project through a plugin,
+	// in byte order of the path. A lock of format 2 lists at least one, and a
+	// lock of format 1 has no such member.
+	Written []WrittenFile `json:"written,omitempty"`
+}
+
+// WrittenFile is one file gragas wrote into a project through a plugin: what
+// it holds as its own there.
+type WrittenFile struct {
+	// Path is the file's slash-separated path in the project.
+	Path string `json:"path"`
+	// Digest is the digest of the bytes written.
+	Digest Digest `json:"digest"`
+	// Plugin is the plugin's name.
+	Plugin string `json:"plugin"`
 }
 
 // LockFile is a file the lock holds by digest.

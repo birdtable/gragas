@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -36,7 +37,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
-	locked := lockedTools(o.tree, o.root)
+	lock := heldLock(o.tree, o.root)
+	if why := laterLock(projectLockPath, &lock); why != "" {
+		return nil, model.Plan{}, &apply.RefusedError{Reason: why, Hint: laterHint}
+	}
+	locked := lock.Tools
 	if files, err = o.into(ctx, files, locked); err != nil {
 		return nil, model.Plan{}, err
 	}
@@ -85,18 +90,18 @@ func besideBook(tree port.Tree, root model.Root) []string {
 	return nil
 }
 
-// lockedTools is the tool files of the lock in the root, none when there is no
-// lock or it does not read: heldAlready then refuses it by name.
-func lockedTools(tree port.Tree, root model.Root) []model.LockFile {
+// heldLock is the lock in the root, the zero record when there is none or it
+// does not read: heldAlready then refuses it by name.
+func heldLock(tree port.Tree, root model.Root) model.LockRecord {
 	b, err := tree.Read(root, projectLockPath)
 	if err != nil {
-		return nil
+		return model.LockRecord{}
 	}
 	lock, err := project.ReadLockRecord(projectLockPath, b)
 	if err != nil {
-		return nil
+		return model.LockRecord{}
 	}
-	return lock.Tools
+	return lock
 }
 
 // placedSection is the plan's section on the files the release places, none

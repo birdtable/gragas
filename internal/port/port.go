@@ -388,6 +388,10 @@ type Steps interface {
 	// version its grant serves matches ErrStepNotReady; one that prints
 	// another version than the tools file pins it at is refused, matching
 	// ErrRefused. ctx ending first is its own error.
+	//
+	// Every step of the runner is held to the folder that stood at the scratch
+	// folder's path at Bind: a step that finds another folder there, by a
+	// link or otherwise, is refused, matching ErrRefused, and touches nothing.
 	Bind(ctx context.Context, s plugin.Scope) (StepRunner, error)
 	// SweepCaches removes every folder the runner keeps a grant's caches in
 	// from one step to the next (each an absolute folder below the tools

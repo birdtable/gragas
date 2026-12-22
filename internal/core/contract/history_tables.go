@@ -10,8 +10,9 @@ import "github.com/birdtable/go-sql/ddl"
 // HistoryTables is the history tables.
 func HistoryTables() []ddl.Table {
 	return []ddl.Table{{
-		Name:    "rule_history",
-		Comment: "rule_history is the history, one row a line of history.jsonl.",
+		Name: "rule_history",
+		Comment: "rule_history is the history, one row a line of history.jsonl; " +
+			"it is empty in a project whose release holds no bundle.",
 		Columns: []ddl.Column{
 			{Name: "rule_id", Type: ddl.Text, Nullable: true, Comment: "the rule the line is about, empty for a line about no rule"},
 			{Name: "number", Type: ddl.Integer, Comment: "the line's place in history.jsonl, from 1"},

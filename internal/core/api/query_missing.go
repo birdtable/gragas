@@ -165,8 +165,15 @@ func QueryNotes(a model.QueryAnswer) []string {
 	if a.Unaged {
 		notes = append(notes, NotCheckedQueryProofAge)
 	}
+	if a.NoHistory {
+		notes = append(notes, notCheckedNoHistory)
+	}
 	return notes
 }
+
+// notCheckedNoHistory is said of a query of the history of a release that
+// holds none.
+const notCheckedNoHistory = "the history: not read, since the pinned release holds no bundle, which is where it is"
 
 // lacking says which dimensions of dims, those that warn or those that refuse,
 // the project declares no tag of, and what to do.

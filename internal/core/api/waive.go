@@ -30,7 +30,7 @@ import (
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, rule model.WaiveRule) (*Change, *model.Refusal, error) {
 	at := la.at(la.Project.Files.Waivers, "waive "+rule.Rule)
 	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: rule,
-		held: func(l project.Loaded) error { return waiveNested(p, l, ask.Line, rule) }}, ledgerWrite[project.Waived]{
+		held: func(l project.Loaded) error { return waiveNested(p, l, ask, rule) }}, ledgerWrite[project.Waived]{
 		plan: func(ctx context.Context, w ledgerRead[project.Waived], command string) (model.Plan, error) {
 			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got)
 			if err != nil {
@@ -49,7 +49,7 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk,
 // no check of this project reads it, with the line that records it from there.
 // A pattern is judged by the folders before its first wildcard, so one that
 // can match on both sides of a nested project's folder holds here.
-func waiveNested(p port.Ports, l project.Loaded, line func([]string) (string, error), req model.WaiveRule) error {
+func waiveNested(p port.Ports, l project.Loaded, ask model.ChangeAsk, req model.WaiveRule) error {
 	steps := strings.Split(req.Path, "/")
 	literal := slices.IndexFunc(steps, func(s string) bool { return strings.ContainsAny(s, "*?[{") })
 	if literal < 0 {
@@ -71,10 +71,13 @@ func waiveNested(p port.Ports, l project.Loaded, line func([]string) (string, er
 	if req.Ticket != "" {
 		argv = append(argv, "--ticket", req.Ticket)
 	}
-	in := &project.InNested{Path: full, Folder: folder, Line: argv}
-	hint := "run gragas waive in " + folder
-	if line != nil {
-		if typed, err := line(argv); err == nil {
+	in, err := maskNested(p.Owned, ask.NamesFile, &project.InNested{Path: full, Folder: folder, Line: argv})
+	if err != nil {
+		return err
+	}
+	hint := "run gragas waive in " + in.Folder
+	if ask.Line != nil {
+		if typed, err := ask.Line(in.Line); err == nil {
 			hint = typed
 		}
 	}

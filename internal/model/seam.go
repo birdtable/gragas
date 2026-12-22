@@ -120,6 +120,10 @@ const (
 type Scratch struct {
 	// Dir is the absolute folder, slash-separated.
 	Dir string
+	// Made is the folder Prepare made, where Dir is a folder of it that a
+	// step starts in: a step at the sandboxed level reads Made and writes Dir.
+	// It is "" where Dir is the made folder.
+	Made string
 	// Root names Dir for an adapter that opens and closes the folder itself,
 	// as Remote.Sum does. The Tree never opened it, so nothing holds the
 	// folder open when it is released.
@@ -138,6 +142,8 @@ type Scratch struct {
 	// absolute and slash-separated, "" for none: a step at the sandboxed
 	// level is granted it read-only, as the link reaches it.
 	Linked string
+	// LinkedAbove are the folders Prepare.Above linked.
+	LinkedAbove []string
 }
 
 // Prepare is what a sandbox is asked to set up.
@@ -157,6 +163,9 @@ type Prepare struct {
 	// Resolve is the folder the tool finds its plugins in, linked into the
 	// folder; the zero Link links none.
 	Resolve Link
+	// Above are more folders linked as Resolve is: the ones the folders above
+	// hold, where the folder is laid out as the project is.
+	Above []Link
 }
 
 // Link is a folder outside a scratch folder that a run reaches by a link

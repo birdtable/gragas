@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"errors"
+	"path"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -39,7 +40,7 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 		if strings.ToValidUTF8(text, "") != text {
 			return nil, c.File + " is not UTF-8 text, so it is not given to the plugin", nil
 		}
-		req.Config = []plugin.Config{{Path: c.File, Data: &plugin.Bytes{Text: &text}}}
+		req.Config = []plugin.Config{{Path: path.Join(in.Dir, c.File), Data: &plugin.Bytes{Text: &text}}}
 	}
 	got, err := call(ctx, req)
 	switch {

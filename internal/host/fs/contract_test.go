@@ -221,3 +221,22 @@ func mustGetwd(t *testing.T) string {
 	}
 	return d
 }
+
+// TestAListThroughAFileIsRefusedAsNotAFolder: the contract row holds the
+// error's operation and path, which a list that lost its entry has too, so the
+// reason is held here, by value.
+func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"a": "x", "d/b": "x"})
+	tr := newTree(t)
+	root, err := tr.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"a", "a/x", "a/x/y", "d/b", "d/b/z"} {
+		if got, err := tr.List(root, p, model.Every); !errors.Is(err, hostfs.ErrNotFolder) {
+			t.Errorf("List(%q) = %+v, %v, want the not-a-folder refusal", p, got, err)
+		}
+	}
+}

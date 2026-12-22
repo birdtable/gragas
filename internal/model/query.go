@@ -33,6 +33,13 @@ type QueryAsk struct {
 // QueryParam is one value of a query and the name it is bound to.
 type QueryParam struct{ Name, Value string }
 
+// QueryUnheld is what a rulebook's files cannot answer, said to a query that
+// reads it.
+type QueryUnheld struct {
+	// History says there is no history to read.
+	History bool
+}
+
 // QueryAnswer is what the store answered.
 type QueryAnswer struct {
 	// Dir is the rulebook's folder below the root of its repository, "" for
@@ -48,6 +55,9 @@ type QueryAnswer struct {
 	// Unaged is a standing read from a grid whose results are read as written:
 	// their age is not compared.
 	Unaged bool
+	// NoHistory says the query reads the history and the pinned release holds
+	// none.
+	NoHistory bool
 	// Undecided is how many rules in force could not be decided for the
 	// packages asked about, over the dimensions that warn.
 	Undecided int

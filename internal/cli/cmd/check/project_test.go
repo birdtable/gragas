@@ -113,6 +113,19 @@ func TestCheckProjectWithARowAndNoToolBehindItIsDone(t *testing.T) {
 	}
 }
 
+// TestCheckWithTheCILinesWordsEndsFindings: the flags of the CI line init
+// prints, which coreapi's wiring test pins, end check on findings when an
+// installed file differs.
+func TestCheckWithTheCILinesWordsEndsFindings(t *testing.T) {
+	t.Parallel()
+	words := []string{"--fail-on", string(model.GateUpgradeOwed), "--fail-on", string(model.GateInstalledFileDiffers)}
+	s := inProject(model.ProjectCheck{Findings: []model.GateFinding{{Kind: model.GateInstalledFileDiffers, Entity: "file:a.json", Msg: "edited"}}})
+	runCheck(t, s, words...)
+	if e := *s.ended; e.Word != model.Findings {
+		t.Errorf("check %q ended %+v, want findings", words, e)
+	}
+}
+
 // TestTheProjectEndingTable: the same findings with and without --fail-on, a
 // kind that is not of the set, an empty value, and the pin that cannot be read.
 func TestTheProjectEndingTable(t *testing.T) {

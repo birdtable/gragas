@@ -34,50 +34,51 @@ func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.
 // judge the project: a folder's own, or those a release lists at its root,
 // each with the digest the list gives it. A release that lists none holds its
 // rules in its bundle alone.
-func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (string, []model.StoreFile, error) {
+func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (dir string, out []model.StoreFile, unheld model.QueryUnheld, err error) {
 	if l.Pin.Version == "" {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		if err != nil {
-			return "", nil, err
+			return "", nil, unheld, err
 		}
 		dir, files, err := bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
 		if err != nil {
-			return "", nil, err
+			return "", nil, unheld, err
 		}
 		g, err := proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Releases.Contracts))
 		if err != nil {
-			return "", nil, fmt.Errorf("read the proof grid: %w", err)
+			return "", nil, unheld, fmt.Errorf("read the proof grid: %w", err)
 		}
 		// status reads no chain in a project, so nothing is blocked here.
 		facts, err := standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), model.Chain{})
 		if err != nil {
-			return "", nil, err
+			return "", nil, unheld, err
 		}
 		history, err := bookHistoryFiles(p.Tree, l.Rulebook, dir)
-		return dir, append(append(files, facts...), history...), err
+		return dir, append(append(files, facts...), history...), unheld, err
 	}
 	got, book, err := releaseAtLock(ctx, p, l, ask)
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	files, err := releaseTables(p.Tree, got.held, l.Pin)
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	g, _, err := releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Releases.Contracts))
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	if err := placeBindings(book.Rules, files); err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
 	if err != nil {
-		return "", nil, err
+		return "", nil, unheld, err
 	}
 	// A release lists no history.jsonl: a bundle holds the history.
 	history, err := historyFiles(bundleHistory(got.history))
-	return "", append(append(files, facts...), history...), err
+	unheld.History = got.fromTables
+	return "", append(append(files, facts...), history...), unheld, err
 }
 
 // placeBindings gives each binding of rules, read from a release's bundle, the
