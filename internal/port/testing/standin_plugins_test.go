@@ -59,7 +59,7 @@ func standinFixture(t *testing.T) contracttest.PluginsFixture {
 		Missing: model.PluginRef{Name: "absent", Version: "1.0.0"},
 		Refused: map[error]model.PluginRef{},
 		Call: func(ctx context.Context, p port.Plugin) error {
-			_, err := p.Plan(ctx, plugin.PlanRequest{Target: plugin.TargetSource, For: plugin.ForRun})
+			_, err := p.Plan(ctx, plugin.PlanRequest{ToolVersion: "1.0.0", Target: plugin.TargetSource, For: plugin.ForRun})
 			return err
 		},
 		Ran: func(ref model.PluginRef) int {

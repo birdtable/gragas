@@ -71,7 +71,7 @@ func (k kitSession) cacheKinds() []coreapi.CacheKind {
 		if kind.Place == config.InCache {
 			dir = k.s.p.Config.CacheDir
 		}
-		kinds = append(kinds, coreapi.CacheKind{Name: kind.Name, Holds: kind.Holds, Dir: dir, Names: kind.Names, Journal: kind.Journal, Built: kind.Built, Nested: kind.Nested})
+		kinds = append(kinds, coreapi.CacheKind{Name: kind.Name, Holds: kind.Holds, Dir: dir, Names: kind.Names, Journal: kind.Journal, Built: kind.Built, Nested: kind.Nested, AnyAge: kind.Clears == config.ClearsAtAnyAge})
 	}
 	return kinds
 }

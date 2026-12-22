@@ -94,8 +94,9 @@ type CacheKindRow struct {
 	// Open is how many runs have no close. They are evidence: clear never
 	// removes one, whatever its age.
 	Open *int `json:"open,omitempty"`
-	// ClearedAfter is the keep setting, the age at which clear removes an
-	// entry when it is not named a kind.
+	// ClearedAfter is the age at which clear removes an entry of the kind when
+	// none is named: the keep setting, or 0d for a kind clear removes whatever
+	// its age.
 	ClearedAfter string `json:"cleared_after"`
 }
 
