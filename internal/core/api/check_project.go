@@ -250,6 +250,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
+	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	return out, halt
 }
 

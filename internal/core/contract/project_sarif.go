@@ -38,6 +38,8 @@ func projectText(k model.GateKind) string {
 		return "A baseline still counts something past its zero-by"
 	case model.GateBaselineGrown:
 		return "A baseline's count is above the one the merge base holds"
+	case model.GateUnreadRecord:
+		return "A waivers or baselines file of an earlier gragas is no longer read"
 	default:
 		return ""
 	}

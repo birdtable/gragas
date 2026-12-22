@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:6fdfc99a9b708d3dae6f42257721decb58d81432120892da69f48b9b31f7af20`
+Listing digest: `sha256:30106fec0e0634b91a5fe0f3197864a451483513556d0f50cc49e19703cd91da`
 
-Listing sum: `21052a35d2184d0eee543ae6632d82d9ec51c1ca0423d4d705e98c4dd6240892`
+Listing sum: `fd359da16b67e3eac616f4dc66492cd3ca268ded26c81ca6162725df4095a867`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `21052a35d2184d0eee543ae6632d82d9ec51c1ca0423d4d705e98c4dd6240892`
 
 ## internal/model
 
-741 exported names.
+742 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -486,6 +486,7 @@ Listing sum: `21052a35d2184d0eee543ae6632d82d9ec51c1ca0423d4d705e98c4dd6240892`
 - `GateTrial` (const) **experimental**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
 - `GateTwice` (const) **experimental**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
+- `GateUnreadRecord` (const) **experimental**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers or baselines file an earlier gragas wrote, still in the project and no longer read.
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUntestedVersion` (const) **experimental**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
 - `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's: the pin moved and no upgrade's yes has moved the lock with it.
@@ -1950,3 +1951,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
 - step `ec9184192c3ae64220fbeea2ae2d78db62107e53c23d1b2eba6bc637be12ad52` The project's waivers, baselines, manifest and state files are JSON: their model records carry json tags, over the pin's one list of tags and the refusal rows. Experimental.
+- step `dc30736b994f96dbd7c2b9f6031ba9f9ddd4cc2322a447cf103d99916a719fd5` a project check names the record files an earlier gragas wrote: model gains GateUnreadRecord, a waivers or baselines file that is no longer read, after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental.

@@ -217,6 +217,9 @@ const (
 	// GateBaselineGrown is a baseline whose count is above the one it holds at
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
+	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
+	// still in the project and no longer read.
+	GateUnreadRecord GateKind = "unread-record"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -225,7 +228,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateUnreadRecord}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
