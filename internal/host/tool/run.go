@@ -261,7 +261,7 @@ func memoryHold(l launch, c proc.Cmd) (proc.Cmd, bool, error) {
 // (spec S40, as a missing input is).
 func unheld(l launch) error {
 	r, err := model.NewRefusal(model.NotReady, l.name+" is held to the memory limit of "+itoa(l.mib)+" MiB, and this system can neither hold the run's tree to it nor read its peak memory after it (go-proc holds and reads a tree's memory on Linux only in a cgroup systemd delegated to it), so it is not run",
-		nil, "run gragas as a user service with Delegate=yes and DelegateSubgroup=app (docs/checks.md, The delegated cgroup), or run it at the sandboxed level")
+		nil, "run gragas as a user service with Delegate=yes and DelegateSubgroup=app (docs/checks.md, The delegated cgroup)")
 	if err != nil {
 		return errors.Join(port.ErrRefused, port.ErrNotHeld, err)
 	}
@@ -367,7 +367,7 @@ func overMemory(name string, peak int, kind string, read, judgedAfter bool, mib 
 	case peak > mib:
 		says := "held " + itoa(peak) + " MiB at its peak (" + kind + "), over " + limit
 		if judgedAfter {
-			says += "; this system judges memory after the run, and only a sandboxed run caps it"
+			says += "; this system judges memory after the run, and nothing held it while it ran"
 		}
 		return &Ended{Tool: name, Why: EndedMemory, Says: says, Limit: limit}
 	}

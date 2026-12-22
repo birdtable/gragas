@@ -558,9 +558,6 @@ tools:
 
 expected:
   - {id: git, setting: programs.git, why: "History and Remote: every read of a repository and the two writes release makes"}
-  - {id: container, setting: programs.container, why: "the sandboxed level through a container runtime (sandbox: container)"}
-  - {id: userns, setting: programs.userns, why: "the sandboxed level through a user-namespace sandbox (sandbox: userns)"}
-  - {id: macos, setting: programs.macos, why: "the sandboxed level through the macOS sandbox tool (sandbox: macos)"}
 
 # The browsers Vitest's browser mode starts, Chromium's headless shell, its
 # ffmpeg and WebKit. Playwright's own `playwright install`, run by

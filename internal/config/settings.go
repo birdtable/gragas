@@ -36,9 +36,8 @@ type Settings struct {
 	// name of go-console's shell.Dialects, as String writes it.
 	Shell    string
 	Programs Programs
-	// Sandbox is the adapter of the sandboxed level: none, netblock,
-	// container, userns or macos. Its options are a table named after it.
-	// netblock is go-proc's block, which this build has.
+	// Sandbox is the adapter of the sandboxed level: none, or netblock,
+	// go-proc's block. Its options are a table named after it.
 	Sandbox string
 	// Tools is the per-machine tools file, "" for <config>/gragas/tools.yaml.
 	Tools string
@@ -69,7 +68,7 @@ type Settings struct {
 // where the settings name none. Git hands SSH and Credential to its shell,
 // each in one pair of single quotes, so neither may hold a single quote.
 type Programs struct {
-	Git, Container, Userns, Macos, SSH, Credential string
+	Git, SSH, Credential string
 }
 
 // Defaults are the settings with no file.
@@ -102,7 +101,7 @@ func Keys() []Key {
 
 // sandboxes are the implementations of the sandboxed level, each a value
 // of sandbox and the name of its options table (cli.config.11).
-func sandboxes() []string { return []string{"netblock", "container", "userns", "macos"} }
+func sandboxes() []string { return []string{"netblock"} }
 
 func keys() []Key {
 	out := []Key{
@@ -114,10 +113,10 @@ func keys() []Key {
 			Refused: "not auto, always or never", read: oneOf(func(s *Settings) *string { return &s.Colour }, "auto", "always", "never")},
 		{Name: "shell", Default: auto, Holds: "the shell the lines to paste are written for: " + either(shellNames()) + ", in any case. auto is the shell gragas was started from on Windows, else " + shell.POSIX.String(),
 			Refused: shellRefused, Env: ShellVar, read: readShell},
-		{Name: "programs", Default: "none named", Holds: "a table: the absolute path of git, container, userns, macos, ssh and credential",
-			Refused: "not a table, a key that is not one of the six, a path that is not absolute and clean, or an ssh or credential path that holds a single quote",
+		{Name: "programs", Default: "none named", Holds: "a table: the absolute path of git, ssh and credential",
+			Refused: "not a table, a key that is not one of the three, a path that is not absolute and clean, or an ssh or credential path that holds a single quote",
 			read:    readPrograms},
-		{Name: "sandbox", Default: "none", Holds: "the sandboxed level's adapter: none, netblock, container, userns or macos, with its options in a table named after it",
+		{Name: "sandbox", Default: "none", Holds: "the sandboxed level's adapter: none or netblock, with its options in a table named after it",
 			Refused: "another value, naming the ones this build has", read: oneOf(func(s *Settings) *string { return &s.Sandbox }, append([]string{"none"}, sandboxes()...)...)},
 	}
 	for _, name := range sandboxes() {
@@ -462,10 +461,8 @@ func readPrograms(s *Settings, p place, v any) *Problem {
 	if prob != nil {
 		return prob
 	}
-	fields := map[string]*string{"git": &s.Programs.Git,
-		"container": &s.Programs.Container, "userns": &s.Programs.Userns, "macos": &s.Programs.Macos,
-		"ssh": &s.Programs.SSH, "credential": &s.Programs.Credential}
-	known := []string{"git", "container", "userns", "macos", "ssh", "credential"}
+	fields := map[string]*string{"git": &s.Programs.Git, "ssh": &s.Programs.SSH, "credential": &s.Programs.Credential}
+	known := []string{"git", "ssh", "credential"}
 	for _, k := range m.Keys() {
 		q := within(p, m, k)
 		field, ok := fields[k]
