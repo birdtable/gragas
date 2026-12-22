@@ -26,7 +26,7 @@ class it finds.
 
 `gragas explorer --packaging element` writes one folder: `gragas-element.js`,
 the element as one script with React inside it, and beside it the data the
-element reads, `rows.json` and the rulebook's documents. A plain page needs
+element reads, `rows.json` and, under `rulebook/`, the rulebook's documents. A plain page needs
 nothing else: serve the folder, load the script, which defines
 `<gragas-explorer>`, and set `src` to the folder's URL, ending `/`.
 
