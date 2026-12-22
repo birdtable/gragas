@@ -26,6 +26,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if _, err := f.held(own, made); err != nil {
 		return nil, model.Plan{}, err
 	}
+	book := releaseBook(got)
+	if digestIn(own, projectPinPath) == "" || f.replaced != nil {
+		if err := f.unknownNames(book); err != nil {
+			return nil, model.Plan{}, err
+		}
+	}
 	files, err := placesOf(o.tree, got)
 	if err != nil {
 		return nil, model.Plan{}, err
@@ -46,7 +52,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
 	}
 	pl.Inputs = slices.Concat(own, inputs)
-	pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
+	pl.Sections = append(pl.Sections, summarySection(f, book))
 	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, err

@@ -20,7 +20,7 @@ func pinsByHand(t *testing.T) map[string]map[string]string {
 	t.Helper()
 	_, hash := releasedInit(t, nil)
 	pin := func(sum, version string) string {
-		return `{"content_hash":"` + sum + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"` + version + `"}` + "\n"
+		return `{"content_hash":"` + sum + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:gone"],"version":"` + version + `"}` + "\n"
 	}
 	return map[string]map[string]string{
 		"a built release":    {pinPath: pin(hash, "1.0.0")},
@@ -113,7 +113,10 @@ func TestInitAsksForAProjectWhereTheRulebookIsInItsOwnFolder(t *testing.T) {
 // TestInitAndCheckReadOneFolderAlike: in a folder that keeps a rulebook in
 // rulebook/ and has a pin with no lock, init goes the project's way, whichever
 // pin it is, and check, run after it, reads that project and not the rulebook.
-// Risk: init and check decide by two tests, and init makes what check ignores.
+// The pin follows a part the release does not have: init, which nobody told that
+// part now, leaves it, and check says what is wrong.
+// Risk: init and check decide by two tests, and init makes what check ignores;
+// or init refuses a pin for what check says of it.
 func TestInitAndCheckReadOneFolderAlike(t *testing.T) {
 	t.Parallel()
 	pins := pinsByHand(t)
@@ -128,9 +131,11 @@ func TestInitAndCheckReadOneFolderAlike(t *testing.T) {
 			if code := j.run(); code != exit.Done || !j.has(".gragas/lock.json") {
 				t.Fatalf("init ends %d, want the lock made\n%s", code, j.told()+sayOf(j))
 			}
-			// the release has no part base, so check stops there: on the project's pin
+			if !strings.Contains(j.file(pinPath), "part:gone") {
+				t.Errorf("the pin is now\n%s", j.file(pinPath))
+			}
 			j.p.Args = []string{"check"}
-			if code := j.run(); code != exit.NotReady || !strings.Contains(j.told()+sayOf(j), "check project: not ready: "+pinPath+" names base") {
+			if code := j.run(); code != exit.NotReady || !strings.Contains(j.told()+sayOf(j), "check project: not ready: "+pinPath+" names gone") {
 				t.Errorf("check ends %d, and does not read the project\n%s", code, j.told()+sayOf(j))
 			}
 		})

@@ -31,7 +31,7 @@ func handPin(hash string) string {
 // at the source that holds tree.
 func pinnedByHand(t *testing.T, tree, files map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
-	w, _, f := projectInitWorld(t, standIn(t))
+	w, _, f := projectInitWorld(t, followed(t))
 	w.SeedAnnotatedRelease(bookFrom, "v0.8.0", "fixture-parent", tree)
 	return w, w.Seed("proj", files), f
 }
@@ -142,7 +142,7 @@ func TestProjectInitOverAReplacedPinPlacesTheReleasesFiles(t *testing.T) {
 func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 	t.Parallel()
 	sum := porttest.TreeSum(sourceTree())
-	built, builtSum := parentRelease(standIn(t))
+	built, builtSum := parentRelease(followed(t))
 	for name, c := range map[string]struct {
 		tree  map[string]string
 		pin   string

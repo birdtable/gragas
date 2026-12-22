@@ -59,3 +59,15 @@ Ends: not ready, exit 4.
 Answered by: nothing.
 
 Over a `.gragas/pin.yaml`, the pin as gragas 0.1 wrote it, init says what `gragas check` says of it, to take it out with the lock and the state beside it, and ends not ready on the line that then sets the project up again: `gragas init --kind project` with the rulebook, the source, the parts and the kinds that pin names.
+
+## A part the release does not have
+
+```text
+init --kind project --rulebook base --from https://example.com/base.git --version 1.2.0 --parts core,go
+
+  usage   --parts gives core, which release 1.2.0 of base does not have; its parts are std, go
+    gragas help init
+```
+
+Ends: usage, exit 2, with every such part and kind in the one answer. A kind is judged only when the release states its kinds.
+Answered by: `--parts` and `--kinds`. At a terminal the question is asked again.

@@ -139,3 +139,37 @@ func isIdent(e ast.Expr, name string) bool {
 	id, ok := e.(*ast.Ident)
 	return ok && id.Name == name
 }
+
+// TestAPlanErrorACommandTypedUsageEndsUsage: a plan that returns a *UsageError,
+// bare or wrapped, ends on the closing word "usage" with its reason and the
+// line to type, the command itself where it names none, and writes nothing.
+// Risk: a wrong name ending on failed (plan).
+func TestAPlanErrorACommandTypedUsageEndsUsage(t *testing.T) {
+	t.Parallel()
+	const reason = "--parts gives core, which the release does not have"
+	for name, c := range map[string]struct {
+		err  error
+		hint string
+	}{
+		"bare":    {&apply.UsageError{Reason: reason, Hint: "gragas help init"}, "gragas help init"},
+		"wrapped": {fmt.Errorf("while planning: %w", &apply.UsageError{Reason: reason}), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			s := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec()
+			s.Plan = func(context.Context) (model.Plan, error) { return model.Plan{}, c.err }
+			o := f.run(s)
+			if o.Word != model.Usage || o.Refusal == nil || o.Failure != nil {
+				t.Fatalf("outcome %+v, want usage with a refusal and no failure", o)
+			}
+			want := c.hint
+			if want == "" {
+				want = s.Command
+			}
+			if o.Refusal.Observed() != reason || o.Refusal.Hint() != want {
+				t.Errorf("it says %q and hints %q, want %q", o.Refusal.Observed(), o.Refusal.Hint(), want)
+			}
+		})
+	}
+}

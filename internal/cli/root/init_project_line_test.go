@@ -18,18 +18,10 @@ const lineFrom = "https://example.test/demo.git"
 
 // releasedInit is a run of init --kind project with args, over an empty
 // folder, where the source lineFrom holds release 1.0.0 of the rulebook demo:
-// the stand-in's bundle, and beside it the files of more. It answers the
-// release's fingerprint too.
+// demoBundle, and beside it the files of more. It answers the release's fingerprint too.
 func releasedInit(t *testing.T, more map[string]string, args ...string) (j *journalProcess, hash string) {
 	t.Helper()
 	j = initProcess(t, nil, append([]string{"--kind", "project"}, args...)...)
-	read := func(name string) string {
-		b, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b)
-	}
 	const schemas = "../../host/assets/contract/schema/v2"
 	entries, err := os.ReadDir(schemas)
 	if err != nil {
@@ -37,12 +29,12 @@ func releasedInit(t *testing.T, more map[string]string, args ...string) (j *jour
 	}
 	assets := map[string]string{}
 	for _, e := range entries {
-		assets["contract/schema/v2/"+e.Name()] = read(path.Join(schemas, e.Name()))
+		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
 	}
 	w := j.sc.out
 	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
 	w.SeedAssets(assets)
-	tree := map[string]string{"bundle.json": read("../../core/api/testdata/parent/bundle.json")}
+	tree := map[string]string{"bundle.json": demoBundle(t)}
 	maps.Copy(tree, more)
 	hash = w.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", tree)
 	w.CommitTip(lineFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
@@ -50,6 +42,23 @@ func releasedInit(t *testing.T, more map[string]string, args ...string) (j *jour
 	w.Seed(config.ReleasesDir(j.p.Config.CacheDir), nil)
 	j.p.Contract = j.p.World.Schema
 	return j, hash
+}
+
+func readFile(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// demoBundle is the stand-in's bundle with the parts base and std, and no kind.
+func demoBundle(t *testing.T) string {
+	t.Helper()
+	return strings.Replace(readFile(t, "../../core/api/testdata/parent/bundle.json"), `"layers": [],
+    "parts": []`, `"layers": [{"slug": "base", "name": "Base", "order": 1}, {"slug": "stack", "name": "Stack", "order": 2}],
+    "parts": [{"slug": "base", "name": "Base", "layer": "base", "order": 1}, {"slug": "std", "name": "Standard", "layer": "stack", "order": 2}]`, 1)
 }
 
 // applyLine is the one line j's plan ends on, as its words after gragas init
@@ -136,12 +145,12 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 		pin           string   // the pin by hand init replaces, "" for none
 		lacks         []string // the flags the line does not say
 	}{
-		"all asked":              {answers: []string{"demo", lineFrom, "1.0.0", "", "base, std", "go,library"}},
-		"the hash answered":      {answers: []string{"demo", lineFrom, "1.0.0", hash, "base", "go"}},
-		"no kinds":               {answers: []string{"demo", lineFrom, "1.0.0", "", "base", ""}, lacks: []string{"--kinds"}},
+		"all asked":              {answers: []string{"demo", lineFrom, "1.0.0", "", "1, 2", "go,library"}},
+		"the hash answered":      {answers: []string{"demo", lineFrom, "1.0.0", hash, "1", "go"}},
+		"no kinds":               {answers: []string{"demo", lineFrom, "1.0.0", "", "1", ""}, lacks: []string{"--kinds"}},
 		"flags and answers":      {args: []string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}, answers: []string{"1.0.0", "", "go"}},
 		"over a replaced pin":    {answers: []string{"1.0.0", "", "go"}, pin: hand, lacks: []string{"--rulebook", "--from", "--parts"}},
-		"the newest, not chosen": {args: []string{"--rulebook", "demo", "--from", lineFrom}, answers: []string{"", "", "base", "go"}},
+		"the newest, not chosen": {args: []string{"--rulebook", "demo", "--from", lineFrom}, answers: []string{"", "", "1", "go"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

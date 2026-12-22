@@ -1,0 +1,10 @@
+kind: Changed
+body: >-
+  **`gragas init` refuses a part or a kind the release does not have.** `--parts` with a name the release does not
+  have made a project that `gragas check` then called not ready. Init now ends with exit code 2 before it writes
+  anything, names every such part and says which parts the release has. `--kinds` is held to the same where the
+  release states its kinds; where it states none, any kind is taken as before. At a terminal init says what is wrong
+  and asks the question again. A pin that already holds such a name is not touched by this: `gragas check` says what is
+  wrong with it, as before. Consumer action: a script that gives `gragas init` a part the release does not have sees
+  exit code 2 now; give it one of the parts the answer lists.
+time: 2026-12-22T15:30:00.000000000+01:00
