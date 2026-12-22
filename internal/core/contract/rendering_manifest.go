@@ -25,8 +25,8 @@ func ReadRenderingManifest(data []byte, s Schemas) (model.RenderingManifest, err
 		Profile:  string(doc.Profile),
 		Accepted: mapped(doc.Accepted, func(set []mc.Text) []string { return mapped(set, textString) }),
 	}
-	for _, r := range doc.Renderings {
-		m.Renderings = append(m.Renderings, model.Rendering{
+	m.Renderings = mapped(doc.Renderings, func(r mc.RenderingManifestDocumentRenderings) model.Rendering {
+		return model.Rendering{
 			Path: string(r.Path), SourceHash: string(r.SourceHash), WrittenHash: string(r.WrittenHash),
 			Language: string(r.Language), Omitted: mapped(r.Omitted, textString),
 			Rules: mapped(r.Rules, func(v mc.RenderingManifestDocumentRenderingsRules) model.RenderingRule {
@@ -35,8 +35,8 @@ func ReadRenderingManifest(data []byte, s Schemas) (model.RenderingManifest, err
 			Attribution: mapped(r.Attribution, func(v mc.RenderingManifestDocumentRenderingsAttribution) model.Attribution {
 				return model.Attribution{Kind: string(v.Kind), Licence: string(v.Licence), Text: string(v.Text)}
 			}),
-		})
-	}
+		}
+	})
 	return m, nil
 }
 
