@@ -93,7 +93,7 @@ $ gragas --help
                                           rulebook's bindings
     prove [<id> ...] [--flags]            Run every rule's pairs through its
                                           tool and write the proof grid
-    query <select> [--flags]              Answer one question about the rules,
+    query <select or name> [--flags]      Answer one question about the rules,
                                           asked in SQL
     release [command] [--flags]           Write the rulebook's release folder
                                           and print its fingerprint

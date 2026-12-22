@@ -1285,7 +1285,7 @@
     {
       "path": "gragas query",
       "state": "built",
-      "positionals": "\u003cselect\u003e",
+      "positionals": "\u003cselect or name\u003e",
       "context": "both",
       "flags": [
         {
@@ -1307,10 +1307,22 @@
           "usage": "In a hook: print the same, and exit 0 when the question could be read but not answered in full"
         },
         {
+          "name": "offset",
+          "type": "int",
+          "default": "0",
+          "usage": "Leave out this many rows of the answer, from the top"
+        },
+        {
           "name": "param",
           "type": "stringArray",
           "default": "[]",
           "usage": "A value the query reads by name, as name=value (repeatable)"
+        },
+        {
+          "name": "size-guard",
+          "type": "int",
+          "default": "0",
+          "usage": "The size guard of this answer, in tokens"
         }
       ],
       "exits": [

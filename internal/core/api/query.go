@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -37,6 +39,7 @@ func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string,
 		return model.QueryAnswer{}, err
 	}
 	out, err := queryBook(ctx, p, root, q)
+	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
@@ -52,12 +55,38 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	q, name, err := namedQuery(p.Assets, tables, q)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
 	rb, err := loadViews(ctx, p.Store, link.AsOffered(link.StandingDefinitions()), tables)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
-	rows, err := selected(ctx, rb, q, files)
-	return closed(rb, model.QueryAnswer{Dir: dir, Rows: rows}, err)
+	repo, err := p.Tree.FS(root)
+	if err != nil {
+		return model.QueryAnswer{}, errors.Join(err, rb.Close())
+	}
+	a, err := guarded(ctx, rb, repo, q, name, files, nil)
+	_, refused := errors.AsType[*QueryRefused](err)
+	_, setting := errors.AsType[*settingRefused](err)
+	if refused && !setting && name != "" && readsAProject(ctx, p.Store, tables, q, name, files) {
+		err = &queryNotReady{msg: "the query reads what applies to a project, and this folder holds a rulebook and no project"}
+	}
+	a.Dir = dir
+	return closed(rb, a, err)
+}
+
+// readsAProject reports whether q, which the rulebook's tables alone did not
+// answer, is answered once a project's tables and views are there too, with no
+// row of a project in them.
+func readsAProject(ctx context.Context, s port.Store, book []model.StoreFile, q model.QueryAsk, name string, files []string) bool {
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables()), contract.TableChecks(), link.AsOffered(link.Definitions()), book)
+	if err != nil {
+		return false
+	}
+	_, err = selected(ctx, rb, q, name, files)
+	return errors.Join(err, rb.Close()) == nil
 }
 
 // closed is a, or err, once rb is closed: no answer goes out with an error.
@@ -89,6 +118,7 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 		return model.QueryAnswer{}, err
 	}
 	out, err := queryProject(ctx, p, start, pinFile, q, ask)
+	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
@@ -109,6 +139,10 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	q, name, err := namedQuery(p.Assets, tables, q)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
 	named, err := onDisk(ctx, p.History, l, files)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -117,15 +151,32 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
-	out := model.QueryAnswer{Dir: dir, Release: l.Pin.Version}
+	var a model.QueryAnswer
+	var own fs.FS
 	if err = wholeBook(ctx, facts.rb); err == nil {
-		out.Rows, err = selected(ctx, facts.rb, q, files)
+		own, err = projectFS(p.Tree, l.Root, l.Folder)
 	}
-	// A query that cannot be run says so first, whatever a package declares.
 	if err == nil {
-		out, err = judged(ctx, p.Store, facts, q, files, out)
+		// A query that cannot be run says so first, whatever a package declares.
+		a, err = guarded(ctx, facts.rb, own, q, name, files, func(a model.QueryAnswer) (model.QueryAnswer, error) {
+			return judged(ctx, p.Store, facts, q, files, a)
+		})
 	}
-	return closed(facts.rb, out, err)
+	a.Dir, a.Release = dir, l.Pin.Version
+	return closed(facts.rb, a, err)
+}
+
+// projectFS reads the files of the project in folder below root.
+func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
+	repo, err := tree.FS(root)
+	if err != nil || folder == "" || folder == "." {
+		return repo, err
+	}
+	sub, err := fs.Sub(repo, folder)
+	if err != nil {
+		return nil, fmt.Errorf("read the project's folder %s: %w", folder, err)
+	}
+	return sub, nil
 }
 
 // onDisk are those of files, paths from the project's folder, that are on disk.
@@ -147,15 +198,6 @@ func onDisk(ctx context.Context, h port.History, l project.Loaded, files []strin
 		}
 	}
 	return out, nil
-}
-
-// maskQueryErr is err with each name of the list hidden, also in the words of a
-// refusal, which a command prints by themselves: the engine's can quote a row.
-func maskQueryErr(names *format.Names, err error) error {
-	if refused, ok := errors.AsType[*QueryRefused](err); ok && names != nil {
-		return &QueryRefused{Msg: names.Mask(refused.Msg), Err: maskErr(names, refused.Err)}
-	}
-	return maskErr(names, err)
 }
 
 // storeNotReady is a load's error: a rulebook the store refuses is one to mend
@@ -220,8 +262,9 @@ func QueryNext(err error, pinned bool, line func([]string) (string, error)) stri
 	return "gragas version"
 }
 
-// selected runs q on rb, every value bound.
-func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []string) (model.StoreRows, error) {
+// selected runs q on rb, every value bound. name is the saved query q is, ""
+// for a SELECT that was typed or is judged.
+func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, name string, files []string) (model.StoreRows, error) {
 	var params []any
 	if files != nil {
 		params = append(params, port.Named{Name: model.QueryFiles, Value: files})
@@ -233,7 +276,7 @@ func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []s
 	if err != nil {
 		return model.StoreRows{}, notAnswered(ctx, err)
 	}
-	return rows, nil
+	return ranked(name, rows)
 }
 
 // notAnswered is err, which the store answered a query with, as the query's

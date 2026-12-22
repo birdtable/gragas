@@ -33,7 +33,7 @@ func TestAQuerysPathIsReadFromTheWorkingFolder(t *testing.T) {
 		"in a project below the root": {typed: "x.go", here: "app/a", folder: "app", want: "a/x.go"},
 		"SQL in the name":             {typed: `x'); DROP TABLE rules; --`, want: `x'); DROP TABLE rules; --`},
 		"empty":                       {refused: "is empty"},
-		"absolute":                    {typed: "/etc/hosts", refused: "is absolute"},
+		"absolute":                    {typed: "/outside/main.go", refused: "is absolute"},
 		"above the root":              {typed: "../../x.go", here: "a", refused: "leaves the repository"},
 		"beside the project":          {typed: "../other/x.go", here: "app", folder: "app", refused: "is not below the project's folder app"},
 		"a folder named alike":        {typed: "../app2/x.go", here: "app", folder: "app", refused: "is not below the project's folder app"},
@@ -92,11 +92,11 @@ func TestAQuerysDocumentIsWrittenForEveryNumber(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(QueryDocument(model.QueryAnswer{Rows: model.StoreRows{Columns: []string{"a", "a", "b", "c", "d"},
 		Rows: [][]any{{math.NaN(), math.Inf(1), math.Inf(-1), 1.5, nil}}}}))
-	if want := `"columns":["a","a","b","c","d"],"rows":[["NaN","+Inf","-Inf",1.5,null]],"undecided_rules":0,"undeclared":[]}`; err != nil || !strings.Contains(string(data), want) {
+	if want := `"columns":["a","a","b","c","d"],"rows":[["NaN","+Inf","-Inf",1.5,null]],"undecided_rules":0,"undeclared":[],"findings":[]}`; err != nil || !strings.Contains(string(data), want) {
 		t.Errorf("the document = %s, %v, want %s in it", data, err, want)
 	}
 	data, err = json.Marshal(QueryDocument(model.QueryAnswer{}))
-	if want := `"columns":[],"rows":[],"undecided_rules":0,"undeclared":[]}`; err != nil || !strings.Contains(string(data), want) {
+	if want := `"columns":[],"rows":[],"undecided_rules":0,"undeclared":[],"findings":[]}`; err != nil || !strings.Contains(string(data), want) {
 		t.Errorf("the document of no answer = %s, %v, want %s in it", data, err, want)
 	}
 }

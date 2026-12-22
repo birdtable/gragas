@@ -52,7 +52,7 @@ func readsTags(ctx context.Context, s port.Store, q model.QueryAsk, files []stri
 	if err != nil {
 		return true, fmt.Errorf("load a store with no tags: %w", err)
 	}
-	_, stopped := selected(ctx, rb, q, files)
+	_, stopped := selected(ctx, rb, q, "", files)
 	if err := errors.Join(ctx.Err(), rb.Close()); err != nil {
 		return true, fmt.Errorf("ask a store with no tags: %w", err)
 	}

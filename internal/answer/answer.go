@@ -114,18 +114,6 @@ type Options struct {
 	reserve int
 }
 
-// Limit is the size guard in tokens: the flag's if it is set, else the
-// project's, else the rulebook's, else DefaultLimit. A value below 1 is
-// unset.
-func Limit(flag, project, rulebook int) int {
-	for _, v := range []int{flag, project, rulebook} {
-		if v > 0 {
-			return v
-		}
-	}
-	return DefaultLimit
-}
-
 // Estimate is the tokens of a text: its characters (runes, not bytes) over
 // four, rounded up. It is an estimate, the same one for every caller, and no
 // tokenizer; gragas knows no model.

@@ -7,12 +7,18 @@ const QueryFiles = "files"
 // QueryAsk is one query as it was typed: the SELECT, and the values bound to
 // the names in it. No value is ever put into the SELECT's text.
 type QueryAsk struct {
+	// SQL is the SELECT, or the name of a saved query, as it was typed.
 	SQL string
 	// Files are the paths asked about, as they were typed, bound as one list
 	// to $files. nil is none given, which is not the same as an empty list.
 	Files []string
 	// Params are bound as text, each to $ and its name.
 	Params []QueryParam
+	// Flags are the settings this call gives over every other source, by
+	// their names. nil is none.
+	Flags map[string]int
+	// Offset is how many rows of the answer an earlier call already gave.
+	Offset int
 }
 
 // QueryParam is one value of a query and the name it is bound to.
@@ -36,6 +42,23 @@ type QueryAnswer struct {
 	// Refused says why the query is refused for a tag that is not declared,
 	// "" when it is answered. An answer that is refused has no rows.
 	Refused string
+	// Findings are what the project's settings file holds that no setting
+	// reads; every caller prints them.
+	Findings []Finding
+	// Cut says which rows Rows holds where the size guard left any out, nil
+	// for a whole answer.
+	Cut *QueryCut
+}
+
+// QueryCut is the part of an answer that the size guard let through.
+type QueryCut struct {
+	// From is the rows before these, Total the rows of the whole answer.
+	From, Total int
+	// Tokens is the estimate of the whole answer and Limit the guard.
+	Tokens, Limit int
+	// NextHidden says the command that gives the next rows would hold a
+	// listed name, so no command is to be written.
+	NextHidden bool
 }
 
 // Undeclared is one dimension that a project declares no tag of.

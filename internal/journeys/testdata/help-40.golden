@@ -176,7 +176,7 @@ $ gragas --help
                          through its
                          tool and write
                          the proof grid
-    query <select> [--flags]
+    query <select or name> [--flags]
                          Answer one
                          question about
                          the rules,

@@ -200,7 +200,7 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 	}
 
 	const files = "SELECT unnest($files) AS path"
-	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/etc/hosts", "a\x1b[2Jb.go", "a\u202eb.go"} {
+	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/outside/main.go", "a\x1b[2Jb.go", "a\u202eb.go"} {
 		refused("a hostile name in --file", "", files, "--file", name)
 		refused("a hostile name in --files-from", "a.go\n"+name+"\n", files, "--files-from", "-")
 	}
@@ -255,13 +255,14 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 // TestTheQueryGoldens: query at 80 columns against its goldens (cli.look.8):
 // the rows as a table, an answer of no row, a write refused with what to type
 // next, a table that is not there, a name no value was given for, a value typed
-// wrong, paths given by --file and by --files-from, and, in a project whose
-// pin names a rulebook kept as YAML, not ready with the reason. In a project
-// that declares no kind, a question about its rules is refused, and with --hook
-// it says the same and exits 0; where the rulebook only warns, it is answered
-// with the number of rules not decided; and with a manifest that names more
-// than its pin no question is. Each golden is new and is read by a person in
-// the diff before it lands (tests.generated.5).
+// wrong, paths given by --file and by --files-from, an answer cut at the size
+// guard and the page after it, and, in a project whose pin names a rulebook
+// kept as YAML, not ready with the reason. In a project that declares no kind,
+// a question about its rules is refused, and with --hook it says the same and
+// exits 0; where the rulebook only warns, it is answered with the number of
+// rules not decided; and with a manifest that names more than its pin no
+// question is. Each golden is new and is read by a person in the diff before it
+// lands (tests.generated.5).
 // Risk: a query that answers from no rules, or from a part of them, and looks
 // answered.
 func TestTheQueryGoldens(t *testing.T) {
@@ -281,6 +282,8 @@ func TestTheQueryGoldens(t *testing.T) {
 		{"query-refused-80", book, 5, []string{"DELETE FROM rules"}, ""},
 		{"query-no-table-80", book, 5, []string{"SELECT rule_id FROM ruls"}, ""},
 		{"query-no-value-80", book, 5, []string{"SELECT rule_id FROM rules WHERE strength = $s"}, ""},
+		{"query-cut-80", book, 0, []string{"SELECT rule_id FROM rules ORDER BY rule_id", "--size-guard", "1"}, ""},
+		{"query-last-page-80", book, 0, []string{"SELECT rule_id FROM rules ORDER BY rule_id", "--offset", "1"}, ""},
 		{"query-usage-80", book, 2, []string{"SELECT $files", "--param", "files=a.go"}, ""},
 		{"query-file-80", book, 0, []string{"SELECT unnest($files) AS path", "--file", "a.go", "--file", "b.go"}, ""},
 		{"query-files-from-80", book, 0, []string{"SELECT unnest($files) AS path", "--files-from", "-"}, "a.go\nb.go\n"},
@@ -302,8 +305,10 @@ func TestTheQueryGoldens(t *testing.T) {
 
 // TestAQuerySaysNoListedName: with a names list held, a name of it in a cell,
 // in a column's name, in the words the engine refuses a query with or in a
-// path a query is asked about is hidden, on a terminal and in the document.
-// Risk: query prints what every other command hides.
+// path a query is asked about is hidden, on a terminal and in the document. A
+// cut answer whose next command would hold one writes no command.
+// Risk: query prints what every other command hides. Planted: the refusal's
+// own words handed on as the engine gives them.
 func TestAQuerySaysNoListedName(t *testing.T) {
 	t.Parallel()
 	const listed = "zebraword"
@@ -325,8 +330,22 @@ func TestAQuerySaysNoListedName(t *testing.T) {
 	} {
 		for _, args := range [][]string{c.args, append(slices.Clone(c.args), "--json")} {
 			r := queryRun(t, dir, env, "", args...)
-			if said := r.stdout + r.stderr; r.code != c.code || strings.Contains(said, listed) || !strings.Contains(said, "name>") && !strings.Contains(said, "name\\u003e") {
+			if said := r.stdout + r.stderr; r.code != c.code || strings.Contains(said, listed) || !strings.Contains(said, "name>") && !strings.Contains(said, "u003cname") {
 				t.Errorf("%s, %q: exit %d, want %d and the name hidden\n%s", what, args, r.code, c.code, said)
+			}
+		}
+	}
+	for what, args := range map[string][]string{
+		"in the query": {"SELECT rule_id, 1 AS " + listed + " FROM rules ORDER BY rule_id"},
+		"in --param":   {"SELECT rule_id FROM rules WHERE rule_id <> $who ORDER BY rule_id", "--param", "who=" + listed},
+		"in --file":    {"SELECT rule_id FROM rules WHERE NOT list_contains($files, rule_id) ORDER BY rule_id", "--file", listed},
+	} {
+		args = append(args, "--size-guard", "1")
+		for _, args := range [][]string{args, append(slices.Clone(args), "--json")} {
+			r := queryRun(t, dir, env, "", args...)
+			said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
+			if r.code != 0 || strings.Contains(said, listed) || !strings.Contains(said, "the same command with --offset 1") {
+				t.Errorf("a cut answer, the name %s, %q: exit %d, want 0, no name and no command\n%s", what, args, r.code, said)
 			}
 		}
 	}
