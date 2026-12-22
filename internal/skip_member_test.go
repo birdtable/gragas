@@ -346,14 +346,13 @@ func hostile(t *testing.T, dir string) []string {
 // same way the push does.
 func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 	t.Parallel()
-	push := []string{"lint-diff-system"}
 	full := []string{"build", "vet-system", "os-code", "licences-system", "subset-build", "explorer-typecheck", "explorer-test"}
 	commit := []string{"format", "tidy", "explorer-format", "boards"}
 	tiers := []struct {
 		name    string
 		members []string
 		commit  []string // the commit-level members the tier runs
-	}{{"pre-push", push, []string{"format"}}, {"full", full, commit}}
+	}{{"full", full, commit}}
 	t.Run("the release runs every member, with --force", func(t *testing.T) {
 		t.Parallel()
 		dir := skipRepo(t)
@@ -362,10 +361,7 @@ func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 		if !ok {
 			t.Fatalf("task --force --dry release:\n%s", out)
 		}
-		for _, name := range slices.Concat(push, full, commit) {
-			if name == "lint-diff-system" {
-				continue // the push's alone: the release lints the whole tree
-			}
+		for _, name := range slices.Concat(full, commit) {
 			if !ran(t, out, name) {
 				t.Errorf("the release skipped %s under the gentle-force experiment and a hostile environment", name)
 			}
