@@ -792,10 +792,17 @@ func TestTheProofGridsSumFollowsTheGridAlone(t *testing.T) {
 	}
 	planted := seeded(t, w)
 	filestest.WriteFile(t, filepath.Join(planted.dir, "pairs", "go.errors.1", "1", "bad.txt"), []byte("fine too\n"))
-	if res := planted.runTo(t, nil, w.Args...); res.code != 1 {
-		t.Fatalf("prove over a pair the stand-in does not judge exited %d, want findings (1)\n%s%s", res.code, res.stdout, res.stderr)
+	// A run that ends in error exits 1 too, so the failed proof it prints is
+	// what tells the findings from it.
+	res := planted.runTo(t, nil, w.Args...)
+	if res.code != 1 || !strings.Contains(res.stdout, "proof failing") {
+		t.Fatalf("prove over a pair the stand-in does not judge exited %d, want findings (1) naming the failed proof\n%s%s", res.code, res.stdout, res.stderr)
 	}
-	if got, ok := planted.snapshot(t)[proofGrid]; !ok || got == sum {
-		t.Errorf("a grid with a failed cell sums as the passing one (%t, %s): the sum is blind to the cells", ok, got)
+	got, ok := planted.snapshot(t)[proofGrid]
+	if !ok {
+		t.Fatalf("prove ended on findings and wrote no %s\n%s%s", proofGrid, res.stdout, res.stderr)
+	}
+	if got == sum {
+		t.Errorf("a grid with a failed cell sums as the passing one (%s): the sum is blind to the cells\n%s%s", got, res.stdout, res.stderr)
 	}
 }
