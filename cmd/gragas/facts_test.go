@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
@@ -81,6 +82,79 @@ func selected(t *testing.T, rb port.Rulebook, query string) []string {
 	return out
 }
 
+// headHolds is a history whose HEAD holds paths. A path is an object of the
+// work tree when a regular file is there, as git answers it.
+type headHolds struct {
+	port.History
+	paths *[]string
+}
+
+func (h headHolds) Files(context.Context, model.Root, string) ([]model.Entry, error) {
+	out := make([]model.Entry, len(*h.paths))
+	for i, p := range *h.paths {
+		out[i] = model.Entry{Path: p}
+	}
+	return out, nil
+}
+
+func (headHolds) WorkObjects(_ context.Context, root model.Root, paths []string) ([]string, error) {
+	out := make([]string, len(paths))
+	for i, p := range paths {
+		if info, err := os.Lstat(filepath.Join(string(root), filepath.FromSlash(p))); err == nil && info.Mode().IsRegular() {
+			out[i] = "object"
+		}
+	}
+	return out, nil
+}
+
+// TestANewFileThatIsNamedIsInTheFacts: the facts are of the files HEAD holds
+// and of the named ones, so a file written and not committed has its tags when
+// it is named, a file that is not named and an ignored folder give no row, and
+// a named path with no file is refused by name.
+func TestANewFileThatIsNamedIsInTheFacts(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".git/HEAD":               "ref: refs/heads/main\n",
+		".gragas/pin.json":        `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
+		"book/README.md":          "a rulebook\n",
+		"b/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
+		"b/old.go":                "package b\n",
+		"b/new.go":                "package b\n",
+		"b/unnamed.go":            "package b\n",
+		"b/vendor/go.mod":         "module example.com/v\n\ngo 1.27\n\nrequire example.com/web v1.0.0\n",
+		"b/vendor/v.go":           "package v\n",
+	})
+	p := world(nil, config.Config{})
+	p.History = headHolds{paths: &[]string{"b/.gragas/manifest.yaml", "b/old.go"}}
+	load := func(named ...string) (port.Rulebook, error) {
+		rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook(), named)
+		if err == nil {
+			t.Cleanup(func() {
+				if err := rb.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		return rb, err
+	}
+	rb, err := load("b/new.go")
+	if err != nil {
+		t.Fatalf("LoadFacts: %v", err)
+	}
+	for query, want := range map[string][]string{
+		"SELECT path FROM file_tags ORDER BY 1":      {"b/new.go", "b/old.go"},
+		"SELECT tag_id FROM package_tags ORDER BY 1": {"kind:cli", "kind:cli"},
+	} {
+		if got := selected(t, rb, query); !slices.Equal(got, want) {
+			t.Errorf("%s = %q, want %q", query, got, want)
+		}
+	}
+	if _, err := load("b/gone.go"); err == nil || !strings.Contains(err.Error(), "b/gone.go") {
+		t.Errorf("a named path with no file: err = %v, want it to name b/gone.go", err)
+	}
+}
+
 // TestAProjectsFactsAreLoadedForEachOfItsPackages: a monorepo of two packages
 // gives each its own declared tags, a dimension that refuses with no declared
 // tag yields a refusal row for each package, file_tags and package_tags name
@@ -99,10 +173,12 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		"b/.gragas/manifest.yaml": "format: 1\nparts: [web]\nkinds: [library]\n",
 	})
 	p := world(nil, config.Config{})
+	head := []string{".gragas/pin.json", "a/.gragas/manifest.yaml", "a/go.mod", "a/main.go", "b/.gragas/manifest.yaml"}
+	p.History = headHolds{paths: &head}
 	load := func() (port.Rulebook, []model.MissingTag) {
 		t.Helper()
 		before := projectPaths(t, dir)
-		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook())
+		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook(), nil)
 		if err != nil {
 			t.Fatalf("LoadFacts: %v", err)
 		}
@@ -138,6 +214,7 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 	}
 
 	writeFiles(t, dir, map[string]string{"a/go.mod": "module example.com/a\n\ngo 1.27\n", "b/lib.go": "package b\n"})
+	head = append(head, "b/lib.go")
 	rb, _ = load()
 	equal(rb, packageTags, []string{
 		". kind:cli 3 kind:cli", ". kind:library 4 kind:library",
