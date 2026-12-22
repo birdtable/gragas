@@ -17,3 +17,11 @@ type ProveRequest struct {
 	// Show prints the last grid and runs nothing.
 	Show bool
 }
+
+// ProveLink is a tool whose cases link a folder of the project.
+type ProveLink struct {
+	Tool, Folder string
+	// Unnamed is that the cases are not run: the level is isolated and the
+	// person did not name it.
+	Unnamed bool
+}

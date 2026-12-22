@@ -86,7 +86,7 @@ type Proved struct {
 	Unversioned []string
 	// Linked are the tools whose cases link a folder of the project, in the
 	// order of the jobs.
-	Linked []ProveLink
+	Linked []model.ProveLink
 	// PairFindings are what the pairs' load found, each in its own words.
 	PairFindings []string
 	// Cells are the grid: as it stands on a dry run, as written on an apply.

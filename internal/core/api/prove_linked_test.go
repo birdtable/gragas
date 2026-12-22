@@ -123,7 +123,7 @@ func TestProveRunsALinkedToolOnlyAtALevelTheAskNames(t *testing.T) {
 			t.Errorf("a folder was prepared with %+v, want nothing linked", pr.Resolve)
 		}
 	}
-	want := []coreapi.ProveLink{{Tool: "lint-a", Folder: "node_modules", Unnamed: true}}
+	want := []model.ProveLink{{Tool: "lint-a", Folder: "node_modules", Unnamed: true}}
 	_, ran := cellOf(got.Cells, "go.errors.1")
 	_, other := cellOf(got.Cells, "go.errors.3")
 	if ran || !other || got.Word != model.Findings || !slices.Equal(got.Linked, want) {

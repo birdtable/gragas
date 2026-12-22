@@ -583,3 +583,5 @@ changes:
     reason: "model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental."
   - step: "5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921"
     reason: "model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental."
+  - step: 0198e08ff2a54a49b8b60670cb42f12a85301ec2b84f3f2666d8d8ae50f12bd3
+    reason: "ProveLink moves from the operations surface to the model, experimental"
