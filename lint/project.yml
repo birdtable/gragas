@@ -157,7 +157,7 @@ forbid-extra: |
   # confine: path reads a backslash and a drive letter as part of a name, so
   # path.Clean and path.IsAbs differ from the system's on Windows. path is
   # right for a slash path of the model's tree or a URL, and the exclusions
-  # below name each package or file that holds only those.
+  # below name each file that judges only those. A new file is not spared.
   - pattern: ^path\.(IsAbs|Clean)$
     pkg: ^path$
     msg: "arch.ports.24: a local path is judged with filepath or confine, not path.IsAbs or path.Clean; path is for slash paths and URLs"
@@ -255,11 +255,11 @@ overrides: |
         # path.IsAbs and path.Clean are banned for the code of a local path; each
         # exclusion is slash-path code, which the model's tree and a URL spell with slashes.
         # The command layer and the proof judge slash paths of the model's tree.
-        - path: ^internal/(core/api|core/proof|apply)/
+        - path: ^internal/(core/api/(contract|explain_project_subject|plugin_(add_from|check|entries|record|upgrade)|rev_tree(_reads)?)|core/proof/(place|run)|apply/apply)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
         # The in-memory world's names and the sandbox's one file of names are slash paths too.
-        - path: ^internal/port/testing/|^internal/host/sandbox/sandbox\.go$
+        - path: ^internal/(port/testing/world(_files|_git|_steps)?|host/sandbox/sandbox)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
         # The contract test's sandbox check and the fixture and deprecation readers name slash paths of the contract.
@@ -274,8 +274,8 @@ overrides: |
         - path: ^internal/host/tool/(packagebin|locate|trust)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The persisted name is the model's slash name, and the release's archive member names are slash names.
-        - path: ^(internal/config/(persisted|tools_test)|cmd/gragas-release/archive)\.go$
+        # The persisted name is the model's slash name.
+        - path: ^internal/config/(persisted|tools_test)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
         # The root package's os-code test reads the slash names of the allow-lists.

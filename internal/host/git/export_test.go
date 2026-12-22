@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,12 @@ func OpenCache(g *Git, dir string) error {
 		return err
 	}
 	return cache.Close()
+}
+
+// FolderVersions is folderVersions, for an entry whose name not every system
+// lets a folder have.
+func FolderVersions(entries []fs.DirEntry) (versions, notes []string) {
+	return folderVersions(entries)
 }
 
 // CommitOn is Commit of paths in root as though HEAD were head when it was

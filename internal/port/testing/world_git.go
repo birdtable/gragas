@@ -827,7 +827,7 @@ func (x sandboxPort) Prepare(_ context.Context, p model.Prepare) (model.Scratch,
 	dir := ScratchDir(x.w.scratch)
 	x.w.seed(dir, files)
 	x.w.Prepared = append(x.w.Prepared, p)
-	return model.Scratch{Dir: dir, Level: level, Seconds: bound(p.Seconds, FakeSeconds), MemoryMiB: p.MemoryMiB}, nil
+	return model.Scratch{Dir: dir, Root: model.Root(dir), Level: level, Seconds: bound(p.Seconds, FakeSeconds), MemoryMiB: p.MemoryMiB}, nil
 }
 
 // hostAbs is whether d, a slash-separated host folder (model.Link's Dir), is
@@ -885,6 +885,12 @@ func (x sandboxPort) Release(s model.Scratch) error {
 	defer x.w.mu.Unlock()
 	if s == (model.Scratch{}) || !absolute(s.Dir) {
 		return fmt.Errorf("release: %q is no scratch folder", s.Dir)
+	}
+	// A folder the Tree holds open is not removed, as Windows refuses it.
+	for r := range x.w.held {
+		if string(r) == s.Dir || strings.HasPrefix(string(r), s.Dir+"/") {
+			return fmt.Errorf("release: %s is held open by the Tree", r)
+		}
 	}
 	delete(x.w.roots, model.Root(s.Dir))
 	delete(x.w.stopped, model.Root(s.Dir))
