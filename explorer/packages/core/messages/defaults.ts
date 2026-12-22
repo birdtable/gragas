@@ -280,7 +280,7 @@ export const defaultMessages = {
   "rulebooks.imports": "Imports by part",
   "rulebooks.imports.none": "This rulebook imports no part of another.",
   "rulebooks.imports.parts": "parts: {parts}",
-  "rulebooks.imports.hash": "fingerprint: {hash}",
+  "rulebooks.imports.hash": "content hash: {hash}",
   "rulebooks.imports.hash.unrecorded": "fingerprint: unrecorded",
   "rulebooks.maps": "Rule maps",
   "rulebooks.maps.none": "No rulebook maps its rules onto this one.",
