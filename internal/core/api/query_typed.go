@@ -60,6 +60,9 @@ func queryPaths(asked []string, here, folder string) ([]string, error) {
 	if asked == nil {
 		return nil, nil
 	}
+	if len(asked) > MaxQueryPaths {
+		return nil, &QueryRefused{Msg: fmt.Sprintf("a query is asked about at most %d paths", MaxQueryPaths)}
+	}
 	out := make([]string, 0, len(asked))
 	for _, a := range asked {
 		refuse := func(why string) error { return &QueryRefused{Msg: fmt.Sprintf("the path %q %s", a, why)} }
