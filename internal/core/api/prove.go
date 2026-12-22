@@ -24,10 +24,6 @@ type ProveAsk struct {
 	Command string
 	// Engine is the engine's build as the journal records it.
 	Engine string
-	// Judge is the engine as the grid's cells are keyed (proof.Job's Engine):
-	// its release and commit, without the toolchain, so a Go release stales
-	// no cell.
-	Judge string
 	// MinimumEngine is the engine's release, a semver without its v: the
 	// minimum engine of the tested set the grid proposes.
 	MinimumEngine string
@@ -134,7 +130,8 @@ type Proved struct {
 // from the cells. A cell this machine has no job for, of a tool it does not
 // serve or a version it does not run, is kept while its binding is in the
 // book: one machine's lack does not erase another machine's evidence. A run
-// held to some rules (Only) keeps every other rule's cells as they stand.
+// held to some rules (Only) keeps every other rule's cells as they stand, but
+// for the placed cases run beside a chosen one (proveOnly).
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
 	rep, dir, err := proveBook(ctx, p, ask.Root, &out)
 	if err != nil {
@@ -255,10 +252,11 @@ func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) 
 }
 
 // proofJudged is what is wrong with the proof of rep's bindings in cells, by
-// the one classifier of the grid (proof.Classify), each finding placed at its
-// rule's line: check in a rulebook lists them, and prove ends on them.
-func proofJudged(rep BookReport, cells []model.Cell) []model.GateFinding {
-	found := proof.Classify(rep.Book, cells)
+// the one classifier of the grid (proof.ClassifyAged), each finding placed at
+// its rule's line: check in a rulebook lists them, and prove ends on them.
+// stale are the cells whose inputs are not today's (agedCells).
+func proofJudged(rep BookReport, cells []model.Cell, stale map[model.CellKey]bool) []model.GateFinding {
+	found := proof.ClassifyAged(rep.Book, cells, stale)
 	for i, f := range found {
 		if at, ok := rep.sites[f.Entity]; ok {
 			found[i].File, found[i].Line = at.File, at.Line
@@ -271,7 +269,7 @@ func proofJudged(rep BookReport, cells []model.Cell) []model.GateFinding {
 // findings behind it: findings when the classifier finds any, done when it
 // finds none (S23).
 func proveWord(rep BookReport, cells []model.Cell) (model.Word, string, []model.GateFinding) {
-	found := proofJudged(rep, cells)
+	found := proofJudged(rep, cells, nil)
 	if len(found) == 0 {
 		return model.Done, "", nil
 	}

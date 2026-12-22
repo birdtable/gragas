@@ -73,7 +73,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		// There is no book to hold to anything: the finding is the answer.
 		return out, nil, ctx.Err()
 	}
-	if err := proofFindings(p, ask, rep, &out); err != nil {
+	if err := proofFindings(ctx, p, ask, rep, &out); err != nil {
 		return out, nil, err
 	}
 	if ask.BaseRef == "" {

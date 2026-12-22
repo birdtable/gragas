@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -39,9 +38,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveShow(ctx, root)
 	}
 	s.applied = applyGiven(c)
-	judge := s.build
-	judge.Go = "" // the toolchain says nothing of gragas, so a Go release stales no cell
-	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), Judge: strings.TrimSpace(judge.String()), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
+	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
 		Hint: func(line string) { s.say(line) }, Judged: s.proveProgress()}
 	got, err := coreapi.Prove(ctx, s.p.World, ask)
