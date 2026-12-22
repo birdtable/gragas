@@ -16,7 +16,6 @@ func naturalKeys() []string {
 	return []string{"files.path", "lock_files.path", "lock_tools.path", "lock_plugins.name",
 		"reports.project", "rulebook_extends.other_rulebook",
 		"rulebook_imports.other_rulebook", "saved_queries.name",
-		"settings.name",
 		"tested_adapters.name", "tested_plugins.name"}
 }
 
@@ -99,15 +98,12 @@ func linkFaults(t ddl.Table) []string {
 	return out
 }
 
-// attributeValue is whether a row of t names, in free text, what its value is
-// of. A name a CHECK holds to a closed list is no free one.
+// attributeValue is whether a row of t names what its value is of.
 func attributeValue(t ddl.Table) bool {
-	free := func(names ...string) bool {
-		return slices.ContainsFunc(t.Columns, func(c ddl.Column) bool {
-			return slices.Contains(names, c.Name) && !strings.HasPrefix(c.Check, c.Name+" IN (")
-		})
+	named := func(names ...string) bool {
+		return slices.ContainsFunc(t.Columns, func(c ddl.Column) bool { return slices.Contains(names, c.Name) })
 	}
-	return free("value") && free("attribute", "key", "name", "property")
+	return named("value") && named("attribute", "key", "name", "property")
 }
 
 // TestTheTablesFollowTheNamingRule: the rule, over the ddl values and no SQL text.

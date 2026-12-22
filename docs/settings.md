@@ -200,7 +200,7 @@ source it came from.
 - `copy_threshold_rows`, gragas's own 5000: the number of rows of a rulebook at which the store
   starts to keep a copy of it. It is a first number, not measured yet.
 
-A rulebook's table has one row a setting, with its `name` and its `value`. A project's file is one
+A rulebook sets one in a column of that name in its `rulebook` row, and leaves out the ones it does not set. A project's file is one
 JSON object on one line, such as `{"size_guard_tokens":2000}`. Each value is a whole number of 1 or more.
 A rulebook row naming a setting there is not is refused when the rulebook loads. In a project's file
 such a name is a finding with the file, the name and the known names, printed by each command that

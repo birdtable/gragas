@@ -292,6 +292,8 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required BIGINT NOT NULL CHECK (decision_required IN (0, 1)),
   trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
+  size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
+  copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code TEXT CHECK (licence_checker_code <> ''),
   licence_presets TEXT CHECK (licence_presets <> ''),
@@ -316,6 +318,8 @@ COMMENT ON COLUMN rulebook.checker_proof IS E'the level checker code is asked to
 COMMENT ON COLUMN rulebook.decision_required IS E'true: a change of a rule names a decision';
 COMMENT ON COLUMN rulebook.trial_releases IS E'the releases a rule is on trial for';
 COMMENT ON COLUMN rulebook.review_days IS E'the days between reviews of a rule';
+COMMENT ON COLUMN rulebook.size_guard_tokens IS E'the size guard of an answer, in tokens; left out: gragas''s own';
+COMMENT ON COLUMN rulebook.copy_threshold_rows IS E'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.licence_rules IS E'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS E'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS E'the licence of the presets';
@@ -401,14 +405,6 @@ CREATE TABLE IF NOT EXISTS scopes (
 COMMENT ON TABLE scopes IS E'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
 COMMENT ON COLUMN scopes.scope_id IS E'the scope''s own name, assigned in the rulebook';
 COMMENT ON COLUMN scopes.description IS E'where it applies';
-CREATE TABLE IF NOT EXISTS settings (
-  name TEXT NOT NULL CHECK (name IN ('copy_threshold_rows', 'size_guard_tokens')),
-  value BIGINT NOT NULL CHECK (value >= 1),
-  PRIMARY KEY (name)
-);
-COMMENT ON TABLE settings IS E'settings are the settings a rulebook sets for the projects it judges, each over gragas''s own value.';
-COMMENT ON COLUMN settings.name IS E'the setting';
-COMMENT ON COLUMN settings.value IS E'the setting''s value: a number of 1 or more';
 CREATE TABLE IF NOT EXISTS sources (
   source_id TEXT NOT NULL CHECK (source_id <> ''),
   kind TEXT NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
