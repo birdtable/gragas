@@ -157,8 +157,8 @@ func TestCheckOverAMoveOfFormHoldsHistoryAndFolder(t *testing.T) {
 func TestAnImportedRuleOfATableIsBorrowed(t *testing.T) {
 	t.Parallel()
 	_, dir, run, _ := tablesProject(t)
-	writeIn(t, dir, "tools.jsonl", `{"tool_id":"gragas","description":"The checker.","hand_written_presets":false}`+"\n")
-	writeIn(t, dir, "bindings.jsonl", `{"rule_id":"base.general.1","n":1,"tool_id":"gragas","target":"source","entry":"base-general","severity":"error","rung":2,"run_point":"commit","tightens":"base.general.1"}`+"\n")
+	writeIn(t, dir, "tools.jsonl", `{"description":"The checker.","hand_written_presets":false,"tool_id":"gragas"}`+"\n")
+	writeIn(t, dir, "bindings.jsonl", `{"entry":"base-general","n":1,"rule_id":"base.general.1","run_point":"commit","rung":2,"severity":"error","target":"source","tightens":"base.general.1","tool_id":"gragas"}`+"\n")
 	const own = "this rulebook's own rule"
 	if code, said := run("validate"); code == 0 || !strings.Contains(said, own) {
 		t.Fatalf("an own rule tightened: exit %d, want the finding %q\n%s", code, own, said)
