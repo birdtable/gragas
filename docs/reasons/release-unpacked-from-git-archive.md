@@ -1,7 +1,7 @@
 ---
 type: reason
 status: current
-as-of: 2026-12-03
+as-of: 2026-12-22
 ---
 
 # A release is unpacked from git archive's tar, in host/git
@@ -9,6 +9,8 @@ as-of: 2026-12-03
 The archive row in `gate/shared.yaml` allows `internal/host/git` beside its owner to import the archive/tar package.
 
 A fetch of a pinned release used to read each file of the tag's tree as one blob. go-gitrun holds a blob read to the 4 MiB a listing may print, and rulebook release 1.0.0 carries a plugin module of 6.8 MB, so a release is now read as one tar of its commit from go-gitrun's Archive, a stream verb held to 64 MiB. No go-gitrun change is asked for: the stream verb is the one meant for a large output.
+
+The repository the tar is made in is gragas's own, and its own attributes file turns every conversion off. So a file comes out as the tag's tree has it, whatever line end or encoding the release's `.gitattributes` asks of a work tree, and whatever line end the system writes.
 
 The tar is held fail-closed before and while it is read:
 

@@ -1,0 +1,3 @@
+kind: Fixed
+body: "On a first pin, `gragas fetch` holds the release to what its tag states, the rulebook, the version and the fingerprint, and refuses one that differs. Where the tag states no fingerprint, it says that nothing was compared."
+time: 2026-12-22T15:50:00Z

@@ -1,12 +1,15 @@
 package project_test
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -575,4 +578,87 @@ func TestPinRefusesKindsAndKey(t *testing.T) {
 	} {
 		refused(t, doc, want)
 	}
+}
+
+// driveNames is a system whose paths start at a drive, as this test needs one
+// on every system: a letter, a colon and either slash, or a share's two
+// backslashes.
+type driveNames struct{ port.FileNames }
+
+func (driveNames) Absolute(p string) bool {
+	return strings.HasPrefix(p, `\\`) || len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
+}
+
+// pinSource is one row of testdata/pin-sources.json: a release's source,
+// whether ParsePin takes it where paths start at a slash and where they start
+// at a drive, whether the pin schema's pattern takes it, and the path a refusal
+// says to write instead, "" for a source it says nothing of.
+type pinSource struct {
+	Source string `json:"source"`
+	Slash  bool   `json:"slash"`
+	Drive  bool   `json:"drive"`
+	Schema bool   `json:"schema"`
+	Write  string `json:"write"`
+}
+
+// TestPinSchemaAndParsePinReadTheSameSources: the schema's pattern takes every
+// source ParsePin takes on either kind of system, since it cannot know which
+// one reads the pin; and a path from a drive written with backslashes is
+// refused, where the system takes a drive, with what to write instead.
+func TestPinSchemaAndParsePinReadTheSameSources(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join("testdata", "pin-sources.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []pinSource
+	if err := json.Unmarshal(data, &rows); err != nil || len(rows) == 0 {
+		t.Fatalf("read the sources: %d rows, %v", len(rows), err)
+	}
+	pattern := pinSourcePattern(t)
+	slash := pinNames(t)
+	for _, row := range rows {
+		if got := pattern.MatchString(row.Source); got != row.Schema {
+			t.Errorf("the pin schema's pattern of the source %q: taken %t, want %t", row.Source, got, row.Schema)
+		}
+		doc := []byte(release(t, "source", row.Source))
+		for _, at := range []struct {
+			names port.FileNames
+			takes bool
+			write string
+		}{{slash, row.Slash, ""}, {driveNames{slash}, row.Drive, row.Write}} {
+			_, err := project.ParsePin(at.names, pinFile, doc)
+			if (err == nil) != at.takes {
+				t.Errorf("ParsePin of the source %q with %T: %v; want taken %t", row.Source, at.names, err, at.takes)
+				continue
+			}
+			want := fmt.Sprintf("write it with forward slashes, as %q", at.write)
+			said := err != nil && strings.Contains(err.Error(), "forward slashes")
+			if said != (at.write != "") || said && !strings.HasSuffix(err.Error(), want) {
+				t.Errorf("ParsePin of the source %q with %T answers %v; want to be told to write %q", row.Source, at.names, err, at.write)
+			}
+		}
+	}
+}
+
+// pinSourcePattern is the pattern the pin schema holds a release's source to.
+func pinSourcePattern(t *testing.T) *regexp.Regexp {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "host", "assets", "project", "schema", "v1", "pin.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Then struct {
+			Properties struct {
+				Source struct {
+					Pattern string `json:"pattern"`
+				} `json:"source"`
+			} `json:"properties"`
+		} `json:"then"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil || schema.Then.Properties.Source.Pattern == "" {
+		t.Fatalf("the pin schema holds no pattern of a release's source: %v", err)
+	}
+	return regexp.MustCompile(schema.Then.Properties.Source.Pattern)
 }

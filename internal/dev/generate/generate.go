@@ -43,6 +43,9 @@ type Input struct {
 	// (pluginwire.SchemaDir), from which pluginwire makes internal/model/plugin.
 	// With none, none of its files is made.
 	PluginSchemas map[string][]byte
+	// SharedSQL is the engine's SQL for the explorer (SharedSQLFile). With no
+	// saved queries, the module is not made.
+	SharedSQL SharedSQL
 }
 
 // Generate makes every generated file from in, by repository-relative path.
@@ -65,6 +68,13 @@ func Generate(in Input) (map[string][]byte, error) {
 			return nil, fmt.Errorf("pluginwire generate: %w", err)
 		}
 		maps.Copy(out, plugin)
+	}
+	if in.SharedSQL.SavedQueries != nil {
+		module, err := SharedSQLModule(in.SharedSQL)
+		if err != nil {
+			return nil, err
+		}
+		out[SharedSQLFile] = module
 	}
 	out[FieldReferenceFile] = []byte(contract.FieldReference(files, SchemaDir))
 	for p, b := range in.Fixture {

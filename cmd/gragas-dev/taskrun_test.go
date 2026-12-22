@@ -287,6 +287,21 @@ func TestTheBrowserEnginesReachTheMembers(t *testing.T) {
 	}
 }
 
+// TestTheActionsWordsReachTheMembers: GITHUB_ACTIONS and CI reach the members through the allowlist, so a member
+// run by landing knows where it runs. Risk: the preset step left out with exit 0 on GitHub, since it sees neither.
+func TestTheActionsWordsReachTheMembers(t *testing.T) {
+	t.Parallel()
+	for _, kv := range []string{"GITHUB_ACTIONS=true", "CI=true"} {
+		got, err := allowed(t.Context(), append(configtest.Inherited(), kv))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(got, kv) {
+			t.Errorf("%s is dropped from the members' environment", kv)
+		}
+	}
+}
+
 // TestTheReleasesFolderReachesTheMembers: GRAGAS_DEV_RELEASES, which gate/ci-prepare.sh sets to the folder it
 // placed the rulebook release in, reaches the explorer's tests through the allowlist. Planted failure: the name
 // left out of gateKept was dropped, so the night's release run found no release under .tools/releases.

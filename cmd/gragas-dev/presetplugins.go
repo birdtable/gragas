@@ -46,7 +46,9 @@ const presetPluginsUsage = `usage: gragas-dev preset-plugins [-gragas path] [-C 
 // The Taskfile's member never passes it. -write is task gen's preset step:
 // the same approved run, with gragas preset --apply in
 // the run's copy first, then each file the check compares written into root
-// (writePresets); without it nothing in root is written.
+// (writePresets); without it nothing in root is written. The step approves
+// plugins, so it runs on GitHub alone (approvalRunsOn): anywhere else it is
+// left out, and says so.
 func runPresetPlugins(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("preset-plugins", flag.ContinueOnError)
@@ -63,6 +65,9 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 		talk.Text("gragas-dev preset-plugins: plugins/lock.yaml holds the plugins at contract 2, and this gragas reads plugins/lock.json; the preset step waits for the contract 3 bundles and runs nothing\n")
 		return exitDone
 	}
+	if code, left := leftOutOffGitHub(talk, environ, "preset-plugins", "the presets", "the presets were neither checked nor written"); left {
+		return code
+	}
 	n, marked, wrote, said, err := presetPluginsRun(ctx, environ, ".", *root, presetOpts{built: *built, limit: *limit, write: *write})
 	if err != nil {
 		talk.Text("gragas-dev preset-plugins: " + err.Error() + "\n")
@@ -75,6 +80,29 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 	}
 	(&say.Speaker{W: stdout}).Text(fmt.Sprintf("preset-plugins: %d pinned plugin(s) approved in a state folder of this run, gragas preset --check holds the presets through them, and %d marked preset(s) open with the mark\n", n, marked))
 	return exitDone
+}
+
+// approvalRunsOn is the switch of the members that approve plugins, the preset
+// step and self-check: GitHub Actions, which sets GITHUB_ACTIONS to true on
+// every step it runs.
+func approvalRunsOn(environ []string) bool {
+	return slices.Contains(environ, "GITHUB_ACTIONS=true")
+}
+
+// leftOutOffGitHub is what such a member does anywhere else: it is left out
+// and says so, naming what was not done, and it is red on a CI that is not
+// GitHub Actions, where nothing else would hold that. left is false on GitHub
+// Actions, where the member runs.
+func leftOutOffGitHub(talk *say.Speaker, environ []string, member, held, undone string) (code int, left bool) {
+	if approvalRunsOn(environ) {
+		return 0, false
+	}
+	if slices.Contains(environ, "CI=true") {
+		talk.Text("gragas-dev " + member + ": this is CI and not GitHub Actions, and the step runs there alone, so nothing held " + held + "\n")
+		return exitFailed, true
+	}
+	talk.Text("gragas-dev " + member + ": left out, since it approves plugins and runs on GitHub Actions alone (GITHUB_ACTIONS is not true); " + undone + "\n")
+	return exitDone, true
 }
 
 // lockWaitsForContract3 is whether root holds the plugin lock of the contract

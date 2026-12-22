@@ -1,3 +1,0 @@
-kind: Changed
-body: "`gragas check` holds a rule's statement, strength, status, owner, dates and replacement to the history, against the merge base, no longer commit by commit. A rule added or gone, and a release taken off or put on the withdrawn list by hand, is a finding too. It reads rulebooks kept as tables."
-time: 2026-12-22T07:30:00Z

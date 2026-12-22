@@ -1,7 +1,0 @@
-kind: Changed
-body: >-
-  **The plugins of gragas-plugins are needed at version 3.0.0 or later.** They are `ast-grep`, `conftest`,
-  `dependency-cruiser`, `eslint`, `gitleaks`, `golangci-lint` and `tsc`. Their versions 1 and 2 are built for
-  an older plugin contract and are refused. Consumer action: in your rulebook, add each plugin you use at
-  3.0.0 with `gragas plugin add`, then approve it with `gragas plugin approve` on each machine that runs it.
-time: 2026-12-22T07:11:00.00000Z

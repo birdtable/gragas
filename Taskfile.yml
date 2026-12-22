@@ -975,7 +975,8 @@ tasks:
   # release it names in .tools/releases: the tree holds no book, and preset --check runs over the pinned one. changie,
   # goreleaser and gragas are hand_written_presets, so preset --check names them and compares golangci-lint's file
   # alone. It is a member of generated-files since golangci-lint@1.0.1
-  # makes the committed file byte for byte. A pinned plugin's manifest that asks for the mark has its file open with
+  # makes the committed file byte for byte. The step runs on GitHub Actions alone (GITHUB_ACTIONS): anywhere else
+  # gragas-dev leaves it out, in generated-presets and in gen, and says so, since it approves plugins. A pinned plugin's manifest that asks for the mark has its file open with
   # it: the mark taken away would make a copy-once file the project's, and this gate refuses that. The member's test
   # sets CALL_LIMIT, which gragas-dev stamps on the gragas it builds; the gate sets none.
   generated-presets:
@@ -989,7 +990,8 @@ tasks:
   # cache folder made for this run, never the account's, then runs gragas check --fail-on here, naming every kind of
   # finding, red unless it ends done with no finding. The
   # fetch reaches the release's source, as task tools does. It is the full tier's check of the pinned project the
-  # exemption self-gates-command-1-full-check waited for.
+  # exemption self-gates-command-1-full-check waited for. It approves plugins, so like generated-presets it runs on
+  # GitHub Actions alone: anywhere else gragas-dev leaves it out and says so.
   self-check:
     desc: gragas check holds this project to its pinned rulebook, fetched into a state and cache folder of this run alone
     cmds:

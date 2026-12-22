@@ -1,3 +1,0 @@
-kind: Changed
-body: '**One tool that fails no longer ends the proof of the others.** Where a tool is there and started but gives no result (it rejected its config, ended with an unknown code, or did not run over the examples), `prove` writes those cells as not run with the new reason `tool failed`, gives a finding with what the tool said, goes on with the rest, and does not end done. Where several pairs were run together, each is first run again by itself, so one faulty example does not hide the others; a tool that fails the first three of them in the same words is run no further.'
-time: 2026-12-22T06:15:00Z

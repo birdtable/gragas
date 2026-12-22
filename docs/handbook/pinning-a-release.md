@@ -12,6 +12,7 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 
 - `init` fetches the release, computes the hash of its content and shows it in the plan.
 - The hash is written to the pin only after a yes. An unpinned release is taken only with that yes, and the yes is recorded in the project's history, `.gragas/history.jsonl`.
+- Where the pin names a version and no hash yet, `gragas fetch --apply` holds the release to what its tag states, the rulebook, the version and the fingerprint, before it prints the hash to write, and refuses one that differs. Where no tag states the fingerprint, it prints the hash and says that nothing was compared: compare it with the hash the rulebook's publisher gives.
 - A release whose content does not hash to the pinned value is a mismatch, and the command ends "refused".
 
 ## An upgrade
