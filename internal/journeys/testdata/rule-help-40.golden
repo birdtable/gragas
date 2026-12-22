@@ -8,14 +8,20 @@ gragas  v1.2.3 (abc1234) go<version>
   shows a plan and writes only with
   --apply: one line of
   rules.jsonl and one entry of
-  history.jsonl. A rule is retired,
-  never deleted, and keeps its id.
+  history.jsonl, and a new rule's id in
+  ids.lock where the rulebook has it. A
+  rule is retired, never
+  deleted, and keeps its id.
 
     gragas rule new --concern go.errors
   --statement "Wrap errors." --strength
   must
     gragas rule edit <rule-id>
   --strength should --apply
+    gragas rule promote <rule-id>
+  --decision <slug> --apply
+    gragas rule demote <rule-id>
+  --reason "no source holds" --apply
     gragas rule retire <rule-id> --apply
 
   USAGE
@@ -24,6 +30,11 @@ gragas  v1.2.3 (abc1234) go<version>
 
   COMMANDS
 
+    demote <id> [--flags]
+                         Take an active
+                         or trial rule
+                         back to
+                         proposed
     edit <id> [--flags]  Change a rule's
                          statement,
                          strength, owner
@@ -31,6 +42,11 @@ gragas  v1.2.3 (abc1234) go<version>
     new [--flags]        Add a draft
                          rule to a
                          concern
+    promote <id> [--flags]
+                         Move a rule one
+                         step up:
+                         proposed,
+                         trial, active
     retire <id> [--flags]
                          Retire a rule
                          and keep its id

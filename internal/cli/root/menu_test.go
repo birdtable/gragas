@@ -136,6 +136,7 @@ func TestThePlaceIsReadFromTheWorkingFolder(t *testing.T) {
 		{"nothing", map[string]string{"README.md": "x"}, PlaceNeither},
 		{"identity file", map[string]string{"rulebook.yaml": "x"}, PlaceRulebook},
 		{"schema v2 rulebook", map[string]string{"rulebook/parts.yaml": "x"}, PlaceRulebook},
+		{"tables below rulebook, with no YAML file", map[string]string{"rulebook/rulebook.jsonl": "x"}, PlaceRulebook},
 		{"pin", map[string]string{".gragas/pin.json": "x"}, PlaceProject},
 		{"both", map[string]string{"rulebook.yaml": "x", ".gragas/pin.json": "x"}, PlaceBoth},
 	} {

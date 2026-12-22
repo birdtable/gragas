@@ -119,7 +119,8 @@ func unjudged(p model.ProjectCheck) string {
 }
 
 // projectLead is the listing above the closing word: each finding with its
-// kind, the exempt rows, then each row that says something was not checked.
+// kind, the exempt rows, each row that says something was not checked, then
+// what the project's own settings add to the files a release places.
 func projectLead(p model.ProjectCheck) []model.Block {
 	var out []model.Block
 	if len(p.Findings) > 0 {
@@ -137,6 +138,13 @@ func projectLead(p model.ProjectCheck) []model.Block {
 			}
 		}
 		out = append(out, model.Heading{Text: "Not checked"}, model.List{Items: items})
+	}
+	if len(p.Own) > 0 {
+		items := make([]string, len(p.Own))
+		for i, e := range p.Own {
+			items[i] = e.Msg
+		}
+		out = append(out, model.Heading{Text: "The project's own settings"}, model.List{Items: items})
 	}
 	return out
 }

@@ -194,6 +194,18 @@ func nextWaiverID(w model.Waivers) (string, error) {
 	return id, nil
 }
 
+// WaiversLineOff is the first line, from 1, where data, the waivers file as it
+// was read, is not what RenderWaivers makes of have, its parsed form, and true
+// when it is in that form throughout.
+func WaiversLineOff(data []byte, have model.Waivers) (int, bool, error) {
+	want, err := RenderWaivers(have)
+	if err != nil {
+		return 0, false, err
+	}
+	n, ok := firstLineOff(data, want)
+	return n, ok, nil
+}
+
 // WaiversInForm is nil when data, the waivers file at file as it was read, is
 // what RenderWaivers makes of have, its parsed form, and otherwise a
 // *WaiveRefused naming the first line that differs. A waive writes the file

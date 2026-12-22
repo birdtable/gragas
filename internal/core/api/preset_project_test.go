@@ -2,179 +2,254 @@ package coreapi_test
 
 import (
 	"errors"
+	"fmt"
+	"path"
+	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
-	"github.com/birdtable/gragas/internal/slots"
 )
 
-const lintBase = `linters:
-  enable:
-    - a
-    # generated:linters:end
-rules:
-  # slot flags begin
-  files: ["$all"]
-  # slot flags end
-`
-
-// lintProject is a project holding files, pinned to release 1.0.0.
-func lintProject(t *testing.T, files map[string]string) (*porttest.World, project.Loaded) {
+// presetHolds is the lock of u's release 1.0.0 with the file placed in it at
+// the digest of text, or with no tool file for "".
+func presetHolds(t *testing.T, u upProject, text string) string {
 	t.Helper()
-	w := porttest.NewWorld(t)
-	root := w.Seed("proj", files)
-	return w, project.Loaded{Root: root, Pin: model.Pin{Rulebook: "example", Version: "1.0.0", Format: 1}}
-}
-
-// joinedLint is the file the base and the overrides make.
-func joinedLint(t *testing.T, over string) string {
-	t.Helper()
-	j, err := slots.Join([]byte(lintBase), []byte(over), slots.Options{Mark: slots.Mark, BaseName: "base", ProjectName: "over"})
-	if err != nil {
-		t.Fatal(err)
+	r := u.release(t, "1.0.0")
+	lock := upLockOf("1.0.0", porttest.TreeSum(r), r)
+	if text == "" {
+		return lock
 	}
-	return string(j.Text)
+	return strings.Replace(lock, `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(text))+`","path":"`+placedAt+`"}]`, 1)
 }
 
-// TestTheProjectsLintFileIsComparedWithWhatTheReleaseAndTheOverridesMake: a
-// file that is what they make is the same, a file that is not there is new,
-// and a file that differs says its first line and whether that line lies in a
-// slot. Risk: a hand edit inside a slot reported as outside it, or a missing
-// file passed as the same.
-func TestTheProjectsLintFileIsComparedWithWhatTheReleaseAndTheOverridesMake(t *testing.T) {
+// presetIn is u's project with its release in the cache, the check of its
+// placed files and the change that places them, each run in the folder in of
+// the repository.
+func presetIn(t *testing.T, u upProject, in ...string) (w *porttest.World, root model.Root, check func() (coreapi.PresetReport, error), change func() (*coreapi.Change, error)) {
+	t.Helper()
+	w, root, ask := u.world(t)
+	start := path.Join(append([]string{upRepo}, in...)...)
+	p := w.Ports()
+	if u.pin != "" {
+		want := release.Want{Source: upFrom, Version: u.pin, ContentHash: porttest.TreeSum(u.release(t, u.pin))}
+		if _, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, releasesCache, want, nil); err != nil {
+			t.Fatalf("Fetch the release: %v", err)
+		}
+	}
+	ask.Releases.Fetch = false
+	check = func() (coreapi.PresetReport, error) {
+		rep, _, err := coreapi.ProjectPresetCheck(t.Context(), p, start, pinFile, ask)
+		return rep, err
+	}
+	runs := 0
+	change = func() (*coreapi.Change, error) {
+		runs++
+		ch, r, err := coreapi.PresetProject(t.Context(), p, model.ChangeAsk{Command: "gragas preset", Applies: "gragas preset --apply", Who: testWho, Run: fmt.Sprintf("run-%d", runs)}, start, pinFile, ask)
+		if r != nil {
+			t.Fatalf("refused before there is a change: %s", r.Observed())
+		}
+		return ch, err
+	}
+	return w, root, check, change
+}
+
+// TestPresetInAProjectPlacesTheFilesOfTheLocksRelease: preset --apply writes
+// the file the lock's release places where it is not there, is another
+// release's as placed, or is there and the lock does not hold it, and the lock
+// holds its digest after; the check names it before and not after. Risk: a
+// tool left reading a file of another release, or a lock that no check of the
+// file can be held to.
+func TestPresetInAProjectPlacesTheFilesOfTheLocksRelease(t *testing.T) {
 	t.Parallel()
-	over := "flags: |\n  files: [\"$all\", \"!**/x/**\"]\n"
-	want := joinedLint(t, over)
-	for _, tc := range []struct {
-		name     string
-		have     *string
-		state    coreapi.PresetState
-		isNew    bool
-		slot     string
-		contains string
+	const old = "the lines of a release before\n"
+	for name, c := range map[string]struct {
+		held, have string // what the lock holds and the project has, "" for none
+		first      string // why the check says it differs, "" for the same
+		line       string // the plan's line, "" for nothing to do
 	}{
-		{"the same", &want, coreapi.PresetSame, false, "", ""},
-		{"not there", nil, coreapi.PresetDiffers, true, "", "it is not there"},
-		{"differs in a slot", new(strings.Replace(want, "!**/x/**", "!**/y/**", 1)), coreapi.PresetDiffers, false, "flags", "lies in slot flags"},
-		{"differs outside a slot", new(strings.Replace(want, "    - a\n", "    - z\n", 1)), coreapi.PresetDiffers, false, "", "outside every slot"},
+		"it is gone":               {placedText, "", "it is not there", "gone, so it is written again, for standin"},
+		"it was never placed":      {"", "", "it is not there", "placed, for standin"},
+		"another release placed":   {old, old, "line 1 holds", "replaced by the release's, for standin"},
+		"the lock does not say it": {"", placedText, "", "already there with the same bytes, so it is taken over"},
+		"it is as placed":          {placedText, placedText, "", ""},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			files := map[string]string{"lint/project.yml": over}
-			if tc.have != nil {
-				files[".golangci.yml"] = *tc.have
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+			u.files = map[string]string{upLock: presetHolds(t, u, c.held), placedAt: c.have}
+			w, root, check, change := presetIn(t, u)
+			rep, err := check()
+			if err != nil || rep.Compared != 1 || len(rep.Files) != 1 {
+				t.Fatalf("the check answers %+v, %v; want the one file compared", rep, err)
 			}
-			w, l := lintProject(t, files)
-			got, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase), "dir/.golangci.yml", "lint-a")
+			if got := rep.Files[0]; got.Path != placedAt || (got.State == coreapi.PresetSame) != (c.first == "") || !strings.HasPrefix(got.First, c.first) {
+				t.Errorf("the check says %+v, want %q", got, c.first)
+			}
+			ch, err := change()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.State != tc.state || got.New != tc.isNew || got.Slot != tc.slot || !strings.Contains(got.First, tc.contains) {
-				t.Errorf("got state %v new %v slot %q first %q, want state %v new %v slot %q first with %q", got.State, got.New, got.Slot, got.First, tc.state, tc.isNew, tc.slot, tc.contains)
+			out := ch.Apply(t.Context(), "")
+			if out.Word != model.Done {
+				t.Fatalf("outcome = %+v", out)
 			}
-			if string(got.Data) != want {
-				t.Errorf("the data is not what the release and the overrides make:\n%s", got.Data)
+			want := ""
+			if c.line != "" {
+				want = placedAt + ": " + c.line
+			}
+			if got := placedLines(out.Plan); got != want {
+				t.Errorf("the plan says %q, want %q", got, want)
+			}
+			if got, _ := w.File(root, placedAt); got != placedText {
+				t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
+			}
+			if held := lockTools(t, w, root); len(held) != 1 || held[placedAt] != digest.Prefixed([]byte(placedText)) {
+				t.Errorf("the lock holds the tool files %v, want %s alone", held, placedAt)
+			}
+			if lock, _ := w.File(root, upLock); !strings.Contains(lock, `"fingerprint":"`+porttest.TreeSum(u.release(t, "1.0.0"))) {
+				t.Errorf("the lock lost what it held of the release:\n%s", lock)
+			}
+			if rep, err = check(); err != nil || rep.Files[0].State != coreapi.PresetSame {
+				t.Errorf("after the apply the check answers %+v, %v", rep, err)
 			}
 		})
 	}
 }
 
-// TestAProjectWithNoOverridesFileGetsTheReleasesPresetAsItIs: no
-// lint/project.yml is a project that overrides nothing.
-func TestAProjectWithNoOverridesFileGetsTheReleasesPresetAsItIs(t *testing.T) {
+// TestPresetInAProjectRefusesAFileSomeoneChanged: a placed file with other
+// bytes than the lock holds, and one behind a link, differ in the check and
+// refuse the apply by name, and neither the file nor the lock is written.
+// Risk: a person's lines lost to a preset written again.
+func TestPresetInAProjectRefusesAFileSomeoneChanged(t *testing.T) {
 	t.Parallel()
-	w, l := lintProject(t, map[string]string{".golangci.yml": joinedLint(t, "{}\n")})
-	got, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase), "dir/.golangci.yml", "lint-a")
-	if err != nil || got.State != coreapi.PresetSame {
-		t.Fatalf("got %+v, %v, want the same", got, err)
-	}
-}
-
-// TestOverridesThatDoNotFitThePresetAreNotReadyAndWriteNothing: text for a slot
-// the preset lacks is a LintJoinError, which is ErrNotReady and names the file
-// to mend. Risk: a misfit override written over the file anyway.
-func TestOverridesThatDoNotFitThePresetAreNotReadyAndWriteNothing(t *testing.T) {
-	t.Parallel()
-	w, l := lintProject(t, map[string]string{"lint/project.yml": "nope: |\n  x\n", ".golangci.yml": "keep\n"})
-	_, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase), "dir/.golangci.yml", "lint-a")
-	var je *coreapi.LintJoinError
-	if !errors.As(err, &je) || !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "lint/project.yml") {
-		t.Fatalf("got %v, want a LintJoinError that is not ready and names lint/project.yml", err)
-	}
-	if got, _ := w.File(l.Root, ".golangci.yml"); got != "keep\n" {
-		t.Errorf("the file was changed:\n%s", got)
-	}
-}
-
-// TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing: a plugin
-// whose preset path has the base name of the project's overrides, its pin, its
-// lock, or any other file the engine keeps, or has no name at all, is refused
-// as not ready with the file named, and nothing is read or written. Risk: a
-// preset written over the project's own file, or over the folder.
-func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testing.T) {
-	t.Parallel()
-	files := coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", Baselines: ".gragas/baselines.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}
-	for _, tc := range []struct{ name, at, say string }{
-		{"the overrides", "dir/project.yml", "lint/project.yml"},
-		{"the pin", "pin.json", ".gragas/pin.json"},
-		{"the lock", "x/lock.json", ".gragas/lock.json"},
-		{"the waivers", "waivers.json", ".gragas/waivers.json"},
-		{"the baselines", "baselines.json", ".gragas/baselines.json"},
-		{"the state", "state.json", ".gragas/state.json"},
-		{"the manifest", "manifest.json", ".gragas/manifest.json"},
-		{"the lint folder", "dir/lint", "own folder"},
-		{"the engine folder", ".gragas", "own folder"},
-		{"an empty path", "", "names no file"},
-		{"the dot", ".", "names no file"},
-		{"the parent", "..", "names no file"},
-		{"the root", "/", "names no file"},
+	for name, c := range map[string]struct {
+		plant func(w *porttest.World, root model.Root)
+		says  string
+	}{
+		"other bytes": {nil, `was changed after it was placed, and what it holds that would go is "mine"`},
+		"a link": {func(w *porttest.World, root model.Root) {
+			if err := w.Ports().Writer.Remove(root, placedAt); err != nil {
+				t.Error(err)
+			}
+			w.Link(root, placedAt, "../../../mine.conf")
+		}, "is a link"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, l := lintProject(t, map[string]string{"keep.txt": "keep\n"})
-			l.PinPath = ".gragas/pin.json"
-			_, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), tc.at, "lint-a", files)
-			if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), tc.say) {
-				t.Fatalf("got %v, want not ready naming %q", err, tc.say)
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+			lock := presetHolds(t, u, placedText)
+			u.files = map[string]string{upLock: lock, placedAt: "mine\n", "mine.conf": "mine\n"}
+			w, root, check, change := presetIn(t, u)
+			if c.plant != nil {
+				c.plant(w, root)
 			}
-			if got, _ := w.File(l.Root, "keep.txt"); got != "keep\n" {
-				t.Errorf("the tree was changed:\n%s", got)
+			if rep, err := check(); err != nil || rep.Files[0].State != coreapi.PresetDiffers {
+				t.Errorf("the check answers %+v, %v; want the file to differ", rep, err)
+			}
+			ch, err := change()
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := ch.Apply(t.Context(), "")
+			if out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), placedAt+" "+c.says) || !strings.Contains(out.Refusal.Hint(), placedAt) {
+				t.Fatalf("outcome = %+v, want %s refused as %q", out, placedAt, c.says)
+			}
+			if got, _ := w.File(root, "mine.conf"); got != "mine\n" {
+				t.Errorf("mine.conf holds %q", got)
+			}
+			if got, _ := w.File(root, upLock); got != lock {
+				t.Errorf("the lock was written:\n%s", got)
 			}
 		})
 	}
 }
 
-// TestAPresetNamedForAFileTheEngineDoesNotKeepIsTaken: a name that is none of
-// the engine's own is the project's lint file, so the refusal is not wider
-// than the files it guards.
-func TestAPresetNamedForAFileTheEngineDoesNotKeepIsTaken(t *testing.T) {
+// TestALockThatMovedUnderAPresetsPlanRefusesTheYes: the lock the plan was made
+// from is held until the write. Risk: the files of one release beside a lock
+// of another.
+func TestALockThatMovedUnderAPresetsPlanRefusesTheYes(t *testing.T) {
 	t.Parallel()
-	w, l := lintProject(t, nil)
-	l.PinPath = ".gragas/pin.json"
-	got, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), "a/.golangci.yml", "lint-a", coreapi.ProjectNames{Lock: ".gragas/lock.json"})
-	if err != nil || got.Path != ".golangci.yml" {
-		t.Fatalf("got %q, %v, want .golangci.yml", got.Path, err)
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+	u.files = map[string]string{upLock: presetHolds(t, u, placedText)}
+	w, root, _, change := presetIn(t, u)
+	ch, err := change()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, ok := ch.Preview(t.Context())
+	if !ok {
+		t.Fatalf("the plan was not made: %+v", out)
+	}
+	for _, f := range []string{upLock, pinFile} {
+		if !slices.ContainsFunc(out.Plan.Inputs, func(in model.Input) bool { return in.Path == f && in.Digest != "" }) {
+			t.Errorf("the plan's inputs are %+v, want %s among them", out.Plan.Inputs, f)
+		}
+	}
+	if err := w.Ports().Writer.Replace(root, upLock, []byte(presetHolds(t, u, ""))); err != nil {
+		t.Fatal(err)
+	}
+	if out = ch.Apply(t.Context(), out.Plan.Digest); out.Word == model.Done {
+		t.Fatalf("outcome = %+v, want the yes refused", out)
+	}
+	if _, there := w.File(root, placedAt); there {
+		t.Error("the file was placed")
 	}
 }
 
-// TestMoreThanOneExtendingPresetIsRefusedAndNoneIsNoLintPreset: a release that
-// makes two presets a project extends is not ready, naming the count, and one
-// that makes none is NoLintPreset. Risk: the overrides applied to the first of
-// two files.
-func TestMoreThanOneExtendingPresetIsRefusedAndNoneIsNoLintPreset(t *testing.T) {
+// TestPresetInAProjectWithNothingToPlaceIsNotReady: a release that places no
+// file, a project with no lock and a pin that names a folder are not ready,
+// each with its own way on. A release whose plugin is not its own is refused.
+// Risk: a check that compared nothing and ended green.
+func TestPresetInAProjectWithNothingToPlaceIsNotReady(t *testing.T) {
 	t.Parallel()
-	if _, err := coreapi.SoleLintOf("1.0.0", "a.yml", "b.yml"); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "makes 2 presets") {
-		t.Errorf("two: got %v, want not ready naming 2 presets", err)
+	for name, c := range map[string]struct {
+		u          upProject
+		noLock     bool
+		says, next string
+	}{
+		"no file placed": {upProject{lists: []string{"1.0.0"}, pin: "1.0.0"}, false, "places no file in a project", "gragas status"},
+		"no lock":        {upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}, true, "has no " + upLock, "gragas init"},
+		"a folder": {upProject{files: map[string]string{pinFile: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n"}},
+			true, "names a folder", "gragas status"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if !c.noLock {
+				c.u.files = map[string]string{upLock: presetHolds(t, c.u, "")}
+			}
+			_, _, check, change := presetIn(t, c.u)
+			_, cerr := check()
+			_, err := change()
+			for _, err := range []error{cerr, err} {
+				stop, ok := errors.AsType[*model.PresetStop](err)
+				if !ok || stop.Word != model.NotReady || !strings.Contains(stop.Why, c.says) || stop.Next != c.next {
+					t.Errorf("got %v, want not ready with %q, then %s", err, c.says, c.next)
+				}
+			}
+		})
 	}
-	var none *coreapi.NoLintPreset
-	if _, err := coreapi.SoleLintOf("1.0.0"); !errors.As(err, &none) || !errors.Is(err, coreapi.ErrNotReady) {
-		t.Errorf("none: got %v, want NoLintPreset", err)
+}
+
+// TestPresetRefusesAReleaseWhosePluginIsNotItsOwn: a release with a plugin
+// whose manifest is another's places nothing, and the refusal names the
+// release. Risk: a path or a file named by a manifest nobody judged.
+func TestPresetRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
+	t.Parallel()
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: []string{`"version": "1.0.0"`, `"version": "1.0.1"`}}
+	u.files = map[string]string{upLock: presetHolds(t, u, placedText)}
+	w, root, check, _ := presetIn(t, u)
+	_, err := check()
+	stop, ok := errors.AsType[*model.PresetStop](err)
+	if !ok || stop.Word != model.Refused || !strings.Contains(stop.Why, "release 1.0.0 of fixture-parent") || !strings.Contains(stop.Next, "maintainer") {
+		t.Errorf("got %v, want the release refused by name", err)
 	}
-	if at, err := coreapi.SoleLintOf("1.0.0", "a.yml"); err != nil || at != "a.yml" {
-		t.Errorf("one: got %q, %v, want a.yml", at, err)
+	if _, there := w.File(root, placedAt); there {
+		t.Error("the file was placed")
 	}
 }
