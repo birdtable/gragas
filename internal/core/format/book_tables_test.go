@@ -29,6 +29,7 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		sourcesQuery:   {Columns: []string{"rule_id", "source_id", "backs", "location", "says"}},
 		standingQuery:  {Columns: []string{"rule_id", "standing"}},
 	}
+	maps.Copy(rows, identityRows())
 	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
 	for _, r := range book.Rules {
 		id := string(r.ID)
@@ -131,9 +132,8 @@ func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
 
 // TestLoadTablesGivesTheYAMLBookForTheOldFixture: the rows the tables hold of
 // fixture/base load to the YAML loader's rules, but for the differences
-// targetOf lists. The book holds nothing else: identity, structure, terms,
-// sources, decisions and the rest have no table in the target, and layers,
-// parts and concerns are tags. The store's answers are rows tablesOf builds
+// targetOf lists. The book holds nothing else but its identity: structure and
+// the rest are not loaded. The store's answers are rows tablesOf builds
 // from the YAML book, seeded in the fake Store, so this holds how the loader
 // reads the rows, not how a store makes them.
 func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
@@ -160,8 +160,8 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 			t.Errorf("rule %d:\n got %+v\nwant %+v", i, got.Rules[i], want[i])
 		}
 	}
-	if !reflect.DeepEqual(got, model.Book{Rules: got.Rules}) {
-		t.Errorf("the book holds more than its rules: %+v", got)
+	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules}) {
+		t.Errorf("the book holds more than its identity and its rules: %+v", got)
 	}
 }
 
@@ -395,5 +395,73 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 	const want = "reading the rulebook's table file c.jsonl: read c.jsonl: it is over the 4 bytes allowed"
 	if err == nil || !strings.Contains(err.Error(), want) || len(w.StoreLoaded()) != 0 {
 		t.Errorf("%v, %d loads; want refused saying %q and nothing loaded", err, len(w.StoreLoaded()), want)
+	}
+}
+
+// identityRows is the rows the identity's tables hold for one rulebook that
+// extends one, imports one and was tested.
+func identityRows() map[string]model.StoreRows {
+	return map[string]model.StoreRows{
+		rulebookQuery: {Columns: slices.Concat(rulebookText, rulebookNumbers, rulebookFlags), Rows: [][]any{{
+			"base", "base", "1.2.0", "0.9.0", "https://docs.example", nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
+			int64(40), int64(0), int64(2), int64(180), true, false}}},
+		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
+		extendsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
+		importsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"web", "1.0.0", nil, "sha256:bb"}}},
+		takesQuery:          {Columns: []string{"other_rulebook", "n", "take"}, Rows: [][]any{{"web", int64(1), "language:go"}, {"web", int64(2), "surface:cli"}}},
+		testedToolsQuery:    {Columns: []string{"tool_id", "version"}, Rows: [][]any{{"lint", "1.0.0"}}},
+		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
+		handPresetToolQuery: {Columns: []string{"tool_id"}, Rows: [][]any{{"style"}}},
+	}
+}
+
+// TestLoadTablesReadsWhoTheRulebookIs: the identity is what its tables hold,
+// with no language and no committed list, which no table has.
+func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
+	t.Parallel()
+	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.RulebookIdentity{
+		Format: model.FormatVersion, Name: "base", Version: "1.2.0", Kind: "base", DocsURL: "https://docs.example",
+		Licences: model.Licences{Rules: "CC-BY-4.0", CheckerCode: "Apache-2.0", Presets: "MIT"},
+		Owners:   []string{"ann", "bo"},
+		Extends:  &model.Extends{Rulebook: "root", Version: "2.0.0", Source: "dir:../root", ContentHash: "sha256:aa"},
+		Imports:  []model.Import{{Rulebook: "web", Version: "1.0.0", ContentHash: "sha256:bb", Parts: []string{"language:go", "surface:cli"}}},
+		Governance: model.Governance{Contribution: "open", CheckerPublishers: []string{"ann"}, CheckerProof: "tested",
+			CheckerSecondReviewer: true, TrialReleases: 2, ReviewDays: 180},
+		Tested: &model.Tested{MinEngine: "0.9.0", Tools: []model.Version{{Name: "lint", Version: "1.0.0"}},
+			Plugins: []model.Version{{Name: "go", Version: "0.2.0"}}},
+		Budgets:            &model.Budgets{StatementWords: 40},
+		HandWrittenPresets: []string{"style"},
+	}
+	if !reflect.DeepEqual(got.Identity, want) {
+		t.Errorf("identity:\n got %+v\nwant %+v", got.Identity, want)
+	}
+}
+
+// TestAnIdentityThatDoesNotReadIsRefused: tables that do not say who the
+// rulebook is are refused, naming why.
+func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, query string
+		edit        func(model.StoreRows) model.StoreRows
+		says        string
+	}{
+		{"no rulebook row", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows = nil; return r }, "rulebook has 0 rows"},
+		{"two rulebook rows", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook has 2 rows"},
+		{"no name", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][1] = nil; return r }, "has <nil> in name"},
+		{"two parents", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook_extends has 2 rows"},
+		{"a take of no import", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "other"; return r }, "names no import"},
+		{"an owner who is no text", ownersQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = int64(1); return r }, "rulebook_owners row 1"},
+	} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[c.query] = c.edit(rows[c.query])
+		_, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows)
+		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) {
+			t.Errorf("%s: %v, want ErrBadTables saying %q", c.name, err, c.says)
+		}
 	}
 }
