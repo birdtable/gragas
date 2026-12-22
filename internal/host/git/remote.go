@@ -315,7 +315,8 @@ func (g *Git) Sum(_ context.Context, root model.Root) (sum string, err error) {
 // link or another spelling never leads the removal out. Anything else is
 // refused by name, matching port.ErrOutside, before anything is opened or
 // removed. A placed folder that is gone is nil; the cache's repository and
-// its tags are left, so a later Fetch places the files again.
+// its tags are left, so a later Fetch places the files again. Config.LetGo is
+// told of the folder first, whether it is there or gone.
 func (g *Git) Discard(_ context.Context, root model.Root) error {
 	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
@@ -333,11 +334,14 @@ func (g *Git) Discard(_ context.Context, root model.Root) error {
 		return outside
 	}
 	if _, err := os.Lstat(dir.text); errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return g.letGo(dir.text)
 	}
 	name, err := confine.Below(rels.text, dir.text)
 	if err != nil || !placed(name) {
 		return outside
+	}
+	if err := g.letGo(dir.text); err != nil {
+		return err
 	}
 	cache, err := g.openCache(rels.text)
 	if err != nil {
@@ -345,6 +349,17 @@ func (g *Git) Discard(_ context.Context, root model.Root) error {
 	}
 	if err := errors.Join(confine.RemoveAll(cache, name), cache.Close()); err != nil {
 		return g.failed("the folder "+dir.text+" could not be removed from the releases cache", err)
+	}
+	return nil
+}
+
+// letGo tells Config.LetGo that dir is about to be removed.
+func (g *Git) letGo(dir string) error {
+	if g.cfg.LetGo == nil {
+		return nil
+	}
+	if err := g.cfg.LetGo(dir); err != nil {
+		return g.failed("the folder "+dir+" is still held open, and is not removed from the releases cache", err)
 	}
 	return nil
 }
