@@ -11,9 +11,9 @@
 //
 // The explorer is a marked copy that `task explorer-copy` writes into
 // explorer-copy/, which nobody commits. Without it, the adapter answers the
-// placeholder page of explorer-placeholder/, which is data and carries
-// PlaceholderMarker for the release recipe to refuse. Both answer under the
-// path explorer/.
+// placeholder page of explorer-placeholder/, which is data. Both answer under
+// the path explorer/. The release's recipe refuses a binary whose Explorer
+// says Placeholder.
 package assets
 
 import (
@@ -31,7 +31,8 @@ import (
 var tree embed.FS
 
 // PlaceholderMarker is the text the placeholder page carries and a built
-// explorer copy never does: the release recipe refuses a binary holding it.
+// explorer copy never does. Every binary holds it, the page being embedded
+// beside any copy, so the release's recipe asks Explorer instead.
 const PlaceholderMarker = "gragas:explorer-placeholder"
 
 // ExplorerDir is the folder of the port's paths the explorer answers under.
