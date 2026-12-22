@@ -236,7 +236,7 @@ func presets(cases []kase, marked bool) []string {
 		golden = true
 		for _, f := range r.Files {
 			first, _, _ := strings.Cut(f.Text, "\n")
-			if (marked || len(req.Mark) >= 0) && (req.Mark == nil || !strings.Contains(first, *req.Mark)) {
+			if (marked || req != nil) && (req.Mark == nil || !strings.Contains(first, *req.Mark)) {
 				what = append(what, fmt.Sprintf("case %s: the first line of %s does not hold the mark", c.name, f.Path))
 			}
 		}
