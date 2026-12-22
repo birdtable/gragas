@@ -2,15 +2,7 @@
 // the graph one hop around an entity, one more hop around an expanded node, the
 // list that carries the same edges as the graph, the cap on a huge
 // neighbourhood, and the one route form the palette and this view share.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import {
-  BundleDocument,
-  FieldListSchema,
-  parse,
-  recordReads,
-  unlisted,
-} from "@gragas/contract";
+import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import {
   buildSearchIndex,
@@ -37,8 +29,9 @@ function fixture(): Bundle {
 }
 
 const bundle = fixture();
-const rows = rowsOf(bundle).rows;
-const tools = releaseTools(bundle);
+const page = rowsOf(bundle);
+const rows = page.rows;
+const tools = releaseTools(page);
 
 function graph(
   kind: RelationKind,
@@ -239,20 +232,11 @@ describe("the route the palette writes and this view reads", () => {
 });
 
 describe("what the view reads", () => {
-  it("takes only the release tools from the bundle, as the field list says", () => {
-    const recorder = recordReads(bundle);
-    releaseTools(recorder.value);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "relations", "bundle", recorder.reads())).toEqual([]);
+  it("takes the release's preset tools and the checkers' tools", () => {
+    expect(releaseTools(page)).toEqual([
+      ...bundle.presets.map((p) => p.tool),
+      ...bundle.checker_code.map((c) => c.tool),
+    ]);
   });
 
   it("opens a tool that only a release document names", () => {

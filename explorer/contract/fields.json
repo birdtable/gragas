@@ -71,15 +71,6 @@
       ]
     },
     {
-      "view": "relations",
-      "reads": [
-        {
-          "document": "bundle",
-          "fields": ["checker_code[].tool", "presets[].tool"]
-        }
-      ]
-    },
-    {
       "view": "tools",
       "reads": [
         {

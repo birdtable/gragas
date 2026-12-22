@@ -29,7 +29,12 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
           mark: r.mark,
         })),
       })),
-      presets: [],
+      presets: bundle.presets.map((p) => ({
+        tool: p.tool,
+        path: `presets/${p.tool}/${p.name}`,
+        size: 0,
+        hash: p.digest,
+      })),
       checkers: [],
     },
     rows: {

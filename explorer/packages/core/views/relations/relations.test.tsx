@@ -8,7 +8,7 @@ import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { fixtureRows } from "./fixture.ts";
+import { fixturePage } from "./fixture.ts";
 import * as stories from "./relations.stories.tsx";
 import { RelationsRegion, type RelationsRegionProps } from "./relations.tsx";
 
@@ -33,9 +33,7 @@ const args = (name: string): RelationsRegionProps => {
     found?.region === undefined ||
     found.kind === undefined ||
     found.id === undefined ||
-    found.onRetry === undefined ||
-    found.tools === undefined ||
-    found.onRetryTools === undefined
+    found.onRetry === undefined
   ) {
     throw new Error(`${name} has no args`);
   }
@@ -46,8 +44,6 @@ const args = (name: string): RelationsRegionProps => {
     expanded: found.expanded,
     onExpand: found.onExpand,
     onRetry: found.onRetry,
-    tools: found.tools,
-    onRetryTools: found.onRetryTools,
   };
 };
 const draw = (props: RelationsRegionProps): ReactElement =>
@@ -55,7 +51,7 @@ const draw = (props: RelationsRegionProps): ReactElement =>
 const ready = (): RelationsRegionProps["region"] => ({
   state: "ready",
   file: "rows.json",
-  value: fixtureRows,
+  value: fixturePage,
 });
 
 async function violations(): Promise<string[]> {
@@ -213,37 +209,6 @@ describe("the other states", () => {
       shown.container.querySelector('[data-part="relations-graph"]'),
     ).not.toBeNull();
     expect(shown.container.textContent).toContain("2 min");
-  });
-});
-
-describe("the tools only a release document names", () => {
-  test("a bundle that failed says so beside the graph, with its own retry", () => {
-    let rows = 0;
-    let bundle = 0;
-    shown = render(
-      draw({
-        ...args("Default"),
-        tools: {
-          state: "error",
-          file: "bundle.json",
-          cause: { kind: "http", file: "bundle.json", status: 500 },
-          retry: true,
-        },
-        onRetry: () => {
-          rows += 1;
-        },
-        onRetryTools: () => {
-          bundle += 1;
-        },
-      }),
-    );
-    const said = shown.container.querySelector('[data-part="relations-tools"]');
-    expect(said?.textContent).toContain("bundle.json");
-    said?.querySelector("button")?.click();
-    expect([rows, bundle]).toEqual([0, 1]);
-    expect(
-      shown.container.querySelector('[data-part="relations-graph"]'),
-    ).not.toBeNull();
   });
 });
 

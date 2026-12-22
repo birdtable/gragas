@@ -1,7 +1,6 @@
 // The relations view's selectors: the graph one hop around a rule,
 // decision, source, binding, tool entry, part or term, built from the page's
-// rows. The tools a preset or checker code names are release documents with no
-// rows yet, so they alone come from the bundle. Pure, so a node test judges it. The page draws
+// rows and the release's preset files. Pure, so a node test judges it. The page draws
 // these nodes and edges as its own SVG and, for assistive technology, the same
 // edges as a list; both come from the one `edges` below, so they cannot differ.
 //
@@ -10,13 +9,10 @@
 //   covers      part -> rule whose scope names the part
 //   holds       rule -> binding it holds; tool -> each of its entries
 //   defined-in  binding -> the tool entry it is set in; term -> rule that uses the term
-import type { BundleDocument } from "@gragas/contract";
-import type * as z from "zod";
 import type { RelationKind } from "../../data/index.ts";
 import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { groupById } from "../../selectors/by-id.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
 type Rows = RowsDocumentValue["rows"];
 
 export type EdgeLabel = "cites" | "covers" | "holds" | "defined-in";
@@ -85,13 +81,15 @@ function wordsOf(slug: string): RegExp {
   return new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, "i");
 }
 
-/** The tools that only a release document names: presets and checker code. */
+/** The tools the release's presets and the checkers name, with or without a binding. */
 export function releaseTools(
-  bundle: Pick<Bundle, "presets" | "checker_code">,
+  page: Pick<RowsDocumentValue, "documents"> & {
+    readonly rows: Pick<Rows, "checker-tools">;
+  },
 ): readonly string[] {
   return [
-    ...bundle.presets.map((p) => p.tool),
-    ...bundle.checker_code.map((c) => c.tool),
+    ...page.documents.presets.map((p) => p.tool),
+    ...page.rows["checker-tools"].map((c) => c.tool),
   ];
 }
 

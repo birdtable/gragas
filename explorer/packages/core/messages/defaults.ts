@@ -240,8 +240,6 @@ export const defaultMessages = {
   "relations.kind.tool-entry": "tool entry",
   "relations.kind.part": "part",
   "relations.kind.term": "term",
-  "relations.tools.unread":
-    "A tool that only a preset or checker code names is not shown.",
   "relations.edge.cites": "cites",
   "relations.edge.covers": "covers",
   "relations.edge.holds": "holds",
