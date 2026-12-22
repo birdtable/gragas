@@ -48,8 +48,19 @@ func (n *callerNeeds) UnmarshalJSON(b []byte) error {
 
 var fortyHex = regexp.MustCompile(`@[0-9a-f]{40}$`)
 
+// atMain are the workflows of birdtable/ci a caller may call at @main. Every other remote workflow or action,
+// birdtable/ci's own included, is called at a full commit.
+var atMain = []string{"go-lib", "go-nightly", "go-release-proof", "go-golden-update", "content"}
+
+// mayCall says whether uses names a full commit, or one of atMain at @main.
+func mayCall(uses string) bool {
+	rest, inCI := strings.CutPrefix(uses, "birdtable/ci/.github/workflows/")
+	name, main := strings.CutSuffix(rest, ".yml@main")
+	return fortyHex.MatchString(uses) || inCI && main && slices.Contains(atMain, name)
+}
+
 // callerProblems is what is wrong with the workflow doc at path, called name, against the caller
-// contract: every remote workflow or action is pinned to a full commit (40 hex), a call of a workflow of
+// contract: every remote workflow or action is pinned to a full commit (40 hex) unless it is one of atMain at @main, a call of a workflow of
 // this repository gives each input that workflow requires, a call of the shared Go setup passes scope: gragas, and a verdict job waits for every other job
 // of its workflow, so a job it does not wait for can fail unseen. required says the required inputs of each
 // local workflow, by path.
@@ -81,7 +92,7 @@ func callerProblems(t *testing.T, name, doc string, required map[string][]string
 			if strings.HasPrefix(u, "./") {
 				continue
 			}
-			if !fortyHex.MatchString(u) {
+			if !mayCall(u) {
 				out = append(out, name+": job "+job+" uses "+u+", which is not pinned to a 40-hex commit")
 			}
 		}
@@ -147,6 +158,21 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 		"a floating tag": {
 			"jobs:\n  a:\n    steps:\n" + floating, "not pinned",
 		},
+		"a pinned action of ci at main": {
+			"jobs:\n  a:\n    steps:\n      - uses: birdtable/ci/actions/verdict@main\n", "not pinned",
+		},
+		"a pinned workflow of ci at main": {
+			"jobs:\n  a:\n    uses: birdtable/ci/.github/workflows/go-release.yml@main\n", "not pinned",
+		},
+		"one of the five at a tag": {
+			"jobs:\n  a:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@v1\n", "not pinned",
+		},
+		"another owner's action at a branch": {
+			"jobs:\n  a:\n    steps:\n      - uses: actions/checkout@main\n", "not pinned",
+		},
+		"another owner's workflow of the same name at main": {
+			"jobs:\n  a:\n    uses: o/ci/.github/workflows/go-lib.yml@main\n", "not pinned",
+		},
 		"a short sha": {
 			"jobs:\n  a:\n    steps:\n      - uses: actions/checkout@3d3c42e\n", "not pinned",
 		},
@@ -169,6 +195,12 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 		}
 	}
 	sound := "jobs:\n  a:\n    steps:\n" + pinned + "  verdict:\n    needs: [a]\n    steps:\n" + pinned
+	for _, name := range atMain {
+		doc := "jobs:\n  a:\n    uses: birdtable/ci/.github/workflows/" + name + ".yml@main\n"
+		if got := callerProblems(t, "sound", doc, nil); len(got) != 0 {
+			t.Errorf("%s at main is judged unsound: %v", name, got)
+		}
+	}
 	if got := callerProblems(t, "sound", sound, nil); len(got) != 0 {
 		t.Errorf("a sound workflow is judged unsound: %v", got)
 	}
@@ -502,7 +534,7 @@ func TestThePathsOfTheCrossToolsCheckAreWhatItsCommandsAreBuiltFrom(t *testing.T
 }
 
 // thinCallerProblems is what is wrong with the shape of the thin caller workflow doc called name: a job that is neither
-// a call of birdtable/ci's go-lib.yml nor a verdict, a call or action not pinned to a full commit, a job with a run
+// a call of birdtable/ci's go-lib.yml nor a verdict, a call or action that mayCall refuses (the verdict action is pinned to a full commit), a job with a run
 // step of its own, a go-lib call that gives no extra-checks, and a verdict that does not ask for proof: true.
 func thinCallerProblems(t *testing.T, name, doc string) []string {
 	t.Helper()
@@ -521,7 +553,7 @@ func thinCallerProblems(t *testing.T, name, doc string) []string {
 		}
 		switch {
 		case strings.HasPrefix(j.Uses, goLib):
-			if !fortyHex.MatchString(j.Uses) {
+			if !mayCall(j.Uses) {
 				out = append(out, name+": job "+job+" calls "+j.Uses+", which is not pinned to a 40-hex commit")
 			}
 			if len(j.Steps) > 0 {
@@ -577,7 +609,7 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 		doc  string
 		want string
 	}{
-		"a floating go-lib":        {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@main\n    with:\n      extra-checks: '[]'\n" + ver, "not pinned"},
+		"a floating go-lib":        {"jobs:\n  ci:\n    uses: birdtable/ci/.github/workflows/go-lib.yml@v1\n    with:\n      extra-checks: '[]'\n" + ver, "not pinned"},
 		"a floating verdict":       {"jobs:\n" + lib + "  verdict:\n    steps:\n      - uses: birdtable/ci/actions/verdict@v1\n        with:\n          proof: true\n", "not pinned"},
 		"a run step":               {"jobs:\n" + lib + ver + "  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go test ./...\n", "has a run step"},
 		"a run beside verdict":     {"jobs:\n" + lib + ver + "      - run: echo hi\n", "has a run step"},

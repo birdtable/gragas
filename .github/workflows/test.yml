@@ -11,8 +11,8 @@
 # - A builder's pull request, a draft or not, runs the call only if it carries the label ci:full, given once
 #   for a change to .github/, packaging or OS-only code; each later push runs it again. Without the label the
 #   call is skipped and the verdict is red: a builder's pull request gets no hosted run, nothing lands from
-#   one, and its head reads unproved until a drain, which runs the call, proves it. A red/** branch, whose
-#   planted breaks prove a guard, is proved the same way: a pull request labelled ci:full.
+#   one, and its head reads unproved until a drain, which runs the call, proves it. A planted-break pull
+#   request does not take the label: its red is shown by the named test.
 # - A drain's pull request (drain-*, go-lib's batch-branch) runs the call when it is marked ready or labelled,
 #   and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole tree.
 # - A push to main runs no job: the caches are the nightly's (long-runs.yml). A tag runs none of this file:
@@ -59,7 +59,7 @@ jobs:
   # labelled.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
       select: domain
       domains-file: gate/domains.txt
@@ -127,7 +127,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@c02d902165131e1cb1ce12402c23ffdb8204e865 # main
+      - uses: birdtable/ci/actions/verdict@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main, 2026-12-16
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}

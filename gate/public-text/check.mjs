@@ -26,7 +26,8 @@
 // class is printed as `entry <n>'s place`, and is a hit of its own. Exit 0 when nothing is hit, 1 when
 // something is, and 2 for a usage, parse or patterns error: a file that is not JSON, not a list, an
 // empty list, or an entry with no place or no text, a place that holds a line break or another
-// control character, and a place that starts with :: (a workflow command, in Actions). It reads no
+// control character, a place that starts with :: (a workflow command, in Actions), and a place that holds
+// ##[ anywhere (the runner's older command form, which it finds anywhere in a line). It reads no
 // clone, no pull request and no names list, so --repo, --gitleaks, --exceptions and --names-list are
 // each refused beside it (2), and in Actions it reads no event and no token: main decides --texts
 // before it reads the pull request's revisions. A place is printed as given, and neither gitleaks nor
@@ -627,6 +628,7 @@ export function runTexts(args, out) {
     if (typeof e.place !== "string" || !/\S/.test(e.place)) return fail(`entry ${i + 1} has no place`);
     if (badPlace.test(e.place)) return fail(`entry ${i + 1}'s place holds a line break or a control character`);
     if (/^\s*::/.test(e.place)) return fail(`entry ${i + 1}'s place starts with ::`);
+    if (e.place.includes("##[")) return fail(`entry ${i + 1}'s place holds ##[`);
     if (typeof e.text !== "string") return fail(`entry ${i + 1} has no text`);
   }
   let hits = 0;
