@@ -12,5 +12,6 @@ import (
 func LoaderChecks() []port.TableCheck {
 	return slices.Concat(
 		bindingChecks(),
+		referenceChecks(),
 	)
 }

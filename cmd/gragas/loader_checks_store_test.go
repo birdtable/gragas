@@ -51,6 +51,33 @@ func bindingCases() []brokenRows {
 	}
 }
 
+const (
+	heldDecision = `{"decision_id":"d1","title":"t","text":"x","rejected":[],"cited_sources":[],"cited_rules":["go.errors.1"],"cited_bindings":[],"who":"w","decided_on":"2026-01-02"}`
+	heldReason   = `{"rule_id":"go.errors.1","definition":"x","pros":[],"cons":[],"decision":"d1"}`
+	heldSource   = `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}`
+	heldCite     = `{"rule_id":"go.errors.1","n":1,"source_id":"s1","backs":"statement"}`
+)
+
+func referenceCases() []brokenRows {
+	return []brokenRows{
+		{
+			check:  "a decision cites only rules that exist",
+			held:   storeRows{"rules": {heldRule}, "decisions": {heldDecision}},
+			broken: storeRows{"rules": {heldRule}, "decisions": {strings.Replace(heldDecision, `["go.errors.1"]`, `["go.errors.9"]`, 1)}},
+		},
+		{
+			check:  "a rule's reasoning names a decision that exists",
+			held:   storeRows{"decisions": {heldDecision}, "rule_reasoning": {heldReason}},
+			broken: storeRows{"decisions": {heldDecision}, "rule_reasoning": {strings.Replace(heldReason, `"d1"`, `"d9"`, 1)}},
+		},
+		{
+			check:  "an own decision a rule cites names a decision that exists",
+			held:   storeRows{"decisions": {heldDecision}, "sources": {heldSource}, "rule_sources": {heldCite}},
+			broken: storeRows{"decisions": {heldDecision}, "sources": {strings.Replace(heldSource, ":d1", ":d9", 1)}, "rule_sources": {heldCite}},
+		},
+	}
+}
+
 // loadRows loads rows into the store with one check over them.
 func loadRows(t *testing.T, c port.TableCheck, rows storeRows) error {
 	t.Helper()
@@ -72,7 +99,7 @@ func loadRows(t *testing.T, c port.TableCheck, rows storeRows) error {
 // rulebook the old reader refused loads.
 func TestEachLoaderCheckRefusesItsBrokenRow(t *testing.T) {
 	t.Parallel()
-	cases := slices.Concat(bindingCases())
+	cases := slices.Concat(bindingCases(), referenceCases())
 	checks := contract.LoaderChecks()
 	if len(cases) != len(checks) {
 		t.Errorf("%d checks have %d cases", len(checks), len(cases))
