@@ -7,6 +7,7 @@ import {
   createExplorerClient,
   documentBlocks,
   type DataSource,
+  unstampedProgram,
 } from "@gragas/core";
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
@@ -149,7 +150,7 @@ describe("the chrome", () => {
     open("#/rules");
     await seen(titleOf("rules"));
     expect(document.querySelector("footer")?.textContent).toBe(
-      say("shell.footer", { rulebook: "1.2.0", engine: "0.1.0" }),
+      say("shell.footer", { rulebook: "1.2.0", engine: unstampedProgram }),
     );
   });
 

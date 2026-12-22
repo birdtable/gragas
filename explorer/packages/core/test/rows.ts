@@ -17,6 +17,7 @@ export function bundleOf(): Bundle {
 export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
   return {
     program: unstampedProgram,
+    released: bundle.released,
     documents: {
       changelog: [...new Set(bundle.changelog.map((e) => e.release))].map(
         (version) => {

@@ -28,8 +28,11 @@ var ErrPageBlock = errors.New("the page has no single empty data block for " + R
 // version of the program that wrote it, and a page of another version does not
 // read it. Rows holds each page query's rows by its name.
 type pageDocument struct {
-	Program string                      `json:"program"`
-	Rows    map[string][]map[string]any `json:"rows"`
+	Program string `json:"program"`
+	// Released is false for a page of a working build. No table holds it:
+	// the program that writes the page knows.
+	Released bool                        `json:"released"`
+	Rows     map[string][]map[string]any `json:"rows"`
 	// Documents stands apart from Rows: what a release's files hold, not
 	// what the store answers.
 	Documents model.PageDocuments `json:"documents"`
@@ -67,8 +70,9 @@ func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile, pr
 // PageRows is the explorer page's rows.json: the page queries run on rb, which
 // holds the rulebook's tables, the standing tables and the link context's
 // views, and the documents of a release's files, none for a rulebook with no
-// release. program is the version of the program that writes it.
-func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files []model.File, program string) ([]byte, error) {
+// release. program is the version of the program that writes it, and released
+// says whether the page is of a release.
+func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files []model.File, program string, released bool) ([]byte, error) {
 	documents, err := pageDocuments(files)
 	if err != nil {
 		return nil, err
@@ -81,7 +85,7 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files [
 	if err != nil {
 		return nil, fmt.Errorf("page rows: %w", err)
 	}
-	out, err := json.Marshal(pageDocument{Program: program, Rows: rows, Documents: documents})
+	out, err := json.Marshal(pageDocument{Program: program, Released: released, Rows: rows, Documents: documents})
 	if err != nil {
 		return nil, fmt.Errorf("write the page's rows: %w", err)
 	}

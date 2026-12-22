@@ -1,9 +1,8 @@
-// The marks every view carries: an unreleased bundle and a report from another release than the bundle.
-import type { BundleDocument, ReportDocument } from "@gragas/contract";
+// The marks every view carries: an unreleased page and a report from another release than the page's.
+import type { ReportDocument } from "@gragas/contract";
 import type * as z from "zod";
 import type { RowsDocumentValue } from "../data/rows.gen.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
 type Report = z.output<typeof ReportDocument>;
 
 export interface ViewMarks {
@@ -11,8 +10,8 @@ export interface ViewMarks {
 }
 
 /** Computed once, here, so no view decides it alone. */
-export function viewMarks(bundle: Bundle): ViewMarks {
-  return { unreleased: !bundle.released };
+export function viewMarks(page: RowsDocumentValue): ViewMarks {
+  return { unreleased: !page.released };
 }
 
 export interface OtherRelease {
@@ -20,15 +19,15 @@ export interface OtherRelease {
   readonly bundleRelease: string;
 }
 
-/** The banner's content: set when the report's release is not the bundle's. */
+/** The banner's content: set when the report's release is not the given one. */
 export function otherRelease(
-  bundle: Bundle,
+  release: string,
   report: Report,
 ): OtherRelease | null {
-  if (report.release.version === bundle.release.version) return null;
+  if (report.release.version === release) return null;
   return {
     reportRelease: report.release.version,
-    bundleRelease: bundle.release.version,
+    bundleRelease: release,
   };
 }
 

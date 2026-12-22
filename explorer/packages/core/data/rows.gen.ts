@@ -4,6 +4,7 @@ import * as z from "zod";
 /** The page's rows.json: the version of the program that wrote it, each page query's rows, and what the page takes from a release's files. */
 export const RowsDocument = z.strictObject({
   program: z.string(),
+  released: z.boolean(),
   rows: z.strictObject({
     "rulebook": z.array(
       z.strictObject({

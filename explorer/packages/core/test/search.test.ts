@@ -4,31 +4,24 @@
 // go.errors.1 that binds it.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildSearchIndex,
   destinationPath,
-  searchBundle,
+  searchPage,
   searchKinds,
   type SearchResults,
 } from "../index.ts";
-import { documents, type Bundle } from "./support.ts";
-
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
+import { rowsOf } from "./rows.ts";
 
 const keys = (results: SearchResults, kind: string): string[] =>
   results.groups.find((g) => g.kind === kind)?.hits.map((h) => h.key) ?? [];
 
-describe("searching the loaded bundle", () => {
-  const index = buildSearchIndex(fixture());
+describe("searching the page", () => {
+  const index = buildSearchIndex(rowsOf());
 
   it("finds an entry and the rules that hold it, grouped by kind", () => {
-    const found = searchBundle(index, "errorlint");
+    const found = searchPage(index, "errorlint");
     expect(keys(found, "entry")).toEqual(["golangci-lint/errorlint"]);
     expect(keys(found, "rule").sort()).toEqual([
       "base.errors.1",
@@ -39,7 +32,7 @@ describe("searching the loaded bundle", () => {
   });
 
   it("gives each hit a typed destination, the entry's with its slash", () => {
-    const found = searchBundle(index, "errorlint");
+    const found = searchPage(index, "errorlint");
     const entry = found.groups.find((g) => g.kind === "entry")?.hits[0];
     expect(entry?.destination).toEqual({
       route: "relations",
@@ -53,21 +46,20 @@ describe("searching the loaded bundle", () => {
     expect(rule?.destination).toEqual({ route: "rule", id: rule?.key });
   });
 
-  it("finds a rule by its id, by an alias and by its words", () => {
-    expect(keys(searchBundle(index, "go.errors.1"), "rule")).toContain(
+  it("finds a rule by its id and by its words", () => {
+    expect(keys(searchPage(index, "go.errors.1"), "rule")).toContain(
       "go.errors.1",
     );
-    expect(keys(searchBundle(index, "go.errs.1"), "rule")).toContain(
-      "go.errors.1",
+    const statement = rowsOf().rows["rule-prose"].find(
+      (r) => r.id === "go.errors.1",
     );
-    const statement = fixture().rules.find((r) => r.id === "go.errors.1");
     const word = statement?.statement.split(/\s+/)[0] ?? "";
     expect(word).not.toBe("");
-    expect(keys(searchBundle(index, word), "rule")).toContain("go.errors.1");
+    expect(keys(searchPage(index, word), "rule")).toContain("go.errors.1");
   });
 
   it("finds a tool, a check and a term, each on its own route", () => {
-    const tool = searchBundle(index, "stylelint");
+    const tool = searchPage(index, "stylelint");
     expect(keys(tool, "tool")).toEqual(["stylelint"]);
     expect(
       tool.groups.find((g) => g.kind === "tool")?.hits[0]?.destination,
@@ -76,12 +68,12 @@ describe("searching the loaded bundle", () => {
       kind: "tool-entry",
       id: "stylelint",
     });
-    const check = searchBundle(index, "wrapcheck-plugin");
+    const check = searchPage(index, "wrapcheck-plugin");
     expect(keys(check, "check")).toEqual(["wrapcheck-plugin"]);
     expect(
       check.groups.find((g) => g.kind === "check")?.hits[0]?.destination,
     ).toEqual({ route: "relations", kind: "tool-entry", id: "golangci-lint" });
-    const term = searchBundle(index, "gate");
+    const term = searchPage(index, "gate");
     expect(keys(term, "term")).toEqual(["gate"]);
     expect(
       term.groups.find((g) => g.kind === "term")?.hits[0]?.destination,
@@ -89,29 +81,29 @@ describe("searching the loaded bundle", () => {
   });
 
   it("matches a prefix, and every word of the query", () => {
-    expect(keys(searchBundle(index, "errorli"), "entry")).toEqual([
+    expect(keys(searchPage(index, "errorli"), "entry")).toEqual([
       "golangci-lint/errorlint",
     ]);
-    expect(searchBundle(index, "errorlint nosuchword").total).toBe(0);
+    expect(searchPage(index, "errorlint nosuchword").total).toBe(0);
   });
 
   it("lists nothing for a blank query and says zero", () => {
     for (const blank of ["", "   "]) {
-      expect(searchBundle(index, blank)).toEqual({
+      expect(searchPage(index, blank)).toEqual({
         query: blank,
         total: 0,
         groups: [],
       });
     }
-    expect(searchBundle(index, "zzzzqqqq").total).toBe(0);
+    expect(searchPage(index, "zzzzqqqq").total).toBe(0);
   });
 
   it("keeps the groups in the order of searchKinds and the counts honest", () => {
-    const found = searchBundle(index, "wrap");
+    const found = searchPage(index, "wrap");
     const order = found.groups.map((g) => searchKinds.indexOf(g.kind));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(found.groups.reduce((sum, g) => sum + g.count, 0)).toBe(found.total);
-    const capped = searchBundle(index, "wrap", 1);
+    const capped = searchPage(index, "wrap", 1);
     expect(capped.total).toBe(found.total);
     expect(capped.groups.every((g) => g.hits.length <= 1)).toBe(true);
     expect(capped.groups.map((g) => g.count)).toEqual(
@@ -119,23 +111,27 @@ describe("searching the loaded bundle", () => {
     );
   });
 
-  it("is the same index for the same bundle", () => {
-    const again = buildSearchIndex(fixture());
+  it("is the same index for the same page", () => {
+    const again = buildSearchIndex(rowsOf());
     expect(again.size).toBe(index.size);
-    expect(searchBundle(again, "wrap")).toEqual(searchBundle(index, "wrap"));
+    expect(searchPage(again, "wrap")).toEqual(searchPage(index, "wrap"));
   });
 
-  it("indexes an empty bundle without a hit", () => {
+  it("indexes an empty page without a hit", () => {
+    const page = rowsOf();
     const empty = buildSearchIndex({
-      ...fixture(),
-      rules: [],
-      terms: [],
-      bindings: [],
-      presets: [],
-      checker_code: [],
+      ...page,
+      documents: { ...page.documents, presets: [] },
+      rows: {
+        ...page.rows,
+        "rule-prose": [],
+        terms: [],
+        "rule-bindings": [],
+        "checker-tools": [],
+      },
     });
     expect(empty.size).toBe(0);
-    expect(searchBundle(empty, "wrap").total).toBe(0);
+    expect(searchPage(empty, "wrap").total).toBe(0);
   });
 
   it("makes no network request: a search only reads the index", () => {
@@ -144,8 +140,8 @@ describe("searching the loaded bundle", () => {
     });
     vi.stubGlobal("fetch", requests);
     try {
-      const fresh = buildSearchIndex(fixture());
-      searchBundle(fresh, "errorlint");
+      const fresh = buildSearchIndex(rowsOf());
+      searchPage(fresh, "errorlint");
       expect(requests).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

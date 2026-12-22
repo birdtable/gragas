@@ -44,7 +44,8 @@ function disagrees(found: readonly SectionEntry[]): boolean {
 }
 
 export function ruleTable(bundle: Bundle, report: Report | null): RuleTable {
-  const banner = report === null ? null : otherRelease(bundle, report);
+  const banner =
+    report === null ? null : otherRelease(bundle.release.version, report);
   const entries = groupById(
     (report?.sections ?? []).flatMap((section) =>
       section.per_rule.map((entry) => ({ manifest: section.manifest, entry })),

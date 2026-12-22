@@ -1,18 +1,15 @@
-// The search index of the loaded bundle (spec S38): rules, tools,
-// entries, checks and terms, built with MiniSearch from the one parsed bundle
+// The search index of the page (spec S38): rules, tools, entries, checks and
+// terms, built with MiniSearch from the page's rows and its preset documents
 // and nothing else. Pure: it reads no network, no storage and no document, so
-// a search can reach nothing the bundle does not hold.
+// a search can reach nothing the page does not hold.
 //
 // An entry is a tool key, "tool/key", the form a rule's bindings use; a rule is
 // found by the keys it binds as well as by its own words, so typing an entry
-// finds the entry and the rules that hold it. A check is a named checker
-// artifact of the bundle.
-import type { BundleDocument } from "@gragas/contract";
+// finds the entry and the rules that hold it. A check is a checker a binding
+// names.
 import MiniSearch from "minisearch";
-import type * as z from "zod";
 import type { Destination } from "./destination.ts";
-
-type Bundle = z.output<typeof BundleDocument>;
+import type { RowsDocumentValue } from "./rows.gen.ts";
 
 export type SearchKind = "rule" | "tool" | "entry" | "check" | "term";
 
@@ -82,16 +79,25 @@ function distinct(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function documentsOf(bundle: Bundle): Indexed[] {
-  const rules: Indexed[] = bundle.rules.map((rule) => ({
+function documentsOf({ rows, documents }: RowsDocumentValue): Indexed[] {
+  const bound = new Map<string, string[]>();
+  const holders = new Map<string, string[]>();
+  for (const b of rows["rule-bindings"]) {
+    const entry = `${b.tool}/${b.key}`;
+    bound.set(b.id, [...(bound.get(b.id) ?? []), entry]);
+    holders.set(entry, [...(holders.get(entry) ?? []), b.id]);
+  }
+  const rules: Indexed[] = rows["rule-prose"].map((rule) => ({
     uid: `rule:${rule.id}`,
     kind: "rule",
     key: rule.id,
     target: rule.id,
-    names: [rule.id, ...rule.aliases].join(" "),
-    text: [rule.statement, rule.reasoning, ...rule.bindings].join(" "),
+    names: rule.id,
+    text: [rule.statement, rule.reasoning, ...(bound.get(rule.id) ?? [])].join(
+      " ",
+    ),
   }));
-  const terms: Indexed[] = bundle.terms.map((term) => ({
+  const terms: Indexed[] = rows.terms.map((term) => ({
     uid: `term:${term.slug}`,
     kind: "term",
     key: term.slug,
@@ -100,9 +106,9 @@ function documentsOf(bundle: Bundle): Indexed[] {
     text: [term.definition, term.literal].join(" "),
   }));
   const tools = distinct([
-    ...bundle.bindings.map((b) => b.tool),
-    ...bundle.presets.map((p) => p.tool),
-    ...bundle.checker_code.map((c) => c.tool),
+    ...rows["rule-bindings"].map((b) => b.tool),
+    ...documents.presets.map((p) => p.tool),
+    ...rows["checker-tools"].map((c) => c.tool),
   ]).map((tool): Indexed => ({
     uid: `tool:${tool}`,
     kind: "tool",
@@ -111,37 +117,37 @@ function documentsOf(bundle: Bundle): Indexed[] {
     names: tool,
     text: "",
   }));
-  const entries = distinct(
-    bundle.bindings.map((b) => `${b.tool}/${b.key}`),
-  ).map((entry): Indexed => ({
+  const entries = [...holders].map(([entry, ids]): Indexed => ({
     uid: `entry:${entry}`,
     kind: "entry",
     key: entry,
     target: entry,
     names: entry,
-    text: bundle.bindings
-      .filter((b) => `${b.tool}/${b.key}` === entry)
-      .map((b) => b.rule)
-      .join(" "),
+    text: ids.join(" "),
   }));
-  const checks: Indexed[] = bundle.checker_code.map((check) => ({
-    uid: `check:${check.name}`,
+  // A checker two tools run is one check, and links to the first.
+  const checkers = new Map<string, string>();
+  for (const c of rows["checker-tools"]) {
+    if (!checkers.has(c.checker)) checkers.set(c.checker, c.tool);
+  }
+  const checks = [...checkers].map(([checker, tool]): Indexed => ({
+    uid: `check:${checker}`,
     kind: "check",
-    key: check.name,
-    target: check.tool,
-    names: check.name,
-    text: [check.publisher, check.tool].join(" "),
+    key: checker,
+    target: tool,
+    names: checker,
+    text: tool,
   }));
   return [...rules, ...tools, ...entries, ...checks, ...terms];
 }
 
-export function buildSearchIndex(bundle: Bundle): SearchIndex {
+export function buildSearchIndex(page: RowsDocumentValue): SearchIndex {
   const index = new MiniSearch<Indexed>({
     idField: "uid",
     fields: ["names", "text"],
     storeFields: ["kind", "key", "target"],
   });
-  const documents = documentsOf(bundle);
+  const documents = documentsOf(page);
   index.addAll(documents);
   return { size: documents.length, index };
 }
@@ -152,7 +158,7 @@ export function buildSearchIndex(bundle: Bundle): SearchIndex {
  * so an empty field lists nothing and says zero. `perGroup` caps the hits a
  * group carries and not its count.
  */
-export function searchBundle(
+export function searchPage(
   found: SearchIndex,
   query: string,
   perGroup = Number.POSITIVE_INFINITY,

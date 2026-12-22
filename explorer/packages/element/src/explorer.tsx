@@ -3,7 +3,7 @@
 // It owns no URL. A link inside the element, or a page's new search, becomes a
 // `gragas-navigate` event on the element; a host router that cancels it sets
 // `location` itself, and a host that does not leaves the element to move on
-// its own. The bundle is read from `src` only once the element is on a page.
+// its own. Data is read from where `src` says only once the element is on a page.
 import {
   bundleQuery,
   rowsQuery,
@@ -87,29 +87,11 @@ function refusalText(refusal: Refusal): string {
 function Notices({
   source,
 }: Readonly<{ source: DataSource }>): ReactElement | null {
-  const bundle = useQuery(bundleQuery(source));
-  const value = bundle.data?.value ?? null;
+  // Coverage and attention still wait for the bundle, which this starts.
+  useQuery(bundleQuery(source));
+  const value = useQuery(rowsQuery(source)).data?.value ?? null;
   if (value === null || !viewMarks(value).unreleased) return null;
   return <p role="note">{say("shell.unreleased")}</p>;
-}
-
-const rowViews: ReadonlySet<string> = new Set([
-  "attention",
-  "changelog",
-  "health",
-  "relations",
-  "rule",
-  "rulebooks",
-  "rules",
-  "standing",
-  "terms",
-  "tools",
-]);
-
-// A view that reads the page's rows has them asked for only while it is drawn.
-function Rows({ source }: Readonly<{ source: DataSource }>): null {
-  useQuery(rowsQuery(source));
-  return null;
 }
 
 function View({
@@ -237,7 +219,6 @@ export function Explorer(props: ExplorerProps): ReactElement {
     body = (
       <>
         <Notices source={source} />
-        {rowViews.has(resolved.place.view) ? <Rows source={source} /> : null}
         <View place={resolved.place} full={full} navigate={navigate} />
       </>
     );

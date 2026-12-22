@@ -9,7 +9,7 @@ import {
   destinationPath,
   parseDestination,
   relationKinds,
-  searchBundle,
+  searchPage,
   type RelationKind,
 } from "../../data/index.ts";
 import { rowsOf } from "../../test/rows.ts";
@@ -194,7 +194,7 @@ describe("a tool, a binding and a term", () => {
 
 describe("the route the palette writes and this view reads", () => {
   it("opens a graph for every relations link a search can give", () => {
-    const index = buildSearchIndex(bundle);
+    const index = buildSearchIndex(rowsOf(bundle));
     const links = [
       "errorlint",
       "wrap",
@@ -203,7 +203,7 @@ describe("the route the palette writes and this view reads", () => {
       "gate",
       "golangci",
     ].flatMap((query) =>
-      searchBundle(index, query).groups.flatMap((g) =>
+      searchPage(index, query).groups.flatMap((g) =>
         g.hits.map((hit) => hit.destination),
       ),
     );

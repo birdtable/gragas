@@ -33,7 +33,7 @@ func TestThePageTakesFromAReleaseWhatItDraws(t *testing.T) {
 		{Path: "rulemap/other.json", Data: []byte(`{"format":1,"rulebook":"n","toward":"other","rows":[{"left":"go.errors.1","mark":"gone","reason":"r","declared":true}]}`)},
 	}
 	documents := func(files []model.File) (string, string) {
-		doc, err := coreapi.PageRows(t.Context(), assets.New(), pageRulebook(t, ""), files, "v0.0.0-dev")
+		doc, err := coreapi.PageRows(t.Context(), assets.New(), pageRulebook(t, ""), files, "v0.0.0-dev", false)
 		if err != nil {
 			t.Fatalf("the rows: %v", err)
 		}

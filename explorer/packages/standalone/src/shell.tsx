@@ -1,5 +1,5 @@
 // The chrome around every view: the skip control, the navigation of the views,
-// the marks and banners the bundle asks for, and the footer with the
+// the marks and banners the page's data asks for, and the footer with the
 // versions. It holds no view logic: what a view draws is its manifest's page.
 import {
   bundleQuery,
@@ -7,6 +7,7 @@ import {
   missingFrame,
   notReadyFrame,
   retryLoad,
+  rowsQuery,
   viewMarks,
   type DataSource,
   type LoadFailure,
@@ -46,6 +47,9 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
   const bundle = useQuery(bundleQuery(source));
   const region = bundleRegion(bundle, bundle.dataUpdatedAt);
   const value = bundle.data?.value ?? null;
+  // The marks and the footer are the page's rows'; the outlet still waits for
+  // the bundle.
+  const page = useQuery(rowsQuery(source)).data?.value ?? null;
 
   // On every route change the title follows the page heading and focus moves
   // to it (react.routing.9); the first render sets the title and keeps focus.
@@ -64,7 +68,8 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
     [router],
   );
 
-  const marks = value === null ? null : viewMarks(value);
+  const marks = page === null ? null : viewMarks(page);
+  const release = page?.rows.identity[0]?.version;
 
   return (
     <div data-shell="" data-embed={embed ? "" : undefined}>
@@ -173,11 +178,11 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
       </main>
       {embed ? null : (
         <footer>
-          {value === null
+          {page === null || release === undefined
             ? null
             : say("shell.footer", {
-                rulebook: value.release.version,
-                engine: value.versions.engine,
+                rulebook: release,
+                engine: page.program,
               })}
         </footer>
       )}

@@ -258,19 +258,16 @@ describe("the contract's majors", () => {
   });
 });
 
-describe("an unreleased bundle", () => {
-  it("carries its mark to every view", async () => {
-    bundleAs({ released: false });
-    const state = await bundleState();
-    expect(state.state).toBe("ready");
-    if (state.state !== "ready") return;
-    expect(viewMarks(state.value).unreleased).toBe(true);
+describe("an unreleased page", () => {
+  it("carries its mark to every view", () => {
+    const page = { ...rowsOf(), released: false };
+    expect(viewMarks(page).unreleased).toBe(true);
   });
 
-  it("a released bundle carries none", async () => {
-    const state = await bundleState();
-    if (state.state !== "ready") throw new Error("the fixture bundle is ready");
-    expect(viewMarks(state.value)).toEqual({ unreleased: false });
+  it("a released page carries none", () => {
+    expect(viewMarks({ ...rowsOf(), released: true })).toEqual({
+      unreleased: false,
+    });
   });
 });
 

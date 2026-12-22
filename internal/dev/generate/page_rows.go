@@ -113,6 +113,7 @@ func PageRowsModule(queries []PageQuery) ([]byte, error) {
 	b.WriteString("\n/** The page's rows.json: the version of the program that wrote it, each page query's rows, and what the page takes from a release's files. */\n")
 	b.WriteString("export const RowsDocument = z.strictObject({\n")
 	b.WriteString("  program: z.string(),\n")
+	b.WriteString("  released: z.boolean(),\n")
 	b.WriteString("  rows: z.strictObject({\n")
 	for _, q := range queries {
 		fmt.Fprintf(&b, "    %q: z.array(\n      z.strictObject({\n", q.Name)
