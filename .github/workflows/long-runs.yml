@@ -3,7 +3,7 @@
 # waits for them. birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
 # on Linux, Windows and macOS (Intel macOS report-only, never a gate), each test three times in a shuffled
 # order, every package under the race detector, every Fuzz function for a minute, the live tests and the
-# known vulnerabilities of each system. The release tier and the release build run in it as extra checks (ci-release*). The report job, on
+# known vulnerabilities of each system. The release tier runs in it as extra checks (ci-release*), and the release build as its own dry run. The report job, on
 # the nightly alone, comments on the one standing issue birdtable/ci's nightly-report keeps: a red night
 # opens it, a green one closes it, and its keeper enables this workflow again each night, so GitHub's 60
 # days without repository activity never stop the schedule. No job holds a secret. The token reads the

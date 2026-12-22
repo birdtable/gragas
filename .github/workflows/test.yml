@@ -11,8 +11,8 @@
 # - A builder's pull request, a draft or not, runs the call only if it carries the label ci:full, given once
 #   for a change to .github/, packaging or OS-only code; each later push runs it again. Without the label the
 #   call is skipped and the verdict is red: a builder's pull request gets no hosted run, nothing lands from
-#   one, and its head reads unproved until a drain, which runs the call, proves it. A red/** branch, whose
-#   planted breaks prove a guard, is proved the same way: a pull request labelled ci:full.
+#   one, and its head reads unproved until a drain, which runs the call, proves it. A planted break, which
+#   proves a guard, gets no ci:full: the one test by name shows its red, and the drain proves the fix.
 # - A drain's pull request (drain-*, go-lib's batch-branch) runs the call when it is marked ready or labelled,
 #   and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole tree.
 # - A push to main runs no job: the caches are the nightly's (long-runs.yml). A tag runs none of this file:
