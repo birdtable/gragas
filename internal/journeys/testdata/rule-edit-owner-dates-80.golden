@@ -2,9 +2,10 @@ $ gragas rule edit go.errors.1 --rule-owner  --review-by 2027-06-01 --zero-by 20
 --- exit 6
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
-rules.jsonl: {"origin":"authored","replaced_by_rule_id":null,"review_by":"2027-06-01","rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should","zero_by":"2027-07-01"}\n{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.2","statement":"Wrap errors.","status":"proposed","strength":"must"}
-history.jsonl: {"after":{"review_by":"2027-06-01","status":"proposed","zero_by":"2027-07-01"},"before":{"status":"proposed"},"command":"rule edit go.errors.1 --rule-owner \"\" --review-by 2027-06-01 --zero-by 2027-07-01","entity":"rule:go.errors.1","format":3,"kind":"edit","number":5,"plan":"sha256:3a9b4d1d681da31d25856da3b004e4b10de7645aa8e9e8abfa2e5b285ae1447d","previous":"sha256:90dfe8133aeb109fb55a18573cbbdace8738dc50621cb0c2b3d28b5bcbac44b6","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}
+rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"review_by":"2027-06-01","rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should","zero_by":"2027-07-01"}
+history.jsonl adds: {"after":{"review_by":"2027-06-01","status":"proposed","zero_by":"2027-07-01"},"before":{"status":"proposed"},"command":"gragas rule edit go.errors.1 --rule-owner '' --review-by 2027-06-01 --zero-by 2027-07-01","entity":"rule:go.errors.1","format":3,"kind":"edit","number":5,"plan":"sha256:4fdedc23814319f372aacd21cc3a4a9827a857576519572809de8be9c6d58212","previous":"sha256:b3a7bf6304841d9c564388d27ac84fcb32213ce9a611be79ceb4a57c188b5849","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   edit go.errors.1: nothing was written
-    gragas rule edit go.errors.1 --rule-owner "" --review-by 2027-06-01 --zero-by 2027-07-01 --apply
+    gragas rule edit go.errors.1 --rule-owner '' --review-by 2027-06-01 --zero-by 2027-07-01 --apply
 --- stderr
