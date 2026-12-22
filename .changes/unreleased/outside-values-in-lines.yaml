@@ -1,9 +1,0 @@
-kind: Security
-body: >-
-  **A line to run again is one quoted command, and a message on standard error
-  keeps its lines.** Where a run ends by saying to run the same command again,
-  as when another run holds the lock, the line is now quoted for your shell.
-  Where no line can carry one of the arguments, gragas says so in words and
-  names the argument. On standard error, a value from outside no longer starts
-  a line of its own.
-time: 2026-12-22T11:00:00.00000Z

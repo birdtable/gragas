@@ -1,3 +1,0 @@
-kind: Added
-body: '**`gragas upgrade` writes the placed files and lists the changelog''s consumer actions.** With `--apply` it now also writes each file the release ships to `.gragas/presets/<tool>/`, with the project''s own settings merged in, and the lock holds its new digest; `gragas preset` is no longer needed after it. The plan lists what each release it moves over asks of the project, a skipped one included, from the release''s `changelog.json`. When the changelog does not say for certain which entries those are, the plan shows every one and says why. A project that still has a `waivers.yaml` from an earlier gragas is refused until it is carried over to `waivers.json`.'
-time: 2026-12-22T09:45:00Z

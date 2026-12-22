@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**A temp folder on a disk named in `GRAGAS_MOUNTS` or the `mounts` key now works for every command.** A command that loads the rulebook refused such a folder, though the setting named its disk'
-time: 2026-12-22T07:30:00.000000000Z

@@ -1,3 +1,0 @@
-kind: Fixed
-body: '`gragas rule new`, `rule edit` and `rule retire` read and write the tables in the rulebook''s folder. Run from the root of a repository that holds its rulebook in a folder, they used the root: new gave a number a rule already had and wrote a second set of files there, and edit and retire found no rule.'
-time: 2026-12-22T06:45:00.000000000+01:00

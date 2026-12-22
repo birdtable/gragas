@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`gragas init`, `fetch` and `upgrade` work where Git LFS is set up in your git settings (`git lfs install`), and where your settings convert line endings (`core.autocrlf`): a release is unpacked without reading them. 0.1 had the Git LFS fault too."
-time: 2026-12-22T14:15:00Z
