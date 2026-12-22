@@ -8,7 +8,7 @@ What changes
   release 1.0.0 is the target: the newest the source lists, with no installed
   build found
   .gragas/pin.json moves from release 0.9.0 to 1.0.0, held to content_hash
-  t2:d3cfd75ec661af6bd5deda6454b0aa94e27a9c730291ad87e66af8c8c7609e9c, which the
+  t2:e9f797181b1898ab8b7d963a463ec4c24a9540c650e0d2c6a14da4e792b6d871, which the
   source gives: the project holds no record of this release
   release 1.0.0 is not withdrawn, as the source's list says now
   rule std.errors.2: should to must

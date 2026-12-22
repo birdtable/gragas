@@ -3,8 +3,10 @@
   "features": [
     "cache-vars",
     "off-entries",
+    "pair-trees",
     "preset-files",
     "refusal-list",
-    "tool-baseline"
+    "tool-baseline",
+    "waive-rule"
   ]
 }

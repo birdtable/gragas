@@ -15,6 +15,10 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 	dir := newFolder(t)
 	ends(t, "init on release "+r.version, run(t, dir, s.env, "init", "--kind", "project", "--rulebook", r.name, "--from", s.bare,
 		"--version", r.version, "--parts", "base", "--apply"), 0, "done")
+	// init keeps the state file out of git, so it is this machine's own and a
+	// check that reads the withdrawn list records it: fetch first, as a machine
+	// in use has, and check then has nothing to write
+	ends(t, "fetch on release "+r.version, run(t, dir, s.env, "fetch", "--apply"), 0, "done")
 	write(t, dir, filepath.Join(".gragas", "waivers.json"), waiverOf("base.errors.1"))
 	commitAll(t, dir, s.env)
 	return dir
