@@ -220,7 +220,7 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // release writes the release folder outside every root, file by file under
 // the releases folder's lock, and sums it against the plan.
 func outsideWriters() []string {
-	return []string{"cache clear", "contract fixture", "fetch", "release", "release tag"}
+	return []string{"cache clear", "fetch", "release", "release tag"}
 }
 
 // scriptedWriters are the commands a scripted crash test covers: journal

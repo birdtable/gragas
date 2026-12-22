@@ -1,0 +1,42 @@
+$ gragas contract fixture --out out --apply
+--- before
+ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356 out/bundle.json
+--- after
+620099d4040f3817a1559cc43404bd4ae5f82422c99d34af44c4e5fc62f72117 out/README.md
+952039b38a10ca53677e67cfa2c6b921a2627723ac60bb8f8d804d0cba4425c9 out/bundle.json
+5f3222c835d0d3b803e52f6bdf0f1d7a160ecc4a42573495bbd9960873cb48d0 out/changelog.json
+1d9c7b7fdf3a615db5d33ad1e5fb089d21684bda0b7f846042d29ce126105590 out/grid.json
+b77e608f42d135e71a10091277f8e949192ed8986038840664bb8291bc99cb77 out/pages/fr/go/errors.md
+ec911c2d866cb911eb4cd467c0877c536e438e81cafe4b9de9ac835e53d5996f out/pages/go/errors.md
+083fc9d65ba3584a63f2d55ab1a722d1c2db36d969310503e58febfc7df7acc3 out/plan.json
+8cfd6e67a68c19613ae048bfb4cb3bfadbb5d11975af63910d423dbc37b175ab out/proposal.json
+bba251d9d35bdc0e732454f48b993ea26f6496cf7d98624e2f80a09f90a46f67 out/report-clean.json
+8897b7162dd050a331f114b5ff5b86448034d9d60361eb00066663b721e0c21a out/report-weakened.json
+c3c819df8aae742d45cb6ce0920f2045d3843f031434c3a06f1727926dd6adc3 out/sarif.json
+--- boundaries
+before-intent
+after-intent
+after-intent
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files

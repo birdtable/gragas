@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"path"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -111,12 +112,24 @@ func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
 	return out, nil
 }
 
-// ContractFixture writes the fixture's documents into the folder out, which
-// must exist, under the root lock and each by the Writer's replace, and
-// nothing outside out. It is a report write: no plan, no journal and no
-// history line. Without apply it lists what it would write and writes nothing.
-func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) (model.ContractFixture, error) {
-	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: out, Files: []string{}}
+// FixtureAsk is what `contract fixture` is asked for: the folder, whether to
+// write, and what the write is journalled under, the command as a person types
+// it, the run's id and the engine's version.
+type FixtureAsk struct {
+	Out                  string
+	Apply                bool
+	Command, Run, Engine string
+}
+
+// ContractFixture writes the fixture's documents into the folder ask.Out,
+// which must exist, through the write path of every other command: under the
+// folder's root lock, each file journalled before it is written, so a run
+// stopped halfway is rolled back by the next one, and nothing outside the
+// folder but its journal. A document the folder holds already is not written
+// again. It adds no history line. Without Apply it lists what it would write
+// and writes nothing.
+func ContractFixture(ctx context.Context, p port.Ports, ask FixtureAsk) (model.ContractFixture, error) {
+	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: ask.Out, Files: []string{}}
 	files, err := contract.Fixture(p.Assets)
 	if err != nil {
 		return res, fmt.Errorf("read the fixture: %w", err)
@@ -124,33 +137,79 @@ func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) 
 	for _, f := range files {
 		res.Files = append(res.Files, f.Path)
 	}
-	if !apply {
+	if !ask.Apply {
 		return res, nil
 	}
-	root, err := p.Tree.Open(out)
+	root, err := p.Tree.Open(ask.Out)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", out, err)
+			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", ask.Out, err)
 		}
-		return res, fmt.Errorf("%s could not be opened: %w", out, err)
+		return res, fmt.Errorf("%s could not be opened: %w", ask.Out, err)
 	}
-	hold, err := p.Lock.Take(ctx, root, model.RootLock)
-	if err != nil {
-		return res, fmt.Errorf("the folder %s is busy (%w): %w", out, ErrFolderBusy, err)
-	}
-	var werr error
-	for _, f := range files {
-		if werr = p.Writer.Replace(root, path.Clean(f.Path), f.Data); werr != nil {
-			werr = fmt.Errorf("%s could not be written: %w", f.Path, werr)
-			break
+	if err := fixtureWritten(apply.Run(ctx, p, root, fixtureSpec(p, root, ask, files))); err != nil {
+		if errors.Is(err, ErrFolderBusy) {
+			return res, fmt.Errorf("the folder %s is busy: %w", ask.Out, err)
 		}
-	}
-	if rerr := p.Lock.Release(hold); rerr != nil && werr == nil {
-		werr = fmt.Errorf("the lock on %s could not be put back: %w", out, rerr)
-	}
-	if werr != nil {
-		return res, werr
+		return res, err
 	}
 	res.Wrote = true
 	return res, nil
 }
+
+// fixtureSpec is the run that writes files into root: the plan reads each and
+// leaves out the ones that are there as they should be.
+func fixtureSpec(p port.Ports, root model.Root, ask FixtureAsk, files []contract.FixtureFile) apply.Spec {
+	scope := make([]string, 0, len(files))
+	for _, f := range files {
+		scope = append(scope, path.Clean(f.Path))
+	}
+	var targets []model.Target
+	return apply.Spec{
+		Command: ask.Command, Engine: ask.Engine, Run: ask.Run, Scope: scope,
+		Plan: func(context.Context) (model.Plan, error) {
+			targets = nil
+			var plan model.Plan
+			for i, f := range files {
+				at := scope[i]
+				var before model.Digest
+				switch data, err := p.Tree.Read(root, at); {
+				case err == nil:
+					before = apply.DigestBytes(data)
+				case !errors.Is(err, fs.ErrNotExist):
+					return model.Plan{}, fmt.Errorf("%s could not be read: %w", at, err)
+				}
+				plan.Inputs = append(plan.Inputs, model.Input{Path: at, Digest: before})
+				if before == apply.DigestBytes(f.Data) {
+					continue
+				}
+				targets = append(targets, model.Target{Path: at, Before: before, Data: f.Data})
+				plan.Delta.Changes = append(plan.Delta.Changes, model.Change{Entity: "file:" + at, After: "written"})
+			}
+			return plan, nil
+		},
+		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
+	}
+}
+
+// fixtureWritten is how the write path's run ended, nil when it is done: a
+// folder another run holds is ErrFolderBusy, and any other refusal keeps its
+// word and its steps (AsRefusal).
+func fixtureWritten(out apply.Outcome) error {
+	switch {
+	case out.Word == model.Done:
+		return nil
+	case out.Word == model.Busy && out.Refusal != nil:
+		return fmt.Errorf("%w: %w", ErrFolderBusy, refusedRun{*out.Refusal})
+	case out.Refusal != nil:
+		return refusedRun{*out.Refusal}
+	case out.Cause != nil:
+		return fmt.Errorf("the files could not be written: %w", out.Cause)
+	}
+	return fmt.Errorf("the write path ended on %q", out.Word)
+}
+
+// refusedRun is a refusal of the write path as an error a call returns.
+type refusedRun struct{ model.Refusal }
+
+func (e refusedRun) Error() string { return e.Observed() }

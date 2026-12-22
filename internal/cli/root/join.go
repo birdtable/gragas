@@ -366,7 +366,14 @@ func (k kitSession) ContractFields(_ context.Context, entity string) (model.Cont
 // ContractFixture writes the fixture's documents into out, or lists them.
 func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool) (model.ContractFixture, error) {
 	k.s.applied = apply
-	got, err := coreapi.ContractFixture(ctx, k.s.p.World, filepath.ToSlash(out), apply)
+	ask := coreapi.FixtureAsk{Out: filepath.ToSlash(out), Apply: apply, Run: k.s.rec.id(), Engine: k.s.build.String()}
+	var err error
+	if ask.Command, err = recordLine([]string{"gragas", "contract", "fixture", "--out", out}); err != nil {
+		// a folder no line can carry is written all the same, and the
+		// journal names the command without it
+		ask.Command = "gragas contract fixture"
+	}
+	got, err := coreapi.ContractFixture(ctx, k.s.p.World, ask)
 	if err != nil {
 		return got, fmt.Errorf("contract fixture: %w", err)
 	}

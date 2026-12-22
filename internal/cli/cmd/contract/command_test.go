@@ -235,6 +235,35 @@ func TestFixtureCarriesTheWritesAnnotation(t *testing.T) {
 	}
 }
 
+// refusal is a refusal of the core as the error a session hands on.
+type refusal struct{ model.Refusal }
+
+func (r refusal) Error() string { return r.Observed() }
+
+// TestARefusedFixtureKeepsItsWordAndItsSteps: a folder another account owns
+// ends refused with the step that fixes it, and a busy one that carries a step
+// ends busy with it.
+func TestARefusedFixtureKeepsItsWordAndItsSteps(t *testing.T) {
+	t.Parallel()
+	of := func(w model.Word) refusal {
+		r, err := model.NewRefusal(w, "the folder is another account's", nil, "run it as that account")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return refusal{r}
+	}
+	for word, err := range map[model.Word]error{
+		model.Refused: fmt.Errorf("contract fixture: %w", of(model.Refused)),
+		model.Busy:    fmt.Errorf("the folder d is busy: %w: %w", coreapi.ErrFolderBusy, of(model.Busy)),
+	} {
+		s := &session{err: err}
+		run(t, s, "fixture", "--out", "d", "--apply")
+		if s.ending == nil || s.ending.Word != word || !slices.Equal(s.ending.Steps, []string{"run it as that account"}) {
+			t.Errorf("%s: ending %+v, want the word and its step", word, s.ending)
+		}
+	}
+}
+
 // TestAFolderAnotherRunHoldsEndsBusyAndAnyOtherFailureFailed: the word follows
 // the error's identity, never its text (go.errors.8).
 func TestAFolderAnotherRunHoldsEndsBusyAndAnyOtherFailureFailed(t *testing.T) {

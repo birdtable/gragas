@@ -25,14 +25,16 @@
     {
       "command": "contract",
       "covers": ["contract fixture"],
-      "outside": "contract fixture --apply writes the fixture's documents under the folder lock with no journal record",
-      "exit": "when contract fixture and cache clear write through the journalled path"
+      "seed": "stale",
+      "root": "out",
+      "args": ["contract", "fixture", "--out", "out", "--apply"],
+      "points": 8
     },
     {
       "command": "cache",
       "covers": ["cache clear"],
       "outside": "cache clear sweeps the journal's closed runs under the lock, outside a run of its own",
-      "exit": "when contract fixture and cache clear write through the journalled path"
+      "exit": "when cache clear writes through the journalled path"
     },
     {
       "command": "fetch",

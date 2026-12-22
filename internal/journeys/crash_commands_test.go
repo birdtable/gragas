@@ -136,6 +136,11 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = projectRepo(t, "gate")
 	case "behind":
 		dir = behindRepo(t)
+	case "stale":
+		// a folder the fixture was written into before, with one document
+		// that is not this engine's: that one is replaced, the rest made
+		dir = newFolder(t)
+		put(t, dir, map[string]string{"out/bundle.json": "{}\n"})
 	case "authored", "added":
 		// a rulebook with a plugin's author folder in it, not added yet
 		dir = promoteRepo(t)

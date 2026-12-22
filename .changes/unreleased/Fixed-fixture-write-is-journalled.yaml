@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**A `gragas contract fixture --apply` that is stopped halfway is put back.** The files it had written stayed beside the ones it had not. They are now written as one run of the folder: the next run, or `gragas journal recover --apply` in that folder, puts every file back as it was. A folder another account owns is refused, where it was said to be busy.'
+time: 2026-12-22T09:25:00.000000000+01:00

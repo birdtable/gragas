@@ -70,7 +70,7 @@ type ContractFixture struct {
 	Schema int      `json:"schema"`
 	Out    string   `json:"out"`
 	Files  []string `json:"files"`
-	// Wrote says the files were written; a dry run lists the same files and
-	// writes none.
+	// Wrote says the folder holds the files now, each written or there
+	// already; a dry run lists the same files and writes none.
 	Wrote bool `json:"wrote"`
 }

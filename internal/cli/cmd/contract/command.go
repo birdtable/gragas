@@ -213,11 +213,18 @@ func runFixture(c *cobra.Command, s kit.Session, out string, apply bool) int {
 	}
 	got, err := s.ContractFixture(c.Context(), out, apply)
 	if err != nil {
-		w := model.Failed
-		if errors.Is(err, coreapi.ErrFolderBusy) {
-			w = model.Busy
+		ref, refused := coreapi.AsRefusal(err)
+		switch {
+		case errors.Is(err, coreapi.ErrFolderBusy):
+			end := kit.Ending{Word: model.Busy, What: err.Error()}
+			if refused {
+				end.Steps = ref.Steps()
+			}
+			return s.End(end)
+		case refused:
+			return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 		}
-		return s.End(kit.Ending{Word: w, What: err.Error()})
+		return s.End(kit.Ending{Word: model.Failed, What: err.Error(), Steps: model.StepsOf(err)})
 	}
 	verb := "would write"
 	if got.Wrote {
