@@ -63,13 +63,18 @@ func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.Pr
 		mark = *in.Mark
 	}
 	return answer(ctx, o, plugin.OpPreset, in.ToCanon(), func(out []byte) (plugin.PresetResponse, error) {
-		res, err := o.host.cfg.Codec.DecodePreset(out, mark)
-		ce, ok := errors.AsType[*plugin.CallError](err)
-		if ok && ce.Refusals != nil && !slices.Contains(o.host.cfg.Features, plugin.FeatureRefusalList) {
-			return res, &plugin.AnswerError{Path: "/error/refusals", Why: "is a list, and the request did not say " + plugin.FeatureRefusalList}
-		}
-		return res, err
+		return o.onlyAListItWasToldOf(o.host.cfg.Codec.DecodePreset(out, mark))
 	})
+}
+
+// onlyAListItWasToldOf is a preset's decoded answer, refused as a broken one
+// where it lists its refusals and the request did not say refusal-list.
+func (o *opened) onlyAListItWasToldOf(res plugin.PresetResponse, err error) (plugin.PresetResponse, error) {
+	ce, ok := errors.AsType[*plugin.CallError](err)
+	if ok && ce.Refusals != nil && !slices.Contains(o.host.cfg.Features, plugin.FeatureRefusalList) {
+		return res, &plugin.AnswerError{Path: "/error/refusals", Why: "is a list, and the request did not say " + plugin.FeatureRefusalList}
+	}
+	return res, err
 }
 
 func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
