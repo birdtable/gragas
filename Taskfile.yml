@@ -1221,10 +1221,10 @@ tasks:
         timeout: 5m
 
   # gate/public-text holds byte copies of birdtable/ci's public-text/patterns.json and check.mjs at the commit
-  # public-text.yml calls, and the pin that names that commit and each copy's digest. This refreshes all three from
-  # the workflow's commit, so a ci bump is one command and no copy is edited by hand (a test holds them to the workflow).
+  # gate/public-text-commit.txt names, and the pin that names that commit and each copy's digest. This refreshes all
+  # three at that commit, so a bump is one line and one command and no copy is edited by hand (a test holds them to it).
   public-text-patterns:
-    desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit public-text.yml calls
+    desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit gate/public-text-commit.txt names
     deps: [gate-build]
     cmds:
       - cmd: '{{.GATE}} public-text-patterns --apply'

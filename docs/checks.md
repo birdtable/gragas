@@ -306,8 +306,7 @@ release.yml's go-release publishes a release, after every proving job; a person'
 
 - `.github/workflows/release.yml` proves a pushed `v*` tag and publishes it, with a
   token that reads, writes contents only in go-release's publish job, and holds no secret,
-  and runs no test again. Its one job calls birdtable/ci's go-release workflow, pinned by
-  commit (its page is docs/go-release.md in birdtable/ci). Its guard holds the tag (`vX.Y.Z` or
+  and runs no test again. Its one job calls birdtable/ci's go-release workflow at main (its page is docs/go-release.md in birdtable/ci). Its guard holds the tag (`vX.Y.Z` or
   `vX.Y.Z-rc.N`, annotated, on main, the latest) and its notes, `.changes/<tag>.md`.
   Its verdict is the one verdict on a tag, since the test workflow runs on no tag: a
   tree no whole-tree run of `.github/workflows/test.yml` proved is red for the tag,
