@@ -39,9 +39,10 @@ func (w proveWriting) ready(jobs []proof.Job, chosen map[model.RuleID]bool, out 
 // links names in out the planned jobs that link a folder, and leaves out
 // those the level does not allow: at the isolated level what a tool loads
 // from the project can read and write this account's files and use the
-// network, so it is run only when the person named the level. Their stale
-// cells are not kept, so they never stand as proven.
-func (w proveWriting) links(jobs []proof.Job, out *Proved) []proof.Job {
+// network, so it is run only when the person named the level. What grid holds
+// for a case left out stays in the plan's kept cells, as it was: a run takes
+// no result away that it did not make again.
+func (w *proveWriting) links(jobs []proof.Job, grid []model.Cell, out *Proved) []proof.Job {
 	unnamed := w.ask.Level == model.Isolated && !w.ask.LevelNamed
 	var run []proof.Job
 	for _, j := range jobs {
@@ -50,14 +51,39 @@ func (w proveWriting) links(jobs []proof.Job, out *Proved) []proof.Job {
 			continue
 		}
 		l := model.ProveLink{Tool: j.Tool, Folder: j.Resolve.Path, Unnamed: unnamed}
-		if !slices.Contains(out.Linked, l) {
-			out.Linked = append(out.Linked, l)
+		at := slices.IndexFunc(out.Linked, func(o model.ProveLink) bool { return o.Tool == l.Tool && o.Folder == l.Folder })
+		if at < 0 {
+			at, out.Linked = len(out.Linked), append(out.Linked, l)
 		}
 		if !unnamed {
 			run = append(run, j)
+			continue
 		}
+		was := cellsOfJob(grid, j)
+		w.planned.Kept = append(w.planned.Kept, was...)
+		out.Linked[at].Stands = out.Linked[at].Stands || slices.ContainsFunc(was, hasResult)
 	}
 	return run
+}
+
+// hasResult is whether c holds what a run found, which a cell not run does not.
+func hasResult(c model.Cell) bool {
+	return c.Result == model.TruthPass || c.Result == model.TruthFail || c.Result == model.TruthReviewed
+}
+
+// cellsOfJob is the cells of grid for the cases of j.
+func cellsOfJob(grid []model.Cell, j proof.Job) []model.Cell {
+	cases := map[model.CellKey]bool{}
+	for _, c := range j.Cases {
+		cases[model.CellKey{Binding: proof.BindingText(c.Binding.Ref(c.Rule)), ToolVersion: j.Version}] = true
+	}
+	var out []model.Cell
+	for _, c := range grid {
+		if cases[c.Key()] {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // unrun keeps a run that left a tool out from ending done: stuck are the

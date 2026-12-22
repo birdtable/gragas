@@ -3,9 +3,9 @@
 // fail, minor for what a release adds or tightens, patch for prose and
 // remedies. It is pure over a Delta and the last tag's version; it reads no
 // file, port or clock. It replaces the old table and its "before 1.0 minor
-// plays major" clause (D11, D48): nothing is special before 1.0. No function
+// plays major" clause: nothing is special before 1.0. No function
 // here takes a version a person typed: the previous one is the last tag's, and
-// the first release's is the one identity declares (S68).
+// the first release's is the one identity declares.
 
 package release
 

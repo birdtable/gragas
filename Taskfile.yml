@@ -59,9 +59,9 @@ vars:
   # follows it, so no -p is written). A push always runs with PUSH_PROCS: the pre-push hook passes the task only hatch's
   # own allowlist (the system's and home folders' variables, and go's private ones) and the variables its --keep names,
   # none of which is the count, and the hooks are left alone on purpose. pre-push-run runs PUSH_MEMBERS_AT_ONCE members
-  # at a time, and lint-diff-system's golangci-lint takes the same concurrency. full, the release and CI keep their own; standin, os-code and gate-lists are theirs too.
+  # at a time, one for each member. full, the release and CI keep their own.
   PUSH_PROCS: "4"
-  PUSH_MEMBERS_AT_ONCE: "2"
+  PUSH_MEMBERS_AT_ONCE: "3"
   # What CI's landing runs, in at most six ubuntu jobs of landing-group: every member of full but test, journeys-smoke
   # and journeys-goldens. The test job of the same run proves those: its ubuntu-latest leg runs every package, the
   # journeys' goldens among them, afresh. full, task landing and the release keep their own lists. self-check is
@@ -200,8 +200,8 @@ vars:
       while read -r a || [ -n "$a" ]; do case $a in Test*) alt="$alt|$a" ;; esac; done < internal/journeys/goldens.txt
       echo "^(${alt#|})\$"
   # The list tests (a gate list not updated): the tests that hold a list of the gate to the sources it
-  # names, run by the push member gate-lists, so a new command with no line in smoke.txt, a golden test not in goldens.txt,
-  # a serial package that no longer is one, or a class of gate/left.yaml whose catch is gone is red at push and not at landing.
+  # names, run by the member gate-lists, so a new command with no line in smoke.txt, a golden test not in goldens.txt,
+  # a serial package that no longer is one, or a class of gate/left.yaml whose catch is gone is red in gate-lists, which CI runs.
   # A tool's name in non-test Go that gate/tool-name-places.txt does not list is red here too; its
   # read of the list at the merge base is not keyed by the test cache, so a base that moves alone reruns nothing, and the
   # list's own change, which is in the tree, always does. TestTheToolListsDifferByTheLeftOut holds the names file to
@@ -225,7 +225,7 @@ vars:
   # toolchain go.mod asks for, named (a test holds the two together): auto is no pin, and local would run the machine's
   # older go (govulncheck found go1.27.3's net/http fault where go1.27.4 is clean). A variable the caller sets empty is
   # refused too: it beats env:.
-  # GOFLAGS may also be a lone -p=<n>, n a positive integer (skein's build and lint jobs set ' -p=2' to cap the load on the
+  # GOFLAGS may also be a lone -p=<n>, n a positive integer (a job runner may set ' -p=2' to cap the load on the
   # shared machine), alone or after -mod=readonly: -p changes how many builds run at once, never what is built or run, so
   # it is the one flag a caller may bring. Every other flag, and -p=0 or -p=two, is refused as before.
   GOFLAGS_GUARD: |
@@ -340,7 +340,7 @@ tasks:
         vars: {STAGED_ONLY: "{{.STAGED_ONLY}}", NO_NETWORK: "{{.NO_NETWORK}}"}
 
   pre-push:
-    desc: "What a push must pass, the leak tier: hatch leak, gofmt, the lint of the diff and the secrets, with standin, os-code and gate-lists; full has the rest, and CI runs it"
+    desc: "What a push must pass, the leak tier: hatch leak, the secrets and the shapes of what the push publishes; no lint and no test runs, full has them and CI runs it"
     vars:
       START: '{{now | unixEpoch}}'
     cmds:
@@ -372,28 +372,15 @@ tasks:
 
   # The push members, run together as go-task deps. Without --failfast a red dep does not stop the
   # others, so one run reports every red member; the tier ends red when any is. The push is the leak tier: hatch
-  # leak, gofmt, the lint of the diff and the secrets scan. Nothing that builds or tests the tree is in it; full
-  # holds those, which landing and release run. secrets scans the pushed commits and what the stage holds beside them.
+  # leak, the secrets scan and shapes. Nothing that lints or tests the tree is in it, so a push takes seconds; full
+  # holds those, which landing (CI, on a pull request labelled ci:full and on a drain) and release run. secrets scans the pushed commits and what the stage holds beside them.
   # tools-check is before them and the budget line after. task tools is no member of a push: it needs the network and
   # installs pnpm packages, so a person runs it when tools-check names it.
   pre-push-members:
     internal: true
     deps:
       - task: leak
-      - task: format
-        vars: {STAGED_ONLY: "0"}
       - task: secrets
-      - task: lint-diff
-        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      # standin and os-code are push members and full's too (push-checks): each is a short test run of ./internal that a drain went
-      # red on, run side by side with the slowest leak member (the measured walls are in gate/budgets.yaml at tier-pre-push).
-      # With SKIP_UNCHANGED an untouched area costs nothing. generated-files and the layer test stay in full.
-      - task: standin
-        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      - task: os-code
-        vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test (its walls are in gate/budgets.yaml at tier-pre-push).
-      - task: gate-lists
       # shapes reads what a diff does not carry: the commit messages past origin/main, the branch name and the names of the refs the push publishes (HATCH_HOOK_REFS, from the hook), with
       # the pinned node and gate/public-text's copy of ci's reader. It is a push member and full's too (push-checks).
       - task: shapes
@@ -518,7 +505,7 @@ tasks:
       - task: explorer-typecheck
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: explorer-lint
-      - task: explorer-test
+      - task: explorer-test-parts
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: subset-build
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
@@ -626,8 +613,9 @@ tasks:
 
   # The tier in three parts for the night's Windows and macOS rows, which together are longer than one job may run (the Linux row
   # runs `release` whole): the tests, the heavy packages' tests, and the checks with the guard and the self-check. Together they are the
-  # members of release-body, none twice and none left out; the budget line of the tier (hatch budget --tier release) wraps none, since it
-  # judges the sum of the rows of a system as one tier, which hatch does not yet.
+  # members of release-body but secrets-full, none twice and none left out: the history it scans is the same on every system, so the
+  # Linux row alone runs it, and push-checks' secrets proves the scan works on the other systems. The budget line of
+  # the tier (hatch budget --tier release) wraps none of the parts, since it judges the sum of the rows of a system as one tier, which hatch does not yet.
   release-tests-part:
     desc: "A part of the release tier: warm, then the tests (test-uncached, gate-tests, pty); the night's ci-release-tests runs it"
     cmds:
@@ -654,7 +642,7 @@ tasks:
       - task: test-heavy
 
   release-checks-part:
-    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
+    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -675,7 +663,6 @@ tasks:
       - task: full-checks
         vars: {SKIP_UNCHANGED: "0"}
       - task: names
-      - task: secrets-full
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
 
@@ -1571,7 +1558,7 @@ tasks:
         timeout: 5m
 
   explorer-test:
-    desc: Run the explorer workspace's tests, whole in every tier, or one shard of the explorer's own vitest run when SHARD sets one (explorer-test-a and -b). Never a changed-only run, because conformance.test.ts reads the Go contract fixtures outside vitest's module graph, so a changed-only run would miss a contract change
+    desc: Run the explorer workspace's tests, whole (full and release run them as explorer-test-parts), or one shard of the explorer's own vitest run when SHARD sets one (explorer-test-a and -b). Never a changed-only run, because conformance.test.ts reads the Go contract fixtures outside vitest's module graph, so a changed-only run would miss a contract change
     deps: [explorer-contract]
     vars:
       INPUTS: "{{.EXPLORER_TEST_INPUTS}}"
@@ -1583,6 +1570,52 @@ tasks:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
+        timeout: 10m
+
+  # explorer-test whole, in full-checks' form: three parts one after the other, each with its own 10 minutes of tests,
+  # since the sum of them, beside the whole release tier, passed 10 minutes. The packages' own tests and the vitest
+  # project that starts no browser run once; the browser projects run once for each engine of explorer/test/engines.ts
+  # (internal/explorer_parts_test.go holds that). gragas-dev landing members runs every part whatever the one before it
+  # ended, and ends red when any was red; never side by side, as each builds packages/contract in the same folder. It
+  # cuts a part's environment to the allowlist, so each part sets CI itself, which makes vitest refuse a .only.
+  explorer-test-parts:
+    desc: Run the explorer workspace's tests whole, in three parts one after the other, as full and release do
+    deps: [explorer-contract]
+    vars:
+      INPUTS: "{{.EXPLORER_TEST_INPUTS}}"
+    status:
+      - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.SKIP_UNCHANGED}}" = 1 ]'
+      - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
+      - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
+    cmds:
+      - cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} explorer-test-own:16m explorer-test-chromium:16m explorer-test-webkit:16m'
+        timeout: 50m
+
+  explorer-test-own:
+    desc: The explorer packages' own tests and the workspace's vitest project that starts no browser, a part of explorer-test-parts
+    deps: [explorer-contract]
+    cmds:
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
+        timeout: 5m
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0" --env "CI=true" -- run test:own'
+        timeout: 10m
+
+  explorer-test-chromium:
+    desc: The explorer workspace's browser projects in Chromium, a part of explorer-test-parts
+    deps: [explorer-contract]
+    cmds:
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
+        timeout: 5m
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0" --env "GRAGAS_BROWSER_ENGINES=chromium" --env "CI=true" -- run test:browsers'
+        timeout: 10m
+
+  explorer-test-webkit:
+    desc: The explorer workspace's browser projects in WebKit, a part of explorer-test-parts
+    deps: [explorer-contract]
+    cmds:
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
+        timeout: 5m
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0" --env "GRAGAS_BROWSER_ENGINES=webkit" --env "CI=true" -- run test:browsers'
         timeout: 10m
 
   # explorer-test in two halves, CI's landing's members in its place: the explorer's own vitest run, its browser files
@@ -1632,7 +1665,7 @@ tasks:
         timeout: 30m
 
   secrets-full:
-    desc: gitleaks over every commit of HEAD, and over every tracked file as it is
+    desc: gitleaks over every commit of HEAD, and over every tracked file as it is; the night runs it once, on Linux (ci-release)
     cmds:
       - task: secrets-scan
         vars: {SCAN: HEAD}
