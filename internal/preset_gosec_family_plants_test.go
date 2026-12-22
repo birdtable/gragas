@@ -1,8 +1,10 @@
 package internal
 
 // gosecFamilyPlants are the plants of the rule families past the general one:
-// injection (G2), file and path (G3), cryptography (G4), blocked imports (G5),
-// memory (G6) and taint (G7).
+// injection (G2xx), file and path (G3xx), cryptography (G4xx), blocked imports
+// (G5xx), memory (G6xx) and taint (G7xx). A family is written with its x's, as
+// gosec's rule ids have three digits: a G and one digit alone reads as an id of
+// another kind to the public-text check.
 func gosecFamilyPlants() map[string]gosecPlant {
 	return map[string]gosecPlant{
 		"G201": {

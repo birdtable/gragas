@@ -103,11 +103,11 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		yes.Kind != "init" || yes.Entity != "release:fixture-parent@0.9.0" || yes.Number != 1 || yes.Previous != nil || yes.Who == "" {
 		t.Errorf("the yes recorded = %+v, want the plan %s", yes, out.Plan.Digest)
 	}
-	if _, ok := w.File(root, ".gragas/state.yaml"); !ok {
+	if _, ok := w.File(root, ".gragas/state.json"); !ok {
 		t.Error("no state file written")
 	}
 	for _, p := range filesOf(t, w, root) {
-		if !slices.Contains([]string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.yaml", ".gragas/history.jsonl"}, p) {
+		if !slices.Contains([]string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
 			t.Errorf("init wrote %s, which the plan does not name", p)
 		}
 	}
@@ -177,7 +177,7 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 		t.Parallel()
 		w, root, f := projectInitWorld(t, standIn(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-		for _, p := range []string{".gragas/pin.json", ".gragas/state.yaml", ".gragas/lock.json"} {
+		for _, p := range []string{".gragas/pin.json", ".gragas/state.json", ".gragas/lock.json"} {
 			if err := w.Ports().Writer.Remove(root, p); err != nil {
 				t.Fatal(err)
 			}

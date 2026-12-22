@@ -10,36 +10,36 @@ import (
 // baselines. internal/core/project reads and renders each; every one carries
 // its own format, a whole number its reader is held to.
 
-// ProjectState is a project's state file on one machine (.gragas/state.yaml, spec
+// ProjectState is a project's state file on one machine (.gragas/state.json, spec
 // 16.4), kept out of version control.
 type ProjectState struct {
-	Format int
+	Format int `json:"format"`
 	// Tools are the tool versions last found on this machine.
-	Tools []StateTool
+	Tools []StateTool `json:"tools,omitempty"`
 	// LastFetch is the latest day a withdrawn list below was read,
 	// YYYY-MM-DD; "" when never. It is what status tells; the age of one
 	// list is its own Read (For).
-	LastFetch string
+	LastFetch string `json:"-"`
 	// Withdrawn is each source's withdrawn list as of the last read of it,
 	// sorted by source. The file holds one list per rulebook it was read
 	// from, so a list read from one never speaks for another (format 2).
-	Withdrawn []WithdrawnList
+	Withdrawn []WithdrawnList `json:"withdrawn,omitempty"`
 }
 
 // WithdrawnList is the releases one rulebook's withdrawn list named when this
 // machine last read it.
 type WithdrawnList struct {
 	// Source is the rulebook's source the list was read at.
-	Source string
+	Source string `json:"source"`
 	// Read is the day the list was read live, YYYY-MM-DD.
-	Read string
+	Read string `json:"read"`
 	// Releases are the release versions the list withdraws.
-	Releases []string
+	Releases []string `json:"releases,omitempty"`
 	// Archived is the rulebook's archive as the list named it, or nil when
 	// no read of it named one. Once recorded it is kept: a list that drops
 	// it is refused (release.ReadWithdrawn). Decides: a project pinned to a
 	// release of the rulebook is warned that it is archived.
-	Archived *StateArchive
+	Archived *StateArchive `json:"archived,omitzero"`
 }
 
 // StateArchive is a rulebook's archive as its withdrawn list, read unsigned,
@@ -47,9 +47,9 @@ type WithdrawnList struct {
 // only: that the list names an archive is what decides.
 type StateArchive struct {
 	// Successor is the rulebook the list names to switch to. Display only.
-	Successor string
+	Successor string `json:"successor"`
 	// Date is the day it was archived, YYYY-MM-DD. Display only.
-	Date string
+	Date string `json:"date"`
 }
 
 // For is s as the list of source speaks: the last fetch is the day that list
@@ -106,28 +106,28 @@ func (s ProjectState) Read(source, day string, releases []string, archived *Stat
 
 // StateTool is one tool's version as found, against the tested set.
 type StateTool struct {
-	Name    string
-	Version string
+	Name    string `json:"name"`
+	Version string `json:"version"`
 	// Tested is whether the version is in the release's tested set.
-	Tested bool
+	Tested bool `json:"tested"`
 	// Step is the step of the locate order that held the tool (Found.Step):
 	// settings, adapter or tools-file; "" when it is not recorded.
-	Step string
+	Step string `json:"step,omitzero"`
 }
 
-// PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec
+// PackageManifest is a package's manifest (<package>/.gragas/manifest.json, spec
 // 16.5): it narrows the pin's parts and kinds for the package, never widens
 // them. The parser cannot hold that, as it has no pin: the project's load
 // does.
 type PackageManifest struct {
-	Format int
+	Format int `json:"format"`
 	// Parts are the parts in play for the package, at least one.
-	Parts []string
+	Parts []string `json:"parts"`
 	// Kinds are the kinds the package declares; empty takes the pin's.
-	Kinds []string
+	Kinds []string `json:"kinds,omitempty"`
 	// Name is an optional label for the here view; never in the report
 	// unless the team turns it on.
-	Name string
+	Name string `json:"name,omitzero"`
 }
 
 // WaiverKind is why a waiver stands.
@@ -162,44 +162,44 @@ func WaiverStates() []WaiverState {
 	return []WaiverState{WaiverActive, WaiverExpired, WaiverOrphaned, WaiverClosed}
 }
 
-// Waivers is a project's waivers file (.gragas/waivers.yaml). A project
+// Waivers is a project's waivers file (.gragas/waivers.json). A project
 // with no file has none.
 type Waivers struct {
-	Format  int
-	Waivers []Waiver
+	Format  int      `json:"format"`
+	Waivers []Waiver `json:"waivers"`
 }
 
 // Waiver is one waived rule (spec 16.6).
 type Waiver struct {
 	// ID is stable, cited in the tool's suppression comment or entry.
-	ID string
+	ID string `json:"id"`
 	// Rule is the rule id or alias waived.
-	Rule string
+	Rule string `json:"rule"`
 	// Path is the file, folder or pattern it covers, relative to the
 	// project root, slash-separated.
-	Path string
+	Path string `json:"path"`
 	// Reason is one sentence.
-	Reason string
-	Kind   WaiverKind
+	Reason string     `json:"reason"`
+	Kind   WaiverKind `json:"kind"`
 	// Owner is a person or team.
-	Owner string
+	Owner string `json:"owner"`
 	// Expiry is the day it expires, YYYY-MM-DD.
-	Expiry string
+	Expiry string `json:"expiry"`
 	// Ticket is a tracker reference; "" when none.
-	Ticket  string
-	Created Stamp
+	Ticket  string `json:"ticket,omitzero"`
+	Created Stamp  `json:"created"`
 	// Suppression is the exact text the tool needs; "" when none.
-	Suppression string
-	State       WaiverState
+	Suppression string      `json:"suppression,omitzero"`
+	State       WaiverState `json:"state"`
 	// Closed is set exactly when State is closed.
-	Closed *WaiverClosing
+	Closed *WaiverClosing `json:"closed,omitzero"`
 }
 
 // Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes
 // it as who and when.
 type Stamp struct {
-	By string
-	On string
+	By string `json:"who"`
+	On string `json:"when"`
 }
 
 // WaiverWhy is why a waiver was closed.
@@ -218,34 +218,34 @@ func WaiverWhys() []WaiverWhy { return []WaiverWhy{ClosedRedundant, ClosedOrphan
 // WaiverClosing is who closed a waiver, when, and why; the record stays.
 type WaiverClosing struct {
 	Stamp
-	Why WaiverWhy
+	Why WaiverWhy `json:"why"`
 }
 
-// Baselines is a project's baselines file (.gragas/baselines.yaml). A
+// Baselines is a project's baselines file (.gragas/baselines.json). A
 // project with no file has none.
 type Baselines struct {
-	Format    int
-	Baselines []Baseline
+	Format    int        `json:"format"`
+	Baselines []Baseline `json:"baselines"`
 }
 
 // Baseline is one rule's counted debt for one tool (spec 16.7).
 type Baseline struct {
-	ID string
+	ID string `json:"id"`
 	// Rule is the rule id whose debt is counted.
-	Rule string
+	Rule string `json:"rule"`
 	// Tool is the tool whose findings are counted.
-	Tool string
+	Tool string `json:"tool"`
 	// Count is the current count; it may only shrink.
-	Count int
+	Count int `json:"count"`
 	// Owner is a person or team.
-	Owner string
+	Owner string `json:"owner"`
 	// ZeroBy is the day the count must reach zero, YYYY-MM-DD.
-	ZeroBy string
+	ZeroBy string `json:"zero_by"`
 	// ToolFile is the tool's own baseline file, relative to the project root;
 	// with one, this record only points at it and counts. "" when the tool
 	// has none.
-	ToolFile string
-	Created  Stamp
+	ToolFile string `json:"tool_file,omitzero"`
+	Created  Stamp  `json:"created"`
 	// Counted is who last counted, and when.
-	Counted Stamp
+	Counted Stamp `json:"last_counted"`
 }
