@@ -110,7 +110,7 @@ func (r *projectRead) pairPlace(ctx context.Context, tested *model.Tested) pairP
 		return held // the copy is the same release: where a build lies is not needed
 	}
 	for _, l := range locates {
-		c, err := nearestBuild(r.p.Tree, r.l.Root, path.Clean(r.here), l)
+		c, err := nearestBuild(r.p.Tree, r.l.Root, dirOrDot(r.here), l)
 		if err != nil {
 			continue
 		}

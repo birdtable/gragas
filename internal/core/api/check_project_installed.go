@@ -185,7 +185,7 @@ func installedCopies(tree port.Tree, root model.Root, units []unit, locates []in
 	seen := map[string]bool{} // each copy by its root, each refused place by its path
 	for _, u := range units {
 		for _, l := range locates {
-			c, err := nearestBuild(tree, root, path.Clean(u.dir), l)
+			c, err := nearestBuild(tree, root, dirOrDot(u.dir), l)
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
 			case err != nil:
