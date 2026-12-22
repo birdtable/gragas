@@ -1,0 +1,81 @@
+package project
+
+// A folder below the pin's folder with a pin of its own is a project of its
+// own: the outer check reads no manifest or config set below it. A pin that is
+// a link or cannot be read is no project, so that neither hides a folder.
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// Nested are the folders below the pin's that have a pin of their own.
+type Nested struct {
+	// Projects are the folders that are projects of their own, in path order.
+	Projects []string
+	// Refused are the folders whose pin makes no project, in path order, each
+	// with why. They are read as if they had no pin.
+	Refused []Finding
+}
+
+// Holds says whether p is a project's folder, or a path below one.
+func (n Nested) Holds(p string) bool {
+	return slices.ContainsFunc(n.Projects, func(dir string) bool {
+		return p == dir || strings.HasPrefix(p, dir+"/")
+	})
+}
+
+// NestedOf finds the nested projects among paths, the files of the
+// repository: each folder below l.Folder where paths hold a pin, as JSON or in
+// the YAML form, or a .gragas that is no folder. A project is one whose pin is
+// read with no link followed, and parses.
+func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Nested {
+	pinFile := l.PinPath
+	if l.Folder != "" {
+		pinFile = strings.TrimPrefix(pinFile, l.Folder+"/")
+	}
+	yamlFile := strings.TrimSuffix(pinFile, path.Ext(pinFile)) + ".yaml"
+	var dirs []string
+	for _, p := range paths {
+		for _, name := range []string{pinFile, yamlFile, path.Dir(pinFile)} {
+			dir, ok := strings.CutSuffix(p, "/"+name)
+			if ok && dir != l.Folder && (l.Folder == "" || strings.HasPrefix(dir, l.Folder+"/")) {
+				dirs = append(dirs, dir)
+			}
+		}
+	}
+	slices.Sort(dirs)
+	var out Nested
+	for _, dir := range slices.Compact(dirs) {
+		pin, old := path.Join(dir, pinFile), path.Join(dir, yamlFile)
+		data, err := tree.ReadWithin(l.Root, pin, maxPinLine+1, port.AnyName)
+		if err == nil {
+			_, err = ParsePin(names, pin, data)
+		}
+		switch {
+		case err == nil:
+			out.Projects = append(out.Projects, dir)
+		case errors.Is(err, fs.ErrNotExist):
+			if _, err := tree.Stat(l.Root, old); err == nil {
+				out.Refused = append(out.Refused, Finding{Path: dir, Msg: old + " is a YAML pin, which gragas does not read"})
+			}
+		default:
+			out.Refused = append(out.Refused, Finding{Path: dir, Msg: refusedPin(pin, err)})
+		}
+	}
+	return out
+}
+
+// refusedPin says why the pin at file, refused with err, makes no project.
+func refusedPin(file string, err error) string {
+	if e, ok := errors.AsType[*PinError](err); ok {
+		return e.Error()
+	}
+	return fmt.Sprintf("%s cannot be read, and a link is not followed: %v", file, err)
+}

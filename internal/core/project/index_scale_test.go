@@ -57,7 +57,7 @@ func scalePreset(book model.Book) model.Resolved {
 func (c *cacheWorld) coldBuild(book model.Book, n *int) func() (project.Index, error) {
 	return func() (project.Index, error) {
 		*n++
-		ms, err := project.Manifests(c.tree, c.l, ".gragas/manifest.json")
+		ms, err := project.Manifests(c.tree, c.w.Ports().FileNames, c.l, ".gragas/manifest.json")
 		if err != nil {
 			return project.Index{}, err
 		}

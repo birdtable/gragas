@@ -222,7 +222,7 @@ func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]instal
 	if err != nil {
 		return nil, fmt.Errorf("read the project %s: %w", r.l.Root, err)
 	}
-	units, _, err := projectUnits(ctx, r.p.Tree, repo, r.l, r.ask)
+	units, _, _, err := projectUnits(ctx, r.p, repo, r.l, r.ask)
 	if err != nil {
 		return nil, projectNotReady(err)
 	}
