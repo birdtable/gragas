@@ -21,76 +21,71 @@ import (
 // entry that is off: a list of what is on would read as nothing missing.
 const OnlyOnReason = "this tool lists only what is on, so gragas can't tell what is missing"
 
-// UpstreamAsk is what preset reads the tools' own lists with: the plugin reads
-// of the rulebook's folder, and the one tool whose list is to be started, "" for
-// none. A list that exists is kept up to date; none is ever started unasked.
-type UpstreamAsk struct {
-	Reads AuditPlugins
-	Start string
-}
-
-// UpstreamLists are the flattened upstream sets preset writes, as read from the
-// tools: the files to hold the tree to, and what to say of those it does not
-// write.
-type UpstreamLists struct {
-	files []PresetFile
-	// Notes are the lines the plan and the check say.
-	Notes []string
-}
-
-// ReadUpstreamLists reads each tool's own list through its plugin, for every
-// tool that has a list in the rulebook and for ask.Start: the config read with
-// no config, whose entries are every one the tool has, on or off. It is read
-// once, before the change that writes it, for a read is a run of its own. A
-// list that exists and cannot be read is kept and said; one asked for and not
-// read ends the run.
-func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, ask UpstreamAsk) (UpstreamLists, error) {
-	var out UpstreamLists
+// ReadUpstreamLists reads each tool's own list through its plugin, of the
+// rulebook's folder, for every tool that has a list in the rulebook and for
+// start, the one tool whose list is to be started, "" for none: a list that
+// exists is kept up to date, and none is started unasked. The read is the
+// config read with no config, whose entries are every one the tool has, on or
+// off. It is read once, before the change that writes it, for a read is a run
+// of its own. A list that exists and cannot be read is kept and said; one asked
+// for and not read ends the run. It adds to rep what a check answers, each list
+// compared with the tree and what to say of those not written, and keeps in rep
+// the files PresetWithLists writes.
+func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads AuditPlugins, start string, rep *PresetReport) error {
 	in, err := readBook(ctx, p, root)
 	if err != nil {
-		return out, err
+		return err
 	}
 	if !in.hasBook || len(in.rep.Findings) > 0 {
-		return out, nil // preset says so itself
+		return nil // preset says so itself
 	}
 	have, err := readUpstream(p.Tree, root, in.rep.Dir)
 	if err != nil {
-		return out, err
+		return err
 	}
 	tools := canon.SortedKeys(have)
-	if ask.Start != "" && !slices.Contains(tools, ask.Start) {
-		tools = append(tools, ask.Start)
+	if start != "" && !slices.Contains(tools, start) {
+		tools = append(tools, start)
 		slices.Sort(tools)
 	}
 	book := in.rep.Book
 	for _, tool := range tools {
 		file := path.Join(in.rep.Dir, contract.UpstreamFile(tool))
-		list, full, err := ask.Reads.upstreamList(ctx, book, tool)
+		list, full, err := reads.upstreamList(ctx, book, tool)
 		switch {
-		case err != nil && tool == ask.Start:
-			return out, err
+		case err != nil && tool == start:
+			return err
 		case err != nil:
-			out.Notes = append(out.Notes, file+": not read, so kept as it is: "+Reason(err))
+			rep.listNotes = append(rep.listNotes, file+": not read, so kept as it is: "+Reason(err))
 			continue
 		case !full:
-			out.Notes = append(out.Notes, file+": not written: "+OnlyOnReason)
+			rep.listNotes = append(rep.listNotes, file+": not written: "+OnlyOnReason)
 			continue
 		}
 		list.Sets = have[tool].Sets
 		data, err := contract.EncodeUpstream(list)
 		if err != nil {
-			return out, fmt.Errorf("write %s: %w", file, err)
+			return fmt.Errorf("write %s: %w", file, err)
 		}
 		if _, ok := have[tool]; !ok {
 			line, err := startLine(book, file, list)
 			if err != nil {
-				return out, err
+				return err
 			}
-			out.Notes = append(out.Notes, line)
+			rep.listNotes = append(rep.listNotes, line)
 		}
-		out.files = append(out.files, PresetFile{Tool: tool, Path: file, Data: data})
+		rep.lists = append(rep.lists, PresetFile{Tool: tool, Path: file, Data: data})
 	}
-	return out, nil
+	rep.Notes = append(rep.Notes, rep.listNotes...)
+	if len(rep.lists) == 0 {
+		return nil
+	}
+	got, err := comparePresets(p, root, presetsMade{files: rep.lists})
+	if err != nil {
+		return err
+	}
+	rep.Files, rep.Compared = append(rep.Files, got.Files...), rep.Compared+got.Compared
+	return nil
 }
 
 // startLine says of a list about to be started how many of its entries no rule
@@ -144,25 +139,10 @@ func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool st
 	return list, full, nil
 }
 
-// Report adds the lists to what a check of the presets answers: each compared
-// with the tree, and the notes.
-func (l UpstreamLists) Report(p port.Ports, root model.Root, rep *PresetReport) error {
-	rep.Notes = append(rep.Notes, l.Notes...)
-	if len(l.files) == 0 {
-		return nil
-	}
-	got, err := comparePresets(p, root, presetsMade{files: l.files})
-	if err != nil {
-		return err
-	}
-	rep.Files, rep.Compared = append(rep.Files, got.Files...), rep.Compared+got.Compared
-	return nil
-}
-
-// plan adds to m the targets of the lists that are new or differ.
-func (l UpstreamLists) plan(p port.Ports, root model.Root, m *presetPlanned) error {
+// planLists adds to m the targets of the lists that are new or differ.
+func (r PresetReport) planLists(p port.Ports, root model.Root, m *presetPlanned) error {
 	var lines []string
-	for _, f := range l.files {
+	for _, f := range r.lists {
 		have, err := p.Tree.Read(root, f.Path)
 		in := model.Input{Path: f.Path}
 		switch {
@@ -185,7 +165,7 @@ func (l UpstreamLists) plan(p port.Ports, root model.Root, m *presetPlanned) err
 		m.targets = append(m.targets, model.Target{Path: f.Path, Before: in.Digest, Data: f.Data})
 		m.delta.Changes = append(m.delta.Changes, model.Change{Entity: "file:" + f.Path, Field: "content", After: "the list of " + f.Tool + "'s own entries"})
 	}
-	if lines = append(lines, l.Notes...); len(lines) > 0 {
+	if lines = append(lines, r.listNotes...); len(lines) > 0 {
 		m.sections = append(m.sections, model.Section{Title: "Upstream lists", Lines: lines})
 	}
 	return nil

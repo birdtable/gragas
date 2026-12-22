@@ -60,12 +60,12 @@ func TestPresetStartsAListOnlyWhereAsked(t *testing.T) {
 	t.Parallel()
 	w, root, reads := upstreamWorld(t, nil, full()...)
 	ctx := context.Background()
-	none, err := coreapi.ReadUpstreamLists(ctx, w.Ports(), root, coreapi.UpstreamAsk{Reads: reads})
+	var none, lists coreapi.PresetReport
+	err := coreapi.ReadUpstreamLists(ctx, w.Ports(), root, reads, "", &none)
 	if err != nil || len(none.Notes) != 0 {
 		t.Fatalf("unasked: %q, %v", none.Notes, err)
 	}
-	lists, err := coreapi.ReadUpstreamLists(ctx, w.Ports(), root, coreapi.UpstreamAsk{Reads: reads, Start: "lint-a"})
-	if err != nil {
+	if err := coreapi.ReadUpstreamLists(ctx, w.Ports(), root, reads, "lint-a", &lists); err != nil {
 		t.Fatal(err)
 	}
 	if len(lists.Notes) != 1 || !strings.Contains(lists.Notes[0], "starts a list of 2 entries, of which no rule covers") {
@@ -92,16 +92,15 @@ func TestPresetStartsAListOnlyWhereAsked(t *testing.T) {
 func TestAListWithNothingOffIsNotWritten(t *testing.T) {
 	t.Parallel()
 	w, root, reads := upstreamWorld(t, nil, plugin.Entry{Key: "alpha", On: true})
-	lists, err := coreapi.ReadUpstreamLists(context.Background(), w.Ports(), root, coreapi.UpstreamAsk{Reads: reads, Start: "lint-a"})
-	if err != nil {
+	var rep coreapi.PresetReport
+	if err := coreapi.ReadUpstreamLists(context.Background(), w.Ports(), root, reads, "lint-a", &rep); err != nil {
 		t.Fatal(err)
 	}
-	if len(lists.Notes) != 1 || !strings.Contains(lists.Notes[0], coreapi.OnlyOnReason) {
-		t.Fatalf("notes %q", lists.Notes)
+	if len(rep.Notes) != 1 || !strings.Contains(rep.Notes[0], coreapi.OnlyOnReason) {
+		t.Fatalf("notes %q", rep.Notes)
 	}
-	var rep coreapi.PresetReport
-	if err := lists.Report(w.Ports(), root, &rep); err != nil || len(rep.Files) != 0 {
-		t.Errorf("files %+v, %v, want none to write", rep.Files, err)
+	if len(rep.Files) != 0 {
+		t.Errorf("files %+v, want none to write", rep.Files)
 	}
 }
 
@@ -113,15 +112,14 @@ func TestPresetKeepsAListThatIsThereUpToDate(t *testing.T) {
 	old := `{"version":2,"tool":"lint-a","tool_version":"1.0.0","sets":[{"preset":"base","entries":["alpha"]}],"observed":["alpha"]}`
 	w, root, reads := upstreamWorld(t, map[string]string{listFile: old}, full()...)
 	ctx := context.Background()
-	lists, err := coreapi.ReadUpstreamLists(ctx, w.Ports(), root, coreapi.UpstreamAsk{Reads: reads})
-	if err != nil {
+	var rep coreapi.PresetReport
+	if err := coreapi.ReadUpstreamLists(ctx, w.Ports(), root, reads, "", &rep); err != nil {
 		t.Fatal(err)
 	}
-	var rep coreapi.PresetReport
-	if err := lists.Report(w.Ports(), root, &rep); err != nil || len(rep.Files) != 1 || rep.Files[0].State != coreapi.PresetDiffers {
-		t.Fatalf("check %+v, %v", rep.Files, err)
+	if len(rep.Files) != 1 || rep.Files[0].State != coreapi.PresetDiffers {
+		t.Fatalf("check %+v", rep.Files)
 	}
-	c, ref, err := coreapi.PresetWithLists(ctx, w.Ports(), changeAsk(root, "gragas preset"), lists)
+	c, ref, err := coreapi.PresetWithLists(ctx, w.Ports(), changeAsk(root, "gragas preset"), rep)
 	if err != nil || ref != nil {
 		t.Fatal(ref, err)
 	}

@@ -44,11 +44,7 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 	if err != nil && (!errors.Is(err, coreapi.ErrNoPresets) || start == "") {
 		return s.presetNotReady(err)
 	}
-	lists, err := coreapi.ReadUpstreamLists(ctx, s.p.World, root, coreapi.UpstreamAsk{Reads: s.listReads(string(root)), Start: start})
-	if err != nil {
-		return s.presetNotReady(err)
-	}
-	if err := lists.Report(s.p.World, root, &rep); err != nil {
+	if err := coreapi.ReadUpstreamLists(ctx, s.p.World, root, s.listReads(string(root)), start, &rep); err != nil {
 		return s.presetNotReady(err)
 	}
 	s.data = rep
@@ -56,7 +52,7 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 		return s.presetChecked(rep, "what the rulebook makes")
 	}
 	return s.presetWritten(ctx, c, rep, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
-		return coreapi.PresetWithLists(ctx, w, ask, lists)
+		return coreapi.PresetWithLists(ctx, w, ask, rep)
 	})
 }
 
