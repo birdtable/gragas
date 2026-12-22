@@ -92,7 +92,7 @@ rules:
     check: explorer/packages/core/test/messages.test.ts
   - id: web.content.11
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.content.12
     status: proposed
     task: on the private tracker
@@ -227,7 +227,7 @@ rules:
     task: on the private tracker
   - id: web.parts.17
     status: active
-    task: on the private tracker
+    check: explorer/packages/standalone/test/boards-journey.test.tsx
   - id: web.parts.18
     status: proposed
     task: on the private tracker
@@ -332,7 +332,7 @@ rules:
     check: explorer/packages/core/test/selectors.test.ts
   - id: web.states.6
     status: active
-    task: on the private tracker
+    check: explorer/packages/contract/test/parse.test.ts
   - id: web.states.7
     status: proposed
     task: on the private tracker
@@ -386,7 +386,7 @@ rules:
     task: on the private tracker
   - id: web.structure.4
     status: active
-    task: on the private tracker
+    check: "eslint:boundaries/dependencies"
   - id: web.structure.5
     status: active
     check: explorer/packages/core/test/purity.test.ts
@@ -407,7 +407,7 @@ rules:
     task: on the private tracker
   - id: web.structure.11
     status: active
-    task: on the private tracker
+    check: explorer/packages/contract/test/fields.test.ts
   - id: web.structure.12
     status: proposed
     task: on the private tracker
@@ -545,7 +545,7 @@ rules:
     task: on the private tracker
   - id: react.client-state.1
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.client-state.2
     status: active
     not-this-product: "no form elements in the explorer"
@@ -557,7 +557,7 @@ rules:
     task: on the private tracker
   - id: react.components.2
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.components.3
     status: active
     check: "eslint:no-restricted-imports"
@@ -611,7 +611,7 @@ rules:
     check: explorer/packages/standalone/test/journey.test.tsx
   - id: react.routing.10
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.routing.11
     status: active
     task: on the private tracker
@@ -620,16 +620,16 @@ rules:
     check: explorer/packages/core/test/data.test.ts
   - id: react.server-state.2
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.server-state.3
     status: active
     check: explorer/packages/core/test/selectors.test.ts
   - id: react.server-state.4
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.server-state.5
     status: active
-    task: on the private tracker
+    check: "eslint:no-restricted-globals"
   - id: react.testing.1
     status: active
     task: on the private tracker
