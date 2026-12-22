@@ -42,7 +42,7 @@ func Encode(k Kind, v any) ([]byte, error) {
 	// string that is not UTF-8 here is a path. Its detail names it escaped.
 	if bad, ok := errors.AsType[*canon.Error](err); ok && bad.Kind == canon.BadUTF8 {
 		name := strings.TrimPrefix(bad.Detail, "a string ")
-		return nil, fmt.Errorf("encode the %s: the file name %s is not UTF-8, so no document can hold it; rename the file or leave it out: %w", k, name, err)
+		return nil, fmt.Errorf("the %s would name the file %s, which is not UTF-8; rename the file or leave it out: %w", k, name, err)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("encode the document: %w", err)
