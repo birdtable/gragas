@@ -18,7 +18,7 @@ gragas prove --apply    run them and write proof/grid.json
 gragas prove --show     the last grid, running nothing
 ```
 
-Name rules or parts to prove only theirs, as in `gragas prove go.errors --apply`. The other rules' cells are kept.
+Name rules or parts to prove only theirs, as in `gragas prove go.errors --apply`. The other rules' cells are kept, but a tool's examples share folders: when one of yours has to be run, all of that tool's are.
 
 ## The levels
 

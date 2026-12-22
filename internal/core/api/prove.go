@@ -134,7 +134,8 @@ type Proved struct {
 // from the cells. A cell this machine has no job for, of a tool it does not
 // serve or a version it does not run, is kept while its binding is in the
 // book: one machine's lack does not erase another machine's evidence. A run
-// held to some rules (Only) keeps every other rule's cells as they stand.
+// held to some rules (Only) keeps every other rule's cells as they stand, but
+// for the placed cases run beside a chosen one (proveOnly).
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
 	rep, dir, err := proveBook(ctx, p, ask.Root, &out)
 	if err != nil {
