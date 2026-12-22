@@ -107,7 +107,7 @@ func TestAPathAnswerSaysHowEachRuleIsHeld(t *testing.T) {
 func TestAFileAnswersTheSameBeforeAndAfterItIsWritten(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	root := w.Seed("/repo", map[string]string{"gen/old.go": "package gen\n", "gen/sub/old.go": "package sub\n", "gen/sub/gragas.package.yaml": "format: 1\nparts: [gen]\nname: sub\n"})
+	root := w.Seed("/repo", map[string]string{"gen/old.go": "package gen\n", "gen/sub/old.go": "package sub\n", "gen/sub/.gragas/manifest.json": jsonLine("format: 1\nparts: [gen]\nname: sub\n")})
 	rows := []project.IndexRow{
 		{ID: "gen.go.1", Scope: []string{"**/*.go"}},
 		{ID: "gen.1", Scope: []string{"gen"}},
@@ -177,13 +177,13 @@ func TestExplainExemptsAFileByItsPackageAsCheckDoes(t *testing.T) {
 		name, manifest string
 		want           int
 	}{
-		{"the only package is at the root", "gragas.package.yaml", 1},
-		{"the folder is a package", "gen/sub/gragas.package.yaml", 0},
+		{"the only package is at the root", ".gragas/manifest.json", 1},
+		{"the folder is a package", "gen/sub/.gragas/manifest.json", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
-			root := w.Seed("/repo", map[string]string{tc.manifest: "format: 1\nparts: [gen]\nname: x\n", "gen/sub/a.go": "package sub\n"})
+			root := w.Seed("/repo", map[string]string{tc.manifest: jsonLine("format: 1\nparts: [gen]\nname: x\n"), "gen/sub/a.go": "package sub\n"})
 			got, found, err := coreapi.RowsAt(w.Ports(), root, "", []string{"gen"}, rows, "gen/sub/a.go")
 			if err != nil || !found || len(got) != tc.want {
 				t.Errorf("rows %v, found %v, err %v; want %d rule(s)", got, found, err, tc.want)
