@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-plan.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Digest, Slug, Standing, Text, Url } from "./common.gen.js";
+import { Digest, Path, Slug, Standing, Text, Url } from "./common.gen.js";
 
 export const PlanChanges = z.strictObject({
   entity: Text,
@@ -12,7 +12,7 @@ export const PlanChanges = z.strictObject({
 export type PlanChanges = z.infer<typeof PlanChanges>;
 
 export const PlanWrites = z.strictObject({
-  path: Text,
+  path: Path,
   what: Text,
 });
 export type PlanWrites = z.infer<typeof PlanWrites>;
@@ -34,7 +34,7 @@ export const PlanRenderingsWhat = z.enum(["agent file", "review file", "preset c
 export type PlanRenderingsWhat = z.infer<typeof PlanRenderingsWhat>;
 
 export const PlanRenderings = z.strictObject({
-  path: Text,
+  path: Path,
   what: PlanRenderingsWhat,
 });
 export type PlanRenderings = z.infer<typeof PlanRenderings>;

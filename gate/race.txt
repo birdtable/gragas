@@ -27,6 +27,7 @@ internal/cli/run
 internal/config
 internal/config/testing
 internal/core/api
+internal/core/asking
 internal/core/audit
 internal/core/contract
 internal/core/format
@@ -79,6 +80,7 @@ internal/port
 internal/port/contracttest
 internal/port/testing
 internal/rendered
+internal/scaletest
 internal/sharedrow
 internal/slots
 internal/wcag

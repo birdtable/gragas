@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/document-sarif.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Contract, Id, Semver, Standing, Text, TextOrEmpty } from "./common.gen.js";
+import { Contract, Id, Path, Semver, Standing, Text, TextOrEmpty } from "./common.gen.js";
 
 export const SarifDocumentRunsToolDriverRulesShortDescription = z.strictObject({
   text: Text,
@@ -35,7 +35,7 @@ export const SarifDocumentRunsResultsMessage = z.strictObject({
 export type SarifDocumentRunsResultsMessage = z.infer<typeof SarifDocumentRunsResultsMessage>;
 
 export const SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation = z.strictObject({
-  uri: Text,
+  uri: Path,
 });
 export type SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation = z.infer<typeof SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation>;
 

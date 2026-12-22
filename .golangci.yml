@@ -345,6 +345,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-subset:
           list-mode: lax
           files: ["**/cmd/gragas-subset/**"]
@@ -369,6 +370,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-root:
           list-mode: lax
           files: ["**/internal/cli/root/**"]
@@ -394,6 +396,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-baseline:
           list-mode: lax
           files: ["**/internal/cli/cmd/baseline/**"]
@@ -413,6 +416,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-cache:
           list-mode: lax
           files: ["**/internal/cli/cmd/cache/**"]
@@ -432,6 +436,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-check:
           list-mode: lax
           files: ["**/internal/cli/cmd/check/**"]
@@ -451,6 +456,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-contract:
           list-mode: lax
           files: ["**/internal/cli/cmd/contract/**"]
@@ -470,6 +476,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-coverage:
           list-mode: lax
           files: ["**/internal/cli/cmd/coverage/**"]
@@ -489,6 +496,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-explain:
           list-mode: lax
           files: ["**/internal/cli/cmd/explain/**"]
@@ -508,6 +516,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-fetch:
           list-mode: lax
           files: ["**/internal/cli/cmd/fetch/**"]
@@ -527,6 +536,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-journal:
           list-mode: lax
           files: ["**/internal/cli/cmd/journal/**"]
@@ -546,6 +556,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-plugin:
           list-mode: lax
           files: ["**/internal/cli/cmd/plugin/**"]
@@ -565,6 +576,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-preset:
           list-mode: lax
           files: ["**/internal/cli/cmd/preset/**"]
@@ -584,6 +596,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-prove:
           list-mode: lax
           files: ["**/internal/cli/cmd/prove/**"]
@@ -603,6 +616,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-release:
           list-mode: lax
           files: ["**/internal/cli/cmd/release/**"]
@@ -622,6 +636,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-rule:
           list-mode: lax
           files: ["**/internal/cli/cmd/rule/**"]
@@ -641,6 +656,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-status:
           list-mode: lax
           files: ["**/internal/cli/cmd/status/**"]
@@ -660,6 +676,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-tools:
           list-mode: lax
           files: ["**/internal/cli/cmd/tools/**"]
@@ -679,6 +696,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-upgrade:
           list-mode: lax
           files: ["**/internal/cli/cmd/upgrade/**"]
@@ -698,6 +716,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-validate:
           list-mode: lax
           files: ["**/internal/cli/cmd/validate/**"]
@@ -717,6 +736,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-version:
           list-mode: lax
           files: ["**/internal/cli/cmd/version/**"]
@@ -736,6 +756,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-waive:
           list-mode: lax
           files: ["**/internal/cli/cmd/waive/**"]
@@ -755,6 +776,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-withdraw:
           list-mode: lax
           files: ["**/internal/cli/cmd/withdraw/**"]
@@ -774,6 +796,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-kit:
           list-mode: lax
           files: ["**/internal/cli/kit/**"]
@@ -790,6 +813,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-run:
           list-mode: lax
           files: ["**/internal/cli/run/**"]
@@ -807,6 +831,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-core-api:
           list-mode: lax
           files: ["**/internal/core/api/**"]
@@ -847,6 +872,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/slots$
         layer-core-format:
           list-mode: lax
@@ -873,6 +899,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-audit:
           list-mode: lax
@@ -899,6 +926,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-link:
           list-mode: lax
@@ -925,6 +953,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-project:
           list-mode: lax
@@ -951,6 +980,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-proof:
           list-mode: lax
@@ -977,6 +1007,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-release:
           list-mode: lax
@@ -1003,6 +1034,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
         layer-core-asking:
           list-mode: lax
@@ -1022,6 +1054,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-core-contract:
           list-mode: lax
           files: ["**/internal/core/contract/**"]
@@ -1044,6 +1077,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-apply:
           list-mode: lax
           files: ["**/internal/apply/**"]
@@ -1064,6 +1098,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-dev-census:
           list-mode: lax
           files: ["**/internal/dev/census/**"]
@@ -1084,6 +1119,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1107,6 +1143,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1130,6 +1167,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1153,6 +1191,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1176,6 +1215,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1199,6 +1239,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1222,6 +1263,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1245,6 +1287,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1268,6 +1311,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
@@ -1287,6 +1331,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-dev-standin:
           list-mode: lax
           files: ["**/internal/dev/standin/**"]
@@ -1306,6 +1351,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-dev-say:
           list-mode: lax
           files: ["**/internal/dev/say/**"]
@@ -1321,6 +1367,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-dev-pinned:
           list-mode: lax
           files: ["**/internal/dev/pinned/**"]
@@ -1340,6 +1387,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-dev:
           list-mode: lax
           files: ["**/cmd/gragas-dev/**"]
@@ -1378,6 +1426,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-new:
           list-mode: lax
           files: ["**/cmd/gragas-new/**"]
@@ -1399,6 +1448,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-docs:
           list-mode: lax
           files: ["**/cmd/gragas-docs/**"]
@@ -1420,6 +1470,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-crash:
           list-mode: lax
           files: ["**/cmd/gragas-crash/**"]
@@ -1446,6 +1497,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-release:
           list-mode: lax
           files: ["**/cmd/gragas-release/**"]
@@ -1468,6 +1520,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-generate:
           list-mode: lax
           files: ["**/cmd/gragas-generate/**"]
@@ -1490,6 +1543,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-names:
           list-mode: lax
           files: ["**/cmd/gragas-names/**"]
@@ -1519,6 +1573,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-tmp:
           list-mode: lax
           files: ["**/cmd/gragas-tmp/**"]
@@ -1535,6 +1590,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-port:
           list-mode: lax
           files: ["**/internal/port/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**"]
@@ -1552,6 +1608,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-host-assets:
           list-mode: lax
           files: ["**/internal/host/assets/**"]
@@ -1578,6 +1635,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-fs:
           list-mode: lax
@@ -1605,6 +1663,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-git:
           list-mode: lax
@@ -1632,6 +1691,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-jsonschema:
           list-mode: lax
@@ -1659,6 +1719,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-sandbox:
           list-mode: lax
@@ -1686,6 +1747,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-term:
           list-mode: lax
@@ -1713,6 +1775,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-toml:
           list-mode: lax
@@ -1740,6 +1803,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-tool:
           list-mode: lax
@@ -1767,6 +1831,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-treepin:
           list-mode: lax
@@ -1793,6 +1858,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-clock:
           list-mode: lax
@@ -1816,6 +1882,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-store:
           list-mode: lax
@@ -1836,6 +1903,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-host-gomod:
           list-mode: lax
           files: ["**/internal/host/gomod/**"]
@@ -1853,6 +1921,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-host-npm:
           list-mode: lax
           files: ["**/internal/host/npm/**"]
@@ -1870,6 +1939,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-host-plugin:
           list-mode: lax
           files: ["**/internal/host/plugin/**"]
@@ -1890,6 +1960,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-host-trust:
           list-mode: lax
           files: ["**/internal/host/trust/**"]
@@ -1905,6 +1976,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-ordered:
           list-mode: lax
           files: ["**/internal/ordered/**"]
@@ -1920,6 +1992,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-markdown:
           list-mode: lax
           files: ["**/internal/markdown/**"]
@@ -1935,6 +2008,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-model:
           list-mode: lax
           files: ["**/internal/model/**", "!**/internal/model/contract/**", "!**/internal/model/plugin/**"]
@@ -1950,6 +2024,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-rendered:
           list-mode: lax
           files: ["**/internal/rendered/**"]
@@ -1965,6 +2040,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-sharedrow:
           list-mode: lax
           files: ["**/internal/sharedrow/**"]
@@ -1979,6 +2055,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/sharedrow$
         layer-wcag:
           list-mode: lax
@@ -1994,6 +2071,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-pathglob:
           list-mode: lax
@@ -2010,6 +2088,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-model-contract:
           list-mode: lax
           files: ["**/internal/model/contract/**"]
@@ -2026,6 +2105,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-model-plugin:
           list-mode: lax
           files: ["**/internal/model/plugin/**"]
@@ -2043,6 +2123,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-core-wire:
           list-mode: lax
           files: ["**/internal/core/wire/**"]
@@ -2062,6 +2143,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-core-plugintest:
           list-mode: lax
           files: ["**/internal/core/plugintest/**"]
@@ -2083,6 +2165,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-core-plugins:
           list-mode: lax
           files: ["**/internal/core/plugins/**"]
@@ -2105,6 +2188,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-pluginbundle:
           list-mode: lax
           files: ["**/internal/pluginbundle/**"]
@@ -2126,6 +2210,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-digest:
           list-mode: lax
           files: ["**/internal/digest/**"]
@@ -2141,6 +2226,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-answer:
           list-mode: lax
           files: ["**/internal/answer/**"]
@@ -2156,6 +2242,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-canon:
           list-mode: lax
           files: ["**/internal/canon/**"]
@@ -2172,6 +2259,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-slots:
           list-mode: lax
           files: ["**/internal/slots/**"]
@@ -2187,6 +2275,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/slots$
         layer-exit:
           list-mode: lax
@@ -2204,6 +2293,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-config:
           list-mode: lax
           files: ["**/internal/config/**", "!**/internal/config/testing/**"]
@@ -2221,6 +2311,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-port-testing:
           list-mode: lax
           files: ["**/internal/port/testing/**"]
@@ -2241,6 +2332,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-port-contracttest:
           list-mode: lax
           files: ["**/internal/port/contracttest/**"]
@@ -2261,6 +2353,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-config-testing:
           list-mode: lax
           files: ["**/internal/config/testing/**"]
@@ -2281,6 +2374,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-journeys:
           list-mode: lax
           files: ["**/internal/journeys/**", "!**/internal/journeys/overflow/**"]
@@ -2296,6 +2390,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-journeys-overflow:
           list-mode: lax
           files: ["**/internal/journeys/overflow/**"]
@@ -2311,6 +2406,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-archivetest:
           list-mode: lax
           files: ["**/internal/repo/archivetest/**"]
@@ -2332,6 +2428,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-gatetest:
           list-mode: lax
           files: ["**/internal/repo/gatetest/**"]
@@ -2353,6 +2450,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-nettest:
           list-mode: lax
           files: ["**/internal/repo/nettest/**"]
@@ -2374,6 +2472,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-repotest:
           list-mode: lax
           files: ["**/internal/repo/repotest/**"]
@@ -2395,6 +2494,26 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+        layer-scaletest:
+          list-mode: lax
+          files: ["**/internal/scaletest/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; it takes the tables and checks from the contract context and the views and the query from the link context, so a store's test names none of them"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/contract$
+            - github.com/birdtable/gragas/internal/core/link$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-internal:
           list-mode: lax
           files: ["**/internal/*.go"]
@@ -2425,6 +2544,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-rulebook:
           list-mode: lax
           files: ["**/internal/repo/rulebook/**"]
@@ -2455,6 +2575,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/repo/rulebook$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-explorer:
           list-mode: lax
           files: ["**/internal/repo/explorer/**"]
@@ -2485,6 +2606,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-gocode:
           list-mode: lax
           files: ["**/internal/repo/gocode/**"]
@@ -2515,6 +2637,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gocode$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-docs:
           list-mode: lax
           files: ["**/internal/repo/docs/**"]
@@ -2545,6 +2668,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-repo-tools:
           list-mode: lax
           files: ["**/internal/repo/tools/**"]
@@ -2575,6 +2699,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/repo/tools$
+            - github.com/birdtable/gragas/internal/scaletest$
         # The contexts refuse one another, each rule naming the others (arch.ports.8).
         context-asking:
           files: ["**/internal/core/asking/**"]
@@ -4248,6 +4373,8 @@ linters:
               desc: "arch.layers.10: internal/repo/nettest is a stand-in, imported from _test.go files only"
             - pkg: github.com/birdtable/gragas/internal/repo/repotest
               desc: "arch.layers.10: internal/repo/repotest is a stand-in, imported from _test.go files only"
+            - pkg: github.com/birdtable/gragas/internal/scaletest
+              desc: "arch.layers.10: internal/scaletest is a stand-in, imported from _test.go files only"
         # Each library is imported by its one owner (arch.ports.6); test-only
         # packages are exempt.
         own-spf13-cobra:
@@ -4279,7 +4406,7 @@ linters:
             - pkg: github.com/duckdb/
               desc: "internal/host/store alone links DuckDB through cgo, the one package that touches data and speaks SQL; the root module builds with cgo on for it, so a file importing the driver elsewhere would add a second owner"
         own-birdtable-go-files-jsonl:
-          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/core/api/*.go", "!**/internal/core/asking/*.go", "!**/internal/host/store/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/core/project/*.go", "!**/internal/core/api/*.go", "!**/internal/core/asking/*.go", "!**/internal/host/store/*.go", "!**/internal/scaletest/scaletest.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/jsonl$
               desc: "arch.ports.6: github.com/birdtable/go-files/jsonl is imported by internal/core/project only"
@@ -4399,12 +4526,12 @@ linters:
             - pkg: github.com/birdtable/go-files/trust$
               desc: "arch.ports.6: github.com/birdtable/go-files/trust is imported by internal/host/trust only"
         own-birdtable-go-files-trust-below:
-          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/tool/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/host/trust/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go"]
+          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/tool/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/host/trust/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/store/*_test.go", "!**/cmd/gragas/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-files/trust/
               desc: "arch.ports.6: github.com/birdtable/go-files/trust is imported by internal/host/trust only"
         own-birdtable-go-files-trust-trusttest:
-          files: ["$all", "!**/internal/host/sandbox/*_test.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/tool/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/host/trust/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/sandbox/*_test.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/tool/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/host/trust/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/store/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/trust/trusttest$
               desc: "arch.ports.6: github.com/birdtable/go-files/trust/trusttest is imported by internal/host/sandbox only"

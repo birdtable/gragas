@@ -100,11 +100,12 @@ func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 // error. With the pin moved to 1.0.0, the plan names the step, the rule
 // tightened and the one retired, and the waiver that retirement leaves
 // redundant. Each plan ends declined, and no file changes. --apply is no flag
-// of it. A lock of a newer release than a pin put back, of another rulebook,
-// or held to other bytes than the source gives is refused, and a source out of
-// reach is not ready. The plans are shown at 80 columns. Risk: an upgrade that
-// writes, plans from a copy not held to the lock, or plans a move back or
-// across rulebooks.
+// of it. A --content-hash that is not the pin's is refused, and an empty one is
+// a usage error. A lock of a newer release than a pin put back, of another
+// rulebook, or held to other bytes than the source gives is refused, and a
+// source out of reach is not ready. The plans are shown at 80 columns. Risk: an
+// upgrade that writes, plans from a copy not held to the lock, or plans a move
+// back or across rulebooks.
 func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
@@ -156,6 +157,13 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 		}
 	}
 	goldenShown(t, "upgrade-plan-80", scrub(transcript(args, plan), dir))
+	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64)}
+	held := run(t, dir, env, otherHash...)
+	ends(t, "upgrade with a hash that is not the pin's", held, 5, "refused", "leave --content-hash out")
+	// the hash is the fixture's own and moves with it, so the golden says where it stands
+	pinned := releaseSum.FindString(read(t, dir, filepath.Join(".gragas", "pin.json")))
+	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(scrub(transcript(otherHash, held), dir), pinned, "t2:<sum>"))
+	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
 	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 2, "--apply")
 
 	for _, tc := range []struct {
