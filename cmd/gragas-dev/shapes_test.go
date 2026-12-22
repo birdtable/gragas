@@ -131,8 +131,8 @@ func shapesEnv(t *testing.T, env []string) []string {
 	base := proc.SystemEnv()
 	root := t.TempDir()
 	for _, kv := range proc.HomeEnv(root) {
-		// HOMEDRIVE and HOMEPATH are two parts of a folder another entry names whole.
-		if name, dir, _ := strings.Cut(kv, "="); name != "HOMEDRIVE" && name != "HOMEPATH" {
+		// An entry that is no folder under root is a part of one that another entry names whole.
+		if _, dir, _ := strings.Cut(kv, "="); strings.HasPrefix(dir, root) {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				t.Fatal(err)
 			}
