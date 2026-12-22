@@ -115,15 +115,18 @@ const applyLine = "gragas validate --apply"
 // when the run was given --apply, and the validation of what is there then.
 func rewritten(ctx context.Context, s kit.Session, v model.Validation) (model.Validation, []string, error) {
 	plan, err := s.TableRewrite(ctx)
-	if err != nil || len(plan.Writes) == 0 {
-		return v, nil, err
+	if err != nil {
+		return v, nil, fmt.Errorf("plan: %w", err)
+	}
+	if len(plan.Writes) == 0 {
+		return v, nil, nil
 	}
 	if s.Applying() {
 		if err := s.RewriteTables(ctx, plan); err != nil {
-			return v, nil, err
+			return v, nil, fmt.Errorf("write: %w", err)
 		}
 		if v, err = s.Validate(ctx); err != nil {
-			return v, nil, err
+			return v, nil, fmt.Errorf("read again: %w", err)
 		}
 	}
 	var lines []string

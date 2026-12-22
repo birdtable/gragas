@@ -21,8 +21,10 @@ func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model
 	if err := ctx.Err(); err != nil {
 		return plan, fmt.Errorf("plan the rewrite: %w", err)
 	}
-	if at, err := findBook(p.Tree, root); err != nil || !at.tables {
-		return plan, nil //nolint:nilerr // validate has said why there is no one rulebook here
+	// Where there is no one rulebook, validate has said why.
+	at, found := findBook(p.Tree, root)
+	if tables := found == nil && at.tables; !tables {
+		return plan, nil
 	}
 	dir, files, err := tableFiles(p.Tree, root)
 	if err != nil {

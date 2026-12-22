@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -18,26 +17,25 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-var (
-	// checkFrom is the first table a check's query reads, the one its rows are of.
-	checkFrom = regexp.MustCompile(`\bFROM\s+"?([a-z_]+)`)
-	// checkSelect is what a check's query selects.
-	checkSelect = regexp.MustCompile(`^SELECT\s+(?:DISTINCT\s+)?(.+?)\s+FROM\b`)
-)
-
-// checkRows is the table the rows of a check's query are of and the column each
-// cell of a row is, "" and nil when the query is not of that shape.
+// checkRows is the table the rows of a check's query are of, the first it reads
+// from, and the column each cell of a row is, "" and nil when the query is not
+// of that shape.
 func checkRows(query string) (string, []string) {
-	from, list := checkFrom.FindStringSubmatch(query), checkSelect.FindStringSubmatch(query)
-	if from == nil || list == nil {
+	rest, ok := strings.CutPrefix(strings.Join(strings.Fields(query), " "), "SELECT ")
+	list, after, found := strings.Cut(strings.TrimPrefix(rest, "DISTINCT "), " FROM ")
+	if !ok || !found {
 		return "", nil
 	}
+	table := strings.TrimPrefix(after, `"`)
+	if end := strings.IndexFunc(table, func(r rune) bool { return r != '_' && (r < 'a' || r > 'z') }); end >= 0 {
+		table = table[:end]
+	}
 	var columns []string
-	for cell := range strings.SplitSeq(list[1], ",") {
+	for cell := range strings.SplitSeq(list, ",") {
 		cell = strings.TrimSpace(cell)
 		columns = append(columns, strings.Trim(cell[strings.LastIndex(cell, ".")+1:], `"`))
 	}
-	return from[1], columns
+	return table, columns
 }
 
 // fileLines is each line of a table file with its end, none for an empty file.
@@ -55,8 +53,18 @@ func lineCells(line []byte) map[string]any {
 	if err != nil {
 		return nil
 	}
-	cells, _ := v.(map[string]any)
-	return cells
+	if cells, ok := v.(map[string]any); ok {
+		return cells
+	}
+	return nil
+}
+
+// cellText is the text of a column of a line, "" when it holds none.
+func cellText(cells map[string]any, column string) string {
+	if text, ok := cells[column].(string); ok {
+		return text
+	}
+	return ""
 }
 
 // lineOfRow is the number of the first line of data that holds row, whose cells
@@ -165,13 +173,11 @@ func handEdited(line []byte) bool {
 // matchable is why gragas cannot match the path pattern of a tag_matchers row,
 // nil for a row it can and for a matcher of another kind.
 func matchable(cells map[string]any) error {
-	kind, _ := cells["matcher_kind"].(string)
-	evidence := project.Evidence(kind)
+	evidence := project.Evidence(cellText(cells, "matcher_kind"))
 	if evidence != project.EvidencePath && evidence != project.EvidenceFilePresent {
 		return nil
 	}
-	tag, _ := cells["tag_id"].(string)
-	pattern, _ := cells["pattern"].(string)
+	tag, pattern := cellText(cells, "tag_id"), cellText(cells, "pattern")
 	if _, err := project.NewMatchers([]project.Matcher{{Tag: tag, Evidence: evidence, Pattern: pattern}}); err != nil {
 		return fmt.Errorf("the pattern %q of tag %s cannot be matched: %w", pattern, tag, err)
 	}
