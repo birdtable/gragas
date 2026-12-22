@@ -57,12 +57,12 @@ func Plan(jobs []Job, grid []model.Cell, force bool) Planned {
 		for i, c := range j.Cases {
 			cells[i], ok[i] = fresh(byKey, j, c)
 			ok[i] = ok[i] && !force
-			folder = folder || (places(c) && !ok[i])
+			folder = folder || (Places(c) && !ok[i])
 		}
 		stale := j
 		stale.Cases = nil
 		for i, c := range j.Cases {
-			if ok[i] && (!folder || !places(c)) {
+			if ok[i] && (!folder || !Places(c)) {
 				out.Kept = append(out.Kept, cells[i])
 				continue
 			}

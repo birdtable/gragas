@@ -23,7 +23,7 @@ func scaleWorld(t testing.TB) (*cacheWorld, model.Book) {
 	t.Helper()
 	c := newCacheWorld(t)
 	for i := range scaleManifests - 2 { // the fixture holds two
-		c.files[fmt.Sprintf("pkg/p%03d/.gragas/manifest.yaml", i)] = fmt.Sprintf("parts: [go]\nname: p%03d\n", i)
+		c.files[fmt.Sprintf("pkg/p%03d/.gragas/manifest.json", i)] = fmt.Sprintf("parts: [go]\nname: p%03d\n", i)
 	}
 	c.w.Seed(repoDir, c.files)
 	book := model.Book{Rules: make([]model.Rule, 0, scaleRules)}
@@ -57,7 +57,7 @@ func scalePreset(book model.Book) model.Resolved {
 func (c *cacheWorld) coldBuild(book model.Book, n *int) func() (project.Index, error) {
 	return func() (project.Index, error) {
 		*n++
-		ms, err := project.Manifests(c.tree, c.l, ".gragas/manifest.yaml")
+		ms, err := project.Manifests(c.tree, c.l, ".gragas/manifest.json")
 		if err != nil {
 			return project.Index{}, err
 		}

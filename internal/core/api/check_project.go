@@ -129,7 +129,7 @@ func bookReady(rep BookReport, l project.Loaded) error {
 }
 
 // checkProject holds the project l was loaded from (project.Load) to the
-// bindings of the rulebook its pin names, once pinnedBook finds it ready. The
+// bindings of the rulebook its pin names, once projectBook finds it ready. The
 // project's units are the pin's folder and each package with a manifest
 // (projectUnits), and a manifest that widens the pin is ErrNotReady. The
 // bindings are the rung 0 (tool, key) ones of the active and trial rules in
@@ -145,7 +145,7 @@ func bookReady(rep BookReport, l project.Loaded) error {
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
-	rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
+	rep, _, err := projectBook(ctx, p, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
@@ -173,6 +173,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
+	if out, err = oldManifestChecks(ctx, p.Tree, repo, l, ask, out); err != nil {
+		return model.ProjectCheck{}, err
+	}
 	if engineRow != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: engineRow})
 	}
@@ -253,7 +256,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
-	return out, halt
+	return oldRecordChecks(p.Tree, l, ask.Files, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open

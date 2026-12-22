@@ -93,6 +93,8 @@ type Release struct {
 	Dir string
 	// Releases is the releases folder Dir was found in (Folder).
 	Releases string
+	// Commit is the line of CommitFile, "" when the repository has none.
+	Commit string
 }
 
 // Named is how a refusal of rels, the releases folder of the clone at root,
@@ -143,6 +145,10 @@ func BookIn(root, rels string) (Release, error) {
 	if err != nil {
 		return Release{}, err
 	}
+	commit, err := Commit(root)
+	if err != nil {
+		return Release{}, err
+	}
 	dirs, err := placed(rels)
 	if err != nil {
 		return Release{}, err
@@ -154,7 +160,7 @@ func BookIn(root, rels string) (Release, error) {
 			return Release{}, fmt.Errorf("sum the release folder %s: %w", dir, err)
 		}
 		if sum == pin.ContentHash {
-			return Release{Pin: pin, Dir: dir, Releases: rels}, nil
+			return Release{Pin: pin, Dir: dir, Releases: rels, Commit: commit}, nil
 		}
 		seen = append(seen, sum)
 	}
@@ -176,7 +182,7 @@ func placed(rels string) ([]string, error) {
 	}
 	var out []string
 	for _, s := range sources {
-		if !s.IsDir() || filepath.Ext(s.Name()) == ".git" {
+		if ext := filepath.Ext(s.Name()); !s.IsDir() || ext == ".git" || ext == SourceExt {
 			continue
 		}
 		commits, err := os.ReadDir(filepath.Join(rels, s.Name()))

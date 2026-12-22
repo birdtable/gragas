@@ -1,0 +1,3 @@
+kind: Fixed
+body: A rulebook kept as tables can say a rule's origin is imported, as one in rulebook.yaml does, so an imported rule is borrowed there too and not the rulebook's own.
+time: 2026-12-22T08:40:00.000000000+01:00

@@ -1132,3 +1132,66 @@ func provenAlone(t *testing.T, fault func(paths []string) string) (cells []model
 	r.free(t)
 	return cells, told, calls
 }
+
+// TestASandboxedJobIsNeverRunLowerThanItsLevel: under a request at isolated, a
+// job held at sandboxed is prepared and keyed there, and its cell says it
+// reached it; with no sandbox its cell is not run while the other job's runs,
+// and a sandbox that reaches less refuses the run before a read. Risk: a job
+// whose examples need the sandbox is run at the request's lower level.
+func TestASandboxedJobIsNeverRunLowerThanItsLevel(t *testing.T) {
+	t.Parallel()
+	request := func(r *rig) proof.Request {
+		req := r.request(model.Isolated, theCase(3, "src/a.go"))
+		held := req.Jobs[0]
+		held.Level, held.Cases = model.Sandboxed, []proof.Case{theCase(3, "src/b.go")}
+		req.Jobs = append(req.Jobs, held)
+		return req
+	}
+	t.Run("each job is run at its own level", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t)
+		r.say(1, "")
+		r.say(2, "no-x src/a.go\n")
+		r.say(3, "")
+		r.say(4, "no-x src/b.go\n")
+		req := request(r)
+		got, err := proof.Run(t.Context(), r.w.Ports(), req)
+		if err != nil || len(got) != 2 {
+			t.Fatalf("Run = %+v, %v, want two cells", got, err)
+		}
+		for i, want := range []model.Level{model.Isolated, model.Sandboxed} {
+			if got[i].Result != model.TruthPass || got[i].Reached != model.ProofLevel(want) || got[i].Inputs != proof.Inputs(req.Jobs[i], req.Jobs[i].Cases[0]) {
+				t.Errorf("cell %d = %+v, want a pass reached and keyed at %s", i, got[i], want)
+			}
+		}
+		for i, pr := range r.w.Prepared {
+			if want := []model.Level{model.Isolated, model.Isolated, model.Sandboxed, model.Sandboxed}[i]; pr.Level != want {
+				t.Errorf("folder %d was asked at %s, want %s", i+1, pr.Level, want)
+			}
+		}
+	})
+	t.Run("with no sandbox only the other job is run", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t)
+		r.w.SandboxMissing(model.Sandboxed)
+		r.say(1, "")
+		r.say(2, "no-x src/a.go\n")
+		got, err := proof.Run(t.Context(), r.w.Ports(), request(r))
+		if err != nil || len(got) != 2 || len(r.calls) != 2 {
+			t.Fatalf("Run = %+v, %v, reads %d, want two cells and the two reads of the first job", got, err, len(r.calls))
+		}
+		if got[0].Result != model.TruthPass || got[1].Result != model.TruthNotRun || got[1].Reason != model.ReasonSandboxMissing || got[1].Reached != "" {
+			t.Errorf("cells = %+v, want a pass, then not run, sandbox missing", got)
+		}
+	})
+	t.Run("a sandbox that reaches less refuses the run", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t)
+		r.w.SandboxReaches(model.Sandboxed, model.Isolated)
+		req := request(r)
+		req.Jobs = req.Jobs[1:]
+		if got, err := proof.Run(t.Context(), r.w.Ports(), req); !errors.Is(err, proof.ErrLevel) || got != nil || len(r.calls) != 0 {
+			t.Errorf("Run = %+v, %v, reads %d, want ErrLevel, no cell and no read", got, err, len(r.calls))
+		}
+	})
+}

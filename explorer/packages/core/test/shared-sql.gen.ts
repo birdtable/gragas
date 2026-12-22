@@ -206,6 +206,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     origin: "VARCHAR",
     replaced_by_rule_id: "VARCHAR",
     review_by: "VARCHAR",
+    zero_by: "VARCHAR",
   },
   saved_queries: {
     name: "VARCHAR",
@@ -258,6 +259,10 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     literal: "VARCHAR",
     status: "VARCHAR",
   },
+  tested_adapters: {
+    name: "VARCHAR",
+    version: "VARCHAR",
+  },
   tested_plugins: {
     name: "VARCHAR",
     version: "VARCHAR",
@@ -291,7 +296,7 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   },
   {
     "name": "tag_levels",
-    "sql": "SELECT t.tag_id, coalesce(bool_or(m.matcher_kind = 'path'), false) AS is_file\nFROM tags t LEFT JOIN tag_matchers m USING (tag_id) GROUP BY t.tag_id"
+    "sql": "SELECT t.tag_id, coalesce(bool_or(m.matcher_kind = 'path'), false) AS is_file,\n  CASE WHEN bool_or(m.matcher_kind = 'path') THEN 'path' ELSE t.dimension_id END AS field\nFROM tags t LEFT JOIN tag_matchers m USING (tag_id) GROUP BY t.tag_id, t.dimension_id"
   },
   {
     "name": "tag_closure",
@@ -299,27 +304,39 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   },
   {
     "name": "scope_needs",
-    "sql": "SELECT st.scope_id, count(*) FILTER (WHERE NOT st.is_excluded) AS required_count, bool_or(l.is_file) AS is_file\nFROM scope_tags st JOIN tag_levels l USING (tag_id) GROUP BY st.scope_id"
+    "sql": "SELECT st.scope_id, count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) AS required_count, bool_or(l.is_file) AS is_file\nFROM scope_tags st JOIN tag_levels l USING (tag_id) GROUP BY st.scope_id"
+  },
+  {
+    "name": "package_context",
+    "sql": "SELECT t.package_id, t.tag_id, true AS is_declared, coalesce(m.matcher_kind = 'path', false) AS is_folder\nFROM package_tags t LEFT JOIN tag_matchers m ON m.matcher_id = t.matcher_id\nUNION ALL SELECT p.package_id, k.tag_id, false, false FROM packages p CROSS JOIN tag_levels k\nWHERE k.field = 'kind' AND NOT EXISTS (SELECT 1 FROM package_tags t JOIN tag_levels l USING (tag_id) WHERE t.package_id = p.package_id AND l.field = 'kind')"
   },
   {
     "name": "file_context",
-    "sql": "SELECT path, tag_id FROM file_tags\nUNION SELECT f.path, p.tag_id FROM files f JOIN package_tags p USING (package_id)"
+    "sql": "SELECT path, tag_id, true AS is_declared FROM file_tags\nUNION SELECT f.path, c.tag_id, c.is_declared FROM files f JOIN package_context c USING (package_id) WHERE NOT c.is_folder"
   },
   {
     "name": "file_scopes",
-    "sql": "SELECT c.path, st.scope_id\nFROM scope_tags st JOIN file_context c USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE n.is_file\nGROUP BY c.path, st.scope_id, n.required_count\nHAVING count(*) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0"
+    "sql": "SELECT c.path, st.scope_id,\n  count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded AND c.is_declared) = n.required_count AS is_declared\nFROM scope_tags st JOIN file_context c USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE n.is_file\nGROUP BY c.path, st.scope_id, n.required_count\nHAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded AND c.is_declared) = 0"
   },
   {
     "name": "package_scopes",
-    "sql": "SELECT p.package_id, st.scope_id\nFROM scope_tags st JOIN package_tags p USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE NOT n.is_file\nGROUP BY p.package_id, st.scope_id, n.required_count\nHAVING count(*) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0"
+    "sql": "SELECT p.package_id, st.scope_id,\n  count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded AND p.is_declared) = n.required_count AS is_declared\nFROM scope_tags st JOIN package_context p USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE NOT n.is_file\nGROUP BY p.package_id, st.scope_id, n.required_count\nHAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded AND p.is_declared) = 0"
+  },
+  {
+    "name": "exemption_scopes",
+    "sql": "SELECT p.package_id, st.scope_id\nFROM scope_tags st JOIN package_context p USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE p.is_declared AND (l.field <> 'path' OR p.is_folder)\nGROUP BY p.package_id, st.scope_id, n.required_count\nHAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0"
+  },
+  {
+    "name": "rule_packages",
+    "sql": "SELECT p.package_id, r.rule_id\nFROM rules r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
   },
   {
     "name": "file_rules",
-    "sql": "SELECT path, rule_id, scope_id\nFROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (\n  SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)\n  UNION ALL SELECT fs.path, e.rule_id, fs.scope_id, true FROM file_scopes fs JOIN exemptions e USING (scope_id)\n  UNION ALL SELECT f.path, e.rule_id, ps.scope_id, true FROM package_scopes ps JOIN exemptions e USING (scope_id) JOIN files f USING (package_id)))\nWHERE NOT is_exempt"
+    "sql": "SELECT w.path, w.rule_id, w.scope_id\nFROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (\n  SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)\n  UNION ALL SELECT f.path, o.rule_id, CAST(NULL AS VARCHAR), false FROM files f JOIN rule_packages o USING (package_id)\n    WHERE o.rule_id NOT IN (SELECT rule_id FROM rule_scopes)\n  UNION ALL SELECT f.path, e.rule_id, x.scope_id, true FROM exemption_scopes x JOIN exemptions e USING (scope_id) JOIN files f USING (package_id))) w\nJOIN files f ON f.path = w.path JOIN rule_packages o ON o.package_id = f.package_id AND o.rule_id = w.rule_id\nWHERE NOT w.is_exempt"
   },
   {
     "name": "package_rules",
-    "sql": "SELECT ps.package_id, rs.rule_id, ps.scope_id\nFROM package_scopes ps JOIN rule_scopes rs USING (scope_id)\nWHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN package_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)"
+    "sql": "SELECT ps.package_id, rs.rule_id, ps.scope_id\nFROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id\nWHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)"
   }
 ]
 ;

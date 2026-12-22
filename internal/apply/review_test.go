@@ -345,6 +345,27 @@ func TestAPathAMacDiskFoldsToDotGitIsRefused(t *testing.T) {
 	}
 }
 
+// TestAnyNumberAfterGitTildeIsTheRepositorysFolder: git~ and any digits, in
+// any case and any part of a path, is refused as .git's short name is, also
+// where no disk makes that number: one that starts with 0 or is too long for a
+// short name. A name that only holds those letters is a file like another.
+func TestAnyNumberAfterGitTildeIsTheRepositorysFolder(t *testing.T) {
+	t.Parallel()
+	names := newFixture(t).w.Ports().FileNames
+	for _, p := range []string{
+		"git~0", "0/Git~0", "GIT~0/config", "a/gIt~00/b", "git~01", "x/git~012", "git~12345/x", "a/b/GIT~1234567890", "git~1",
+	} {
+		if why := apply.UnsafePath(names, p); why == "" {
+			t.Errorf("path %q is let through, want it refused", p)
+		}
+	}
+	for _, p := range []string{"git~", "git~a", "git~0a", "digit~0", "git-0", "git0", "x/.github/y", "git~0.txt"} {
+		if why := apply.UnsafePath(names, p); why != "" {
+			t.Errorf("path %q is refused: %s", p, why)
+		}
+	}
+}
+
 // isShortGit is the test file's own reading of a name the disk takes for .git.
 func isShortGit(seg string) bool {
 	l := strings.ToLower(seg)
