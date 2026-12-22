@@ -25,7 +25,7 @@ func storeLoad(p port.Ports) format.StoreLoad {
 		if err != nil {
 			return nil, err
 		}
-		return p.Store.Load(ctx, contract.Tables(), checks, definitions, files)
+		return p.Store.Load(ctx, append(contract.Tables(), contract.StandingTables()...), checks, definitions, files)
 	}
 }
 

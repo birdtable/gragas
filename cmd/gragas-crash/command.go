@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"io"
+	"maps"
 	"path/filepath"
 	"time"
 
@@ -138,7 +139,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Terminal:     out, FileNames: tree,
 
 		// The store, as cmd/gragas wires it: a rule command loads the rulebook's tables into it.
-		Store: hoststore.New(contract.TableFiles()),
+		Store: hoststore.New(tableFiles()),
 
 		FileJournal: countingFileJournal{FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts}, b: b, w: writer},
 	}
@@ -155,3 +156,10 @@ func history(tree port.Tree, tags []string) func(string) (port.History, error) {
 // history file of a rulebook at the root or in a folder of it. The path is
 // the writer's, a path of this system, so filepath names its last element.
 func isRecord(p string) bool { return filepath.Base(p) == recordPath }
+
+// tableFiles is the file of every table a rule command loads.
+func tableFiles() map[string]string {
+	out := contract.TableFiles()
+	maps.Copy(out, contract.StandingTableFiles())
+	return out
+}

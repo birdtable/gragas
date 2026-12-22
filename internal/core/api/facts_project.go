@@ -45,7 +45,7 @@ func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names P
 	if err != nil {
 		return nil, nil, err
 	}
-	rb, err := p.Store.Load(ctx, append(contract.Tables(), contract.ProjectTables()...), contract.TableChecks(), link.StandingDefinitions(), append(slices.Clone(book), files...))
+	rb, err := p.Store.Load(ctx, append(append(contract.Tables(), contract.ProjectTables()...), contract.StandingTables()...), contract.TableChecks(), link.StandingDefinitions(), append(slices.Clone(book), files...))
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: load: %w", err)
 	}
@@ -75,7 +75,7 @@ func belowFolder(f project.Facts, folder string) project.Facts {
 // readTagging reads the rulebook's matchers and dimensions out of a load of
 // its files alone, so they are the rows the store accepts.
 func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m project.Matchers, dims []project.Dimension, err error) {
-	rb, err := s.Load(ctx, contract.Tables(), contract.TableChecks(), link.StandingDefinitions(), book)
+	rb, err := s.Load(ctx, append(contract.Tables(), contract.StandingTables()...), contract.TableChecks(), link.StandingDefinitions(), book)
 	if err != nil {
 		return m, nil, fmt.Errorf("facts: the rulebook does not load: %w", err)
 	}
