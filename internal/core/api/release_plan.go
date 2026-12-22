@@ -178,7 +178,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
 	}
-	f := folderAsk{ask: ask, dir: rep.Dir, maps: got.Maps, before: before.changelog}
+	f := folderAsk{ask: ask, dir: rep.Dir, tables: rep.tables, maps: got.Maps, before: before.changelog}
 	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
 		return ReleasePlan{}, err
 	}

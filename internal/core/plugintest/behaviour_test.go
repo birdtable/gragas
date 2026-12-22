@@ -137,11 +137,12 @@ func withPlugin(t *testing.T) plugintest.Bundle {
 }
 
 // TestTheStandinPassesEveryCheck: a bundle with the evidence of every
-// operation and a plugin that answers it passes all 23.
+// operation and a plugin that answers it passes every check.
 func TestTheStandinPassesEveryCheck(t *testing.T) {
 	t.Parallel()
 	got := run(t, withPlugin(t))
-	for n := 1; n <= plugintest.Checks; n++ {
+	for i := range plugintest.Checks {
+		n := number(i)
 		if got[n].Status != model.CheckPassed {
 			t.Errorf("C%d is %s %v, want passed", n, got[n].Status, got[n].What)
 		}
@@ -176,7 +177,7 @@ func TestWithNoPluginTheChecksThatCallItAreNotRun(t *testing.T) {
 }
 
 // TestEachPlantedBundleFailsItsCheckAndNoOther: for each of C14 to C23, a bundle
-// that fails that check, red with its number, and every other of the 23 as the
+// that fails that check, red with its number, and every other check as the
 // good bundle has it.
 func TestEachPlantedBundleFailsItsBehaviourOrEvidenceCheckAndNoOther(t *testing.T) {
 	t.Parallel()
@@ -304,7 +305,8 @@ func TestEachPlantedBundleFailsItsBehaviourOrEvidenceCheckAndNoOther(t *testing.
 			b := withPlugin(t)
 			c.plant(&b)
 			got := run(t, resave(b))
-			for n := 1; n <= plugintest.Checks; n++ {
+			for i := range plugintest.Checks {
+				n := number(i)
 				switch {
 				case n == c.n:
 					if got[n].Status != model.CheckFailed || !strings.Contains(strings.Join(got[n].What, "\n"), c.said) {
@@ -419,7 +421,7 @@ func encode(r plugin.Request) ([]byte, error) { return canon.Encode(r.ToCanon(),
 
 // TestEachPlantedCallFailsItsCheckAndNoOther: for C5 and each of C7 to C13, a
 // module, an answer or a reading of it that fails that check, red with its
-// number, and every other of the 23 as the stand-in has it. The codec's own
+// number, and every other check as the stand-in has it. The codec's own
 // rules are core/wire's and are planted through it in core/api; here the
 // engine's reading is scripted, to show which check its refusal lands on.
 func TestEachPlantedCallFailsItsCheckAndNoOther(t *testing.T) {
@@ -498,7 +500,8 @@ func TestEachPlantedCallFailsItsCheckAndNoOther(t *testing.T) {
 			b, e := withPlugin(t), withEngine()
 			c.plant(&b, &e)
 			got := runWith(t, e, b)
-			for n := 1; n <= plugintest.Checks; n++ {
+			for i := range plugintest.Checks {
+				n := number(i)
 				switch {
 				case n == c.n:
 					if got[n].Status != model.CheckFailed || !strings.Contains(strings.Join(got[n].What, "\n"), c.said) {

@@ -245,3 +245,30 @@ func TestARuleTheProjectsOwnCheckHoldsIsCountedApart(t *testing.T) {
 		t.Errorf("the document is %+v; want the entries %+v", *s.written, rows)
 	}
 }
+
+// Planted failure: the closing line says nothing of the projects the check
+// left out.
+func TestTheClosingLineCountsTheNestedProjects(t *testing.T) {
+	t.Parallel()
+	row := func(dir string) model.NotChecked {
+		return model.NotChecked{Msg: dir + ": a project of its own, not checked here"}
+	}
+	for _, c := range []struct {
+		nested []string
+		want   string
+	}{
+		{nil, "0 findings, 0 exempt, 0 not checked"},
+		{[]string{"a"}, "0 findings, 0 exempt, 1 not checked, 1 project of its own not checked here"},
+		{[]string{"a", "b"}, "0 findings, 0 exempt, 2 not checked, 2 projects of their own not checked here"},
+	} {
+		p := model.ProjectCheck{Nested: c.nested}
+		for _, d := range c.nested {
+			p.NotChecked = append(p.NotChecked, row(d))
+		}
+		s := inProject(p)
+		runCheck(t, s)
+		if got := s.ended.What; got != c.want {
+			t.Errorf("%v: the closing line is %q; want %q", c.nested, got, c.want)
+		}
+	}
+}

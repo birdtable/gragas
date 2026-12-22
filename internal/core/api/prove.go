@@ -46,8 +46,9 @@ type ProveAsk struct {
 	// gives it. It is shown to a person and decides nothing.
 	Hint func(line string)
 	// Judged, when not nil, is told how many of the run's cases are judged
-	// and of how many, each time some are: the work event a progress line
-	// redraws on (cli.commands.13). It decides nothing.
+	// and of how many: 0 once as a run of any begins, then each time some are,
+	// the work events a progress line redraws on (cli.commands.13). It decides
+	// nothing.
 	Judged func(done, of int)
 }
 

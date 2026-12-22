@@ -103,6 +103,8 @@ func sayNotOver(t *testing.T, c badPlace) {
 	if c.folder {
 		p.spoil(t, c.bad)
 	}
+	// HEAD and the folder together runs the commands that open no rulebook,
+	// once, over the refused rows, and validate; each other place runs the rest.
 	switch {
 	case !c.head || !c.folder:
 		sayNotEach(t, p, false)

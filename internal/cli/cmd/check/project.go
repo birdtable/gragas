@@ -103,8 +103,16 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 
 // projectSaid is the sentence beside the closing word.
 func projectSaid(p model.ProjectCheck) string {
-	return fmt.Sprintf("%s, %s exempt, %s not checked", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
+	said := fmt.Sprintf("%s, %s exempt, %s not checked", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
 		model.Count(len(p.NotChecked)))
+	switch n := len(p.Nested); n {
+	case 0:
+		return said
+	case 1:
+		return said + ", 1 project of its own not checked here"
+	default:
+		return said + ", " + model.Count(n) + " projects of their own not checked here"
+	}
 }
 
 // unjudged names each tool that was not checked and how many of its bindings

@@ -33,7 +33,7 @@ func releaseAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 	if err != nil {
 		return pinnedRelease{}, model.Book{}, err
 	}
-	book := bundleBook(got.doc)
+	book := got.book
 	return got, book, bundleReady(book, l)
 }
 

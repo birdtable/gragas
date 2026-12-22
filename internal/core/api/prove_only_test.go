@@ -75,8 +75,8 @@ func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
 	if got.Word != model.Done || got.Run != 2 || got.Kept != 0 {
 		t.Fatalf("got %+v, want done with both cases run", got)
 	}
-	if len(told) == 0 || told[len(told)-1] != [2]int{2, 2} {
-		t.Errorf("judged %v, want the last 2 of 2", told)
+	if len(told) < 2 || told[0] != [2]int{0, 2} || told[1][0] == 0 || told[len(told)-1] != [2]int{2, 2} {
+		t.Errorf("judged %v, want 0 of 2 once, first, and 2 of 2 last", told)
 	}
 	full, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil {

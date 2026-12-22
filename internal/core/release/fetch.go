@@ -326,6 +326,8 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 		return List{}, fmt.Errorf("list the release's files: %w", err)
 	}
 	out := List{}
+	// the bytes of the files a release is read by, whichever form wins
+	heads := map[string][]byte{}
 	for _, e := range entries {
 		switch {
 		case e.Special || e.Link:
@@ -342,15 +344,24 @@ func listTree(tree port.Tree, book model.Root) (List, error) {
 			return List{}, readFault(e.Path, err, FileNotPlain)
 		}
 		out.Files = append(out.Files, Entry{Path: e.Path, Digest: digest.Hex(data)})
-		if e.Path == BundlePath {
-			if err = contractOf(data, &out); err != nil {
-				return List{}, err
-			}
+		if e.Path == BundlePath || e.Path == RulebookTable {
+			heads[e.Path] = data
 		}
 	}
 	slices.SortFunc(out.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
-	if out.Contract == "" {
-		return List{}, notBuilt(FileMissing, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", BundlePath)
+	switch Form(out) {
+	case BundlePath:
+		if err = contractOf(heads[BundlePath], &out); err != nil {
+			return List{}, err
+		}
+	case RulebookTable:
+		line, err := rulebookOf(heads[RulebookTable])
+		if err != nil {
+			return List{}, err
+		}
+		out.Contract = line.contract
+	default:
+		return List{}, notBuilt(FileMissing, "the release holds no %s and no %s, so no contract it is written to is known and none of its rules can be read", BundlePath, RulebookTable)
 	}
 	return out, contractReads(out.Contract)
 }

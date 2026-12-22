@@ -90,6 +90,9 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", e.Asked, e.Rule)})
 	}
 	out = append(out, ruleBlocks(e.Says)...)
+	if e.NoProject != "" {
+		out = append(out, model.Note{Text: e.NoProject})
+	}
 	out = append(out, pathBlocks(e)...)
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}

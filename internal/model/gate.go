@@ -368,6 +368,10 @@ type ProjectCheck struct {
 	// ProjectChecks are the entries of the project's checks file, nil when it
 	// has none.
 	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
+	// Nested are the folders below the pin's that are projects of their own,
+	// which the check read no manifest or config set of. The document names
+	// each in a row of NotChecked; this is what the closing line counts.
+	Nested []string `json:"-"`
 }
 
 // OwnWord is how an entry of a project's own settings stands to the release's.

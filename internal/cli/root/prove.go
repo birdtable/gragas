@@ -332,9 +332,9 @@ func (s *session) proveApplyLine(c *cobra.Command, req model.ProveRequest) strin
 }
 
 // proveProgress is the progress of a run's cases, told on each work event
-// and never on a timer (cli.commands.13): at a terminal a line each time
-// cases are judged, off one a plain line on standard error at most once a
-// minute, and nothing under --json.
+// and never on a timer (cli.commands.13): at a terminal a line as the run
+// begins and each time cases are judged, off one a plain line on standard
+// error once some are, at most once a minute, and nothing under --json.
 func (s *session) proveProgress() func(done, of int) {
 	if s.json {
 		return nil
@@ -346,6 +346,9 @@ func (s *session) proveProgress() func(done, of int) {
 	}
 	var last time.Time
 	return func(done, of int) {
+		if done == 0 {
+			return
+		}
 		now := s.p.World.Clock.Now()
 		if !last.IsZero() && now.Sub(last) < time.Minute {
 			return

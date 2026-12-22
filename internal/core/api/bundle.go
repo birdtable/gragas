@@ -19,9 +19,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -138,11 +136,11 @@ func NextOf(err error, or string) string {
 	return or
 }
 
-// pinnedRelease is a release readPinned read: its bundle, and how.
+// pinnedRelease is a release readPinned read: what it says, and how.
 type pinnedRelease struct {
+	releaseContent
 	pin    pinned
 	source string
-	doc    mc.BundleDocument
 	// fresh says this read fetched it.
 	fresh bool
 	// held is the release as the cache holds it: its files and their digests.
@@ -210,59 +208,41 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if err != nil {
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
+	out := pinnedRelease{pin: pin, source: source, fresh: got.Fresh, held: got, moved: got.Moved}
+	if out.releaseContent, err = readContent(ctx, p, rs, pin, got); err != nil {
+		return pinnedRelease{}, err
+	}
+	return out, nil
+}
+
+// readContent is what the release got says, read in the form release.Form
+// gives it.
+func readContent(ctx context.Context, p port.Ports, rs Releases, pin pinned, got release.Fetched) (releaseContent, error) {
+	var none releaseContent
+	if release.Form(got.List) == release.RulebookTable {
+		content, err := tableContent(ctx, p, got)
+		if err != nil {
+			return none, pin.unread(err, rs.Again)
+		}
+		return content, nil
+	}
 	data, err := listedBundle(p.Tree, got)
 	if err != nil {
-		return pinnedRelease{}, pin.unread(err, rs.Again)
+		return none, pin.unread(err, rs.Again)
 	}
 	if rs.Contracts == nil {
-		return pinnedRelease{}, fmt.Errorf("this build reads no contract document, so the bundle of the %s %s cannot be read", pin.role, pin.name())
+		return none, fmt.Errorf("this build reads no contract document, so the bundle of the %s %s cannot be read", pin.role, pin.name())
 	}
 	// data has the digest of the bytes got.List.Bundle was parsed from
 	doc, err := contract.ReadBundle(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets, Parsed: got.List.Bundle})
 	got.List.Bundle = nil // the model holds it from here
 	if _, ok := errors.AsType[*contract.NotReady](err); ok {
-		return pinnedRelease{}, &ParentError{Msg: "the bundle of the " + pin.role + " " + pin.name() + ": " + err.Error(), Err: err}
+		return none, &ParentError{Msg: "the bundle of the " + pin.role + " " + pin.name() + ": " + err.Error(), Err: err}
 	}
 	if err != nil {
-		return pinnedRelease{}, fmt.Errorf("the bundle of the %s %s in the releases cache: %w", pin.role, pin.name(), err)
+		return none, fmt.Errorf("the bundle of the %s %s in the releases cache: %w", pin.role, pin.name(), err)
 	}
-	return pinnedRelease{pin: pin, source: source, doc: doc, fresh: got.Fresh, held: got, moved: got.Moved}, nil
-}
-
-// listedBundle is the bytes of the release's bundle (listedFile).
-func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
-	return listedFile(tree, got, BundlePath, "none of its rules can be read")
-}
-
-// listedFile is the bytes of the file at in the release, read again as the
-// release's own check reads each file, one plain file within MaxFile, once
-// they have the digest its list gives: a release that does not list it is
-// refused, saying what follows, and so is one whose file changed after the
-// list was held to it, between the check and this read.
-func listedFile(tree port.Tree, got release.Fetched, at, follows string) ([]byte, error) {
-	want := listedDigest(got, at)
-	if want == "" {
-		return nil, &release.Refused{Cause: release.FileMissing, Msg: "the release lists no " + at + ", so " + follows}
-	}
-	data, err := tree.ReadWithin(got.Root, at, release.MaxFile, port.AnyName)
-	if err != nil {
-		return nil, fmt.Errorf("read %s of the release: %w", at, err)
-	}
-	if digest.Hex(data) != want {
-		return nil, &release.Refused{Cause: release.FileChanged, Msg: at + " changed after the release was held to its fingerprint, and it is not read"}
-	}
-	return data, nil
-}
-
-// listedDigest is the digest the release's list gives the file at, "" when it
-// does not list it.
-func listedDigest(got release.Fetched, at string) string {
-	for _, e := range got.List.Files {
-		if e.Path == at {
-			return e.Digest
-		}
-	}
-	return ""
+	return bundleContent(doc), nil
 }
 
 // parentBundle is the bundle of the book's parent: nil for a book that is no

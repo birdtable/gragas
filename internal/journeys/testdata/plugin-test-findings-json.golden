@@ -180,6 +180,14 @@ $ gragas plugin test plugins/lint-b/2.0.0 --json
       "what": [
         "preset is not in provides"
       ]
+    },
+    {
+      "n": 25,
+      "name": "the manifest is one the opener takes",
+      "status": "not run",
+      "what": [
+        "the manifest is not one the opener reads (see C1, C2 and C4)"
+      ]
     }
   ]
 }

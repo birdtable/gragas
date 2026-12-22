@@ -156,7 +156,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ask.Today != nil {
 		date = ask.Today()
 	}
-	units, walked, err := projectUnits(ctx, p.Tree, repo, l, ask)
+	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
@@ -167,7 +167,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
-	if out, err = oldManifestChecks(ctx, p.Tree, repo, l, ask, out); err != nil {
+	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested)...), nested.Projects
+	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
 	if engineRow != "" {
