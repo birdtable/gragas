@@ -55,6 +55,20 @@ type RetireStoredRule struct {
 	ReplacedBy RuleID
 }
 
+// PromoteStoredRule is the request of rule promote over the store: the rule
+// moves one step up, on Decision, a decision the rulebook holds.
+type PromoteStoredRule struct {
+	ID       RuleID
+	Decision string
+}
+
+// DemoteStoredRule is the request of rule demote over the store: an active or
+// trial rule goes back to proposed, for Reason, one line.
+type DemoteStoredRule struct {
+	ID     RuleID
+	Reason string
+}
+
 // RuleWrite is one file a rule plan makes: the whole of the file, or, when
 // Append, the line that is added to it.
 type RuleWrite struct {
@@ -92,6 +106,9 @@ type RuleStorePlan struct {
 type RuleRefused struct {
 	// Msg says what is wrong and Hint what to do about it.
 	Msg, Hint string
+	// NotReady is that this machine lacks what the answer needs: nothing is
+	// wrong with what was asked.
+	NotReady bool
 }
 
 func (r *RuleRefused) Error() string { return r.Msg }

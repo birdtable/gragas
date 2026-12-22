@@ -55,6 +55,26 @@ func (k kitSession) RuleEdit(ctx context.Context, cmd kit.Cmd, req model.EditSto
 	return k.s.ruleWord(ctx, cmd, planned(ctx, k.s, coreapi.PlanRuleEdit, req))
 }
 
+// RulePromote plans the step of a rule up its life.
+func (k kitSession) RulePromote(ctx context.Context, cmd kit.Cmd, req model.PromoteStoredRule) int {
+	return k.s.ruleWord(ctx, cmd, planned(ctx, k.s, coreapi.PlanRulePromote, req))
+}
+
+// RuleDemote asks for the reason when it is left out, then plans the rule back
+// to proposed.
+func (k kitSession) RuleDemote(ctx context.Context, cmd kit.Cmd, req model.DemoteStoredRule) int {
+	s := k.s
+	c, ok := cmd.(*cobra.Command)
+	if !ok {
+		return s.die("the rule command was run with %T, not a cobra command", cmd)
+	}
+	qs := []prompted{{flag: "--reason", ask: "Why does it go back to proposed, on one line?", to: &req.Reason}}
+	if code, ok := s.asked(ctx, c, qs); !ok {
+		return code
+	}
+	return s.ruleStore(ctx, c, planned(ctx, s, coreapi.PlanRuleDemote, req))
+}
+
 // RuleRetire plans the retirement of a rule.
 func (k kitSession) RuleRetire(ctx context.Context, cmd kit.Cmd, req model.RetireStoredRule) int {
 	return k.s.ruleWord(ctx, cmd, planned(ctx, k.s, coreapi.PlanRuleRetire, req))
@@ -104,8 +124,13 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	}
 	plan, err := mk(root, id.Name+" <"+id.Email+">", s.p.World.Clock.Now())
 	err = coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err)
+	if r, ok := coreapi.AsRefusal(err); ok {
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+	}
 	var refused *model.RuleRefused
 	switch {
+	case errors.As(err, &refused) && refused.NotReady:
+		return s.end(ending{word: model.NotReady, what: refused.Msg, next: refused.Hint})
 	case errors.As(err, &refused):
 		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
 	case err != nil:

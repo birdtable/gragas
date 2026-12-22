@@ -103,7 +103,7 @@ func (b *ruleStoreBook) rewrite(ctx context.Context, sg ruleSigned, target ruleT
 		if kind == "edit" && before == after && len(changed) == 0 {
 			return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s holds these values already", id), Hint: "nothing to do"}
 		}
-		entry := model.HistoryEntry{Kind: kind, Entity: "rule:" + string(id), Before: &before, After: after, Changed: changed}
+		entry := model.HistoryEntry{Kind: kind, Entity: "rule:" + string(id), Before: &before, After: after, Changed: changed, Decision: target.decision}
 		return b.plan(ctx, sg, ruleChange{command: command(), summary: kind + " " + string(id), rule: row, entry: entry, writes: writes})
 	}
 	return nil, &model.RuleRefused{Msg: fmt.Sprintf("there is no rule %s", id), Hint: "list the rules with gragas status"}

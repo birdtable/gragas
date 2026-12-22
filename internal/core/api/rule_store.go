@@ -50,6 +50,8 @@ type ruleTarget struct {
 	id        model.RuleID
 	kind, cmd string
 	owner     *string
+	// decision is the slug of the decision a step stands on, "" for none.
+	decision string
 }
 
 // ruleChange is a plan before it is numbered: its command and summary, the
