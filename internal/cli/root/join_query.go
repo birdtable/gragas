@@ -51,7 +51,7 @@ func (k kitSession) QueryPaths(ctx context.Context) ([]string, error) {
 			return nil, fmt.Errorf("read the paths from standard input: %w", err)
 		}
 		if len(out) == coreapi.MaxQueryPaths {
-			return nil, &coreapi.QueryRefused{Msg: fmt.Sprintf("standard input holds more than %d paths", coreapi.MaxQueryPaths)}
+			return nil, &model.QueryRefused{Msg: fmt.Sprintf("standard input holds more than %d paths", coreapi.MaxQueryPaths)}
 		}
 		out = append(out, line)
 	}

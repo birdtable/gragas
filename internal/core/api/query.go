@@ -16,16 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// QueryRefused is a query that is not answered: a path no file of the project
-// can have, or a statement the store does not run. It ends refused.
-type QueryRefused struct {
-	Msg string
-	Err error
-}
-
-func (e *QueryRefused) Error() string { return e.Msg }
-func (e *QueryRefused) Unwrap() error { return e.Err }
-
 // Query answers q from the tables of the rulebook at root, which holds no
 // project: a query of a project's tables is refused there. A rulebook kept in
 // the old form is ErrNotReady, since the store reads tables alone, and so is
@@ -77,10 +67,10 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
 	}
 	if q.Rules {
-		return model.QueryAnswer{}, errors.Join(&QueryRefused{Msg: "the rules for a file are asked in a project, which says what its packages are; this folder holds a rulebook"}, rb.Close())
+		return model.QueryAnswer{}, errors.Join(&model.QueryRefused{Msg: "the rules for a file are asked in a project, which says what its packages are; this folder holds a rulebook"}, rb.Close())
 	}
 	a, err := guarded(ctx, rb, repo, namedAsk{q: q, name: name, files: files}, nil)
-	_, refused := errors.AsType[*QueryRefused](err)
+	_, refused := errors.AsType[*model.QueryRefused](err)
 	_, setting := errors.AsType[*settingRefused](err)
 	if refused && !setting && name != "" && readsAProject(ctx, p.Store, tables, q, name, files) {
 		err = &queryNotReady{msg: "the query reads what applies to a project, and this folder holds a rulebook and no project"}
@@ -247,12 +237,12 @@ func notAnswered(ctx context.Context, err error) error {
 	case errors.Is(err, port.ErrClosed):
 		return fmt.Errorf("run the query: %w", err)
 	case errors.Is(err, port.ErrNotSelect):
-		return &QueryRefused{Err: err, Msg: "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"}
+		return &model.QueryRefused{Err: err, Msg: "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"}
 	case errors.Is(err, context.DeadlineExceeded):
-		return &QueryRefused{Err: err, Msg: "the query ran longer than a query may"}
+		return &model.QueryRefused{Err: err, Msg: "the query ran longer than a query may"}
 	}
 	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
-		return &QueryRefused{Err: err, Msg: stop.Why}
+		return &model.QueryRefused{Err: err, Msg: stop.Why}
 	}
-	return &QueryRefused{Err: err, Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + err.Error()}
+	return &model.QueryRefused{Err: err, Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + err.Error()}
 }

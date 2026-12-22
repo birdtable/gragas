@@ -224,7 +224,7 @@ func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.Que
 
 // grouped ends the run on the rules for some files. The answer says itself
 // where it is cut and what gives the next rows.
-func grouped(s kit.Session, doc coreapi.QueryDoc, a model.QueryAnswer) int {
+func grouped(s kit.Session, doc model.QueryDoc, a model.QueryAnswer) int {
 	what := fmt.Sprintf("%s in %s", model.Plural(a.Rules.Rows, "rule"), model.Plural(a.Rules.Groups, "group"))
 	end := kit.Ending{Word: model.Done, What: what, Lead: notes(a)}
 	if s.JSON() {
@@ -256,13 +256,13 @@ func sameFrom(offset int) string {
 func form(c *cobra.Command, rules bool, in typed) error {
 	switch {
 	case !rules && in.all:
-		return &coreapi.QueryUsage{Msg: "--all goes with no SELECT: a SELECT says itself which rules it reads"}
+		return &model.QueryUsage{Msg: "--all goes with no SELECT: a SELECT says itself which rules it reads"}
 	case !rules:
 		return nil
 	case len(in.files) == 0 && !c.Flags().Changed(filesFlag):
-		return &coreapi.QueryUsage{Msg: "give a SELECT, or the files to list the rules of with --file or --files-from"}
+		return &model.QueryUsage{Msg: "give a SELECT, or the files to list the rules of with --file or --files-from"}
 	case len(in.params) != 0:
-		return &coreapi.QueryUsage{Msg: "--param names a value of a SELECT, and none is given"}
+		return &model.QueryUsage{Msg: "--param names a value of a SELECT, and none is given"}
 	}
 	return nil
 }
@@ -303,11 +303,11 @@ func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []
 func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAsk, error) {
 	q := model.QueryAsk{SQL: sql, Files: in.files, Offset: in.offset}
 	if in.offset < 0 {
-		return q, &coreapi.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of rows, 0 or more, and not %d", fromFlag, in.offset)}
+		return q, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of rows, 0 or more, and not %d", fromFlag, in.offset)}
 	}
 	if c.Flags().Changed(guardFlag) {
 		if in.guard < 1 {
-			return q, &coreapi.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of tokens, 1 or more, and not %d", guardFlag, in.guard)}
+			return q, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of tokens, 1 or more, and not %d", guardFlag, in.guard)}
 		}
 		q.Flags = map[string]int{model.SettingSizeGuard: in.guard}
 	}
@@ -323,7 +323,7 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 		return q, fmt.Errorf("read --%s: %w", filesFlag, err)
 	}
 	if from != stdin {
-		return q, &coreapi.QueryUsage{Msg: fmt.Sprintf("--files-from takes - alone, for standard input, and not %q", from)}
+		return q, &model.QueryUsage{Msg: fmt.Sprintf("--files-from takes - alone, for standard input, and not %q", from)}
 	}
 	more, err := s.QueryPaths(c.Context())
 	if err != nil {
@@ -336,8 +336,8 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 // notAnswered ends the run on a query that has no answer: one typed wrong, one
 // that is refused, or a folder whose rules cannot be read.
 func notAnswered(s kit.Session, err error, pinned bool) int {
-	var usage *coreapi.QueryUsage
-	var refused *coreapi.QueryRefused
+	var usage *model.QueryUsage
+	var refused *model.QueryRefused
 	switch {
 	case errors.As(err, &usage):
 		return s.End(kit.Ending{Word: model.Usage, What: usage.Msg, Next: coreapi.QueryHelp})

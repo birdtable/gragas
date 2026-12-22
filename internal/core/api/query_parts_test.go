@@ -50,7 +50,7 @@ func TestAQuerysPathIsReadFromTheWorkingFolder(t *testing.T) {
 				}
 				return
 			}
-			if _, ok := errors.AsType[*QueryRefused](err); !ok || !strings.Contains(err.Error(), c.refused) {
+			if _, ok := errors.AsType[*model.QueryRefused](err); !ok || !strings.Contains(err.Error(), c.refused) {
 				t.Errorf("%q = %q, %v, want a refusal that it %s", c.typed, got, err, c.refused)
 			}
 		})
@@ -79,7 +79,7 @@ func TestAQuerysParameterIsANameAndAValue(t *testing.T) {
 	} {
 		if got, err := QueryParams(typed); err == nil {
 			t.Errorf("%s: %q = %q, want a usage error", name, typed, got)
-		} else if _, ok := errors.AsType[*QueryUsage](err); !ok {
+		} else if _, ok := errors.AsType[*model.QueryUsage](err); !ok {
 			t.Errorf("%s: %q = %v, want a usage error", name, typed, err)
 		}
 	}
@@ -213,7 +213,7 @@ func TestAStoppedQuerySaysWhy(t *testing.T) {
 		"an error of no type": {errors.New("have 0 want 1"), "each $name in it has a value"},
 		"a closed store":      {port.ErrClosed, ""},
 	} {
-		got, ok := errors.AsType[*QueryRefused](notAnswered(t.Context(), c.err))
+		got, ok := errors.AsType[*model.QueryRefused](notAnswered(t.Context(), c.err))
 		if ok != (c.want != "") || ok && !strings.Contains(got.Msg, c.want) {
 			t.Errorf("%s: %+v, want a refusal with %q", name, got, c.want)
 		}
@@ -234,7 +234,7 @@ func TestARefusedQueryHidesAListedName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, ok := errors.AsType[*QueryRefused](maskQueryErr(names, &QueryRefused{Msg: "no table zorbquux", Err: errors.New("at zorbquux")}))
+	got, ok := errors.AsType[*model.QueryRefused](maskQueryErr(names, &model.QueryRefused{Msg: "no table zorbquux", Err: errors.New("at zorbquux")}))
 	if !ok || got.Msg != "no table <name>" || strings.Contains(got.Err.Error(), "zorbquux") {
 		t.Errorf("the refusal = %+v, want the name hidden in both", got)
 	}
@@ -250,7 +250,7 @@ func TestAQueryIsAskedAboutAtMostMaxQueryPaths(t *testing.T) {
 		t.Errorf("%d paths: %d read, %v; want all of them", MaxQueryPaths, len(got), err)
 	}
 	_, err := queryPaths(append(asked, "a"), "", "")
-	if _, ok := errors.AsType[*QueryRefused](err); !ok {
+	if _, ok := errors.AsType[*model.QueryRefused](err); !ok {
 		t.Errorf("%d paths: %v, want the query refused", MaxQueryPaths+1, err)
 	}
 }

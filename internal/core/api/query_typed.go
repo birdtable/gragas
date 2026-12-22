@@ -25,11 +25,6 @@ func queryName(name string) bool {
 	return name != ""
 }
 
-// QueryUsage is a query that was not typed as one can be: it ends usage.
-type QueryUsage struct{ Msg string }
-
-func (e *QueryUsage) Error() string { return e.Msg }
-
 // QueryParams reads each text, typed as name=value, as a parameter.
 func QueryParams(typed []string) ([]model.QueryParam, error) {
 	var out []model.QueryParam
@@ -38,13 +33,13 @@ func QueryParams(typed []string) ([]model.QueryParam, error) {
 		name, value, ok := strings.Cut(t, "=")
 		switch {
 		case !ok:
-			return nil, &QueryUsage{Msg: fmt.Sprintf("--param takes name=value, and %q has no equals sign", t)}
+			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param takes name=value, and %q has no equals sign", t)}
 		case !queryName(name):
-			return nil, &QueryUsage{Msg: fmt.Sprintf("--param %q is not a name: a name is lower-case letters, digits and underscores, a letter first", name)}
+			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param %q is not a name: a name is lower-case letters, digits and underscores, a letter first", name)}
 		case name == model.QueryFiles:
-			return nil, &QueryUsage{Msg: "--param cannot be named files: $files is the list of the paths given with --file or --files-from"}
+			return nil, &model.QueryUsage{Msg: "--param cannot be named files: $files is the list of the paths given with --file or --files-from"}
 		case seen[name]:
-			return nil, &QueryUsage{Msg: fmt.Sprintf("--param %s is given twice", name)}
+			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param %s is given twice", name)}
 		}
 		seen[name] = true
 		out = append(out, model.QueryParam{Name: name, Value: value})
@@ -61,11 +56,11 @@ func queryPaths(asked []string, here, folder string) ([]string, error) {
 		return nil, nil
 	}
 	if len(asked) > MaxQueryPaths {
-		return nil, &QueryRefused{Msg: fmt.Sprintf("a query is asked about at most %d paths", MaxQueryPaths)}
+		return nil, &model.QueryRefused{Msg: fmt.Sprintf("a query is asked about at most %d paths", MaxQueryPaths)}
 	}
 	out := make([]string, 0, len(asked))
 	for _, a := range asked {
-		refuse := func(why string) error { return &QueryRefused{Msg: fmt.Sprintf("the path %q %s", a, why)} }
+		refuse := func(why string) error { return &model.QueryRefused{Msg: fmt.Sprintf("the path %q %s", a, why)} }
 		rel := path.Join(here, a)
 		switch {
 		case a == "":

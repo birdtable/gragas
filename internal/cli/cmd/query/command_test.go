@@ -69,7 +69,7 @@ func exec(t *testing.T, s *session, args ...string) {
 
 // refusing is a session whose store runs nothing, so a run ends on what it asked.
 func refusing() *session {
-	return &session{book: true, err: &coreapi.QueryRefused{Msg: "not run"}}
+	return &session{book: true, err: &model.QueryRefused{Msg: "not run"}}
 }
 
 // TestAQueryHandsOnItsFlagsAsTheyWereTyped: each --file, the lines of standard
@@ -115,7 +115,7 @@ func TestAQueryEndsOnTheWordOfItsError(t *testing.T) {
 		"an empty param":            {nil, []string{"SELECT 1", "--param", ""}, "", model.Usage},
 		"a param given twice":       {nil, []string{"SELECT 1", "--param", "a=1", "--param", "a=2"}, "", model.Usage},
 		"a file for standard input": {nil, []string{"SELECT 1", "--files-from", "list.txt"}, "", model.Usage},
-		"a refused statement":       {fmt.Errorf("run: %w", &coreapi.QueryRefused{Msg: "no"}), []string{"SELECT 1"}, "project", model.Refused},
+		"a refused statement":       {fmt.Errorf("run: %w", &model.QueryRefused{Msg: "no"}), []string{"SELECT 1"}, "project", model.Refused},
 		"rules that are not ready":  {fmt.Errorf("%w: a bundle", coreapi.ErrNotReady), []string{"SELECT 1"}, "project", model.NotReady},
 		"no rulebook":               {coreapi.ErrNoBook, []string{"SELECT 1"}, "project", model.NotReady},
 		"a disk that fails":         {errors.New("read"), []string{"SELECT 1"}, "project", model.Failed},
@@ -154,7 +154,7 @@ func TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame(t *testing.T) {
 		"not ready, and no cause is known":       {session{err: coreapi.ErrNotReady}, nil, model.NotReady, exit.NotReady},
 		"a run that writes the rulebook":         {session{err: &coreapi.OpenRecordError{Busy: "a run writes"}}, nil, model.Busy, exit.Busy},
 		"a run that never closed":                {session{err: &coreapi.OpenRecordError{Run: "r"}}, nil, model.NotReady, exit.NotReady},
-		"a query not in the tables' language":    {session{err: &coreapi.QueryRefused{Msg: "no"}}, nil, model.Refused, exit.Refused},
+		"a query not in the tables' language":    {session{err: &model.QueryRefused{Msg: "no"}}, nil, model.Refused, exit.Refused},
 		"a param typed wrong":                    {session{}, []string{"--param", "=1"}, model.Usage, exit.Usage},
 		"a disk that fails":                      {session{err: errors.New("read")}, nil, model.Failed, exit.Failed},
 		"a refusal that could not be said":       {session{mute: true, answer: model.QueryAnswer{Refused: "no kind is declared"}}, nil, model.Refused, exit.Failed},

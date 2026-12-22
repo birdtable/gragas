@@ -45,7 +45,7 @@ func TestAHookGoesOnOnlyWhereNoRulesAreThereYet(t *testing.T) {
 		"a release that is refused":    {&ParentError{Msg: "changed", Err: &release.Refused{Cause: release.FileChanged}}, false},
 		"a rulebook the store refuses": {storeNotReady(port.ErrRulebookRefused), false},
 		"two rulebooks":                {ErrTwoBooks, false},
-		"a query the store refuses":    {&QueryRefused{Msg: "no"}, false},
+		"a query the store refuses":    {&model.QueryRefused{Msg: "no"}, false},
 		"an open run":                  {&OpenRecordError{}, false},
 		"a store that did not close":   {errors.Join(yaml, errNotClosed), false},
 		"not ready with no cause":      {ErrNotReady, false},

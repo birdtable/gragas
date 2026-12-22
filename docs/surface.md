@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:7f8891cf431fd46894c829375f1b187bee3b05f038cdb83dff1251288e94fbf6`
+Listing digest: `sha256:1149e7b60650189a967e581e504e5eedc6ce106ac258246f8ac22f2b7641ac63`
 
-Listing sum: `d5dfac478d7ba52104db11db08bad733453adf5173ec2d7022feb793dc540516`
+Listing sum: `e301318417f54cd405fac1e88cdc90af335c62177288b9c30d46666f20192997`
 
 ## internal/port
 
@@ -200,7 +200,7 @@ Listing sum: `d5dfac478d7ba52104db11db08bad733453adf5173ec2d7022feb793dc540516`
 
 ## internal/model
 
-820 exported names.
+831 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -407,6 +407,7 @@ Listing sum: `d5dfac478d7ba52104db11db08bad733453adf5173ec2d7022feb793dc540516`
 - `ErrOtherProgram` (var) **experimental** - ErrOtherProgram is a line to paste whose first word is a program other than gragas, for a shell that is not POSIX.
 - `ErrRange` (var) **experimental** - ErrRange is a tool version range that does not parse or holds no version.
 - `ErrUnknownWord` (var) **experimental** - ErrUnknownWord is a closing built with a word outside the eight.
+- `Error` (type) **experimental**: `` struct{Kind string `json:"kind"`; Msg string `json:"msg"`; Hint string `json:"hint,omitempty"`} `` - Error is why a run did not get there: its kind, from the exit code, the message and the line to type.
 - `Every` (const) **experimental**: `Scope = "every"` - Every is both.
 - `ExcludeRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - ExcludeRule is the request of rule exclude: an overlay drops a rule of its parent, on a decision (S4).
 - `ExcludedBy` (type) **experimental**: `` struct{Overlay string `json:"overlay"`; Decision string `json:"decision"`} `` - ExcludedBy names the overlay that dropped a rule and the decision that says why.
@@ -752,12 +753,22 @@ Listing sum: `d5dfac478d7ba52104db11db08bad733453adf5173ec2d7022feb793dc540516`
 - `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Undecided int; Refused string; Findings []Finding; Cut *QueryCut; Rules *QueryRules}` - QueryAnswer is what the store answered.
 - `QueryAsk` (type) **experimental**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int; Rules bool; All bool; JSON bool; Next func(offset int) string}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
 - `QueryCut` (type) **experimental**: `struct{From, Total int; Tokens, Limit int; NextHidden bool}` - QueryCut is the part of an answer that the size guard let through.
+- `QueryDoc` (type) **experimental**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Command string `json:"command"`; Word string `json:"word"`; Dir string `json:"dir"`; Release string `json:"release"`; Columns []string `json:"columns"`; Rows [][]any `json:"rows"`; UndecidedRules int `json:"undecided_rules"`; Undeclared []QueryDocUndeclared `json:"undeclared"`; Error *Error `json:"error,omitempty"`; Findings []QueryDocFinding `json:"findings"`; Cut *QueryDocCut `json:"cut,omitempty"`; Rules any `json:"rules,omitempty"`} `` - QueryDoc is a query's answer as the document under --json.
+- `QueryDocCut` (type) **experimental**: `` struct{From int `json:"from"`; Total int `json:"total_rows"`; LeftOut int `json:"left_out"`; Tokens int `json:"tokens"`; Limit int `json:"limit"`; Next string `json:"next"`} `` - QueryDocCut is the part of an answer that Rows holds.
+- `QueryDocFinding` (type) **experimental**: `` struct{File string `json:"file"`; Line int `json:"line"`; Message string `json:"message"`} `` - QueryDocFinding is one finding of the project's settings file.
+- `QueryDocUndeclared` (type) **experimental**: `` struct{Dimension string `json:"dimension"`; WhenMissing string `json:"when_missing"`; Tags []string `json:"tags"`; DeclaredIn string `json:"declared_in"`} `` - QueryDocUndeclared is a dimension the rulebook asks for a tag of, and the project declares none.
 - `QueryFiles` (const) **experimental**: `= "files"` - QueryFiles is the name a query reads the paths it was given by, as the list $files.
 - `QueryParam` (type) **experimental**: `struct{Name, Value string}` - QueryParam is one value of a query and the name it is bound to.
+- `QueryRefused` (type) **experimental**: `struct{Msg string; Err error}` - QueryRefused is a query that is not answered: a path no file of the project can have, or a statement the store does not run.
+- `QueryRefused.Error` (method) **experimental**: `func() string`
+- `QueryRefused.Unwrap` (method) **experimental**: `func() error`
 - `QueryRules` (type) **experimental**: `struct{Text []byte; Rows, Groups int}` - QueryRules is the rules for some files, rendered and held to the size guard.
+- `QuerySchema` (const) **experimental**: `= 1` - QuerySchema is the schema number of QueryDoc.
 - `QueryStopped` (type) **experimental**: `struct{Why string; Err error}` - QueryStopped is Rulebook.Select's error for a statement that was run and did not answer: one the engine refuses, such as a table that is not there, or one past a limit.
 - `QueryStopped.Error` (method) **experimental**: `func() string`
 - `QueryStopped.Unwrap` (method) **experimental**: `func() error`
+- `QueryUsage` (type) **experimental**: `struct{Msg string}` - QueryUsage is a query that was not typed as one can be: it ends usage.
+- `QueryUsage.Error` (method) **experimental**: `func() string`
 - `Reads` (type) **experimental**: `struct{What string}` - Reads is a line saying what the run read, such as the folder.
 - `Reason` (type) **experimental**: `string` - Reason is why a cell was not run, as the contract's proof result names it.
 - `ReasonLimitHit` (const) **experimental**: `Reason = "limit hit"` - The reasons a cell was not run.
@@ -2129,3 +2140,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `05eeffacfb0b91d6c723b49a039089b14a5472bc5f8e5c9e7094c7a469ec80ca` the joined surface of the rules for a file with the query's name and size guard: gragas query takes a saved query by name beside --file, and says where a rule is excepted. Experimental.
 - step `acc386a847b5d109fd93186aca7114d907052b8aa089c1d4127cb7d689ec41d0` the joined surface of the rules for a file with refuse or warn: the answer for files carries the rules not decided, and no longer the packages that lack a tag. Experimental.
 - step `b96e702981faae50a937fb56fb119b1ca281e435a6587a8f415ec581d774bd83` model.Binding.Place, the n of a binding's row where a table leaves a gap in it, which the standing rows name the binding by. Experimental.
+- step `a506f30aff80efc747ccc4e491c32e48bbfe26cd0cdbdcb9f628cf8b0a350107` the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental.
