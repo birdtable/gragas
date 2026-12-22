@@ -67,6 +67,11 @@ func Inputs(j Job, c Case) model.Digest {
 		part(f.Path)
 		part(string(f.Data))
 	}
+	// added to the key only for a job that links a folder, so the cells of
+	// every other job keep the digest they have
+	for _, p := range j.Resolved {
+		part("resolved " + p)
+	}
 	var beside []Case
 	if places(c) {
 		beside = slices.DeleteFunc(slices.Clone(j.Cases), func(m Case) bool { return !places(m) })

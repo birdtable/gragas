@@ -127,8 +127,8 @@ github.com/birdtable/go-proc v0.33.0 h1:cU0Jj8A56sDFfyleuE+XSIZeuKuUU/LMSUAbA0IA
 github.com/birdtable/go-proc v0.33.0/go.mod h1:KmersJyA2TGw5I1zJLi97iBZGgnBT81IzsnTlj975uQ=
 github.com/birdtable/go-testkit v0.3.1 h1:ochpuiBPj29SIwpVeYqNWOfkxef0nlWREzKcgM3N6DU=
 github.com/birdtable/go-testkit v0.3.1/go.mod h1:4NZgsg8gJU/2MwyYv8MyJO9sh2j+rjGyPmcYfVS0Lz8=
-github.com/birdtable/hatch v0.22.0 h1:ru5+N70MaIe/F3n67SV2onb4i6YjSV0+z1esYjkrkpQ=
-github.com/birdtable/hatch v0.22.0/go.mod h1:92xWfypRK5NQTqRfeGdizHj3NYTySIdJVDIdwVDAx4E=
+github.com/birdtable/hatch v0.22.1 h1:TQjWjoX0/0zKVtNfYV/gPO2Fs0Er3WPVo3mk6Chye1Q=
+github.com/birdtable/hatch v0.22.1/go.mod h1:92xWfypRK5NQTqRfeGdizHj3NYTySIdJVDIdwVDAx4E=
 github.com/bitfield/gotestdox v0.2.2 h1:x6RcPAbBbErKLnapz1QeAlf3ospg8efBsedU93CDsnE=
 github.com/bitfield/gotestdox v0.2.2/go.mod h1:D+gwtS0urjBrzguAkTM2wodsTQYFHdpx8eqRJ3N+9pY=
 github.com/bodgit/plumbing v1.3.0 h1:pf9Itz1JOQgn7vEOE7v7nlEfBykYqvUYioC61TwWCFU=

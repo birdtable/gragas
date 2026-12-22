@@ -315,7 +315,7 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   },
   {
     "name": "file_rules",
-    "sql": "SELECT fs.path, rs.rule_id, fs.scope_id\nFROM file_scopes fs JOIN rule_scopes rs USING (scope_id)\nWHERE NOT EXISTS (SELECT 1 FROM exemptions e WHERE e.rule_id = rs.rule_id AND (\n  EXISTS (SELECT 1 FROM file_scopes x WHERE x.path = fs.path AND x.scope_id = e.scope_id)\n  OR EXISTS (SELECT 1 FROM package_scopes x JOIN files f USING (package_id) WHERE f.path = fs.path AND x.scope_id = e.scope_id)))"
+    "sql": "SELECT path, rule_id, scope_id\nFROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (\n  SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)\n  UNION ALL SELECT fs.path, e.rule_id, fs.scope_id, true FROM file_scopes fs JOIN exemptions e USING (scope_id)\n  UNION ALL SELECT f.path, e.rule_id, ps.scope_id, true FROM package_scopes ps JOIN exemptions e USING (scope_id) JOIN files f USING (package_id)))\nWHERE NOT is_exempt"
   },
   {
     "name": "package_rules",
