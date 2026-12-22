@@ -68,10 +68,10 @@ func lintPin(doc *ordered.Map) (says string, sums []string, err error) {
 }
 
 // pinnedLint puts the golangci-lint the gate runs first on this test's PATH:
-// the .tools/bin copy make tools places, held to tools.yaml's pin by the
+// the .tools/bin copy task tools places, held to tools.yaml's pin by the
 // sha256 of its program and by what its version run says. A command names
 // golangci-lint, and lint checks that the name found this copy, so a verdict
-// here holds for the binary make lint runs and never for one that happens to
+// here holds for the binary task lint runs and never for one that happens to
 // be on the PATH.
 func pinnedLintPath(t *testing.T) string {
 	t.Helper()

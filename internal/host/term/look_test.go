@@ -15,8 +15,7 @@ import (
 
 // looks is the two forms the goldens hold: plain, what a pipe gets, and
 // accessible, which paints nothing and leaves the banner out. Both are drawn
-// at the width each test gives them (cli.environment.2); the pty runs at 80
-// are M0b-12.
+// at the width each test gives them (cli.environment.2).
 func looks() map[string]term.Look {
 	return map[string]term.Look{
 		"plain":      {},
