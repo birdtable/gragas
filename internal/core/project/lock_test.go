@@ -188,6 +188,41 @@ func TestTheLockIsRefusedWhenItIsNotOneCanonicalLine(t *testing.T) {
 	}
 }
 
+// TestTheLockRefusesAMemberMissingOrNull: a lock names every member, so one
+// left out, or null, is refused, an empty commit's among them: read as empty,
+// it would write back to other bytes.
+func TestTheLockRefusesAMemberMissingOrNull(t *testing.T) {
+	t.Parallel()
+	const least = `{"commit":"","files":[],"fingerprint":"0","format":1,"plugins":[],"release":"0","tools":[],"version":"0.0.0"}` + "\n"
+	if _, err := project.ReadLockRecord(project.LockPath, []byte(least)); err != nil {
+		t.Fatalf("the lock with every member: %v", err)
+	}
+	for _, c := range []struct{ member, says string }{
+		{`"commit":""`, "a member is missing or null"},
+		{`"files":[]`, "are each a list"},
+		{`"fingerprint":"0"`, "fingerprint is empty"},
+		{`"format":1`, "format is missing"},
+		{`"plugins":[]`, "are each a list"},
+		{`"release":"0"`, "release is empty"},
+		{`"tools":[]`, "are each a list"},
+		{`"version":"0.0.0"`, "not a semantic version"},
+	} {
+		name, _, _ := strings.Cut(c.member, ":")
+		out := strings.Replace(strings.Replace(least, c.member+",", "", 1), ","+c.member, "", 1)
+		for how, in := range map[string]string{"missing": out, "null": strings.Replace(least, c.member, name+":null", 1)} {
+			t.Run(strings.Trim(name, `"`)+" "+how, func(t *testing.T) {
+				t.Parallel()
+				if in == least {
+					t.Fatal("the case leaves the lock as it was")
+				}
+				if fe := lockRefused(t, []byte(in)); !strings.Contains(fe.Msg, c.says) {
+					t.Errorf("refused as %q, want it to say %q", fe.Msg, c.says)
+				}
+			})
+		}
+	}
+}
+
 // FuzzReadLockRecord: any bytes are read to a lock that writes back to the
 // same bytes, or refused as a *FileError; never a panic, never a lock read
 // that the writer will not write.

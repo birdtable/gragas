@@ -33,6 +33,7 @@ func answers(op plugin.Op) []plugin.Code {
 		plugin.OpFindings: {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
 		plugin.OpRank:     {plugin.CodeUnsupported, plugin.CodeBug},
 		plugin.OpPreset:   {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
+		plugin.OpMerge:    {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
 	}[op]
 }
 
@@ -216,6 +217,34 @@ func (c *Codec) DecodePreset(data []byte, mark string) (plugin.PresetResponse, e
 		}
 		if mark != "" && !strings.Contains(firstLine(f.Text), mark) {
 			return out, &plugin.AnswerError{Path: at + "/text", Why: "does not hold the mark in its first line"}
+		}
+	}
+	return out, nil
+}
+
+// DecodeMerge reads the answer to a merge request: the files sorted by path,
+// each once, each path one of the contract. A merge that is not done (merged
+// false) names no file.
+func (c *Codec) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
+	out, err := answer[plugin.MergeResponse](c, data, plugin.OpMerge, 0)
+	if err != nil {
+		return out, err
+	}
+	if !out.Merged && len(out.Files) > 0 {
+		return out, &plugin.AnswerError{Path: "/ok/files", Why: "names files for a merge that is not done"}
+	}
+	for i, f := range out.Files {
+		at := "/ok/files/" + strconv.Itoa(i)
+		if why := c.rules.pathFault(f.Path); why != "" {
+			return out, &plugin.AnswerError{Path: at + "/path", Why: why}
+		}
+		if i > 0 {
+			switch strings.Compare(out.Files[i-1].Path, f.Path) {
+			case 0:
+				return out, &plugin.AnswerError{Path: at + "/path", Why: "repeats the path of the file before it"}
+			case 1:
+				return out, &plugin.AnswerError{Path: at + "/path", Why: "is out of order: files are sorted by path, as UTF-8 bytes"}
+			}
 		}
 	}
 	return out, nil
