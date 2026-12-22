@@ -90,12 +90,12 @@ func NestedAbove(tree port.Tree, names port.FileNames, l Loaded, dir string) Nes
 }
 
 // InNested is a path of a nested project asked for from the outer one, which
-// does not answer for it.
+// neither answers for it nor records it.
 type InNested struct {
 	// Path is the path, and Folder the nested project's, both from the
 	// repository's root.
 	Path, Folder string
-	// Line are the words of the command that answers, typed in Folder.
+	// Line are the words of the command to type in Folder.
 	Line []string
 }
 
