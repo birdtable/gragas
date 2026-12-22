@@ -63,6 +63,7 @@ TestThePtyProve
 TestThePtyRefusal
 TestTheRuleCommandGoldens
 TestTheRuleEditAndRetireGoldens
+TestTheRulePromoteAndDemoteGoldens
 TestTheSchemaGoldens
 TestTheStatusCaseGoldens
 TestTheStatusGoldens
