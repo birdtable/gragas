@@ -91,7 +91,7 @@ func (f ProjectInit) replacing(ctx context.Context, p port.Ports, root model.Roo
 	}
 	if old.Version == f.Version && old.Source == f.Source {
 		return f, &apply.NotReadyError{
-			Reason: fmt.Sprintf("release %s of %s holds no bundle, and it is the one %s names already: a project is set up on a built release", f.Version, f.Rulebook, projectPinPath),
+			Reason: fmt.Sprintf("release %s of %s holds no bundle, and it is the one %s names already: %s", f.Version, f.Rulebook, projectPinPath, release.MadeFirst),
 			Hint:   "gragas init --version <a built release>, once the maintainer of " + f.Rulebook + " has made one",
 		}
 	}

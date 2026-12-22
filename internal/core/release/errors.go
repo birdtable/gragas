@@ -59,7 +59,14 @@ type Refused struct {
 	Cause Cause
 	// Msg is the sentence that names what was seen.
 	Msg string
+	// NotBuilt says nothing in the release shows that it was made with
+	// gragas release. Msg then holds MadeFirst.
+	NotBuilt bool
 }
+
+// MadeFirst is the next step over a release that does not show it was made
+// with gragas release. Every refusal of such a release says it.
+const MadeFirst = "a project is set up on a release made with gragas release, and this version states none, so the rulebook's owner makes one first"
 
 func (e *Refused) Error() string { return e.Msg }
 
@@ -68,6 +75,21 @@ func (e *Refused) Word() model.Word { return model.Refused }
 
 func refuse(c Cause, format string, args ...any) *Refused {
 	return &Refused{Cause: c, Msg: fmt.Sprintf(format, args...)}
+}
+
+// notBuilt refuses a release that does not show it was made with gragas
+// release: what was seen, then MadeFirst.
+func notBuilt(c Cause, format string, args ...any) *Refused {
+	return &Refused{Cause: c, Msg: fmt.Sprintf(format, args...) + ": " + MadeFirst, NotBuilt: true}
+}
+
+// notStated is notBuilt for a tag that states no fingerprint. Its tree may be
+// a built release all the same, so it also names the flag for a person who has
+// the hash from the owner.
+func notStated(c Cause, format string, args ...any) *Refused {
+	r := notBuilt(c, format, args...)
+	r.Msg += "; --content-hash is for somebody who knows that this one was built and has its hash from the owner"
+	return r
 }
 
 // NotReady is a release, or a withdrawn list, of a version newer or older

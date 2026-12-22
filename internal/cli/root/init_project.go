@@ -114,6 +114,12 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if cmd.Flags().Changed("version") || versionAsked {
 		version = f.version
 	}
+	// a version no flag gave is in the lines, so the line to apply is for the
+	// release the plan shows, though a newer one is made in between
+	fill := map[string][]string{}
+	if versionAsked {
+		fill["version"] = []string{version}
+	}
 	form := coreapi.ProjectInit{
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds,
@@ -123,7 +129,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err := form.Check(world); err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, nil))
+	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, fill))
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
