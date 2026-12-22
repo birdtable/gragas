@@ -1,7 +1,0 @@
-kind: Added
-body: >-
-  **`gragas init` names the network block's setting where a tool needs it.** When a tool of `--tools` runs only behind
-  the block, the settings file has no `sandbox` key and the block works on this machine, init says one line: what to
-  write, in which file, and what the setting allows. It asks nothing and changes no settings file, and `--json` is as
-  it was. `sandbox: none` in the settings file is an answer, and init then says nothing.
-time: 2026-12-22T20:10:00Z

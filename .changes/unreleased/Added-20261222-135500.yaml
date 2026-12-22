@@ -1,3 +1,0 @@
-kind: Added
-body: '**`gragas explorer --packaging <standalone|iframe> --out <folder>` writes the explorer for a rulebook into a folder.** In a project it shows the rules of the pinned release, in a rulebook its own files, marked unreleased. In a project with `.gragas/report.json`, the standalone build carries it for the here view. The next write replaces only the files `rendering-manifest.json` names.'
-time: 2026-12-22T13:55:00.000000000+01:00

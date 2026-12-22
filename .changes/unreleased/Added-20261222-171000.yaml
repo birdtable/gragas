@@ -1,3 +1,0 @@
-kind: Added
-body: '**check compares ast-grep''s rules.** `gragas check` in a project reads the rule files that `ruleDirs` of `sgconfig.yml` names, and lists a bound rule that is missing, weaker or different, where it said that no reader was held for the tool.'
-time: 2026-12-22T17:10:00Z

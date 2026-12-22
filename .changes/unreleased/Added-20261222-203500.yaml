@@ -1,6 +1,0 @@
-kind: Added
-body: >-
-  **status and explain say which rules the project's own check holds.** A rule
-  held by a command named in .gragas/checks.json is no longer told as held by no
-  tool; gragas neither runs the command nor proves what it finds.
-time: 2026-12-22T20:35:00Z

@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  A rule first put on trial in a release made by `gragas release` can now be made
-  active. `gragas rule promote`, `gragas check` and `gragas query` count that release
-  for the rule's trial.
-time: 2026-12-22T23:30:00.00000Z
