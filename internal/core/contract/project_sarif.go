@@ -40,6 +40,8 @@ func projectText(k model.GateKind) string {
 		return "A baseline's count is above the one the merge base holds"
 	case model.GateNoBuildInstalled:
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
+	case model.GateUnreadRecord:
+		return "A waivers or baselines file of an earlier gragas is no longer read"
 	default:
 		return ""
 	}

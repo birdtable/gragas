@@ -31,6 +31,7 @@ type (
 		DecisionRequired      bool     `json:"decision_required"`
 		TrialReleases         int      `json:"trial_releases"`
 		ReviewDays            int      `json:"review_days"`
+		MinEngine             string   `json:"min_engine"`
 		LicenceRules          string   `json:"licence_rules"`
 		LicenceCheckerCode    *string  `json:"licence_checker_code"`
 		LicencePresets        *string  `json:"licence_presets"`
@@ -105,6 +106,7 @@ func initRows(f model.InitForm) map[string][]any {
 			RuleFileDimensions: []string{"layer", "part", "concern"}, DocsURL: orNull(f.DocsURL),
 			Contribution: string(g.Contribution), CheckerSecondReviewer: g.CheckerSecondReviewer, CheckerProof: orNull(string(g.CheckerProof)),
 			DecisionRequired: g.DecisionRequired, TrialReleases: g.TrialReleases, ReviewDays: g.ReviewDays,
+			MinEngine:    model.FormatEngine,
 			LicenceRules: f.Licences.Rules, LicenceCheckerCode: orNull(f.Licences.CheckerCode), LicencePresets: orNull(f.Licences.Presets),
 		}},
 		"dimensions.jsonl": {

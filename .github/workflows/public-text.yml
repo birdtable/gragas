@@ -5,7 +5,7 @@ name: public-text
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
-# birdtable/ci's standard concurrency block, skein's: a newer run of a drain's ready pull request, or of
+# birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
 # group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
 # for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor

@@ -113,6 +113,9 @@ type Extends struct {
 	Version string `json:"version"`
 	// Source is where releases come from. Decides.
 	Source string `json:"source,omitempty"`
+	// SourceRefused says a release's bundle named a source in a form no
+	// release carries. It is not read, and nothing is fetched from it.
+	SourceRefused bool `json:"-"`
 	// ContentHash is the content hash of the pinned release, in the form
 	// internal/digest writes, given by the maintainer (init asks for it, S67).
 	// Decides: a fetched release that does not hash to it is refused.
@@ -171,6 +174,11 @@ type Tested struct {
 	// semantic-version text. Decides.
 	MinEngine string `json:"min_engine"`
 }
+
+// NamesTools says t names a tool version. A set that names none, one of
+// min_engine alone among them, asks for no proof and holds no found version,
+// as no set at all.
+func (t *Tested) NamesTools() bool { return t != nil && len(t.Tools) > 0 }
 
 // Version is one named thing at one version.
 type Version struct {

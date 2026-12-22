@@ -135,6 +135,26 @@ func TestTheValidateGoldens(t *testing.T) {
 			})
 		}
 	}
+	// A rulebook of tables with one line written by hand, which --apply rewrites.
+	t.Run("validate-apply-80", func(t *testing.T) {
+		dir := newFolder(t)
+		if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+		path := filepath.Join(dir, "rulebook.jsonl")
+		was, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(was), `{"`, `{ "`, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r := validateRun(t, dir, "80", "--apply")
+		if now, err := os.ReadFile(path); r.code != 0 || err != nil || string(now) != string(was) {
+			t.Errorf("exit %d, %v, the file holds %q\n%s%s", r.code, err, now, r.stdout, r.stderr)
+		}
+		uitest.Golden(t, "validate-apply-80", transcript([]string{"validate", "--apply"}, r))
+	})
 }
 
 // TestValidateJSONCarriesTheSameWordsAndTheContractVersion: one document on
