@@ -16,13 +16,13 @@ import (
 // bits, an owner not in the form of an account (go-files' Account), and a revoke from a macOS or
 // NFSv4 list whose entries take more than a name to remove.
 //
-// An icacls step is quoted for shell.Windows, go-console's one answer that cmd
+// An icacls step is quoted for shell.Windows, go-shell's one answer that cmd
 // and PowerShell both read as the same one command:
 // no bare `;`, `&` or `|` splits it in the shell a person pasted it into. chmod
-// and chown are quoted for a POSIX shell. A step go-console quotes for neither,
+// and chown are quoted for a POSIX shell. A step go-shell quotes for neither,
 // a path holding a per-cent cmd expands or a character no shell carries as
 // itself, is no line at all, and so is the whole fix: every line printed is one
-// go-console quoted and so reads back as its step, and the caller says in words
+// go-shell quoted and so reads back as its step, and the caller says in words
 // what to do in its place, as before (a step printed with its path's
 // separators bare would run part of the path when pasted).
 // go-files adds no privilege word, so an administrator's step takes a sudo word

@@ -167,7 +167,7 @@ func requiredSettings() []string {
 // what a revision, a merge base or a patch adds. The preset
 // holds each as the repository does, absent or not, and each is absent or
 // set to nothing (TestNoSilencerSettingIsHeld). Last is warn-unused, which
-// silences nothing: it is compared here.
+// silences nothing and both files hold as true: it is compared here.
 func absentSettings() []string {
 	return append(silencerSettings(), "linters.exclusions.warn-unused")
 }
@@ -488,20 +488,20 @@ func TestAPresetThatSilencesMoreIsDrift(t *testing.T) {
 // TestRepotestIsSparedOnlyWhatATestFileIs (cli.process.1, supply.scans.3,
 // arch.shared.8): internal/repo/repotest, test support imported from _test.go
 // files only, is spared the findings its helpers make that a _test.go file is
-// spared, starting go and task and reading and writing by a variable path,
-// and nothing more: it lists a tree through host/fs, so the walk ban, the
-// strict YAML reader and G204 still hold it. Planted failure: a product
+// spared, reading and writing by a variable path, and nothing more: it lists
+// a tree through host/fs and starts no program by os/exec, so the walk ban,
+// the exec ban, the strict YAML reader and G204 still hold it. Planted failure: a product
 // package making the same calls, and a folder below repotest, are held.
 func TestRepotestIsSparedOnlyWhatATestFileIs(t *testing.T) {
 	t.Parallel()
 	rules := exclusions(t)
 	spared := []string{
-		"cli.process.1: a program starts through the runner, not exec.Command or exec.CommandContext",
 		"G122: Filesystem operation in filepath.Walk/WalkDir callback uses race-prone path",
 		"G304: Potential file inclusion via variable",
 		"G703: Path traversal via taint analysis",
 	}
 	held := []string{
+		"cli.process.1: a program starts through the runner, not exec.Command or exec.CommandContext",
 		"arch.shared.8: walk belongs to internal/host/fs; use its Tree.List",
 		"gates.readers.1: a gate or repo reader refuses a duplicate key; read with ordered.ParseStrict",
 		g204,

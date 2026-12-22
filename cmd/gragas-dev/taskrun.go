@@ -149,6 +149,7 @@ type progRun struct {
 	name, dir      string
 	args, env      []string
 	timeout        time.Duration
+	stdin          io.Reader
 	stdout, stderr io.Writer
 }
 
@@ -161,7 +162,7 @@ func (r progRun) do(ctx context.Context) (proc.Result, error) {
 	}
 	res, err := proc.Run(ctx, proc.Cmd{
 		Path: path, Args: r.args, Dir: r.dir, Env: r.env,
-		Stdout: r.stdout, Stderr: r.stderr,
+		Stdin: r.stdin, Stdout: r.stdout, Stderr: r.stderr,
 		Timeout: r.timeout, MaxOutput: runOutput, Drain: proc.DefaultDrain,
 	})
 	if err != nil {
