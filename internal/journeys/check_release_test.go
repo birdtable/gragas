@@ -1,0 +1,76 @@
+package journeys
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+// taskBound rewrites the one rung 0 binding the base part has, golangci-lint's
+// errorlint, to hold the gate task, which check judges with no plugin, and
+// moves its proof cell with it.
+func taskBound(t *testing.T, s builtSource) {
+	t.Helper()
+	const (
+		errs = "core/base/rules/errors.yaml"
+		grid = "proof/grid.json"
+	)
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), "- tool: golangci-lint\n        target: config\n        key: errorlint\n",
+		"- tool: task\n        target: config\n        key: gate\n", 1))
+	write(t, s.book, grid, replaced(t, read(t, s.book, grid), "base.errors.1/golangci-lint/errorlint", "base.errors.1/task/gate", 1))
+	commitAll(t, s.book, s.env)
+}
+
+// gateTaskfile is a Taskfile that holds the task taskBound binds, and
+// noGateTaskfile is one that does not.
+const (
+	gateTaskfile   = "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n"
+	noGateTaskfile = "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n"
+)
+
+// builtProject is a project that init pinned to one release of the base
+// fixture, as gragas release built it and release tag published it, its book
+// edited by each of edits.
+func builtProject(t *testing.T, edits ...func(*testing.T, builtSource)) (dir string, env map[string]string) {
+	t.Helper()
+	env = ruleEnv(t)
+	shortFolders(t, env)
+	source := newBuiltSource(t, env)
+	taskBound(t, source)
+	for _, edit := range edits {
+		edit(t, source)
+	}
+	built := source.release(t, "")
+	dir = newFolder(t)
+	ends(t, "init from the built release", run(t, dir, env, "init", "--kind", "project", "--rulebook", built.name,
+		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--parts", "base", "--apply"), 0, "done")
+	write(t, dir, "Taskfile.yml", gateTaskfile)
+	return dir, env
+}
+
+// TestEveryProjectCommandReadsABuiltRelease: on one release made by gragas
+// release, the project's commands each read the release from its bundle, and
+// check then finds a breach put into the project.
+// Risk: a command that reads a built release as a source rulebook ends not
+// ready right after init, and a check that ends done on it judges nothing.
+func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
+	t.Parallel()
+	dir, env := builtProject(t)
+	// check says so itself where no package name leads to an installed build.
+	ends(t, "check after init", run(t, dir, env, "check"), 0, "done", "no-build-installed")
+	ends(t, "check with no breach", run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
+	ends(t, "status", run(t, dir, env, "status"), 0, "base.errors.1")
+	// the bundle names where the parent is fetched from, so explain asks for it
+	// by name; no journey can fetch an https:// address
+	ends(t, "explain", run(t, dir, env, "explain", "base.errors.1"), 4, "not ready", "fixture-parent 0.9.0", "gragas fetch --apply")
+	ends(t, "tools", run(t, dir, env, "tools"), 4, "not ready", "fixture-parent 0.9.0", "gragas fetch --apply")
+	ends(t, "coverage", run(t, dir, env, "coverage"), 0, "done")
+	// the release makes no golangci-lint preset, and says so once it is read
+	ends(t, "preset", run(t, dir, env, "preset"), 4, "preset")
+	ends(t, "waive", run(t, dir, env, "waive", "base.errors.1", "--path", "internal/legacy", "--reason", "the code is moving",
+		"--waiver-kind", "planned-fix", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"), 0, "done")
+	ends(t, "baseline", run(t, dir, env, "baseline", "legacy-errors", "--rule", "base.errors.1", "--tool", "linter",
+		"--count", "12", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--apply"), 0, "done")
+
+	write(t, dir, "Taskfile.yml", noGateTaskfile)
+	ends(t, "check of the breach", run(t, dir, env, "check", "--fail-on", "tool-config"), 1, "tool-config", "base.errors.1")
+}
