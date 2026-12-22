@@ -422,11 +422,14 @@ layers:
     template: "`internal/dev/*`: the engine's own tooling, not shipped; an edge for the read of the clone's pin and releases folder"
     product: "gragas's: internal/dev/pinned finds the release gragas's own pin names in the clone's releases folder, a layout of gragas's fetch; it serves no other program, and no platform home is named in this table"
     may:
+      - internal/core/contract
       - internal/core/project
+      - internal/host/assets
       - internal/host/fs
+      - internal/host/jsonschema
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+    why: "supply.intake.2, arch.layers.13: a built release holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge

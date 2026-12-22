@@ -1306,12 +1306,15 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+              desc: "supply.intake.2, arch.layers.13: a built release holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/project$
             - github.com/birdtable/gragas/internal/dev/pinned$
+            - github.com/birdtable/gragas/internal/host/assets$
             - github.com/birdtable/gragas/internal/host/fs$
+            - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port/contracttest$
