@@ -43,6 +43,12 @@ func RunSaved(ctx context.Context, assets port.Assets, rb port.Rulebook, book []
 	if err != nil {
 		return model.StoreRows{}, fmt.Errorf("saved query: %w", err)
 	}
+	return ranked(name, got)
+}
+
+// ranked is what the saved query name answers: the rows of the shipped query
+// find ranked (link.Ranked), and any other's as they are.
+func ranked(name string, got model.StoreRows) (model.StoreRows, error) {
 	if name != asking.Find {
 		return got, nil
 	}

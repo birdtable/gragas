@@ -60,6 +60,11 @@ func Set(shipped, own []byte) ([]Query, []model.Finding, error) {
 				Msg: fmt.Sprintf("gragas ships a query named %q, so the rulebook's row is not used: give it another name", q.Name)})
 			continue
 		}
+		if !IsName(q.Name) {
+			findings = append(findings, model.Finding{Entity: "saved query:" + q.Name,
+				Msg: "a saved query is run by its name, which is a-z first, then a-z, 0-9 and hyphens: this one cannot be run, so give it another name"})
+			continue
+		}
 		out = append(out, q)
 	}
 	slices.SortFunc(out, func(a, b Query) int { return strings.Compare(a.Name, b.Name) })
@@ -96,8 +101,8 @@ func Run(ctx context.Context, rb port.Rulebook, set []Query, name string, params
 // ForFiles answers the rules in force for paths, grouped by the scope that held,
 // per file and per package. rb holds the project's facts and the views.
 func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string) (answer.Grouped, error) {
-	asked := strings.Join(paths, "\n")
-	got, err := Run(ctx, rb, set, RulesForFiles, asked)
+	files := port.Named{Name: model.QueryFiles, Value: paths}
+	got, err := Run(ctx, rb, set, RulesForFiles, files)
 	if err != nil {
 		return answer.Grouped{}, err
 	}
@@ -109,7 +114,7 @@ func ForFiles(ctx context.Context, rb port.Rulebook, set []Query, paths []string
 		}
 		rows = append(rows, row)
 	}
-	known, err := rb.Select(ctx, "SELECT path FROM files WHERE list_contains(string_split(?, chr(10)), path)", asked)
+	known, err := rb.Select(ctx, "SELECT path FROM files WHERE list_contains($files, path)", files)
 	if err != nil {
 		return answer.Grouped{}, fmt.Errorf("asking: the project's files: %w", err)
 	}
