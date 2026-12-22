@@ -165,13 +165,14 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 // heldOr is err as a switch ends on it: a release refused, one whose copy
 // is not held to pin's content hash or whose bundle changed after it was,
 // ends refused, naming the field to hold to its maintainer's hash, since
-// fetching it again does not mend it. Any other error is itself.
+// fetching it again does not mend it; one that holds no bundle ends refused
+// on wayOut's words. Any other error is itself.
 func heldOr(err error, pin pinned) error {
 	if !RefusedRelease(err) {
 		return err
 	}
 	return &switchStop{word: model.Refused, msg: err.Error(),
-		hint: "hold " + pin.field + " to the content hash the maintainer of " + pin.rulebook + " gives for release " + pin.version}
+		hint: wayOut(err, pin.rulebook, "hold "+pin.field+" to the content hash the maintainer of "+pin.rulebook+" gives for release "+pin.version)}
 }
 
 // heldAs is nil when the release read for pin is the rulebook pin names: a

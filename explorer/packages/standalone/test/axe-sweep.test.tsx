@@ -9,7 +9,7 @@ import { load } from "js-yaml";
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
@@ -18,6 +18,7 @@ import { themes } from "../../core/test/render.tsx";
 import { viewIds } from "../src/views.ts";
 import { measured } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
+import { faintPair } from "../../core/test/webkit-let-through.ts";
 import { HereUnavailablePage } from "../src/here-absent.tsx";
 import {
   addresses,
@@ -418,7 +419,11 @@ describe("plants", () => {
     {
       name: "a low-contrast pair",
       plant: <p className="plant-faint">faint words</p>,
-      rule: "color-contrast",
+      rule: faintPair({
+        platform: server.platform,
+        browser: server.browser,
+        today: new Date(),
+      }),
     },
     {
       name: "a contrast the engine cannot measure",

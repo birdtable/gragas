@@ -112,7 +112,7 @@ func planRefusal(err error, pin pinned, again string) error {
 	if !RefusedRelease(err) {
 		return err
 	}
-	hint := "hold " + pin.field + " to the content hash the " + pin.role + "'s maintainer gives for " + pin.name()
+	hint := wayOut(err, pin.rulebook, "hold "+pin.field+" to the content hash the "+pin.role+"'s maintainer gives for "+pin.name())
 	if again != "" {
 		hint += ", then run " + again
 	}
