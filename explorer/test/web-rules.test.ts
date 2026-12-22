@@ -1,5 +1,6 @@
 // The web and react rows of explorer/rules.yaml that no lint rule and no
-// package test holds. Each check is a function of files, so its plant hands it
+// package test holds, and the part of web.content.11 that can be held today
+// (its row stays a task: marking server text has no check). Each check is a function of files, so its plant hands it
 // one that breaks the rule. The sources are read as TypeScript, so a comment
 // that names a thing is not a use of it.
 import { readdirSync, readFileSync } from "node:fs";
@@ -116,16 +117,26 @@ const otherPrimitives =
   /^(@radix-ui\/.+|radix-ui|react-aria|react-aria-components|@ark-ui\/.+|@headlessui\/.+|@base-ui-components\/react|cmdk|vaul|downshift)$/;
 const widgetRole =
   /^(combobox|menu|menubar|menuitem|listbox|option|tab|tablist|dialog|alertdialog|tooltip|tree|treeitem|slider|switch)$/;
+const strings = (node: ts.Node): string[] => {
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  const out: string[] = [];
+  ts.forEachChild(node, (child) => {
+    out.push(...strings(child));
+  });
+  return out;
+};
 const handWritten: Check = (files) =>
-  nodes(files, (node) =>
-    ts.isJsxAttribute(node) &&
-    node.name.getText() === "role" &&
-    node.initializer !== undefined &&
-    ts.isStringLiteral(node.initializer) &&
-    widgetRole.test(node.initializer.text)
-      ? `role="${node.initializer.text}" written by hand`
-      : undefined,
-  );
+  nodes(files, (node) => {
+    if (
+      !ts.isJsxAttribute(node) ||
+      node.name.getText() !== "role" ||
+      node.initializer === undefined
+    ) {
+      return undefined;
+    }
+    const role = strings(node.initializer).find((s) => widgetRole.test(s));
+    return role === undefined ? undefined : `role="${role}" written by hand`;
+  });
 
 // react.routing.10: a plain client-side router.
 const serverFrameworks =
@@ -148,6 +159,23 @@ const serverRendering: Check = (files) =>
 // keys.ts, and each namespace declared there once.
 const policyFile = "packages/core/data/policy.ts";
 const keyFile = "packages/core/data/keys.ts";
+const unwrap = (e: ts.Expression): ts.Expression =>
+  ts.isAsExpression(e) ||
+  ts.isSatisfiesExpression(e) ||
+  ts.isParenthesizedExpression(e) ||
+  ts.isNonNullExpression(e)
+    ? unwrap(e.expression)
+    : e;
+/** A call of a member of keys: keys.bundle(), keys[name](). */
+const fromKeys = (e: ts.Expression): boolean => {
+  const call = unwrap(e);
+  return (
+    ts.isCallExpression(call) &&
+    (ts.isPropertyAccessExpression(call.expression) ||
+      ts.isElementAccessExpression(call.expression)) &&
+    call.expression.expression.getText() === "keys"
+  );
+};
 const strayCacheSettings: Check = (files) =>
   nodes(files, (node, file) => {
     if (
@@ -158,27 +186,38 @@ const strayCacheSettings: Check = (files) =>
     ) {
       return `${node.name.getText()} outside policy.ts`;
     }
-    const inlineKey =
-      (ts.isPropertyAssignment(node) &&
-        node.name.getText() === "queryKey" &&
-        ts.isArrayLiteralExpression(node.initializer)) ||
-      (ts.isCallExpression(node) &&
-        /QueryData$/.test(node.expression.getText()) &&
-        node.arguments[0] !== undefined &&
-        ts.isArrayLiteralExpression(node.arguments[0]));
-    return inlineKey && file.path !== keyFile
-      ? "a query key written outside keys.ts"
+    const key =
+      ts.isPropertyAssignment(node) && node.name.getText() === "queryKey"
+        ? node.initializer
+        : ts.isCallExpression(node) &&
+            /\.(get|set)QueryData$/.test(node.expression.getText())
+          ? node.arguments[0]
+          : undefined;
+    const elsewhere =
+      (key !== undefined && !fromKeys(key)) ||
+      (ts.isShorthandPropertyAssignment(node) &&
+        node.name.getText() === "queryKey");
+    return elsewhere && file.path !== keyFile
+      ? "a query key that is not from keys.ts"
       : undefined;
   });
-const repeatedNamespaces: Check = (files) => {
-  const firsts = nodes(files, (node) =>
-    ts.isArrayLiteralExpression(node) &&
-    node.elements[0] !== undefined &&
-    ts.isStringLiteral(node.elements[0])
-      ? node.elements[0].text
-      : undefined,
-  );
-  return [...new Set(firsts.filter((f, i) => firsts.indexOf(f) !== i))];
+const keyNamespaces: Check = (files) => {
+  const unnamed = nodes(files, (node) => {
+    if (!ts.isArrayLiteralExpression(node)) return undefined;
+    const [first] = node.elements;
+    return first !== undefined && !ts.isIdentifier(unwrap(first))
+      ? `${first.getText()} is no declared namespace`
+      : undefined;
+  });
+  const declarations = nodes(files, (node) => {
+    if (!ts.isVariableDeclaration(node) || node.initializer === undefined) {
+      return undefined;
+    }
+    const value = unwrap(node.initializer);
+    return ts.isStringLiteralLike(value) ? value.text : undefined;
+  });
+  const twice = declarations.filter((d, i) => declarations.indexOf(d) !== i);
+  return [...unnamed, ...twice];
 };
 
 // react.server-state.4: there is no infinite query, so none can flatten pages
@@ -256,9 +295,9 @@ describe("the explorer holds", () => {
 
   it("freshness in one file and keys from one file (react.server-state.2)", () => {
     expect(strayCacheSettings(sources)).toEqual([]);
-    expect(
-      repeatedNamespaces(sources.filter((f) => f.path === keyFile)),
-    ).toEqual([]);
+    expect(keyNamespaces(sources.filter((f) => f.path === keyFile))).toEqual(
+      [],
+    );
   });
 
   it("no paged query to de-duplicate, no cursor in a key (react.server-state.4)", () => {
@@ -283,11 +322,29 @@ describe("each check fails its plant", () => {
   it.each<[string, Check, string]>([
     ["an outside store", secondStore, "useSyncExternalStore(on, get);"],
     ["a hand-written menu", handWritten, 'const a = <ul role="menu" />;'],
+    ["a menu in braces", handWritten, 'const a = <ul role={"menu"} />;'],
+    [
+      "a dialog in a ternary",
+      handWritten,
+      'const a = <div role={open ? "dialog" : undefined} />;',
+    ],
     ["a server rendering", serverRendering, 'import "react-dom/server";'],
     ["a server function", serverRendering, "createServerFn();"],
     ["a stale time", strayCacheSettings, "useQuery({ staleTime: 1 });"],
     ["a gc time", strayCacheSettings, "useQuery({ gcTime });"],
     ["an inline key", strayCacheSettings, 'useQuery({ queryKey: ["a"] });'],
+    [
+      "a key as const",
+      strayCacheSettings,
+      'useQuery({ queryKey: ["a"] as const });',
+    ],
+    [
+      "a key in parentheses",
+      strayCacheSettings,
+      'useQuery({ queryKey: (["a"]) satisfies QueryKey });',
+    ],
+    ["another factory", strayCacheSettings, "useQuery({ queryKey: other() });"],
+    ["a shorthand key", strayCacheSettings, "useQuery({ queryKey });"],
     ["inline cache data", strayCacheSettings, 'c.setQueryData(["a"], 1);'],
     ["an infinite query", pagedQueries, "useInfiniteQuery(options);"],
     ["a cursor key", pagedQueries, "q({ queryKey: keys.page(cursor) });"],
@@ -298,8 +355,11 @@ describe("each check fails its plant", () => {
     expect(check(plant(text))).toHaveLength(1);
   });
 
-  it("a namespace declared twice", () => {
-    const keys = 'const k = { a: ["x", "a"], b: ["x", "b"] };';
-    expect(repeatedNamespaces(plant(keys, keyFile))).toEqual([`${keyFile}: x`]);
+  it.each([
+    ["a namespace written in a key", 'const k = () => ["x", "a"];'],
+    ["one written as const", 'const k = () => ["x" as const, "a"];'],
+    ["a namespace declared twice", 'const a = "x";\nconst b = "x";'],
+  ])("%s", (_, text) => {
+    expect(keyNamespaces(plant(text, keyFile))).toHaveLength(1);
   });
 });
