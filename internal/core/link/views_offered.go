@@ -1,24 +1,15 @@
 package link
 
-import (
-	"slices"
-	"strings"
-
-	"github.com/birdtable/gragas/internal/port"
-)
-
-// StandingNotOffered is why a query that reads rule_standing is refused.
-const StandingNotOffered = "rule_standing is not offered: a rule's standing is what gragas status says"
+import "slices"
 
 // An OfferedView is a view gragas query offers: its name, and one sentence of
 // what it holds.
 type OfferedView struct{ Name, Holds string }
 
 // Offered are the views gragas query offers, the one list of them.
-// rule_standing is not on it: a query's tables do not hold all that a rule's
-// standing is read from.
 func Offered() []OfferedView {
 	return slices.Concat([]OfferedView{
+		{"rule_standing", "each rule with its status, its strength, its standing and its marks"},
 		{"rules_in_force", "the rules a check holds, those active or on trial, each with its strength"},
 		{"tag_levels", "each tag, whether it is judged for a file or for a package, and the field a scope counts it in"},
 		{"tag_closure", "each tag with every tag it implies, directly or through another"},
@@ -50,23 +41,4 @@ func OfferedViews() []string {
 		names[i] = v.Name
 	}
 	return names
-}
-
-// AsOffered is views as a query loads them: each one OfferedViews does not name
-// keeps its name, so the engine binds a query to it however the query names it,
-// and reading it raises StandingNotOffered in place of rows. No offered view
-// may read one that is not.
-func AsOffered(views []port.Definition) []port.Definition {
-	offered := OfferedViews()
-	// Every column raises it and the filter does too: a count reads no column,
-	// and the engine drops a join on a constant column without reading a row.
-	raise := `CAST(error('` + strings.ReplaceAll(StandingNotOffered, "'", "''") + `') AS VARCHAR)`
-	out := slices.Clone(views)
-	for i, d := range out {
-		if !slices.Contains(offered, d.Name) {
-			out[i].Query = "SELECT " + raise + " AS rule_id, " + raise + " AS status, " + raise + " AS strength, " + raise +
-				" AS standing WHERE " + raise + " IS NULL"
-		}
-	}
-	return out
 }

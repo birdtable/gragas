@@ -19,16 +19,11 @@ import (
 // context declares, the derived tables among them, and the views the link
 // context keeps, which only core/api may bring together (arch.ports.6).
 func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
-	return loadViews(ctx, s, link.StandingDefinitions(), files)
-}
-
-// loadViews is loadTables with the views of the caller's choosing.
-func loadViews(ctx context.Context, s port.Store, views []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
 	checks, err := loadChecks()
 	if err != nil {
 		return nil, err
 	}
-	return s.Load(ctx, append(contract.Tables(), contract.CopyTables()...), checks, views, files)
+	return s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), checks, link.StandingDefinitions(), files)
 }
 
 // storeLoad binds format.StoreLoad to the Store port p holds.

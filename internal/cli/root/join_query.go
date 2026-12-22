@@ -14,7 +14,7 @@ import (
 // Query asks the rulebook of the working folder (coreapi.Query).
 func (k kitSession) Query(ctx context.Context, q model.QueryAsk) (model.QueryAnswer, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.QueryAnswer, error) {
-		return coreapi.Query(ctx, p, r, k.s.p.Config.NamesFile, q)
+		return coreapi.Query(ctx, p, r, k.s.p.Config.NamesFile, k.s.p.Contract, q)
 	})
 }
 

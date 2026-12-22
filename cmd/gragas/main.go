@@ -180,6 +180,8 @@ func copyFolder(tree *hostfs.Tree, cfg config.Config) (model.Root, error) {
 func storeFiles() map[string]string {
 	out := contract.TableFiles()
 	maps.Copy(out, contract.ProjectTableFiles())
+	maps.Copy(out, contract.StandingTableFiles())
+	maps.Copy(out, contract.HistoryTableFiles())
 	return out
 }
 

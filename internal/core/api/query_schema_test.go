@@ -26,7 +26,7 @@ func TestTheSchemaListsEveryTableAQueryCanName(t *testing.T) {
 	for _, table := range got.Tables {
 		listed[table.Name] = table
 	}
-	for from, tables := range map[string][]contract.Table{model.SchemaOfRulebook: contract.Tables(), model.SchemaOfProject: contract.ProjectTables()} {
+	for from, tables := range map[string][]contract.Table{model.SchemaOfRulebook: slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables()), model.SchemaOfProject: contract.ProjectTables()} {
 		for _, want := range tables {
 			table, ok := listed[want.Name]
 			delete(listed, want.Name)
@@ -41,24 +41,23 @@ func TestTheSchemaListsEveryTableAQueryCanName(t *testing.T) {
 			}
 		}
 	}
-	if len(listed) != 0 || len(got.Tables) != len(contract.Tables())+len(contract.ProjectTables()) {
+	if len(listed) != 0 || len(got.Tables) != len(contract.Tables())+len(contract.StandingTables())+len(contract.HistoryTables())+len(contract.ProjectTables()) {
 		t.Errorf("%d tables, and none knows %v, want each table once", len(got.Tables), listed)
 	}
 }
 
 // TestTheSchemaNamesTheViewsAQueryIsOffered: the views are those of the list
 // gragas query offers and the tables made from the rulebook's, each once and by
-// name, and those of a project's facts are said to be a project's. A view that
-// is not offered is not named, and asking for it is asking for no table.
-// Risk: a person is told to read a view that a query of it refuses.
-// Planted: every view the store is given.
+// name, and those of a project's facts are said to be a project's. Asking for a
+// view's columns says that a query can read it.
+// Risk: a person is told of a view that no query can read, or not told of one.
 func TestTheSchemaNamesTheViewsAQueryIsOffered(t *testing.T) {
 	t.Parallel()
 	want := map[string]string{}
 	for _, name := range link.OfferedViews() {
 		want[name] = model.SchemaOfProject
 	}
-	want["rules_in_force"] = model.SchemaOfRulebook
+	want["rules_in_force"], want["rule_standing"] = model.SchemaOfRulebook, model.SchemaOfRulebook
 	for _, table := range contract.CopyTables() {
 		want[table.Name] = model.SchemaOfRulebook
 	}
@@ -70,8 +69,8 @@ func TestTheSchemaNamesTheViewsAQueryIsOffered(t *testing.T) {
 	if !maps.Equal(got, want) || len(views) != len(want) || !slices.IsSortedFunc(views, func(a, b model.SchemaView) int { return strings.Compare(a.Name, b.Name) }) {
 		t.Errorf("the views are %+v, want these by name: %v", views, want)
 	}
-	if got := SchemaTables("rule_standing"); !strings.Contains(got.Usage, "there is no table") {
-		t.Errorf("rule_standing = %q, want no table of that name", got.Usage)
+	if got := SchemaTables("rule_standing"); !strings.Contains(got.Usage, "a query can read rule_standing") {
+		t.Errorf("rule_standing = %q, want it said to be read by a query", got.Usage)
 	}
 }
 

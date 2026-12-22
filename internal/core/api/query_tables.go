@@ -1,13 +1,16 @@
 package coreapi
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -33,17 +36,80 @@ func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.
 // rules in its bundle alone.
 func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (string, []model.StoreFile, error) {
 	if l.Pin.Version == "" {
-		if _, err := pinnedBook(ctx, p, l, ask.NamesFile); err != nil {
+		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
+		if err != nil {
 			return "", nil, err
 		}
-		return bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
+		dir, files, err := bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
+		if err != nil {
+			return "", nil, err
+		}
+		g, err := proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Releases.Contracts))
+		if err != nil {
+			return "", nil, fmt.Errorf("read the proof grid: %w", err)
+		}
+		// status reads no chain in a project, so nothing is blocked here.
+		facts, err := standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), model.Chain{})
+		if err != nil {
+			return "", nil, err
+		}
+		history, err := bookHistoryFiles(p.Tree, l.Rulebook, dir)
+		return dir, append(append(files, facts...), history...), err
 	}
-	got, _, err := releaseAtLock(ctx, p, l, ask)
+	got, book, err := releaseAtLock(ctx, p, l, ask)
 	if err != nil {
 		return "", nil, err
 	}
 	files, err := releaseTables(p.Tree, got.held, l.Pin)
-	return "", files, err
+	if err != nil {
+		return "", nil, err
+	}
+	g, _, err := releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Releases.Contracts))
+	if err != nil {
+		return "", nil, err
+	}
+	if err := placeBindings(book.Rules, files); err != nil {
+		return "", nil, err
+	}
+	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
+	if err != nil {
+		return "", nil, err
+	}
+	// A release lists no history.jsonl: its bundle holds the history.
+	history, err := historyFiles(bundleHistory(got.doc.History))
+	return "", append(append(files, facts...), history...), err
+}
+
+// placeBindings gives each binding of rules, read from a release's bundle, the
+// n of its row in the release's tables (Binding.Place). A bundle holds no n and
+// lists a rule's bindings in its order, so the i-th binding of a rule is its
+// i-th row by n.
+func placeBindings(rules []model.Rule, files []model.StoreFile) error {
+	name := contract.TableFiles()["bindings"]
+	places := map[model.RuleID][]int{}
+	for _, f := range files {
+		if f.Name != name {
+			continue
+		}
+		for line := range bytes.Lines(f.Data) {
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			var row model.BindingPlace
+			if err := json.Unmarshal(line, &row); err != nil {
+				return &queryNotReady{msg: fmt.Sprintf("%s of the release has a line that is no row: %v", name, err)}
+			}
+			places[row.Rule] = append(places[row.Rule], row.N)
+		}
+	}
+	for _, r := range rules {
+		at := places[r.ID]
+		slices.Sort(at)
+		for i := range min(len(at), len(r.Bindings)) {
+			r.Bindings[i].Place = at[i]
+		}
+	}
+	return nil
 }
 
 // releaseTables are the table files the held release lists at its root, each

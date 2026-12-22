@@ -33,7 +33,7 @@ func TestAQuerysPathIsReadFromTheWorkingFolder(t *testing.T) {
 		"in a project below the root": {typed: "x.go", here: "app/a", folder: "app", want: "a/x.go"},
 		"SQL in the name":             {typed: `x'); DROP TABLE rules; --`, want: `x'); DROP TABLE rules; --`},
 		"empty":                       {refused: "is empty"},
-		"absolute":                    {typed: "/outside/main.go", refused: "is absolute"},
+		"absolute":                    {typed: "/outside/hosts", refused: "is absolute"},
 		"above the root":              {typed: "../../x.go", here: "a", refused: "leaves the repository"},
 		"beside the project":          {typed: "../other/x.go", here: "app", folder: "app", refused: "is not below the project's folder app"},
 		"a folder named alike":        {typed: "../app2/x.go", here: "app", folder: "app", refused: "is not below the project's folder app"},

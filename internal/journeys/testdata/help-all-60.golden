@@ -30,8 +30,8 @@ $ gragas --help --all
   rules hold it
     gragas query "SELECT rule_id FROM rules"   list the
   rules
-    gragas query "SELECT * FROM rules" --json  as one JSON
-  document
+    gragas query --file main.go                list the
+  rules for a file
     gragas schema                              list the
   tables
     gragas schema rules                        list one
@@ -148,7 +148,7 @@ $ gragas --help --all
                                           pairs through its
                                           tool and write the
                                           proof grid
-    query <select or name> [--flags]      Answer one
+    query [select or name] [--flags]      Answer one
                                           question about the
                                           rules, asked in
                                           SQL

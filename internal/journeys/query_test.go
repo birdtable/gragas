@@ -245,7 +245,7 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 	}
 
 	const files = "SELECT unnest($files) AS path"
-	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/outside/main.go", "a\x1b[2Jb.go", "a\u202eb.go"} {
+	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/outside/hosts", "a\x1b[2Jb.go", "a\u202eb.go"} {
 		refused("a hostile name in --file", "", files, "--file", name)
 		refused("a hostile name in --files-from", "a.go\n"+name+"\n", files, "--files-from", "-")
 	}

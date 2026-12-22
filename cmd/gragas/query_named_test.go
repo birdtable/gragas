@@ -68,9 +68,9 @@ func TestAQueryOfAProjectIsNotReadyInARulebooksFolder(t *testing.T) {
 }
 
 // TestAQuestionByNameIsOfferedWhatASelectIs: a saved query that reads a
-// rule's standing is refused by its name as the SELECT typed is, in a project
+// rule's standing answers by its name as the SELECT typed does, in a project
 // and in the rulebook's folder.
-// Risk: a question by name says a standing that is held back.
+// Risk: a question by name is offered less than the SELECT typed.
 func TestAQuestionByNameIsOfferedWhatASelectIs(t *testing.T) {
 	t.Parallel()
 	dir, run := queryProject(t)
@@ -79,7 +79,7 @@ func TestAQuestionByNameIsOfferedWhatASelectIs(t *testing.T) {
 	for _, folder := range []string{".", "book"} {
 		typedCode, typed := run(folder, "query", sql)
 		code, said := run(folder, "query", "standings")
-		if code == 0 || code != typedCode || said != typed {
+		if code != 0 || code != typedCode || said != typed {
 			t.Errorf("in %s: by name exit %d\n%stype it: exit %d\n%s", folder, code, said, typedCode, typed)
 		}
 	}

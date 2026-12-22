@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -31,7 +30,7 @@ func (e *QueryRefused) Unwrap() error { return e.Err }
 // project: a query of a project's tables is refused there. A rulebook kept in
 // the old form is ErrNotReady, since the store reads tables alone, and so is
 // one the store refuses. It writes nothing.
-func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string, q model.QueryAsk) (model.QueryAnswer, error) {
+func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string, contracts port.Schema, q model.QueryAsk) (model.QueryAnswer, error) {
 	if err := ctx.Err(); err != nil {
 		return model.QueryAnswer{}, err
 	}
@@ -39,12 +38,12 @@ func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string,
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	out, err := queryBook(ctx, p, root, q)
+	out, err := queryBook(ctx, p, root, contracts, q)
 	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
-func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.QueryAsk) (model.QueryAnswer, error) {
+func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema, q model.QueryAsk) (model.QueryAnswer, error) {
 	files, err := queryPaths(q.Files, "", "")
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -60,7 +59,16 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, err := loadViews(ctx, p.Store, link.AsOffered(link.StandingDefinitions()), tables)
+	facts, err := bookStandingFiles(ctx, p, root, contracts)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	history, err := bookHistoryFiles(p.Tree, root, dir)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	tables = append(append(tables, facts...), history...)
+	rb, err := loadTables(ctx, p.Store, tables)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
@@ -85,7 +93,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 // answer, is answered once a project's tables and views are there too, with no
 // row of a project in them.
 func readsAProject(ctx context.Context, s port.Store, book []model.StoreFile, q model.QueryAsk, name string, files []string) bool {
-	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables()), contract.TableChecks(), link.AsOffered(link.Definitions()), book)
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), contract.TableChecks(), link.Definitions(), book)
 	if err != nil {
 		return false
 	}
@@ -244,9 +252,6 @@ func notAnswered(ctx context.Context, err error) error {
 		return &QueryRefused{Err: err, Msg: "the query ran longer than a query may"}
 	}
 	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
-		if strings.Contains(stop.Why, link.StandingNotOffered) {
-			return &QueryRefused{Err: err, Msg: link.StandingNotOffered}
-		}
 		return &QueryRefused{Err: err, Msg: stop.Why}
 	}
 	return &QueryRefused{Err: err, Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + err.Error()}

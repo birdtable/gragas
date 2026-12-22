@@ -62,7 +62,7 @@ func leftOpen(ctx context.Context, f loadedFacts, files []string, out model.Quer
 // store has no way to bind a statement without running it, so it is run, under
 // the limits every query has. Whatever stops it there counts as reading them.
 func readsTags(ctx context.Context, s port.Store, q model.QueryAsk, files []string) (bool, error) {
-	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables()), func(t contract.Table) bool {
+	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), func(t contract.Table) bool {
 		return t.Name == "file_tags" || t.Name == "package_tags"
 	})
 	rb, err := s.Load(ctx, tables, nil, link.StandingDefinitions(), nil)
