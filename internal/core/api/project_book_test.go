@@ -70,6 +70,10 @@ func TestAReleasesProofsAreReadOnlyAsItsListNamesThem(t *testing.T) {
 	if _, proofs, err := coreapi.ReleaseGrid(w.Ports().Tree, got, decode); err != nil || !proofs {
 		t.Errorf("a listed grid: proofs %v, %v, want it read", proofs, err)
 	}
+	got.Root = w.Seed("/changed", map[string]string{coreapi.FolderProof: "{ }\n"})
+	if _, _, err := coreapi.ReleaseGrid(w.Ports().Tree, got, decode); !errors.Is(err, coreapi.ErrNotReady) {
+		t.Errorf("a grid that is not the listed file: %v, want not ready", err)
+	}
 	w, got = grid(t, nil)
 	if _, proofs, err := coreapi.ReleaseGrid(w.Ports().Tree, got, decode); err != nil || proofs {
 		t.Errorf("no grid: proofs %v, %v, want none and no error", proofs, err)
