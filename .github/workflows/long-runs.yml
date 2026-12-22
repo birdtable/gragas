@@ -3,7 +3,7 @@
 # waits for them. birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
 # on Linux, Windows and macOS (Intel macOS report-only, never a gate), each test three times in a shuffled
 # order, every package under the race detector, every Fuzz function for a minute, the live tests and the
-# known vulnerabilities of each system. The release tier and the release build run in it as extra checks (ci-release*). The report job, on
+# known vulnerabilities of each system. The release tier runs in it as extra checks (ci-release*), and the release build as its own dry run. The report job, on
 # the nightly alone, comments on the one standing issue birdtable/ci's nightly-report keeps: a red night
 # opens it, a green one closes it, and its keeper enables this workflow again each night, so GitHub's 60
 # days without repository activity never stop the schedule. No job holds a secret. The token reads the
@@ -44,14 +44,14 @@ jobs:
   # gate/domains.txt (the journeys and the root internal cut into parts) and the race packages of
   # gate/race.txt (the race run is the night's alone: test.yml's call has none), on Linux, Windows and both macOS pools. Every night is the
   # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red
-  # unless a row of allowed-skips names it: the four tests that run trusttest.BindRun, on Windows alone,
+  # unless a row of allowed-skips names it: the four tests that run trusttest.BindRun, on Windows and macOS,
   # since go-files' Bind mounts on Linux alone and no gragas code can make them run there. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
   nightly:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@main
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -76,22 +76,25 @@ jobs:
         tools/go.sum
         tools.lock
       test-timeout: 45m
-      # The release tier, which no tag waits for, on each system, and the release build as a dry run: a row of its own for each, held by
+      # The release tier, which no tag waits for, on each system, a row of its own for each, held by
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Windows and macOS run the tier in two halves side by side,
       # the tests and the checks, which together are longer than an hour; Linux runs it whole. The release-tier record of a tag's gate is gone with
       # release-tier.yml: a tag reads this workflow's nightly run.
       extra-checks: |
         [{"task": "ci-release", "timeout": 60},
          {"task": "ci-release-tests", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-dry-run", "timeout": 12}]
+         {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-
         [{"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
         {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
         {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
-        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"}]
+        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
+        {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes go-files#158"},
+        {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes go-files#158"},
+        {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes go-files#158"},
+        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes go-files#158"}]
       no-test-packages: >-
         ["github.com/birdtable/gragas/internal/cli/cmd/cache",
         "github.com/birdtable/gragas/internal/cli/cmd/fetch",
@@ -110,7 +113,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
@@ -145,9 +148,8 @@ jobs:
       issues: write
       actions: write
     steps:
-      - uses: birdtable/ci/actions/nightly-report@c02d902165131e1cb1ce12402c23ffdb8204e865 # main, 2026-12-13
+      - uses: birdtable/ci/actions/nightly-report@8d904117d48a494267015dec96ef792ecc9946b6 # main, 2026-12-22
         with:
-          ref: c02d902165131e1cb1ce12402c23ffdb8204e865
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}

@@ -37,6 +37,28 @@ func Sandbox(t *testing.T, build SandboxMaker) {
 	sandboxSweeping(t, build)
 }
 
+// SandboxSum holds Scratch.Root: remote sums the folder by it, to the sum
+// want gives a folder of exactly the fixtures, and the folder is then
+// released. It is apart from Sandbox because it needs the Remote of the same
+// family, which a sandbox adapter may not import.
+//
+// Planted failure: a Root that names another folder, or none.
+func SandboxSum(t *testing.T, s SandboxSetup, remote port.Remote, want func(files []model.File) string) {
+	t.Helper()
+	files := []model.File{{Path: "a/b.go", Data: []byte("x")}, {Path: "c.go", Data: []byte("y")}}
+	sc := prepared(t, s, model.Prepare{Level: model.Isolated, Fixtures: files})
+	got, err := remote.Sum(t.Context(), sc.Root)
+	if w := want(files); err != nil || got != w {
+		t.Errorf("Sum of %q = %q, %v; want %q", sc.Root, got, err, w)
+	}
+	if err := s.Sandbox.Release(sc); err != nil {
+		t.Fatalf("Release = %v", err)
+	}
+	if held, there := s.Files(sc); there {
+		t.Errorf("after Release the folder is there, holding %v", held)
+	}
+}
+
 // prepared prepares p and fails the test when it is refused. The folder is
 // released when the test ends, so no run's lock outlives it: a system that
 // removes no open file could not remove the cache folder otherwise.

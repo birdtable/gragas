@@ -54,6 +54,7 @@ func TestAnIndexOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 	entry := "  - name: a\n    source: https://example.com/a\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n"
 	for _, tc := range []struct{ name, doc, want string }{
 		{"no format", "rulebooks: []\n", "has no format key"},
+		{"no rulebooks", "format: 1\n", "has no rulebooks: write it"},
 		{"unknown key", "format: 1\nmirror: x\n", "mirror is not a key of the index"},
 		{"twice", "format: 1\nrulebooks:\n" + entry + entry, "name a is written twice"},
 		{"upper case", strings.Replace("format: 1\nrulebooks:\n"+entry, "name: a", "name: A", 1), "is not a short name"},

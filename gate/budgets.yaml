@@ -332,6 +332,8 @@ budgets:
   - {id: ci-os-code, kind: task, unit: seconds, limit: 480}
   - {id: ci-gate-lists, kind: task, unit: seconds, limit: 480}
   - {id: ci-standin, kind: task, unit: seconds, limit: 480}
+  # The scan of a branch's commits is seconds; the row is the floor.
+  - {id: ci-secrets, kind: task, unit: seconds, limit: 480}
   - {id: ci-gate-registry, kind: task, unit: seconds, limit: 480}
   - {id: ci-self-check, kind: task, unit: seconds, limit: 480}
   - {id: ci-wide-packages, kind: task, unit: seconds, limit: 480}
@@ -345,4 +347,3 @@ budgets:
   - {id: ci-release, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-tests, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-checks, kind: task, unit: seconds, limit: 3600}
-  - {id: ci-release-dry-run, kind: task, unit: seconds, limit: 720}
