@@ -18,9 +18,13 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 | The fixture rulebooks, the conformance suite | `internal/host/assets/fixture/` |
 | The rule map toward another rulebook, `rulemap/<name>.yaml` | [rule maps](rulemap.md) |
 | These pages and the checks that hold them to the schemas | this folder |
-| The overlay's rebind records under `bindings/` | [rules](rules.md) shows the one record the fixture has |
+No page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.json` or a `migrate` command.
 
-No schema takes the `bindings/` records, and no page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.json` or a `migrate` command.
+## The two forms
+
+A rulebook is held in one of two forms. `gragas init` writes it as tables, one JSON Lines file for each table. In that form `rulebook.yaml`, `structure.yaml`, `terms.yaml`, `sources.yaml`, `decisions.yaml`, the translations folder and the YAML rule files are findings, since no release reads them. The pages below describe the other form, the YAML files, which gragas still reads.
+
+In neither form is `exclusions.yaml`, a proposals folder or a bindings folder read: a rulebook that holds one gets a finding.
 
 ## The pages
 
