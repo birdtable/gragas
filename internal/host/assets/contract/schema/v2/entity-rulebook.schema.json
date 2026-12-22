@@ -111,9 +111,10 @@
               "default": ""
             },
             "source": {
-              "$ref": "common.schema.json#/$defs/text",
+              "$ref": "common.schema.json#/$defs/textOrEmpty",
               "x-introduced": "2.0",
-              "x-decides": "where the parent's release is fetched from"
+              "x-decides": "where the parent's release is fetched from",
+              "default": ""
             }
           }
         },
