@@ -1,0 +1,7 @@
+# The accessibility violations the sweep knows of
+# (packages/standalone/test/axe-sweep.test.tsx). The list only shrinks. A row is
+# one rule of the engine on one view in one theme at one width, with who owns
+# the fix, its public ticket and the date it ends:
+#   - { view: rules, theme: dark, width: 390, rule: color-contrast,
+#       owner: explorer, ticket: "#1", end: 2027-01-31 }
+rows: []

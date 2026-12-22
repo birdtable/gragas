@@ -3,9 +3,9 @@
 // that asks for the data again, exactly once a press (web.states.4). A count
 // of calls to the story's `onRetry` is the request counter here; the data
 // layer's own test holds that a retry is a new request (data.test.ts).
-import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
+import { violations } from "../test/axe.ts";
 import { render, themes, words, type Rendered } from "../test/render.tsx";
 import * as attention from "./attention/attention.stories.tsx";
 import * as changelog from "./changelog/changelog.stories.tsx";
@@ -58,23 +58,6 @@ function read(module: Readonly<Record<string, unknown>>): {
   return { component, stories };
 }
 
-async function violations(): Promise<string[]> {
-  // The library's focus guards (WebKit gives them a button role and no name)
-  // are its own inert edge elements, not a view's markup.
-  const results = await axe.run(
-    { include: [["body"]], exclude: [["[data-base-ui-focus-guard]"]] },
-    {
-      rules: {
-        // A view's body is a region of a page, not a page.
-        region: { enabled: false },
-        "landmark-one-main": { enabled: false },
-        "page-has-heading-one": { enabled: false },
-      },
-    },
-  );
-  return results.violations.map((v) => v.id);
-}
-
 /** The page's Retry buttons, by their words. */
 const retries = (): HTMLButtonElement[] =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].filter(
@@ -121,7 +104,7 @@ for (const [view, module] of Object.entries(modules)) {
           shown = render(createElement(component, args), { theme });
           await shown.settled();
           expect(document.body.textContent.length).toBeGreaterThan(0);
-          expect(await violations()).toEqual([]);
+          expect(await violations("view")).toEqual([]);
         });
       }
     }
@@ -159,6 +142,6 @@ describe("plants", () => {
       </p>,
     );
     await shown.settled();
-    expect(await violations()).toContain("button-name");
+    expect(await violations("view")).toContain("button-name");
   });
 });
