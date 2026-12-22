@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -150,7 +151,7 @@ func TestTheStateFolderWalkTrustsTheConfiguredMounts(t *testing.T) {
 			m := filepath.Join(base, "gone")
 			err := use.call(t, filepath.Join(base, "state"), []string{m})
 			u, ok := errors.AsType[*hosttrust.Unsafe](err)
-			refused := ok && strings.HasPrefix(u.Observed, "the mount "+m) && u.Fix == hosttrust.MountEntryFix
+			refused := ok && strings.HasPrefix(u.Observed, "the mount "+m) && slices.Equal(u.Fix, []string{hosttrust.MountEntryFix})
 			if judged && !refused || !judged && err != nil {
 				t.Errorf("%s with the configured mount %s, which names nothing = %v; want the mount refused by its name, with MountEntryFix, where go-files judges entries (%v), else none", use.what, m, err, judged)
 			}

@@ -34,7 +34,13 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 	// Format 1 kept one withdrawn list and one last fetch for the whole file,
 	// with no word of the rulebook either was read from, so it speaks for none:
 	// it reads as no list, and the next fetch writes format 2 over it.
+	// Format 2 keeps each list's own day, so a last fetch for the whole file is
+	// refused by name: read and dropped, it would be a day the file holds and
+	// no reader says.
 	if format >= 2 {
+		if f.has("last_fetch") {
+			f.fail(f.at("last_fetch"), "last_fetch is not a key of %s in format %d: each withdrawn list holds the day it was read, under read. Take last_fetch out", f.whose(), format)
+		}
 		parseWithdrawn(f, &out)
 	}
 	if f.err != nil {
@@ -110,11 +116,11 @@ func waiverKeys() []string {
 	return []string{"id", "rule", "path", "reason", "kind", "owner", "expiry", "ticket", "created", "suppression", "state", "closed"}
 }
 
-// ParseWaivers reads a project's waivers (spec 16.6). Each waiver needs its
-// id, rule, path, reason, kind, owner, expiry, created and state; an id is
-// not written twice, and closed is there exactly when the state is closed.
-// A project with no waivers file has no waivers: the caller does not call
-// this then.
+// ParseWaivers reads a project's waivers (spec 16.6). The list is required,
+// written empty as [] when there is none. Each waiver needs its id, rule,
+// path, reason, kind, owner, expiry, created and state; an id is not written
+// twice, and closed is there exactly when the state is closed. A project with
+// no waivers file has no waivers: the caller does not call this then.
 func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 	r := reader{file: file, name: "the waivers file"}
 	m, format, err := r.open(data, WaiversFormat, []string{"waivers"})
@@ -124,6 +130,7 @@ func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 	f := r.fields(m, "")
 	out := model.Waivers{Format: format}
 	seen := map[string]bool{}
+	f.missing("waivers", true)
 	for _, row := range f.rows("waivers", waiverKeys(), rowName("waiver", "id")) {
 		w := model.Waiver{
 			ID: row.str("id", true), Rule: row.str("rule", true), Path: row.path("path", true),
@@ -179,11 +186,12 @@ func baselineKeys() []string {
 	return []string{"id", "rule", "tool", "count", "owner", "zero_by", "tool_file", "created", "last_counted"}
 }
 
-// ParseBaselines reads a project's baselines (spec 16.7). Each baseline
-// needs its id, rule, tool, count, owner, zero_by, created and last_counted;
-// tool_file, where the tool keeps its own, makes the record a pointer and a
-// count. An id is not written twice. A project with no baselines file has no
-// baselines: the caller does not call this then.
+// ParseBaselines reads a project's baselines (spec 16.7). The list is
+// required, written empty as [] when there is none. Each baseline needs its
+// id, rule, tool, count, owner, zero_by, created and last_counted; tool_file,
+// where the tool keeps its own, makes the record a pointer and a count. An id
+// is not written twice. A project with no baselines file has no baselines: the
+// caller does not call this then.
 func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 	r := reader{file: file, name: "the baselines file"}
 	m, format, err := r.open(data, BaselinesFormat, []string{"baselines"})
@@ -193,6 +201,7 @@ func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 	f := r.fields(m, "")
 	out := model.Baselines{Format: format}
 	seen := map[string]bool{}
+	f.missing("baselines", true)
 	for _, row := range f.rows("baselines", baselineKeys(), rowName("baseline", "id")) {
 		b := model.Baseline{
 			ID: row.str("id", true), Rule: row.str("rule", true), Tool: row.str("tool", true),

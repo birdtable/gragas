@@ -46,7 +46,7 @@ func stateRecordWorld(t *testing.T, state string, index map[string]string) (proj
 		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
 	}
 	pw := projWorld{w, book, root}
-	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Format: 1}}
+	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Tags: []string{"part:go"}, Format: 1}}
 	a := tracked(t, pw, l, index)
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}

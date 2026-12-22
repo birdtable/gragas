@@ -33,7 +33,7 @@ func sumsOf(path string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read checksums: %w", err)
 	}
-	sums, _, err := readSums(raw)
+	sums, err := readSums(raw)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

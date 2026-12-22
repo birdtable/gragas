@@ -147,7 +147,7 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
 	if _, err := g.run(ctx, repo, fetch, in, vals...); err != nil {
 		if ssh && hostKeyUnknown(err) {
 			host, port := hostOf(src.text)
-			return knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
+			return knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host " + host + " (port " + cmp.Or(port, "22") + ")")
 		}
 		return g.answer("git fetch of "+what+" failed", err)
 	}
@@ -428,7 +428,7 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 		}
 		line, err := helperLine(helper)
 		if err != nil {
-			return verb{}, nil, credentialHelper().refused(err.Error(), "")
+			return verb{}, nil, credentialHelper().refused(err.Error())
 		}
 		ca, err := g.caValues()
 		if err != nil {
@@ -447,7 +447,7 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 	}
 	line, err := sshLine(ssh, kh)
 	if err != nil {
-		return verb{}, nil, s.refused(err.Error(), "")
+		return verb{}, nil, s.refused(err.Error())
 	}
 	return verbFetchSSH(), []value{line, src}, nil
 }
@@ -476,7 +476,7 @@ func (g *Git) listing(ctx context.Context, src value) (gitrun.Transport, error) 
 			}
 			line, err := helperLine(helper)
 			if err != nil {
-				return gitrun.Transport{}, credentialHelper().refused(err.Error(), "")
+				return gitrun.Transport{}, credentialHelper().refused(err.Error())
 			}
 			cfg = append(cfg, "credential.helper="+line.text)
 		}
@@ -493,7 +493,7 @@ func (g *Git) listing(ctx context.Context, src value) (gitrun.Transport, error) 
 	}
 	line, err := sshLine(ssh, kh)
 	if err != nil {
-		return gitrun.Transport{}, s.refused(err.Error(), "")
+		return gitrun.Transport{}, s.refused(err.Error())
 	}
 	return gitrun.Transport{Transports: []string{"ssh"}, Config: []string{"ssh.variant=ssh", "core.sshCommand=" + line.text}}, nil
 }
@@ -517,14 +517,14 @@ func (g *Git) caValues() ([]value, error) {
 // and the path it resolves to can each go in one pair of single quotes.
 func (g *Git) shellPath(ctx context.Context, s subject, set string) (string, error) {
 	if unquotable(set) {
-		return "", s.refused(s.setting+" is "+strconv.Quote(set)+", which holds a single quote or a control character, and git hands it to its shell", "")
+		return "", s.refused(s.setting + " is " + strconv.Quote(set) + ", which holds a single quote or a control character, and git hands it to its shell")
 	}
 	path, err := g.trusted(s, set)
 	if err != nil {
 		return "", err
 	}
 	if _, err := quoted(path); err != nil {
-		return "", s.refused(s.setting+" resolves to "+strconv.Quote(path)+", which holds a single quote or a control character, and git hands it to its shell", "")
+		return "", s.refused(s.setting + " resolves to " + strconv.Quote(path) + ", which holds a single quote or a control character, and git hands it to its shell")
 	}
 	return path, nil
 }
@@ -663,7 +663,7 @@ func (g *Git) rename(root *os.Root, from, to string) error {
 func (g *Git) openCache(dir string) (*os.Root, error) {
 	cache, err := privateRoot(dir, g.cfg.Mounts)
 	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-		return nil, releasesCache().refused("the releases cache "+dir+" is not trusted: "+u.Observed, u.Fix)
+		return nil, releasesCache().refused("the releases cache "+dir+" is not trusted: "+u.Observed, u.Fix...)
 	}
 	if err != nil {
 		return nil, g.failed("the releases cache could not be made", err)

@@ -23,8 +23,7 @@ const toolsFixtures = "testdata/tools"
 const rootToken = "{root}"
 
 // aValue is a tools fixture's path value: a scalar after "key: " that starts
-// with the root token. A relative path, an image digest and a URL do not, so
-// they are left alone.
+// with the root token. A relative path does not, so it is left alone.
 var aValue = regexp.MustCompile(`(?m)(:[ \t]+)\{root\}(/\S+)`)
 
 // placeholder stands for the test's folder in the golden.
@@ -97,9 +96,6 @@ func TestTheToolsFileIsReadAtEveryKey(t *testing.T) {
 	lint15 := filepath.Join(dir, "opt", "golangci-lint", "2.15.0", "golangci-lint")
 	lint14 := filepath.Join(dir, "opt", "golangci-lint", "2.14.1", "golangci-lint")
 	eslint := filepath.Join(dir, "home", "me", "tools", "node_modules", ".bin", "eslint")
-	podman := filepath.Join(dir, "usr", "bin", "podman")
-	bwrap := filepath.Join(dir, "usr", "bin", "bwrap")
-	sandboxExec := filepath.Join(dir, "usr", "bin", "sandbox-exec")
 	// The file is written in the slash form a setting takes: the test's
 	// folder in it is slashed too, or a system whose paths use \ reads a mixed path
 	// that is neither form's clean one.
@@ -110,9 +106,7 @@ func TestTheToolsFileIsReadAtEveryKey(t *testing.T) {
 	}
 	// A tool's path is held in the slash form, as the file wrote it.
 	want := map[string]string{"golangci-lint@2.15.0": filepath.ToSlash(lint15), "golangci-lint@2.14.1": filepath.ToSlash(lint14), "eslint@9.12.0": filepath.ToSlash(eslint)}
-	if m.Version != 1 || !maps.Equal(m.Tools, want) ||
-		m.Container != (config.Container{Runtime: filepath.ToSlash(podman), Image: "registry.example/gragas/proof@sha256:" + strings.Repeat("0123456789abcdef", 4)}) ||
-		m.Sandbox != (config.SandboxPrograms{Userns: filepath.ToSlash(bwrap), Macos: filepath.ToSlash(sandboxExec)}) {
+	if m.Version != 1 || !maps.Equal(m.Tools, want) {
 		t.Errorf("ParseTools = %+v", m)
 	}
 	if m, err := config.ParseTools(filepath.Join(dir, "c", "tools.yaml"), []byte("version: 1\n")); err != nil || m.Tools != nil || m.Version != 1 {
@@ -128,10 +122,8 @@ func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
 	t.Parallel()
 	keys := config.ToolsKeys()
 	bad := map[string]string{
-		"version":   "version: two",
-		"tools":     "tools: {eslint: " + filepath.Join(dir, "opt", "eslint") + "}",
-		"container": "container: {image: alpine}",
-		"sandbox":   "sandbox: {userns: bwrap}",
+		"version": "version: two",
+		"tools":   "tools: {eslint: " + filepath.Join(dir, "opt", "eslint") + "}",
 	}
 	for _, k := range keys {
 		line, ok := bad[k.Name]
@@ -155,6 +147,28 @@ func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
 	if p, ok := errors.AsType[*config.Problem](err); !ok || p.Kind != config.NotReady ||
 		p.What != filepath.Join(dir, "c", "tools.yaml")+":1: the tools file is version 2, and this gragas reads version 1" {
 		t.Errorf("a newer file: %v, want not ready naming both versions", err)
+	}
+}
+
+// TestTheToolsFileNamesNoSandbox (docs/reasons/one-sandbox-adapter.md): a
+// container or a sandbox table is refused at its line as any unknown key is.
+// Risk: a file that names a container runtime and is read as if one ran.
+func TestTheToolsFileNamesNoSandbox(t *testing.T) {
+	dir := t.TempDir()
+	t.Parallel()
+	file := filepath.Join(dir, "c", "tools.yaml")
+	for name, table := range map[string]string{
+		"container": "{runtime: " + filepath.Join(dir, "bin", "podman") + "}",
+		"sandbox":   "{userns: " + filepath.Join(dir, "bin", "bwrap") + "}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := config.ParseTools(file, []byte("version: 1\n"+name+": "+table+"\n"))
+			want := file + `:2: unknown key "` + name + `": the keys are version, tools`
+			if p, ok := errors.AsType[*config.Problem](err); !ok || p.Kind != config.Refused || p.What != want {
+				t.Errorf("%v, want refused as %q", err, want)
+			}
+		})
 	}
 }
 
@@ -201,19 +215,13 @@ func listing(name string, m config.Machine, err error) string {
 	for _, k := range slices.Sorted(maps.Keys(m.Tools)) {
 		out += "  tool " + k + " " + m.Tools[k] + "\n"
 	}
-	for _, kv := range [][2]string{{"container runtime", m.Container.Runtime}, {"container image", m.Container.Image},
-		{"sandbox userns", m.Sandbox.Userns}, {"sandbox macos", m.Sandbox.Macos}} {
-		if kv[1] != "" {
-			out += "  " + kv[0] + " " + kv[1] + "\n"
-		}
-	}
 	return out
 }
 
 // FuzzParseTools (tests.generated.1): whatever the bytes, ParseTools answers
 // a Machine or a Problem at the file, never both and never a panic, and a
-// Machine it answers is version 1 with only tool@version names, absolute
-// clean paths and an image named by its digest.
+// Machine it answers is version 1 with only tool@version names and absolute
+// clean paths.
 func FuzzParseTools(f *testing.F) {
 	entries, err := os.ReadDir(toolsFixtures)
 	if err != nil {
@@ -230,7 +238,7 @@ func FuzzParseTools(f *testing.F) {
 			if !ok || !strings.HasPrefix(p.What, filepath.Join(dir, "c", "tools.yaml")) {
 				t.Fatalf("%v is no Problem at the file", err)
 			}
-			if m.Version != 0 || m.Tools != nil || m.Container != (config.Container{}) || m.Sandbox != (config.SandboxPrograms{}) {
+			if m.Version != 0 || m.Tools != nil {
 				t.Fatalf("refused and still answered %+v", m)
 			}
 			return
@@ -238,7 +246,7 @@ func FuzzParseTools(f *testing.F) {
 		if m.Version != config.ToolsVersion {
 			t.Fatalf("read version %d", m.Version)
 		}
-		paths := []string{m.Container.Runtime, m.Sandbox.Userns, m.Sandbox.Macos}
+		var paths []string
 		for k, p := range m.Tools {
 			name, version, ok := strings.Cut(k, "@")
 			if !ok || name == "" || version == "" || strings.HasPrefix(k, "-") {
@@ -249,11 +257,6 @@ func FuzzParseTools(f *testing.F) {
 		for _, p := range paths {
 			if p != "" && (!filepath.IsAbs(p) || filepath.Clean(p) != p || strings.ContainsAny(p, "\n\r\x00")) {
 				t.Fatalf("the path %q is not absolute and clean", p)
-			}
-		}
-		if img := m.Container.Image; img != "" {
-			if _, digest, ok := strings.Cut(img, "@sha256:"); !ok || len(digest) != 64 {
-				t.Fatalf("the image %q is not named by its digest", img)
 			}
 		}
 	})

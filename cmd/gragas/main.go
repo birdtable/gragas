@@ -11,11 +11,12 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
@@ -118,8 +119,16 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},
 
 		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
-		Store: hoststore.New(contract.TableFiles()),
+		Store: hoststore.New(storeFiles()),
 	}
+}
+
+// storeFiles is the file of every table a load takes: the published ones and
+// the project's.
+func storeFiles() map[string]string {
+	out := contract.TableFiles()
+	maps.Copy(out, contract.ProjectTableFiles())
+	return out
 }
 
 // dependencies is the Dependencies port over one adapter for each ecosystem:

@@ -66,7 +66,7 @@ func selfCheck(ctx context.Context, environ []string, src, root string) (said st
 	state := filepath.Join(abs, config.StateFile)
 	if _, serr := os.Stat(state); errors.Is(serr, os.ErrNotExist) {
 		defer func() {
-			if rerr := os.Remove(state); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+			if rerr := removeFile(state); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
 				err = errors.Join(err, rerr)
 			}
 		}()

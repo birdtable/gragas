@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )

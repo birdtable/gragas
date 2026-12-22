@@ -20,15 +20,15 @@ func TestProjectNextNamesTheEditOfAPinThatDidNotLoad(t *testing.T) {
 		files map[string]string
 		want  string
 	}{
-		{"a member the pin's format refuses", map[string]string{git: "gitdir: x\n", pin: `{"format":1,"parts":["go"],"rulebook":"example","source":"book","tag":"1.0.0"}` + "\n"},
+		{"a member the pin's format refuses", map[string]string{git: "gitdir: x\n", pin: `{"format":1,"rulebook":"example","source":"book","tag":"1.0.0","tags":["part:go"]}` + "\n"},
 			"edit .gragas/pin.json:1, then run gragas fetch"},
-		{"a pin not in the form gragas writes", map[string]string{git: "gitdir: x\n", pin: `{"rulebook":"example","format":1,"parts":["go"],"source":"book"}` + "\n"},
+		{"a pin not in the form gragas writes", map[string]string{git: "gitdir: x\n", pin: `{"rulebook":"example","format":1,"source":"book","tags":["part:go"]}` + "\n"},
 			"edit .gragas/pin.json:1, then run gragas fetch"},
 		{"a pin that is a folder", map[string]string{git: "gitdir: x\n", pin + "/inside": "a\n"},
 			"edit .gragas/pin.json, then run gragas fetch"},
-		{"a pin newer than this gragas reads", map[string]string{git: "gitdir: x\n", pin: `{"format":99,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"},
+		{"a pin newer than this gragas reads", map[string]string{git: "gitdir: x\n", pin: `{"format":99,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"},
 			"install a gragas that reads pin format 99"},
-		{"a source that is not there", map[string]string{git: "gitdir: x\n", pin: `{"format":1,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"},
+		{"a source that is not there", map[string]string{git: "gitdir: x\n", pin: `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"},
 			""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

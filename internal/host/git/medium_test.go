@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
@@ -129,7 +130,8 @@ func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T)
 // TestAFolderNameIsQuotedInItsNote: a versions folder's entry that names no
 // version is noted with its name quoted, as a tag's is, so a name holding an
 // ESC or a bidi control prints escaped and cannot move the cursor or turn the
-// note's text around on a terminal.
+// note's text around on a terminal. The bidi name is read from the disk. The
+// ESC name is given as an entry, since Windows lets no folder have it.
 // Planted failure: the name printed with %s, unquoted.
 func TestAFolderNameIsQuotedInItsNote(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
@@ -138,7 +140,7 @@ func TestAFolderNameIsQuotedInItsNote(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
-	for _, v := range []string{"1.2.3", "drafts" + bidi + "3.2.1", "clear\x1b[2J"} {
+	for _, v := range []string{"1.2.3", "drafts" + bidi + "3.2.1"} {
 		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -147,6 +149,15 @@ func TestAFolderNameIsQuotedInItsNote(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"1.2.3"}) {
 		t.Fatalf("Versions(%s) = %v, %v; want [1.2.3]", dir, got, err)
 	}
+	entries, err := fs.ReadDir(fstest.MapFS{"clear\x1b[2J": {Mode: fs.ModeDir}}, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	versions, noted := git.FolderVersions(entries)
+	if len(versions) != 0 {
+		t.Errorf("the versions of a folder named with an ESC = %q; want none", versions)
+	}
+	notes = append(notes, noted...)
 	for _, want := range []string{`"clear\x1b[2J" is no version folder`, `"drafts\u202e3.2.1" is no version folder`} {
 		if !slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
 			t.Errorf("notes = %q; want one beginning %s", notes, want)

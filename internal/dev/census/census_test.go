@@ -196,7 +196,7 @@ func theLint() census.Lint {
 const theList = `# a comment and a blank line say nothing
 
 os.Exit ban go.errors.4
-os/exec.Cmd.Run later #1750 L5
+os/exec.Cmd.Run later the move to a platform call
 syscall.* ban arch.ports.24
 `
 
@@ -263,8 +263,8 @@ func TestTheListIsHeldToTheCensusAndTheLint(t *testing.T) {
 const rootedList = `internal/q.PerSys allow a reason
 internal/q.Sep allow a reason
 p.Doc allow a reason
-p.Only later #1750 L14
-p.Sep later #1750 L11
+p.Only later the move to a platform call
+p.Sep later the move to a platform call
 p.Sys allow a reason
 p.helper allow a reason
 `
@@ -345,14 +345,13 @@ func TestAListThatDoesNotReadIsRefused(t *testing.T) {
 		{"a line with no rest", "os.Exit ban\n", "is not <name> <kind> <rest>"},
 		{"an unknown kind", "os.Exit refuse go.errors.4\n", `has the kind "refuse"`},
 		{"a ban that names no rule id", "os.Exit ban only main exits\n", "a ban names one rule id"},
-		{"a later line with no row", "os.Exit later soon\n", "a later line names the issue and the row"},
 		{"an allowed package", "syscall.* allow it is fine\n", "a whole package is banned or later, never allowed"},
 		{"a name with no identifier", "os ban go.errors.4\n", "is not <import path>.<Name>"},
 		{"a name of no shape", "os.Exit-now ban go.errors.4\n", "is not <import path>.<Name>"},
 		{"a banned root", "os.exit ban go.errors.4\n", "is a root, which only allow decides"},
 		{"a banned root of internal", "internal/poll.FD ban go.errors.4\n", "is a root, which only allow decides"},
-		{"a later root", "net..listenUnix later #1750 L14\n", "is a root, which only allow decides"},
-		{"a package of internal", "internal/poll.* later #1750 L1\n", "names a package no program outside std may import"},
+		{"a later root", "net..listenUnix later the move to a platform call\n", "is a root, which only allow decides"},
+		{"a package of internal", "internal/poll.* later the move to a platform call\n", "names a package no program outside std may import"},
 		{"a name decided twice", "os.Exit ban go.errors.4\nos.Exit allow a reason\n", "os.Exit is decided twice (line 1 too)"},
 		{"a line out of order", "os/exec.Cmd ban cli.process.1\nos.Exit ban go.errors.4\n", "os.Exit comes before os/exec.Cmd (line 1) in byte order"},
 	} {
@@ -372,7 +371,7 @@ func TestTheLaterLinesOnlyShrink(t *testing.T) {
 		}
 		return ds
 	}
-	const a, b = "os.Chmod later #1750 L6\n", "os.Chown later #1750 L6\n"
+	const a, b = "os.Chmod later the move to a platform call\n", "os.Chown later the move to a platform call\n"
 	if got := census.LaterGrown(read(a), read(a+b)); len(got) != 0 {
 		t.Errorf("a later line that went is refused: %v", got)
 	}
@@ -387,6 +386,31 @@ func TestTheLaterLinesOnlyShrink(t *testing.T) {
 		got := census.LaterGrown(read(tc.head), read(tc.base))
 		if len(got) != 1 || !strings.Contains(got[0], "was not later at the merge base") {
 			t.Errorf("%s: want one problem that says it was not later at the merge base, got %v", tc.name, got)
+		}
+	}
+}
+
+// TestALaterLineSaysWhatItWaitsForInWords: a later line that cites an
+// issue's or a plan row's number is refused, and one in words passes.
+func TestALaterLineSaysWhatItWaitsForInWords(t *testing.T) {
+	t.Parallel()
+	c := &census.Census{Differ: []census.Ident{{Name: "os.Chmod"}}}
+	for _, tc := range []struct {
+		rest    string
+		refused bool
+	}{
+		{"#1750 L6", true},
+		{"the move in #12", true},
+		{"row L11a of the plan", true},
+		{"the tests' move to a mode helper", false},
+	} {
+		ds, bad := census.ParseDecisions("os.Chmod later " + tc.rest + "\n")
+		if len(bad) != 0 {
+			t.Fatalf("%q does not read: %v", tc.rest, bad)
+		}
+		got := census.Hold(c, ds, census.Lint{})
+		if refused := len(got) == 1 && strings.Contains(got[0], "cites a number"); refused != tc.refused || (!tc.refused && len(got) != 0) {
+			t.Errorf("later %q: refused is %v, want %v; the problems are %v", tc.rest, refused, tc.refused, got)
 		}
 	}
 }

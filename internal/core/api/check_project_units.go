@@ -34,7 +34,7 @@ type unit struct {
 func projectUnits(ctx context.Context, tree port.Tree, repo fs.FS, l project.Loaded, ask ProjectAsk) ([]unit, int, error) {
 	names := project.Names(ask.Files)
 	if names.Manifest == "" {
-		return []unit{{dir: l.Folder, scope: project.Scope{Parts: slices.Clone(l.Pin.Parts), Kinds: slices.Clone(l.Pin.Kinds)}}}, 0, nil
+		return []unit{{dir: l.Folder, scope: project.Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}}}, 0, nil
 	}
 	dirs, walked, err := manifestDirs(ctx, repo, l, names.Manifest, ask.OpenHistory)
 	if err != nil {

@@ -8,11 +8,13 @@ package internal
 // is a finding of its own.
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -20,10 +22,10 @@ import (
 var capName = regexp.MustCompile(`^(Max|max)[A-Z]\w*$`)
 
 // owed are the caps with no boundary test yet, each with what is missing, read
-// from gate/caps-owed.txt. The file is protected and gate/baselines.yaml
-// counts its lines, so the list only falls; a cap leaves it in the change that
-// proves it, and the list is checked both ways, so a cap on it that has a
-// test fails too.
+// from gate/caps-owed.txt. The file is protected, the row owed_caps of
+// gate/baselines.yaml holds its count, and TestTheGateListsOnlyShrink reads it
+// against the merge base; a cap leaves it in the change that proves it, and the
+// list is checked both ways, so a cap on it that has a test fails too.
 func owed(t *testing.T) map[string]string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root, "gate", "caps-owed.txt"))
@@ -179,6 +181,39 @@ func TestACapConstantWithNoBoundaryTestFails(t *testing.T) {
 	}
 	if got := unproved([]source{cap, test}, map[string]string{"internal/host/tool.maxPlanted": "x"}); len(got) != 1 {
 		t.Fatalf("a planted cap with a test and on the owed list: %q", got)
+	}
+}
+
+// owedUncounted is what is wrong with the row owed_caps of baselines, which
+// holds the count of the caps list names, exactly.
+func owedUncounted(baselines, list string) string {
+	n := len(owedIn(list))
+	want := "owed_caps: " + strconv.Itoa(n)
+	if strings.Contains("\n"+baselines, "\n"+want+"\n") {
+		return ""
+	}
+	return fmt.Sprintf("gate/baselines.yaml holds no line %q: gate/caps-owed.txt names %d caps", want, n)
+}
+
+// TestTheOwedCapsAreCountedInTheBaselines: a line added to or taken off
+// gate/caps-owed.txt with the row left behind is red.
+func TestTheOwedCapsAreCountedInTheBaselines(t *testing.T) {
+	t.Parallel()
+	if f := owedUncounted(read(t, "gate/baselines.yaml"), read(t, "gate/caps-owed.txt")); f != "" {
+		t.Error(f)
+	}
+	const two = "# caps\na.maxA  # x\na.maxB  # y\n"
+	for name, rows := range map[string]string{
+		"the list one longer than the row": "owed_caps: 1\n",
+		"the row one higher than the list": "owed_caps: 3\n",
+		"no row":                           "api_types: 2\n",
+	} {
+		if owedUncounted(rows, two) == "" {
+			t.Errorf("%s: no finding", name)
+		}
+	}
+	if f := owedUncounted("owed_caps: 2\n", two); f != "" {
+		t.Errorf("the row as the list: %s", f)
 	}
 }
 

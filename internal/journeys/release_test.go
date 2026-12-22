@@ -20,10 +20,15 @@ var releaseSum = regexp.MustCompile(`(t2|sha256):[0-9a-f]{64}`)
 // releaseDay is a date of the run.
 var releaseDay = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
 
+// releasePath is a path under the test's folder as a system that joins with
+// backslashes shows it; the goldens hold every path with slashes.
+var releasePath = regexp.MustCompile(`<repo>(?:\\[\w.-]+)+`)
+
 // releaseShown is a release run as its golden holds it: the folder, the
 // sums and the day masked.
 func releaseShown(args []string, r result, dir string) string {
 	s := scrub(transcript(args, r), dir)
+	s = releasePath.ReplaceAllStringFunc(s, func(p string) string { return strings.ReplaceAll(p, `\`, "/") })
 	s = releaseSum.ReplaceAllString(s, "$1:<sum>")
 	return releaseDay.ReplaceAllString(s, "<day>")
 }
@@ -117,5 +122,18 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	uitest.Golden(t, "release-nothing-80", releaseShown(again, r, dir))
 	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "nothing to release") {
 		t.Errorf("a release from the folder just written: exit %d, want done with nothing to release\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
+// TestAReleaseIsShownWithItsFoldersPathsSlashed: a path under the test's
+// folder is held with slashes, whatever the system joins it with, and no
+// other backslash changes.
+func TestAReleaseIsShownWithItsFoldersPathsSlashed(t *testing.T) {
+	t.Parallel()
+	got := releaseShown([]string{"release", "--releases", `/work/x1\owner\checker`}, result{stdout: "a \\n stays\n"}, "/work/x1")
+	for _, want := range []string{"<repo>/owner/checker", `a \n stays`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the shown run lacks %q:\n%s", want, got)
+		}
 	}
 }

@@ -1,0 +1,3 @@
+kind: Changed
+body: '**The pin holds one list of tags.** `.gragas/pin.json` names what a project declares in `tags`, each `dimension:name`, such as `part:go` and `kind:cli`, in place of `parts` and `kinds`. A pin in the old form is refused: write its names as tags. `init` still takes `--parts` and `--kinds`.'
+time: 2026-12-22T03:00:00Z
