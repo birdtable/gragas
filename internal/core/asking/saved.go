@@ -51,7 +51,7 @@ func Set(shipped, own []byte) ([]Query, []model.Finding, error) {
 	}
 	named := map[string]bool{}
 	for _, q := range out {
-		named[q.Name] = true
+		named[q.Name] = false
 	}
 	var findings []model.Finding
 	for _, q := range added {
