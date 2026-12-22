@@ -29,11 +29,18 @@ type appliesPackage struct {
 	parts, kinds []string
 }
 
-// folderGlob matches the globs that match a folder as a whole, dir/**, the
-// only ones check and a view of files can both say.
-func folderGlob(glob, dir string) bool {
-	under, whole := strings.CutSuffix(glob, "/**")
-	return whole && strings.HasPrefix(dir+"/", under+"/")
+// folderOf is a package's folder as check names it, the root's being empty.
+func folderOf(p appliesPackage) string { return strings.TrimPrefix(p.path, ".") }
+
+// appliesTo is what check says of the rule for the file in the package: the
+// scope judged over the file, as the view of files judges it, and each
+// exemption over the package's folder.
+func appliesTo(r model.Rule, p appliesPackage, file string) bool {
+	s := project.Scope{Parts: p.parts, Kinds: p.kinds}
+	scoped, lifted := r, r
+	scoped.Exemptions, lifted.Scope = nil, nil
+	return s.Applies(scoped, file, project.PathGlob).Verdict == project.InScope &&
+		s.Applies(lifted, folderOf(p), project.PathGlob).Verdict != project.Exempt
 }
 
 // tablesOf is the rules and the packages as the rows of the tables.
@@ -41,6 +48,8 @@ type tablesOf struct {
 	rows     map[string][]any
 	matchers int64
 	tags     map[string]int64
+	// bare leaves a part and a kind with no matcher: the project declares them.
+	bare bool
 }
 
 func (t *tablesOf) add(table string, row map[string]any) {
@@ -53,9 +62,13 @@ func (t *tablesOf) tag(id, dimension, how, said string) int64 {
 	if n, ok := t.tags[id]; ok {
 		return n
 	}
+	t.add("tags", map[string]any{"tag_id": id, "dimension_id": dimension, "description": "d"})
+	if t.bare && how == "declared" {
+		t.tags[id] = 0
+		return 0
+	}
 	t.matchers++
 	t.tags[id] = t.matchers
-	t.add("tags", map[string]any{"tag_id": id, "dimension_id": dimension, "description": "d"})
 	m := map[string]any{"tag_id": id, "matcher_kind": how, "name": said, "pattern": nil}
 	if how == "path" {
 		m["name"], m["pattern"] = nil, said
@@ -109,7 +122,11 @@ func (t *tablesOf) scope(id string, parts, kinds, globs, excluded []string) {
 }
 
 func appliesTables(rules []appliesRule, packages []appliesPackage, files []string) map[string][]any {
-	t := &tablesOf{rows: map[string][]any{}, tags: map[string]int64{}}
+	return tablesFor(&tablesOf{}, rules, packages, files)
+}
+
+func tablesFor(t *tablesOf, rules []appliesRule, packages []appliesPackage, files []string) map[string][]any {
+	t.rows, t.tags = map[string][]any{}, map[string]int64{}
 	for _, d := range []string{"part", "kind", "path", "generated"} {
 		t.add("dimensions", map[string]any{"dimension_id": d, "description": "d", "when_missing": "nothing"})
 	}
@@ -144,6 +161,11 @@ func appliesTables(rules []appliesRule, packages []appliesPackage, files []strin
 		for _, k := range p.kinds {
 			of[i] = append(of[i], given{"kind." + k, t.kind(k)})
 		}
+		for _, g := range globs {
+			if id := t.glob(g); project.PathGlob(g, folderOf(p)) && !slices.ContainsFunc(of[i], func(h given) bool { return h.tag == id }) {
+				of[i] = append(of[i], given{id, t.tags[id]})
+			}
+		}
 		t.add("packages", map[string]any{"path": p.path})
 		for _, g := range of[i] {
 			t.add("package_tags", map[string]any{"package_id": i + 1, "tag_id": g.tag, "matcher_id": g.matcher, "evidence": "e"})
@@ -153,7 +175,7 @@ func appliesTables(rules []appliesRule, packages []appliesPackage, files []strin
 		t.add("files", map[string]any{"path": f, "package_id": packageFor(packages, f) + 1})
 		seen := map[string]bool{}
 		for _, g := range globs {
-			if id := t.glob(g); !seen[id] && folderGlob(g, f) {
+			if id := t.glob(g); !seen[id] && project.PathGlob(g, f) {
 				seen[id] = true
 				t.add("file_tags", map[string]any{"path": f, "tag_id": id, "matcher_id": t.tags[id], "evidence": f})
 			}
@@ -172,11 +194,16 @@ func packageFor(packages []appliesPackage, file string) int {
 }
 
 // heldToCheck holds the two views, together, to what check says of every rule
-// for every file: project.Scope.Applies in the file's folder, with the file
-// itself matched against the globs.
+// for every file (appliesTo).
 func heldToCheck(t *testing.T, rules []appliesRule, packages []appliesPackage, files []string) {
 	t.Helper()
-	book, err := scaletest.Of(appliesTables(rules, packages, files))
+	rowsHeldToCheck(t, appliesTables(rules, packages, files), rules, packages, files)
+}
+
+// rowsHeldToCheck is heldToCheck of the rows of a load already made.
+func rowsHeldToCheck(t *testing.T, tables map[string][]any, rules []appliesRule, packages []appliesPackage, files []string) {
+	t.Helper()
+	book, err := scaletest.Of(tables)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,15 +225,9 @@ func heldToCheck(t *testing.T, rules []appliesRule, packages []appliesPackage, f
 		got[fmt.Sprint(row[0], " ", row[1])] = true
 	}
 	for _, r := range rules {
-		// An exemption by path of a rule scoped by package is not the view's
-		// to say: the view of packages reads package scopes alone.
-		byPath := slices.ContainsFunc(r.rule.Exemptions, func(e model.Exemption) bool { return len(e.Paths) > 0 })
-		if byPath && r.rule.Scope != nil && len(r.rule.Scope.Paths) == 0 {
-			continue
-		}
 		for _, f := range files {
 			p := packages[packageFor(packages, f)]
-			want := project.Scope{Parts: p.parts, Kinds: p.kinds}.Applies(r.rule, f, folderGlob).Verdict == project.InScope
+			want := appliesTo(r.rule, p, f)
 			if slices.ContainsFunc(r.excluded, func(k string) bool { return slices.Contains(p.kinds, k) }) {
 				want = false
 			}
@@ -253,6 +274,33 @@ func TestTheViewsSayWhatCheckSaysOfWhereARuleApplies(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			heldToCheck(t, []appliesRule{c}, packages, files)
+		})
+	}
+}
+
+// TestAnExemptionByPathLiftsByThePackagesFolder: check judges a file by the
+// folder of the deepest package that holds it, so an exemption lifts in the
+// views only where its glob matches that folder. Risk: a query says a rule does
+// not hold for a file that check then reports.
+func TestAnExemptionByPathLiftsByThePackagesFolder(t *testing.T) {
+	t.Parallel()
+	root := appliesPackage{".", []string{"go"}, nil}
+	gen := appliesPackage{"gen", []string{"go"}, nil}
+	for _, c := range []struct {
+		name, glob string
+		scope      *model.RuleScope
+		packages   []appliesPackage
+	}{
+		{"a glob of files lifts in neither", "**/*.gen.ts", nil, []appliesPackage{root, gen}},
+		{"a folder that is a package lifts in both", "gen/**", nil, []appliesPackage{root, gen}},
+		{"a folder that is no package lifts in neither", "gen/**", nil, []appliesPackage{root}},
+		{"a rule scoped by kind, a folder that is a package", "gen/**", &model.RuleScope{Kinds: []string{"tool"}},
+			[]appliesPackage{{".", []string{"go"}, []string{"tool"}}, {"gen", []string{"go"}, []string{"tool"}}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := appliesRule{name: c.name, rule: model.Rule{ID: "go.a.1", Scope: c.scope, Exemptions: []model.Exemption{{Paths: []string{c.glob}}}}}
+			heldToCheck(t, []appliesRule{r}, c.packages, []string{"main.go", "gen/a.gen.ts"})
 		})
 	}
 }
