@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -60,5 +61,37 @@ func TestAModuleStaysCompiledUntilTheHostCloses(t *testing.T) {
 	}
 	if _, err := r.open(t); err == nil {
 		t.Error("an Open after the host's Close was answered")
+	}
+}
+
+// TestTwoOpensAtOnceHoldOneCopy: of two Opens of one bundle that run together
+// one holds its copy and the other does not. The race detector is what sees a
+// lock gone from hold.
+func TestTwoOpensAtOnceHoldOneCopy(t *testing.T) {
+	t.Parallel()
+	module := stateful().bytes()
+	r := newRig(t, manifestOf(t, module), module)
+	// The rig's judge counts its asks with no lock.
+	r.host.cfg.Judge = func(plugin.Tool) error { return nil }
+	var got [2]port.Plugin
+	var errs [2]error
+	var both sync.WaitGroup
+	for i := range got {
+		both.Go(func() { got[i], errs[i] = r.host.Open(t.Context(), root, standinRef()) })
+	}
+	both.Wait()
+	held := 0
+	for i, p := range got {
+		o, ok := p.(*opened)
+		if errs[i] != nil || !ok {
+			t.Fatalf("Open = %T, %v", p, errs[i])
+		}
+		t.Cleanup(func() { _ = p.Close() })
+		if o.held {
+			held++
+		}
+	}
+	if held != 1 || len(r.host.held) != 1 {
+		t.Errorf("%d of two copies held, the host holding %d modules; want one and one", held, len(r.host.held))
 	}
 }
