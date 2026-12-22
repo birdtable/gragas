@@ -156,7 +156,7 @@ func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 	in := upgradeIn()
 	in.Chosen, in.Newer = "given on the command", "1.4.0"
 	in.Withdrawn = "release 1.3.0 is not withdrawn, as the source's list says now"
-	in.Pin = &project.PinMove{File: ".gragas/pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new"}
+	in.Pin = &project.PinMove{File: ".gragas/pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new", By: project.BySource}
 	delta, secs := project.PlanUpgrade(in)
 	want := []string{
 		"release 1.3.0 is the target: given on the command",

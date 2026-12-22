@@ -244,9 +244,10 @@ func (v *SarifDocumentRunsResultsMessage) fromAt(c canon.Value, at string) error
 
 // SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation is has the shape the schema gives it.
 type SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation struct {
+	// relative to the repository, with slashes.
 	// Display only.
 	// Since contract 1.0.
-	URI Text `json:"uri"`
+	URI Path `json:"uri"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation.
@@ -269,7 +270,7 @@ func (v *SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation) from
 		return err
 	}
 	return first(
-		field(o, at, "uri", &v.URI, readVia[Text]),
+		field(o, at, "uri", &v.URI, readVia[Path]),
 	)
 }
 

@@ -79,7 +79,6 @@ func TestAWordSearchFindsTheFiveBestRulesFromTheFilesAndFromTheCopy(t *testing.T
 			"tsx":                        {"package.exempt", "area-1.rule-1", "area-1.rule-10", "area-1.rule-11", "area-1.rule-12"},
 			"'; DROP TABLE words; --":    nil,
 			"?!":                         nil,
-			"":                           nil,
 		} {
 			found, err := scaletest.Search(t.Context(), rb, text)
 			var got []string
@@ -92,6 +91,9 @@ func TestAWordSearchFindsTheFiveBestRulesFromTheFilesAndFromTheCopy(t *testing.T
 			if want, ok := last[text]; ok && len(found) > 0 && math.Abs(found[len(found)-1].Score-want) > 1e-9 {
 				t.Errorf("%s: the last score for %q is %v, want %v", name, text, found[len(found)-1].Score, want)
 			}
+		}
+		if found, err := scaletest.Search(t.Context(), rb, ""); err != nil || len(found) != 0 {
+			t.Errorf("%s: a search for no text found %v, %v; want nothing", name, found, err)
 		}
 	}
 	if builds.Load() != 1 {

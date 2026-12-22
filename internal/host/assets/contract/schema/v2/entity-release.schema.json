@@ -47,7 +47,8 @@
         ],
         "properties": {
           "path": {
-            "$ref": "common.schema.json#/$defs/text",
+            "$ref": "common.schema.json#/$defs/path",
+            "description": "relative to the rulebook's folder in the release, with slashes",
             "x-introduced": "1.0"
           },
           "digest": {

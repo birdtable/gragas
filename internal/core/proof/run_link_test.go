@@ -21,17 +21,9 @@ func (s preparing) Prepare(ctx context.Context, p model.Prepare) (model.Scratch,
 	return s.Sandbox.Prepare(ctx, p)
 }
 
-// TestAProofRunLinksNoResolveFromFolder: a cell is keyed by the tool, its
-// version and the plugin's (Inputs), and not by the content of a resolve-from
-// folder, so a run links one only when its Request carries one, and then it
-// writes no grid: a Request with the zero Resolve gives every Prepare the zero
-// Link, and RunHeld, whose cells are kept as proven, refuses a Resolve
-// (ErrResolveUnkeyed) before it asks any folder. A grid-writing run that
-// linked one would find the tool's plugins in a folder whose content stands in
-// no key, and keep a cell proven with other plugins there. Whoever lets such a
-// run link one puts its content in Inputs and changes this test. Risk: a
-// plugin moved in the resolve-from folder, under the same versions, kept as
-// proven.
+// TestAProofRunLinksNoResolveFromFolder: a run links a folder only when its
+// Request or its job names one, so one with neither gives every Prepare the
+// zero Link.
 func TestAProofRunLinksNoResolveFromFolder(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -94,5 +86,56 @@ func TestARunThatWritesAGridRefusesAResolve(t *testing.T) {
 	}
 	if len(asked) != 0 {
 		t.Fatalf("asked %d folders, want none", len(asked))
+	}
+}
+
+// TestARunThatWritesAGridLinksOnlyAKeyedFolder: a job's folder is linked by
+// RunHeld when the job says what stands for it in the key, and refused before
+// any folder is asked when it says nothing. Risk: a cell kept as proven that
+// rests on a folder no key holds.
+func TestARunThatWritesAGridLinksOnlyAKeyedFolder(t *testing.T) {
+	t.Parallel()
+	link := model.Link{Path: "deps", Dir: t.TempDir()}
+	for name, c := range map[string]struct {
+		resolved []string
+		folders  int
+		want     error
+	}{
+		"keyed":   {[]string{"typescript 6"}, 2, nil},
+		"unkeyed": {nil, 0, proof.ErrResolveUnkeyed},
+	} {
+		r := newRig(t)
+		r.say(1, "")
+		r.say(2, "no-x src/a.go message\n")
+		var asked []model.Prepare
+		ports := r.w.Ports()
+		ports.Sandbox = preparing{Sandbox: ports.Sandbox, asked: &asked}
+		req := r.request(model.Isolated, theCase(3, "src/a.go"))
+		req.Jobs[0].Resolve, req.Jobs[0].Resolved = link, c.resolved
+		if _, err := proof.RunHeld(t.Context(), ports, req); !errors.Is(err, c.want) {
+			t.Errorf("%s: err = %v, want %v", name, err, c.want)
+		}
+		if len(asked) != c.folders {
+			t.Errorf("%s: asked %d folders, want %d", name, len(asked), c.folders)
+		}
+		for _, p := range asked {
+			if p.Resolve != link {
+				t.Errorf("%s: a folder links %+v, want %+v", name, p.Resolve, link)
+			}
+		}
+	}
+}
+
+// TestAResolvedPackageIsInTheCellsKey: the same case under another version of
+// a linked package has another key, so its cell is stale.
+func TestAResolvedPackageIsInTheCellsKey(t *testing.T) {
+	t.Parallel()
+	c := theCase(3, "src/a.go")
+	seen := map[model.Digest]bool{}
+	for _, resolved := range [][]string{nil, {"typescript 5"}, {"typescript 6"}, {"typescript 6", "eslint 10"}} {
+		seen[proof.Inputs(proof.Job{Tool: "lint-a", Resolved: resolved, Cases: []proof.Case{c}}, c)] = true
+	}
+	if len(seen) != 4 {
+		t.Errorf("%d keys over 4 sets of packages, want 4", len(seen))
 	}
 }
