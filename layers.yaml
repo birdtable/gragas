@@ -1038,6 +1038,20 @@ layers:
       - internal/ordered
     why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
 
+  - layer: scale-stand-in
+    kind: stand-in
+    packages:
+      - internal/scaletest
+    holds: "the generator of a rulebook of any number of rules and the project it applies to: the rows it repeats, one file for each table under testdata, and the load and the query of them through the Store port"
+    template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
+    product: "gragas's: the rows are of its own tables, for the tests that hold what its store costs at scale; no platform home is named in this table"
+    may:
+      - internal/core/contract
+      - internal/core/link
+      - internal/model
+      - internal/port
+    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; it takes the tables and checks from the contract context and the views and the query from the link context, so a store's test names none of them"
+
   - layer: repo
     kind: tests
     packages:
@@ -1133,6 +1147,7 @@ external:
     also:
       - {owner: internal/core/api, why: "the rule editor's plan reads rules.jsonl and history.jsonl and writes the lines of its change through it, in place of a codec of its own"}
       - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
+      - {owner: internal/scaletest, why: "the generator reads its seed rows and writes the rows it repeats through it, in place of a codec of its own", files: [scaletest.go]}
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The Store port takes the values as they
