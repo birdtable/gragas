@@ -129,7 +129,8 @@ func TestNoActiveRuleNamesARetiredOrDroppedTool(t *testing.T) {
 			t.Errorf("%s is neither a replaced tool nor a dropped name, so this test would not see it", want)
 		}
 	}
-	rules, err := gate.ReadRules(gatetest.Of(t, root, configtest.Inherited()).Rulebook)
+	book := gatetest.Of(t, root, configtest.Inherited())
+	rules, err := gate.Rules(book.Stated, book.Bundled, book.Rulebook)
 	if err != nil {
 		t.Fatal(err)
 	}
