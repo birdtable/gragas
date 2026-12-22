@@ -252,20 +252,23 @@ func TestACoverageFlagInABlockingMemberIsSeen(t *testing.T) {
 // vitest. The type check writes its build info under .tools/cache, which git
 // ignores. The tests run whole, never vitest --changed: conformance.test.ts
 // reads the Go contract fixtures outside vitest's module graph, so a
-// changed-only run would miss a contract change. pushTasks is the tasks the
-// tier calls; text is a task's text.
+// changed-only run would miss a contract change. A pull request runs
+// explorer-test, which no tier calls, so it is held the same way. pushTasks is
+// the tasks the tier calls; text is a task's text.
 func explorerMemberProblems(pushTasks []string, text func(string) string, scripts map[string]string) []string {
 	var out []string
 	for _, w := range []struct {
-		id    string
-		must  []string
-		never []string
+		id     string
+		must   []string
+		never  []string
+		noTier bool
 	}{
-		{"explorer-typecheck", []string{`for d in explorer explorer/packages/*/`, `{{.TOOLS}}/node{{exeExt}}" "$tsc"`, "typescript/lib/tsc.js", "--noEmit", "--tsBuildInfoFile \"$cache/", ".tools/cache/tsc"}, []string{"pnpm", "run test"}},
-		{partsTask, []string{`-- run test:own`, `-- run test:browsers`}, []string{"--changed", "run typecheck", "--passWithNoTests"}},
-		{"explorer-lint", []string{`-- run lint`}, []string{"run typecheck"}},
+		{"explorer-typecheck", []string{`for d in explorer explorer/packages/*/`, `{{.TOOLS}}/node{{exeExt}}" "$tsc"`, "typescript/lib/tsc.js", "--noEmit", "--tsBuildInfoFile \"$cache/", ".tools/cache/tsc"}, []string{"pnpm", "run test"}, false},
+		{partsTask, []string{`-- run test:own`, `-- run test:browsers`}, []string{"--changed", "run typecheck", "--passWithNoTests"}, false},
+		{"explorer-test", []string{`-- run test{{if .SHARD}}`}, []string{"--changed", "run typecheck", "--passWithNoTests"}, true},
+		{"explorer-lint", []string{`-- run lint`}, []string{"run typecheck"}, false},
 	} {
-		if !slices.Contains(pushTasks, w.id) {
+		if !w.noTier && !slices.Contains(pushTasks, w.id) {
 			out = append(out, w.id+" is no pre-push task")
 			continue
 		}
@@ -310,6 +313,11 @@ func TestTheExplorerMemberScanSeesAMissingMemberAndATypeCheckThatEmits(t *testin
 		partsTask: `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:own
 {{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:browsers`,
 		"explorer-lint":  `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run lint --concurrency=auto`,
+		"explorer-test":  `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}`,
+		"shard-changed":  `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}} --changed`,
+		"shard-empty":    `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}} --passWithNoTests`,
+		"shard-types":    `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}} && pnpm run typecheck`,
+		"shard-some":     `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:own`,
 		"pnpm-typecheck": "cd explorer && pnpm run typecheck",
 		"lint-typecheck": `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run typecheck`,
 		"in-tree":        "for d in explorer explorer/packages/*/; do " + tsc + "--noEmit --tsBuildInfoFile x.tsbuildinfo",
@@ -346,6 +354,10 @@ func TestTheExplorerMemberScanSeesAMissingMemberAndATypeCheckThatEmits(t *testin
 		"the root type check dropped":    {both, swap("explorer-typecheck", "packages-only"), scripts},
 		"build info in the tree":         {both, swap("explorer-typecheck", "in-tree"), scripts},
 		"a changed-only test run":        {both, swap(partsTask, "changed"), scripts},
+		"pull requests run changed only": {both, swap("explorer-test", "shard-changed"), scripts},
+		"pull requests pass with none":   {both, swap("explorer-test", "shard-empty"), scripts},
+		"pull requests also type-check":  {both, swap("explorer-test", "shard-types"), scripts},
+		"pull requests run a part":       {both, swap("explorer-test", "shard-some"), scripts},
 	}
 	for name, c := range cases {
 		if got := explorerMemberProblems(c.tasks, c.text, c.scripts); len(got) == 0 {
