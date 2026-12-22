@@ -8,8 +8,9 @@
 # It runs only from a branch (dispatch it on main, with the tag), so go-release reads the run as not
 # on the tag and its publish job is skipped: the run builds, installs and proves, and publishes
 # nothing. A dispatch at the tag itself is refused by the call's if, so the contents: write the call
-# must hold for publish is never used here. A test tag (vX.Y.Z-ci-test) proves a change to the leg
-# before a release.
+# must hold for publish is never used here. A test tag (vX.Y.Z-ci-test) is refused by name, by
+# release-build.sh: a pushed tag stays for good, so none is made for a test. A change to the leg is proved
+# before a release by long-runs.yml's dry run, which builds and installs main's head with no tag.
 #
 # The release builds one macOS archive, darwin/arm64 (the Taskfile's CROSS), so macOS is macos-latest alone.
 # The Windows leg is not run here: on Windows a settings file that exists ends a run not ready,
@@ -21,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: the v* tag whose release is built and installed, a test tag (vX.Y.Z-ci-test) among them
+        description: the v* tag whose release is built and installed; a test tag (vX.Y.Z-ci-test) is refused
         required: true
         type: string
 

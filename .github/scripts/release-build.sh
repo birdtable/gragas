@@ -8,7 +8,8 @@
 #             open, each zip held to go.sum and the unpacked folders to it after (the Taskfile's
 #             release-fetch); and the sources held to be plain files, since goreleaser follows a
 #             link and ships what it points to.
-#   build     goreleaser, the tag's build with publishing skipped and the module proxy off. go-release
+#   build     the tree held to its commit, then goreleaser, the tag's build with publishing skipped and
+#             the module proxy off. go-release
 #             runs it twice, in its build and rebuild jobs, each on a runner of its own from a clean
 #             checkout, and holds the two checksum files to each other; the rebuild builds with a
 #             cold build cache, so the two differ in their cache as well as their runner.
@@ -34,13 +35,16 @@ export SYSTEMS GOFLAGS GOWORK GOTOOLCHAIN
 # is set and VERSION is 0.0.0-dry.<sha7>, the version goreleaser's snapshot names its archives with
 # (.goreleaser.yaml's snapshot.version_template). Any other form is refused. TAG is what the binary calls
 # itself, with one v. go-release may run engine in a container that is not given TAG, so engine alone does
-# without one; a TAG that VERSION does not name is refused.
+# without one; a TAG that VERSION does not name is refused. go-release also takes a test tag,
+# vX.Y.Z-ci-test, and gives VERSION without that ending: gragas builds none, since a pushed tag stays for
+# good and long-runs.yml's dry run proves the same build and install with no tag.
 : "${VERSION:?VERSION is not set}"
 if [ -n "${DRY_RUN:-}" ]; then
   [[ $VERSION =~ ^0\.0\.0-dry\.[0-9a-f]{7}$ ]] || { echo "release-build.sh: a dry run's VERSION is $VERSION, not 0.0.0-dry.<sha7>"; exit 1; }
   TAG="v$VERSION"
 else
   [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "release-build.sh: a tag's VERSION is $VERSION, not vX.Y.Z or vX.Y.Z-rc.N"; exit 1; }
+  case "${TAG:-}" in *-ci-test | *-ci-test.*) echo "release-build.sh: $TAG is a test tag, and gragas builds none: dispatch long-runs.yml, whose dry run builds and installs with no tag"; exit 1 ;; esac
   [ "${1:-}" != engine ] || TAG=${TAG:-$VERSION}
   : "${TAG:?TAG names no tag}"
   [ "$TAG" = "$VERSION" ] || { echo "release-build.sh: TAG is $TAG and VERSION is $VERSION"; exit 1; }
@@ -97,6 +101,10 @@ case "${1:-}" in
       GOCACHE="$RUNNER_TEMP/cache-rebuild"
       export GOCACHE
     fi
+    # goreleaser refuses a tag's tree with a file changed or added, and reads no snapshot's, so both are held
+    # here: what a tag would be refused for is red in the dry run first.
+    dirty=$(git status --porcelain)
+    [ -z "$dirty" ] || { echo "release-build.sh: the tree is not its commit's before the build:"; echo "$dirty"; exit 1; }
     if [ -n "${DRY_RUN:-}" ]; then
       GOPROXY=off ./.tools/bin/goreleaser release --snapshot --clean --skip=publish
     else
