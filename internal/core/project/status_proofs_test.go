@@ -19,3 +19,16 @@ func TestStatusSaysThatAReleaseHoldsNoProofs(t *testing.T) {
 		}
 	}
 }
+
+// TestStatusSaysItComparedNoProofAge: where the grid's results are shown as
+// written, a row says so.
+// Risk: an old pass read as of today's inputs.
+func TestStatusSaysItComparedNoProofAge(t *testing.T) {
+	t.Parallel()
+	for _, unaged := range []bool{false, true} {
+		got := project.Status(project.StatusInput{Unaged: unaged})
+		if slices.Contains(got.NotChecked, project.NotCheckedProofAge) != unaged {
+			t.Errorf("Unaged %v: rows %q", unaged, got.NotChecked)
+		}
+	}
+}

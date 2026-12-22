@@ -201,3 +201,47 @@ func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 		t.Errorf("proof findings %+v, want lint-b's alone", out.Proof)
 	}
 }
+
+// explainProved is go.errors.1 as explain reads it in pw's rulebook.
+func explainProved(t *testing.T, pw proveWorld) model.Explained {
+	t.Helper()
+	pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json")...)
+	assets := map[string]string{}
+	for file, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v2", file)] = body
+	}
+	pw.w.SeedAssets(assets)
+	got, err := coreapi.ExplainRule(t.Context(), pw.ports, pw.root, "go.errors.1", coreapi.ExplainAsk{Contracts: pw.ports.Schema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// TestExplainShowsAnOldProofAsNotRun: explain reads the same comparison as
+// check: a cell of another pair reads as not run, and one of a tool no plugin
+// serves keeps its result and says its age was not compared.
+// Risk: a rule shown as enforced by a pass of something else.
+func TestExplainShowsAnOldProofAsNotRun(t *testing.T) {
+	t.Parallel()
+	grid := provedGrid(t, proveRules(), nil)
+	for name, tc := range map[string]struct {
+		tool, good string
+		result     model.Truth
+		reason     string
+	}{
+		"the same":       {"lint-a", "package x\n", model.TruthPass, ""},
+		"another pair":   {"lint-a", "package y\n", model.TruthNotRun, "older than what it was proven on"},
+		"no plugin here": {"lint-b", "package x\n", model.TruthPass, "age not compared"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pw := newProveWorldServing(t, tc.tool, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
+			got := explainProved(t, pw)
+			cells := got.Rules[0].Bindings[0].Cells
+			if len(cells) != 1 || cells[0].Result != tc.result || !strings.HasPrefix(string(cells[0].Reason), tc.reason) || (tc.reason == "") != (cells[0].Reason == "") {
+				t.Errorf("cells = %+v, want %s with the reason %q", cells, tc.result, tc.reason)
+			}
+		})
+	}
+}

@@ -153,6 +153,9 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		// preset is (generate.go, copyOnce: !ad.Extends); the mark, where the
 		// plugin was asked for one, holds a copy to these bytes while it is
 		// there
+		for _, note := range got.Notes {
+			notes = append(notes, tool+" says: "+plugin.Shown(note))
+		}
 		f := got.Files[0]
 		pf := link.PresetFile{File: model.File{Path: f.Path, Data: []byte(f.Text)}, Tool: tool, CopyOnce: !m.Extends}
 		if m.Preset.Mark {

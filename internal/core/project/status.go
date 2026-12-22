@@ -26,6 +26,11 @@ const NotCheckedEngine = "engine minimum: not checked on this machine"
 // NotCheckedProofs is what status says of a release that holds no proof grid.
 const NotCheckedProofs = "proofs: the release holds none, so no rule's standing is read from a proof"
 
+// NotCheckedProofAge is what status says of a rulebook read from its folder
+// whose grid holds results: whether they are still of today's inputs is
+// check's to say.
+const NotCheckedProofAge = "the age of the proofs: not compared, since status opens no plugin; gragas check compares it"
+
 // StatusInput is what status is made from. Nothing is read here.
 type StatusInput struct {
 	Loaded Loaded
@@ -50,6 +55,8 @@ type StatusInput struct {
 	Engine string
 	// NoProofs is set for a release that holds no proof grid.
 	NoProofs bool
+	// Unaged is set where the grid's results are shown uncompared.
+	Unaged bool
 }
 
 // Status says what applies to the project and which versions are in play.
@@ -103,6 +110,9 @@ func Status(in StatusInput) model.ProjectStatus {
 	}
 	if in.NoProofs {
 		out.NotChecked = append(out.NotChecked, NotCheckedProofs)
+	}
+	if in.Unaged {
+		out.NotChecked = append(out.NotChecked, NotCheckedProofAge)
 	}
 	return out
 }
