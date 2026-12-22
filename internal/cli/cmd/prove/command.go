@@ -50,7 +50,8 @@ part's slug, or an alias of either. The other rules' cells are kept.
 A tool that loads packages from a folder of the project, such as
 node_modules, is run only when --level is given: sandboxed holds it
 where this system has a sandbox, and isolated runs what is in the folder
-with this account's files and the network.
+with this account's files and the network. With no --level, cells proved
+for such a tool at the sandboxed level are taken out of the grid.
 
 --show prints the last grid and runs nothing. The run ends done when
 every cell passes or is reviewed, and findings when a cell failed or
