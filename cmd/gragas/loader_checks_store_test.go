@@ -59,7 +59,25 @@ const (
 )
 
 func referenceCases() []brokenRows {
+	second := strings.Replace(heldRule, "go.errors.1", "go.errors.2", 1)
+	related := `{"rule_id":"go.errors.1","related_rule_id":"go.errors.2","relation":"relates"}`
+	replaced := strings.Replace(heldRule, `}`, `,"replaced_by_rule_id":"go.errors.2"}`, 1)
 	return []brokenRows{
+		{
+			check:  "a rule relates only to rules that exist",
+			held:   storeRows{"rules": {heldRule, second}, "rule_relations": {related}},
+			broken: storeRows{"rules": {heldRule}, "rule_relations": {related}},
+		},
+		{
+			check:  "a rule is replaced only by a rule that exists",
+			held:   storeRows{"rules": {replaced, second}},
+			broken: storeRows{"rules": {replaced}},
+		},
+		{
+			check:  "a rule cites only sources that exist",
+			held:   storeRows{"sources": {heldSource}, "rule_sources": {heldCite}},
+			broken: storeRows{"rule_sources": {heldCite}},
+		},
 		{
 			check:  "a decision cites only rules that exist",
 			held:   storeRows{"rules": {heldRule}, "decisions": {heldDecision}},
