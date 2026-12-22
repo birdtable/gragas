@@ -69,7 +69,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 		lead = append(lead, model.DryRunFooter{Flag: applyFlag})
 		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
 	}
-	lead := append(s.linked(got), s.unserved(got)...)
+	lead := s.proveLead(got)
 	lead = append(lead, proveTable(coreapi.ProofRows(got.Cells, got.Names))...)
 	what := fmt.Sprintf("%s run, %s kept", model.Plural(got.Run, "case"), model.Plural(got.Kept, "cell"))
 	switch {
@@ -97,7 +97,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 // machine cannot run, and the one file the run writes (architecture.md: a
 // report write's plan is the file set).
 func (s *session) provePlan(got coreapi.Proved) []model.Block {
-	lead := append(s.linked(got), s.unserved(got)...)
+	lead := s.proveLead(got)
 	if len(got.Planned) > 0 {
 		var cases []string
 		for _, pc := range got.Planned {
@@ -111,22 +111,74 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 	return append(lead, model.Heading{Text: "what is written where"}, model.List{Items: []string{s.change("write", got.File)}})
 }
 
-// linked notes each tool whose cases link a folder of the project, and for
-// one that is not run for want of a named level, what each level does.
+// proveLead is what the plan and the end of a run each say first: the linked
+// tools, the raised examples and the tools this machine cannot run.
+func (s *session) proveLead(got coreapi.Proved) []model.Block {
+	return slices.Concat(s.linked(got), raisedNotes(got), s.unserved(got))
+}
+
+// linked notes each tool that is run at the isolated level only when the
+// person named it, with why, and for one that is not run for want of a named
+// level, what each level does.
 func (s *session) linked(got coreapi.Proved) []model.Block {
 	var out []model.Block
 	for _, l := range got.Linked {
-		text := l.Tool + ": the project's " + l.Folder + " is linked into each folder it runs in, and the tool loads code from there"
-		if l.Unnamed {
-			was := ""
-			if l.Stands {
-				was = "Its results are from an earlier run and were not checked again. "
+		var text string
+		if l.Unlisted {
+			text = unlistedNote(l)
+		}
+		if l.Folder != "" {
+			if text != "" {
+				out = append(out, model.Note{Text: text})
 			}
-			text = l.Tool + ": not run: it loads code from the project's " + l.Folder + ", and no --level was given. " + was +
-				"At the isolated level that code can read and write this account's files and use the network. " +
-				"--level sandboxed holds it where this system has a sandbox, and --level isolated runs it as it is"
+			text = linkedNote(l)
 		}
 		out = append(out, model.Note{Text: text})
+	}
+	return out
+}
+
+// stands is what a note says of the results a tool that is not run has.
+func stands(l model.ProveLink) string {
+	if l.Stands {
+		return "Its results are from an earlier run and were not checked again. "
+	}
+	return ""
+}
+
+// linkedNote is the note of a tool whose cases link a folder of the project.
+func linkedNote(l model.ProveLink) string {
+	if !l.Unnamed {
+		return l.Tool + ": the project's " + l.Folder + " is linked into each folder it runs in, and the tool loads code from there"
+	}
+	return l.Tool + ": not run: it loads code from the project's " + l.Folder + ", and no --level was given. " + stands(l) +
+		"At the isolated level that code can read and write this account's files and use the network. " +
+		"--level sandboxed holds it where this system has a sandbox, and --level isolated runs it as it is"
+}
+
+// unlistedNote is the note of a tool whose plugin does not name the config
+// files it runs as code.
+func unlistedNote(l model.ProveLink) string {
+	const why = "its plugin does not name the config files the tool runs as code"
+	if !l.Unnamed {
+		return l.Tool + ": " + why + ", so no example was weighed by its name"
+	}
+	return l.Tool + ": not run: " + why + ", and no --level was given. " + stands(l) +
+		"--level sandboxed runs the examples in the sandbox the settings file's sandbox key names, " +
+		"and --level isolated runs them without one, for a rulebook you trust"
+}
+
+// raisedNotes notes, once, each example run at the sandboxed level for its
+// name.
+func raisedNotes(got coreapi.Proved) []model.Block {
+	var out []model.Block
+	told := map[[2]string]bool{}
+	for _, c := range got.Planned {
+		if c.Raised == "" || told[[2]string{c.Tool, c.Raised}] {
+			continue
+		}
+		told[[2]string{c.Tool, c.Raised}] = true
+		out = append(out, model.Note{Text: c.Tool + ": the example at " + c.Raised + " has the name of a config file the tool runs as code, so it is run at the sandboxed level"})
 	}
 	return out
 }

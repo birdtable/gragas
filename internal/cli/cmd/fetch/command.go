@@ -34,7 +34,7 @@ func Row() kit.Command {
 			{Line: "gragas fetch", Does: "say what it would fetch"},
 			{Line: "gragas fetch --apply", Does: "fetch it"},
 		},
-		Writes:   []string{"the releases cache", "in a project, this machine's state file, .gragas/state.yaml"},
+		Writes:   []string{"the releases cache", "in a project, this machine's state file, .gragas/state.json"},
 		Exits:    []model.Word{model.Done, model.Refused, model.NotReady},
 		JSONKind: "fetch",
 	}

@@ -49,8 +49,8 @@ func (k kitSession) Build() kit.Build {
 // Validate opens the working folder and asks the core to validate the
 // rulebook in it, with the names file the settings name, and the parent and
 // the imports it pins read from the releases cache alone, so the overlay and
-// import contracts are checked against those it holds. validate has no
-// --apply, and fetches nothing.
+// import contracts are checked against those it holds. It writes and fetches
+// nothing.
 func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
@@ -74,6 +74,33 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	}
 	got.Findings = append(got.Findings, tables...)
 	return got, nil
+}
+
+// TableRewrite opens the working folder and asks the core for the canonical
+// form of its table files.
+func (k kitSession) TableRewrite(ctx context.Context) (model.TableRewrite, error) {
+	root, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return model.TableRewrite{}, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	plan, err := coreapi.PlanTableRewrite(ctx, k.s.p.World, root)
+	if err != nil {
+		return plan, fmt.Errorf("validate: %w", coreapi.MaskRefusal(k.s.p.World.Owned, k.s.p.Config.NamesFile, err))
+	}
+	return plan, nil
+}
+
+// RewriteTables opens the working folder and asks the core to write plan.
+func (k kitSession) RewriteTables(ctx context.Context, plan model.TableRewrite) error {
+	root, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	if err := coreapi.MaskRefusal(k.s.p.World.Owned, k.s.p.Config.NamesFile, coreapi.ApplyTableRewrite(ctx, k.s.p.World, root, plan)); err != nil {
+		return fmt.Errorf("validate: %w", err)
+	}
+	k.s.applied = true
+	return nil
 }
 
 // CheckRulebook opens the working folder and asks the core to check the

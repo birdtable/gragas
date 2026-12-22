@@ -2,7 +2,7 @@
 // program, read by path and listed by prefix.
 //
 // The engine's own data folders sit beside this file, because go:embed reads
-// only below its package: handbook/, profiles/, fixture/,
+// only below its package: handbook/, profiles/, queries/, fixture/,
 // contract/schema/, contract/fixture/ (a generated copy of the repository's
 // contract/fixture/), format/schema/ and project/schema/ (the pin's). A folder with nothing to embed yet
 // holds a .placeholder file that says which milestone fills it, so the build
@@ -27,7 +27,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-//go:embed all:audit all:handbook all:profiles all:fixture all:contract/schema all:contract/fixture all:format/schema all:project/schema all:release all:explorer-placeholder all:explorer-copy
+//go:embed all:audit all:handbook all:profiles all:queries all:fixture all:contract/schema all:contract/fixture all:format/schema all:project/schema all:release all:explorer-placeholder all:explorer-copy
 var tree embed.FS
 
 // PlaceholderMarker is the text the placeholder page carries and a built

@@ -18,6 +18,10 @@ type StoredRule struct {
 	// ReplacedBy is the rule that replaces this one; nil, and written null,
 	// when none does.
 	ReplacedBy *RuleID `json:"replaced_by_rule_id"`
+	// ReviewBy and ZeroBy are the rule's two dates, YYYY-MM-DD; nil, and left
+	// out of the line, when it has none.
+	ReviewBy *string `json:"review_by,omitempty"`
+	ZeroBy   *string `json:"zero_by,omitempty"`
 }
 
 // NewStoredRule is the request of rule new over the store: a draft rule, the
@@ -31,12 +35,16 @@ type NewStoredRule struct {
 }
 
 // EditStoredRule is the request of rule edit over the store: the words of a
-// rule and how firmly it binds. A nil field is left alone. The status has
+// rule, how firmly it binds, who answers for it and its two dates. A nil field
+// is left alone, and an empty owner or date takes it away. The status has
 // commands of its own.
 type EditStoredRule struct {
 	ID        RuleID
 	Statement *string
 	Strength  *Strength
+	// Owner is the name in the rule's tag of dimension owner.
+	Owner            *string
+	ReviewBy, ZeroBy *string
 }
 
 // RetireStoredRule is the request of rule retire over the store: the rule
@@ -77,7 +85,7 @@ type RuleStorePlan struct {
 	Rule StoredRule
 	// Entry is the history entry the plan appends, numbered and chained.
 	Entry HistoryEntry
-	// Writes are the files, rules.jsonl first and history.jsonl last.
+	// Writes are the files the plan changes, history.jsonl last.
 	Writes []RuleWrite
 	// Shown is what a person is shown of Writes, a line each: the row that
 	// changes before and after, and each row that is added. A name of the
@@ -98,3 +106,12 @@ type RuleRefused struct {
 }
 
 func (r *RuleRefused) Error() string { return r.Msg }
+
+// TableRewrite is the write validate plans: each table file with a line that is
+// not in its canonical form, whole, in that form.
+type TableRewrite struct {
+	// Writes are the files, each replaced as a whole.
+	Writes []RuleWrite
+	// Lines counts the lines that are written in another form.
+	Lines int
+}

@@ -15,7 +15,7 @@
 # Each row's exit says in plain words what reaches them. A tier id has one row: hatch refuses two.
 budgets:
   # CPU, one host, five runs: 25.2, 24.4, 24.5, 21.0 and one at 31.7 under load. 50 is the worst of them with a margin of half again.
-  # The floor, from the tier's own hook on the Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026, in seconds: wall
+  # The floor, from the tier's own hook on a Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026, in seconds: wall
   # 2 to 9 at CPU 2.7 to 3.2, wall 4 at CPU 3.0 (load 32.3) and wall 56 at CPU 7.6 (load 48.7). The floor is the best wall time.
   - id: tier-pre-commit
     kind: tier
@@ -28,10 +28,10 @@ budgets:
     floor: 2
     floor_by: the hook's own runs above
   # The limit is the ruled wall time for a push. cpu_limit is the figure measured on the larger tier this one replaced.
-  # The leak tier of four members, measured by its own hook on the Mac of 15 CPUs, three pushes of 4 Dec 2026, in
+  # The leak tier of four members, measured by its own hook on a Mac of 15 CPUs, three pushes of 4 Dec 2026, in
   # seconds: wall 15 at CPU 61.6 (load 18 to 25), wall 8 at CPU 13.6 (load 43 to 46) and wall 27 at CPU 59.6 (load 53).
   # The floor is the best wall time.
-  # With standin, os-code and gate-lists added (2771), `task pre-push` on the Mac of 15 CPUs, three runs of 13 Dec 2026, in
+  # With standin, os-code and gate-lists added, `task pre-push` on a Mac of 15 CPUs, three runs of 13 Dec 2026, in
   # seconds: wall 10 (load 48), wall 8 (load 49, CPU 24.9) and wall 8 (load 51, CPU 24.8). The members run side by side, so the
   # best wall is the floor: 8. Before gate-lists the same push ran 25 (cold cache), 12 and 6. Each alone, three runs at load 45
   # to 55: standin 27, 2, 2; os-code 9, 7, 4; gate-lists 12, 1, 2. The layer test alone (go test -run TestTheTreeKeepsTheTable
@@ -297,7 +297,7 @@ budgets:
   # the member never reached its check; the lines are the lookup, its two refusals and the file's text
   # raised by 31, from 11800 to 11831, the count on the tree merged with main 766f8a7d3: the ubuntu leg's journeys-b and race shards (cmd/gragas-dev/testshard.go: the two shard names and
   # their selections, the list's journeys-b word and checkShardLine; main.go's usage), so the journeys and the race run each end within five minutes in a job of their own
-  # raised by 11, from 11831 to 11842, the count on the tree merged with main aa1c45f4d: the self-check member removes the project state file its fetch wrote when the tree had none before (cmd/gragas-dev/selfcheck.go), so nothing it wrote outlives it and a test beside it never sees .gragas/state.yaml
+  # raised by 11, from 11831 to 11842, the count on the tree merged with main aa1c45f4d: the self-check member removes the project state file its fetch wrote when the tree had none before (cmd/gragas-dev/selfcheck.go), so nothing it wrote outlives it and a test beside it never sees .gragas/state.json
   # raised by 47, from 11842 to 11889, the count on the tree merged with main 0588c03bf: gragas-dev fuzz builds each target with a one-execution run before its clock starts (cmd/gragas-dev/fuzz.go, 46, with the --build limit in main.go, 1), so a cold runner's compile is not counted against the target's fuzz time and grace
   # raised by 7, from 11889 to 11896, the count on the tree merged with main 8c11561e2: gragas-dev fuzz --keep-going starts every target past a failed one and names each that failed, so one red target no longer hides the rest of the night's results (cmd/gragas-dev/fuzz.go, 6, with the flag's line in main.go, 1)
   # raised by 81, from 11896 to 11977, the count on this branch: gragas-dev tools-cross builds each go tool for every system tools.yaml pins and holds the files to those pins, so a sum no runner of a pull request is on is proved on CI (cmd/gragas-dev/toolscross.go, with its case and usage lines in main.go)
@@ -312,6 +312,35 @@ budgets:
     limit: 12358
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
+
+  # What the store costs at 20,000 rules, in rows of kind measure, in milliseconds, which TestTheStoreAnswersAtScaleWithinItsFloors
+  # (cmd/gragas/scale_test.go) holds: to open the speed copy and ask it one question, ten times each. The best of the ten is
+  # held to floor times factor, on the row's machine alone. The best and not the worst, since other work on the machine only
+  # adds time. A floor is the lowest best of five runs of 2026-12-22 on an i5-14500 with 20 threads and 32 GB, shared with
+  # other work: at 04:50Z, 04:52Z, 04:54Z, 05:04Z and 05:06Z, under a load of 14.2, 26.6, 29.1, 32.5 and 23.0. Best and worst of
+  # each ten, in that order: store-file-rules 212/234, 241/745, 221/309, 214/375 and 216/458; store-search-word 222/281,
+  # 240/1392, 221/357, 221/390 and 219/483; store-search-sentence 303/331, 330/3637, 299/394, 303/527 and 304/610. The files
+  # loaded without the copy are timed too, once in each run and so not ten times, and no row holds that figure.
+  # To be measured again under a load of 20, the machine's threads: a floor taken while other work runs is too high, so until
+  # then the limit is looser than it should be.
+  - id: store-file-rules
+    kind: measure
+    machine: i5-14500
+    unit: milliseconds
+    floor: 212
+    factor: 1.5
+  - id: store-search-word
+    kind: measure
+    machine: i5-14500
+    unit: milliseconds
+    floor: 219
+    factor: 1.5
+  - id: store-search-sentence
+    kind: measure
+    machine: i5-14500
+    unit: milliseconds
+    floor: 299
+    factor: 1.5
 
   # The timeout of each task the caller's extra-checks names (kind: task), in seconds, which internal/ci_callers_test.go holds
   # every entry's timeout to. Each row is the measured time of the job that ran it, times 1.5, rounded up to a whole

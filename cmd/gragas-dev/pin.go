@@ -18,14 +18,14 @@ import (
 
 // runPinCheck is `pin-check`: red unless the clone's releases folder (pinned.Folder of
 // environ, gragas-dev's own) holds the release the repository's pin names, with its content
-// hash. It reads that folder alone and fetches nothing; the push tier runs it first, so a
+// hash, and a built release's source beside it. It fetches nothing; the push tier runs it first, so a
 // missing or changed copy is one line before any member reads the book.
 func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-check", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the repository holding .gragas/pin.json")
-	print := fl.Bool("print", false, "print the release's folder alone, for a task that reads the book")
+	print := fl.Bool("print", false, "print the folder of the release's source alone, for a task that reads the book")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
 		talk.Text(usage)
 		return exitUsage
@@ -35,9 +35,14 @@ func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int 
 		talk.Text("gragas-dev pin-check: " + err.Error() + "\n")
 		return exitFailed
 	}
+	source, err := rel.Source()
+	if err != nil {
+		talk.Text("gragas-dev pin-check: " + err.Error() + "\n")
+		return exitFailed
+	}
 	out := &say.Speaker{W: stdout}
 	if *print {
-		out.Text(rel.Dir + "\n")
+		out.Text(source + "\n")
 		return exitDone
 	}
 	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its content hash %s\n", rel.Pin.Version, rel.Pin.Rulebook, rel.Releases, rel.Pin.ContentHash))
@@ -49,7 +54,8 @@ func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int 
 // on the pin's content hash, which is gragas fetch with that folder as its
 // cache. A copy already there with the hash is left as it is. A pin with a
 // version and no content_hash yet is fetched to print the line to add, and
-// nothing is kept. environ is the one gragas-dev was started with.
+// nothing is kept. A built release's source tree is put beside it
+// (placeSource). environ is the one gragas-dev was started with.
 func runPinPlace(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-place", flag.ContinueOnError)
@@ -104,6 +110,20 @@ func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, 
 	got, err := project.Fetch(ctx, tree, tree, remote.Readers(), abs, pinned.PinFile)
 	if err != nil {
 		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
+	}
+	// a pin with no content_hash kept nothing
+	if got.State == model.FetchFirst {
+		return got, rels, nil
+	}
+	rel, err := pinned.BookIn(abs, rels)
+	if err != nil {
+		return got, rels, fmt.Errorf("read the placed release: %w", err)
+	}
+	if err := holdCommit(ctx, program, environ, rel); err != nil {
+		return got, rels, err
+	}
+	if err := placeSource(ctx, program, environ, rel); err != nil {
+		return got, rels, fmt.Errorf("place the release's source: %w", err)
 	}
 	return got, rels, nil
 }
