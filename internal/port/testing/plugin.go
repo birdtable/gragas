@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -135,6 +136,9 @@ type StandinPlugin struct {
 	// of a request in, what the module wrote out. With none scripted, a raw
 	// call is answered by the operation's own scripted answer (raw.go).
 	OnRaw func(request []byte) ([]byte, error)
+	// unserved, when set, is the plugin's own error for a raw request's body
+	// that names what it does not serve, told before the body is malformed.
+	unserved func(body canon.Value) error
 
 	mu     sync.Mutex
 	calls  []plugin.Op
