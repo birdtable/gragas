@@ -101,3 +101,34 @@ func appendIn(t *testing.T, dir, name, body string) {
 	}
 	writeIn(t, dir, name, string(b)+body)
 }
+
+// TestCheckHoldsARulesOwner: the owner tag of a rule changed by hand is one
+// finding of check, and the same change made by rule edit is none.
+// Risk: who answers for a rule changes with nobody's name on it.
+func TestCheckHoldsARulesOwner(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	appendIn(t, dir, "dimensions.jsonl", `{"dimension_id":"owner","description":"Who answers for a rule."}`+"\n")
+	appendIn(t, dir, "tags.jsonl", `{"tag_id":"owner.ann","dimension_id":"owner","description":"Ann."}`+"\n"+
+		`{"tag_id":"owner.bo","dimension_id":"owner","description":"Bo."}`+"\n")
+	own := func(name string) {
+		t.Helper()
+		if code, said := run("rule", "edit", "base.general.1", "--rule-owner", name, "--apply"); code != 0 {
+			t.Fatalf("gragas rule edit --rule-owner %s: exit %d\n%s", name, code, said)
+		}
+	}
+	own("ann")
+	commit()
+	own("bo")
+	commitHead(t, dir)
+	if code, said := run("check"); code != 0 || strings.Contains(said, unrecordedKind) {
+		t.Errorf("gragas check over an owner changed by rule edit: exit %d\n%s", code, said)
+	}
+	commit()
+	edit(t, dir, "rule_tags.jsonl", "owner.bo", "owner.ann")
+	commitHead(t, dir)
+	code, said := run("check")
+	if code == 0 || strings.Count(said, unrecordedKind) != 1 || !strings.Contains(said, "owner of base.general.1") {
+		t.Errorf("gragas check over an owner tag edited by hand: exit %d, want the one finding of the owner\n%s", code, said)
+	}
+}
