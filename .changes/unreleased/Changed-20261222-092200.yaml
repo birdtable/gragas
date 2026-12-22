@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Only the newest installed version of a plugin is used.** An older version installed beside it serves no command: `plugin list` notes it as not used, and an unapproved older version no longer ends a read of the book.'
-time: 2026-12-22T09:22:00Z

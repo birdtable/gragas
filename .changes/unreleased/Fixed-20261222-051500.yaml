@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**`gragas init` takes the content hash of a release as a release states it.** `--parent-hash` and the hash of an `--import` had to start with `sha256:`, while a release states its content hash as `t2:` and 64 hex digits, so the rulebook init wrote was one `gragas validate` refused. Init now takes `t2:` and refuses the old form on the flag.'
-time: 2026-12-22T05:15:00.000000000+01:00

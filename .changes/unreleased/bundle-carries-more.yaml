@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A release''s `bundle.json` lists the tools whose presets are written by hand (`identity.hand_written_presets`) and marks a retired term (`terms[].status`). Both are optional.'
-time: 2026-12-22T08:00:00.000000000+01:00

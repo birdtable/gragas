@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`gragas plugin test` ends done, not not-ready, for a plugin that provides no plan whose other checks pass: C13 asks nothing of it."
-time: 2026-12-22T03:30:00Z

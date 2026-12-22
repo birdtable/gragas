@@ -1,3 +1,0 @@
-kind: Added
-body: '**A rule kept in the tables can be promoted and demoted.** `gragas rule promote <id> --decision <slug>` takes a `must` or `should` from proposed to trial, and from trial to active once a release tag holds it on trial; a `may` goes straight to active. `gragas rule demote <id> --reason <text>` takes it back to proposed. Both show the plan and write it only with `--apply`. The form of `rule promote` that wrote a new decision from a title and a text is gone: add the decision''s line to `decisions.jsonl` and name it with `--decision`.'
-time: 2026-12-22T08:10:00Z
