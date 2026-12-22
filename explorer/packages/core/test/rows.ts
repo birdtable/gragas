@@ -176,6 +176,9 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       "rule-reviews": bundle.rules.flatMap((r) =>
         r.review_by === null ? [] : [{ id: r.id, review_by: r.review_by }],
       ),
+      "rule-zero-by": bundle.rules.flatMap((r) =>
+        r.zero_by === null ? [] : [{ id: r.id, zero_by: r.zero_by }],
+      ),
       "rule-settled": bundle.rules.flatMap((r) =>
         r.reasoning_decision === null ? [] : [{ id: r.id }],
       ),

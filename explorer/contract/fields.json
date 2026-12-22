@@ -127,8 +127,7 @@
             "rules[].standing",
             "rules[].status",
             "rules[].strength",
-            "rules[].trial_shipped[]",
-            "rules[].zero_by"
+            "rules[].trial_shipped[]"
           ]
         }
       ]

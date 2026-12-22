@@ -1,10 +1,11 @@
 // The attention view's selectors: which rules need a person now, and
 // why, in seven kinds. They read the page's rows and the day the caller gives
 // (S55: gragas keeps no timer, so the view reads the clock once and hands the
-// day down), and nothing else (web.structure.5). Three facts no row holds yet
+// day down), and nothing else (web.structure.5). Two facts no row holds yet
 // still come from the bundle, each through a function that takes only its own
-// field: the open conflicts, and each rule's zero-by and shipped trials. "High override rate" needs two batches of reports, which the
-// page never carries, so that kind is always absent and the view says so.
+// field: the open conflicts, and each rule's shipped trials. "High override
+// rate" needs two batches of reports, which the page never carries, so that
+// kind is always absent and the view says so.
 import type { BundleDocument } from "@gragas/contract";
 import type * as z from "zod";
 import type { DataState, RowsDocumentValue } from "../../data/index.ts";
@@ -113,16 +114,9 @@ interface Rule {
   readonly settled: boolean;
 }
 
-/** Each rule's zero-by and shipped trials, which no row holds yet. */
-function datedRules(
-  rules: Bundle["rules"],
-): ReadonlyMap<string, Readonly<{ zeroBy: string | null; shipped: number }>> {
-  return new Map(
-    rules.map((r) => [
-      r.id,
-      { zeroBy: r.zero_by, shipped: r.trial_shipped.length },
-    ]),
-  );
+/** Each rule's shipped trials, which no row holds yet. */
+function shippedTrials(rules: Bundle["rules"]): ReadonlyMap<string, number> {
+  return new Map(rules.map((r) => [r.id, r.trial_shipped.length]));
 }
 
 function rulesOf(rows: Rows, kept: Bundle["rules"]): readonly Rule[] {
@@ -137,7 +131,8 @@ function rulesOf(rows: Rows, kept: Bundle["rules"]): readonly Rule[] {
   const bindings = byRule(rows["rule-bindings"]);
   const sources = byRule(rows["rule-sources"]);
   const settled = byRule(rows["rule-settled"]);
-  const dated = datedRules(kept);
+  const zeroBys = byRule(rows["rule-zero-by"]);
+  const shipped = shippedTrials(kept);
   return rows.rules.map(({ id, strength, status, standing }) => ({
     id,
     strength,
@@ -146,8 +141,8 @@ function rulesOf(rows: Rows, kept: Bundle["rules"]): readonly Rule[] {
     marks: marks(id).map((m) => m.mark),
     owners: owners(id).map((o) => o.owner),
     reviewBy: reviews(id)[0]?.review_by ?? null,
-    zeroBy: dated.get(id)?.zeroBy ?? null,
-    shipped: dated.get(id)?.shipped ?? 0,
+    zeroBy: zeroBys(id)[0]?.zero_by ?? null,
+    shipped: shipped.get(id) ?? 0,
     paired: pairs(id).length > 0,
     bound: bindings(id).length > 0,
     sourced: sources(id).length > 0,

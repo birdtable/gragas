@@ -164,6 +164,12 @@ export const RowsDocument = z.strictObject({
         "review_by": z.string(),
       }),
     ),
+    "rule-zero-by": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "zero_by": z.string(),
+      }),
+    ),
     "rule-settled": z.array(
       z.strictObject({
         "id": z.string(),
