@@ -50,14 +50,30 @@ func listGrown(t *testing.T, dir, file string) []string {
 	return out
 }
 
+// readsNothing is why the lists of the tree at dir were held to nothing but
+// themselves, or "": with HEAD on origin/main the merge base is HEAD, so no
+// commit of a branch is read, only what is not committed yet.
+func readsNothing(t *testing.T, dir string) string {
+	t.Helper()
+	if _, err := gitTry(t, dir, nil, "merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main"); err != nil {
+		return ""
+	}
+	return "read nothing of a branch: HEAD is on origin/main, so the merge base is HEAD itself"
+}
+
 // TestTheGateListsOnlyShrink: an entry added to one of the lists, or moved or
-// respelled, is red, whatever a count beside it says.
+// respelled, is red, whatever a count beside it says. With no merge base to
+// read (a shallow clone, no origin/main) it is red and says why; on main
+// itself, with nothing added, it is skipped and says that it read nothing.
 func TestTheGateListsOnlyShrink(t *testing.T) {
 	t.Parallel()
 	for _, file := range shrinking() {
 		for _, f := range listGrown(t, root, file) {
 			t.Error(f)
 		}
+	}
+	if why := readsNothing(t, root); why != "" && !t.Failed() {
+		t.Skip(why)
 	}
 }
 
@@ -83,6 +99,13 @@ func TestAGrownGateListIsRed(t *testing.T) {
 		mustGit(t, dir, "add", ".")
 		mustGit(t, dir, "commit", "--quiet", "-m", "base")
 		mustGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+		if readsNothing(t, dir) == "" {
+			t.Errorf("%s with HEAD on origin/main: not said to read nothing", file)
+		}
+		mustGit(t, dir, "commit", "--quiet", "--allow-empty", "-m", "a branch")
+		if why := readsNothing(t, dir); why != "" {
+			t.Errorf("%s on a branch: %s", file, why)
+		}
 		for _, tc := range []struct {
 			name  string
 			lines []string
