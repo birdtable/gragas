@@ -1164,13 +1164,16 @@ tasks:
   # does, and for private text and listed names, as leak does at a push, which needs GRAGAS_NAMES_FILE. It is green
   # only when both readings ran and found nothing. They read a commit that holds the text as its message and as a
   # file, in a temporary repository made for the run and removed after it, a red run's too: nothing is written to
-  # this clone. A missing or empty file would be a reading of nothing, so it is red.
+  # this clone. A missing or empty file would be a reading of nothing, so it is red. No tier's tools-check is before it,
+  # so it holds the two programs it runs, both from TOOLS and neither from PATH, to their pins itself.
   secrets-text:
     desc: "Secrets, private text and listed names in one text file that no commit holds, a squash's subject and body: TEXT=<absolute path>"
     requires:
       vars: [TEXT]
     deps: [gate-build]
     cmds:
+      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin "{{.TOOLS}}" --go hatch,gitleaks'
+        timeout: 1m
       - cmd: '{{.GATE}} secrets-text --tools "{{.TOOLS}}" -C "{{.ROOT_DIR}}" -- {{shellQuote .TEXT}}'
         timeout: 11m
 

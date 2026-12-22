@@ -24,7 +24,9 @@ package internal
 
 import (
 	"crypto/rand"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -327,7 +329,8 @@ func TestAGateThatNeverStartsIsNeitherVerdict(t *testing.T) {
 // with both readings said. No text, no names list, and a list that cannot be
 // read are red and say so, never a green reading of nothing. After each run,
 // green or red, the throwaway repository is gone, and this clone holds
-// no object of the text.
+// no object of the text. It needs no module of any tool, and it runs no
+// gitleaks but the pinned one.
 func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 	t.Parallel()
 	env := gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull)
@@ -425,4 +428,42 @@ func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 			}
 		})
 	}
+	textToolsHeld(t, tools, list)
+}
+
+// textToolsHeld runs, over the folder of tools the member has built gragas-dev in, the two cases of what the readings
+// run: no module of a tool, and no gitleaks but the pinned one.
+func textToolsHeld(t *testing.T, tools, list string) {
+	t.Helper()
+	// The program the member built, on a machine whose module cache is empty and whose module lookup is off: the
+	// readings need nothing but the installed tools, so the clean text is green here too.
+	t.Run("a clean text with no module to be had", func(t *testing.T) {
+		path, tmp := filepath.Join(t.TempDir(), "squash.txt"), t.TempDir()
+		if err := errors.Join(os.WriteFile(path, []byte("Land the change\n\nIt was tried by hand.\n"), 0o600), os.Chmod(tmp, 0o700)); err != nil {
+			t.Fatal(err)
+		}
+		temp, err := proc.TempEnv(tmp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.CommandContext(t.Context(), "gragas-dev", "secrets-text")
+		cmd.Args = append(cmd.Args, "--tools", tools, "-C", root, path)
+		cmd.Path, cmd.Err = filepath.Join(tools, "gragas-dev"+goEXE(t)), nil // the member's build, set after the call: the constant above is what the rule reads
+		cmd.Env = append(append(configtest.Inherited(), temp...), toolchainPin(t), "GRAGAS_NAMES_FILE="+list, "GOPROXY=off", "GOMODCACHE="+t.TempDir())
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "both readings ran and found nothing") {
+			t.Errorf("not green with an empty module cache: %v\n%s", err, out)
+		}
+	})
+	// Last, as it spoils the shared folder: a gitleaks that is not the pinned one is never run.
+	t.Run("a gitleaks that is not the pinned one", func(t *testing.T) {
+		path, other := filepath.Join(t.TempDir(), "squash.txt"), filepath.Join(tools, filepath.Base(pinnedPath(t, "gitleaks")))
+		data, err := os.ReadFile(other)
+		if err := errors.Join(err, os.WriteFile(other, append(data, '\n'), 0o700), os.WriteFile(path, []byte("Land the change\n"), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		out, ok := runSecretsUnder(t, []string{toolchainPin(t), "GRAGAS_NAMES_FILE=" + list}, "", t.TempDir(), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
+		if ok || !strings.Contains(out, "tools-check: gitleaks") || strings.Contains(out, "commits scanned") {
+			t.Errorf("green %v, want red by tools-check with nothing read:\n%s", ok, out)
+		}
+	})
 }

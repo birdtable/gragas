@@ -7,10 +7,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,14 +25,62 @@ const textUsage = `usage: gragas-dev secrets-text --tools dir [-C root] file
 // namesListVar is the variable that names the private-names list, as task leak hands it to hatch.
 const namesListVar = "GRAGAS_NAMES_FILE"
 
-// textReadingTimeout ends one reading that hangs. A text is read in seconds; the first run on a machine also builds the
-// scanner the leak check pins.
+// textReadingTimeout ends one reading that hangs. A text is read in seconds, the build of textScanner among them.
 const textReadingTimeout = 5 * time.Minute
 
-// textBaseFiles are root's files the readings take their rules and their scanner's pin from. They are the base commit of
-// the throwaway repository, as origin/main holds them for a push.
-func textBaseFiles() []string {
-	return []string{".gitleaks.toml", ".gitleaks-key.toml", "tools/gitleaks.mod", "tools/gitleaks.sum"}
+// textRules are root's files the readings take their rules from. They are in the base commit of the throwaway
+// repository, as origin/main holds them for a push.
+func textRules() []string { return []string{".gitleaks.toml", ".gitleaks-key.toml"} }
+
+// The leak check takes no path of a scanner: it has go build the tool named gitleaks of its base ref's
+// tools/gitleaks.mod. A push's base pins gitleaks' own module there, whose modules a machine may not have, with the
+// module lookup off. The throwaway repository's base pins textScannerModule instead: a program of the standard library
+// alone, in a folder beside the repository, that runs the installed gitleaks both readings then share. That gitleaks is
+// the one of --tools by its absolute path, never PATH's, and task secrets-text holds it to its pin first. All of this
+// goes when hatch leak takes --gitleaks, as hatch secrets does.
+const textScannerModule = "gragas.invalid/gitleaks"
+
+// textScanner is that program's source for the gitleaks at path. It hands on its words, its streams and the exit code.
+// A gitleaks that did not start, or was ended by a signal, is exit 126, which hatch takes for a failed scan.
+func textScanner(path string) string {
+	return `package main
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+)
+
+func main() {
+	cmd := exec.Command(` + strconv.Quote(path) + `, os.Args[1:]...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	err := cmd.Run()
+	var ended *exec.ExitError
+	if errors.As(err, &ended) && ended.ExitCode() > 0 {
+		os.Exit(ended.ExitCode())
+	}
+	if err != nil {
+		os.Stderr.WriteString("the installed gitleaks: " + err.Error() + "\n")
+		os.Exit(126)
+	}
+}
+`
+}
+
+// textPin writes textScanner's module into the folder at and answers the two files of the base commit that pin it.
+func textPin(at, gitleaks string) (map[string][]byte, error) {
+	const goLine = "\n\ngo 1.24\n"
+	if err := errors.Join(
+		textFile(filepath.Join(at, "go.mod"), []byte("module "+textScannerModule+goLine)),
+		textFile(filepath.Join(at, "main.go"), []byte(textScanner(gitleaks))),
+	); err != nil {
+		return nil, err
+	}
+	return map[string][]byte{
+		"tools/gitleaks.mod": []byte("module tools" + goLine + "\ntool " + textScannerModule + "\n\nrequire " + textScannerModule +
+			" v0.0.0\n\nreplace " + textScannerModule + " => " + strconv.Quote(filepath.ToSlash(at)) + "\n"),
+		"tools/gitleaks.sum": nil, // a module read from a folder has no sum
+	}, nil
 }
 
 // runSecretsText is `secrets-text`: one text that no commit holds yet, a squash's subject and body, read for secrets
@@ -76,17 +126,21 @@ func readText(ctx context.Context, environ []string, t textRun, stdout, stderr i
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp("", "gragas-secrets-text-")
+	made, err := os.MkdirTemp("", "gragas-secrets-text-")
 	if err != nil {
 		return fmt.Errorf("the throwaway repository was not made: %w", err)
 	}
 	defer func() {
-		if rerr := removeTree(dir); rerr != nil {
+		if rerr := removeTree(made); rerr != nil {
 			err = errors.Join(err, fmt.Errorf("the throwaway repository was not removed: %w", rerr))
 		}
 	}()
-	env := textEnv(environ)
-	span, err := textRepo(ctx, env, t.root, dir, text)
+	env, dir := textEnv(environ), filepath.Join(made, "repo")
+	base, err := textPin(filepath.Join(made, "scanner"), gitleaks)
+	if err != nil {
+		return fmt.Errorf("the leak check's scanner was not made: %w", err)
+	}
+	span, err := textRepo(ctx, env, t.root, dir, base, text)
 	if err != nil {
 		return fmt.Errorf("the throwaway repository was not made: %w", err)
 	}
@@ -137,11 +191,14 @@ func textEnv(environ []string) []string {
 		"GIT_AUTHOR_NAME=gate", "GIT_AUTHOR_EMAIL=gate@localhost", "GIT_COMMITTER_NAME=gate", "GIT_COMMITTER_EMAIL=gate@localhost")
 }
 
-// textRepo makes the repository in dir and answers the range to read. Its origin/main is a commit of root's
-// textBaseFiles, and its HEAD one commit past that, which holds text twice, byte for byte: as its message, where the
-// leak check reads private text the way it reads a landing's, and as a file, since neither reading finds a secret in a
-// message.
-func textRepo(ctx context.Context, env []string, root, dir string, text []byte) (string, error) {
+// textRepo makes the repository in dir and answers the range to read. Its origin/main is a commit of base's files and
+// root's textRules, and its HEAD one commit past that, which holds text twice, byte for byte: as its message, where the
+// leak check reads private text the way it reads a landing's, and as a file, where every release of both readings looks
+// for a secret.
+func textRepo(ctx context.Context, env []string, root, dir string, base map[string][]byte, text []byte) (string, error) {
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return "", fmt.Errorf("make the folder: %w", err)
+	}
 	git := func(words ...string) (string, error) {
 		out, err := outputIn(ctx, dir, env, "git", words...)
 		return strings.TrimSpace(string(out)), err
@@ -149,20 +206,25 @@ func textRepo(ctx context.Context, env []string, root, dir string, text []byte) 
 	if _, err := git("init", "-q", "--template=", "-b", "main"); err != nil {
 		return "", err
 	}
-	for _, name := range textBaseFiles() {
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+	files := maps.Clone(base)
+	for _, name := range textRules() {
+		b, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			return "", fmt.Errorf("read the rules: %w", err)
 		}
-		if err := textFile(filepath.Join(dir, filepath.FromSlash(name)), b); err != nil {
+		files[name] = b
+	}
+	names := slices.Sorted(maps.Keys(files))
+	for _, name := range names {
+		if err := textFile(filepath.Join(dir, filepath.FromSlash(name)), files[name]); err != nil {
 			return "", err
 		}
 	}
-	base, err := textCommit(git, "the rules the text is read under", textBaseFiles()...)
+	from, err := textCommit(git, "the rules the text is read under", names...)
 	if err != nil {
 		return "", err
 	}
-	if _, err := git("update-ref", "refs/remotes/origin/main", base); err != nil {
+	if _, err := git("update-ref", "refs/remotes/origin/main", from); err != nil {
 		return "", err
 	}
 	const name = "squash.txt"
@@ -173,7 +235,7 @@ func textRepo(ctx context.Context, env []string, root, dir string, text []byte) 
 	if err != nil {
 		return "", err
 	}
-	return base + ".." + head, nil
+	return from + ".." + head, nil
 }
 
 // textFile writes b to path, in a folder made for it.

@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -66,5 +68,49 @@ func TestATextsReadingsGetNoVariableOfAPush(t *testing.T) {
 		if !strings.Contains(all, "\n"+kept+"\n") {
 			t.Errorf("the readings are not given %s", kept)
 		}
+	}
+}
+
+// The program the leak check builds in place of a second gitleaks ends as the
+// installed one does: its words and its exit code are handed on, and one that
+// cannot start is 126. Never 0 but for a gitleaks that ended with 0. The go
+// command stands for the installed program here.
+func TestTheLeakChecksScannerEndsAsTheInstalledOneDoes(t *testing.T) {
+	t.Parallel()
+	stand, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		installed, word, want string
+		code                  int
+	}{
+		"it ends with 0":  {stand, "version", "go version", 0},
+		"it is red":       {stand, "no-such-word", "unknown command", 2},
+		"it cannot start": {filepath.Join(t.TempDir(), "none"), "version", "the installed gitleaks: ", 126},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			at := t.TempDir()
+			if _, err := textPin(at, c.installed); err != nil {
+				t.Fatal(err)
+			}
+			build := exec.CommandContext(t.Context(), "go", "build", "-o", "built/", ".")
+			build.Dir = at
+			if out, err := build.CombinedOutput(); err != nil {
+				t.Fatalf("the scanner does not build: %v\n%s", err, out)
+			}
+			run := exec.CommandContext(t.Context(), "gitleaks")
+			run.Args = append(run.Args, c.word)
+			run.Path, run.Err = exec.LookPath(filepath.Join(at, "built", "gitleaks")) // the build above, set after the call: the constant is what the rule reads
+			out, err := run.CombinedOutput()
+			var ended *exec.ExitError
+			if err != nil && !errors.As(err, &ended) {
+				t.Fatal(err)
+			}
+			if code := run.ProcessState.ExitCode(); code != c.code || !strings.Contains(string(out), c.want) {
+				t.Errorf("exit %d, want %d and %q:\n%s", code, c.code, c.want, out)
+			}
+		})
 	}
 }
