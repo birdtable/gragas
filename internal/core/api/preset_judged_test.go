@@ -1,13 +1,11 @@
 package coreapi_test
 
 import (
-	"context"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
 
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -33,10 +31,10 @@ func judgedRules(rules ...string) string {
 	return "format: 3\npart: go\nconcern: errors\nrules:\n" + strings.Join(rules, "")
 }
 
-// judgedShipped writes the presets of the book of rules and more with a plugin
-// of lint-a that serves targets, commits it all, and checks it: the entries
-// the plugin was given for the committed preset, and what check answered.
-func judgedShipped(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) ([]plugin.PresetEntry, model.RulebookCheck) {
+// judgedWorld is the book of rules and more with a plugin of lint-a that
+// serves targets and writes its entries one a line, and the entries it was last
+// given.
+func judgedWorld(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.PresetEntry) {
 	t.Helper()
 	w, root := presetBook(t, rules, more)
 	p := porttest.NewStandinPlugin()
@@ -52,21 +50,23 @@ func judgedShipped(t *testing.T, rules string, more map[string]string, targets .
 		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: text}}}, nil
 	}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
-	c, ref, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
-	if err != nil || ref != nil {
-		t.Fatal(ref, err)
-	}
-	// a book whose every entry is withheld has no preset to write
-	if out := c.Apply(context.Background(), ""); out.Word != model.Done {
-		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
-	}
+	return w, root, &got
+}
+
+// judgedShipped writes the presets of the judged world, commits it all, and
+// checks it: the entries the plugin was given for the committed preset, and
+// what check answered.
+func judgedShipped(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) ([]plugin.PresetEntry, model.RulebookCheck) {
+	t.Helper()
+	w, root, got := judgedWorld(t, rules, more, targets...)
+	applyPresets(t, w, root)
 	files := map[string]string{
 		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure, "book/sources.yaml": promoteSources,
 		"book/language/go/rules/errors.yaml": rules, "book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
 	}
 	maps.Copy(files, more)
 	w.SeedRepo(root, checkRepo(files, nil))
-	written := got
+	written := *got
 	out, refused := check(t, w, root, "origin/main")
 	if refused != nil || len(out.Validation.Findings) != 0 {
 		t.Fatalf("the book does not read clean: %+v, refused %v", out.Validation.Findings, refused)
