@@ -70,3 +70,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* red: do not merge. A box too low for its heading (web.accessibility.6). */
+[data-view="terms"] h2 {
+  overflow: hidden;
+  block-size: 0.5em;
+}
