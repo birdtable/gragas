@@ -61,7 +61,6 @@ case "${1:-}" in
       # linker the bytes to write instead: the commit's, the same in the build and the rebuild.
       darwin_*)
         ext=""
-        unset CGO_LDFLAGS
         uuid="-B 0x$(git rev-parse HEAD | cut -c1-32)"
         ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;

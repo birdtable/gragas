@@ -37,7 +37,6 @@ cp ".tools/bin/task$exe" "$task_run/task$exe"
 go mod download
 # The tools module too: a job that restores the built tools has built none of them, so nothing else fetches their
 # modules, and a test that builds one with the module proxy off finds no source (the nightly's macOS legs).
-go -C tools mod download
 
 # The tests that mount a disk of their own need a user namespace, which some Linux images restrict by default
 # (AppArmor): where the setting exists it is turned off, and where it does not nothing is done.
