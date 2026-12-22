@@ -1,0 +1,138 @@
+package coreapi
+
+// Whether a cell of the grid is still proven on what the book is now. prove
+// asks it of every cell before it keeps one (proof.Plan); check and release
+// ask the same here, and run no tool to do so.
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/proof"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// proofAge is what comparing the grid's cells with today's inputs came to.
+type proofAge struct {
+	// stale are the cells with a result whose inputs are not today's.
+	stale map[model.CellKey]bool
+	// uncompared is why each tool's cells could not be compared, by tool.
+	uncompared map[string]string
+}
+
+// agedCells compares the inputs of each cell that holds a result with the
+// inputs prove would key it by now (inputsNow). A cell of a binding the book
+// no longer has is left to the classifier, which reads it for none.
+func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookReport, cells []model.Cell) (proofAge, error) {
+	toolOf := map[string]string{}
+	for _, r := range rep.Book.Rules {
+		for _, b := range r.Bindings {
+			toolOf[proof.BindingText(b.Ref(r.ID))] = b.Tool
+		}
+	}
+	held := slices.DeleteFunc(slices.Clone(cells), func(c model.Cell) bool { return toolOf[c.Binding] == "" || !hasResult(c) })
+	if len(held) == 0 {
+		return proofAge{}, nil
+	}
+	versions := map[string][]string{}
+	for _, c := range held {
+		if t := toolOf[c.Binding]; !slices.Contains(versions[t], c.ToolVersion) {
+			versions[t] = append(versions[t], c.ToolVersion)
+		}
+	}
+	now, uncompared, err := inputsNow(ctx, p, root, rep, versions)
+	if err != nil {
+		return proofAge{}, err
+	}
+	out := proofAge{stale: map[model.CellKey]bool{}, uncompared: uncompared}
+	for _, c := range held {
+		if _, ok := uncompared[toolOf[c.Binding]]; !ok && !slices.Contains(now[c.Key()], c.Inputs) {
+			out.stale[c.Key()] = true
+		}
+	}
+	return out, nil
+}
+
+// inputsNow is the inputs each case of the tools of versions would be keyed
+// by if prove ran now, built as Prove builds them: the pairs, the preset the
+// tool's plugin writes, the bundle the lock names, the checkers' code, the
+// linked packages and the way the engine judges. The versions are the cells'
+// own and the level either of the two, so no tool is found or run. uncompared
+// is why a tool of versions has none.
+func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookReport, versions map[string][]string) (now map[model.CellKey][]model.Digest, uncompared map[string]string, err error) {
+	book := rep.Book
+	dir, err := p.Tree.OpenIn(root, rep.Dir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("the rulebook's folder could not be opened: %w", err)
+	}
+	pairs, err := proof.LoadPairs(p.Tree, dir, book.Rules)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load the proof pairs: %w", err)
+	}
+	served, refOf, err := presetChoice(ctx, p, root, book.Identity.Tested)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() {
+		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
+	chain, err := presetChain(ctx, p, root, book)
+	if err != nil {
+		return nil, nil, err
+	}
+	gen, err := generatePresets(ctx, p, root, book, chain, served)
+	if err != nil {
+		return nil, nil, err
+	}
+	tools, unserved := proveTools(book, served, gen, versions)
+	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
+	if err != nil {
+		return nil, nil, fmt.Errorf("plan the jobs: %w", err)
+	}
+	w := proveWriting{p: p, ask: ProveAsk{Root: root}, rep: rep, served: served, stuck: map[string]string{}}
+	jobs = w.byName(jobs)
+	if err := w.key(ctx, dir, refOf, jobs); err != nil {
+		return nil, nil, err
+	}
+	for _, t := range unserved {
+		if len(versions[t]) > 0 {
+			w.stuck[t] = "no plugin here writes a preset for it"
+		}
+	}
+	return inputsOf(jobs), w.stuck, nil
+}
+
+// inputsOf is the inputs of each case of jobs, at the job's level, or at
+// either for a job that has none of its own.
+func inputsOf(jobs []proof.Job) map[model.CellKey][]model.Digest {
+	out := map[model.CellKey][]model.Digest{}
+	for _, j := range jobs {
+		levels := []model.Level{j.Level}
+		if j.Level == "" {
+			levels = []model.Level{model.Isolated, model.Sandboxed}
+		}
+		for _, level := range levels {
+			j.Level = level
+			for _, c := range j.Cases {
+				key := model.CellKey{Binding: proof.BindingText(c.Binding.Ref(c.Rule)), ToolVersion: j.Version}
+				out[key] = append(out[key], proof.Inputs(j, c))
+			}
+		}
+	}
+	return out
+}
+
+// unavailable says, once a tool, that its cells' age was not compared and why,
+// so no reader takes silence for up to date.
+func (a proofAge) unavailable() []model.Unavailable {
+	var out []model.Unavailable
+	for _, t := range canon.SortedKeys(a.uncompared) {
+		out = append(out, model.Unavailable{Name: "the age of " + t + "'s proofs", Reason: "not compared: " + a.uncompared[t]})
+	}
+	return out
+}
