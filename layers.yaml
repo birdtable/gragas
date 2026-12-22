@@ -787,6 +787,21 @@ layers:
       - unicode
     why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
 
+  - layer: wording
+    kind: pure
+    packages:
+      - internal/wording
+    holds: "wording: numbers, sizes, durations, times, dates, lists and message words, said as the explorer says them and held to its golden table"
+    template: "a leaf package"
+    product: "gragas's: the table and the words are the explorer's, and no platform home is named in this table"
+    may: []
+    std:
+      - errors
+      - strconv
+      - strings
+      - time
+    why: "arch.layers.7: a leaf imports nothing of gragas's; it takes a time with its zone, so it reads no clock and no zone file"
+
   - layer: pathglob
     kind: pure
     packages:

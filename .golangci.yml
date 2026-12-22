@@ -2096,6 +2096,22 @@ linters:
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
+        layer-wording:
+          list-mode: lax
+          files: ["**/internal/wording/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7: a leaf imports nothing of gragas's; it takes a time with its zone, so it reads no clock and no zone file"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+            - github.com/birdtable/gragas/internal/wording$
         layer-pathglob:
           list-mode: lax
           files: ["**/internal/pathglob/**"]
@@ -4086,6 +4102,30 @@ linters:
             - unicode$
             - github.com/birdtable/gragas
             - github.com/birdtable/go-console/measure
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-wording:
+          list-mode: strict
+          files: ["**/internal/wording/**", "!$test"]
+          allow:
+            - errors$
+            - strconv$
+            - strings$
+            - time$
+            - github.com/birdtable/gragas
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
