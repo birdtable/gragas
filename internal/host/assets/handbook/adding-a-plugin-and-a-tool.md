@@ -46,6 +46,19 @@ Write the project's root as `pwd -P` prints it. The [settings reference](../../.
 
 Then `gragas tools` lists each tool with its version and its plugin.
 
+## Write or check a plugin
+
+This part is for a plugin's author.
+
+```text
+gragas plugin --help               what the plugin commands are
+gragas plugin contract             the plugin contract this gragas speaks
+gragas plugin test <folder>        hold a bundle to the checks, approving nothing
+gragas plugin record <folder> --op findings --fixture src/a.txt --apply
+```
+
+`record` runs the real tool through the approved plugin of that name and version, and files what the tool printed beside the bundle. It is the one of these that needs an approval.
+
 ## What can stop you
 
 - The bundle is over the size limits, its manifest is refused, or the lock already holds that version with other bytes: nothing is written.

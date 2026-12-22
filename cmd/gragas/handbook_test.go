@@ -26,6 +26,17 @@ func handbookFaults(text string, commands []string) []string {
 	for _, m := range typedCount.FindAllString(text, -1) {
 		out = append(out, fmt.Sprintf("%q is a typed count: count it from data", m))
 	}
+	for _, name := range commandsRun(text, commands) {
+		if !slices.Contains(commands, name) {
+			out = append(out, fmt.Sprintf("%q is no command of the registry", name))
+		}
+	}
+	return out
+}
+
+// commandsRun is the command of each line in the code of text that runs gragas.
+func commandsRun(text string, commands []string) []string {
+	var out []string
 	for _, m := range codeText.FindAllStringSubmatch(text, -1) {
 		for line := range strings.SplitSeq(m[1]+m[2], "\n") {
 			words := strings.Fields(line)
@@ -38,9 +49,7 @@ func handbookFaults(text string, commands []string) []string {
 			if family && len(words) > 2 && !slices.ContainsFunc([]string{"<", "-"}, func(p string) bool { return strings.HasPrefix(words[2], p) }) {
 				name += " " + words[2]
 			}
-			if !slices.Contains(commands, name) {
-				out = append(out, fmt.Sprintf("%q is no command of the registry", name))
-			}
+			out = append(out, name)
 		}
 	}
 	return out
@@ -160,5 +169,30 @@ func TestNoHandbookChapterHoldsMDXSyntax(t *testing.T) {
 	}
 	if got := mdxFaults("`<id>` and\n\n```text\nimport {a} <b>\n```\n"); len(got) != 0 {
 		t.Errorf("code is taken for MDX: %q", got)
+	}
+}
+
+// TestEveryCommandIsInAHandbookChapter: each command built is run in the code
+// of at least one chapter.
+// Risk: a command a person can only learn of from a website.
+func TestEveryCommandIsInAHandbookChapter(t *testing.T) {
+	t.Parallel()
+	commands := builtCommands(t)
+	files, err := assets.New().List("handbook")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the chapters: %v %v", files, err)
+	}
+	var named []string
+	for _, f := range files {
+		data, err := assets.New().Read(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		named = append(named, commandsRun(string(data), commands)...)
+	}
+	for _, c := range commands {
+		if !slices.Contains(named, c) {
+			t.Errorf("no chapter of the handbook runs %q", c)
+		}
 	}
 }

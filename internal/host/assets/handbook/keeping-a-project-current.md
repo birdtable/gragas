@@ -1,0 +1,51 @@
+---
+type: reference
+status: current
+as-of: 2026-12-22
+---
+
+# Keeping a project current
+
+This page is for a person who runs a project that uses a rulebook. The project's lock holds one release, and nothing moves until you say so.
+
+## Move to a newer release
+
+```text
+gragas upgrade                        what would change, and nothing written
+gragas upgrade --apply                move
+gragas upgrade --to 1.2.0 --apply     move to the release you name
+```
+
+The plan names the rules that change, what the new releases ask of the project, the waivers that move or lose their rule, and the files that change. A placed file that someone edited stops the upgrade and is named, with the lines that would be lost.
+
+## Write the placed files again
+
+Where a release places tool configs in the project, `gragas preset` writes one that is gone, and refuses one that someone changed.
+
+```text
+gragas preset --check    fail where a placed file differs
+gragas preset --apply    write what is missing
+```
+
+## Record an exception
+
+A waiver is the team's record that a rule does not hold for a path until a date. It takes a reason, a kind, an owner and an expiry:
+
+```text
+gragas waive <rule-id> --path internal/legacy --reason "old code, rewritten in spring" \
+  --waiver-kind planned-fix --waiver-owner platform --expiry 2027-03-31 --apply
+```
+
+gragas writes no suppression into your code. The plan prints what each bound tool needs, for you to write.
+
+## Count a debt down
+
+A baseline records how many findings of one tool a rule has today, who answers for them and the day the count must reach zero. You count them: gragas runs no tool to do it.
+
+```text
+gragas baseline go-errors-legacy --rule <rule-id> --tool <tool> --count 42 \
+  --baseline-owner platform --zero-by 2027-06-30 --apply
+gragas baseline go-errors-legacy --count 30 --apply
+```
+
+A count only goes down. A count of zero closes the baseline, and its record stays.
