@@ -32,6 +32,23 @@ export function rowsRegion(
   );
 }
 
+/**
+ * The rows' region for a view that still takes something from the bundle: it
+ * holds back until both are there, so nothing is drawn empty for not having
+ * been read. A state without a value keeps the name of its file, so Retry asks
+ * for that one.
+ */
+export function joinedRegion<T>(
+  rows: DataState<RowsDocumentValue>,
+  bundle: DataState<Bundle>,
+  join: (rows: RowsDocumentValue["rows"], bundle: Bundle) => T,
+): DataState<T> {
+  if (rows.state !== "ready" && rows.state !== "stale") return rows;
+  if (bundle.state !== "ready" && bundle.state !== "stale") return bundle;
+  const value = join(rows.value.rows, bundle.value);
+  return rows.state === "stale" ? { ...rows, value } : { ...bundle, value };
+}
+
 export function reportRegion(
   snapshot: QuerySnapshot<Report>,
   now: number,

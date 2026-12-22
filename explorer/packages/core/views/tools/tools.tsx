@@ -14,10 +14,15 @@ import {
   retryLoad,
   type BundleValue,
   type Loaded,
+  type RowsDocumentValue,
   type DataState,
 } from "../../data/index.ts";
 import { createFormatter } from "../../formatter/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
+import {
+  bundleRegion,
+  joinedRegion,
+  rowsRegion,
+} from "../../selectors/index.ts";
 import {
   Banner,
   Count,
@@ -30,7 +35,6 @@ import {
   ListTable,
   SidePanel,
   StackedStandingBar,
-  StatusMark,
   Tile,
   type Row,
   useSheet,
@@ -161,13 +165,7 @@ function FoldView({
   );
 }
 
-function GroupView({
-  group,
-  grouping,
-}: {
-  readonly group: Group;
-  readonly grouping: string;
-}): ReactElement {
+function GroupView({ group }: { readonly group: Group }): ReactElement {
   return (
     <section data-region="group" data-group={group.key} aria-label={group.key}>
       <h2 className="gr-tools-group">{group.key}</h2>
@@ -181,15 +179,6 @@ function GroupView({
       {group.folds.map((fold) => (
         <FoldView key={fold.rule} fold={fold} group={group.key} />
       ))}
-      {grouping === "tool" && group.unmapped > 0 ? (
-        <p data-region="unmapped">
-          <StatusMark observation="unmapped" />{" "}
-          {say("tools.unmapped.row", { count: format.number(group.unmapped) })}
-          {" · "}
-          {say("tools.unmapped.names")}:{" "}
-          <Dash reason={say("absent.not-in-bundle")} />
-        </p>
-      ) : null}
     </section>
   );
 }
@@ -341,17 +330,6 @@ function Ready({
                 }}
               />
             ))}
-            <Toggle
-              pressed={query.unmapped === true}
-              label={say("tools.filter.unmapped")}
-              onPress={() => {
-                onQuery(
-                  patched(query, {
-                    unmapped: query.unmapped === true ? undefined : true,
-                  }),
-                );
-              }}
-            />
           </div>
         </FilterSheet>
         <FilterBar
@@ -364,7 +342,6 @@ function Ready({
               patched(query, {
                 tool: undefined,
                 kind: undefined,
-                unmapped: undefined,
               }),
             );
           }}
@@ -382,10 +359,6 @@ function Ready({
         <Tile
           label={say("tools.tile.rules")}
           value={<Count value={view.counts.rules} />}
-        />
-        <Tile
-          label={say("tools.tile.unmapped")}
-          value={<Count value={view.counts.unmapped} />}
         />
       </div>
       <p role="status" data-region="matching">
@@ -417,7 +390,7 @@ function Ready({
           <EmptyFrame title={say("tools.nothing-left")} />
         ) : (
           view.groups.map((group) => (
-            <GroupView key={group.key} group={group} grouping={view.grouping} />
+            <GroupView key={group.key} group={group} />
           ))
         )}
       </div>
@@ -479,35 +452,39 @@ export type ToolsPageProps = Readonly<{
   onBack?: (() => void) | undefined;
 }>;
 
-/** The one orchestrator: the address in, the loaded bundle in, plain values out. */
+/** The one orchestrator: the address in, the loaded documents in, plain values out. */
 export function ToolsPage({
   search,
   onSearch,
   onBack,
 }: ToolsPageProps): ReactElement {
   const client = useQueryClient();
-  // The shell has loaded the bundle before it draws a page; this only reads it.
-  const snapshot = useQuery<Loaded<BundleValue>>({
+  // The shell and the route have asked for both; this only reads them.
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
+    queryFn: skipToken,
+    ...freshness,
+  });
+  const bundle = useQuery<Loaded<BundleValue>>({
     queryKey: keys.bundle(),
     queryFn: skipToken,
     ...freshness,
   });
-  const region = bundleRegion(snapshot, snapshot.dataUpdatedAt);
-  const state: DataState<ToolsView> =
-    region.state === "ready" || region.state === "stale"
-      ? { ...region, value: toolsView(region.value, search) }
-      : region;
+  const state: DataState<ToolsView> = joinedRegion(
+    rowsRegion(rows, rows.dataUpdatedAt),
+    bundleRegion(bundle, bundle.dataUpdatedAt),
+    (read, kept) => toolsView(read, kept.presets, search),
+  );
   return (
     <ToolsBody
       state={state}
       query={search}
       onQuery={(next, how) => {
-        const { unmapped, ...rest } = next;
-        onSearch?.(unmapped === true ? { ...rest, unmapped } : rest, how);
+        onSearch?.(next, how);
       }}
       onBack={onBack}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, state.file);
       }}
     />
   );

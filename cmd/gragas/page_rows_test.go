@@ -291,8 +291,8 @@ func TestThePageReadsAWholeRule(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"rule-pairs":[{"id":"go.errors.2","number":1,"target":"go"}]`,
-		`"rule-bindings":[{"id":"go.errors.2","key":"a person looks","pair_path":"","proven":false,"question":"Is it said?","remedy":"","run_point":"review","rung":6,"tool":"t"},` +
-			`{"id":"go.errors.2","key":"e","pair_path":"","proven":true,"question":"","remedy":"","run_point":"review","rung":1,"tool":"t"}]`,
+		`"rule-bindings":[{"id":"go.errors.2","key":"a person looks","kind":"go","pair_path":"","proven":false,"question":"Is it said?","remedy":"","run_point":"review","rung":6,"tool":"t","value":"\"Is it said?\""},` +
+			`{"id":"go.errors.2","key":"e","kind":"go","pair_path":"","proven":true,"question":"","remedy":"","run_point":"review","rung":1,"tool":"t","value":"{\"k\":1}"}]`,
 		`"rule-decisions":[{"date":"2026-01-01","id":"go.errors.2","slug":"sooner","title":"T","who":"w"},` +
 			`{"date":"2026-02-01","id":"go.errors.2","slug":"later","title":"T","who":"w"}]`,
 		`"rule-sources":[{"id":"go.errors.2","kind":"study","locator":"l","slug":"b","title":"S"},` +

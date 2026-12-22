@@ -99,6 +99,7 @@ const rowViews: ReadonlySet<string> = new Set([
   "rules",
   "standing",
   "terms",
+  "tools",
 ]);
 
 // A view that reads the page's rows has them asked for only while it is drawn.

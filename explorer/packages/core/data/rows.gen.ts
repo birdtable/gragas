@@ -90,6 +90,8 @@ export const RowsDocument = z.strictObject({
         "pair_path": z.string(),
         "question": z.string(),
         "proven": z.boolean(),
+        "kind": z.string(),
+        "value": z.string(),
       }),
     ),
     "rule-decisions": z.array(
@@ -132,6 +134,18 @@ export const RowsDocument = z.strictObject({
     "rule-settled": z.array(
       z.strictObject({
         "id": z.string(),
+      }),
+    ),
+    "tool-tested": z.array(
+      z.strictObject({
+        "tool": z.string(),
+        "version": z.string(),
+      }),
+    ),
+    "plugins": z.array(
+      z.strictObject({
+        "name": z.string(),
+        "version": z.string(),
       }),
     ),
   }),

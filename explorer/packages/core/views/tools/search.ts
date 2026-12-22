@@ -10,7 +10,6 @@ export const targetTypes = TargetType.options;
 export const searchSchema = z.strictObject({
   tool: z.string().min(1).optional(),
   kind: TargetType.optional(),
-  unmapped: z.literal(true).optional(),
   group: z.enum(["tool", "kind"]).optional(),
   open: z.string().min(1).optional(),
   sheet: z.literal("filters").optional(),

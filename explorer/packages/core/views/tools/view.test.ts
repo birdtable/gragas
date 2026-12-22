@@ -1,6 +1,6 @@
 // The tools view's selectors over the fixture bundle, in node: the
 // tools with their versions, the entries and the rules that hold them, the
-// unmapped count, the filters, both groupings and the rung-0 folds.
+// filters, both groupings and the rung-0 folds.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,8 +11,9 @@ import {
   unlisted,
 } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
+import { rowsOf } from "../../test/rows.ts";
 import { documents, type Bundle } from "../../test/support.ts";
-import { toolsView } from "./selectors.ts";
+import { toolsView, type ToolsQuery } from "./selectors.ts";
 
 function fixture(): Bundle {
   const parsed = parse(BundleDocument, documents().get("bundle"));
@@ -22,18 +23,14 @@ function fixture(): Bundle {
 
 const bundle = fixture();
 
-/** The fixture with the first preset claiming more entries than any rule holds. */
-function withUnmapped(extra: number): Bundle {
-  return {
-    ...bundle,
-    presets: bundle.presets.map((p, i) =>
-      i === 0 ? { ...p, entries: p.entries + extra } : p,
-    ),
-  };
+// The view of a bundle: its rows as the page's queries give them, and its
+// presets, which no row holds.
+function viewOf(of: Bundle, query?: ToolsQuery): ReturnType<typeof toolsView> {
+  return toolsView(rowsOf(of).rows, of.presets, query);
 }
 
 describe("the tools of the fixture bundle", () => {
-  const view = toolsView(bundle);
+  const view = viewOf(bundle);
 
   it("lists every tool the bundle names, with its tested and adapter versions", () => {
     const golangci = view.tools.find((t) => t.tool === "golangci-lint");
@@ -48,11 +45,11 @@ describe("the tools of the fixture bundle", () => {
     const sqlfluff = view.tools.find((t) => t.tool === "sqlfluff");
     expect(sqlfluff?.version).toEqual({
       kind: "dash",
-      reason: "absent.not-in-bundle",
+      reason: "absent.none-recorded",
     });
     expect(sqlfluff?.adapter).toEqual({
       kind: "dash",
-      reason: "absent.not-in-bundle",
+      reason: "absent.none-recorded",
     });
   });
 
@@ -108,37 +105,10 @@ describe("the tools of the fixture bundle", () => {
   });
 });
 
-describe("an entry no rule holds", () => {
-  it("is counted as unmapped when a preset carries more entries than the rules hold", () => {
-    const view = toolsView(withUnmapped(2));
-    expect(view.counts.unmapped).toBe(2);
-    expect(view.tools.find((t) => t.tool === "stylelint")?.unmapped).toBe(2);
-  });
-
-  it("is none when every entry of the preset is held", () => {
-    expect(toolsView(bundle).counts.unmapped).toBe(0);
-  });
-
-  it("shows its names as a dash, since the contract lists none", () => {
-    expect(toolsView(withUnmapped(1)).unmappedNames).toEqual({
-      kind: "dash",
-      reason: "absent.not-in-bundle",
-    });
-  });
-
-  it("is the only thing the unmapped filter leaves", () => {
-    const view = toolsView(withUnmapped(1), { unmapped: true });
-    expect(
-      view.groups.map((g) => [g.key, g.entries.length, g.unmapped]),
-    ).toEqual([["stylelint", 0, 1]]);
-    expect(view.counts).toMatchObject({ tools: 1, entries: 0, unmapped: 1 });
-  });
-});
-
 describe("the filters and the grouping", () => {
   it("changes the counts when one tool is chosen, and says what is applied", () => {
-    const all = toolsView(bundle);
-    const one = toolsView(bundle, { tool: "stylelint" });
+    const all = viewOf(bundle);
+    const one = viewOf(bundle, { tool: "stylelint" });
     expect(one.counts.entries).toBeLessThan(all.counts.entries);
     expect(one.counts).toMatchObject({ tools: 1, entries: 1, rules: 1 });
     expect(one.applied).toEqual([{ name: "tool", value: "stylelint" }]);
@@ -146,14 +116,14 @@ describe("the filters and the grouping", () => {
   });
 
   it("keeps every tool in the side panel's list whatever the filter", () => {
-    expect(toolsView(bundle, { tool: "stylelint" }).tools).toEqual(
-      toolsView(bundle).tools,
+    expect(viewOf(bundle, { tool: "stylelint" }).tools).toEqual(
+      viewOf(bundle).tools,
     );
   });
 
   it("groups by kind of target, and the groups hold the same entries", () => {
-    const byKind = toolsView(bundle, { group: "kind" });
-    const byTool = toolsView(bundle);
+    const byKind = viewOf(bundle, { group: "kind" });
+    const byTool = viewOf(bundle);
     expect(byKind.grouping).toBe("kind");
     expect(byKind.groups.map((g) => g.key)).toEqual(byKind.kinds);
     const ids = (v: typeof byKind): string[] =>
@@ -164,36 +134,31 @@ describe("the filters and the grouping", () => {
     expect([...new Set(ids(byKind))]).toEqual([...new Set(ids(byTool))]);
   });
 
-  it("filters to one kind, and an unmapped count has no kind to match", () => {
-    const view = toolsView(withUnmapped(3), { kind: "config" });
-    expect(
-      view.groups.flatMap((g) => g.entries).every((e) => e.kind === "config"),
-    ).toBe(true);
-    expect(view.counts.unmapped).toBe(0);
+  it("filters to one kind", () => {
+    const view = viewOf(bundle, { kind: "config" });
+    const entries = view.groups.flatMap((g) => g.entries);
+    expect(entries.every((e) => e.kind === "config")).toBe(true);
   });
 
   it("names the open tool, and ignores one the bundle does not hold", () => {
-    expect(toolsView(bundle, { open: "stylelint" }).open?.tool).toBe(
-      "stylelint",
-    );
-    expect(toolsView(bundle, { open: "no-such-tool" }).open).toBeNull();
+    expect(viewOf(bundle, { open: "stylelint" }).open?.tool).toBe("stylelint");
+    expect(viewOf(bundle, { open: "no-such-tool" }).open).toBeNull();
   });
 
   it("has no tool left for a filter that matches nothing", () => {
-    const view = toolsView(bundle, { tool: "no-such-tool" });
+    const view = viewOf(bundle, { tool: "no-such-tool" });
     expect(view.groups).toEqual([]);
     expect(view.counts).toEqual({
       tools: 0,
       entries: 0,
       rules: 0,
-      unmapped: 0,
     });
   });
 });
 
 describe("the rendering of the same fixture", () => {
   it("lists, per rule, the entries the rule's own list names, with the rungs", () => {
-    const view = toolsView(bundle);
+    const view = viewOf(bundle);
     const rows = view.groups.flatMap((g) => [
       ...g.entries,
       ...g.folds.flatMap((f) => f.entries),
@@ -224,7 +189,7 @@ describe("a value the page cannot show as text", () => {
       ),
     };
     const first = bundle.bindings[0];
-    const held = toolsView(structured)
+    const held = viewOf(structured)
       .groups.flatMap((g) => [
         ...g.entries,
         ...g.folds.flatMap((f) => f.entries),
@@ -239,7 +204,7 @@ describe("a value the page cannot show as text", () => {
 
 describe("a tool row and a mixed entry", () => {
   it("counts a tool's entries as the distinct entries the bindings name", () => {
-    for (const tool of toolsView(bundle).tools) {
+    for (const tool of viewOf(bundle).tools) {
       const own = new Set(
         bundle.bindings.filter((b) => b.tool === tool.tool).map((b) => b.key),
       );
@@ -257,7 +222,7 @@ describe("a tool row and a mixed entry", () => {
       ...bundle,
       bindings: [...bundle.bindings, { ...first, rule: other.id, rung: 2 }],
     };
-    const group = toolsView(mixed).groups.find((g) => g.key === first.tool);
+    const group = viewOf(mixed).groups.find((g) => g.key === first.tool);
     expect(group?.entries.map((e) => e.key)).toContain(first.key);
     expect(
       group?.folds.flatMap((f) => f.entries.map((e) => e.key)),
@@ -266,16 +231,17 @@ describe("a tool row and a mixed entry", () => {
 });
 
 describe("what the view reads", () => {
-  it("is listed in the consumer-driven field list, and never the proof grid", () => {
+  it("is of the bundle the presets only, each field one the list names", () => {
     const recorder = recordReads(bundle);
-    toolsView(recorder.value);
-    toolsView(recorder.value, {
+    const { rows } = rowsOf(bundle);
+    toolsView(rows, recorder.value.presets);
+    toolsView(rows, recorder.value.presets, {
       tool: "stylelint",
       group: "kind",
       open: "stylelint",
     });
     const reads = recorder.reads();
-    expect(reads.filter((f) => f.startsWith("proof_grid"))).toEqual([]);
+    expect(reads.filter((f) => !f.startsWith("presets"))).toEqual([]);
     const list = FieldListSchema.parse(
       JSON.parse(
         readFileSync(

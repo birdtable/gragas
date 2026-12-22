@@ -90,6 +90,11 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
             question:
               b.rung === 6 && typeof b.value === "string" ? b.value : "",
             proven: b.proof?.result === "pass",
+            kind: b.target_type,
+            value:
+              b.value === undefined || b.value === null
+                ? ""
+                : JSON.stringify(b.value),
           })),
       ),
       "rule-decisions": bundle.rules.flatMap((r) =>
@@ -130,6 +135,14 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       "rule-settled": bundle.rules.flatMap((r) =>
         r.reasoning_decision === null ? [] : [{ id: r.id }],
       ),
+      "tool-tested": bundle.tested_set.tools.map((t) => ({
+        tool: t.tool,
+        version: t.version,
+      })),
+      plugins: bundle.adapters_used.map((a) => ({
+        name: a.tool,
+        version: a.adapter_version,
+      })),
     },
   };
 }

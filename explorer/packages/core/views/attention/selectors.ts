@@ -10,6 +10,7 @@ import type { BundleDocument } from "@gragas/contract";
 import type * as z from "zod";
 import type { DataState, RowsDocumentValue } from "../../data/index.ts";
 import { groupById } from "../../selectors/by-id.ts";
+import { joinedRegion } from "../../selectors/regions.ts";
 import { dashable, type Dashable } from "../../messages/index.ts";
 
 type Bundle = z.output<typeof BundleDocument>;
@@ -24,19 +25,12 @@ export interface AttentionData {
   readonly kept: Kept;
 }
 
-/**
- * The rows' region, held back until the bundle is there for what no row holds:
- * a list drawn without it would call a kind empty that was never read. A state
- * without a value keeps the name of its file, so Retry asks for that one.
- */
+/** The rows' region, joined with what the view still takes from the bundle. */
 export function attentionRegion(
   rows: DataState<RowsDocumentValue>,
   bundle: DataState<Bundle>,
 ): DataState<AttentionData> {
-  if (rows.state !== "ready" && rows.state !== "stale") return rows;
-  if (bundle.state !== "ready" && bundle.state !== "stale") return bundle;
-  const value = { rows: rows.value.rows, kept: bundle.value };
-  return rows.state === "stale" ? { ...rows, value } : { ...bundle, value };
+  return joinedRegion(rows, bundle, (read, kept) => ({ rows: read, kept }));
 }
 
 /** The eight kinds, in the order the page groups them. */
