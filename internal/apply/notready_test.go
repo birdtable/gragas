@@ -42,6 +42,44 @@ func TestAPlanErrorACommandTypedNotReadyEndsNotReady(t *testing.T) {
 	}
 }
 
+// TestAPlanErrorACommandTypedRefusedEndsRefused: a plan that returns a
+// *RefusedError, bare or wrapped, ends on the closing word "refused" with its
+// reason and its hint, or the command again where it has none, and writes
+// nothing. Risk: a file a person changed ends the run as the engine's failure,
+// with a run id and no way out.
+func TestAPlanErrorACommandTypedRefusedEndsRefused(t *testing.T) {
+	t.Parallel()
+	const reason = "a.json was changed after it was placed"
+	for name, c := range map[string]struct {
+		err  error
+		hint string
+	}{
+		"bare":    {&apply.RefusedError{Reason: reason, Hint: "move a.json away"}, "move a.json away"},
+		"wrapped": {fmt.Errorf("while planning: %w", &apply.RefusedError{Reason: reason}), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			s := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec()
+			s.Plan = func(context.Context) (model.Plan, error) { return model.Plan{}, c.err }
+			o := f.run(s)
+			if o.Word != model.Refused || o.Refusal == nil || o.Failure != nil {
+				t.Fatalf("outcome %+v, want refused with a refusal and no failure", o)
+			}
+			want := c.hint
+			if want == "" {
+				want = s.Command
+			}
+			if !strings.Contains(o.Refusal.Observed(), reason) || o.Refusal.Hint() != want {
+				t.Errorf("refusal says %q and hints %q, want %q", o.Refusal.Observed(), o.Refusal.Hint(), want)
+			}
+			if len(f.w.Writes) != 0 {
+				t.Errorf("wrote %v, want nothing", f.w.Writes)
+			}
+		})
+	}
+}
+
 // TestAPlainPlanErrorStillEndsFailedPlan: an error with the same words as a
 // not-ready refusal, but not typed, is a failed plan. apply never guesses
 // from text.

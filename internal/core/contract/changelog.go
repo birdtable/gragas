@@ -27,8 +27,8 @@ func ReadChangelog(data []byte, s Schemas) (model.Changelog, error) {
 }
 
 // changelogRelease is one release of a changelog document as the model holds
-// it: a copy of the entries the next changelog carries forward, read by no
-// decision.
+// it: a copy of the entries the next changelog carries forward. Of these an
+// upgrade's plan decides on the version alone.
 func changelogRelease(r mc.ChangelogDocumentReleases) model.ChangelogRelease {
 	return model.ChangelogRelease{Version: string(r.Version), Date: string(r.Date), Note: string(r.ReleaseNote), Bump: textOf(r.Bump),
 		Entries: mapped(r.Entries, func(e mc.ChangelogEntry) model.ChangelogEntry {

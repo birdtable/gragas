@@ -395,8 +395,9 @@ func TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt(t *testing.T) {
 	if err := json.Unmarshal(b, &h); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(h.ReadOnly, deps) || slices.Contains(h.ReadWrite, deps) {
-		t.Errorf("read-only = %q, read-write = %q; want the linked folder %s read-only alone", h.ReadOnly, h.ReadWrite, deps)
+	linked := filepath.FromSlash(deps) // the held child is given its folders in the system's form
+	if !slices.Contains(h.ReadOnly, linked) || slices.Contains(h.ReadWrite, linked) {
+		t.Errorf("read-only = %q, read-write = %q; want the linked folder %s read-only alone", h.ReadOnly, h.ReadWrite, linked)
 	}
 }
 

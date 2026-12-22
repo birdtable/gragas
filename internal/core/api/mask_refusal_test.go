@@ -27,6 +27,10 @@ func TestMaskRefusalHidesAListedNameAndKeepsTheError(t *testing.T) {
 	if !ok || refused.Msg != "row <name>.go.1" || refused.Hint != "see <name>" {
 		t.Errorf("refusal %#v", err)
 	}
+	err = coreapi.MaskRefusal(owned, "/names", &model.RuleRefused{Msg: "no tag for zorbquux", NotReady: true})
+	if refused, ok = errors.AsType[*model.RuleRefused](err); !ok || !refused.NotReady || refused.Msg != "no tag for <name>" {
+		t.Errorf("not ready %#v", err)
+	}
 	err = coreapi.MaskRefusal(owned, "/names", &fs.PathError{Op: "read", Path: "zorbquux", Err: fs.ErrNotExist})
 	if !errors.Is(err, fs.ErrNotExist) || err.Error() != "read <name>: file does not exist" {
 		t.Errorf("error %v", err)

@@ -11,7 +11,7 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 ## The first pin
 
 - `init` fetches the release, computes the hash of its content and shows it in the plan.
-- The hash is written to the pin only after a yes. An unpinned release is taken only with that yes, and the yes is recorded in the lock.
+- The hash is written to the pin only after a yes. An unpinned release is taken only with that yes, and the yes is recorded in the project's history, `.gragas/history.jsonl`.
 - A release whose content does not hash to the pinned value is a mismatch, and the command ends "refused".
 
 ## An upgrade
@@ -31,6 +31,6 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 
 ## For the rulebook's owner
 
-- The release's content hash goes in the release's digest list. Publish the hash on the rulebook's own channel with each release, so a project can compare it with what `init` shows before it says yes.
+- `gragas release tag <folder> --apply` writes the release's content hash into the tag's message, on a `fingerprint:` line. Push the tag, and publish the hash on the rulebook's own channel with each release, so a project can compare it with what `init` shows before it says yes.
 - No release key is made, kept or handed over.
-- `gragas withdraw <release> --reason "<one sentence>" --apply --confirm <release>` adds the release to `withdrawn.yaml`. Commit and push it to the default branch: projects read the list there. A withdrawal is never taken back.
+- `gragas withdraw <release> --reason "<one sentence>" --apply --confirm <release>` adds the release, which must have its `v<release>` tag, to `withdrawn.yaml`, and a line to `history.jsonl`. Commit both and push them to the default branch: projects read the list there. A withdrawal is never taken back.
