@@ -266,10 +266,13 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 		}
 		files = append(files, model.StoreFile{Name: name, Data: data})
 	}
-	if _, have := b.files[ruleStoreRules]; !have {
+	for _, name := range []string{ruleStoreRules, ruleStoreRuleTags} {
+		if _, have := b.files[name]; have {
+			continue
+		}
 		for _, w := range writes {
-			if w.Path == below(b.dir, ruleStoreRules) {
-				files = append(files, model.StoreFile{Name: ruleStoreRules, Data: withWrite(nil, w)})
+			if w.Path == below(b.dir, name) {
+				files = append(files, model.StoreFile{Name: name, Data: withWrite(nil, w)})
 			}
 		}
 	}

@@ -97,6 +97,9 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
+	case "tables":
+		// init makes the tables, in the crash child below
+		dir = newFolder(t)
 	case "tagged":
 		dir = historyRepo(t, "")
 	case "unwritten":
@@ -114,6 +117,11 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
+	if w.Seed == "tables" {
+		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); r.code != 0 {
+			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+	}
 	if w.Seed == "tagged" {
 		// a rulebook that tagged its release v1.0.0, which withdraw holds
 		// a release to
