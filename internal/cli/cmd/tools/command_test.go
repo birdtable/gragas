@@ -237,7 +237,8 @@ func TestAFolderThatCannotBeListedEndsOnTheRightWordWithTheRightNextLine(t *test
 		"a run writing": {&coreapi.OpenRecordError{Run: "r1", Busy: "held: run r1 (gragas x) is writing this root now"}, model.Busy, coreapi.WaitLine},
 		"an unapproved plugin": {&coreapi.UnapprovedPlugin{Ref: model.PluginRef{Name: "a-lint", Version: "1.0.0"}, Err: errors.New("not approved")},
 			model.NotReady, "gragas plugin approve a-lint@1.0.0"},
-		"anything else": {errors.New("disk"), model.Failed, ""},
+		"a tool no plugin serves": {&coreapi.UnservedTools{Tools: []string{"lint-a"}}, model.NotReady, "gragas plugin add <folder>"},
+		"anything else":           {errors.New("disk"), model.Failed, ""},
 	} {
 		s := &session{err: c.err}
 		code := run(t, s)

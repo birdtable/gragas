@@ -47,7 +47,10 @@ func inProject(c *cobra.Command, s kit.Session, args []string) (bool, int) {
 // that is not ready, or a folder that cannot be read.
 func projectRefused(s kit.Session, err error) int {
 	var unknown *coreapi.UnknownRule
+	next, byPlugin := coreapi.PluginNext(err)
 	switch {
+	case byPlugin:
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
 	case errors.As(err, &unknown):
 		return s.End(kit.Ending{Word: model.Usage, What: fmt.Sprintf("no rule, path or tool entry %s in this project", unknown.Asked), Next: "gragas tools"})
 	case coreapi.IsOpenRecord(err):
