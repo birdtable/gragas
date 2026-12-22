@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d1fe3cb1a9dd4c9e23f885ea828571b737877770d8571e5c47191500f5f24b04`
+Listing digest: `sha256:c25a83200b2183dc69e2e1d5381196772f2ad2edc072a6a676ce1d9cce474130`
 
-Listing sum: `fb7455828c3cc5396ab10476932d8fd05f4c7f61500f52a2c4e9a48e5f7ef205`
+Listing sum: `b55873fad70f7d71e31c11e6e1eea4cb00b73fb468b3619650f992a3d3123964`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `fb7455828c3cc5396ab10476932d8fd05f4c7f61500f52a2c4e9a48e5f7ef205`
 
 ## internal/model
 
-772 exported names.
+773 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -684,6 +684,7 @@ Listing sum: `fb7455828c3cc5396ab10476932d8fd05f4c7f61500f52a2c4e9a48e5f7ef205`
 - `PluginTestSchema` (const) **experimental**: `= 1` - PluginTestSchema is the schema number of the document `plugin test` answers with under --json.
 - `PluginsListing` (type) **experimental**: `` struct{Rows []PluginRow `json:"rows"`} `` - PluginsListing is the plugins installed under the working folder, by name and then version as bytes; none is a nil list.
 - `Plural` (func) **experimental**: `func(n int, noun string) string` - Plural is n and its noun, 1 rule, 2 rules, 3 people (cli.look.3).
+- `PortableSource` (func) **experimental**: `func(source string) bool` - PortableSource is whether source is an address of a release that means the same on every machine and holds nothing secret: an https:// or ssh:// URL with a host, no password, no user but an ssh one, and no query, fragment, percent sign, :: or control character.
 - `Prepare` (type) **experimental**: `struct{Level Level; Fixtures []File; Config []File; Seconds int; MemoryMiB int; Resolve Link}` - Prepare is what a sandbox is asked to set up.
 - `Preset` (type) **experimental**: `` struct{Path string `json:"path"`; Format PresetFormat `json:"format"`; Comment CommentSyntax `json:"comment"`; Placement Placement `json:"placement"`; Lines []FixedLine `json:"lines,omitempty"`; Settings *PresetSettings `json:"settings,omitempty"`; Wiring *Wiring `json:"wiring,omitempty"`} `` - Preset is how one tool's preset file is written.
 - `PresetEntry` (type) **experimental**: `` struct{Binding Binding `json:"binding"`; Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; Excluded *ExcludedBy `json:"excluded,omitempty"`} `` - PresetEntry is one entry of the resolved preset, built by the caller from the chain: a binding with where it came from.
@@ -2027,3 +2028,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
 - step `60f89a891daea715a59259b9f4df761c5e073e1505afc3fe660792b34b92eb1f` a release's identity carries the tools whose presets are written by hand: the contract's Rulebook gains HandWrittenPresets. Experimental.
 - step `9c50b4ca07662cc34ee5b35848de9ea04e9c9872f53a3835ef47ef53670d2d3c` a release's term says it is retired: the contract's Term gains Status, of the new type TermStatus. Experimental.
+- step `b898d68693612e4b1baa647cbd6114691d752fd7c4f8bc1a9ad76ba032b48efc` a bundle's extends names where the parent's release is fetched from
+- step `b9e41e784ad2b838786b0d704ec114faa16ac05318a40ef38c0fee157393475f` a bundle's extends names where the parent's release is fetched from: the contract's RulebookExtends gains Source, and model.PortableSource says which addresses a release carries. Experimental.
