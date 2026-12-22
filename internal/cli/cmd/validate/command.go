@@ -5,6 +5,7 @@
 package validate
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -32,6 +33,7 @@ func Row() kit.Command {
 			{Line: "gragas validate", Does: "list the findings and notices"},
 			{Line: "gragas validate --json", Does: "as one JSON document"},
 		},
+		Writes:   []string{"the rulebook's table files, in canonical form (--apply)"},
 		Exits:    []model.Word{model.Done, model.Findings},
 		JSONKind: "validate",
 		SARIF:    true,
@@ -40,25 +42,32 @@ func Row() kit.Command {
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	return &cobra.Command{
-		Use:   "validate",
-		Short: "Check a rulebook and list what is wrong in it",
+	c := &cobra.Command{
+		Use:         "validate",
+		Annotations: map[string]string{kit.Writes: "with --apply"},
+		Short:       "Check a rulebook and list what is wrong in it",
 		Long: `Reads the rulebook in this folder and lists each finding
 with its file and line, and the notices beside it. A finding
 is something the format needs written differently; any one
 ends the run on findings, exit 1. A notice is information, a
 check that did not run or a translation that went stale,
-and never changes the word. It reads and changes nothing.
+and never changes the word. A line of a table file written
+by hand, in another form than the canonical one, is a
+finding, and --apply rewrites every such line. Without
+--apply it reads and changes nothing.
 --sarif writes every finding and notice as one SARIF
 document, each under the validate check's own id, which
 is no rulebook rule.
 
   gragas validate
+  gragas validate --apply
   gragas validate --json
   gragas validate --sarif`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return s.Exit(run(c, s)) },
 	}
+	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
+	return c
 }
 
 func run(c *cobra.Command, s kit.Session) int {
@@ -66,8 +75,15 @@ func run(c *cobra.Command, s kit.Session) int {
 	if err != nil {
 		return notReady(s, err)
 	}
+	v, rewrite, err := rewritten(c.Context(), s, v)
+	if err != nil {
+		return s.End(kit.Ending{Word: model.Failed, What: "the table files could not be rewritten: " + err.Error(), Steps: model.StepsOf(err)})
+	}
 	next := ""
-	if v.Rules == 0 && len(v.Findings) == 0 {
+	switch {
+	case len(rewrite) > 0 && !s.Applying():
+		next = applyLine
+	case v.Rules == 0 && len(v.Findings) == 0:
 		next = "gragas rule new"
 	}
 	if s.JSON() {
@@ -82,7 +98,39 @@ func run(c *cobra.Command, s kit.Session) int {
 		s.Encoded(doc)
 		return s.End(kit.Ending{Word: v.Word(), What: said(v)}) // on standard error under --sarif
 	}
-	return s.End(kit.Ending{Word: v.Word(), What: said(v), Next: nextLine(v, next), Lead: lead(v, next)})
+	blocks := lead(v, next)
+	if len(rewrite) > 0 {
+		blocks = append(blocks, model.List{Items: rewrite})
+		if !s.Applying() {
+			blocks = append(blocks, model.DryRunFooter{Flag: "--apply"})
+		}
+	}
+	return s.End(kit.Ending{Word: v.Word(), What: said(v), Next: nextLine(v, next), Lead: blocks})
+}
+
+// applyLine is the line that writes what a run without --apply planned.
+const applyLine = "gragas validate --apply"
+
+// rewritten is the rewrite of the table files, a line for each file, written
+// when the run was given --apply, and the validation of what is there then.
+func rewritten(ctx context.Context, s kit.Session, v model.Validation) (model.Validation, []string, error) {
+	plan, err := s.TableRewrite(ctx)
+	if err != nil || len(plan.Writes) == 0 {
+		return v, nil, err
+	}
+	if s.Applying() {
+		if err := s.RewriteTables(ctx, plan); err != nil {
+			return v, nil, err
+		}
+		if v, err = s.Validate(ctx); err != nil {
+			return v, nil, err
+		}
+	}
+	var lines []string
+	for _, w := range plan.Writes {
+		lines = append(lines, s.Change("rewrite", w.Path))
+	}
+	return v, lines, nil
 }
 
 // notReady ends the run on a rulebook that cannot be read: an open run, a
@@ -108,9 +156,9 @@ func said(v model.Validation) string {
 }
 
 // nextLine is the line to type after the word: only a rulebook with no rule
-// has one to say.
+// or with lines to rewrite has one to say.
 func nextLine(v model.Validation, next string) string {
-	if len(v.Findings) > 0 {
+	if len(v.Findings) > 0 && next != applyLine {
 		return ""
 	}
 	return next
@@ -138,7 +186,7 @@ func lead(v model.Validation, next string) []model.Block {
 		out = append(out, model.Heading{Text: "Notices"}, model.List{Items: items})
 	}
 	out = append(out, model.Note{Text: heldLine(v.Held)})
-	if len(v.Findings) == 0 && v.Rules == 0 {
+	if len(v.Findings) == 0 && v.Rules == 0 && next != applyLine {
 		out = append(out, model.Note{Text: "The rulebook holds no rule yet. Write one with `" + next + "`, or bring some in with `gragas import`."})
 	}
 	return out

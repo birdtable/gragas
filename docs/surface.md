@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bdc4905bcd0781c606a120479d6b55454cf512b20817585d86b96557e96adf99`
+Listing digest: `sha256:594e5de4510bb449b6b7cd55ec9b857f62deae169e9cc563c1f291d55f739196`
 
-Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
+Listing sum: `2e7a7c5063c678e65b61cc7c0c9893a34d600055559f3f73107c292593e74c5e`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 
 ## internal/model
 
-772 exported names.
+773 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -876,6 +876,7 @@ Listing sum: `45922fa8d3c6c3155a8e92e7980e66aa95337901902c9a53d4c2b6e77a2a4aae`
 - `SubjectRule` (const) **experimental**: `ExplainSubject = "rule"` - SubjectRule is a rule, by its id or an alias it had.
 - `SupersedeDecision` (type) **experimental**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
 - `Table` (type) **experimental**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
+- `TableRewrite` (type) **experimental**: `struct{Writes []RuleWrite; Lines int}` - TableRewrite is the write validate plans: each table file with a line that is not in its canonical form, whole, in that form.
 - `Tag` (type) **experimental**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
 - `TagInfo` (type) **experimental**: `struct{Commit string; Message string; Annotated bool; Folder bool}` - TagInfo is what a fetched release's tag says: the commit it names and, for an annotated tag, its message.
 - `Target` (type) **experimental**: `struct{Path string; Before Digest; Data []byte; Append bool; Delete bool}` - A Target is one file a plan writes, as format.Render makes it.
@@ -2019,3 +2020,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.
 - step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `e8e84ca78fffb5d100d33994748a2cf8b82c8753c572a51f3bb9723e19bd01b0` model gains TableRewrite, the table files validate rewrites in their canonical form under --apply. Experimental.

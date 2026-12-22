@@ -45,7 +45,7 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
 | `strength` | yes | `must`, `should` or `may` |
 | `status` | yes | `proposed`, `trial`, `active` or `retired`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a field |
-| `scope` | no | Where the rule applies. A field given must hold, and an absent field holds |
+| `scope` | no | Where the rule applies. It applies only in its own part, the first word of its id. With no scope it applies wherever that part is. Within a scope, a field given holds for one of its values (one of its parts, one of its kinds, one of its paths), every field given must hold, and an absent field holds |
 | `scope.parts` | no | The part slugs the rule applies to |
 | `scope.paths` | no | Slash-separated globs from the project root |
 | `scope.kinds` | no | Kind slugs of the rulebook's structure |

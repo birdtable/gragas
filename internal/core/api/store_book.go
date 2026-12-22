@@ -39,11 +39,12 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	r := BookReport{Dir: dir, tables: true, names: names, clashed: map[model.RuleID]format.Site{}}
 	switch {
 	case errors.Is(err, port.ErrRulebookRefused), errors.Is(err, format.ErrBadTables):
-		msg := err.Error()
-		if dir != "" {
-			msg = dir + ": " + msg
+		checks, cerr := loadChecks()
+		if cerr != nil {
+			return BookReport{}, cerr
 		}
-		r.Findings = []model.Finding{{Entity: TablesEntity, Msg: msg}}
+		r.files = files
+		r.Findings = refusedTables(dir, files, checks, err)
 		r.Resolve = format.NewTable(nil).Resolve
 		r.Refused = true
 		masked(names, &r)
@@ -59,6 +60,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		return BookReport{}, maskErr(names, err)
 	}
 	l.Book.History = history
+	r.files = files
 	r.Book, r.Resolve = l.Book, format.NewTable(l.Book.Rules).Resolve
 	if r.sites, err = ruleSites(dir, files); err != nil {
 		return BookReport{}, maskErr(names, err)

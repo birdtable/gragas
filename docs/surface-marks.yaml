@@ -595,3 +595,5 @@ changes:
     reason: "a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental."
   - step: "846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b"
     reason: "model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental."
+  - step: "e8e84ca78fffb5d100d33994748a2cf8b82c8753c572a51f3bb9723e19bd01b0"
+    reason: "model gains TableRewrite, the table files validate rewrites in their canonical form under --apply. Experimental."

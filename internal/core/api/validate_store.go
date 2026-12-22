@@ -92,11 +92,15 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFil
 		if !errors.Is(err, port.ErrRulebookRefused) {
 			return nil, maskErr(names, err)
 		}
-		msg := err.Error()
-		if dir != "" {
-			msg = dir + ": " + msg
+		checks, cerr := loadChecks()
+		if cerr != nil {
+			return nil, maskErr(names, cerr)
 		}
-		return []model.Finding{{Entity: TablesEntity, Msg: names.Mask(msg)}}, nil
+		found := refusedTables(dir, files, checks, err)
+		for i := range found {
+			found[i].Msg, found[i].Entity = names.Mask(found[i].Msg), names.Mask(found[i].Entity)
+		}
+		return found, nil
 	}
 	return nil, nil
 }

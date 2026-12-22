@@ -98,3 +98,12 @@ type RuleRefused struct {
 }
 
 func (r *RuleRefused) Error() string { return r.Msg }
+
+// TableRewrite is the write validate plans: each table file with a line that is
+// not in its canonical form, whole, in that form.
+type TableRewrite struct {
+	// Writes are the files, each replaced as a whole.
+	Writes []RuleWrite
+	// Lines counts the lines that are written in another form.
+	Lines int
+}

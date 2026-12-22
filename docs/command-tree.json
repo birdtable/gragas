@@ -1687,6 +1687,12 @@
       "context": "rulebook",
       "flags": [
         {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
           "name": "sarif",
           "type": "bool",
           "default": "false",
