@@ -1,0 +1,2 @@
+{"dimension_id":"language","description":"The language a file is written in.","when_missing":"warn"}
+{"dimension_id":"program","description":"What kind of program a package is.","when_missing":"warn"}
