@@ -603,3 +603,5 @@ changes:
     reason: "model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental."
   - step: d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559
     reason: "ProveLink says whether an earlier result stands, experimental"
+  - step: "0b84501db54254f4118c7a723abad87d0b8ec30bcf52bc5606df8eac038e7fe5"
+    reason: "model gains IndexSubject, a subject of the agent index, and AgentFile, a file of an agent's harness. Experimental."

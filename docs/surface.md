@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:306800569f469234d4fea21ab6aebf1958630120f64c8e49dd048e0e30fab9f1`
+Listing digest: `sha256:1980648c73a7165b73566976735df995f3331c33cbc0b062b8de74dbb9b054a5`
 
-Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
+Listing sum: `575540dc21a37742faa184e8a9b47bbdc7c4328e6a2d4c7f741afd3f79219ff3`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
 
 ## internal/model
 
-773 exported names.
+775 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -209,6 +209,7 @@ Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
 - `AdapterOrigin` (type) **experimental**: `struct{Layer AdapterLayer; Path string}` - AdapterOrigin is where an adapter was read from.
 - `AdapterOutput` (type) **experimental**: `` struct{Format OutputFormat `json:"format"`; Each string `json:"each,omitempty"`; Fields *Fields `json:"fields,omitempty"`; Pattern string `json:"pattern,omitempty"`; OnlyForm bool `json:"only_form,omitempty"`; RanCodes []int `json:"ran_codes,omitempty"`; ErrorKeys []string `json:"error_keys,omitempty"`} `` - AdapterOutput is how a diagnostic is read from what a tool prints.
 - `AddPair` (type) **experimental**: `struct{ID string; Number int; Target TargetType; Good, Bad string; Taken []int; Files PlanFiles}` - AddPair is the request of rule pair: the rule lists one more example pair, and its good and bad files are written to pairs/<id>/<number>/.
+- `AgentFile` (type) **experimental**: `struct{Path, Text string}` - AgentFile is one file of an agent's harness: its path in the project, slash separated, and its text.
 - `Approval` (type) **experimental**: `struct{Digest Digest; Ref string; Grants Digest; Held []GrantHeld}` - Approval is what a person said yes to when they approved a plugin to run on this machine: the digest of its bundle, the reference it was shown by, and the digest of the grants it asks for, as they were shown at the yes.
 - `AttentionComplete` (const) **experimental**: `AttentionKind = "nothing missing"` - AttentionComplete is a rule that misses nothing; only a book of proposed rules lists it, so that the whole book is listed.
 - `AttentionItem` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Kind AttentionKind `json:"kind"`; Status Status `json:"status"`; Why string `json:"why"`; Fix string `json:"fix"`} `` - AttentionItem is one rule in one kind of attention.
@@ -554,6 +555,7 @@ Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
 - `Imported` (const) **experimental**: `Origin = "imported"` - The three origins.
 - `InRange` (func) **experimental**: `func(vr VersionRange, version string) (bool, error)` - InRange is whether version, major.minor.patch, is in vr.
 - `IncludeRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - IncludeRule is the request of rule include: an overlay lifts its exclusion of a parent's rule, on a decision.
+- `IndexSubject` (type) **experimental**: `struct{Dimension, Tag string; Rules, Unchecked int; Open []string; Guide bool; Repository bool}` - IndexSubject is one subject of the agent index: a tag that rules in force for the project are filed under.
 - `InitForm` (type) **experimental**: `struct{Name string; Kind IdentityKind; Version string; Language string; Licences Licences; DocsURL string; Owners []string; Governance Governance; Extends *Extends; Imports []Import; Layer, Part Named}` - InitForm is what a person answers to start a rulebook (S67, S68).
 - `Input` (type) **experimental**: `struct{Path string; Digest Digest}` - An Input is one file a plan read, and the digest it had.
 - `Invocation` (type) **experimental**: `` struct{Argv []string `json:"argv"`; Output AdapterOutput `json:"output"`} `` - Invocation is how the tool is run over fixtures.
@@ -2032,3 +2034,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
+- step `0b84501db54254f4118c7a723abad87d0b8ec30bcf52bc5606df8eac038e7fe5` model gains IndexSubject, a subject of the agent index, and AgentFile, a file of an agent's harness. Experimental.
