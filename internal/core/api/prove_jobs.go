@@ -26,7 +26,7 @@ import (
 // gives no sandbox: the run says so, not that no plugin serves them.
 func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.Book, served map[string]port.Plugin) (versions map[string][]string, unversioned []string, missing map[string]string, err error) {
 	versions = map[string][]string{}
-	if t := book.Identity.Tested; t != nil {
+	if t := book.Identity.Tested; t.NamesTools() {
 		for _, v := range t.Tools {
 			versions[v.Name] = append(versions[v.Name], v.Version)
 		}
@@ -159,7 +159,7 @@ func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []mod
 	var out []model.Cell
 	for _, c := range grid {
 		at := c.Tool + "@" + c.ToolVersion
-		if ran[at] || !bindings[c.Binding] || (book.Identity.Tested != nil && !tested[at]) {
+		if ran[at] || !bindings[c.Binding] || (book.Identity.Tested.NamesTools() && !tested[at]) {
 			continue
 		}
 		out = append(out, c)

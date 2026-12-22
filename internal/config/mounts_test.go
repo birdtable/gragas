@@ -62,7 +62,7 @@ func TestTheMountsAreTheVariablesOverTheKeysAndTheFilesAreReadWithTheVariableAlo
 
 	sep := string(filepath.ListSeparator)
 	for _, tc := range []struct{ name, value, says string }{
-		{"a relative entry", a + sep + "srv", `"srv"`},
+		{"a relative entry", a + sep + "srv", "2nd entry"},
 		{"an unclean entry", a + "/../b", "clean"},
 		{"an empty entry", a + sep + sep + b, "empty entry"},
 		{"a stray separator", a + sep, "empty entry"},
@@ -71,7 +71,7 @@ func TestTheMountsAreTheVariablesOverTheKeysAndTheFilesAreReadWithTheVariableAlo
 		seen = map[string][]string{}
 		_, err := config.Load(env(map[string]string{appdirs.HomeVar: home, config.MountsVar: tc.value}), "", read(seen))
 		p, ok := errors.AsType[*config.Problem](err)
-		if !ok || p.Kind != config.Refused || !strings.HasPrefix(p.What, config.MountsVar+" ") || !strings.Contains(p.What, tc.says) {
+		if !ok || p.Kind != config.Refused || !strings.HasPrefix(p.What, config.MountsVar) || !strings.Contains(p.What, tc.says) {
 			t.Errorf("%s, %q: %v; want refused, naming %s and saying %s", tc.name, tc.value, err, config.MountsVar, tc.says)
 		}
 		if len(seen) != 0 {

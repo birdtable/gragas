@@ -105,6 +105,25 @@ func TestClassifyLeavesAnUnprovenBookSilent(t *testing.T) {
 	}
 }
 
+// TestClassifyAsksNothingOfASetThatNamesNoTool: min_engine says which gragas
+// reads the release and nothing about tools, so a tested set of it alone is as
+// no tested set.
+// Risk: a book is red for proof that nothing asked it for.
+func TestClassifyAsksNothingOfASetThatNamesNoTool(t *testing.T) {
+	t.Parallel()
+	b := book()
+	b.Rules[0].Bindings[0].Pair = 0
+	b.Identity.Tested = &model.Tested{MinEngine: "0.2.0"}
+	if got := proof.Classify(b, nil); len(got) > 0 {
+		t.Errorf("no cell and no tool named: Classify = %+v, want none", got)
+	}
+	b = paired()
+	b.Identity.Tested = &model.Tested{MinEngine: "0.2.0"}
+	if got := proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)}); len(got) > 0 {
+		t.Errorf("a passing cell and no tool named: Classify = %+v, want none", got)
+	}
+}
+
 // TestClassifyHoldsTheTestedSet: a version of the set with no cell, and a set
 // that leaves the binding's tool out, are not runs, each named; a set the
 // cells cover is clean.
