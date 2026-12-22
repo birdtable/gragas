@@ -146,10 +146,12 @@ func releaseHalf(t *testing.T, w port.Ports, root model.Root, dir, grid string) 
 		t.Errorf("a listed name is in the rows:\n%s", released)
 	}
 
-	// A file the list does not name is never read, so it is left off.
-	out, err := rows("health.json", declared)
-	if err != nil || strings.Contains(out, "held-by-the-release") || strings.Contains(out, declared) {
-		t.Errorf("unlisted health numbers and checker: %v; want the page without them:\n%s", err, out)
+	// A file the list does not name was put there after the release was held:
+	// it refuses the page, by its name.
+	for _, at := range []string{"health.json", declared} {
+		if out, err := rows(at); err == nil || out != "" || !strings.Contains(err.Error(), at) || strings.Contains(err.Error(), "zorbquux") {
+			t.Errorf("an unlisted %s: %q, %v; want it refused by name", at, out, err)
+		}
 	}
 	if out, err := rows("proof.json"); err == nil || out != "" || !strings.Contains(err.Error(), "proof.json") {
 		t.Errorf("an unlisted grid: %q, %v; want it refused by name", out, err)
