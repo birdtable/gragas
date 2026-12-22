@@ -201,7 +201,7 @@ func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 		}
 		ks, ok := k.(string)
 		if !ok {
-			return nil, syntax("line %d: a mapping key must be a string, got %s", kn.Line, Repr(k))
+			return nil, syntax("line %d: a mapping key must be a string, got %s", kn.Line, keyShown(k))
 		}
 		v, err := c.convert(vn, depth+1)
 		if err != nil {
@@ -213,6 +213,22 @@ func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 		m.Set(ks, v, kn.Line)
 	}
 	return m, nil
+}
+
+// keyShown is a key that is no string, as its refusal names it. A mapping or a
+// list holds whatever its file wrote there, a secret among it, so it is named
+// by its kind alone.
+func keyShown(k any) string {
+	kind := ""
+	switch k.(type) {
+	case *Map:
+		kind = "a mapping"
+	case []any:
+		kind = "a list"
+	default:
+		return Repr(k)
+	}
+	return kind + ", not shown; quote it if it is text"
 }
 
 // key converts a mapping's key node.

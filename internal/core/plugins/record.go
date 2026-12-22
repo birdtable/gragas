@@ -13,9 +13,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -43,9 +45,18 @@ type Recorded struct {
 type tap struct {
 	Runner
 	got []plugin.Result
+	// fixtures are paths no step may place a file at, above or below.
+	fixtures []string
 }
 
 func (t *tap) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
+	if s.Run != nil {
+		for _, f := range s.Run.Place {
+			if slices.ContainsFunc(t.fixtures, func(x string) bool { return model.PathsOverlap(x, f.Path) }) {
+				return plugin.Result{}, &plugin.PlacedFixtureError{Path: f.Path}
+			}
+		}
+	}
 	res, err := t.Runner.Run(ctx, round, step, s)
 	if err == nil {
 		// The place of a result is the engine's to say, as runAll says it.

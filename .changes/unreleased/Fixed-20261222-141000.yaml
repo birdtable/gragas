@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The explorer''s here view said "not observed" of a rule an overlay had excluded. It now says "excluded", greys the row and names the layer and decision the report holds.'
+time: 2026-12-22T14:10:00.000000000+01:00

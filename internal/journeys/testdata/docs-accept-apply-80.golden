@@ -1,0 +1,7 @@
+$ gragas docs --profile markdown --out pages --accept-omissions --apply
+--- exit 0
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+
+  done       2 files written, run <id>
+--- stderr

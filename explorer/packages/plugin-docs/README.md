@@ -21,7 +21,7 @@ import { useHistory } from "@docusaurus/router";
 import { DocsExplorer } from "@gragas/plugin-docs";
 
 export default function Explorer() {
-  return <DocsExplorer src="/rulebook/bundle.json" history={useHistory()} />;
+  return <DocsExplorer src="/rulebook/" history={useHistory()} />;
 }
 ```
 
@@ -31,11 +31,17 @@ entry:
 ```ts
 import { docsRoute } from "@gragas/plugin-docs";
 
-routes.push(docsRoute({ src: "/rulebook/bundle.json" })); // at /standards/explorer
+routes.push(docsRoute({ src: "/rulebook/" })); // at /standards/explorer
 ```
 
 `docsRoute({ src, path })` takes another path when the site wants one. The
 journey in `test/` drives the plugin through this entry in a sample site.
+
+## What a host copies
+
+`rows.json`, which `gragas explorer` makes, goes into the folder `src` names,
+beside `bundle.json` and its sibling documents. A `src` that points at a
+release's `bundle.json` alone no longer draws the views (see `@gragas/element`).
 
 ## What it draws
 

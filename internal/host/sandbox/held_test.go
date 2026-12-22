@@ -255,14 +255,14 @@ func linuxBlock() (gosandbox.Block, error) {
 	return gosandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true, ServiceManager: true}, nil
 }
 
-// macBlock is the block go-proc gives on macOS: launchd and the signals
-// open, the network, the daemons and the terminal closed.
+// macBlock is the block go-proc gives on macOS: launchd open, the network,
+// the daemons, the terminal and the signals closed.
 func macBlock() (gosandbox.Block, error) {
-	return gosandbox.Block{Network: true, Daemons: true, Terminal: true}, nil
+	return gosandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true}, nil
 }
 
 // TestABlockThatLeavesTheServiceManagerOpenIsProvedByTheStartCheck: macOS's
-// block, which leaves launchd and the signals open and has no probe of its
+// block, which leaves launchd open and has no probe of its
 // own, reaches the sandboxed level when the start check passes, and is the
 // sandbox missing, naming the check's reason, when it does not. Risk: the
 // macOS cell missing for good, or recorded as sandboxed with nothing that

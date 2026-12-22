@@ -8,7 +8,10 @@ import (
 	"context"
 	"path"
 	"slices"
+	"strings"
 
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -16,12 +19,13 @@ import (
 )
 
 // bundlePresets is the preset file of each tool a plugin writes one for, by
-// the plugin presetPlugins chooses, in the order of the tool and path: its
-// path below the rulebook's folder, the digest of its bytes, and how many
+// the plugin presetPlugins chooses, in the order of the tool, then as its
+// manifest declares the files: each one's path below the rulebook's folder, the digest of its bytes, and how many
 // entries the tool's plugin was given (link.Shippable). A tool no plugin
 // serves has no preset here, as it has no adapter. A plugin that fails to
 // open, write or close ends the run (fail closed).
-func bundlePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (out []model.BundlePreset, err error) {
+func bundlePresets(ctx context.Context, p port.Ports, ask BundleAsk, book model.Book, chain model.Chain) (out []model.BundlePreset, err error) {
+	root := ask.Root
 	served, err := presetPlugins(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return nil, err
@@ -35,7 +39,20 @@ func bundlePresets(ctx context.Context, p port.Ports, root model.Root, book mode
 	if err != nil {
 		return nil, err
 	}
+	if ask.notes != nil {
+		*ask.notes = gen.Notes
+	}
 	by, _ := shippableBy(book, chain, served)
+	// a tool's files are listed as its manifest declares them
+	declared := func(f link.PresetFile) int {
+		return slices.Index(plugins.PresetPaths(served[f.Tool].Manifest()), f.File.Path)
+	}
+	slices.SortStableFunc(gen.Files, func(a, b link.PresetFile) int {
+		if c := strings.Compare(a.Tool, b.Tool); c != 0 {
+			return c
+		}
+		return declared(a) - declared(b)
+	})
 	for _, f := range gen.Files {
 		out = append(out, model.BundlePreset{
 			Tool:    f.Tool,

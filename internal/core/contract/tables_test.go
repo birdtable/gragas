@@ -231,14 +231,17 @@ func TestASourceCitedAtTwoPlacesIsKeptAndACopyWithNoPlaceIsRefused(t *testing.T)
 }
 
 // TestEachSettingHasItsColumnOfTheRulebook: model.SettingNames and the columns
-// of rulebook that may be left out for gragas's own value are one list.
+// of rulebook that may be left out for gragas's own value are one list, but for
+// agents_max_file_bytes and review_max_file_bytes, which are the rulebook's
+// alone and no project setting.
 // Risk: a setting a rulebook cannot set, or a column nothing reads.
 func TestEachSettingHasItsColumnOfTheRulebook(t *testing.T) {
 	t.Parallel()
 	var columns []string
 	for _, tb := range Tables() {
 		for _, c := range tb.Columns {
-			if tb.Name == "rulebook" && c.Nullable && strings.HasSuffix(c.Comment, "left out: gragas's own") {
+			limit := c.Name == "agents_max_file_bytes" || c.Name == "review_max_file_bytes"
+			if tb.Name == "rulebook" && c.Nullable && !limit && strings.HasSuffix(c.Comment, "left out: gragas's own") {
 				columns = append(columns, c.Name)
 			}
 		}

@@ -1,0 +1,40 @@
+[
+  {
+    "contract": "2.0",
+    "profile": "docusaurus",
+    "accepted": [
+      {
+        "fields": [
+          "owner"
+        ],
+        "set": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "who": "A Person <person@example.test>",
+        "when": "2026-01-02T03:04:05Z"
+      }
+    ],
+    "renderings": [
+      {
+        "path": "rules/go.md",
+        "source_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "written_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "language": "en",
+        "rules": [
+          {
+            "rule": "go.errors.1",
+            "standing": "enforced"
+          }
+        ],
+        "omitted": [
+          "owner"
+        ],
+        "attribution": [
+          {
+            "kind": "rules",
+            "licence": "CC-BY-4.0",
+            "text": "the rulebook"
+          }
+        ]
+      }
+    ]
+  }
+]

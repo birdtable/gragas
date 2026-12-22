@@ -32,9 +32,9 @@ func (r *repoRun) leaveOut(ctx context.Context, a RepoAudit, lost, object map[st
 
 // baseCounts is the counted lines of each file of object at the merge base,
 // and the paths it left out: one that could not be read or is past maxRead,
-// each named in a row. holds is the paths whose work-tree text has a counted
+// each named in a row. ran is the switches of the files it read. holds is the paths whose work-tree text has a counted
 // line a rule binds. ok is false where the run is over.
-func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, object map[string]string, holds map[string]bool) (was []audit.Counted, left map[string]bool, ok bool) {
+func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, object map[string]string, holds map[string]bool) (was []audit.Counted, ran []*audit.Switches, left map[string]bool, ok bool) {
 	count := audit.NewCounter(countings(a.Counting))
 	left = map[string]bool{}
 	for _, p := range slices.Sorted(maps.Keys(object)) {
@@ -42,7 +42,7 @@ func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, obje
 		switch {
 		case ctx.Err() != nil:
 			r.cannot(audit.KeyCounts, model.CauseHistory, "the files at the merge base could not be read: "+ctx.Err().Error())
-			return nil, nil, false
+			return nil, nil, nil, false
 		case err != nil:
 			left[p] = true
 			r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
@@ -55,8 +55,10 @@ func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, obje
 				r.part(audit.KeyCounts, why)
 			}
 		default:
-			was = append(was, count(audit.Doc{Path: p, Text: string(b)})...)
+			doc := audit.Doc{Path: p, Text: string(b)}
+			was = append(was, count(doc)...)
+			ran = append(ran, audit.SwitchesOf(doc, countings(a.Counting), a.TOML))
 		}
 	}
-	return was, left, true
+	return was, ran, left, true
 }

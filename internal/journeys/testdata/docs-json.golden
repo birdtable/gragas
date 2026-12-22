@@ -1,0 +1,27 @@
+$ gragas docs --profile markdown --out pages --json
+--- exit 1
+--- stdout
+{
+  "schema": 1,
+  "word": "findings",
+  "rules": 1,
+  "written": [
+    "guides.md",
+    "nav.md",
+    "rendering-manifest.json",
+    "rows.json",
+    "rules/go.errors.1.md",
+    "tags/core.md",
+    "tags/go.md"
+  ],
+  "removed": [],
+  "edited": [],
+  "left": [],
+  "findings": [
+    {
+      "entity": "profile:markdown",
+      "msg": "the profile leaves out type, and the folder has not accepted that"
+    }
+  ]
+}
+--- stderr

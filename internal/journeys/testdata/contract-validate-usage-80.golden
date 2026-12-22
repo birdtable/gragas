@@ -10,6 +10,8 @@ gragas  v1.2.3 (abc1234) go<version>
   plan
   proposal
   grid
+  rendering-manifest
+  trials
 
   usage      the kind of nokind.json cannot be told from its fields; name it
   with --as. The kinds are listed above

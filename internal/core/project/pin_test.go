@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -304,7 +306,7 @@ func TestPinRefusesAMalformedOrUnknownTag(t *testing.T) {
 		"part: ":        "tag \"part: \" is not dimension:name, as part:go",
 		"language:go":   "tag \"language:go\" is of the unknown dimension \"language\": the dimensions are part and kind",
 		"kinds:service": "tag \"kinds:service\" is of the unknown dimension \"kinds\": the dimensions are part and kind",
-		"part:base":     "tags names part:base twice",
+		"part:base":     `tags names "part:base" twice`,
 	} {
 		refused(t, with(t, "tags", []string{"part:base", tag}), pinFile+":1: "+want)
 	}
@@ -625,7 +627,7 @@ func TestPinRefusesKindsAndKey(t *testing.T) {
 	t.Parallel()
 	edit := func(kv ...any) string { return line(t, release3Base(), kv...) }
 	for doc, want := range map[string]string{
-		edit("tags", []string{"part:base", "kind:service", "kind:service"}): pinFile + ":1: tags names kind:service twice",
+		edit("tags", []string{"part:base", "kind:service", "kind:service"}): pinFile + `:1: tags names "kind:service" twice`,
 		edit("key", "SHA256:short"):                                         pinFile + ":1: key must be the fingerprint of the key the release is signed with, SHA256: and 43 characters of base64, as gragas prints it, and it is \"SHA256:short\"",
 		edit("key", "MD5:"+fingerprint[7:]):                                 pinFile + ":1: key must be the fingerprint of the key the release is signed with, SHA256: and 43 characters of base64, as gragas prints it, and it is \"MD5:" + fingerprint[7:] + "\"",
 		edit("key", nil):                                                    pinFile + ":1: key must be the fingerprint of the key the release is signed with, SHA256: and 43 characters of base64, as gragas prints it, and it is null",
@@ -703,6 +705,70 @@ func TestPinSchemaAndParsePinReadTheSameSources(t *testing.T) {
 	}
 }
 
+// TestPinSchemaAndParsePinReadTheSameNames: the schema takes a rulebook's name
+// where ParsePin does, a row for each way a name is blank or is an address that
+// may hold a secret, and for the names beside each. Planted failure: the schema
+// that asks for one character that is no space.
+func TestPinSchemaAndParsePinReadTheSameNames(t *testing.T) {
+	t.Parallel()
+	patterns := pinNamePatterns(t)
+	data, err := os.ReadFile(filepath.Join("testdata", "pin-names.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Name  string `json:"name"`
+		Takes bool   `json:"takes"`
+	}
+	if err := json.Unmarshal(data, &rows); err != nil || len(rows) == 0 {
+		t.Fatalf("read the names: %d rows, %v", len(rows), err)
+	}
+	for _, row := range rows {
+		name, takes := row.Name, row.Takes
+		inSchema := !slices.ContainsFunc(patterns, func(p *regexp.Regexp) bool { return !p.MatchString(name) })
+		if inSchema != takes {
+			t.Errorf("the pin schema's patterns of the name %q: taken %t, want %t", name, inSchema, takes)
+		}
+		if _, err := project.ParsePin(pinNames(t), pinFile, []byte(with(t, "rulebook", name))); (err == nil) != takes {
+			t.Errorf("ParsePin of the name %q: %v; want taken %t", name, err, takes)
+		}
+	}
+}
+
+// pinNamePatterns are the patterns the pin schema holds a rulebook's name to,
+// each of which it must match.
+func pinNamePatterns(t *testing.T) []*regexp.Regexp {
+	t.Helper()
+	type held struct {
+		Pattern string `json:"pattern"`
+	}
+	data, err := os.ReadFile(filepath.Join("..", "..", "host", "assets", "project", "schema", "v1", "pin.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties struct {
+			Rulebook struct {
+				held
+				AllOf []held `json:"allOf"`
+			} `json:"rulebook"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	var out []*regexp.Regexp
+	for _, h := range append(schema.Properties.Rulebook.AllOf, schema.Properties.Rulebook.held) {
+		if h.Pattern != "" {
+			out = append(out, regexp.MustCompile(h.Pattern))
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("the pin schema holds no pattern of a rulebook's name")
+	}
+	return out
+}
+
 // pinSourcePattern is the pattern the pin schema holds a release's source to.
 func pinSourcePattern(t *testing.T) *regexp.Regexp {
 	t.Helper()
@@ -723,4 +789,74 @@ func pinSourcePattern(t *testing.T) *regexp.Regexp {
 		t.Fatalf("the pin schema holds no pattern of a release's source: %v", err)
 	}
 	return regexp.MustCompile(schema.Then.Properties.Source.Pattern)
+}
+
+// TestPinSchemaAndParsePinReadTheSameTags: the schema takes a declared tag
+// where ParsePin does, a row for each way its name is blank and for the tags
+// beside each. Planted failure: the schema that asks for one character that is
+// no ASCII space.
+func TestPinSchemaAndParsePinReadTheSameTags(t *testing.T) {
+	t.Parallel()
+	pattern := pinTagPattern(t)
+	data, err := os.ReadFile(filepath.Join("testdata", "pin-tags.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Tag   string `json:"tag"`
+		Takes bool   `json:"takes"`
+	}
+	if err := json.Unmarshal(data, &rows); err != nil || len(rows) == 0 {
+		t.Fatalf("read the tags: %d rows, %v", len(rows), err)
+	}
+	for _, row := range rows {
+		if inSchema := pattern.MatchString(row.Tag); inSchema != row.Takes {
+			t.Errorf("the pin schema's pattern of the tag %q: taken %t, want %t", row.Tag, inSchema, row.Takes)
+		}
+		// beside a part tag of its own, which a pin must have
+		if _, err := project.ParsePin(pinNames(t), pinFile, []byte(with(t, "tags", []string{"part:base", row.Tag}))); (err == nil) != row.Takes {
+			t.Errorf("ParsePin of the tag %q: %v; want taken %t", row.Tag, err, row.Takes)
+		}
+	}
+}
+
+// pinTagPattern is the pattern the pin schema holds a declared tag to.
+func pinTagPattern(t *testing.T) *regexp.Regexp {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "host", "assets", "project", "schema", "v1", "pin.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties struct {
+			Tags struct {
+				Items struct {
+					Pattern string `json:"pattern"`
+				} `json:"items"`
+			} `json:"tags"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil || schema.Properties.Tags.Items.Pattern == "" {
+		t.Fatalf("the pin schema holds no pattern of a tag: %v", err)
+	}
+	return regexp.MustCompile(schema.Properties.Tags.Items.Pattern)
+}
+
+// TestPinRefusalsKeepAFilesNewlineOffTheScreen: a refusal that repeats a word
+// of the pin's line writes it escaped, so the word cannot start a line of its
+// own. Planted failure: the word written as it stands.
+func TestPinRefusalsKeepAFilesNewlineOffTheScreen(t *testing.T) {
+	t.Parallel()
+	for name, doc := range map[string]string{
+		"a tag named twice":           with(t, "tags", []string{"part:a\nforged", "part:a\nforged"}),
+		"a member that is not one":    with(t, "a\nforged", 1),
+		"a version that starts in v":  release(t, "version", "v1.0.0\nforged"),
+		"a member named twice":        `{"a\nforged":1,"a\nforged":2}` + "\n",
+		"a line that is not one JSON": "{\"a\": forged\x1b}\n",
+	} {
+		_, err := project.ParsePin(pinNames(t), pinFile, []byte(doc))
+		if err == nil || strings.ContainsFunc(err.Error(), unicode.IsControl) {
+			t.Errorf("%s: %q; want a refusal with no control character", name, err)
+		}
+	}
 }

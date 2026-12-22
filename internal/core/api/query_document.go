@@ -38,6 +38,7 @@ func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
 		all(u.Tags)
 	}
 	a.Refused = names.Mask(a.Refused)
+	all(a.Nested)
 	for i, f := range a.Findings {
 		a.Findings[i].Entity, a.Findings[i].File, a.Findings[i].Msg = names.Mask(f.Entity), names.Mask(f.File), names.Mask(f.Msg)
 	}
@@ -48,8 +49,12 @@ func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
 func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 	doc := model.QueryDoc{Schema: model.QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
 		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), UndecidedRules: a.Undecided, Undeclared: []model.QueryDocUndeclared{}, Findings: []model.QueryDocFinding{}}
+	doc.NotChecked = append(doc.NotChecked, a.Nested...)
 	if a.Unaged {
-		doc.NotChecked = []string{NotCheckedQueryProofAge}
+		doc.NotChecked = append(doc.NotChecked, NotCheckedQueryProofAge)
+	}
+	if a.TrialsUncounted != "" {
+		doc.NotChecked = append(doc.NotChecked, a.TrialsUncounted)
 	}
 	if a.NoHistory {
 		doc.NotChecked = append(doc.NotChecked, notCheckedNoHistory)

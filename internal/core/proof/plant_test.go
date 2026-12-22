@@ -57,7 +57,7 @@ func TestATemplateKeepsItsDigestAndItsBytesWhenLoaded(t *testing.T) {
 	t.Parallel()
 	tmpl := string(planted().Bad.Data)
 	tree := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": tmpl})
-	got, err := proof.LoadPairs(tree, "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
+	got, err := proof.LoadPairs(tree, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 	if err != nil || len(got.Findings) != 0 || len(got.Pairs) != 1 {
 		t.Fatalf("LoadPairs = %+v, %v; want the one pair and no finding", got, err)
 	}
@@ -65,7 +65,7 @@ func TestATemplateKeepsItsDigestAndItsBytesWhenLoaded(t *testing.T) {
 		t.Errorf("a loaded pair holds %q, want the template as committed", got.Pairs[0].Bad.Data)
 	}
 	other := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": strings.Replace(tmpl, "7EXA", "7EXB", 1)})
-	again, _ := proof.LoadPairs(other, "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
+	again, _ := proof.LoadPairs(other, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 	if len(again.Pairs) != 1 || again.Pairs[0].Digest == got.Pairs[0].Digest {
 		t.Error("a changed part left the pair's digest as it was")
 	}
@@ -127,7 +127,7 @@ func TestAMalformedMarkerIsAFindingAndThePairIsNotWhole(t *testing.T) {
 	t.Parallel()
 	for name, data := range malformed() {
 		tree := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": data})
-		got, err := proof.LoadPairs(tree, "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
+		got, err := proof.LoadPairs(tree, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 		if err != nil || len(got.Pairs) != 0 {
 			t.Errorf("%s: LoadPairs = %+v, %v; want no pair", name, got, err)
 			continue

@@ -12,6 +12,12 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// unsaidIgnore is a tree whose every file is empty, so the .gitignore of the
+// state file is there and does not name it: init prints the ignore line.
+type unsaidIgnore struct{ port.Tree }
+
+func (unsaidIgnore) Read(model.Root, string) ([]byte, error) { return nil, nil }
+
 // wiringOfTheGolden is the wiring of a project that names one tool. The tool's
 // two lines are built here; gragas's own lines are the ones init prints, from
 // ProjectWiringOf, every command made by the one line maker, as a POSIX shell
@@ -23,14 +29,16 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// a form that names no tool opens no plugin, so it asks no port
-	own, err := coreapi.ProjectWiringOf(t.Context(), port.Ports{}, coreapi.ProjectWiringAsk{Ignore: ".gragas/state.json", Line: line})
+	// a form that names no tool opens no plugin, so it asks the tree alone
+	own, err := coreapi.ProjectWiringOf(t.Context(), port.Ports{Tree: unsaidIgnore{}}, coreapi.ProjectWiringAsk{Ignore: ".gragas/state.json", Line: line})
 	if err != nil {
 		t.Fatal(err)
 	}
 	own.Lines = append([]model.WiringLine{
 		{Kind: model.WiringImport, Tool: "stylist", Text: "presets/stylist.json", Where: "the config of stylist at /extends, as a list"},
+		{Kind: model.WiringSetting, Tool: "vet", Text: ".gragas/presets/vet/vet.conf", Where: "the config of vet at /files, as a list"},
 		{Kind: model.WiringInstall, Tool: "stylist", Text: install, Where: "a shell, run once, to get stylist"},
+		{Kind: model.WiringRun, Tool: "vet", Text: "$(go tool vet) run", Where: "a shell in the project, to run vet yourself"},
 	}, own.Lines...)
 	return own
 }

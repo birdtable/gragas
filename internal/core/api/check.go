@@ -39,6 +39,8 @@ type CheckAsk struct {
 	// from, "" for none. check fetches nothing: a release the cache
 	// does not hold keeps its not-fetched notice.
 	Cache string
+	// Line makes the lines to paste; nil says them in words.
+	Line LineMaker
 }
 
 // CheckRulebook is gragas check in a rulebook (S14, S40, A38): validate's
@@ -105,6 +107,12 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		return out, nil, err
 	}
 	out.Gate = release.Gate(in)
+	exported, unjudged, err := rulebookRenderings(ctx, p, ask, rep.names)
+	if err != nil {
+		return out, nil, err
+	}
+	out.Gate = append(out.Gate, exported...)
+	out.Validation.Notices = append(out.Validation.Notices, unjudged...)
 	return out, nil, ctx.Err()
 }
 

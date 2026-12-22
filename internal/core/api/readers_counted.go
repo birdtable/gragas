@@ -20,6 +20,9 @@ type Counting struct {
 	Loosening  []Loosening
 	Directive  string
 	FoldKeys   bool
+	// Sets is how the tool's config switches its linters, nil where the row
+	// says nothing of it.
+	Sets *audit.Sets
 }
 
 // Loosening is a scalar of a tool's config, at a key path, whose Values
@@ -41,7 +44,7 @@ func countings(cs []Counting) []audit.Counting {
 		for _, s := range c.Loosening {
 			l = append(l, audit.Loosening{At: s.At, Values: s.Values, Unless: s.Unless})
 		}
-		out[i] = audit.Counting{Configs: c.Configs, Exclusions: c.Exclusions, Loosening: l, Directive: c.Directive, FoldKeys: c.FoldKeys}
+		out[i] = audit.Counting{Configs: c.Configs, Exclusions: c.Exclusions, Loosening: l, Directive: c.Directive, FoldKeys: c.FoldKeys, Sets: c.Sets}
 	}
 	return out
 }

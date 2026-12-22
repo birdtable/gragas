@@ -280,13 +280,68 @@
             "type": "string",
             "enum": [
               "stale",
-              "edited"
+              "edited",
+              "missing"
             ],
             "x-introduced": "1.0"
           }
         }
       },
       "x-introduced": "1.0",
+      "default": []
+    },
+    "project_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "command",
+          "file",
+          "state"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "common.schema.json#/$defs/id",
+            "x-introduced": "2.1"
+          },
+          "command": {
+            "$ref": "common.schema.json#/$defs/text",
+            "x-introduced": "2.1"
+          },
+          "file": {
+            "$ref": "common.schema.json#/$defs/path",
+            "description": "the file that runs the command, relative to the repository",
+            "x-introduced": "2.1"
+          },
+          "name": {
+            "$ref": "common.schema.json#/$defs/textOrEmpty",
+            "description": "the script, task or hook in the file, empty for a hook script",
+            "x-introduced": "2.1",
+            "default": ""
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "wired",
+              "missing",
+              "outside",
+              "no-effect"
+            ],
+            "description": "outside: the rule's part is not in play; no-effect: a tool holds the rule already",
+            "x-introduced": "2.1"
+          },
+          "why": {
+            "$ref": "common.schema.json#/$defs/textOrEmpty",
+            "description": "why the check is not wired, only at state missing",
+            "x-introduced": "2.1",
+            "default": ""
+          }
+        }
+      },
+      "description": "the project's own checks of rules, as .gragas/checks.json names them; absent: the project has no such file",
+      "x-introduced": "2.1",
       "default": []
     },
     "wiring": {

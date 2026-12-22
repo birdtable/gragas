@@ -14,8 +14,10 @@ func recordCmd(s kit.Session) *cobra.Command {
 	c.Long = `Records the plugin of <folder>, which is <name>/<version> in the project: it
 runs the installed, approved plugin of that name and version by its own plan,
 runs the real tool for each step it asks for, and files what the tool printed
-under testdata/recordings/<tool version>/ and the case under
-testdata/cases/<n>-<op>/ (request.json and response.json) of <folder>. The
+under testdata/recordings/<tool version>/, each file's name starting
+<n>-<op>-<round>-<step>, and the case under testdata/cases/<n>-<op>/
+(request.json and response.json) of <folder>. A case recorded again, with
+--case, loses the recorded files of it that this run does not write. The
 scratch folder is written as /scratch, so no path of this machine is filed.
 
 The installed copy is never written to. A folder whose plugin.wasm is not the

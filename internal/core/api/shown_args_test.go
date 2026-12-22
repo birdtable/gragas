@@ -39,6 +39,12 @@ func TestAWordTypedAsAURLIsJudged(t *testing.T) {
 		"--parent=https:/made-up@host.example": "--parent=(not shown)",
 		"@scope/name":                          "@scope/name",
 		"--reason=note: see a@b.example":       "--reason=note: see a@b.example",
+		"--reason=so," + bad:                   "--reason=so," + bad,
+		"--tools=go," + bad:                    "--tools=go,(not shown)",
+		"--parts=" + bad + ",go":               "--parts=(not shown)",
+		`--kinds=go, "` + bad + `"`:            `--kinds=go, "(not shown)`,
+		"--tools=go,https://host.example/r":    "--tools=go,https://host.example/r",
+		"--tools=go,style":                     "--tools=go,style",
 	} {
 		args := []string{"some", "command", typed, "--apply"}
 		shown, left := coreapi.ShownArgs(args)

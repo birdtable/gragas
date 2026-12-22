@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
 )
@@ -131,8 +132,12 @@ func (s *session) preRun(c *cobra.Command, _ []string) error {
 // mayWrite is a command that writes on this run: one that carries the
 // writes annotation and was given --apply.
 func mayWrite(c *cobra.Command) bool {
-	if _, ok := c.Annotations[writes]; !ok {
+	how, ok := c.Annotations[writes]
+	if !ok {
 		return false
+	}
+	if how == kit.WritesAlways || how == kit.WritesBoth {
+		return true
 	}
 	if apply, err := c.Flags().GetBool("apply"); err != nil || !apply {
 		return false

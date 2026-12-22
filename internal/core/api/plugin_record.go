@@ -15,7 +15,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/gragas/internal/core/plugins"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -50,7 +49,8 @@ type PluginRecordAsk struct {
 type recordPlace struct {
 	ref  model.PluginRef
 	root model.Root // the author's folder, opened by the Tree
-	dir  string     // the folder as the command was given it
+	tree port.Tree  // what reads it (typedTree)
+	dir  string     // the folder as a refusal names it
 	// notes is what both plans say of the recording besides its files.
 	notes []string
 }
@@ -157,50 +157,27 @@ func firstPlan(in plugin.PlanRequest, op plugin.Op) plugin.PlanRequest {
 // recordFolder reads where the author's folder is: <name>/<version>, in the
 // project or outside it, and not the installed copy.
 func recordFolder(p port.Ports, ask PluginRecordAsk) (recordPlace, *model.Refusal, error) {
-	root, dir, err := openTyped(p.Tree, "bundle", ask.Dir)
+	root, name, err := openTyped(p.Tree, "bundle", ask.Dir)
 	if err != nil {
 		return recordPlace{}, nil, err
 	}
 	folder := path.Clean(string(root))
-	ref := model.PluginRef{Name: path.Base(path.Dir(folder)), Version: path.Base(folder)}
-	if ref.Name == "." || ref.Name == "/" || ref.Version == "." || ref.Version == "/" {
-		return recordPlace{}, nil, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", dir)
+	ref, err := refOfFolder(folder, ask.Dir, name)
+	if err != nil {
+		return recordPlace{}, nil, err
 	}
-	rel, err := p.Tree.Within(ask.Ask.Root, folder)
+	tree := typedTree{Tree: p.Tree, dir: ask.Dir}
+	rel, err := tree.Within(ask.Ask.Root, folder)
 	switch {
 	case errors.Is(err, port.ErrOutside):
 		rel = ""
 	case err != nil:
-		return recordPlace{}, nil, fmt.Errorf("where the bundle %s lies in the project could not be told: %w", folder, err)
+		return recordPlace{}, nil, fmt.Errorf("where the bundle %s lies in the project could not be told: %w", name, err)
 	}
 	if rel != "" && rel == pluginbundle.FolderOf(ref) {
-		return recordPlace{}, newRefusal(model.Refused, "the folder "+dir+" is the installed copy, and a recording is never written into it: its digest is the lock's", recordLine(ask)), nil
+		return recordPlace{}, newRefusal(model.Refused, "the folder "+name+" is the installed copy, and a recording is never written into it: its digest is the lock's", recordLine(ask)), nil
 	}
-	return recordPlace{ref: ref, root: root, dir: dir}, nil, nil
-}
-
-// guardModule refuses, before any step runs, a folder whose plugin.wasm is
-// not the module of the installed bundle: a recording then always sits beside
-// the module that made it. An installed bundle that is
-// not there is the host's ErrNotInstalled, as Open says it.
-func guardModule(ctx context.Context, p port.Ports, ask PluginRecordAsk, place recordPlace) *model.Refusal {
-	root := ask.Ask.Root
-	have, err := p.Tree.Read(place.root, "plugin.wasm")
-	if err != nil {
-		return newRefusal(model.Refused, fmt.Sprintf("%s/plugin.wasm could not be read: %v", place.dir, err), recordLine(ask))
-	}
-	b, err := p.Bundles.Read(ctx, string(root), place.ref)
-	if err != nil {
-		// Not installed, or not readable: Open tells which, in its own words.
-		return nil
-	}
-	folderSum, installedSum := digest.Prefixed(have), digest.Prefixed(b.Module)
-	if folderSum == installedSum {
-		return nil
-	}
-	return newRefusal(model.Refused,
-		fmt.Sprintf("the plugin.wasm in %s is %s and the installed %s@%s holds %s: a recording sits beside the module that made it", place.dir, folderSum, place.ref.Name, place.ref.Version, installedSum),
-		ask.pasted([]string{"gragas", "plugin", "add", ask.Dir, "--apply"}, "gragas plugin add --help"))
+	return recordPlace{ref: ref, root: root, tree: tree, dir: name}, nil, nil
 }
 
 // recordInput is what a recording reads from the project: the scratch folder
@@ -295,5 +272,3 @@ func bytesOfFile(data []byte) plugin.Bytes {
 	s := base64.StdEncoding.EncodeToString(data)
 	return plugin.Bytes{Base64: &s}
 }
-
-// recordLine is the line that records, with --apply.

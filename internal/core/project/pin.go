@@ -219,6 +219,15 @@ func asJSON(v any) string {
 	return strings.TrimSuffix(strings.TrimPrefix(string(b), `{"v":`), "}\n")
 }
 
+// plainOrJSON is a word of the pin's line as it stands when each of its
+// characters prints, and as JSON when one does not.
+func plainOrJSON(s string) string {
+	if strings.IndexFunc(s, func(c rune) bool { return !unicode.IsPrint(c) }) < 0 {
+		return s
+	}
+	return asJSON(s)
+}
+
 // keys judges a present format, then the members beside a pin's, then a
 // missing one, in that order.
 func (r pinReader) keys() error {
@@ -243,7 +252,7 @@ func (r pinReader) keys() error {
 	slices.Sort(names)
 	for _, k := range names {
 		if !slices.Contains(allKeys(), k) {
-			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, %s, and %s", k, PinFormat, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
+			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, %s, and %s", plainOrJSON(k), PinFormat, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
 		}
 	}
 	for _, k := range pinKeys() {
@@ -335,7 +344,7 @@ func (r pinReader) tags() ([]string, error) {
 			return nil, r.refuse(r.at, "tag %s is of the unknown dimension %s: the dimensions are %s and %s", asJSON(t), asJSON(dimension), model.PartDimension, model.KindDimension)
 		}
 		if slices.Contains(tags[:i], t) {
-			return nil, r.refuse(r.at, "tags names %s twice", t)
+			return nil, r.refuse(r.at, "tags names %s twice", asJSON(t))
 		}
 	}
 	if len((model.Pin{Tags: tags}).Parts()) == 0 {
@@ -400,7 +409,7 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 	case !ok:
 		return "", "", r.refuse(r.at, "version must be a semantic version, a string, and it is %s", asJSON(r.doc["version"]))
 	case strings.HasPrefix(version, "v"):
-		return "", "", r.refuse(r.at, "version %q starts with v: write the version alone, as %s; its tag is v and the version", version, strings.TrimPrefix(version, "v"))
+		return "", "", r.refuse(r.at, "version %q starts with v: write the version alone, as %s; its tag is v and the version", version, versionAlone(version))
 	case !model.VersionWhole(version):
 		return "", "", r.refuse(r.at, "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", version)
 	}
@@ -424,6 +433,15 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
 	}
 	return version, hash, nil
+}
+
+// versionAlone is version with its v cut, or 1.0.0 as the example where what is
+// left is no version to write.
+func versionAlone(version string) string {
+	if alone := strings.TrimPrefix(version, "v"); model.VersionWhole(alone) {
+		return alone
+	}
+	return "1.0.0"
 }
 
 // releaseSource is whether source has one of the three forms a release is

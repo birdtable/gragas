@@ -62,6 +62,8 @@ type Counting struct {
 	// and two keys of one mapping that differ only in case, which the tool
 	// reads as one, are a loosening row of their own.
 	FoldKeys bool
+	// Sets is how the tool's config switches its linters, nil for none.
+	Sets *Sets
 }
 
 // Loosening is a value of a tool's config that excludes more than the tool's

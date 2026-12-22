@@ -1,0 +1,56 @@
+[
+  {
+    "type": "category",
+    "label": "Rules",
+    "items": [
+      {
+        "type": "doc",
+        "id": "rules/go.errors.1",
+        "label": "go.errors.1"
+      },
+      {
+        "type": "doc",
+        "id": "rules/go.errors.2",
+        "label": "go.errors.2"
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Tags",
+    "items": [
+      {
+        "type": "doc",
+        "id": "tags/owner~platform",
+        "label": "owner:platform"
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Sources",
+    "items": [
+      {
+        "type": "doc",
+        "id": "sources/wrapping",
+        "label": "Working with errors"
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Guides",
+    "items": [
+      {
+        "type": "doc",
+        "id": "guides",
+        "label": "Guides"
+      },
+      {
+        "type": "doc",
+        "id": "guides/errors",
+        "label": "Errors in Go"
+      }
+    ]
+  }
+]

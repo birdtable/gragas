@@ -65,29 +65,9 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 // walk. A folder of a nested project is left out, and the nested projects are
 // answered too.
 func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.Loaded, manifest string, open func() (port.History, error)) ([]string, project.Nested, bool, error) {
-	var paths []string
-	tracked, ok := trackedPaths(ctx, l.Root, open)
-	if ok {
-		paths = tracked
-	} else {
-		start := l.Folder
-		if start == "" {
-			start = "."
-		}
-		err := fs.WalkDir(repo, start, func(p string, d fs.DirEntry, err error) error {
-			switch {
-			case err != nil:
-				return err
-			case d.IsDir() && d.Name() == ".git":
-				return fs.SkipDir
-			case !d.IsDir():
-				paths = append(paths, p)
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, project.Nested{}, false, fmt.Errorf("look for the packages' manifests: %w", err)
-		}
+	paths, walked, err := repoPaths(ctx, repo, l.Root, l.Folder, open)
+	if err != nil {
+		return nil, project.Nested{}, false, fmt.Errorf("look for the packages' manifests: %w", err)
 	}
 	nested := project.NestedOf(ports.Tree, ports.FileNames, l, paths)
 	var out []string
@@ -99,7 +79,36 @@ func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.L
 		out = append(out, dir)
 	}
 	slices.Sort(out)
-	return slices.Compact(out), nested, !ok, nil
+	return slices.Compact(out), nested, walked, nil
+}
+
+// repoPaths are the files check looks among: those git's index holds when the
+// history opens and reads, else those a walk of the work tree finds below
+// folder, which skips .git, and whether they came from the walk.
+func repoPaths(ctx context.Context, repo fs.FS, root model.Root, folder string, open func() (port.History, error)) ([]string, bool, error) {
+	if tracked, ok := trackedPaths(ctx, root, open); ok {
+		return tracked, false, nil
+	}
+	start := folder
+	if start == "" {
+		start = "."
+	}
+	var paths []string
+	err := fs.WalkDir(repo, start, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && d.Name() == ".git":
+			return fs.SkipDir
+		case !d.IsDir():
+			paths = append(paths, p)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, true, fmt.Errorf("walk the work tree: %w", err)
+	}
+	return paths, true, nil
 }
 
 // unitRows are the not-checked rows of the units: the kinds row when the pin

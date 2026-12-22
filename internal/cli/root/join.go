@@ -43,7 +43,7 @@ func (k kitSession) Line(argv []string) (string, error) { return k.s.line(argv) 
 
 func (k kitSession) Build() kit.Build {
 	b := k.s.build
-	return kit.Build{Version: b.Version, Commit: b.Commit, Go: b.Go, Line: b.String()}
+	return kit.Build{Version: b.Version, Commit: b.Commit, Go: b.Go, Line: b.String(), Explorer: k.s.p.Explorer}
 }
 
 // Validate opens the working folder and asks the core to validate the
@@ -119,7 +119,7 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	}
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile,
 		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract,
-		Cache: config.ReleasesDir(k.s.p.Config.CacheDir)}
+		Cache: config.ReleasesDir(k.s.p.Config.CacheDir), Line: k.s.line}
 	got, ref, err := coreapi.CheckRulebook(ctx, world, ask)
 	if err != nil {
 		return got, ref, fmt.Errorf("check rulebook: %w", err)
@@ -514,7 +514,7 @@ func projectFiles() coreapi.ProjectNames {
 	return coreapi.ProjectNames{
 		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
 		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
-		Manifest: config.ProjectPath(config.ProjectManifest, ""),
+		Checks: config.ProjectPath(config.ProjectChecks, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
 	}
 }
 

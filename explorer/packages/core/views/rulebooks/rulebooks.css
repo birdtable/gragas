@@ -41,7 +41,7 @@
 
 .gr-rulebooks-role {
   color: var(--gr-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--gr-size-xs);
 }
 
 .gr-rulebooks-name {

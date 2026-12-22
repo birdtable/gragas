@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**For plugin authors: `plugin record` names each recording by its case, so one case no longer overwrites another''s.** A file is `testdata/recordings/<tool version>/<n>-<op>-<round>-<step>` with its ending. Recording a case again removes its files that this run does not write, and the plan names each one. Files of the old names, without a case, stay: delete them by hand once their case is recorded again.'
+time: 2026-12-22T19:00:00.000000+01:00

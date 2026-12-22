@@ -188,20 +188,24 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 	}
 	r.leaveOut(ctx, a, lost, object)
 	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
-	was := unchanged(ctx, a, takes, object)
+	was, ran := unchanged(ctx, a, takes, object)
 	holds := map[string]bool{}
 	for _, c := range head {
 		if audit.RepoRules(a.Rules).Counts(c) {
 			holds[c.File] = true
 		}
 	}
-	counted, left, ok := r.baseCounts(ctx, a, base, object, holds)
+	counted, switches, left, ok := r.baseCounts(ctx, a, base, object, holds)
 	if !ok {
 		return
 	}
 	was = append(was, counted...)
+	ran = append(ran, switches...)
 	head = slices.DeleteFunc(head, func(c audit.Counted) bool { return left[c.File] })
 	r.Findings = append(r.Findings, a.compare(was, head, adopting)...)
+	if !adopting {
+		r.switched(a, ran, r.headRuns(a, takes, left))
+	}
 }
 
 // noBase is the counts' answer to a merge base that was not found: a history
@@ -242,22 +246,23 @@ func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Fin
 // object holds for its path at the merge base, a non-empty one, and takes
 // each such path out of object, so that what object keeps is read. object
 // holds the counted files of the merge base, so a take of no counted file is
-// never asked for.
-func unchanged(ctx context.Context, a RepoAudit, takes []take, object map[string]string) []audit.Counted {
+// never asked for. ran is the switches of each of those takes, which stand on
+// both sides as its lines do.
+func unchanged(ctx context.Context, a RepoAudit, takes []take, object map[string]string) (was []audit.Counted, ran []*audit.Switches) {
 	var asked []take
 	for _, t := range takes {
 		if _, ok := object[t.Path]; ok {
 			asked = append(asked, t)
 		}
 	}
-	var was []audit.Counted
 	for i, id := range workObjects(ctx, a, asked) {
 		if p := asked[i].Path; id != "" && id == object[p] {
 			was = append(was, asked[i].Counted...)
+			ran = append(ran, asked[i].Switches)
 			delete(object, p)
 		}
 	}
-	return was
+	return was, ran
 }
 
 // workObjects is git's id of each of takes' work-tree bytes, in their order,

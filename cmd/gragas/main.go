@@ -438,6 +438,7 @@ func main() {
 		TOML:        toml.Reader{},
 		World:       w,
 		Contract:    jsonschema.Embedded(w.Assets, contractSchemas),
+		Explorer:    assets.Explorer(w.Assets),
 		Readers:     coreapi.LoadReaders(w.Assets),
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: diag,

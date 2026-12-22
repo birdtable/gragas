@@ -27,6 +27,8 @@ type Entry struct {
 	Before *model.Lifecycle
 	// After is the lifecycle fields after the change; at least one is set.
 	After model.Lifecycle
+	// Changed are the fields the change moved that no lifecycle field holds.
+	Changed []model.FieldChange
 	// Decision is the slug of the decision the entry records, "" for none.
 	Decision string
 	// Reverts is the digest of the entry an undo takes back, "" for none.
@@ -76,6 +78,12 @@ func HistoryRecord(tree port.Tree, schema port.Schema, root model.Root, l Loaded
 		}
 		return record(y)
 	}
+}
+
+// YesRecord is the record function of a yes that moves no entity's lifecycle,
+// into the history file file, a rulebook's or a project's.
+func YesRecord(tree port.Tree, schema port.Schema, root model.Root, file string, e Entry) func(model.Yes) (model.Target, error) {
+	return appendRecord(tree, schema, root, file, []Entry{e})
 }
 
 // appendRecord is HistoryRecord and ProjectRecord over the history file file.
@@ -200,6 +208,9 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 	if e.Before != nil {
 		v["before"] = lifecycleValue(*e.Before)
 	}
+	if len(e.Changed) > 0 {
+		v["changed"] = changedValue(e.Changed)
+	}
 	if e.Decision != "" {
 		v["decision"] = canon.String(e.Decision)
 	}
@@ -221,6 +232,21 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 		return nil, fmt.Errorf("encode the record: %w", err)
 	}
 	return b, nil
+}
+
+func changedValue(changed []model.FieldChange) canon.Array {
+	out := canon.Array{}
+	for _, c := range changed {
+		o := canon.Object{"field": canon.String(c.Field)}
+		if c.Before != "" {
+			o["before"] = canon.String(string(c.Before))
+		}
+		if c.After != "" {
+			o["after"] = canon.String(string(c.After))
+		}
+		out = append(out, o)
+	}
+	return out
 }
 
 func lifecycleValue(l model.Lifecycle) canon.Object {

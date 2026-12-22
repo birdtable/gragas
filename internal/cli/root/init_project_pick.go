@@ -96,13 +96,14 @@ func pickerLines(cs []model.LayerChoice) []string {
 }
 
 // numbersOf is the numbers of a comma-separated answer, or the first word that
-// is not one.
+// is not one, as coreapi.ShownPieces repeats it.
 func numbersOf(answer string) ([]int, string) {
 	var out []int
-	for _, w := range splitList(strings.ReplaceAll(answer, " ", ",")) {
+	words := splitList(strings.ReplaceAll(answer, " ", ","))
+	for _, w := range words {
 		n, err := strconv.Atoi(w)
 		if err != nil {
-			return nil, w
+			return nil, coreapi.ShownPieces([]string{w}, words)[0]
 		}
 		out = append(out, n)
 	}

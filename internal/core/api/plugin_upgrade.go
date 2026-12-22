@@ -99,22 +99,23 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 // add reads one: source/<name>/<version>, and with version "" the newest
 // version folder the source holds of name.
 func upgradeAddAsk(p port.Ports, source, name, version string, ask model.ChangeAsk) (PluginAddAsk, error) {
-	src, source, err := openTyped(p.Tree, "source", source)
+	src, shown, err := openTyped(p.Tree, "source", source)
 	if err != nil {
 		return PluginAddAsk{}, err
 	}
+	p.Tree = typedTree{Tree: p.Tree, dir: source}
 	if version == "" {
-		if version, err = newestIn(p, src, source, name); err != nil {
+		if version, err = newestIn(p, src, shown, name); err != nil {
 			return PluginAddAsk{}, err
 		}
 	}
 	folder := path.Join(name, version)
 	bounds := pluginbundle.DefaultBounds().Held()
-	files, err := readBundleBelow(p, src, folder, source+"/"+folder, bounds)
+	files, err := readBundleBelow(p, src, folder, shown+"/"+folder, bounds)
 	if err != nil {
 		return PluginAddAsk{}, err
 	}
-	at, err := bundleSource(p, ask.Root, path.Join(path.Clean(string(src)), folder))
+	at, err := bundleSource(p, ask.Root, path.Join(path.Clean(string(src)), folder), shown+"/"+folder)
 	if err != nil {
 		return PluginAddAsk{}, err
 	}

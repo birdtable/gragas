@@ -13,8 +13,9 @@ const notShown = "(not shown)"
 // ShownArgs is a run's arguments as its record holds them, and whether an
 // address is left out: as typed, but for what model.SecretFault refuses of
 // the value of a --from, and of any word, or value after an = in it, that
-// begins as a URL does. A word that only mentions a URL is kept whole. args
-// is not changed.
+// begins as a URL does. A list of init (listAt) is judged at each of its commas
+// too, and kept up to the first address refused. A word that only mentions a URL
+// is kept whole. args is not changed.
 func ShownArgs(args []string) (shown []string, left bool) {
 	const flag = "--from"
 	shown = slices.Clone(args)
@@ -29,10 +30,36 @@ func ShownArgs(args []string) (shown []string, left bool) {
 		}
 		if at >= 0 && model.SecretFault(a[at:]) != "" {
 			shown[i], left = a[:at]+notShown, true
+		} else if name, list, ok := strings.Cut(a, "="); ok && listAt(name, list) >= 0 {
+			shown[i], left = a[:len(name)+1+listAt(name, list)]+notShown, true
+		} else if at := listAt(before, a); at >= 0 {
+			shown[i], left = a[:at]+notShown, true
 		}
 		before = a
 	}
 	return shown, left
+}
+
+// listAt is where in list, the value of flag, the first address starts that
+// model.SecretFault refuses, or -1: for the flags of init that take a list cut at
+// its commas, and -1 for any other. An address runs to the end of the list, as its
+// login may hold a comma, and a piece may stand in quotes.
+func listAt(flag, list string) int {
+	if flag != "--parts" && flag != "--kinds" && flag != "--tools" {
+		return -1
+	}
+	for at := 0; ; {
+		rest := strings.TrimLeft(list[at:], " \t\"")
+		from := len(list) - len(rest)
+		if url := urlAt(rest); url >= 0 && model.SecretFault(rest[url:]) != "" {
+			return from + url
+		}
+		comma := strings.IndexByte(rest, ',')
+		if comma < 0 {
+			return -1
+		}
+		at = from + comma + 1
+	}
 }
 
 // ShownWord is a word a person typed as an answer repeats it: as ShownArgs

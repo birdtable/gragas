@@ -1,6 +1,7 @@
 package root
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -87,5 +88,44 @@ func TestInitAsksAgainForANameTheReleaseDoesNotHave(t *testing.T) {
 				t.Errorf("the pin is\n%s\nwant its tags %s", pin, c.tags)
 			}
 		})
+	}
+}
+
+// TestInitTakesNoListCutInALogin: an address that holds a login, a comma in it
+// or none, given to a list of init in any place, ends the run as a usage error
+// that names the flag, and no piece of it is in an answer, a line, a file or the
+// run log. Planted failures: the pieces put in the line to apply, one by one, and
+// the first of a list judged alone.
+func TestInitTakesNoListCutInALogin(t *testing.T) {
+	t.Parallel()
+	given := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0"}
+	for _, flag := range []string{"--parts", "--kinds", "--tools"} {
+		for _, typed := range [][]string{
+			{flag, "https://someone:made,up@host.example"}, {flag, "go,https://someone:made-up@host.example"},
+			{flag, "go, https://someone:made,up@host.example"}, {flag + "=go,https://someone:made-up@host.example,library"},
+			{flag, "go", flag, "https://someone:made-up@host.example"}, {flag, `go,"https://someone:made,up@host.example"`},
+		} {
+			for _, more := range [][]string{nil, {"--apply"}, {"--json"}} {
+				args := slices.Concat(given, typed, more)
+				if flag != "--parts" {
+					args = append(args, "--parts", "base")
+				}
+				j := kindsInit(t, args...)
+				var log porttest.Fake
+				var out strings.Builder
+				j.p.Runs, j.p.Stdout = log.RunLog(), &out
+				code := j.run()
+				said := j.told() + sayOf(j) + out.String()
+				for _, r := range log.Runs {
+					said += fmt.Sprintf("\nthe run log: %+v", *r)
+				}
+				if code != exit.Usage || !strings.Contains(said, flag+" is given an address") || strings.Contains(said, "someone") || strings.Contains(said, "up@host") {
+					t.Errorf("%q: exit %d, want %d, naming %s alone:\n%s", args, code, exit.Usage, flag, said)
+				}
+				if j.has(pinPath) || j.has(".gragas/history.jsonl") {
+					t.Errorf("%q wrote into the folder", args)
+				}
+			}
+		}
 	}
 }

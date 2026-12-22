@@ -10,7 +10,7 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./health.stories.tsx";
 import { HealthRegion, type HealthRegionProps } from "./health.tsx";
-import { bundleOf } from "./fixture.ts";
+import { fixturePage } from "./fixture.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -127,27 +127,18 @@ describe("the default story", () => {
   });
 
   test("a number the release has no value for shows its reason, not 0", () => {
-    const bundle = bundleOf();
+    const page = fixturePage();
+    const health = page.documents.health.map((n) =>
+      n.name === "review-currency"
+        ? { ...n, value: null, reason: "no live rule has a review-by" }
+        : n,
+    );
     shown = render(
       draw({
         region: {
           state: "ready",
-          file: "bundle.json",
-          value: {
-            ...bundle,
-            health: {
-              ...bundle.health,
-              numbers: bundle.health.numbers.map((n) =>
-                n.name === "review-currency"
-                  ? {
-                      ...n,
-                      value: null,
-                      reason: "no live rule has a review-by" as const,
-                    }
-                  : n,
-              ),
-            },
-          },
+          file: "rows.json",
+          value: { ...page, documents: { ...page.documents, health } },
         },
         onRetry: () => undefined,
       }),
@@ -158,6 +149,29 @@ describe("the default story", () => {
       "no live rule has a review-by date",
     );
     expect(value?.textContent).not.toContain("0");
+  });
+
+  test("a rulebook with no release says there is none yet", () => {
+    const documents = {
+      changelog: [],
+      health: [],
+      proof: [],
+      rule_maps: [],
+      presets: [],
+      checkers: [],
+    };
+    shown = render(
+      draw({
+        region: {
+          state: "ready",
+          file: "rows.json",
+          value: { ...fixturePage(), documents },
+        },
+        onRetry: () => undefined,
+      }),
+    );
+    expect(shown.container.textContent).toContain("There is no release yet.");
+    expect(shown.container.querySelector("button")).toBeNull();
   });
 
   test("names no project", () => {
@@ -203,21 +217,14 @@ describe("the other states", () => {
   });
 
   test("a base rulebook has one set and no set heading", () => {
-    const bundle = bundleOf();
+    const page = fixturePage();
+    const identity = page.rows.identity.map((i) => ({ ...i, kind: "base" }));
     shown = render(
       draw({
         region: {
           state: "ready",
-          file: "bundle.json",
-          value: {
-            ...bundle,
-            identity: {
-              ...bundle.identity,
-              kind: "base",
-              extends: null,
-              imports: [],
-            },
-          },
+          file: "rows.json",
+          value: { ...page, rows: { ...page.rows, identity } },
         },
         onRetry: () => undefined,
       }),

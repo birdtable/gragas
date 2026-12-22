@@ -24,6 +24,8 @@ type Ending struct {
 // it, as go-run's version.Build says it, and the line it is named by.
 type Build struct {
 	Version, Commit, Go, Line string
+	// Explorer is the word for the explorer the program embeds.
+	Explorer string
 }
 
 // Session is what a command package reaches of the run it is part of. The root
@@ -75,6 +77,8 @@ type Operations interface {
 	Presets
 	// Records are the operations of the history, the cache and the journal.
 	Records
+	// Exports are the operations of docs.
+	Exports
 	// Listings are what the folder holds, listed, and the contract commands'
 	// operations beside them.
 	Listings
@@ -210,4 +214,14 @@ type Presets interface {
 	// release and the fingerprint recomputed from the folder: the dry run
 	// says the tag and ends on the apply line, --apply makes it.
 	ReleaseTag(ctx context.Context, cmd Cmd, folder string) int
+}
+
+// Exports are the operations of the docs command.
+type Exports interface {
+	// DocsExport writes the rulebook's pages in the form of profile into the
+	// folder out.
+	DocsExport(ctx context.Context, profile, out string) (model.DocsExport, error)
+	// DocsAccept shows the fields profile leaves out of the export in out,
+	// and records the yes to them.
+	DocsAccept(ctx context.Context, cmd Cmd, profile, out string) int
 }

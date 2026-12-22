@@ -37,6 +37,7 @@ func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTe
 	if out.Bundle = name; err != nil {
 		return out, err
 	}
+	p.Tree = typedTree{Tree: p.Tree, dir: dir}
 	dir = path.Clean(dir)
 	out.Bundle = dir
 	b := plugintest.Bundle{Version: path.Base(dir), Name: path.Base(path.Dir(dir))}

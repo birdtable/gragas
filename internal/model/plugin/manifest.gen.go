@@ -4,6 +4,161 @@ package plugin
 
 import "github.com/birdtable/gragas/internal/canon"
 
+// WiringForm is one of the strings string, list lists.
+type WiringForm string
+
+const (
+	// WiringFormString is "string".
+	WiringFormString WiringForm = "string"
+	// WiringFormList is "list".
+	WiringFormList WiringForm = "list"
+)
+
+// Valid says whether WiringForm is one of the values.
+func (e WiringForm) Valid() bool {
+	switch e {
+	case WiringFormString, WiringFormList:
+		return true
+	}
+	return false
+}
+
+// PresetImport is a message or part of one of plugin contract 2.
+type PresetImport struct {
+	// At is where the project's config names the config it extends: a JSON pointer, a plain lookup with no expression's character and no control character.
+	At   string     `json:"at"`
+	Form WiringForm `json:"form"`
+	// Target is what the extends line names: the installed build's file or package the project's config extends. {build} is the build's package name, which gragas fills from locate; no other placeholder.
+	Target string `json:"target"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x PresetImport) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["at"] = canon.String(x.At)
+	o["form"] = canon.String(x.Form)
+	o["target"] = canon.String(x.Target)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *PresetImport) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *PresetImport) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "at", "form", "target"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["at"]
+		if !ok {
+			return fault(p, "has no member at")
+		}
+		s1, err := text(m, pointer(p, "at"), 0, 1024, pattern1)
+		if err != nil {
+			return err
+		}
+		if !pattern2.MatchString(s1) {
+			return fault(pointer(p, "at"), "does not match %s", pattern2)
+		}
+		x.At = s1
+	}
+	{
+		m, ok := o["form"]
+		if !ok {
+			return fault(p, "has no member form")
+		}
+		s1, err := text(m, pointer(p, "form"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !WiringForm(s1).Valid() {
+			return fault(pointer(p, "form"), "is not one of string, list")
+		}
+		x.Form = WiringForm(s1)
+	}
+	{
+		m, ok := o["target"]
+		if !ok {
+			return fault(p, "has no member target")
+		}
+		s1, err := text(m, pointer(p, "target"), 1, 256, pattern3)
+		if err != nil {
+			return err
+		}
+		x.Target = s1
+	}
+	return nil
+}
+
+// PresetExtra is a message or part of one of plugin contract 2.
+type PresetExtra struct {
+	// Path is one more preset file, held as preset.path is.
+	Path   string        `json:"path"`
+	Import *PresetImport `json:"import"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x PresetExtra) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["path"] = canon.String(x.Path)
+	if x.Import != nil {
+		o["import"] = (*x.Import).ToCanon()
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *PresetExtra) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *PresetExtra) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "path", "import"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["path"]
+		if !ok {
+			return fault(p, "has no member path")
+		}
+		s1, err := text(m, pointer(p, "path"), 0, 4096, pattern4)
+		if err != nil {
+			return err
+		}
+		if !pattern5.MatchString(s1) {
+			return fault(pointer(p, "path"), "does not match %s", pattern5)
+		}
+		x.Path = s1
+	}
+	{
+		m, ok := o["import"]
+		if ok {
+			var s PresetImport
+			if err := s.read(m, pointer(p, "import")); err != nil {
+				return err
+			}
+			x.Import = &s
+		}
+	}
+	return nil
+}
+
 // PresetReadback is what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each).
 type PresetReadback struct {
 	// Severity is false: the tool's config holds no severity, so C23 compares none, and a plugin that declares it and reads a severity back from its own preset fails C23. true is what an absent member means, and is the same as leaving it out.
@@ -58,13 +213,13 @@ func (x *PresetReadback) read(v canon.Value, p string) error {
 	{
 		m, ok := o["defaults"]
 		if ok {
-			a1, err := array(m, pointer(p, "defaults"), 1, 64)
+			a1, err := array(m, pointer(p, "defaults"), 1, 1024)
 			if err != nil {
 				return err
 			}
 			x.Defaults = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "defaults"), i1), 1, 128, pattern1)
+				s2, err := text(e1, index(pointer(p, "defaults"), i1), 1, 128, pattern4)
 				if err != nil {
 					return err
 				}
@@ -86,6 +241,8 @@ type ManifestPreset struct {
 	Inputs []string `json:"inputs"`
 	// Mark is true: the mark stands in the first line of every preset file.
 	Mark bool `json:"mark"`
+	// More is further preset files, each written where the engine writes what preset returns; with the feature preset-files, since contract 3. path and wiring.import say of the first file what these say of the others.
+	More []PresetExtra `json:"more"`
 	// Readback is what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each).
 	Readback *PresetReadback `json:"readback"`
 }
@@ -97,6 +254,9 @@ func (x ManifestPreset) ToCanon() canon.Value {
 	o["path"] = canon.String(x.Path)
 	o["inputs"] = listOf(x.Inputs, func(x0 string) canon.Value { return canon.String(x0) })
 	o["mark"] = canon.Bool(x.Mark)
+	if x.More != nil {
+		o["more"] = listOf(x.More, func(x0 PresetExtra) canon.Value { return x0.ToCanon() })
+	}
 	if x.Readback != nil {
 		o["readback"] = (*x.Readback).ToCanon()
 	}
@@ -115,7 +275,7 @@ func (x *ManifestPreset) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "path", "inputs", "mark", "readback"); err != nil {
+	if err := known(o, p, "path", "inputs", "mark", "more", "readback"); err != nil {
 		return err
 	}
 	{
@@ -123,12 +283,12 @@ func (x *ManifestPreset) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member path")
 		}
-		s1, err := text(m, pointer(p, "path"), 0, 4096, pattern1)
+		s1, err := text(m, pointer(p, "path"), 0, 4096, pattern4)
 		if err != nil {
 			return err
 		}
-		if !pattern2.MatchString(s1) {
-			return fault(pointer(p, "path"), "does not match %s", pattern2)
+		if !pattern5.MatchString(s1) {
+			return fault(pointer(p, "path"), "does not match %s", pattern5)
 		}
 		x.Path = s1
 	}
@@ -143,12 +303,12 @@ func (x *ManifestPreset) read(v canon.Value, p string) error {
 		}
 		x.Inputs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "inputs"), i1), 0, 4096, pattern1)
+			s2, err := text(e1, index(pointer(p, "inputs"), i1), 0, 4096, pattern4)
 			if err != nil {
 				return err
 			}
-			if !pattern2.MatchString(s2) {
-				return fault(index(pointer(p, "inputs"), i1), "does not match %s", pattern2)
+			if !pattern5.MatchString(s2) {
+				return fault(index(pointer(p, "inputs"), i1), "does not match %s", pattern5)
 			}
 			x.Inputs[i1] = s2
 		}
@@ -168,6 +328,21 @@ func (x *ManifestPreset) read(v canon.Value, p string) error {
 		x.Mark = t1
 	}
 	{
+		m, ok := o["more"]
+		if ok {
+			a1, err := array(m, pointer(p, "more"), 1, 16)
+			if err != nil {
+				return err
+			}
+			x.More = make([]PresetExtra, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.More[i1].read(e1, index(pointer(p, "more"), i1)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	{
 		m, ok := o["readback"]
 		if ok {
 			var s PresetReadback
@@ -178,25 +353,6 @@ func (x *ManifestPreset) read(v canon.Value, p string) error {
 		}
 	}
 	return nil
-}
-
-// WiringForm is one of the strings string, list lists.
-type WiringForm string
-
-const (
-	// WiringFormString is "string".
-	WiringFormString WiringForm = "string"
-	// WiringFormList is "list".
-	WiringFormList WiringForm = "list"
-)
-
-// Valid says whether WiringForm is one of the values.
-func (e WiringForm) Valid() bool {
-	switch e {
-	case WiringFormString, WiringFormList:
-		return true
-	}
-	return false
 }
 
 // WiringImport is a message or part of one of plugin contract 2.
@@ -238,12 +394,12 @@ func (x *WiringImport) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member at")
 		}
-		s1, err := text(m, pointer(p, "at"), 0, 1024, pattern3)
+		s1, err := text(m, pointer(p, "at"), 0, 1024, pattern1)
 		if err != nil {
 			return err
 		}
-		if !pattern4.MatchString(s1) {
-			return fault(pointer(p, "at"), "does not match %s", pattern4)
+		if !pattern2.MatchString(s1) {
+			return fault(pointer(p, "at"), "does not match %s", pattern2)
 		}
 		x.At = s1
 	}
@@ -266,7 +422,7 @@ func (x *WiringImport) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member target")
 		}
-		s1, err := text(m, pointer(p, "target"), 1, 256, pattern5)
+		s1, err := text(m, pointer(p, "target"), 1, 256, pattern3)
 		if err != nil {
 			return err
 		}
@@ -295,7 +451,7 @@ func (e InstallRaise) Valid() bool {
 // Wiring is how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line.
 type Wiring struct {
 	Import *WiringImport `json:"import"`
-	// Install is the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it.
+	// Install is the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it. Where {source} stands directly before @ in a word it is the package's module path, host/path with no scheme, user part, port or .git, and where there is no such path, or from major version 2 on, the engine prints a sentence instead of the line.
 	Install []string `json:"install"`
 	// RunLine is the run line gragas prints for a person to read, never runs: words, a space between them, and one command substitution such as $(go tool {tool}); {tool} is the tool's name, which gragas fills. Where the plugin's own run is not what a person is shown (go vet).
 	RunLine *string `json:"run_line"`
@@ -453,12 +609,12 @@ func (x *SettingAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member at")
 		}
-		s1, err := text(m, pointer(p, "at"), 1, 1024, pattern3)
+		s1, err := text(m, pointer(p, "at"), 1, 1024, pattern1)
 		if err != nil {
 			return err
 		}
-		if !pattern4.MatchString(s1) {
-			return fault(pointer(p, "at"), "does not match %s", pattern4)
+		if !pattern2.MatchString(s1) {
+			return fault(pointer(p, "at"), "does not match %s", pattern2)
 		}
 		x.At = s1
 	}
@@ -619,12 +775,12 @@ func (x *LocateNpm) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member manifest")
 		}
-		s1, err := text(m, pointer(p, "manifest"), 0, 256, pattern1)
+		s1, err := text(m, pointer(p, "manifest"), 0, 256, pattern4)
 		if err != nil {
 			return err
 		}
-		if !pattern2.MatchString(s1) {
-			return fault(pointer(p, "manifest"), "does not match %s", pattern2)
+		if !pattern5.MatchString(s1) {
+			return fault(pointer(p, "manifest"), "does not match %s", pattern5)
 		}
 		x.Manifest = s1
 	}
@@ -633,12 +789,12 @@ func (x *LocateNpm) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member name")
 		}
-		s1, err := text(m, pointer(p, "name"), 1, 1024, pattern3)
+		s1, err := text(m, pointer(p, "name"), 1, 1024, pattern1)
 		if err != nil {
 			return err
 		}
-		if !pattern4.MatchString(s1) {
-			return fault(pointer(p, "name"), "does not match %s", pattern4)
+		if !pattern2.MatchString(s1) {
+			return fault(pointer(p, "name"), "does not match %s", pattern2)
 		}
 		x.Name = s1
 	}
@@ -647,12 +803,12 @@ func (x *LocateNpm) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 1, 1024, pattern3)
+		s1, err := text(m, pointer(p, "version"), 1, 1024, pattern1)
 		if err != nil {
 			return err
 		}
-		if !pattern4.MatchString(s1) {
-			return fault(pointer(p, "version"), "does not match %s", pattern4)
+		if !pattern2.MatchString(s1) {
+			return fault(pointer(p, "version"), "does not match %s", pattern2)
 		}
 		x.Version = s1
 	}
@@ -694,12 +850,12 @@ func (x *LocateGoTool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member modfile")
 		}
-		s1, err := text(m, pointer(p, "modfile"), 0, 256, pattern1)
+		s1, err := text(m, pointer(p, "modfile"), 0, 256, pattern4)
 		if err != nil {
 			return err
 		}
-		if !pattern2.MatchString(s1) {
-			return fault(pointer(p, "modfile"), "does not match %s", pattern2)
+		if !pattern5.MatchString(s1) {
+			return fault(pointer(p, "modfile"), "does not match %s", pattern5)
 		}
 		x.Modfile = s1
 	}
@@ -759,8 +915,10 @@ func (x *Locate) read(v canon.Value, p string) error {
 
 // Waive is what gragas waive prints for this tool; absent where the tool has no suppression comment.
 type Waive struct {
-	// Comment is the tool's own suppression comment, which gragas waive prints for the person to write: {entry} is the tool's entry the waived rule binds, {waiver} the waiver's id, which the comment must cite. Printed, never written.
+	// Comment is the tool's own suppression comment, which gragas waive prints for the person to write: {entry} is the tool's entry the waived rule binds, {rule} the tool's own rule name, the entry up to its last name_separator, {waiver} the waiver's id, which the comment must cite. Printed, never written.
 	Comment string `json:"comment"`
+	// NameSeparator is what stands between the tool's rule name and the name of one setting of it in an entry's key: {rule} is the key up to the last one, and the whole key where it holds none. Held with {rule} in comment and the feature waive-rule in needs, and not without them.
+	NameSeparator *string `json:"name_separator"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -768,6 +926,9 @@ type Waive struct {
 func (x Waive) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["comment"] = canon.String(x.Comment)
+	if x.NameSeparator != nil {
+		o["name_separator"] = canon.String((*x.NameSeparator))
+	}
 	return o
 }
 
@@ -783,7 +944,7 @@ func (x *Waive) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "comment"); err != nil {
+	if err := known(o, p, "comment", "name_separator"); err != nil {
 		return err
 	}
 	{
@@ -791,7 +952,7 @@ func (x *Waive) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member comment")
 		}
-		s1, err := text(m, pointer(p, "comment"), 1, 256, pattern1)
+		s1, err := text(m, pointer(p, "comment"), 1, 256, pattern4)
 		if err != nil {
 			return err
 		}
@@ -799,6 +960,18 @@ func (x *Waive) read(v canon.Value, p string) error {
 			return fault(pointer(p, "comment"), "does not match %s", pattern11)
 		}
 		x.Comment = s1
+	}
+	{
+		m, ok := o["name_separator"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "name_separator"), 1, 8, pattern4)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.NameSeparator = &s
+		}
 	}
 	return nil
 }
@@ -1288,7 +1461,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		m, ok := o["version_pattern"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "version_pattern"), 1, 256, pattern3)
+			s1, err := text(m, pointer(p, "version_pattern"), 1, 256, pattern1)
 			if err != nil {
 				return err
 			}
@@ -1406,7 +1579,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		m, ok := o["version_pattern"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "version_pattern"), 1, 256, pattern3)
+			s1, err := text(m, pointer(p, "version_pattern"), 1, 256, pattern1)
 			if err != nil {
 				return err
 			}
@@ -1439,12 +1612,12 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member path")
 		}
-		s1, err := text(m, pointer(p, "path"), 0, 4096, pattern1)
+		s1, err := text(m, pointer(p, "path"), 0, 4096, pattern4)
 		if err != nil {
 			return err
 		}
-		if !pattern2.MatchString(s1) {
-			return fault(pointer(p, "path"), "does not match %s", pattern2)
+		if !pattern5.MatchString(s1) {
+			return fault(pointer(p, "path"), "does not match %s", pattern5)
 		}
 		x.Path = s1
 	}
@@ -1458,7 +1631,7 @@ type ProgramScript struct {
 	VersionArgv    []string `json:"version_argv"`
 	VersionPattern *string  `json:"version_pattern"`
 	CacheVars      []string `json:"cache_vars"`
-	// Manifest is an interpreted script: the package manifest that names it, relative to the project and never under a .bin folder (the opener holds the folder). Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.
+	// Manifest is an interpreted script: the package manifest that names it, relative to the project and never under a .bin folder (the opener holds the folder). Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /, with @ as the first character of a step alone, for a scoped npm package.
 	Manifest string `json:"manifest"`
 	// ScriptAt is an interpreted script: the JSON pointer of its path in that manifest. The value there is a string, relative to the manifest's folder, and stays inside it by its spelling and through links; the schema cannot see that value, so the opener holds it. A JSON pointer, a plain lookup with no expression's character and no control character.
 	ScriptAt string `json:"script_at"`
@@ -1544,7 +1717,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		m, ok := o["version_pattern"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "version_pattern"), 1, 256, pattern3)
+			s1, err := text(m, pointer(p, "version_pattern"), 1, 256, pattern1)
 			if err != nil {
 				return err
 			}
@@ -1577,12 +1750,12 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member manifest")
 		}
-		s1, err := text(m, pointer(p, "manifest"), 0, 4096, pattern1)
+		s1, err := text(m, pointer(p, "manifest"), 0, 4096, pattern4)
 		if err != nil {
 			return err
 		}
-		if !pattern2.MatchString(s1) {
-			return fault(pointer(p, "manifest"), "does not match %s", pattern2)
+		if !pattern22.MatchString(s1) {
+			return fault(pointer(p, "manifest"), "does not match %s", pattern22)
 		}
 		x.Manifest = s1
 	}
@@ -1591,12 +1764,12 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member script_at")
 		}
-		s1, err := text(m, pointer(p, "script_at"), 0, 1024, pattern3)
+		s1, err := text(m, pointer(p, "script_at"), 0, 1024, pattern1)
 		if err != nil {
 			return err
 		}
-		if !pattern22.MatchString(s1) {
-			return fault(pointer(p, "script_at"), "does not match %s", pattern22)
+		if !pattern23.MatchString(s1) {
+			return fault(pointer(p, "script_at"), "does not match %s", pattern23)
 		}
 		x.ScriptAt = s1
 	}
@@ -1742,7 +1915,7 @@ func (x *Merge) read(v canon.Value, p string) error {
 
 // Tool is a plugin of a tool: gragas wires the tool's preset in, runs it and reads what it finds.
 type Tool struct {
-	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it.
+	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; preset-files, further preset files (preset.more); a manifest that holds more needs it, and one that needs it holds more, or the opener refuses it; refusal-list, every refusal of a preset given in one error; pair-trees, the member pair_trees, each held with the other; waive-rule, {rule} in waive.comment, each held with the other.
 	Needs []string `json:"needs"`
 	// Name is the bundle's folder.
 	Name string `json:"name"`
@@ -1762,8 +1935,10 @@ type Tool struct {
 	// ConfigLoadsCode is true: a config this plugin hands to its tool can load code. false: it can't, since the tool loads none from its config or the plugin refuses every config that would. Left out: read as true.
 	ConfigLoadsCode *bool `json:"config_loads_code"`
 	// CodeConfigs is the names of the config files the tool looks for and runs as code, each a file's name alone, such as lint.config.js. A fixture of plugin record with one of these names, in whatever folder it lies, is recorded at the sandboxed level, as a config that loads code is read, and an example of prove placed at one of these names is run at the sandboxed level only. It only tightens. An empty list says that the tool runs no config file as code; absent, the record's plan says that the fixtures were not weighed, and prove runs the tool's examples only at a level given with --level.
-	CodeConfigs []string        `json:"code_configs"`
-	Preset      *ManifestPreset `json:"preset"`
+	CodeConfigs []string `json:"code_configs"`
+	// PairTrees is true: the plugin's run takes several fixtures that stand under one folder, so that prove may run a pair whose sides are folders of files. Held with the feature pair-trees in needs, and not without it. Left out: such a pair is not run, and prove says so. A tree can bring what a tool loads another way, such as a package.json or a file below node_modules, so a plugin that takes trees lists such names in code_configs too.
+	PairTrees *bool           `json:"pair_trees"`
+	Preset    *ManifestPreset `json:"preset"`
 	// Wiring is how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line.
 	Wiring *Wiring `json:"wiring"`
 	// ResolveFrom is the folder, relative to the config set, that a run links into the scratch folder so the tool resolves what the config imports. A folder of the project the tool then loads code from: a trust input of its own, shown at approval Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.
@@ -1810,6 +1985,9 @@ func (x Tool) ToCanon() canon.Value {
 	}
 	if x.CodeConfigs != nil {
 		o["code_configs"] = listOf(x.CodeConfigs, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	if x.PairTrees != nil {
+		o["pair_trees"] = canon.Bool((*x.PairTrees))
 	}
 	if x.Preset != nil {
 		o["preset"] = (*x.Preset).ToCanon()
@@ -1859,7 +2037,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "code_configs", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "counted", "baseline", "programs", "wasm", "delivery", "merge"); err != nil {
+	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "code_configs", "pair_trees", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "counted", "baseline", "programs", "wasm", "delivery", "merge"); err != nil {
 		return err
 	}
 	{
@@ -1882,7 +2060,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern23)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern24)
 			if err != nil {
 				return err
 			}
@@ -1917,7 +2095,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern24)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern25)
 		if err != nil {
 			return err
 		}
@@ -2036,7 +2214,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 			}
 			x.CodeConfigs = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "code_configs"), i1), 1, 128, pattern25)
+				s2, err := text(e1, index(pointer(p, "code_configs"), i1), 1, 128, pattern26)
 				if err != nil {
 					return err
 				}
@@ -2045,6 +2223,18 @@ func (x *Tool) read(v canon.Value, p string) error {
 			if err := distinct(x.CodeConfigs, pointer(p, "code_configs")); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["pair_trees"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "pair_trees"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.PairTrees = &s
 		}
 	}
 	{
@@ -2071,12 +2261,12 @@ func (x *Tool) read(v canon.Value, p string) error {
 		m, ok := o["resolve_from"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "resolve_from"), 0, 4096, pattern1)
+			s1, err := text(m, pointer(p, "resolve_from"), 0, 4096, pattern4)
 			if err != nil {
 				return err
 			}
-			if !pattern2.MatchString(s1) {
-				return fault(pointer(p, "resolve_from"), "does not match %s", pattern2)
+			if !pattern5.MatchString(s1) {
+				return fault(pointer(p, "resolve_from"), "does not match %s", pattern5)
 			}
 			s = s1
 			x.ResolveFrom = &s
@@ -2176,7 +2366,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern26)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern27)
 		if err != nil {
 			return err
 		}
@@ -2270,7 +2460,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member field")
 		}
-		s1, err := text(m, pointer(p, "field"), 1, 64, pattern27)
+		s1, err := text(m, pointer(p, "field"), 1, 64, pattern28)
 		if err != nil {
 			return err
 		}
@@ -2294,7 +2484,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		m, ok := o["separator"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern28)
+			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern29)
 			if err != nil {
 				return err
 			}
@@ -2347,12 +2537,12 @@ func (x *Hook) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member file")
 		}
-		s1, err := text(m, pointer(p, "file"), 0, 4096, pattern1)
+		s1, err := text(m, pointer(p, "file"), 0, 4096, pattern4)
 		if err != nil {
 			return err
 		}
-		if !pattern2.MatchString(s1) {
-			return fault(pointer(p, "file"), "does not match %s", pattern2)
+		if !pattern5.MatchString(s1) {
+			return fault(pointer(p, "file"), "does not match %s", pattern5)
 		}
 		x.File = s1
 	}
@@ -2361,7 +2551,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member event")
 		}
-		s1, err := text(m, pointer(p, "event"), 1, 64, pattern29)
+		s1, err := text(m, pointer(p, "event"), 1, 64, pattern30)
 		if err != nil {
 			return err
 		}
@@ -2371,7 +2561,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		m, ok := o["matcher"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern30)
+			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern31)
 			if err != nil {
 				return err
 			}
@@ -2390,7 +2580,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		}
 		x.Argv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern31)
+			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern32)
 			if err != nil {
 				return err
 			}
@@ -2443,12 +2633,12 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member folder")
 		}
-		s1, err := text(m, pointer(p, "folder"), 0, 4096, pattern1)
+		s1, err := text(m, pointer(p, "folder"), 0, 4096, pattern4)
 		if err != nil {
 			return err
 		}
-		if !pattern32.MatchString(s1) {
-			return fault(pointer(p, "folder"), "does not match %s", pattern32)
+		if !pattern33.MatchString(s1) {
+			return fault(pointer(p, "folder"), "does not match %s", pattern33)
 		}
 		x.Folder = s1
 	}
@@ -2461,8 +2651,8 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern33.MatchString(s1) {
-			return fault(pointer(p, "index"), "does not match %s", pattern33)
+		if !pattern34.MatchString(s1) {
+			return fault(pointer(p, "index"), "does not match %s", pattern34)
 		}
 		x.Index = s1
 	}
@@ -2549,7 +2739,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern23)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern24)
 			if err != nil {
 				return err
 			}
@@ -2584,7 +2774,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern24)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern25)
 		if err != nil {
 			return err
 		}
@@ -2604,7 +2794,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern26)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern27)
 		if err != nil {
 			return err
 		}

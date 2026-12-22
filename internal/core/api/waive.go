@@ -146,7 +146,9 @@ func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 		if lerr != nil {
 			return nil, errors.Join(lerr, closePresetPlugins(by))
 		}
-		out = append(out, line)
+		if !slices.Contains(out, line) {
+			out = append(out, line)
+		}
 	}
 	return out, closePresetPlugins(by)
 }
@@ -163,7 +165,13 @@ func suppressionLine(by map[string]port.Plugin, b model.Binding, id string) (str
 	if w == nil {
 		return byHand + " (its plugin gives no suppression comment)", nil
 	}
-	text, err := modelplugin.Fill(w.Comment, map[string]string{modelplugin.HoleEntry: b.Key, modelplugin.HoleWaiver: id})
+	rule := b.Key
+	if sep := w.NameSeparator; sep != nil && *sep != "" {
+		if i := strings.LastIndex(rule, *sep); i > 0 {
+			rule = rule[:i]
+		}
+	}
+	text, err := modelplugin.Fill(w.Comment, map[string]string{modelplugin.HoleEntry: b.Key, modelplugin.HoleRule: rule, modelplugin.HoleWaiver: id})
 	if err != nil {
 		return "", fmt.Errorf("the suppression comment of %s: %w", tool, err)
 	}

@@ -54,7 +54,13 @@ const releaseOut = "/out"
 // analyzer file holds analyzer.
 func ownerWorld(t *testing.T, analyzer string) (*porttest.World, coreapi.ReleaseAsk) {
 	t.Helper()
-	w, root := fixtureWorldOf(t, "repo", unblocked(t, nil), porttest.Repo{})
+	return ownerWorldOf(t, analyzer, nil)
+}
+
+// ownerWorldOf is ownerWorld with the rulebook's files of change added.
+func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*porttest.World, coreapi.ReleaseAsk) {
+	t.Helper()
+	w, root := fixtureWorldOf(t, "repo", unblocked(t, change), porttest.Repo{})
 	w.Seed("/owner", map[string]string{"package.json": "{\"name\":\"house\"}\n"})
 	w.Seed("/owner/eslint/dist", map[string]string{"index.js": "export default {}\n", "rules/no-x.js": "export const x = 1\n"})
 	w.Seed("/owner/analyzers", map[string]string{"go.mod": "module house/analyzers\n", "wrap/wrap.go": analyzer})
@@ -238,6 +244,25 @@ func TestAnOwnerInputNamedOutsideItsPlaceIsRefused(t *testing.T) {
 				t.Errorf("PlanRelease = fingerprint %q, %v; want the input refused", got.Fingerprint, err)
 			}
 		})
+	}
+}
+
+// TestACheckerCutInItsLoginIsNotShown: a --checker with an = in a login is cut
+// there, and the refusal of its name repeats no piece of it; a plain name and
+// a path are repeated. Planted failure: the name judged as an address by itself.
+func TestACheckerCutInItsLoginIsNotShown(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, dir, want string }{
+		{"someone:made-up", "@host.example", "(not shown)"}, {"Made-up", "@host.example", "(not shown)"}, {"House", "./house", `"House"`},
+		{"/none/house", "./house", `"/none/house"`}, {"made-up/r", "@host.example", "(not shown)"}, {"/made-up", "x@host.example/r", "(not shown)"},
+		{"Made-up", "/@host.example", "(not shown)"},
+	} {
+		w, ask := ownerWorld(t, "package wrap\n")
+		ask.Inputs.Checkers[0] = coreapi.OwnerFolder{Name: c.name, Dir: c.dir}
+		_, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(strings.ToLower(err.Error()), "made-up") {
+			t.Errorf("--checker %s=%s: %v, want a refusal that says %s", c.name, c.dir, err, c.want)
+		}
 	}
 }
 

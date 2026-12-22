@@ -325,9 +325,13 @@ func TestExplainSaysWhyARuleHasNoExample(t *testing.T) {
 		edit  func(files map[string]string)
 		says  string
 	}{
-		"no pair":         {"go.layout.2", func(map[string]string) {}, "holds no example pair"},
-		"no bad side":     {untooled, func(f map[string]string) { delete(f, badFile) }, "0 files of its bad side"},
-		"two bad sides":   {untooled, func(f map[string]string) { f["pairs/go.errors.3/1/bad.ts"] = "x\n" }, "2 files of its bad side"},
+		"no pair":       {"go.layout.2", func(map[string]string) {}, "holds no example pair"},
+		"no bad side":   {untooled, func(f map[string]string) { delete(f, badFile) }, "0 files of its bad side"},
+		"two bad sides": {untooled, func(f map[string]string) { f["pairs/go.errors.3/1/bad.ts"] = "x\n" }, "2 files of its bad side"},
+		"a side of folders": {untooled, func(f map[string]string) {
+			delete(f, badFile)
+			f["pairs/go.errors.3/1/bad/a.go"] = "x\n"
+		}, "bad side as a folder of files"},
 		"a side not text": {untooled, func(f map[string]string) { f[goodFile] = "\xff\xfe" }, "not UTF-8 text"},
 	} {
 		t.Run(name, func(t *testing.T) {

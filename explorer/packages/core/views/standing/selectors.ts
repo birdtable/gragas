@@ -1,16 +1,22 @@
-// The standing view's selectors: how many of the bundle's rules sit
-// in each standing, overall and per part or kind, with the marks that sit beside
-// a standing. A consumer sums what the bundle states, so every count here is a
-// sum over `rules`; nothing is precomputed. Pure, so a node test judges it.
-import type { BundleDocument } from "@gragas/contract";
-import type * as z from "zod";
+// The standing view's selectors: how many rules sit in each standing, overall
+// and per part or kind, with the marks that sit beside a standing. The engine
+// derives each rule's standing and marks and the page's rows carry them; this
+// only counts them. Pure, so a node test judges it.
+import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { dash, type Dashable } from "../../messages/index.ts";
+import { groupById } from "../../selectors/by-id.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
-type Rule = Bundle["rules"][number];
+type Rows = RowsDocumentValue["rows"];
 
-export type Standing = Rule["standing"];
-export type Mark = Rule["marks"][number];
+export type Standing = Rows["rules"][number]["standing"];
+export type Mark = Rows["marks"][number]["mark"];
+
+interface Rule {
+  readonly id: string;
+  readonly standing: Standing;
+  readonly marks: readonly Mark[];
+  readonly kinds: readonly string[];
+}
 
 export type By = "part" | "kind";
 
@@ -95,18 +101,31 @@ function barOf(rules: readonly Rule[]): Bar {
   return { total: rules.length, segments, marked };
 }
 
-/** The standing view of `bundle` under the grouping and filters the address carries. */
+/** Each rule once, with the marks and the kinds the other rows give it. */
+function rulesOf(rows: Rows): readonly Rule[] {
+  const marks = groupById(rows.marks, (m) => m.id);
+  const kinds = groupById(rows["rule-kinds"], (k) => k.id);
+  return rows.rules.map(({ id, standing }) => ({
+    id,
+    standing,
+    marks: (marks.get(id) ?? []).map((m) => m.mark),
+    kinds: (kinds.get(id) ?? []).map((k) => k.kind),
+  }));
+}
+
+/** The standing view of `rows` under the grouping and filters the address carries. */
 export function standingView(
-  bundle: Bundle,
+  rows: Rows,
   query: StandingQuery = {},
 ): StandingView {
   const by = query.by ?? "part";
-  const parts = [...new Set(bundle.rules.map(partOf))].sort();
-  const kinds = bundle.structure.kinds.map((k) => k.slug);
-  const kept = bundle.rules.filter(
+  const rules = rulesOf(rows);
+  const parts = [...new Set(rules.map(partOf))].sort();
+  const kinds = rows.kinds.map((k) => k.slug);
+  const kept = rules.filter(
     (r) =>
       (query.part === undefined || partOf(r) === query.part) &&
-      (query.kind === undefined || r.scope.kinds.includes(query.kind)),
+      (query.kind === undefined || r.kinds.includes(query.kind)),
   );
   const groups: Group[] =
     by === "part"
@@ -124,7 +143,7 @@ export function standingView(
         })
       : [
           ...kinds.flatMap((kind) => {
-            const own = kept.filter((r) => r.scope.kinds.includes(kind));
+            const own = kept.filter((r) => r.kinds.includes(kind));
             return own.length === 0
               ? []
               : [
@@ -136,7 +155,7 @@ export function standingView(
                 ];
           }),
           ...(() => {
-            const none = kept.filter((r) => r.scope.kinds.length === 0);
+            const none = kept.filter((r) => r.kinds.length === 0);
             return none.length === 0
               ? []
               : [

@@ -106,6 +106,36 @@ readers:
         - at: [issues, new-from-patch]
           unless: ""
       directive: nolint
+    # Which linters golangci-lint 2.15.0 runs: the set linters.default names
+    # (standard when absent), with linters.enable added and linters.disable
+    # taken out, by exact name. A linter that ran at the merge base and does
+    # not at head is a finding. all holds every name, so its list only says
+    # which to look for: the names of `golangci-lint linters --json` of 2.15.0.
+    # fast has no list here, so what it runs cannot be told, and a change that
+    # turns on it is not ready.
+    sets:
+      default: [linters, default]
+      enable: [linters, enable]
+      disable: [linters, disable]
+      unset: standard
+      every: all
+      of:
+        none: []
+        standard: [errcheck, govet, ineffassign, staticcheck, unused]
+        all: [arangolint, asasalint, asciicheck, bidichk, bodyclose, canonicalheader, clickhouselint, containedctx,
+          contextcheck, copyloopvar, cyclop, decorder, depguard, dogsled, dupl, dupword, durationcheck,
+          embeddedstructfieldcheck, errcheck, errchkjson, errname, errorlint, err113, exhaustive, exhaustruct,
+          exhaustruct_v5, exptostd, fatcontext, forbidigo, forcetypeassert, funcorder, funlen, ginkgolinter,
+          gocheckcompilerdirectives, gochecknoglobals, gochecknoinits, gochecksumtype, gocognit, goconst, gocritic,
+          gocyclo, godoclint, godot, godox, goheader, gomoddirectives, gomodguard, gomodguard_v2,
+          goprintffuncname, gosec, gosmopolitan, govet, grouper, iface, importas, inamedparam, ineffassign,
+          interfacebloat, intrange, iotamixing, ireturn, lll, loggercheck, maintidx, makezero, mirror, misspell,
+          mnd, modernize, musttag, nakedret, nestif, nilerr, nilnesserr, nilnil, nlreturn, noctx, noinlineerr,
+          nolintlint, nonamedreturns, nosprintfhostport, paralleltest, perfsprint, prealloc, predeclared,
+          promlinter, protogetter, reassign, recvcheck, revive, rowserrcheck, sloglint, spancheck, sqlclosecheck,
+          staticcheck, tagalign, tagliatelle, testableexamples, testifylint, testpackage, thelper, tparallel,
+          unconvert, unparam, unqueryvet, unused, usestdlibvars, usetesting, varnamelen, wastedassign,
+          whitespace, wrapcheck, wsl, wsl_v5, zerologlint]
   # tsc reads tsconfig.json, the one file its plugin reads (it runs tsc
   # --showConfig on it). A tsconfig that extends another file is not checked,
   # never passed: the plugin places only the one file and refuses the rest.

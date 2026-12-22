@@ -3,7 +3,7 @@
 // stored and never sent. Standalone only: the route file is its one importer,
 // and no element, plugin or iframe build carries it (layers.yaml, gate/subsets.json).
 // `HereRegion` is plain props; `HerePage` is the one place that asks the cache.
-import type { BundleDocument, ReportDocument } from "@gragas/contract";
+import type { ReportDocument } from "@gragas/contract";
 import {
   createSay,
   keys,
@@ -15,6 +15,8 @@ import {
   staleBanner,
   type DataState,
   type Loaded,
+  type RowsDocumentValue,
+  reportFile,
 } from "@gragas/core";
 import {
   Banner,
@@ -36,7 +38,6 @@ import {
 import "./here.css";
 
 type Report = z.output<typeof ReportDocument>;
-type Bundle = z.output<typeof BundleDocument>;
 type Against = Parameters<typeof hereView>[1];
 
 const say = createSay("en");
@@ -84,6 +85,11 @@ function RuleRow({ rule }: Readonly<{ rule: HereRule }>): ReactElement {
           {" "}
           {say("here.rule.from", { layer, decision })}
         </span>
+      ) : rule.observation === "excluded" ? (
+        <>
+          {" "}
+          <Dash reason={say("here.count.absent")} />
+        </>
       ) : null}
       {rule.otherRelease ? (
         <span data-part="here-other-release"> {otherReleaseMark}</span>
@@ -105,10 +111,7 @@ function Content({
     <>
       {view.otherRelease === null ? null : (
         <Banner tone="warning">
-          {otherReleaseBanner(
-            view.otherRelease.report,
-            view.otherRelease.bundle,
-          )}
+          {otherReleaseBanner(view.otherRelease.report, view.otherRelease.page)}
         </Banner>
       )}
       <section data-part="here-counts" aria-labelledby="here-counts">
@@ -213,7 +216,7 @@ export function HereRegion({
   const [opened, setOpened] = useState<Opened | null>(null);
   const shown: DataState<Report> =
     opened?.kind === "report"
-      ? { state: "ready", file: "report.json", value: opened.value }
+      ? { state: "ready", file: reportFile, value: opened.value }
       : region;
   return (
     <section data-view="here" data-state={shown.state}>
@@ -253,30 +256,28 @@ export function HereRegion({
   );
 }
 
-/** The page: the report the shell loaded, held against the bundle's release when there is one. */
+/** The page: the report the shell loaded, held against the rows' release when there are rows. */
 export function HerePage(): ReactElement {
   const client = useQueryClient();
   const report = useQuery<Loaded<Report>>({
     queryKey: keys.report(),
     queryFn: skipToken,
   });
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
   });
-  const b = bundle.data?.value;
+  const read = rows.data?.value.rows;
+  const release = read?.identity[0]?.version;
   return (
     <HereRegion
       region={reportRegion(report, report.dataUpdatedAt)}
       against={
-        b === undefined
+        read === undefined || release === undefined
           ? null
-          : {
-              release: b.release.version,
-              rules: new Set(b.rules.map((r) => r.id)),
-            }
+          : { release, rules: new Set(read.rules.map((r) => r.id)) }
       }
-      onRetry={() => void retryLoad(client, "report.json")}
+      onRetry={() => void retryLoad(client, reportFile)}
     />
   );
 }

@@ -49,7 +49,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	facts, proofs, err := bookStandingFiles(ctx, p, root, contracts)
+	facts, proofs, uncounted, err := bookStandingFiles(ctx, p, root, contracts)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
@@ -80,6 +80,9 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 		if a.Unaged, err = readsStanding(ctx, p.Store, q, files); err != nil {
 			return model.QueryAnswer{}, errors.Join(err, rb.Close())
 		}
+	}
+	if err == nil {
+		err = saidIfRead(ctx, p.Store, q, files, model.QueryUnheld{Trials: uncounted}, &a)
 	}
 	return closed(rb, a, err)
 }
@@ -171,6 +174,10 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	files, nested, err := ownFiles(p, l, q, files, names)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
 	dir, tables, unheld, err := pinnedTables(ctx, p, l, ask)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -202,7 +209,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 			})
 		}
 	}
-	a.Dir, a.Release = dir, l.Pin.Version
+	a.Dir, a.Release, a.Nested = dir, l.Pin.Version, nested
 	if err == nil && !q.Rules {
 		err = saidIfRead(ctx, p.Store, q, files, unheld, &a)
 	}

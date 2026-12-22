@@ -28,7 +28,7 @@
 [data-view="tools"] [data-region="tools"] {
   overflow-x: auto;
   /* Room for the focus ring, which a scrolling box would cut off. */
-  padding: 4px;
+  padding: var(--gr-space-1);
 }
 
 [data-view="tools"] [data-region="group"] {
@@ -39,14 +39,14 @@
 
 .gr-tools-group {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--gr-size-lg);
 }
 
 .gr-tools-label,
 .gr-tools-rung,
 .gr-tools-intro {
   color: var(--gr-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--gr-size-xs);
 }
 
 .gr-tools-holders {

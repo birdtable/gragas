@@ -310,7 +310,7 @@ func TestTheStartCommandRunsTheBinaryBehindTheBlock(t *testing.T) {
 }
 
 // Network says what sandbox.Check found: on Linux every way out closed, on
-// macOS signals and the service manager left open, and with no block that
+// macOS the service manager left open, and with no block that
 // the start tests are refused, with why. The Blocks are fixed,
 // never read from this host.
 func TestTheNetworkTextSaysWhatTheBlockCloses(t *testing.T) {
@@ -323,8 +323,8 @@ func TestTheNetworkTextSaysWhatTheBlockCloses(t *testing.T) {
 	}{
 		{"Linux", sandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true, ServiceManager: true},
 			nil, "behind go-proc's block (go-proc/sandbox), which closes the network, other daemons, the terminal, signals out, the service manager"},
-		{"macOS", sandbox.Block{Network: true, Daemons: true, Terminal: true},
-			nil, "behind go-proc's block (go-proc/sandbox), which closes the network, other daemons, the terminal and leaves open signals out, the service manager"},
+		{"macOS", sandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true},
+			nil, "behind go-proc's block (go-proc/sandbox), which closes the network, other daemons, the terminal, signals out and leaves open the service manager"},
 		{"no block", sandbox.Block{}, fmt.Errorf("no sandbox here: %w", sandbox.ErrNoBlock),
 			"with no network block on this system, so its start tests are refused: no sandbox here: "},
 	} {

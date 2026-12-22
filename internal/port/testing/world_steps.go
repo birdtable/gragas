@@ -58,6 +58,24 @@ func (x stepsPort) CachesLeft() (int, error) {
 	return x.w.caches, nil
 }
 
+// ReplaceFolder puts another folder at the scratch folder's path dir, so a
+// runner bound to the one before is refused its steps.
+func (w *World) ReplaceFolder(dir string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.folders == nil {
+		w.folders = map[string]int{}
+	}
+	w.folders[dir]++
+}
+
+// folder counts the folders that stood at dir before this one.
+func (w *World) folder(dir string) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.folders[dir]
+}
+
 // seedStep keeps r under key. The caller holds w.mu.
 func (w *World) seedStep(key string, r plugin.Result) {
 	if w.steps == nil {
@@ -73,6 +91,8 @@ type stepRunner struct {
 	w     *World
 	scope plugin.Scope
 	tool  model.Found
+	// folder is which folder stood at the scratch folder's path at Bind.
+	folder int
 	// asked is the grants whose version ask was journalled.
 	asked *asked
 }
@@ -95,7 +115,7 @@ func (x stepsPort) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, e
 	case s.Scratch.Seconds < 1 || s.Scratch.MemoryMiB < 0:
 		return nil, fmt.Errorf("%w: a deadline of %d s and a memory limit of %d MiB, and a deadline is 1 s or more and a limit 0 or more", port.ErrRefused, s.Scratch.Seconds, s.Scratch.MemoryMiB)
 	}
-	r := stepRunner{w: x.w, scope: s, asked: &asked{ids: map[string]bool{}}}
+	r := stepRunner{w: x.w, scope: s, folder: x.w.folder(s.Scratch.Dir), asked: &asked{ids: map[string]bool{}}}
 	f, err := r.program(ctx, 0, 0, s.Manifest.Tool)
 	if err != nil {
 		return nil, err
@@ -128,6 +148,9 @@ func (r stepRunner) Run(ctx context.Context, round, step int, s plugin.Step) (pl
 		return plugin.Result{}, fmt.Errorf("%w: a step is one run or one read", port.ErrRefused)
 	}
 	if s.Read != nil {
+		if err := r.stands(); err != nil {
+			return plugin.Result{}, err
+		}
 		return r.answer("read "+s.Read.Glob, "StepRunner.Run", "no read of %q was seeded; call SeedRead", s.Read.Glob)
 	}
 	run := *s.Run
@@ -153,7 +176,18 @@ func (r stepRunner) Run(ctx context.Context, round, step int, s plugin.Step) (pl
 	if err := r.scope.Note(ctx, n); err != nil {
 		return plugin.Result{}, fmt.Errorf("step %d of round %d is not journalled, so nothing of it is started: %w", step, round, err)
 	}
+	if err := r.stands(); err != nil {
+		return plugin.Result{}, err
+	}
 	return r.answer("run "+run.Program, "StepRunner.Run", "no run of %s was seeded; call SeedStep", run.Program)
+}
+
+// stands refuses a step when another folder is at the scratch folder's path.
+func (r stepRunner) stands() error {
+	if r.w.folder(r.scope.Scratch.Dir) != r.folder {
+		return fmt.Errorf("%w: the scratch folder %s is no longer the folder the runner was bound to", port.ErrRefused, r.scope.Scratch.Dir)
+	}
+	return nil
 }
 
 // answer is the result seeded under key, or the test failed naming call.

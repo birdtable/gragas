@@ -9,7 +9,7 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./changelog.stories.tsx";
 import { ChangelogRegion, type ChangelogRegionProps } from "./changelog.tsx";
-import { bareBundle, bundleOf } from "./fixture.ts";
+import { barePage, fixturePage } from "./fixture.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -113,7 +113,9 @@ describe("the default story", () => {
 
   test("shows one row per change, with its action and its remedy", () => {
     shown = render(draw(args("Default")));
-    expect(changes()).toHaveLength(bundleOf().changelog.length);
+    expect(changes()).toHaveLength(
+      fixturePage().documents.changelog.flatMap((r) => r.entries).length,
+    );
     const wrap = releases()[2]?.querySelector('[data-part="changelog-change"]');
     expect(wrap?.textContent).toContain(
       "Wrap every error a service returns with what was being done.",
@@ -191,7 +193,7 @@ describe("the retired story", () => {
   test("a filter that matches nothing says so", () => {
     shown = render(
       draw({
-        region: { state: "ready", file: "bundle.json", value: bundleOf() },
+        region: { state: "ready", file: "rows.json", value: fixturePage() },
         filters: { change: "retired" },
         onRetry: () => undefined,
       }),
@@ -212,14 +214,39 @@ describe("the other states", () => {
     expect(shown.container.textContent).toContain("no changes");
   });
 
-  test("a bundle with no change recorded says no changes", () => {
+  test("a release with no change recorded says no changes", () => {
     shown = render(
       draw({
-        region: { state: "ready", file: "bundle.json", value: bareBundle() },
+        region: { state: "ready", file: "rows.json", value: barePage() },
         onRetry: () => undefined,
       }),
     );
     expect(shown.container.textContent).toContain("no changes");
+    expect(releases()).toHaveLength(0);
+  });
+
+  test("a rulebook with no release says there is none yet, and draws no error", () => {
+    const page = fixturePage();
+    const documents = {
+      changelog: [],
+      health: [],
+      proof: [],
+      rule_maps: [],
+      presets: [],
+      checkers: [],
+    };
+    shown = render(
+      draw({
+        region: {
+          state: "ready",
+          file: "rows.json",
+          value: { ...page, documents },
+        },
+        onRetry: () => undefined,
+      }),
+    );
+    expect(shown.container.textContent).toContain("There is no release yet.");
+    expect(shown.container.querySelector("button")).toBeNull();
     expect(releases()).toHaveLength(0);
   });
 

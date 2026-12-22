@@ -26,6 +26,7 @@ const ruleObservations = [
   "not held",
   "not observed",
   "as-set",
+  "excluded",
 ] as const;
 export type RuleObservation = (typeof ruleObservations)[number];
 
@@ -53,7 +54,7 @@ export interface HereRule {
   readonly marks: PerRule["marks"];
   readonly observation: RuleObservation;
   readonly provenance: PerRule["provenance"];
-  /** The rule is not in the bundle the page shows: a report from another release. */
+  /** The rule is not among the page's: a report from another release. */
   readonly otherRelease: boolean;
 }
 
@@ -69,16 +70,16 @@ export interface HereView {
   readonly entries: readonly HereEntry[];
   readonly sections: readonly HereSection[];
   readonly waivers: Report["waivers"];
-  /** Both releases when the report's differs from the bundle's, else null. */
+  /** Both releases when the report's differs from the page's, else null. */
   readonly otherRelease: {
     readonly report: string;
-    readonly bundle: string;
+    readonly page: string;
   } | null;
 }
 
 export function hereView(
   report: Report,
-  bundle: {
+  page: {
     readonly release: string;
     readonly rules: ReadonlySet<string>;
   } | null,
@@ -98,8 +99,8 @@ export function hereView(
         };
   });
   const other =
-    bundle !== null && bundle.release !== report.release.version
-      ? { report: report.release.version, bundle: bundle.release }
+    page !== null && page.release !== report.release.version
+      ? { report: report.release.version, page: page.release }
       : null;
   const sections = report.sections.map((s) => ({
     label: s.name === "" ? s.manifest : s.name,
@@ -110,7 +111,7 @@ export function hereView(
       marks: r.marks,
       observation: shownAs(r.observation),
       provenance: r.provenance,
-      otherRelease: other !== null && bundle?.rules.has(r.rule) !== true,
+      otherRelease: other !== null && page?.rules.has(r.rule) !== true,
     })),
   }));
   return {

@@ -51,7 +51,7 @@ func addressFault(flag, value string) string {
 		if _, left := ShownArgs([]string{flag, value}); !left {
 			return ""
 		}
-		if at := urlAt(value); at >= 0 && flag != "--from" { // a release's source is judged whole
+		if at := max(urlAt(value), listAt(flag, value)); at >= 0 && flag != "--from" { // a release's source is judged whole
 			value = value[at:]
 		}
 		return model.SecretFault(value)
@@ -86,6 +86,23 @@ func ShownFile(name string) string {
 		return notShown
 	}
 	return name
+}
+
+// ShownPieces is pieces, some of the pieces all that a typed value was cut in,
+// as an answer repeats them: as they are where every one of all is letters,
+// digits, hyphens, dots, underscores and slashes alone, and else one word for
+// the lot. A cut address is no address any more, so its pieces are judged by
+// their letters: the piece that holds its colon or its @ hides them all.
+func ShownPieces(pieces, all []string) []string {
+	plain := func(r rune) bool {
+		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-._/", r)
+	}
+	for _, piece := range all {
+		if strings.ContainsFunc(strings.TrimSpace(piece), func(r rune) bool { return !plain(r) }) {
+			return []string{notShown}
+		}
+	}
+	return pieces
 }
 
 // typedFile is what a refusal calls the file name, as typedFolder does a

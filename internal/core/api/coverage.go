@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -175,3 +176,23 @@ func CoverageSARIF(c model.Coverage, tag string) ([]byte, error) {
 // UpstreamNotReady is a flattened set in a version newer than the engine reads,
 // as the command package names it.
 type UpstreamNotReady = contract.UpstreamNotReady
+
+// upstreamFiles are the rulebook's flattened sets as a release carries them,
+// each as it stands at upstream/<tool>.flat.json, where coverage in a project
+// reads it. Only a file the reader takes is carried.
+func upstreamFiles(tree port.Tree, root model.Root, dir string) ([]model.File, error) {
+	sets, err := readUpstream(tree, root, dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []model.File
+	for _, tool := range slices.Sorted(maps.Keys(sets)) {
+		at := path.Join("upstream", tool+upstreamSuffix)
+		data, err := tree.Read(root, path.Join(dir, at))
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", at, err)
+		}
+		out = append(out, model.File{Path: at, Data: data})
+	}
+	return out, nil
+}

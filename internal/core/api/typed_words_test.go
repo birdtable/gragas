@@ -1,7 +1,9 @@
 package coreapi_test
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -108,6 +111,191 @@ func TestAReleasesFoldersNameNoAddress(t *testing.T) {
 			}
 			if said := refusedWith(nil, err); said == "" || strings.Contains(said, word) != (typed == "/none/made-up") {
 				t.Errorf("%s %s says %q, want a refusal that names a path and no address", flag, typed, said)
+			}
+		}
+	}
+}
+
+// failsBelow is a tree and a remote whose answer to one step on the folder at
+// is a disk's error, which names the folder as it was typed.
+type failsBelow struct {
+	port.Tree
+	port.Remote
+	typed, step string
+	at          model.Root
+	lists       int
+}
+
+func (f *failsBelow) fail(step string) error {
+	if step != f.step {
+		return nil
+	}
+	return fmt.Errorf("the step failed: %w", &fs.PathError{Op: "open", Path: f.typed + "/index.js", Err: fs.ErrPermission})
+}
+
+func (f *failsBelow) Open(dir string) (model.Root, error) {
+	if dir == f.typed {
+		return f.at, nil
+	}
+	return f.Tree.Open(dir)
+}
+
+func (f *failsBelow) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	if root == f.at {
+		f.lists++
+		if err := f.fail(fmt.Sprintf("list %d", f.lists)); err != nil {
+			return nil, err
+		}
+	}
+	return f.Tree.List(root, dir, scope)
+}
+
+func (f *failsBelow) Read(root model.Root, p string) ([]byte, error) {
+	if err := f.fail("read"); err != nil && root == f.at {
+		return nil, err
+	}
+	return f.Tree.Read(root, p)
+}
+
+func (f *failsBelow) ReadWithin(root model.Root, p string, max int64, names port.Names) ([]byte, error) {
+	if err := f.fail("read within"); err != nil && root == f.at {
+		return nil, err
+	}
+	return f.Tree.ReadWithin(root, p, max, names)
+}
+
+func (f *failsBelow) Within(root model.Root, abs string) (string, error) {
+	if err := f.fail("within"); err != nil {
+		return "", err
+	}
+	return f.Tree.Within(root, abs)
+}
+
+func (f *failsBelow) SumFiles(ctx context.Context, root model.Root) (model.TreeSum, error) {
+	if err := f.fail("sum"); err != nil && root == f.at {
+		return model.TreeSum{}, err
+	}
+	return f.Remote.SumFiles(ctx, root)
+}
+
+// TestACheckerFolderThatOpensAndCannotBeReadIsNamedAsTyped: a checker's folder
+// that is there and then can't be listed, read or summed is named with the
+// system's error where it is a path, and is not repeated where it is an
+// address, by the error neither: the cause alone is said. Planted failure: the
+// error of each step printed as it came.
+func TestACheckerFolderThatOpensAndCannotBeReadIsNamedAsTyped(t *testing.T) {
+	t.Parallel()
+	for typed, shown := range map[string]bool{"https://someone:made-up@host.example/r": false, "someone:made-up@host.example/r": false, "/none/made-up": true} {
+		for _, step := range []string{"list 1", "list 2", "read", "sum"} {
+			w, ask := ownerWorld(t, "package wrap\n")
+			p := w.Ports()
+			f := &failsBelow{Tree: p.Tree, Remote: p.Remote, typed: typed, step: step, at: model.Root(ask.Inputs.Checkers[0].Dir)}
+			p.Tree, p.Remote = f, f
+			ask.Inputs.Checkers[0].Dir = typed
+			_, err := coreapi.PlanRelease(t.Context(), p, ask)
+			if !errors.Is(err, fs.ErrPermission) || strings.Contains(err.Error(), "made-up") != shown {
+				t.Errorf("%s fails below %s: %v, want the cause, and the folder named: %t", step, typed, err, shown)
+			}
+		}
+	}
+}
+
+// TestAFolderThatOpensAndCannotBeReadIsNamedAsTyped: the same of each other
+// command that reads a folder a person typed: a plugin's, the source of an
+// upgrade and the release before. Planted failure: the error of each step
+// printed as it came.
+func TestAFolderThatOpensAndCannotBeReadIsNamedAsTyped(t *testing.T) {
+	t.Parallel()
+	const bundle = "/work/repo/vendor/standin/1.0.0"
+	type command struct {
+		at    model.Root
+		steps []string
+		run   func(ctx context.Context, root model.Root, p port.Ports, typed string) string
+	}
+	upgrade := func(ref string) func(context.Context, model.Root, port.Ports, string) string {
+		return func(ctx context.Context, root model.Root, p port.Ports, typed string) string {
+			_, r, err := coreapi.PluginUpgradeFrom(ctx, p, typed, ref, upAsk(root, "gragas plugin upgrade", "up-x"))
+			return refusedWith(r, err)
+		}
+	}
+	for name, c := range map[string]command{
+		"plugin add": {bundle, []string{"within", "list 1", "read within"}, func(ctx context.Context, root model.Root, p port.Ports, typed string) string {
+			_, r, err := coreapi.PluginAddFrom(ctx, p, typed, addAsk(root, "run-x").Ask)
+			return refusedWith(r, err)
+		}},
+		"plugin upgrade":            {"/work/src", []string{"list 1", "list 2", "read within", "within"}, upgrade("standin")},
+		"plugin upgrade, a version": {"/work/src", []string{"list 1", "read within", "within"}, upgrade("standin@1.1.0")},
+		"plugin test": {bundle, []string{"read", "list 1", "list 2"}, func(ctx context.Context, _ model.Root, p port.Ports, typed string) string {
+			_, err := coreapi.PluginTest(ctx, p, typed)
+			return refusedWith(nil, err)
+		}},
+	} {
+		for typed, shown := range map[string]bool{"https://someone:made-up@host.example/r": false, "someone:made-up@host.example/r": false, "/none/made-up": true} {
+			for _, step := range c.steps {
+				w := porttest.NewWorld(t)
+				w.Seed(bundle, bundleSeed())
+				upSource(w, "/work/src", map[string]string{"1.1.0": grantsNew})
+				root := w.Seed("/work/repo", map[string]string{"keep": "k"})
+				p := w.Ports()
+				p.Tree = &failsBelow{Tree: p.Tree, typed: typed, step: step, at: c.at}
+				if said := c.run(t.Context(), root, p, typed); !strings.Contains(said, fs.ErrPermission.Error()) || strings.Contains(said, "made-up") != shown {
+					t.Errorf("%s, %s fails below %s: %q, want the cause, and the folder named: %t", name, step, typed, said, shown)
+				}
+			}
+		}
+	}
+}
+
+// TestARecordingsFolderThatCannotBeReadIsNamedAsTyped: the same of plugin
+// record, up to the plan of what it writes.
+func TestARecordingsFolderThatCannotBeReadIsNamedAsTyped(t *testing.T) {
+	t.Parallel()
+	for typed, shown := range map[string]bool{"https://someone:made-up@host.example/r": false, "someone:made-up@host.example/r": false, "/none/made-up": true} {
+		for _, step := range []string{"within", "read", "list 1"} {
+			w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil })
+			p := w.Ports()
+			p.Tree = &failsBelow{Tree: p.Tree, typed: typed, step: step, at: "/repo/author/p/1.0.0"}
+			ask := coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record"), Dir: typed, Op: "entries", Apply: true}
+			_, r, err := coreapi.PluginRecord(t.Context(), p, ask)
+			if said := refusedWith(r, err); !strings.Contains(said, fs.ErrPermission.Error()) || strings.Contains(said, "made-up") != shown {
+				t.Errorf("%s fails below %s: %q, want the cause, and the folder named: %t", step, typed, said, shown)
+			}
+		}
+	}
+}
+
+// TestThePreviousReleaseThatCannotBeReadIsNamedAsTyped: the same of release
+// --previous.
+func TestThePreviousReleaseThatCannotBeReadIsNamedAsTyped(t *testing.T) {
+	t.Parallel()
+	for typed, shown := range map[string]bool{"https://someone:made-up@host.example/r": false, "someone:made-up@host.example/r": false, "/none/made-up": true} {
+		w, ask := ownerWorld(t, "package wrap\n")
+		p := w.Ports()
+		p.Tree = &failsBelow{Tree: p.Tree, typed: typed, step: "read", at: w.Seed("/before", map[string]string{"keep": "k"})}
+		ask.Previous = typed
+		_, err := coreapi.PlanRelease(t.Context(), p, ask)
+		if said := refusedWith(nil, err); !strings.Contains(said, fs.ErrPermission.Error()) || strings.Contains(said, "made-up") != shown {
+			t.Errorf("a read fails below %s: %q, want the cause, and the folder named: %t", typed, said, shown)
+		}
+	}
+}
+
+// TestAPluginIsNotNamedByAnAddress: a plugin is named by the last two names of
+// its folder's path. Where the folder was typed as an address that holds a
+// login there, plugin add and plugin record say that it is no plugin's folder,
+// without a piece of it. Planted failure: the plugin named by them.
+func TestAPluginIsNotNamedByAnAddress(t *testing.T) {
+	t.Parallel()
+	for _, typed := range []string{"https://someone:made-up@host.example/1.0.0", "someone:made-up@host.example/1.0.0", "https://someone:made/up@host.example/1.0.0", "https://someone:made/up@host.example"} {
+		w, root := recordWorld(t, nil)
+		at := w.Seed(path.Join("/work", typed), bundleSeed())
+		p := w.Ports()
+		p.Tree = typedAs{Tree: p.Tree, typed: typed, at: at}
+		_, r, err := coreapi.PluginAddFrom(t.Context(), p, typed, addAsk(root, "run-x").Ask)
+		_, rec, rerr := coreapi.PluginRecord(t.Context(), p, coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record"), Dir: typed, Op: "entries"})
+		for name, said := range map[string]string{"add": refusedWith(r, err), "record": refusedWith(rec, rerr)} {
+			if !strings.Contains(said, "is not <name>/<version>") || strings.Contains(said, "made") || strings.Contains(said, "up@") {
+				t.Errorf("plugin %s of %s says %q, want that it is no plugin's folder, without a piece of it", name, typed, said)
 			}
 		}
 	}

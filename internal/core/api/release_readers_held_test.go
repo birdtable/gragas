@@ -151,7 +151,7 @@ func emptyTables(query string) model.StoreRows {
 		rows.Columns = append(rows.Columns, path.Ext("." + words[len(words)-1])[1:])
 	}
 	if strings.Fields(from)[0] == "rulebook" {
-		rows.Rows = [][]any{{"base", "example", "1.1.0", "en", "0.9.0", "https://docs.example", nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT", int64(40), int64(0), int64(2), int64(180), true, false}}
+		rows.Rows = [][]any{{"base", "example", "1.1.0", "en", "0.9.0", "https://docs.example", nil, nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT", int64(40), int64(0), int64(2), int64(180), true, false}}
 	}
 	return rows
 }
@@ -200,5 +200,11 @@ func TestAFolderGoneSinceTheWalkIsRefused(t *testing.T) {
 	}
 	if err := coreapi.StatHeld(w.Ports().Tree, root, sum, "check"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a folder the walk never had: err = %v, want it not there", err)
+	}
+	if err := coreapi.ReadHeld(w.Ports().Tree, root, sum, "checkers", 0); !errors.As(err, new(*release.Refused)) {
+		t.Errorf("the folder that went, asked by a read of no bytes: err = %v, want the release refused", err)
+	}
+	if err := coreapi.ReadHeld(w.Ports().Tree, root, sum, "check", 0); !errors.Is(err, fs.ErrNotExist) || errors.As(err, new(*release.Refused)) {
+		t.Errorf("a folder the walk never had, asked by a read of no bytes: err = %v, want it not there", err)
 	}
 }

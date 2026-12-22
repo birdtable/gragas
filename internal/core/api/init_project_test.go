@@ -68,8 +68,8 @@ func newProjectInit(t *testing.T, w *porttest.World, root model.Root, f coreapi.
 // the lock, the lock naming the release and the digest of its bundle and
 // holding no yes, and appends the yes to the project's history as its first
 // line: who, when, the plan that was accepted and the command. The folder
-// holds no other file than those four.
-// Planted failure: a file written outside the four, a yes in the lock, or a
+// holds no other file than those four and the .gitignore of the state file.
+// Planted failure: a file written outside them, a yes in the lock, or a
 // history without the plan's line.
 func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingElse(t *testing.T) {
 	t.Parallel()
@@ -116,7 +116,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Error("no state file written")
 	}
 	for _, p := range filesOf(t, w, root) {
-		if !slices.Contains([]string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
+		if !slices.Contains([]string{".gragas/.gitignore", ".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
 			t.Errorf("init wrote %s, which the plan does not name", p)
 		}
 	}

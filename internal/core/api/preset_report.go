@@ -36,4 +36,10 @@ type PresetReport struct {
 	Compared    int               `json:"compared"`
 	Owned       []string          `json:"owned,omitempty"`
 	HandWritten []string          `json:"hand_written,omitempty"`
+	// Notes say what of the upstream lists is not written, and why.
+	Notes []string `json:"notes,omitempty"`
+	// lists and listNotes are what ReadUpstreamLists read, for the change that
+	// writes them.
+	lists     []PresetFile
+	listNotes []string
 }

@@ -8,7 +8,7 @@ import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { bundleOf } from "./fixture.ts";
+import { fixturePage } from "./fixture.ts";
 import * as stories from "./relations.stories.tsx";
 import { RelationsRegion, type RelationsRegionProps } from "./relations.tsx";
 
@@ -50,8 +50,8 @@ const draw = (props: RelationsRegionProps): ReactElement =>
   createElement(RelationsRegion, props);
 const ready = (): RelationsRegionProps["region"] => ({
   state: "ready",
-  file: "bundle.json",
-  value: bundleOf(),
+  file: "rows.json",
+  value: fixturePage,
 });
 
 async function violations(): Promise<string[]> {
@@ -153,7 +153,7 @@ describe("the default story", () => {
   });
 });
 
-describe("an address the bundle cannot answer", () => {
+describe("an address the rows cannot answer", () => {
   test("a kind that is not one says so", () => {
     shown = render(
       draw({ ...args("Default"), region: ready(), kind: "banana", id: "x" }),
@@ -164,7 +164,7 @@ describe("an address the bundle cannot answer", () => {
     ).toBeNull();
   });
 
-  test("an entity the bundle lacks says so", () => {
+  test("an entity the rows lack says so", () => {
     shown = render(
       draw({
         ...args("Default"),

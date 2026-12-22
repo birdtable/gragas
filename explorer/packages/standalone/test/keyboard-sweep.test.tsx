@@ -7,7 +7,7 @@
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { commands, page, userEvent } from "vitest/browser";
+import { commands, page, server, userEvent } from "vitest/browser";
 import {
   afterAll,
   afterEach,
@@ -17,14 +17,27 @@ import {
   onTestFinished,
   test,
 } from "vitest";
+import * as z from "zod";
 import { themes } from "../../core/test/render.tsx";
+import atlasText from "../../../conformance/atlas.json?raw";
 import { tab } from "../../core/test/tab.ts";
 import { close, open, views } from "./open-view.tsx";
 
-const widths = [1440, 390] as const;
-const drawings = themes.flatMap((theme) =>
+// WebKit on Windows passes over links with Tab, with Alt held too (run
+// 51123107415), so no walk can be made there. Chromium on Windows and WebKit on
+// Linux and macOS walk every view, and no Safari exists for Windows.
+const noTabToLinks = server.browser === "webkit" && server.platform === "win32";
+
+const AtlasSchema = z.object({
+  widths: z.array(z.number()),
+  schemes: z.array(z.string()),
+});
+const atlas = AtlasSchema.parse(JSON.parse(atlasText));
+const widths = atlas.widths;
+const schemes = z.array(z.enum(themes)).parse(atlas.schemes);
+const drawings = schemes.flatMap((theme) =>
   widths
-    .filter((width) => theme !== "dark" || width === 1440)
+    .filter((width) => theme !== "dark" || width === widths[0])
     .map((width) => ({ theme, width })),
 );
 
@@ -172,16 +185,56 @@ afterAll(async () => {
   await page.viewport(414, 896);
 });
 
+// The skip's own watch, on a page of nothing of ours: Tab, or Tab with Alt
+// held, reaches its one link. Expected to fail where the walks are skipped, so
+// a pin that mends either press turns it red; then the skip, this mark and the
+// note in tools.yaml go together. The button is its control: an expected failure
+// hides any other error too, and the same presses reach a button everywhere.
+describe("a plain page", () => {
+  async function reaches(tag: "a" | "button"): Promise<boolean> {
+    const sheets = [...document.styleSheets].filter((s) => !s.disabled);
+    for (const s of sheets) s.disabled = true;
+    const start = document.createElement("div");
+    start.tabIndex = -1;
+    const target = document.createElement(tag);
+    target.textContent = "target";
+    if (target instanceof HTMLAnchorElement) target.href = "#target";
+    document.body.replaceChildren(start, target);
+    onTestFinished(() => {
+      start.remove();
+      target.remove();
+      for (const s of sheets) s.disabled = false;
+    });
+    for (const press of ["{Tab}", "{Alt>}{Tab}{/Alt}"]) {
+      start.focus();
+      await userEvent.keyboard(press);
+      if (document.activeElement === target) return true;
+    }
+    return false;
+  }
+
+  test("Tab reaches its link", { fails: noTabToLinks }, async () => {
+    expect(await reaches("a")).toBe(true);
+  });
+
+  test("Tab reaches its button", async () => {
+    expect(await reaches("button")).toBe(true);
+  });
+});
+
 describe("by keyboard", () => {
   for (const view of views) {
     for (const { theme, width } of drawings) {
-      test(`${view} in ${theme} at ${String(width)}`, async () => {
-        await page.viewport(width, 900);
-        document.documentElement.dataset["theme"] = theme;
-        await open(view);
-        expect(controls().length).toBeGreaterThan(0);
-        expect(await walk()).toEqual([]);
-      });
+      test.skipIf(noTabToLinks)(
+        `${view} in ${theme} at ${String(width)}`,
+        async () => {
+          await page.viewport(width, 900);
+          document.documentElement.dataset["theme"] = theme;
+          await open(view);
+          expect(controls().length).toBeGreaterThan(0);
+          expect(await walk()).toEqual([]);
+        },
+      );
     }
   }
 
@@ -263,7 +316,7 @@ describe("plants", () => {
     });
   }
 
-  test("a control that holds Tab is found", async () => {
+  test.skipIf(noTabToLinks)("a control that holds Tab is found", async () => {
     await planted(
       <button
         type="button"
@@ -280,7 +333,7 @@ describe("plants", () => {
     );
   });
 
-  test("a control with no ring is found", async () => {
+  test.skipIf(noTabToLinks)("a control with no ring is found", async () => {
     await planted(
       <button type="button" className="plant-bare">
         bare
@@ -290,27 +343,33 @@ describe("plants", () => {
     expect(await walk()).toEqual(['no focus ring: button "bare"']);
   });
 
-  test("a control drawn at no opacity is found", async () => {
-    await planted(
-      <div className="plant-faded">
-        <button type="button">faded</button>
-      </div>,
-      ".plant-faded { opacity: 0 }",
-    );
-    expect(await walk()).toEqual(['not drawn: button "faded"']);
-  });
+  test.skipIf(noTabToLinks)(
+    "a control drawn at no opacity is found",
+    async () => {
+      await planted(
+        <div className="plant-faded">
+          <button type="button">faded</button>
+        </div>,
+        ".plant-faded { opacity: 0 }",
+      );
+      expect(await walk()).toEqual(['not drawn: button "faded"']);
+    },
+  );
 
-  test("a ring cut off by its container is found", async () => {
-    await planted(
-      <div className="plant-tight">
-        <button type="button">tight</button>
-      </div>,
-      ".plant-tight { overflow: hidden; inline-size: max-content }",
-    );
-    expect(await walk()).toEqual(['ring clipped: button "tight"']);
-  });
+  test.skipIf(noTabToLinks)(
+    "a ring cut off by its container is found",
+    async () => {
+      await planted(
+        <div className="plant-tight">
+          <button type="button">tight</button>
+        </div>,
+        ".plant-tight { overflow: hidden; inline-size: max-content }",
+      );
+      expect(await walk()).toEqual(['ring clipped: button "tight"']);
+    },
+  );
 
-  test("a control under a bar is found", async () => {
+  test.skipIf(noTabToLinks)("a control under a bar is found", async () => {
     await planted(
       <>
         <a href="#/rules">under</a>

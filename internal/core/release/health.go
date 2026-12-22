@@ -46,6 +46,10 @@ type HealthTruth struct {
 	// blocked or unproven. Attention is derived from it and the book, not from
 	// the attention listing, whose kinds are not the contract's seven.
 	Held []model.Held
+	// ProofComplete is a grid that holds every cell prove wrote: none was
+	// left out as older than what it was proven on. Without it the pass
+	// rate has no value, or it would be the share of what is left.
+	ProofComplete bool
 }
 
 // HealthNumber is one of the seven numbers. A number that cannot be
@@ -118,7 +122,7 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 	set.Numbers = []HealthNumber{
 		rulesHeld(truth.Coverage, live),
 		entriesExplained(truth.Coverage),
-		proofPassRate(grid),
+		proofPassRate(grid, truth.ProofComplete),
 		completeness(active, history),
 		reviewCurrency(live, date),
 		attentionSize(book.Rules, truth.Held, history, date),
@@ -182,7 +186,11 @@ func entriesExplained(c model.Coverage) HealthNumber {
 
 // proofPassRate: proof results pass over those that ran, pass and fail. A cell
 // not run or reviewed did not run, and a review is a person's, not a tool's.
-func proofPassRate(g model.ProofGrid) HealthNumber {
+// A grid with a cell left out has no value.
+func proofPassRate(g model.ProofGrid, complete bool) HealthNumber {
+	if !complete {
+		return HealthNumber{Name: HealthProofPassRate, Reason: model.HealthStaleProof}
+	}
 	pass, ran := 0, 0
 	for _, c := range g.Cells {
 		switch c.Result {

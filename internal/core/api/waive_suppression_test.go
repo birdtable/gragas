@@ -60,3 +60,32 @@ func TestWaiveOfARuleThatBindsNothingOpensNoPlugin(t *testing.T) {
 		t.Errorf("a plugin was opened %d times for a rule that binds nothing", n)
 	}
 }
+
+// TestWaivePrintsTheToolsRuleName: {rule} is the entry up to its last
+// separator, and two settings of one rule are one line.
+func TestWaivePrintsTheToolsRuleName(t *testing.T) {
+	t.Parallel()
+	w, root := wiringWorld(t)
+	named := wiringPlugin("lint-a", nil)
+	sep := ":"
+	named.Facts.Waive = &plugin.Waive{Comment: "// off {rule} {waiver}", NameSeparator: &sep}
+	named.Facts.Needs = []string{plugin.FeatureWaiveRule}
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint-a", Version: "1.0.0"}, named)
+	g := project.Waived{
+		Waiver: model.Waiver{ID: "w-3", Rule: "go.errors.1"},
+		Bindings: []model.Binding{
+			{Tool: "lint-a", Key: "revive:exported"},
+			{Tool: "lint-a", Key: "revive:var-naming"},
+			{Tool: "lint-a", Key: "plain"},
+			{Tool: "lint-a", Key: "@scope/a:b:max"},
+		},
+	}
+	got, err := coreapi.SuppressionLines(t.Context(), w.Ports().Plugins, root, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"lint-a: // off revive w-3", "lint-a: // off plain w-3", "lint-a: // off @scope/a:b w-3"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("SuppressionLines =\n%q\nwant\n%q", got, want)
+	}
+}

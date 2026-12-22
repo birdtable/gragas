@@ -284,6 +284,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   min_engine VARCHAR CHECK (min_engine <> ''),
   docs_url VARCHAR CHECK (docs_url <> ''),
   explorer_url VARCHAR CHECK (explorer_url <> ''),
+  docs_profile VARCHAR CHECK (docs_profile <> ''),
   statement_words BIGINT NOT NULL CHECK (statement_words >= 0),
   reasoning_words BIGINT NOT NULL CHECK (reasoning_words >= 0),
   contribution VARCHAR NOT NULL CHECK (contribution IN ('open', 'proposals', 'closed')),
@@ -294,6 +295,8 @@ CREATE TABLE IF NOT EXISTS rulebook (
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
   size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
   copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
+  agents_max_file_bytes BIGINT CHECK (agents_max_file_bytes >= 1),
+  review_max_file_bytes BIGINT CHECK (review_max_file_bytes >= 1),
   licence_rules VARCHAR NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code VARCHAR CHECK (licence_checker_code <> ''),
   licence_presets VARCHAR CHECK (licence_presets <> ''),
@@ -310,6 +313,7 @@ COMMENT ON COLUMN rulebook.version IS 'the release the files are';
 COMMENT ON COLUMN rulebook.min_engine IS 'the oldest engine that reads the release';
 COMMENT ON COLUMN rulebook.docs_url IS 'the base of the published pages, display only';
 COMMENT ON COLUMN rulebook.explorer_url IS 'the base of the explorer''s pages, display only';
+COMMENT ON COLUMN rulebook.docs_profile IS 'the docs profile taken when none is asked for';
 COMMENT ON COLUMN rulebook.statement_words IS 'the most words a statement has, 0 for the engine''s own';
 COMMENT ON COLUMN rulebook.reasoning_words IS 'the most words a rule''s reasoning has, 0 for the engine''s own';
 COMMENT ON COLUMN rulebook.contribution IS 'how it takes changes from others';
@@ -320,6 +324,8 @@ COMMENT ON COLUMN rulebook.trial_releases IS 'the releases a rule is on trial fo
 COMMENT ON COLUMN rulebook.review_days IS 'the days between reviews of a rule';
 COMMENT ON COLUMN rulebook.size_guard_tokens IS 'the size guard of an answer, in tokens; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.copy_threshold_rows IS 'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
+COMMENT ON COLUMN rulebook.agents_max_file_bytes IS 'the most bytes of the agent index and of each rule file for agents; left out: gragas''s own';
+COMMENT ON COLUMN rulebook.review_max_file_bytes IS 'the most bytes of each file written for a reviewer; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.licence_rules IS 'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS 'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS 'the licence of the presets';

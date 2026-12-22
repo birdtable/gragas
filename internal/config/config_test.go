@@ -719,6 +719,7 @@ func TestProjectPathMakesEachFile(t *testing.T) {
 		config.ProjectPresets:   ".gragas/presets/golangci/",
 		config.ProjectSettings:  ".gragas/settings.json",
 		config.ProjectState:     ".gragas/state.json",
+		config.ProjectChecks:    ".gragas/checks.json",
 		config.ProjectManifest:  "svc/api/.gragas/manifest.json",
 	}
 	of := map[config.ProjectFile]string{config.ProjectPresets: "golangci", config.ProjectManifest: "svc/api"}

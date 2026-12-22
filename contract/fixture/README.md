@@ -12,10 +12,11 @@ generated: the meaning of each field was written by hand, and `jq -S --indent
 | `bundle.json` | bundle | `fixture-base` 1.2.0: its rules, bindings, sources, decisions, history, the release with its tested set and health, the proof grid, the rule map and the rendering manifest |
 | `changelog.json` | changelog | the three releases, 1.0.0, 1.1.0 and 1.2.0, each rule and term entry with its consumer action and remedy |
 | `report-clean.json` | report | the clean project: pinned to 1.2.0, every entry held, one live waiver and one baseline, no drift |
-| `report-weakened.json` | report | the weakened project: a weaker, an absent and an unmapped entry, an edited copy and an edited rendering, an expired waiver, a grown baseline, a withdrawn release |
+| `report-weakened.json` | report | the weakened project: a weaker, an absent and an unmapped entry, an edited copy, a missing, an edited and a stale rendering, an expired waiver, a grown baseline, a withdrawn release |
 | `plan.json` | plan | the plan of the clean project's `init` (the digest its `yes` row names) |
 | `sarif.json` | SARIF | the weakened project's findings, with the engine's extension |
 | `proposal.json` | proposal | one open proposal to bind `go.errors.1` more tightly |
+| `rendering-manifest.json` | rendering manifest | one page of a docs export, with a field its profile left out and the credit for its rules |
 | `pages/` | renderings | the sample pages the bundle's rendering manifest hashes (see Renderings) |
 
 `internal/host/jsonschema/contractschema_test.go` validates each against its real schema; `internal/core/contract/fixture_test.go` holds them to this page: each

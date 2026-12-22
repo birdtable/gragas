@@ -189,7 +189,11 @@ func (r *projectRead) pairFiles(id model.RuleID) ([]model.LockFile, error) {
 func (r *projectRead) example(at pairPlace, files []model.LockFile, n int, side string) (text model.PairText, why string) {
 	var of []model.LockFile
 	for _, f := range files {
-		if _, m, file, _ := proof.PairFile(f.Path); m == n && strings.HasPrefix(file, side+".") {
+		_, m, file, _ := proof.PairFile(f.Path)
+		if m == n && strings.HasPrefix(file, side+"/") {
+			return model.PairText{}, fmt.Sprintf("the release holds its %s side as a folder of files, which is not shown: read it under %s%s/", side, strings.TrimSuffix(f.Path, file), side)
+		}
+		if m == n && strings.HasPrefix(file, side+".") {
 			of = append(of, f)
 		}
 	}

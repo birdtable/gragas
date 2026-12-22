@@ -14,6 +14,8 @@ import (
 // Query asks the rulebook of the working folder (coreapi.Query).
 func (k kitSession) Query(ctx context.Context, q model.QueryAsk) (model.QueryAnswer, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.QueryAnswer, error) {
+		// rule_trials counts a rule's releases by the release tags.
+		p.History = k.queryHistory()
 		return coreapi.Query(ctx, p, r, k.s.p.Config.NamesFile, k.s.p.Contract, q)
 	})
 }
@@ -23,13 +25,19 @@ func (k kitSession) Query(ctx context.Context, q model.QueryAsk) (model.QueryAns
 func (k kitSession) QueryProject(ctx context.Context, q model.QueryAsk) (model.QueryAnswer, error) {
 	return inProjectOf(ctx, k, "query", func(ctx context.Context, p port.Ports, here string) (model.QueryAnswer, error) {
 		// The facts are of the files HEAD holds, so the project's git is read.
-		h, err := k.s.p.History("query")
-		if err != nil {
-			h = NoHistory{Err: err}
-		}
-		p.History = h
+		p.History = k.queryHistory()
 		return coreapi.QueryProject(ctx, p, here, pinPath, q, k.projectAsk(here))
 	})
+}
+
+// queryHistory is the history a query reads: one that answers why, where no
+// git can be opened.
+func (k kitSession) queryHistory() port.History {
+	h, err := k.s.p.History("query")
+	if err != nil {
+		return NoHistory{Err: err}
+	}
+	return h
 }
 
 // SchemaTables lists the tables a query can name (coreapi.MaskedSchema).

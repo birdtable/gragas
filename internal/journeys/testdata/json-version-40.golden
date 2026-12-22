@@ -1,9 +1,10 @@
 {
-  "contract": "2.0",
+  "contract": "2.1",
   "version": "v1.2.3",
   "tag": "v1.2.3",
   "commit": "abc1234",
   "go": "go<version>",
   "target": "<target>",
-  "format": 3
+  "format": 3,
+  "explorer": "placeholder"
 }

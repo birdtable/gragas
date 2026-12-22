@@ -158,7 +158,7 @@ func (emptyStore[T]) Select(_ context.Context, query string, _ ...any) (model.St
 	}
 	// The rulebook table alone must hold its one row.
 	if strings.HasSuffix(query, " FROM rulebook") {
-		out.Rows = [][]any{{"base", "base", "1.0.0", "en", "0.1.0", nil, nil, "open", nil, "MIT", nil, "MIT",
+		out.Rows = [][]any{{"base", "base", "1.0.0", "en", "0.1.0", nil, nil, nil, "open", nil, "MIT", nil, "MIT",
 			int64(0), int64(0), int64(3), int64(90), false, false}}
 	}
 	return out, nil

@@ -11,11 +11,30 @@ const FeatureCacheVars = "cache-vars"
 // does not know the field would write the entry on.
 const FeatureOffEntries = "off-entries"
 
+// FeatureRefusalList says the engine reads refusals, every refusal of a preset,
+// in a plugin's error: a plugin sends the list to no engine whose requests
+// lack it, and an engine that did not say it takes a list as a broken answer.
+const FeatureRefusalList = "refusal-list"
+
 // FeatureToolBaseline is the feature a manifest needs to hold baseline, how
 // the engine counts the tool's own baseline file (spec S60): an engine without
 // it refuses the plugin at open, so no engine counts a file by a rule it does
 // not read.
 const FeatureToolBaseline = "tool-baseline"
+
+// FeaturePresetFiles is the feature a manifest needs to hold preset.more,
+// further preset files: an engine without it refuses the plugin at open, so no
+// engine writes a part of a preset and calls it whole.
+const FeaturePresetFiles = "preset-files"
+
+// FeatureWaiveRule is the feature a manifest needs to hold waive.name_separator
+// and {rule} in its waive comment: an engine without it refuses the plugin at
+// open and prints no comment with a hole left in it.
+const FeatureWaiveRule = "waive-rule"
+
+// FeaturePairTrees is the feature a manifest needs to hold pair_trees, a run
+// over a folder of fixtures: an engine without it refuses the plugin at open.
+const FeaturePairTrees = "pair-trees"
 
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.

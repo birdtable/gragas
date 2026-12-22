@@ -94,7 +94,7 @@ const explainGrid = `{
       "tool_version": "2.1.0"
     }
   ],
-  "contract": "2.0"
+  "contract": "2.2"
 }
 `
 

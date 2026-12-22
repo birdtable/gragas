@@ -68,7 +68,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		BaseRef:       "origin/main",
 		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", Baselines: ".gragas/baselines.json", State: ".gragas/state.json"},
 		WithdrawnDays: 30,
-		Engine:        "v" + string(fixtureBundleDoc(t).Versions.Engine),
+		Engine:        "v" + model.DocumentsEngine,
 	}
 	if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(a.Files)); err != nil {
 		t.Fatalf("the %s fixture's files beside the pin: %v", name, err)

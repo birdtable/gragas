@@ -8,7 +8,7 @@ What changes
   release 1.0.0 is the target: the newest the source lists, with no installed
   build found
   .gragas/pin.json moves from release 0.9.0 to 1.0.0, held to content_hash
-  t2:ad732fb580f77f4a31735c8debfcce447416c6fd220f36105ac94497e0aff523, which the
+  t2:d3cfd75ec661af6bd5deda6454b0aa94e27a9c730291ad87e66af8c8c7609e9c, which the
   source gives: the project holds no record of this release
   release 1.0.0 is not withdrawn, as the source's list says now
   rule std.errors.2: should to must
@@ -18,6 +18,7 @@ Consumer actions
   none is known: release 1.0.0 ships no changelog.json
 
 What is written where
+  .gragas/.gitignore: git does not take this machine's state file, state.json
   .gragas/pin.json: release 1.0.0 and its content_hash
   .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
   of each of its files

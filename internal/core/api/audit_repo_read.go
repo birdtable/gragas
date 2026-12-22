@@ -31,6 +31,9 @@ type take struct {
 	// Counted are the text's counted lines, none for a file the counts do
 	// not read.
 	Counted []audit.Counted
+	// Switches is what a linter config of the text switches on and off, nil
+	// for any other file.
+	Switches *audit.Switches
 }
 
 // takeOf is the take of one text, made while the caller still holds it.
@@ -41,6 +44,7 @@ func (a RepoAudit) takeOf(count func(audit.Doc) []audit.Counted, path, text stri
 	}
 	if a.counted(path) {
 		t.Counted = count(audit.Doc{Path: path, Text: text})
+		t.Switches = audit.SwitchesOf(audit.Doc{Path: path, Text: text}, countings(a.Counting), a.TOML)
 	}
 	return t
 }

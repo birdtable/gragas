@@ -47,6 +47,9 @@ func TestPinSchema(t *testing.T) {
 	for name, doc := range map[string]string{
 		"rulebook missing":      `{"source": "rulebook", "tags": ["part:base"], "format": 1}`,
 		"rulebook empty":        `{"rulebook": " ", "source": "rulebook", "tags": ["part:base"], "format": 1}`,
+		"rulebook an address":   `{"rulebook": "https://someone:made-up@host.example/r", "source": "rulebook", "tags": ["part:base"], "format": 1}`,
+		"rulebook a wide space": `{"rulebook": "\u00a0", "source": "rulebook", "tags": ["part:base"], "format": 1}`,
+		"tag a wide space":      `{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:\u00a0"], "format": 1}`,
 		"rulebook a number":     `{"rulebook": 3, "source": "rulebook", "tags": ["part:base"], "format": 1}`,
 		"source missing":        `{"rulebook": "fixture-base", "tags": ["part:base"], "format": 1}`,
 		"source empty":          `{"rulebook": "fixture-base", "source": "", "tags": ["part:base"], "format": 1}`,

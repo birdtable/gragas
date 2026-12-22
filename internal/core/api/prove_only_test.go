@@ -178,7 +178,7 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if none.Word != model.NotReady || none.Exists || none.File != proveGrid {
+	if none.Word != model.NotReady || none.Exists || none.Unaged || none.File != proveGrid {
 		t.Fatalf("a show before any run is %+v, want not ready, no grid at %s", none, proveGrid)
 	}
 	pw.steps.bad = ""
@@ -190,7 +190,7 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Word != model.Findings || !got.Exists || len(got.Cells) != 1 || got.Tested == nil {
+	if got.Word != model.Findings || !got.Exists || !got.Unaged || len(got.Cells) != 1 || got.Tested == nil {
 		t.Fatalf("a show after a failing run is %+v, want findings with the one cell and the tested set", got)
 	}
 	if !reflect.DeepEqual(proveRuns(t, pw), journal) {

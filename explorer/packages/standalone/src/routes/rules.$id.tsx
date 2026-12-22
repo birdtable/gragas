@@ -1,8 +1,6 @@
-// A rule by any name it has had: the address resolves to the current rule, and
-// the canonical address replaces the old one. A name no rule has gone by is
-// the not-found page.
-import { bundleQuery, currentRuleId, loadRoot } from "@gragas/core";
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+// A rule by its id. An id no rule has is the not-found page.
+import { loadRoot, ruleIsMissing, startRows } from "@gragas/core";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
@@ -12,17 +10,14 @@ const manifest = manifests.rule;
 export const Route = createFileRoute("/rules/$id")({
   validateSearch: manifest.search,
   beforeLoad: async ({ params, context }) => {
-    await loadRoot(context.client, context.source, false);
-    const loaded = await context.client
-      .query(bundleQuery(context.source))
-      .catch(() => null);
-    if (loaded === null) return;
-    const id = currentRuleId(loaded.value, params.id);
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's notFound and redirect are thrown by design
-    if (id === null) throw notFound();
-    if (id !== params.id) {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- see above
-      throw redirect({ to: "/rules/$id", params: { id }, replace: true });
+    // The bundle holds the history; the rows hold the rest of the rule.
+    await Promise.all([
+      loadRoot(context.client, context.source, false),
+      startRows(context.client, context.source),
+    ]);
+    if (await ruleIsMissing(context.client, context.source, params.id)) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's notFound is thrown by design
+      throw notFound();
     }
   },
   component: function RuleRoute(): ReactElement {

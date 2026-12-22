@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"time"
 
 	"github.com/birdtable/gragas/internal/core/link"
@@ -95,6 +96,8 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	}
 	in := project.StatusInput{
 		Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs,
+		// status opens no plugin, which comparing a proof's age takes
+		Unaged: got == nil && slices.ContainsFunc(grid.Cells, hasResult),
 	}
 	if ask.Files.State != "" {
 		in.StatePath = path.Join(l.Folder, ask.Files.State)

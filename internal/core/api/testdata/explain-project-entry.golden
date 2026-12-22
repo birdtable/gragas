@@ -1,6 +1,6 @@
 {
   "schema": 3,
-  "contract": "2.0",
+  "contract": "2.1",
   "command": "explain",
   "word": "done",
   "asked": "golangci-lint linters.errorlint",
@@ -20,7 +20,7 @@
         "decision": "d1"
       },
       "page": "https://docs.example/rules/go.errors.1",
-      "explorer": "https://explore.example/go.errors.1"
+      "explorer": "https://explore.example#/rules/go.errors.1"
     },
     {
       "tool": "golangci-lint",
@@ -35,7 +35,7 @@
         "decision": "d1"
       },
       "page": "https://docs.example/rules/go.errors.1",
-      "explorer": "https://explore.example/go.errors.1"
+      "explorer": "https://explore.example#/rules/go.errors.1"
     },
     {
       "tool": "golangci-lint",
@@ -50,7 +50,7 @@
         "decision": "d1"
       },
       "page": "https://docs.example/rules/go.errors.1",
-      "explorer": "https://explore.example/go.errors.1"
+      "explorer": "https://explore.example#/rules/go.errors.1"
     },
     {
       "tool": "golangci-lint",
@@ -65,7 +65,7 @@
         "decision": "d1"
       },
       "page": "https://docs.example/rules/go.errors.1",
-      "explorer": "https://explore.example/go.errors.1"
+      "explorer": "https://explore.example#/rules/go.errors.1"
     },
     {
       "tool": "golangci-lint",
@@ -94,7 +94,7 @@
       },
       "text": "excluded: rule go.errors.1 was dropped by the overlay acme, decision dec-7; the effective config does not hold the entry",
       "page": "https://docs.example/rules/go.errors.1",
-      "explorer": "https://explore.example/go.errors.1"
+      "explorer": "https://explore.example#/rules/go.errors.1"
     }
   ],
   "rules": []

@@ -54,6 +54,7 @@
                   "no rule is active or trial",
                   "the rulebook has no entries",
                   "no proof ran",
+                  "a proof is out of date",
                   "no rule is active",
                   "no live rule has a review-by",
                   "no rule went from proposed to active in the history"

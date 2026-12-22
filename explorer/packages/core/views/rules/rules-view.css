@@ -9,7 +9,7 @@
 
 [data-part="rules-view"] h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--gr-size-xl);
 }
 
 .gr-rules-question {
@@ -37,7 +37,7 @@
   color: var(--gr-text-ink);
   background: var(--gr-ground-surface, transparent);
   border: 1px solid var(--gr-control-border, currentcolor);
-  border-radius: var(--gr-radius-sm, 4px);
+  border-radius: var(--gr-radius-sm);
   padding: var(--gr-space-1) var(--gr-space-2);
   text-align: start;
 }
@@ -49,7 +49,7 @@
 }
 
 .gr-facet-label {
-  font-size: 0.875rem;
+  font-size: var(--gr-size-sm);
 }
 
 .gr-facet-positioner {
@@ -62,7 +62,7 @@
   background: var(--gr-ground-surface, Canvas);
   color: var(--gr-text-ink);
   border: 1px solid var(--gr-control-border, currentcolor);
-  border-radius: var(--gr-radius-sm, 4px);
+  border-radius: var(--gr-radius-sm);
 }
 
 .gr-facet-item {
@@ -84,10 +84,9 @@
 [data-part="rules-group"] {
   overflow-x: auto;
   /* Room for the focus ring, which a scrolling box would cut off. */
-  padding: 4px;
+  padding: var(--gr-space-1);
 }
 
-.gr-rules-standing,
 .gr-rules-chips {
   display: inline-flex;
   flex-wrap: wrap;
@@ -95,12 +94,11 @@
   align-items: center;
 }
 
-[data-part="rule-chip"],
-[data-part="rule-mark"] {
+[data-part="rule-chip"] {
   border: 1px solid var(--gr-control-border, currentcolor);
-  border-radius: var(--gr-radius-sm, 4px);
+  border-radius: var(--gr-radius-sm);
   padding: 0 var(--gr-space-1);
-  font-size: 0.875rem;
+  font-size: var(--gr-size-sm);
   white-space: nowrap;
 }
 

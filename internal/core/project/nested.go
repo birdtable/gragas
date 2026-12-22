@@ -97,10 +97,18 @@ type InNested struct {
 	Path, Folder string
 	// Line are the words of the command to type in Folder.
 	Line []string
+	// Also are the other nested projects a path was asked of, which Line does
+	// not answer.
+	Also []string
 }
 
 func (e *InNested) Error() string {
-	return fmt.Sprintf("%s is in %s, a project of its own: run the next line from %s", e.Path, e.Folder, e.Folder)
+	said := fmt.Sprintf("%s is in %s, a project of its own: run the next line from %s", e.Path, e.Folder, e.Folder)
+	var also strings.Builder
+	for _, folder := range e.Also {
+		also.WriteString("; " + folder + " is a project of its own too")
+	}
+	return said + also.String()
 }
 
 // refusedPin says why the pin at file, refused with err, makes no project.

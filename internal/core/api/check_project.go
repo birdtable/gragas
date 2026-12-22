@@ -41,7 +41,8 @@ type ProjectAsk struct {
 	Kept Kept
 	// Releases is the releases cache a book's parent is read from, to resolve
 	// the chain the explain index keeps its preset of.
-	Releases Releases
+	Releases       Releases
+	start, pinFile string // where the pin was found from, to make exports again
 	// Engine is this build's version, as the build recorded it; "" when it
 	// recorded none. A pinned release's engine minimum is held to it.
 	Engine string
@@ -72,6 +73,7 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err := heldAtPin(p.Tree, l); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
+	ask.start, ask.pinFile = start, pinFile
 	out, got, err := checkProject(ctx, p, l, ask)
 	if err != nil {
 		return out, err
@@ -118,6 +120,14 @@ func bookReady(rep BookReport, l project.Loaded) error {
 	return nil
 }
 
+// dateOf is the day today names, "" with no clock.
+func dateOf(today func() string) string {
+	if today == nil {
+		return ""
+	}
+	return today()
+}
+
 // checkProject holds the project l was loaded from (project.Load) to the
 // bindings of the rulebook its pin names, once projectBook finds it ready. The
 // project's units are the pin's folder and each package with a manifest
@@ -128,11 +138,11 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // bindings of the units they govern (checkConfigs), then the tier contract,
 // the exemptions, the waivers (waiverChecks), the baselines (baselineChecks),
 // the installed files (installedChecks), then the names, the tracked files and the counts
-// (repoChecks), the state and the release. The one file it writes is the explain index, when the ask
+// (repoChecks), the state, the release and the project's own checks
+// (heldChecks). The one file it writes is the explain index, when the ask
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
 // not vouch for ends the run in the error it is (the run's Halt).
-//
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 //
 // The pinned release is read and verified once, by projectBook, and that copy
@@ -154,10 +164,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	date := ""
-	if ask.Today != nil {
-		date = ask.Today()
-	}
+	date := dateOf(ask.Today)
 	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
@@ -253,10 +260,14 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	halt = errors.Join(halt, unheld)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook}).AddTo(out)
+	if err := addRenderings(ctx, p, l, ask, rep.names, &out); err != nil {
+		return model.ProjectCheck{}, nil, err
+	}
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
+	out = heldChecks(p.Tree, l, ask, rep.Book, units, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
