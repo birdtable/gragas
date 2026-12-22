@@ -100,7 +100,8 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 // of the bundle of the job's plugin, as the lock of the root names it under
 // the ref the plugin was opened by (refOf), and, for a plugin that names
 // resolve_from, the folder a run links and the pinned packages found in it
-// (provedFolder). The jobs are planned as RunHeld
+// (provedFolder). A tool whose folder cannot be keyed is noted in w.stuck,
+// and the other tools go on. The jobs are planned as RunHeld
 // keys the cells it writes, so a cell is stale under another engine, another
 // level, other checker code or another bundle of its plugin.
 func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]model.PluginRef, jobs []proof.Job) error {
@@ -123,7 +124,7 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 		jobs[i].Engine, jobs[i].Level, jobs[i].Checkers, jobs[i].Plugin = ask.Judge, ask.Level, code, d
 		jobs[i].Resolve, jobs[i].Resolved, err = provedFolder(p.Tree, ask.Root, w.served[j.Tool].Manifest())
 		if err != nil {
-			return fmt.Errorf("%s: %w", j.Tool, err)
+			w.stuck[j.Tool] = err.Error()
 		}
 	}
 	return nil

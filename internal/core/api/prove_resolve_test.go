@@ -35,7 +35,7 @@ func resolvingWorld(t *testing.T, installed map[string]string, raw ...map[string
 func TestProveLinksTheResolveFromFolderIntoEveryScratchFolder(t *testing.T) {
 	t.Parallel()
 	pw := resolvingWorld(t, map[string]string{"lint-a": "2.5.0", "typescript": "6.0.3"})
-	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	got, err := coreapi.Prove(t.Context(), pw.ports, named(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,14 +71,14 @@ func TestProveRefusesAPinnedPackageThatIsNotAsPinned(t *testing.T) {
 		"another": {map[string]string{"lint-a": "2.5.0", "typescript": "5.9.0"}, []string{"typescript", "6.0.3", "5.9.0"}},
 	} {
 		pw := resolvingWorld(t, c.installed)
-		got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
-		if err == nil {
-			t.Errorf("%s: got %+v, want a refusal", name, got)
+		got, err := coreapi.Prove(t.Context(), pw.ports, named(pw.root, true))
+		if err != nil || got.Word != model.NotReady {
+			t.Errorf("%s: got %+v, %v, want not ready", name, got, err)
 			continue
 		}
 		for _, w := range c.want {
-			if !strings.Contains(err.Error(), w) {
-				t.Errorf("%s: the refusal %q does not name %q", name, err, w)
+			if !strings.Contains(got.Missing["lint-a"], w) {
+				t.Errorf("%s: the refusal %q does not name %q", name, got.Missing["lint-a"], w)
 			}
 		}
 		if pw.steps.bound != 0 {
@@ -96,9 +96,9 @@ func TestProveReadsAPackageFileUpToItsBound(t *testing.T) {
 	for size, ok := range map[int]bool{coreapi.MaxPackageFile: true, coreapi.MaxPackageFile + 1: false} {
 		pw := resolvingWorld(t, map[string]string{"typescript": "6.0.3"},
 			map[string]string{"node_modules/lint-a/package.json": head + strings.Repeat("a", size-len(head)-len(tail)) + tail})
-		_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
-		if ok != (err == nil) || err != nil && !strings.Contains(err.Error(), "lint-a") {
-			t.Errorf("%d bytes: %v", size, err)
+		got, err := coreapi.Prove(t.Context(), pw.ports, named(pw.root, true))
+		if err != nil || ok != (got.Missing["lint-a"] == "") || !ok && !strings.Contains(got.Missing["lint-a"], "lint-a") {
+			t.Errorf("%d bytes: %+v, %v", size, got, err)
 		}
 	}
 }

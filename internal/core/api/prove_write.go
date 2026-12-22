@@ -59,6 +59,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 	}
 	w.old = old
 	w.planned = proof.Plan(held, grid.Cells, w.ask.Force)
+	w.planned.Jobs = w.links(w.planned.Jobs, out)
 	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.rep.Book, jobs, grid.Cells)...)
 	w.planned.Kept = append(w.planned.Kept, cellsAt(grid.Cells, outside)...)
 	for _, j := range w.planned.Jobs {
@@ -88,10 +89,13 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 // the book it was made from, the plugins that serve its tools, and the bytes
 // of the grid the plan read.
 type proveWriting struct {
-	p       port.Ports
-	ask     ProveAsk
-	rep     BookReport
-	served  map[string]port.Plugin
+	p      port.Ports
+	ask    ProveAsk
+	rep    BookReport
+	served map[string]port.Plugin
+	// stuck is why each tool cannot be run beside the folder it loads from,
+	// by the tool's name.
+	stuck   map[string]string
 	planned proof.Planned
 	old     []byte
 }

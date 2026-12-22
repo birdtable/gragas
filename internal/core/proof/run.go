@@ -97,7 +97,9 @@ type Job struct {
 	// config imports in, linked into every folder of the job. Resolved is
 	// what stands for it in each cell's key: the packages found there, each
 	// as name and version. A job with a link and nothing to key it by is not
-	// run by RunHeld (ErrResolveUnkeyed).
+	// run by RunHeld (ErrResolveUnkeyed). Nothing else in the folder is keyed:
+	// a change to a package those pull in, or to a file by hand, stales no
+	// cell.
 	Resolve  model.Link
 	Resolved []string
 }
@@ -134,11 +136,11 @@ type Request struct {
 }
 
 // ErrResolveUnkeyed is what RunHeld's error matches when its Request carries a
-// Resolve link. The cells RunHeld makes are written to a grid and kept as
-// proven, and no key holds the content of the linked folder, so a cell proven
-// with other plugins there would be kept. It is refused before any scratch
-// folder is made.
-var ErrResolveUnkeyed = errors.New("a resolve-from folder stands in no cell's key, so a run that writes a grid links none")
+// Resolve link of its own, or a job with a link and nothing to key it by. The
+// cells RunHeld makes are written to a grid and kept as proven, so a cell
+// proven with other packages in such a folder would be kept. It is refused
+// before any scratch folder is made.
+var ErrResolveUnkeyed = errors.New("nothing in a cell's key stands for what a linked resolve-from folder holds, so such a run writes no grid")
 
 // Run runs every case's pair and judges each: the good example must draw no
 // finding of the binding's key at the placed path, and the bad one must draw
@@ -168,7 +170,7 @@ func Run(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell
 // RunHeld is Run for a caller that holds both locks already, by Hold: prove
 // keeps one hold across the grid's read, the plan, the run and the grid's
 // write, so no other run writes the grid between them. It takes and gives
-// back no lock. A Request with a Resolve link is refused, ErrResolveUnkeyed,
+// back no lock. A link that no key stands for is refused, ErrResolveUnkeyed,
 // before any folder is made.
 func RunHeld(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell, err error) {
 	unkeyed := func(j Job) bool { return j.Resolve != (model.Link{}) && len(j.Resolved) == 0 }

@@ -55,7 +55,11 @@ func TestProveRunsAnESLintPairFromTheLinkedFolder(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir, env := eslintProject(t, c.bad)
-			r := run(t, dir, env, "prove", "--apply")
+			bare := run(t, dir, env, "prove", "--apply")
+			if grid := gridAt(t, dir); bare.code != 1 || !strings.Contains(bare.stdout+bare.stderr, "not run: it loads code from") || strings.Contains(grid, `"pass"`) {
+				t.Errorf("prove with no level: exit %d, want findings, the reason and no cell passed\n%s%s\n%s", bare.code, bare.stdout, bare.stderr, grid)
+			}
+			r := run(t, dir, env, "prove", "--apply", "--level", "isolated")
 			if grid := gridAt(t, dir); r.code != c.code || !strings.Contains(grid, c.result) {
 				t.Errorf("prove: exit %d, want %d and a cell %s\n%s%s\n%s", r.code, c.code, c.result, r.stdout, r.stderr, grid)
 			}

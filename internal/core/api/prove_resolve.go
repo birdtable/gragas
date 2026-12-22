@@ -18,6 +18,9 @@ import (
 // maxPackageFile bounds a package.json read for its version.
 const maxPackageFile = 1 << 20
 
+// errUnkeyed is a resolve_from folder that nothing in the manifest keys.
+var errUnkeyed = errors.New("what the tool loads from cannot be keyed")
+
 // errPinned is a package the manifest's install line pins that is not below
 // its resolve_from as pinned.
 var errPinned = errors.New("the installed packages are not the ones the plugin pins")
@@ -27,17 +30,34 @@ var errPinned = errors.New("the installed packages are not the ones the plugin p
 // install line pins as they are found there, sorted, which the cells are
 // keyed by. A manifest with no resolve_from has neither. A pinned package
 // that is missing, or at another version than the pin, is errPinned naming
-// it: a cell proven beside it would be keyed by what was not there.
+// it: a cell proven beside it would be keyed by what was not there. An install
+// line that pins nothing, or leaves a part for gragas to fill, is errUnkeyed.
+//
+// Only the pinned packages are keyed. A package one of them pulls in, one the
+// line names with no version, and a file changed by hand below the folder
+// change no key. The folder is linked at the isolated level too, unlike for a
+// config read: a proof's examples are gragas's own placements, and the level
+// is the person's to name (ProveAsk.LevelNamed).
 func provedFolder(tree port.Tree, root model.Root, m plugin.Tool) (model.Link, []string, error) {
 	link, ok := resolveLink(m, root, "")
-	if !ok || m.Wiring == nil {
+	if !ok {
 		return link, nil, nil
 	}
+	var words []string
+	if m.Wiring != nil {
+		words = m.Wiring.Install
+	}
 	var found []string
-	for _, word := range m.Wiring.Install {
+	for _, word := range words {
+		if strings.Contains(word, "{") {
+			return model.Link{}, nil, fmt.Errorf("%w: the install line's %s is for gragas to fill, and it has no pin to fill it from", errUnkeyed, word)
+		}
 		at := strings.LastIndex(word, "@")
-		if at <= 0 || strings.HasPrefix(word, "-") {
+		if strings.HasPrefix(word, "-") || at < 0 {
 			continue
+		}
+		if at == 0 {
+			return model.Link{}, nil, fmt.Errorf("%w: the install line names %s with no version", errUnkeyed, word)
 		}
 		name, pin := word[:at], word[at+1:]
 		if err := proof.Confine(name); err != nil {
@@ -54,6 +74,9 @@ func provedFolder(tree port.Tree, root model.Root, m plugin.Tool) (model.Link, [
 			return model.Link{}, nil, fmt.Errorf("%w: %s is pinned at %s and %s is below %s", errPinned, name, pin, plugin.Shown(got), link.Path)
 		}
 		found = append(found, name+"@"+got)
+	}
+	if len(found) == 0 {
+		return model.Link{}, nil, fmt.Errorf("%w: the plugin names resolve_from %s and its install line pins no package", errUnkeyed, link.Path)
 	}
 	slices.Sort(found)
 	return link, found, nil
