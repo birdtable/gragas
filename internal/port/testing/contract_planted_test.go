@@ -62,6 +62,8 @@ func wants() map[string]string {
 		"reads any name":                                      "ReadWithin(\"rules/twin.yaml\", SoleName) = \"a\\n\", <nil>, want no bytes and ErrManyNames",
 		"reads past its bound":                                "ReadWithin(rules/b.yaml, 1, SoleName) = \"b\\n\", <nil>, want no bytes and ErrOverBound",
 		"AnyName counts names":                                "ReadWithin(\"rules/twin.yaml\", AnyName) = \"\", ",
+		"LinkedName follows no link":                          "ReadWithin(\"state/HEAD\", LinkedName) = \"\", ",
+		"LinkedName reads outside":                            "ReadWithin(\"out/secret\", LinkedName) = \"outside\\n\", <nil>, want no bytes and ErrOutside",
 		"places a link":                                       "Within(\"/work/tree/history.jsonl\") = \"history.jsonl\", <nil>, want ErrLinked and no path",
 	}
 }

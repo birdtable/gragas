@@ -265,14 +265,6 @@ func TestAGitOthersCanWriteIsRefused(t *testing.T) {
 	cases := map[string]func(t *testing.T) string{
 		"writable by others":    func(t *testing.T) string { t.Helper(); _, p := fakeGit(t, trusttest.OthersWrite); return p },
 		"writable by its group": func(t *testing.T) string { t.Helper(); _, p := fakeGit(t, trusttest.GroupWrites); return p },
-		"not executable": func(t *testing.T) string {
-			t.Helper()
-			// a system that keeps no mode bits keeps no execute bit to take off
-			testenv.Modes(t)
-			_, p := fakeGit(t, 0)
-			noExec(t, p)
-			return p
-		},
 		"in a folder others can write": func(t *testing.T) string {
 			t.Helper()
 			d, p := fakeGit(t, 0)
@@ -285,6 +277,16 @@ func TestAGitOthersCanWriteIsRefused(t *testing.T) {
 			return linkTo(t, p, filestest.Private(t))
 		},
 		"a folder": func(t *testing.T) string { t.Helper(); d, _ := fakeGit(t, 0); return d },
+	}
+	// a system that keeps no mode bits keeps no execute bit to take off, so
+	// there is no such program to plant there
+	if testenv.KeepsModes(t) {
+		cases["not executable"] = func(t *testing.T) string {
+			t.Helper()
+			_, p := fakeGit(t, 0)
+			noExec(t, p)
+			return p
+		}
 	}
 	for name, plant := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -466,23 +468,23 @@ func resolved(t *testing.T, p string) string {
 
 // TestNoIdentityIsNotReadyNamingGitConfig: none configured, or one half
 // missing, is a typed not ready naming git config and what is missing, and its
-// fix is one command that sets it, user.name first when both are, since
-// Windows PowerShell 5.1 cannot run two joined with &&.
+// fix is one step for each that is, user.name first, since Windows PowerShell
+// 5.1 cannot run two commands joined with &&.
 // Planted failures: an empty identity answered for none; the two commands
-// joined with && again.
+// joined with && again; one of the two steps left out.
 func TestNoIdentityIsNotReadyNamingGitConfig(t *testing.T) {
 	t.Parallel()
 	const setName, setEmail = `git config --global user.name "Your Name"`, "git config --global user.email you@example.com"
 	cases := map[string]struct {
 		set     []string
 		missing string
-		fix     string
+		steps   []string
 	}{
-		"none":          {nil, "user.name and user.email", setName},
-		"both empty":    {[]string{"user.name", "", "user.email", ""}, "user.name and user.email", setName},
-		"no email":      {[]string{"user.name", "Ada Example"}, "user.email", setEmail},
-		"no name":       {[]string{"user.email", "ada@example.com"}, "user.name", setName},
-		"an empty name": {[]string{"user.name", "", "user.email", "ada@example.com"}, "user.name", setName},
+		"none":          {nil, "user.name and user.email", []string{setName, setEmail}},
+		"both empty":    {[]string{"user.name", "", "user.email", ""}, "user.name and user.email", []string{setName, setEmail}},
+		"no email":      {[]string{"user.name", "Ada Example"}, "user.email", []string{setEmail}},
+		"no name":       {[]string{"user.email", "ada@example.com"}, "user.name", []string{setName}},
+		"an empty name": {[]string{"user.name", "", "user.email", "ada@example.com"}, "user.name", []string{setName}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -498,8 +500,8 @@ func TestNoIdentityIsNotReadyNamingGitConfig(t *testing.T) {
 			if !strings.Contains(nr.Observed(), "git config sets no "+c.missing+",") {
 				t.Errorf("%s: %q, want it to name git config and %s", name, nr.Observed(), c.missing)
 			}
-			if nr.Hint() != c.fix {
-				t.Errorf("%s: the fix is %q, want %q", name, nr.Hint(), c.fix)
+			if !slices.Equal(nr.Steps(), c.steps) {
+				t.Errorf("%s: the steps are %q, want %q", name, nr.Steps(), c.steps)
 			}
 			if got != (model.Identity{}) {
 				t.Errorf("%s: an identity beside the error: %+v", name, got)

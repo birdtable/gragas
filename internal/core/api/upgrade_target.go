@@ -1,0 +1,175 @@
+package coreapi
+
+// The release an upgrade moves a project to (spec flow 4, S11), and how it is
+// held before it is planned. The target is the version of the installed build,
+// else the one given on the command, else the pin's own when somebody moved it
+// ahead of the lock, else the newest the pin's source lists and does not
+// withdraw. Both releases are read from that source, into the releases cache
+// and nowhere else, and each is held to every record the project has of it.
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// upgradeTarget is the release chosen, and how, in the plan's words.
+type upgradeTarget struct {
+	version, how string
+	// installed says the target is the version of an installed build.
+	installed bool
+}
+
+// upgradable is nil when the project l, with lock in file, can be upgraded as
+// far as its own files say: upToDate when the pin names a folder, and a stop
+// when there is no lock, the lock names another rulebook or no release's
+// version, the version given is none, or, with none given, the pin was put
+// back behind the lock.
+func upgradable(l project.Loaded, lock *model.LockRecord, file, given string) error {
+	switch {
+	case l.Pin.Version == "":
+		return &upToDate{msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: there is no release to upgrade"}
+	case lock == nil:
+		return notReadyUpgrade(project.InitLine, "no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)
+	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
+		return refusedUpgrade(statusLine, "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)
+	case !versionText(lock.ReleaseVersion()):
+		return refusedUpgrade(statusLine, "%s holds release %s of %s, which is not the version of a release a source lists", file, lock.ReleaseVersion(), l.Pin.Rulebook)
+	case given != "" && !versionText(given):
+		return refusedUpgrade("name the release to upgrade to by its version, as 1.2.0", "the command gives the release %q, which is not a version", given)
+	case given == "" && model.CompareVersions(l.Pin.Version, lock.ReleaseVersion()) < 0:
+		return olderTarget(l, l.Pin.Version, "the release "+l.PinPath+" names", lock.ReleaseVersion(), file)
+	}
+	return nil
+}
+
+// olderTarget is the stop of a target older than the release the lock in file
+// holds.
+func olderTarget(l project.Loaded, to, how, from, file string) error {
+	return refusedUpgrade(statusLine, "release %s of %s, %s, is older than %s, which %s holds: an upgrade moves a project forward", to, l.Pin.Rulebook, how, from, file)
+}
+
+// choose is the target: the installed build's version, the one given, the
+// pin's when it is ahead of the lock, or the newest the source lists. An
+// installed build at another version than the one somebody chose is refused,
+// naming both: the engine installs nothing. The newest is never planned past a
+// choice, and one that is not newer than the lock is nothing to upgrade.
+func (r upgradeRead) choose(builds []installedBuild, src upgradeSource) (upgradeTarget, error) {
+	from, pin := r.lock.ReleaseVersion(), r.l.Pin.Version
+	install := func(v string) string {
+		return "install release " + v + " with the project's package manager and run again, or "
+	}
+	switch {
+	case len(builds) > 0:
+		b := builds[0]
+		if r.given != "" && r.given != b.version {
+			return upgradeTarget{}, refusedUpgrade(install(r.given)+"leave the version out",
+				"the command gives release %s, and release %s is installed at %s", r.given, b.version, b.at)
+		}
+		if r.given == "" && pin != from && pin != b.version {
+			return upgradeTarget{}, refusedUpgrade(install(pin)+"put "+r.l.PinPath+" back to release "+from,
+				"%s names release %s, and release %s is installed at %s", r.l.PinPath, pin, b.version, b.at)
+		}
+		return upgradeTarget{version: b.version, how: "installed at " + b.at, installed: true}, nil
+	case r.given != "":
+		return upgradeTarget{version: r.given, how: "given on the command"}, nil
+	case pin != from:
+		return upgradeTarget{version: pin, how: "the release " + r.l.PinPath + " names"}, nil
+	}
+	newest := src.newest()
+	if newest == "" || model.CompareVersions(newest, from) <= 0 {
+		msg := fmt.Sprintf("%s holds release %s of %s, and its source lists none newer that is not withdrawn: nothing to upgrade", r.lockFile, from, r.l.Pin.Rulebook)
+		if w, out := release.Listed(src.list, from); out {
+			msg += "; release " + from + " is withdrawn, " + release.Shown(w.Reason)
+		}
+		return upgradeTarget{}, &upToDate{msg: msg}
+	}
+	return upgradeTarget{version: newest, how: "the newest the source lists, with no installed build found"}, nil
+}
+
+// open is nil when the source lists t and does not withdraw it, and it is no
+// older than the lock's release: a stop otherwise, whichever way t was chosen.
+func (r upgradeRead) open(t upgradeTarget, src upgradeSource) error {
+	other := "name another release with --to"
+	if t.installed {
+		other = "install another release with the project's package manager"
+	}
+	if n := src.newest(); n != "" && model.CompareVersions(n, r.lock.ReleaseVersion()) > 0 {
+		other += ", as " + n
+	}
+	if w, out := release.Listed(src.list, t.version); out {
+		return refusedUpgrade(other, "release %s is withdrawn, %s, and is %s: %s", t.version, w.Date, t.how, release.Shown(w.Reason))
+	}
+	if !slices.Contains(src.versions, t.version) {
+		return refusedUpgrade(other, "the source of %s lists no release %s, %s", r.l.Pin.Rulebook, t.version, t.how)
+	}
+	if model.CompareVersions(t.version, r.lock.ReleaseVersion()) < 0 {
+		return olderTarget(r.l, t.version, t.how, r.lock.ReleaseVersion(), r.lockFile)
+	}
+	return nil
+}
+
+// atLock is how an upgrade whose target is the release the lock holds ends:
+// nothing to upgrade, naming a newer release the source lists. Every installed
+// build is held to the lock first, and a pin that names another release is
+// refused, for the project would be left between the two.
+func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer string) error {
+	if pin := r.l.Pin.Version; pin != t.version {
+		return refusedUpgrade("leave the version out, or put "+r.l.PinPath+" back to release "+t.version,
+			"%s holds release %s, %s, and %s names release %s", r.lockFile, t.version, t.how, r.l.PinPath, pin)
+	}
+	if err := r.heldBuilds(builds, t.version, r.lock.Files, theLock); err != nil {
+		return err
+	}
+	msg := fmt.Sprintf("%s holds release %s of %s, %s: nothing to upgrade", r.lockFile, t.version, r.l.Pin.Rulebook, t.how)
+	if newer != "" {
+		msg += "; " + project.NewerLine(newer, t.version)
+	}
+	return &upToDate{msg: msg}
+}
+
+// heldBuilds refuses an installed build with a file that is not the one files
+// names, by saying who holds the digests: it is not the release its manifest
+// says it is.
+func (r upgradeRead) heldBuilds(builds []installedBuild, version string, files []model.LockFile, by string) error {
+	var wrong []string
+	for _, b := range builds {
+		for _, f := range heldInstalled(r.p.Tree, r.l.Root, b.at, files, by) {
+			wrong = append(wrong, f.Msg)
+		}
+	}
+	if len(wrong) == 0 {
+		return nil
+	}
+	return refusedUpgrade("install release "+version+" again with the project's package manager, and change no installed file by hand", "%s", strings.Join(wrong, "; "))
+}
+
+// target is the release chosen, read and held: to the pin's content hash when
+// the pin names it, and to what its source states of it when the project holds
+// no record. Every installed build is held to its files.
+func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []installedBuild) (pinnedRelease, error) {
+	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source}
+	hint := r.maintainer("for release " + t.version + " as its tag's message states it")
+	if r.l.Pin.Version == t.version {
+		pin.role, pin.hash, pin.field = "release", r.l.Pin.ContentHash, r.l.PinPath+": content_hash"
+		hint = holdHint(pin)
+	}
+	got, err := r.fetched(ctx, pin, hint)
+	if err != nil {
+		return pinnedRelease{}, err
+	}
+	if id := bundleBook(got.doc).Identity; id.Name != pin.rulebook || id.Version != t.version {
+		return pinnedRelease{}, refusedUpgrade(hint, "what the source gives as release %s of %s is the rulebook %s %s", t.version, pin.rulebook, id.Name, id.Version)
+	}
+	files := make([]model.LockFile, 0, len(got.held.List.Files))
+	for _, f := range got.held.List.Files {
+		files = append(files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
+	}
+	return got, r.heldBuilds(builds, t.version, files, "release "+t.version)
+}

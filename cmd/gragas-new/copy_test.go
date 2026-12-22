@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
@@ -227,7 +228,7 @@ func TestTheCopysLintersAreTheConfigsOwn(t *testing.T) {
 	}
 }
 
-// generated are the files make gen writes from a new command's folder, the
+// generated are the files task gen writes from a new command's folder, the
 // only ones of the tree a new command may change.
 const joined = "internal/cli/root/join_gen.go"
 
@@ -307,7 +308,7 @@ func strays(n newcommand.Name, added, changed, removed []string) []string {
 }
 
 // TestANewCommandChangesNoHandWrittenFileOutsideItsPackage: the generator runs
-// into a copy and make gen's join runs over it; the diff of the copy against
+// into a copy and task gen's join runs over it; the diff of the copy against
 // the repository holds the new package, the core's files of the same name and
 // the generated join, and nothing else (done when 1). Planted: a hand
 // edit of a file of the root, and a file added beside it, are each told.
@@ -391,8 +392,23 @@ func snapshotOf(t *testing.T, repo string) string {
 	// The pinned tools' link is left out of the index, as the copy leaves it
 	// out: git reads a junction as a folder and would walk the whole of
 	// .tools, past git's longest path.
-	gitIn(t, snap, "add", "--force", "--", ".", ":(exclude).tools")
+	addTree(t, snap)
 	return snap
+}
+
+// addLimit bounds the one git that adds the whole tree. It reads and hashes
+// every file, which on a busy Windows runner takes past the two minutes
+// configtest.GitRun gives a test's git.
+const addLimit = 8 * time.Minute
+
+// addTree stages all of the copy at dir but the tools' link, in the
+// environment gitIn gives git, under addLimit.
+func addTree(t *testing.T, dir string) {
+	t.Helper()
+	stdout, stderr, code, err := configtest.GitWithin(t, dir, gittest.Git(dir), addLimit, "add", "--force", "--", ".", ":(exclude).tools")
+	if err != nil || code != 0 {
+		t.Fatalf("git add in %s: exit %d, %v:\n%s", dir, code, err, configtest.GoSaid(string(append(stdout, stderr...))))
+	}
 }
 
 // TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater: planted, a file

@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
@@ -1321,5 +1322,31 @@ func TestACommitWithANonASCIIFileInHead(t *testing.T) {
 	got := strings.Split(strings.TrimSuffix(story(t, w.home, dir, "ls-tree", "-r", "-z", "--name-only", id), "\x00"), "\x00")
 	if want := []string{"naïve.md", "rules.yaml", "日本.md"}; !slices.Equal(got, want) {
 		t.Errorf("the commit holds %q, want %q", got, want)
+	}
+}
+
+// TestCommitMakesNoWorkFolderInTheWorkTree: with the temporary folder set
+// below the root, Commit is refused before its folder is made, and HEAD is as
+// it was. It sets TMPDIR, so it cannot be parallel.
+// Planted: newWork handed no folder to stay apart from (the commit is made).
+func TestCommitMakesNoWorkFolderInTheWorkTree(t *testing.T) {
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	dir := string(w.root)
+	head := story(t, w.home, dir, "rev-parse", "HEAD")
+	writeFile(t, filepath.Join(dir, "rules.yaml"), "two\n")
+	g := w.adapter(t)
+	for _, kv := range proc.HomeEnv(filepath.Join(dir, "tmp")) {
+		name, value, _ := strings.Cut(kv, "=")
+		t.Setenv(name, value)
+	}
+	if err := os.MkdirAll(os.TempDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	id, err := g.Commit(t.Context(), w.root, []string{"rules.yaml"}, "release two")
+	if err == nil || !strings.Contains(err.Error(), "holds, the work tree") {
+		t.Errorf("Commit with the temporary folder in the work tree = %q, %v; want it refused", id, err)
+	}
+	if got := story(t, w.home, dir, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD moved to %s", got)
 	}
 }

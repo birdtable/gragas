@@ -147,24 +147,34 @@ func hold(root *os.Root, name string) (*lock.Lock, error) {
 // The lock file is removed while the lock is held, so no run can win the lock
 // of a file that is about to go and hold a folder with no lock file beside it,
 // whose name a sweep would then lock anew. A system that removes no file a
-// process has open refuses that, and there the lock is let go first: a run that
-// has the file open by then keeps it, by the same rule, and it is that run's.
+// process has open refuses that, and there the lock is let go first and the
+// removal tried again. By then another run's sweep may have the file open, or
+// be removing it, so a file that stays is no error: the folder is gone, and a
+// later sweep takes a lock file that has none.
 func drop(root *os.Root, name string, release func() error) error {
+	return dropBy(root, name, release, root.Remove,
+		func(file string) error { return confine.Remove(root, file) })
+}
+
+// dropBy is drop with the two removals of the lock file, which a test refuses:
+// held while the lock is, and released after it is let go.
+func dropBy(root *os.Root, name string, release func() error, held, released func(file string) error) error {
 	if err := confine.RemoveAllOwned(root, name); err != nil {
 		return errors.Join(fmt.Errorf("remove fresh folder %s: %w", name, err), release())
 	}
-	removed := gone(root.Remove(name + lockSuffix))
+	removed := gone(held(name + lockSuffix))
 	if err := release(); err != nil {
 		return fmt.Errorf("let go of the lock of fresh folder %s: %w", name, err)
 	}
-	if removed == nil {
-		return nil
-	}
-	if err := gone(confine.Remove(root, name+lockSuffix)); err != nil && !inUse(root, name) {
-		return fmt.Errorf("remove the lock file of fresh folder %s: %w", name, err)
+	if removed != nil {
+		leftToASweep(released(name + lockSuffix))
 	}
 	return nil
 }
+
+// leftToASweep takes the answer of a lock file's last removal, which fails no
+// caller: a file that stays has no folder, and sweepLeft takes it.
+func leftToASweep(error) {}
 
 // gone is err, the answer of a removal, or nil where nothing was there.
 func gone(err error) error {
@@ -172,15 +182,6 @@ func gone(err error) error {
 		return nil
 	}
 	return err
-}
-
-// inUse reports whether another run holds the lock of name.
-func inUse(root *os.Root, name string) bool {
-	held, err := lock.TakeIn(root, name+lockSuffix, "")
-	if err == nil {
-		err = held.Release()
-	}
-	return lock.IsHeld(err)
 }
 
 // sweepLeft takes away what killed runs left in root: each folder with a lock
