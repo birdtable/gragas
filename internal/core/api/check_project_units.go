@@ -170,14 +170,6 @@ func trackedPaths(ctx context.Context, root model.Root, open func() (port.Histor
 	return out, true
 }
 
-// folderGlob is project.Glob over pathglob's grammar: dir matches the glob, the
-// project's own folder ("") matching what matches no folder at all (**). A glob
-// outside the grammar matches nothing, but none reaches it: bookReady refuses
-// the book first (globsUnread).
-func folderGlob(glob, dir string) bool {
-	g, err := pathglob.Parse(glob)
-	if err != nil {
-		return false
-	}
-	return g.Match(dir)
-}
+// folderGlob is the matcher check judges a folder with. No glob outside the
+// grammar reaches it: bookReady refuses the book first (globsUnread).
+func folderGlob(glob, dir string) bool { return project.PathGlob(glob, dir) }

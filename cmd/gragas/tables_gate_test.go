@@ -17,8 +17,8 @@ func TestTablesAreHeldToTheirParentAndImports(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
 	for name, row := range map[string]string{
-		"rulebook_extends.jsonl": `{"other_rulebook":"house","version":"1.0.0","content_hash":"t2:` + strings.Repeat("a", 64) + `"}`,
-		"rulebook_imports.jsonl": `{"other_rulebook":"web","version":"2.0.0","content_hash":"t2:` + strings.Repeat("b", 64) + `","takes":["part:ui"]}`,
+		"rulebook_extends.jsonl": `{"content_hash":"t2:` + strings.Repeat("a", 64) + `","other_rulebook":"house","version":"1.0.0"}`,
+		"rulebook_imports.jsonl": `{"content_hash":"t2:` + strings.Repeat("b", 64) + `","other_rulebook":"web","takes":["part:ui"],"version":"2.0.0"}`,
 	} {
 		writeIn(t, dir, name, row+"\n")
 	}

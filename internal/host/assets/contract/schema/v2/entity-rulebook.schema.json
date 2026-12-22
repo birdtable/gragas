@@ -204,6 +204,16 @@
       "minimum": 1,
       "x-introduced": "1.0"
     },
+    "hand_written_presets": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/slug"
+      },
+      "description": "the tools whose presets the rulebook's owners write by hand, in the order the rulebook lists them: no plugin is asked to rank or write them. Absent when the rulebook lists none",
+      "x-introduced": "2.0",
+      "x-decides": "which tools' entries are told apart by target and ask for no plugin, so which conflicts a release is judged to hold",
+      "default": []
+    },
     "successor": {
       "anyOf": [
         {

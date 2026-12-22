@@ -12,8 +12,12 @@ import "github.com/birdtable/gragas/internal/port"
 // and no exemption by kind lifts a rule there: the contexts give it every kind
 // as not declared, and a scope says whether it holds by declared tags alone.
 //
-// Check judges a folder and file_rules a file, so a glob that matches files
-// only, such as **/*.go, holds in the view and never in check.
+// Check judges a folder and file_rules a file, so a scope by a glob that
+// matches files only, such as **/*.go, holds in the view and never in check. An
+// exemption by path goes by folder in both, so the views never lift more than
+// check does: its globs are matched against the folder of the package, which
+// the facts hold as package_tags rows of a path matcher, and no file's own tag
+// lifts a rule.
 //
 // The level of a tag comes from the evidence of its matchers: a tag a path
 // matcher gives is per file, any other is per package. A scope with at least one
@@ -42,11 +46,12 @@ FROM tags t LEFT JOIN tag_matchers m USING (tag_id) GROUP BY t.tag_id, t.dimensi
 SELECT * FROM c`},
 		{Name: "scope_needs", Query: `SELECT st.scope_id, count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) AS required_count, bool_or(l.is_file) AS is_file
 FROM scope_tags st JOIN tag_levels l USING (tag_id) GROUP BY st.scope_id`},
-		{Name: "package_context", Query: `SELECT package_id, tag_id, true AS is_declared FROM package_tags
-UNION ALL SELECT p.package_id, k.tag_id, false FROM packages p CROSS JOIN tag_levels k
+		{Name: "package_context", Query: `SELECT t.package_id, t.tag_id, true AS is_declared, coalesce(m.matcher_kind = 'path', false) AS is_folder
+FROM package_tags t LEFT JOIN tag_matchers m ON m.matcher_id = t.matcher_id
+UNION ALL SELECT p.package_id, k.tag_id, false, false FROM packages p CROSS JOIN tag_levels k
 WHERE k.field = 'kind' AND NOT EXISTS (SELECT 1 FROM package_tags t JOIN tag_levels l USING (tag_id) WHERE t.package_id = p.package_id AND l.field = 'kind')`},
 		{Name: "file_context", Query: `SELECT path, tag_id, true AS is_declared FROM file_tags
-UNION SELECT f.path, c.tag_id, c.is_declared FROM files f JOIN package_context c USING (package_id)`},
+UNION SELECT f.path, c.tag_id, c.is_declared FROM files f JOIN package_context c USING (package_id) WHERE NOT c.is_folder`},
 		{Name: "file_scopes", Query: `SELECT c.path, st.scope_id,
   count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded AND c.is_declared) = n.required_count AS is_declared
 FROM scope_tags st JOIN file_context c USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)
@@ -59,6 +64,11 @@ FROM scope_tags st JOIN package_context p USING (tag_id) JOIN tag_levels l USING
 WHERE NOT n.is_file
 GROUP BY p.package_id, st.scope_id, n.required_count
 HAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded AND p.is_declared) = 0`},
+		{Name: "exemption_scopes", Query: `SELECT p.package_id, st.scope_id
+FROM scope_tags st JOIN package_context p USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)
+WHERE p.is_declared AND (l.field <> 'path' OR p.is_folder)
+GROUP BY p.package_id, st.scope_id, n.required_count
+HAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0`},
 		{Name: "rule_packages", Query: `SELECT p.package_id, r.rule_id
 FROM rules r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'`},
 		{Name: "file_rules", Query: `SELECT w.path, w.rule_id, w.scope_id
@@ -66,12 +76,11 @@ FROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY p
   SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)
   UNION ALL SELECT f.path, o.rule_id, CAST(NULL AS VARCHAR), false FROM files f JOIN rule_packages o USING (package_id)
     WHERE o.rule_id NOT IN (SELECT rule_id FROM rule_scopes)
-  UNION ALL SELECT fs.path, e.rule_id, fs.scope_id, true FROM file_scopes fs JOIN exemptions e USING (scope_id) WHERE fs.is_declared
-  UNION ALL SELECT f.path, e.rule_id, ps.scope_id, true FROM package_scopes ps JOIN exemptions e USING (scope_id) JOIN files f USING (package_id) WHERE ps.is_declared)) w
+  UNION ALL SELECT f.path, e.rule_id, x.scope_id, true FROM exemption_scopes x JOIN exemptions e USING (scope_id) JOIN files f USING (package_id))) w
 JOIN files f ON f.path = w.path JOIN rule_packages o ON o.package_id = f.package_id AND o.rule_id = w.rule_id
 WHERE NOT w.is_exempt`},
 		{Name: "package_rules", Query: `SELECT ps.package_id, rs.rule_id, ps.scope_id
 FROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id
-WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN package_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id AND x.is_declared)`},
+WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)`},
 	}
 }

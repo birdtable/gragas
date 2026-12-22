@@ -103,6 +103,8 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	case "tables":
 		// init makes the tables, in the crash child below
 		dir = newFolder(t)
+	case "tables-by-hand":
+		dir = newFolder(t)
 	case "tagged":
 		dir = historyRepo(t, "")
 	case "unwritten":
@@ -134,6 +136,17 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		// a rulebook that tagged its release v1.0.0, which withdraw holds
 		// a release to
 		root.tags = []string{"v1.0.0"}
+	}
+	if w.Seed == "tables-by-hand" {
+		// a rulebook init writes as tables in the crash child, so each root
+		// holds the same history, then a line written by hand in two files:
+		// validate --apply has both to rewrite
+		if res := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); res.code != 0 {
+			t.Fatalf("init --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
+		}
+		for _, name := range []string{"rulebook.jsonl", "tags.jsonl"} {
+			byHand(t, filepath.Join(dir, name))
+		}
 	}
 	if w.Seed == "unwritten" {
 		// the plugin that writes golangci-lint's preset, installed in the
@@ -172,6 +185,17 @@ func behindRepo(t *testing.T) string {
 	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, map[string]string{"bundle.json": old}))
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	return dir
+}
+
+// byHand rewrites the first line of the table file at path as a person would,
+// with a space the canonical form has not.
+func byHand(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filestest.WriteFile(t, path, []byte(strings.Replace(string(data), `{"`, `{ "`, 1)))
 }
 
 // boundRepo is the promote book with go.errors.2 active and bound to
@@ -626,7 +650,10 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		// a root put back before init or migrate holds no rulebook to read:
 		// the reader refuses (exit 5) saying so, and names no open run
 		noBook := read.code == 5 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
-		if read.code != 0 && !noBook {
+		// a root put back before validate --apply holds its lines written by
+		// hand again: the reader reads it and ends on findings (exit 1)
+		byHandStill := read.code == 1 && strings.Contains(said, "edited by hand")
+		if read.code != 0 && !noBook && !byHandStill {
 			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s exited %d, want it read\n%s", stage, reader, read.code, said))
 		}
 	}

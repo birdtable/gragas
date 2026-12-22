@@ -165,8 +165,10 @@ layers:
     holds: "the operations every command calls (load, plan, apply, count), the JSON result types, and the one place the contexts meet"
     template: "`core/api`: the operations every client calls and their result types; the package is named coreapi, as arch.structure.7's check refuses api"
     may:
+      - internal/answer
       - internal/apply
       - internal/canon
+      - internal/core/asking
       - internal/core/audit
       - internal/core/contract
       - internal/core/format
@@ -261,6 +263,28 @@ layers:
       - time
       - unicode
     why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+
+  - layer: asking
+    kind: pure
+    packages:
+      - internal/core/asking
+    holds: "the asking context (domain 9): the saved queries as rows, the standard query and the grouped answer"
+    template: >-
+      `core`: a context like the core row's, in its own row for one leaf more, internal/answer, which groups the
+      rows of the standard query by the scope that held
+    may:
+      - internal/answer
+      - internal/model
+      - internal/port
+    std:
+      - bytes
+      - context
+      - errors
+      - fmt
+      - io
+      - slices
+      - strings
+    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context"
 
   - layer: contract
     kind: pure
@@ -1156,6 +1180,7 @@ external:
     pure: true
     also:
       - {owner: internal/core/api, why: "the rule editor's plan reads rules.jsonl and history.jsonl and writes the lines of its change through it, in place of a codec of its own"}
+      - {owner: internal/core/asking, why: "the saved queries are rows of JSON lines, the shipped ones and the rulebook's, read through it"}
       - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
       - {owner: internal/scaletest, why: "the generator reads its seed rows and writes the rows it repeats through it, in place of a codec of its own", files: [scaletest.go]}
   # The published tables are go-sql ddl.Table values: the contract context
@@ -1207,7 +1232,7 @@ external:
     # The frames of the plan form and of the terminal's look are held to
     # goldens through the console's test driver.
     also:
-      - {owner: internal/cli/root, why: "its tests hold the plan frames to goldens, written with the one -update"}
+      - {owner: internal/cli/root, why: "its tests hold the plan frames to goldens, written with the one -update", files: [tests]}
       - {owner: internal/config/testing, why: "Golden calls uitest/golden.File, the one exact compare, and links its -update into every test binary"}
   - path: github.com/birdtable/go-run/version
     owner: internal/cli/root
@@ -1626,6 +1651,7 @@ programs:
 contexts:
   why: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
   names:
+    - asking
     - link
     - proof
     - format
