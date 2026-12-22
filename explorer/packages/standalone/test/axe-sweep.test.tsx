@@ -478,9 +478,9 @@ describe("plants", () => {
     const at = document.createElement("div");
     // A good pair, a bad pair, and a pair on no one ground.
     const nodes = [
-      ["#000", "#fff"],
-      ["#999", "#aaa"],
-      ["#777", "linear-gradient(#000, #fff)"],
+      ["black", "white"],
+      ["darkgray", "silver"],
+      ["gray", "linear-gradient(black, white)"],
     ].map(([ink = "", ground = ""]) => {
       const p = document.createElement("p");
       p.style.color = ink;
@@ -572,7 +572,7 @@ describe("plants", () => {
     box.append(over);
     expect(weighed(p, "layout", ["layout"])).toBe("open");
     over.remove();
-    p.style.color = "#ccc";
+    p.style.color = "lightgray";
     expect(weighed(p, "layout", ["layout"])).toBe("broken");
     expect(where()).toEqual(before);
   });
